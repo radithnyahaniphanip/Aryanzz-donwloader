@@ -41,6 +41,18 @@ assert.ok(inputAllowed("comic.komiku.search","Tabola Bale"));
 assert.equal(publicUrl("javascript:alert(1)"),null);
 assert.equal(cleanResult({status:true,result:{downloads:[{url:"javascript:alert(1)"},{url:"https://cdn.example.com/video.mp4"}]}}).downloads.length,1);
 
+// Public Railway mode must never require a token from visitors.
+const publicServer=createApp({library:mock,token:""});
+await new Promise(resolve=>publicServer.listen(0,"127.0.0.1",resolve));
+try{
+  const origin="http://127.0.0.1:"+publicServer.address().port;
+  const res=await fetch(origin+"/catalog");
+  assert.equal(res.status,200,"Public Scrapr catalog works without an API token");
+  assert.ok((await res.json()).methods.some(item=>item.method==="tiktok.snaptik"));
+  const response=await fetch(origin+"/resolve",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({method:"tiktok.snaptik",input:"https://www.tiktok.com/@example/video/1234567890123456789"})});
+  assert.equal(response.status,200,"Public Scrapr URL resolution works without API token");
+}finally{await new Promise(resolve=>publicServer.close(resolve))}
 const token="test-token-abcdefghijklmnopqrstuvwxyz";
 const server=createApp({library:mock,token});
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
