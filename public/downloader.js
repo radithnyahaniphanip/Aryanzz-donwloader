@@ -2159,7 +2159,33 @@ function socialNetworkPlan(selected=0){
         // Never substitute an unrelated recording or mislabel streamed audio.
         action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini.";
         const status=make("small","muted","Sumber ini hanya menyediakan informasi audio, bukan file MP3 langsung. Gunakan file yang memang boleh diunduh.");
-        content.append(action,status);wrap.append(content);box.append(wrap);
+        content.append(action,status);
+        const play=make("button","tag","▶ Putar audio di sini");
+        play.type="button";
+        const player=make("div","ary-spotify-inline-player");player.hidden=true;
+        play.addEventListener("click",()=>{
+          if(!player.hidden){
+            player.replaceChildren();player.hidden=true;play.textContent="▶ Putar audio di sini";return;
+          }
+          let src;
+          try{
+            src=new URL(String(info.embedUrl||""));
+            if(src.protocol!=="https:"||src.hostname!=="open.spotify.com"||
+               !/^\/embed\/(track|episode|album|playlist)\//.test(src.pathname))throw Error("Unsupported embed");
+          }catch{
+            status.textContent="Pemutar resmi Spotify tidak tersedia untuk tautan ini.";return;
+          }
+          const frame=make("iframe","ary-spotify-inline-frame");
+          frame.src=src.href;frame.title="Pemutar resmi Spotify";
+          frame.loading="lazy";frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
+          frame.setAttribute("allowfullscreen","");
+          frame.referrerPolicy="strict-origin-when-cross-origin";
+          player.replaceChildren(frame);player.hidden=false;
+          play.textContent="Tutup pemutar";
+        });
+        const note=make("small","muted","Pemutaran menggunakan Spotify resmi. Sebagian lagu hanya tersedia sebagai cuplikan atau membutuhkan login; kontrol di dalam pemutar ditentukan Spotify.");
+        content.append(play,player,note);
+        wrap.append(content);box.append(wrap);
         if(["playlist","album"].includes(info.spotifyType)){
           const playlistButton=make("button","tag","Lihat daftar lagu");
           playlistButton.type="button";playlistButton.addEventListener("click",()=>{
