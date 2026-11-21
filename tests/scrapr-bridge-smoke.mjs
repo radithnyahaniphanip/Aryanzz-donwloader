@@ -15,7 +15,7 @@ assert.ok(html.includes("/scrapr-hub.js?v=__ARYANZZ_VERSION__"));
 assert.ok(html.includes("/scrapr-hub.css?v=__ARYANZZ_VERSION__"));
 assert.ok(ui.includes('"/api/scrapr/resolve"')&&ui.includes("method.value"));
 assert.ok(ui.includes('textContent=text')&&ui.includes('textContent'));
-assert.ok(source.includes('import { handleScraprApi } from "./scrapr-integration.js"'));
+assert.ok(source.includes('import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integration.js"'));
 assert.ok(source.includes('if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);'));
 assert.ok(worker.includes("SCRAPR_BRIDGE_TOKEN")&&!html.includes("SCRAPR_BRIDGE_TOKEN"));
 assert.ok(worker.includes("SCRAPR_BRIDGE_URL")&&!html.includes("SCRAPR_BRIDGE_URL"));
