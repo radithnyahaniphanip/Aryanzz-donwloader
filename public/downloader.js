@@ -1970,6 +1970,15 @@ function socialNetworkPlan(selected=0){
     const fast=options.deep!==true;
     stopYouTubeLiveMonitor();
     const runId=++analysisRunId;
+    // Capture playlist intent before network resolution: this also determines
+    // which empty-state message to show when the source returns no streams.
+    const pendingIntent=window.ARYANZZMediaIntent;
+    const requestedMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
+      ?pendingIntent.mode:null;
+    if(requestedMediaMode){
+      delete window.ARYANZZMediaIntent;
+      delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
+    }
     const out = $("downloadResult");
     out.hidden = false;
     out.replaceChildren();
@@ -2403,16 +2412,21 @@ function socialNetworkPlan(selected=0){
       }
       if(!hasAnyFormat&&!imageGallery){
         if(isYouTube){
+          const audioRequested=requestedMediaMode==="audio";
           box.replaceChildren(
-            make("b","youtube-title","Belum tersedia MP4 langsung dari sumber"),
-            make("p","warning","Sumber ini belum menyediakan MP4 lengkap dengan audio pada resolusi tinggi. Maksimal 2K hanya ditampilkan jika file asli memang tersedia."),
-            make("p","muted","Periksa apakah video milikmu dapat diunduh di YouTube Studio atau kembali saat sumber menyediakan file yang sesuai.")
+            make("b","youtube-title",audioRequested?"Audio belum tersedia dari penyedia":"File MP4 belum tersedia dari penyedia"),
+            make("p","warning",audioRequested
+              ?"Pemeriksa belum menerima URL file audio yang diizinkan untuk video ini. Ini bukan kegagalan MP4, dan metadata playlist saja tidak menyediakan MP3."
+              :"Penyedia belum mengembalikan file MP4 lengkap dengan audio. Opsi hingga 2K hanya aktif jika berkas asli tersedia."),
+            make("p","muted",audioRequested
+              ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
+              :"Coba video lain atau unduh video milikmu melalui YouTube Studio.")
           );
-          const original=make("a","tag","Buka video di YouTube");original.href=url.href;
-          original.target="_blank";original.rel="noopener noreferrer";box.append(original);
+          const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
+          original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
           return;
         }
-        box.replaceChildren(make("b","youtube-title","Media belum dapat diambil"),make("p","warning",info.error||"Provider tidak mengirim format video/audio yang dapat diunduh. Tidak ada file yang disiapkan."));
+        box.replaceChildren(make("b","youtube-title",requestedMediaMode==="audio"?"Audio belum tersedia dari penyedia":"Media belum dapat diambil"),make("p","warning",info.error||"Penyedia tidak mengembalikan URL file audio/video yang dapat diunduh."));
         return;
       }
       box.replaceChildren();
@@ -2726,10 +2740,7 @@ function socialNetworkPlan(selected=0){
       if (info.type === "audio") mode.value = "audio";
       // Playlist "Periksa Audio / MP3" explicitly enters audio inspection.
       // The actual extension remains source-defined (MP3, M4A, Opus, etc.).
-      if(window.ARYANZZ_REQUESTED_MEDIA_MODE==="audio"||window.ARYANZZ_REQUESTED_MEDIA_MODE==="video"){
-        mode.value=window.ARYANZZ_REQUESTED_MEDIA_MODE;
-        delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
-      }
+      if(requestedMediaMode)mode.value=requestedMediaMode;
       const hasProviderDownloadFormats=Array.isArray(info.formats)&&info.formats.some(item=>item?.downloadUrl);
       if(info.providerName==="Hybrid"||hasProviderDownloadFormats){
         const videoOption=mode.querySelector('option[value="video"]');
