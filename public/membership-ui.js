@@ -8,6 +8,7 @@
     catalog: null,
     membership: { tier: "free", planName: "Free", status: "free" },
     orders: [],
+    ads: { adFreeForever: false },
     period: "monthly",
     selectedPlan: null,
     activeOrderId: "",
@@ -35,6 +36,7 @@
   const periodLabel = period => period === "yearly" ? "Tahunan" : period === "weekly" ? "Mingguan" : "Bulanan";
   const periodUnit = period => period === "yearly" ? "tahun" : period === "weekly" ? "minggu" : "bulan";
   const periodDuration = period => period === "yearly" ? "365 hari" : period === "weekly" ? "7 hari" : "30 hari";
+  const hasLifetimeAdFreeBenefit = (plan,period) => Array.isArray(plan?.adFreeForeverPeriods) && plan.adFreeForeverPeriods.includes(period);
 
   async function api(path, options) {
     const opts = options || {};
@@ -270,9 +272,9 @@
     byId("membershipAccountTitle").textContent = active
       ? "Membership " + (membership.planName || tier) + " aktif"
       : "Kamu menggunakan ARYANZZ Free";
-    byId("membershipAccountExpiry").textContent = active
-      ? "Aktif sampai " + formatDate(membership.expiresAt)
-      : "Pilih paket untuk membuka fasilitas member.";
+    byId("membershipAccountExpiry").textContent = state.ads?.adFreeForever
+      ? (active ? "Aktif sampai " + formatDate(membership.expiresAt) + " · Bebas iklan selamanya" : "Bebas iklan selamanya tetap aktif meski Membership berakhir")
+      : (active ? "Aktif sampai " + formatDate(membership.expiresAt) : "Pilih paket untuk membuka fasilitas member.");
     renderFeatureLocks();
   }
 
@@ -313,6 +315,7 @@
       card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period)));
       const list = make("ul", "");
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
+      if (hasLifetimeAdFreeBenefit(plan,state.period)) list.append(make("li","ary-membership-lifetime-adfree","✓ Nonaktifkan iklan selamanya (sekali beli, tetap berlaku)"));
       const slots = Number(plan.queueSlots?.[state.period] || 0);
       if (slots) list.append(make("li", "", "Antrean lokal hingga " + slots + " tautan sekaligus"));
       card.append(list);
@@ -373,6 +376,7 @@
     const copy = make("div", "ary-membership-cart-item-copy");
     copy.append(make("strong", "", plan.name + " · " + periodLabel(state.cart.period)));
     copy.append(make("small", "", "Masa aktif " + periodDuration(state.cart.period)));
+    if(hasLifetimeAdFreeBenefit(plan,state.cart.period))copy.append(make("small","ary-membership-lifetime-adfree","Termasuk bebas iklan selamanya setelah pembayaran terverifikasi"));
     row.append(copy, make("b", "ary-membership-cart-item-price", money(price)));
     const remove = make("button", "ary-membership-cart-remove", "Hapus");
     remove.type = "button";
@@ -463,7 +467,7 @@
     const price = priceForPeriod(plan, state.period);
     byId("membershipCheckoutTitle").textContent = "Checkout " + plan.name;
     byId("membershipCheckoutSummary").textContent =
-      money(price) + " untuk " + periodDuration(state.period) + ".";
+      money(price) + " untuk " + periodDuration(state.period) + "." + (hasLifetimeAdFreeBenefit(plan,state.period)?" Termasuk bebas iklan selamanya setelah pembayaran terverifikasi.":"");
     byId("membershipCart").hidden = true;
     byId("membershipCartToggle").setAttribute("aria-expanded", "false");
     byId("membershipCheckout").hidden = false;
@@ -861,6 +865,8 @@
     }
     state.identityReady = true;
     state.membership = result.data.membership || state.membership;
+    state.ads = result.data.ads || {adFreeForever:false};
+    window.dispatchEvent(new CustomEvent("aryanzz:ads-entitlement-changed",{detail:{adFreeForever:state.ads.adFreeForever===true}}));
     state.orders = Array.isArray(result.data.orders) ? result.data.orders : [];
     window.dispatchEvent(new CustomEvent("aryanzz:membership-updated", {detail:{tier: state.membership.tier || "free",billingPeriod:state.membership.billingPeriod || "monthly",status:state.membership.status || "free"}}));
     renderAccount();
