@@ -22,6 +22,7 @@
     rateLimitUntil: 0,
     rateLimitAttempts: 0,
     rateLimitSource: "airpay",
+    rateLimitOrigin: "local",
     rateLimitTimer: null
   };
 
@@ -84,9 +85,9 @@
     byId("membershipCheckoutErrorText").textContent = localCooldown
       ? "Lima percobaan QRIS dalam waktu singkat. ARYANZZ memberi jeda 20 detik agar tombol tidak diklik berulang; ini berbeda dengan batas resmi AirPay."
       : rateLimited
-      ? state.rateLimitAttempts > 1
-        ? "AirPay kembali menolak permintaan. Tidak ada percobaan ulang otomatis; jeda berikutnya diperpanjang agar tidak terus ditolak."
-        : "AirPay belum menerima pembuatan QRIS. ARYANZZ menghentikan permintaan selama jeda, tanpa percobaan ulang otomatis." : merchantBlocked
+      ? state.rateLimitOrigin === "provider"
+        ? "AirPay menolak permintaan dan memberi waktu tunggu resmi. QRIS belum diterbitkan; tombol coba hanya aktif setelah waktu tersebut selesai."
+        : "AirPay menolak permintaan tanpa memberi waktu tunggu. ARYANZZ memberi jeda tetap 20 detik; tidak ada percobaan otomatis atau kenaikan timer." : merchantBlocked
       ? "AirPay menolak pembuatan invoice (HTTP 403). Dokumentasi AirPay menyebut kode ini sebagai status merchant dibanned. Status akun/izin API perlu diperiksa oleh dukungan AirPay; masuk dasbor saja tidak memastikan API QRIS live sudah aktif."
       : apiForbidden
         ? "AirPay belum menerbitkan invoice (HTTP 403), jadi belum ada QRIS yang bisa dipindai. Error ini datang dari gateway, bukan karena akun ARYANZZ diblokir. Minta dukungan AirPay memeriksa izin API QRIS untuk API Key live yang terpasang. Key sandbox berawalan ak_test_ hanya untuk simulasi dan tidak dapat menerima pembayaran sungguhan."
@@ -115,11 +116,11 @@
       retry.hidden = false;
       retry.disabled = blocked || state.checkoutBusy || !!state.activeOrderId;
       retry.textContent = blocked
-        ? (state.rateLimitSource === "aryanzz" ? "Jeda ARYANZZ " : "Jeda AirPay ") + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
-        : "Periksa kesiapan AirPay";
+        ? (state.rateLimitSource === "aryanzz" || state.rateLimitOrigin !== "provider" ? "Jeda keamanan " : "Jeda AirPay ") + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
+        : "Coba terbitkan QRIS";
       const errorText = byId("membershipCheckoutErrorText");
       if (!blocked && errorText && !state.checkoutBusy) {
-        errorText.textContent = "Jeda berakhir. Tidak ada invoice yang dibuat otomatis. Periksa kesiapan, lalu pilih satu metode QRIS jika ingin mencoba lagi.";
+        errorText.textContent = "Jeda selesai. QRIS tidak akan dibuat otomatis. Tekan Coba terbitkan QRIS untuk mengirim satu permintaan baru ke AirPay.";
       }
     }
     methods.forEach(button => {
@@ -140,6 +141,7 @@
     state.rateLimitUntil = Math.max(Date.now(), until);
     state.rateLimitAttempts = Math.max(1, Number(details.rateLimitAttempts) || 1);
     state.rateLimitSource = details.rateLimitSource === "aryanzz" || details.code === "ARYANZZ_CHECKOUT_COOLDOWN" ? "aryanzz" : "airpay";
+    state.rateLimitOrigin = details.rateLimitOrigin === "provider" ? "provider" : "local";
     setCheckoutError(
       state.rateLimitSource === "aryanzz" ? "Jeda pengaman setelah 5 percobaan checkout." : "AirPay sedang membatasi pembuatan invoice QRIS.",
       state.rateLimitSource === "aryanzz" ? "ARYANZZ_CHECKOUT_COOLDOWN" : "AIRPAY_RATE_LIMITED"
@@ -151,27 +153,32 @@
   }
 
   async function checkAirPayReadiness() {
+    // Explicit manual retry only: after the countdown no QR is created until
+    // a person taps this button. A GET first checks shared server cooldown.
     if (state.checkoutBusy || state.activeOrderId || syncAirPayCooldownUI()) return;
     const retry = byId("membershipCheckoutRetry");
     if (retry) retry.disabled = true;
     try {
       const result = await api("/api/membership/payment-config", { method: "GET" });
-      if (!result.response.ok || !result.data.ok) throw new Error("Status AirPay belum bisa diperiksa.");
+      if (!result.response.ok || !result.data.ok) throw new Error("Status checkout belum dapat diperiksa.");
       state.paymentConfig = result.data;
       state.checkoutEnabled = !!(result.data.checkoutEnabled && result.data.identityReady);
       if (result.data.rateLimited) {
         showAirPayCooldown(result.data);
-      } else if (!state.checkoutEnabled) {
-        setCheckoutError("Konfigurasi checkout AirPay belum siap.", "AIRPAY_KEY_NOT_CONFIGURED");
-      } else {
-        state.rateLimitAttempts = 0;
-        state.rateLimitUntil = 0;
-        setCheckoutError("Pemeriksaan selesai. Kesiapan API sudah dicek, tetapi pembuatan invoice masih bergantung pada AirPay.", "AIRPAY_RATE_LIMITED");
-        const message = byId("membershipCheckoutErrorText");
-        if (message) message.textContent = "Tidak ada invoice baru dibuat. Jika AirPay masih menolak (429), checkout akan dijeda lebih lama.";
+        return;
       }
+      if (!state.checkoutEnabled) {
+        setCheckoutError("Konfigurasi checkout belum siap. Periksa akun dan AirPay.", "AIRPAY_KEY_NOT_CONFIGURED");
+        return;
+      }
+      state.rateLimitAttempts = 0;
+      state.rateLimitUntil = 0;
+      state.rateLimitOrigin = "local";
+      setCheckoutError("");
+      // This performs at most one new create call from a deliberate tap.
+      await submitCheckout({ preventDefault() {} });
     } catch (error) {
-      setMessage(error.message || "Status AirPay belum tersedia.", "warning");
+      setCheckoutError(error.message || "Koneksi AirPay belum tersedia.", "AIRPAY_CREATE_FAILED");
     } finally { syncAirPayCooldownUI(); }
   }
 
@@ -422,7 +429,9 @@
     setCheckoutError("");
     if (state.rateLimitAttempts) showAirPayCooldown({
       rateLimitUntil: state.rateLimitUntil,
-      rateLimitAttempts: state.rateLimitAttempts
+      rateLimitAttempts: state.rateLimitAttempts,
+      rateLimitOrigin: state.rateLimitOrigin,
+      rateLimitSource: state.rateLimitSource
     });
     const createButton = byId("membershipCreateInvoice");
     if (!state.checkoutEnabled) {
@@ -643,6 +652,7 @@
         error.rateLimitUntil = Number(result.data.rateLimitUntil || 0);
         error.rateLimitAttempts = Number(result.data.rateLimitAttempts || 0);
         error.rateLimitSource = String(result.data.rateLimitSource || "airpay");
+        error.rateLimitOrigin = String(result.data.rateLimitOrigin || "local");
         throw error;
       }
 
