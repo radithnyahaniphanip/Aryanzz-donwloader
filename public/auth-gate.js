@@ -114,7 +114,9 @@
     if (tabs) tabs.hidden = ["aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"].includes(id);
     const needsServerCaptcha = config.ready && (id === "aryLoginForm" || (config.registrationReady && ["aryRegisterForm","aryResetStartForm"].includes(id)));
     if ($("aryAuthCaptcha")) $("aryAuthCaptcha").hidden = !needsServerCaptcha;
+    if (!needsServerCaptcha && $("aryAuthCaptchaRecovery")) $("aryAuthCaptchaRecovery").hidden = true;
     document.querySelectorAll(".ary-local-captcha").forEach(node => { node.hidden = needsServerCaptcha; });
+    if (needsServerCaptcha) loadCaptcha();
     $("aryAuthTitle").textContent = id === "aryRegisterForm" ? "Buat akun ARYANZZ." : id === "aryLoginForm" ? "Selamat datang kembali." : id === "aryResetStartForm" ? "Reset password." : "Verifikasi email.";
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = id === "aryResetStartForm" || id === "aryResetVerifyForm";
@@ -157,17 +159,76 @@
     try { if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId); } catch {}
     return token;
   }
-  function loadCaptcha() {
-    if (!config.ready || !config.captchaSiteKey || widgetId !== null) return;
-    const mount = $("aryAuthCaptcha"); if (!mount) return;
+  function captchaRecovery(text, errorCode = "") {
+    captchaToken = "";
+    const recovery = $("aryAuthCaptchaRecovery");
+    const label = $("aryAuthCaptchaRecoveryText");
+    const code = String(errorCode || "").replace(/[^0-9]/g, "").slice(0, 6);
+    const note = code === "110200"
+      ? "Hostname website tidak diizinkan oleh sitekey Turnstile. Tambahkan hostname Worker di Cloudflare Turnstile."
+      : code === "110100"
+      ? "Sitekey Turnstile tidak valid; periksa konfigurasi di dashboard Cloudflare."
+      : String(text || "Turnstile tidak dapat terhubung. Periksa jaringan lalu pilih Muat ulang CAPTCHA.");
+    if (label) label.textContent = note + (code ? " (kode " + code + ")" : "");
+    if (recovery) recovery.hidden = false;
+    say("Verifikasi Cloudflare belum tersedia. Login online memerlukan CAPTCHA yang valid.", true);
+  }
+  function loadCaptcha(force = false) {
+    if (!config.ready) return;
+    const mount = $("aryAuthCaptcha");
+    if (!mount) return;
+    if (!config.captchaSiteKey) {
+      captchaRecovery("Sitekey CAPTCHA belum dikonfigurasi di Cloudflare.");
+      return;
+    }
+    if (force) {
+      captchaToken = "";
+      try { if (window.turnstile && widgetId !== null) window.turnstile.remove(widgetId); } catch {}
+      widgetId = null;
+      mount.replaceChildren();
+      if ($("aryAuthCaptchaRecovery")) $("aryAuthCaptchaRecovery").hidden = true;
+    }
+    if (widgetId !== null) return;
     const render = () => {
       if (!window.turnstile || widgetId !== null) return;
-      try { widgetId = window.turnstile.render(mount, { sitekey: config.captchaSiteKey, theme: "light", callback: token => { captchaToken = String(token || ""); }, "expired-callback": () => { captchaToken = ""; }, "error-callback": () => { captchaToken = ""; say("CAPTCHA gagal dimuat. Muat ulang halaman.", true); } }); }
-      catch { say("CAPTCHA belum dapat dimuat. Periksa konfigurasi Turnstile.", true); }
+      try {
+        widgetId = window.turnstile.render(mount, {
+          sitekey: config.captchaSiteKey,
+          theme: "auto",
+          appearance: "always",
+          "refresh-expired": "auto",
+          callback: token => {
+            captchaToken = String(token || "");
+            if ($("aryAuthCaptchaRecovery")) $("aryAuthCaptchaRecovery").hidden = true;
+            if (captchaToken) say("CAPTCHA berhasil diverifikasi. Silakan lanjut masuk.");
+          },
+          "expired-callback": () => { captchaToken = ""; captchaRecovery("Verifikasi kedaluwarsa. Tekan Muat ulang CAPTCHA."); },
+          "timeout-callback": () => { captchaToken = ""; captchaRecovery("Waktu verifikasi habis. Tekan Muat ulang CAPTCHA."); },
+          "error-callback": code => { captchaRecovery("Turnstile gagal memuat tantangan. Periksa jaringan, DNS pribadi, dan hostname website.", code); return true; }
+        });
+      } catch { captchaRecovery("Widget Turnstile gagal dibuat; periksa sitekey dan domain website."); }
     };
-    if (window.turnstile) { render(); return; }
-    if (document.querySelector('script[data-aryanzz-turnstile="1"]')) return;
-    const script = document.createElement("script"); script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; script.async = true; script.defer = true; script.dataset.aryanzzTurnstile = "1"; script.onload = render; script.onerror = () => say("CAPTCHA gagal dimuat. Periksa koneksi lalu muat ulang.", true); document.head.appendChild(script);
+    if (window.turnstile) {
+      if (typeof window.turnstile.ready === "function") window.turnstile.ready(render);
+      else render();
+      return;
+    }
+    const existing = document.querySelector('script[data-aryanzz-turnstile="1"]');
+    if (existing) {
+      if (force) existing.remove();
+      else return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.dataset.aryanzzTurnstile = "1";
+    script.onload = () => {
+      if (window.turnstile?.ready) window.turnstile.ready(render);
+      else render();
+    };
+    script.onerror = () => captchaRecovery("Tidak dapat menghubungi challenges.cloudflare.com. Periksa internet, DNS pribadi, VPN, atau adblock.");
+    document.head.appendChild(script);
   }
   const normalizeEmail = value => String(value || "").normalize("NFKC").trim().toLowerCase();
   function storedEmail(user) { return normalizeEmail(user?.email || user?.emailAddress || user?.email_address || user?.gmail || user?.mail || user?.account?.email || ""); }
@@ -458,6 +519,11 @@
     if($("aryLegacyMigrate"))$("aryLegacyMigrate").hidden = true;
     $("aryAccountOpen")?.addEventListener("click",()=>openAccount("login"));
     $("aryAuthClose")?.addEventListener("click",closeAccount);
+    $("aryAuthCaptchaRetry")?.addEventListener("click", () => {
+      if (!config.ready) { say("Layanan akun online belum siap, CAPTCHA server tidak dapat diaktifkan.", true); return; }
+      say("Memuat ulang CAPTCHA Cloudflare…");
+      loadCaptcha(true);
+    });
     gate.addEventListener("click",event=>{if(event.target===gate)closeAccount();});
     $("accountLogout")?.addEventListener("click", async () => {
       try { await post("/api/auth/logout", {}); } catch {}
