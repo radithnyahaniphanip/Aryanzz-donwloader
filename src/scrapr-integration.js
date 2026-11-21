@@ -43,6 +43,41 @@ async function upstream(config,path,method="GET",body=null,headers={},timeout=70
     return{status:response.status,data:json};
   }finally{clearTimeout(timer)}
 }
+// Optional, bounded media-only rescue for the main ARYANZZ downloader.
+// Unlike the Scrapr Hub, this runs only if the normal provider has no usable media.
+// Scrapr's YouTube methods are not reliable HD muxers or general title search.
+const AUTO_MEDIA_METHODS={
+  tiktok:["tiktok.snaptik","tiktok.tiktokio"],
+  instagram:["instagram.direct","instagram.snapsave"],
+  threads:["threads.threadster"]
+};
+export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11000){
+  const config=bridgeConfig(env),methods=AUTO_MEDIA_METHODS[platform];
+  if(!config||!methods)return null;
+  let source;try{source=new URL(input)}catch{return null}
+  if(source.protocol!=="https:"||source.username||source.password||source.port||input.length>2048)return null;
+  const timeout=Math.max(3000,Math.min(14000,Number(timeoutMs)||11000));
+  const jobs=methods.map(async method=>{
+    const response=await upstream(config,"/resolve","POST",{method,input:source.href,format:"mp4"}, {},timeout);
+    const body=response.data;
+    if(response.status!==200||body?.ok!==true||!Array.isArray(body.downloads))throw Error("Provider tidak menyediakan media");
+    const downloads=body.downloads.filter(item=>{
+      try{
+        const url=new URL(item?.url);
+        return url.protocol==="https:"&&!url.username&&!url.password&&!url.port
+          &&/video|audio|mp4|mp3|m4a|webm/i.test(String(item?.type||"")+" "+String(item?.quality||""));
+      }catch{return false}
+    }).slice(0,12).map(item=>({
+      url:item.url,type:String(item.type||"video").slice(0,30),
+      quality:String(item.quality||"Sumber").slice(0,60)
+    }));
+    if(!downloads.length)throw Error("Tidak ada tautan media");
+    return {title:String(body.title||"Media").slice(0,180),thumbnail:body.thumbnail||null,
+      downloads,method,provider:"@coflyn/scrapr"};
+  });
+  try{return await Promise.any(jobs)}catch{return null}
+}
+
 export async function handleScraprApi(request,env){
   const u=new URL(request.url),path=u.pathname,config=bridgeConfig(env);
   if(path==="/api/scrapr/status"&&request.method==="GET"){

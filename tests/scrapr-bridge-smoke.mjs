@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
-import {handleScraprApi} from "../src/scrapr-integration.js";
+import {handleScraprApi,resolveScraprMediaFallback} from "../src/scrapr-integration.js";
 const require=createRequire(import.meta.url);
 const {createApp,catalogue,inputAllowed,cleanResult,publicUrl}=require("../integrations/scrapr-bridge/server.cjs");
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -15,7 +15,7 @@ assert.ok(html.includes("/scrapr-hub.js?v=__ARYANZZ_VERSION__"));
 assert.ok(html.includes("/scrapr-hub.css?v=__ARYANZZ_VERSION__"));
 assert.ok(ui.includes('"/api/scrapr/resolve"')&&ui.includes("method.value"));
 assert.ok(ui.includes('textContent=text')&&ui.includes('textContent'));
-assert.ok(source.includes('import { handleScraprApi } from "./scrapr-integration.js"'));
+assert.ok(source.includes('import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integration.js"'));
 assert.ok(source.includes('if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);'));
 assert.ok(worker.includes("SCRAPR_BRIDGE_TOKEN")&&!html.includes("SCRAPR_BRIDGE_TOKEN"));
 assert.ok(worker.includes("SCRAPR_BRIDGE_URL")&&!html.includes("SCRAPR_BRIDGE_URL"));
@@ -104,4 +104,31 @@ try{
  assert.equal(catalogResponse.connected,true);
  assert.equal(catalogResponse.methodCount,4);
 }finally{globalThis.fetch=oldFetch}
+// Main downloader fallback: one method may fail, but another real provider can
+// return genuine links. A successful HTTP response with zero media is NOT success.
+assert.ok(source.includes("resolveScraprMediaFallback(parsed.href,env,key"),"Primary resolver must actually call Scrapr as a fallback");
+assert.ok(source.includes("return withScraprRescue(primary)"),"Fast/native fallback cases must be connected");
+const originalFetch=globalThis.fetch;
+try{
+  const requested=[];
+  globalThis.fetch=async (url,options)=>{
+    assert.equal(String(url),"https://scrapr-host.example/resolve");
+    const body=JSON.parse(options.body);requested.push(body.method);
+    if(body.method==="tiktok.snaptik")return Response.json({ok:false,message:"Provider down"},{status:422});
+    if(body.method==="tiktok.tiktokio")return Response.json({ok:true,title:"TikTok publish",
+      downloads:[{url:"https://media.example/cdn/video.mp4",type:"video",quality:"720p"},
+        {url:"javascript:alert(1)",type:"video",quality:"bad"}]});
+    return Response.json({ok:true,downloads:[]});
+  };
+  const live=await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/1234567890123456789",
+    {SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok",5000);
+  assert.equal(live.method,"tiktok.tiktokio");
+  assert.equal(live.downloads.length,1,"Reject unsafe download schemes from third-party provider");
+  assert.equal(live.downloads[0].quality,"720p");
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio"].sort());
+  assert.equal(await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/123",{},"tiktok"),null);
+  assert.equal(await resolveScraprMediaFallback("https://localhost:9000/admin",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok"),null);
+  assert.equal(await resolveScraprMediaFallback("https://www.youtube.com/watch?v=abc",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"youtube"),null,
+    "Scrapr is not a replacement for HD YouTube muxing or title search");
+}finally{globalThis.fetch=originalFetch}
 console.log("ARYANZZ Scrapr MIT Node bridge, all-module catalogue, protected API, SSRF guards, UI and offline status passed.");
