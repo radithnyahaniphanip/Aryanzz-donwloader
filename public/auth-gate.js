@@ -109,12 +109,32 @@
     window.dispatchEvent(new CustomEvent("aryanzz:auth-change",{detail:{userId:String(user?.id||""),authenticated:!!user,localOnly:!!localOnly}}));
   }
   function showStep(id) {
-    for (const form of ["aryRegisterForm","aryLoginForm","aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"]) if ($(form)) $(form).hidden = form !== id;
+    // One and only one active form: hidden HTML alone was overridden by
+    // legacy layout rules on mobile. Explicit display/inert prevents a
+    // "Daftar" tab with login fields still rendered underneath.
+    for (const name of ["aryRegisterForm","aryLoginForm","aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"]) {
+      const form = $(name);
+      if (!form) continue;
+      const visible = name === id;
+      form.hidden = !visible;
+      form.inert = !visible;
+      form.setAttribute("aria-hidden", String(!visible));
+      form.style.setProperty("display", visible ? "grid" : "none", "important");
+    }
+    if (gate) gate.dataset.authStep = id;
     const tabs = $("aryAuthTabs");
     if (tabs) tabs.hidden = ["aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"].includes(id);
-    const needsServerCaptcha = config.ready && (id === "aryLoginForm" || (config.registrationReady && ["aryRegisterForm","aryResetStartForm"].includes(id)));
+    // Reset endpoint requires Turnstile whenever server login is ready,
+    // independently of whether the email-registration service is configured.
+    const needsServerCaptcha = config.ready && (id === "aryLoginForm" || id === "aryResetStartForm" || (config.registrationReady && id === "aryRegisterForm"));
     if ($("aryAuthCaptcha")) $("aryAuthCaptcha").hidden = !needsServerCaptcha;
     if (!needsServerCaptcha && $("aryAuthCaptchaRecovery")) $("aryAuthCaptchaRecovery").hidden = true;
+    const captchaActions = $("aryAuthCaptchaActions");
+    if (captchaActions) captchaActions.hidden = !needsServerCaptcha;
+    const captchaHelp = $("aryAuthCaptchaHelp");
+    if (captchaHelp) captchaHelp.hidden = !needsServerCaptcha;
+    const registerNotice = $("aryAuthRegistrationNotice");
+    if (registerNotice) registerNotice.hidden = !(id === "aryRegisterForm" && !config.registrationReady);
     document.querySelectorAll(".ary-local-captcha").forEach(node => { node.hidden = needsServerCaptcha; });
     if (needsServerCaptcha) loadCaptcha();
     $("aryAuthTitle").textContent = id === "aryRegisterForm" ? "Buat akun ARYANZZ." : id === "aryLoginForm" ? "Selamat datang kembali." : id === "aryResetStartForm" ? "Reset password." : "Verifikasi email.";
@@ -137,7 +157,13 @@
       if ($("aryResetStartSubmit")) $("aryResetStartSubmit").textContent = "Periksa email dan perangkat";
     }
     showStep(value === "register" ? "aryRegisterForm" : value === "reset" ? "aryResetStartForm" : "aryLoginForm");
-    document.querySelectorAll("[data-auth-mode]").forEach(button => button.classList.toggle("active", button.dataset.authMode === value));
+    document.querySelectorAll("[data-auth-mode]").forEach(button => {
+      const active = button.dataset.authMode === value;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    const scrollBox = gate?.querySelector(".ary-auth-shell");
+    if (scrollBox) scrollBox.scrollTop = 0;
     if (value === "register" && !config.registrationReady) say("Pendaftaran lokal tersedia di HP ini. Email belum terverifikasi; sinkronisasi, pemulihan akun, dan Membership online masih memerlukan akun server yang terverifikasi.");
   }
   async function post(path, data) {
@@ -154,7 +180,10 @@
   }
   function takeCaptcha() {
     if (!config.ready) return "";
-    if (!captchaToken) { say("Selesaikan verifikasi CAPTCHA terlebih dahulu.", true); return ""; }
+    if (!captchaToken) {
+      captchaRecovery("CAPTCHA belum berhasil diverifikasi. Pastikan tantangan Cloudflare muncul, lalu tekan Muat ulang CAPTCHA jika kosong.");
+      return "";
+    }
     const token = captchaToken; captchaToken = "";
     try { if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId); } catch {}
     return token;
@@ -171,7 +200,9 @@
       : String(text || "Turnstile tidak dapat terhubung. Periksa jaringan lalu pilih Muat ulang CAPTCHA.");
     if (label) label.textContent = note + (code ? " (kode " + code + ")" : "");
     if (recovery) recovery.hidden = false;
-    say("Verifikasi Cloudflare belum tersedia. Login online memerlukan CAPTCHA yang valid.", true);
+    const help = $("aryAuthCaptchaHelp");
+    if (help) help.textContent = note;
+    say("CAPTCHA belum berhasil. Verifikasi asli Cloudflare tetap wajib sebelum login atau reset online.", true);
   }
   function loadCaptcha(force = false) {
     if (!config.ready) return;
@@ -189,6 +220,8 @@
       if ($("aryAuthCaptchaRecovery")) $("aryAuthCaptchaRecovery").hidden = true;
     }
     if (widgetId !== null) return;
+    const help = $("aryAuthCaptchaHelp");
+    if (help) help.textContent = "Memuat verifikasi Cloudflare. Jika kotak kosong atau tidak terhubung, tekan Muat ulang CAPTCHA.";
     const render = () => {
       if (!window.turnstile || widgetId !== null) return;
       try {
@@ -200,7 +233,10 @@
           callback: token => {
             captchaToken = String(token || "");
             if ($("aryAuthCaptchaRecovery")) $("aryAuthCaptchaRecovery").hidden = true;
-            if (captchaToken) say("CAPTCHA berhasil diverifikasi. Silakan lanjut masuk.");
+            if (captchaToken) {
+              if (help) help.textContent = "Verifikasi keamanan berhasil. Kamu bisa melanjutkan proses.";
+              say("CAPTCHA berhasil diverifikasi. Silakan lanjut.");
+            }
           },
           "expired-callback": () => { captchaToken = ""; captchaRecovery("Verifikasi kedaluwarsa. Tekan Muat ulang CAPTCHA."); },
           "timeout-callback": () => { captchaToken = ""; captchaRecovery("Waktu verifikasi habis. Tekan Muat ulang CAPTCHA."); },
@@ -497,7 +533,8 @@
     window.ARYANZZAccountOpen=true;
     if(gate){gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
     mode(initialMode==="register"?"register":"login");
-    $("aryLoginIdentifier")?.focus({preventScroll:true});
+    // Do not autofocus a hidden login field when opening registration on
+    // Android: this could reopen the keyboard and obscure the active form.
   }
   function closeAccount(){
     window.ARYANZZAccountOpen=false;
@@ -519,7 +556,7 @@
     if($("aryLegacyMigrate"))$("aryLegacyMigrate").hidden = true;
     $("aryAccountOpen")?.addEventListener("click",()=>openAccount("login"));
     $("aryAuthClose")?.addEventListener("click",closeAccount);
-    $("aryAuthCaptchaRetry")?.addEventListener("click", () => {
+    for (const retry of ["aryAuthCaptchaRetry","aryAuthCaptchaRetryAlways"]) $(retry)?.addEventListener("click", () => {
       if (!config.ready) { say("Layanan akun online belum siap, CAPTCHA server tidak dapat diaktifkan.", true); return; }
       say("Memuat ulang CAPTCHA Cloudflare…");
       loadCaptcha(true);
@@ -564,7 +601,7 @@
       if(localUser)say("Login lokal dinonaktifkan untuk pemulihan sesi otomatis. Data akun lama tetap tersedia untuk login dan migrasi ke akun server.");
     }
     if($("aryLoginSubmit"))$("aryLoginSubmit").disabled=false;
-    if($("aryRegisterSubmit")){$("aryRegisterSubmit").disabled=false;$("aryRegisterSubmit").textContent=config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";}
+    if($("aryRegisterSubmit")){$("aryRegisterSubmit").disabled=false;$("aryRegisterSubmit").textContent=config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal (perangkat ini)";}
     if($("aryAuthFoot"))$("aryAuthFoot").textContent=config.registrationReady
       ?"Akun server memakai verifikasi email. ID ARYANZZ dan Membership tersimpan pada akun yang sama."
       :"Buat dan masuk akun lokal di browser ini tanpa email verifikasi. Untuk akun online, pemulihan, dan Membership lintas perangkat, layanan email verifikasi harus diaktifkan.";

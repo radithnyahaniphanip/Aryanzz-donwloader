@@ -55,3 +55,20 @@
  .ary-auth-shell{max-height:calc(100vh - 14px);border-radius:17px!important}
  .ary-auth-brand .ary-auth-free{display:none}
 }
+
+/* Video regression 2026-11-22: mobile account modal remains deterministic and actionable. */
+.ary-auth-form[hidden],.ary-auth-registration-notice[hidden],.ary-auth-captcha-actions[hidden],
+.ary-auth-captcha-recovery[hidden],.ary-auth-captcha[hidden]{display:none!important}
+#aryAuthGate .ary-auth-form:not([hidden]){width:100%;min-width:0}
+.ary-auth-registration-notice{display:grid;gap:7px;margin:3px 0;padding:12px 13px;border:1px solid rgba(237,177,98,.35);border-radius:12px;background:rgba(119,74,23,.18);color:#e6d6b4;font-size:11px;line-height:1.5}
+.ary-auth-registration-notice b{color:#ffdda5;font-size:12px}
+.ary-auth-captcha-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:5px 0 3px}
+.ary-auth-captcha-actions span{font-size:10px;color:#a9bed4;line-height:1.5;flex:1 1 160px;min-width:0}
+.ary-auth-captcha-retry{background:#172c49;border:1px solid #587fb4;border-radius:10px;padding:9px 11px;color:#e9f7ff;font-size:11px;font-weight:800;min-height:40px;cursor:pointer}
+.ary-auth-captcha-retry:focus-visible{outline:2px solid #84e6f7;outline-offset:3px}
+.ary-auth-captcha{max-width:100%;min-height:66px;overflow:auto}
+.ary-auth-captcha iframe{max-width:100%}
+@media(max-width:420px){#aryAuthGate .ary-auth-shell{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior:contain}
+ #aryAuthGate .ary-auth-captcha-actions{align-items:stretch}
+ #aryAuthGate .ary-auth-captcha-retry{width:100%}
+}

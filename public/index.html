@@ -1710,7 +1710,8 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
    <label>Konfirmasi password<div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryStrengthBar"></i></div><b id="aryStrengthLabel">Kekuatan password: belum diisi</b></div>
    <div class="ary-local-captcha"><div class="ary-local-captcha-label" id="aryRegCaptchaQuestion">Verifikasi manusia</div><input id="aryRegCaptchaAnswer" type="number" inputmode="numeric" placeholder="Jawaban" required></div>
-   <small class="ary-auth-hint">Gunakan huruf besar, huruf kecil, angka, dan simbol. Untuk mencegah spam, ARYANZZ menyimpan ID acak browser pada cookie pihak pertama; bukan IMEI atau nomor seri perangkat.</small>
+   <div id="aryAuthRegistrationNotice" class="ary-auth-registration-notice" hidden role="status"><b>Pendaftaran online belum tersedia.</b><span>Server sedang menunggu layanan pengiriman kode verifikasi email. Kamu boleh membuat akun lokal di browser ini, tetapi akun lokal belum bisa digunakan untuk sinkronisasi lintas HP, reset melalui email, atau aktivasi Membership online.</span></div>
+   <small class="ary-auth-hint">Gunakan huruf besar, huruf kecil, angka, dan simbol. ID perangkat adalah identitas browser acak, bukan IMEI atau nomor seri.</small>
    <button class="ary-auth-submit" type="submit" id="aryRegisterSubmit">Buat akun ARYANZZ</button>
   </form>
   <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
@@ -1760,6 +1761,10 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
   </form>
   <div class="ary-captcha-section">
     <div id="aryAuthCaptcha" class="ary-auth-captcha" hidden aria-label="Verifikasi CAPTCHA Cloudflare Turnstile"></div>
+     <div id="aryAuthCaptchaActions" class="ary-auth-captcha-actions" hidden>
+      <span id="aryAuthCaptchaHelp" role="status" aria-live="polite">Verifikasi Cloudflare diperlukan sebelum melanjutkan.</span>
+      <button id="aryAuthCaptchaRetryAlways" type="button" class="ary-auth-captcha-retry">Muat ulang CAPTCHA</button>
+     </div>
     <div id="aryAuthCaptchaRecovery" class="ary-auth-captcha-recovery" role="status" hidden>
       <span id="aryAuthCaptchaRecoveryText">Verifikasi keamanan belum tersedia.</span>
       <button id="aryAuthCaptchaRetry" type="button">Muat ulang CAPTCHA</button>

@@ -200,6 +200,45 @@
     vi:{tools:"Trung tâm công cụ",profile:"Hồ sơ của tôi",avatar:"Studio Avatar",languages:"Studio ngôn ngữ",random:"Ngẫu nhiên",download:"Tải PNG",use:"Dùng làm ảnh hồ sơ",apply:"Áp dụng",reset:"Tiếng Indonesia",search:"Tìm công cụ..."},
     th:{tools:"ศูนย์เครื่องมือ",profile:"โปรไฟล์ของฉัน",avatar:"สตูดิโออวาตาร์",languages:"สตูดิโอภาษา",random:"สุ่ม",download:"ดาวน์โหลด PNG",use:"ใช้เป็นรูปโปรไฟล์",apply:"ใช้ภาษา",reset:"ภาษาอินโดนีเซีย",search:"ค้นหาเครื่องมือ..."}
   };
+  // Extend translations from isolated headings to a coherent navigation and
+  // homepage experience. Untranslated locales continue to have a truthful
+  // Indonesian fallback rather than mixing the previously selected language.
+  const extended = {
+    id:{navHome:"Beranda",navTools:"Alat",navLibrary:"Pustaka",navOwner:"Pemilik",navProfile:"Profil",navMember:"Member",
+      heroLine1:"Semua berawal",heroLine2:"dari satu tautan",heroIntro:"Satu tautan untuk menemukan, mengelola, dan mengolah media publik. Semua dimulai di sini.",
+      workHeading:"Tempel tautan, mulai berkarya",linkMode:"↗ Tempel tautan",titleMode:"⌕ Cari judul",
+      toolsIntro:"Temukan alat untuk mengelola media, membuat konten, dan menyelesaikan pekerjaan. Pilih kategori atau cari nama alat.",
+      libraryTitle:"Pustaka",regTab:"Daftar akun",loginTab:"Masuk",forgot:"Lupa password?",
+      searchLang:"Cari bahasa",selectLang:"Bahasa pilihan",
+      searchLangHint:"Cari nama bahasa atau kode...",
+      avatarIntro:"Rancang avatar orisinal di perangkatmu. Mode anime, voxel 3D-look ala game blok, pixel, komik, cyber, robot, dan abstrak. Ini generator ilustrasi lokal, bukan model AI cloud.",
+      langIntro:"Pilih bahasa tampilan dan baca informasi dukungan. Bahasa yang telah diterjemahkan penuh untuk panel inti diberi tanda khusus; bahasa lain tersedia untuk pemilihan, namun belum semua konten memiliki terjemahan manual."},
+    en:{navHome:"Home",navTools:"Tools",navLibrary:"Library",navOwner:"Creator",navProfile:"Profile",navMember:"Member",
+      heroLine1:"Everything starts",heroLine2:"with one link",heroIntro:"Find, organize, and process public media from a single link. Start here.",
+      workHeading:"Paste a link, start creating",linkMode:"↗ Paste link",titleMode:"⌕ Search by title",
+      toolsIntro:"Discover tools for media, creativity, and everyday tasks. Filter by category or search for a tool.",
+      libraryTitle:"Library",regTab:"Sign up",loginTab:"Sign in",forgot:"Forgot password?",
+      searchLang:"Find a language",selectLang:"Selected language",searchLangHint:"Search by language name or code...",
+      avatarIntro:"Create original avatars directly on your device. Local illustrated styles include anime, voxel, pixel art, comic and robot; no cloud AI provider is connected.",
+      langIntro:"Choose a display language. A check mark indicates reviewed translations for core labels; other content may remain in Indonesian."},
+    es:{navHome:"Inicio",navTools:"Herramientas",navLibrary:"Biblioteca",navOwner:"Creador",navProfile:"Perfil",navMember:"Miembro",
+      heroLine1:"Todo empieza",heroLine2:"con un enlace",heroIntro:"Encuentra, organiza y procesa contenido multimedia público desde un solo enlace.",
+      workHeading:"Pega un enlace y empieza a crear",linkMode:"↗ Pegar enlace",titleMode:"⌕ Buscar por título",
+      toolsIntro:"Encuentra herramientas multimedia, creativas y útiles. Elige una categoría o busca una herramienta.",
+      libraryTitle:"Biblioteca",regTab:"Crear cuenta",loginTab:"Iniciar sesión",forgot:"¿Olvidaste la contraseña?",
+      searchLang:"Buscar idioma",selectLang:"Idioma seleccionado",searchLangHint:"Busca por idioma o código...",
+      avatarIntro:"Crea avatares originales en tu dispositivo con estilos anime, voxel, píxel, cómic y robot. Es un generador local, no un servicio de IA en la nube.",
+      langIntro:"Elige un idioma de visualización. La marca de verificación indica traducciones revisadas de las etiquetas principales; parte del sitio sigue en indonesio."},
+    ms:{navHome:"Utama",navTools:"Alat",navLibrary:"Pustaka",navOwner:"Pencipta",navProfile:"Profil",navMember:"Ahli",
+      heroLine1:"Semuanya bermula",heroLine2:"dengan satu pautan",heroIntro:"Cari, urus dan proses media awam melalui satu pautan.",
+      workHeading:"Tampal pautan, mula berkarya",linkMode:"↗ Tampal pautan",titleMode:"⌕ Cari tajuk",
+      toolsIntro:"Terokai alat media, kreativiti dan tugasan harian. Pilih kategori atau cari alat.",
+      libraryTitle:"Pustaka",regTab:"Daftar akaun",loginTab:"Log masuk",forgot:"Lupa kata laluan?",
+      searchLang:"Cari bahasa",selectLang:"Bahasa pilihan",searchLangHint:"Cari bahasa atau kod...",
+      avatarIntro:"Cipta avatar ilustrasi tempatan seperti anime, voxel, seni piksel dan robot terus pada peranti. Bukan AI awan.",
+      langIntro:"Pilih bahasa paparan. Tanda semak bermaksud label asas telah diterjemahkan; kandungan lain mungkin kekal dalam bahasa Indonesia."}
+  };
+  for(const [code,values] of Object.entries(extended)) Object.assign(supported[code],values);
   const lselect=$("aryLanguageSelect"),search=$("aryLanguageSearch"),info=$("aryLanguageStatus");
   if(!lselect||!search||!info)return;
   const distinct=[...new Set(codes)].slice(0,120);
@@ -228,29 +267,66 @@
     avatar:"#avatarStudio .ary-studio-header h2",
     languages:"#languageStudio .ary-studio-header h2",
     random:"#aryAvatarRandom",download:"#aryAvatarDownload",use:"#aryAvatarApply",
-    apply:"#aryLanguageApply",reset:"#aryLanguageReset"
+    apply:"#aryLanguageApply",reset:"#aryLanguageReset",
+    navHome:'.nav [data-nav="home"] span:last-child',
+    navTools:'.nav [data-nav="allTools"] span:last-child',
+    navLibrary:'.nav [data-nav="history"] span:last-child',
+    navOwner:'.nav [data-nav="owner"] span:last-child',
+    navProfile:'.nav [data-nav="profile"] span:last-child',
+    navMember:'.nav [data-nav="membership"] span:last-child',
+    heroLine1:"#home .v89-welcome .ary-v1-hero-line:first-child",
+    heroLine2:"#home .v89-welcome .ary-v1-hero-line:last-child",
+    heroIntro:"#home .v89-welcome-copy p",
+    workHeading:"#aryWorkspaceHeadline",
+    linkMode:"#downloadLinkMode",titleMode:"#downloadTitleMode",
+    toolsIntro:"#allTools .v674-tools-head p",
+    libraryTitle:"#history .ary-library-hero h2",
+    regTab:'#aryAuthTabs [data-auth-mode="register"]',
+    loginTab:'#aryAuthTabs [data-auth-mode="login"]',
+    forgot:"#aryForgotPassword",
+    avatarIntro:"#avatarStudio .ary-studio-header p",
+    langIntro:"#languageStudio .ary-studio-header p"
   };
   function applyLanguage(code,save=true){
     const safeCode=locales.some(x=>x.code===code)?code:"id";
     if(save)try{localStorage.setItem("aryanzz.ui.language.v2",safeCode)}catch{}
     document.documentElement.lang=safeCode;
     const d=supported[safeCode];
+    const baseline=supported.id;
+    // Apply the baseline first for every label so switching a translated
+    // language -> unsupported language never leaves stale foreign strings.
+    const display={...baseline,...(d||{})};
     if(d){
       for(const [key,selector] of Object.entries(targets)){
         const node=document.querySelector(selector);
-        if(node&&d[key])node.textContent=d[key];
+        if(node&&display[key])node.textContent=display[key];
       }
       const input=$("toolSearch");
-      if(input)input.placeholder=d.search;
+      if(input)input.placeholder=display.search;
+      if(search)search.placeholder=display.searchLangHint||baseline.searchLangHint;
+      for(const [selector,key] of [
+        ['#languageStudio label[for="aryLanguageSearch"]',"searchLang"],
+        ['#languageStudio label[for="aryLanguageSelect"]',"selectLang"]
+      ]){
+        const label=document.querySelector(selector);
+        if(label && label.firstChild?.nodeType===Node.TEXT_NODE)label.firstChild.nodeValue=display[key];
+      }
       info.textContent="Bahasa "+labelOf(safeCode)+" aktif untuk label inti yang tersedia. Konten lain masih memakai bahasa aslinya.";
     }else{
-      const baseline=supported.id;
       for(const [key,selector] of Object.entries(targets)){
         const node=document.querySelector(selector);
         if(node&&baseline[key])node.textContent=baseline[key];
       }
       const input=$("toolSearch");
       if(input)input.placeholder=baseline.search;
+      if(search)search.placeholder=baseline.searchLangHint;
+      for(const [selector,key] of [
+        ['#languageStudio label[for="aryLanguageSearch"]',"searchLang"],
+        ['#languageStudio label[for="aryLanguageSelect"]',"selectLang"]
+      ]){
+        const label=document.querySelector(selector);
+        if(label && label.firstChild?.nodeType===Node.TEXT_NODE)label.firstChild.nodeValue=baseline[key];
+      }
       info.textContent="Bahasa "+labelOf(safeCode)+" dipilih. Terjemahan antarmuka belum tersedia untuk bahasa ini, jadi teks tetap bahasa Indonesia. Tidak ada terjemahan otomatis yang diklaim.";
     }
     window.dispatchEvent(new CustomEvent("aryanzz:language-change",{detail:{language:safeCode,translated:!!d}}));

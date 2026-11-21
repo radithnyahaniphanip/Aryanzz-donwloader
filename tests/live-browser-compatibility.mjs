@@ -105,6 +105,38 @@ async function openHome(context, label) {
         label+" Profile card spills outside the shared gutters");
       assert.ok(Math.abs(profileGeometry.panel.left-libraryGeometry.panel.left)<6,
         label+" Pustaka and Profil panel gutters should match");
+      // Video 2026-11-22: tapping Daftar must not leave the Login form
+      // on-screen, and Reset must display its *required* server Turnstile.
+      const openAccount=page.locator("#aryAccountOpen");
+      if(await openAccount.count() && await openAccount.isEnabled()){
+        await openAccount.click();
+        await page.locator("#aryAuthGate").waitFor({state:"visible",timeout:15000});
+        await page.locator('#aryAuthTabs [data-auth-mode="register"]').click();
+        await page.locator("#aryRegName").waitFor({state:"visible",timeout:15000});
+        assert.equal(await page.locator("#aryLoginForm").isVisible(),false,
+          label+" Daftar akun must not show login inputs");
+        assert.equal(await page.locator("#aryRegisterForm").isVisible(),true,
+          label+" Daftar akun must show registration fields");
+        await page.locator('#aryAuthTabs [data-auth-mode="login"]').click();
+        await page.locator("#aryLoginIdentifier").waitFor({state:"visible",timeout:15000});
+        assert.equal(await page.locator("#aryRegisterForm").isVisible(),false,
+          label+" Masuk must hide registration fields");
+        await page.locator("#aryForgotPassword").click();
+        await page.locator("#aryResetEmail").waitFor({state:"visible",timeout:15000});
+        assert.equal(await page.locator("#aryLoginForm").isVisible(),false,
+          label+" Reset must not show login inputs");
+        const serverConfig=await page.evaluate(async()=>{
+          try{const r=await fetch("/api/auth/config",{cache:"no-store"});return await r.json();}catch{return {};}
+        });
+        if(serverConfig.loginReady===true){
+          assert.equal(await page.locator("#aryAuthCaptcha").isVisible(),true,
+            label+" Reset requires server Turnstile even if email registration is disabled");
+          assert.equal(await page.locator("#aryAuthCaptchaRetryAlways").isVisible(),true,
+            label+" Reset must include visible CAPTCHA reload button");
+        }
+        await page.locator("#aryAuthClose").click();
+        await page.locator("#aryAuthGate").waitFor({state:"hidden",timeout:15000});
+      }
     }
     await page.locator('nav.nav button[data-nav="home"]').click();
     await page.locator("#url").waitFor({ state: "visible", timeout: 15000 });
