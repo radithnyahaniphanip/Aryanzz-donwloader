@@ -1508,7 +1508,7 @@ function socialNetworkPlan(selected=0){
               if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
               if(streamError.code==="MEDIA_VALIDATION_FAILED")throw streamError;
               if(streamError.code==="DOWNLOAD_STREAM_TOO_LARGE")return nativeHandoff("File melewati batas buffer aman; Chrome melanjutkan unduhan langsung.");
-              if(/HTTP (?:403|404|429|5\\d\\d)|kedaluwarsa|expired|signature/i.test(String(streamError?.message||streamError))){
+              if(/HTTP (?:403|404|429|5\d\d)|kedaluwarsa|expired|signature/i.test(String(streamError?.message||streamError))){
                 const recovered=await retryFreshMedia(streamError);
                 if(recovered)return recovered;
                 throw new Error("Sumber MP4 menolak stream bahkan setelah pemeriksaan ulang. "+String(streamError?.message||streamError).slice(0,150));
@@ -1524,7 +1524,7 @@ function socialNetworkPlan(selected=0){
           if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
           if(streamError.code==="MEDIA_VALIDATION_FAILED")throw streamError;
           if(streamError.code==="DOWNLOAD_STREAM_TOO_LARGE")return nativeHandoff("File melewati batas buffer aman; Chrome melanjutkan unduhan langsung.");
-          if(/HTTP (?:403|404|429|5\\d\\d)|kedaluwarsa|expired|signature/i.test(String(streamError?.message||streamError))){
+          if(/HTTP (?:403|404|429|5\d\d)|kedaluwarsa|expired|signature/i.test(String(streamError?.message||streamError))){
             const recovered=await retryFreshMedia(streamError);
             if(recovered)return recovered;
             throw new Error("Sumber MP4 menolak stream bahkan setelah pemeriksaan ulang. "+String(streamError?.message||streamError).slice(0,150));
