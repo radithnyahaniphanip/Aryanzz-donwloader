@@ -106,6 +106,25 @@ try{
   const afterFinal=await store2.fetch(req("/api/membership/orders","POST"));
   assert.equal(afterFinal.status,201,"Verified provider expiration removes pending lock immediately");
 
+  // AirPay documents that a late settlement can change Expired to Success.
+  // Verify that an expired QR can still be credited once AirPay says paid.
+  statusMode="Success";
+  const lateSuccess=await (await store2.fetch(req("/api/membership/orders/status?orderId="+withinGrace.id))).json();
+  assert.equal(lateSuccess.order.status,"paid","Previously expired invoice must accept later verified Success");
+  assert.equal(lateSuccess.membership.status,"active","Late success must activate membership");
+  assert.equal(lateSuccess.membership.tier,"starter");
+
+  // An alarm must also recheck recent expired invoices without browser action.
+  const expiredForAlarm={...base,id:"ARYM-ALARM-EXPIRED-ABC4",status:"expired",
+    expiryAt:new Date(Date.now()-15*60*1000).toISOString(),
+    lastCheckedAt:Date.now()-7*60*1000,
+    transactionId:"ALARM-LATE-PAYMENT"};
+  await storage2.put("order:"+expiredForAlarm.id,expiredForAlarm);
+  await storage2.put("orders:"+sess2.id,[expiredForAlarm,...await storage2.get("orders:"+sess2.id)]);
+  await store2.alarm();
+  assert.equal((await storage2.get("order:"+expiredForAlarm.id)).status,"paid",
+    "Alarm must detect recent expired-to-paid transition");
+
   const storage3=new MemoryStorage(),store3=new MembershipStore({storage:storage3},env);
   const sess3=await store3.session(req("/api/membership/me"));
   const unreachable={...base,id:"ARYM-STATUS-FAIL-ABC3"};
