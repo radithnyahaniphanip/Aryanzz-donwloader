@@ -277,6 +277,7 @@ body{background-color:var(--ary-app-bg)}
 <link rel="stylesheet" href="/apify-catalog.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/tool-video-guides.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/playlist-workspace.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/provider-mechanisms.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/workspace-guides.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/stage1-tools.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/emote-studio.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
@@ -520,7 +521,10 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <button class="v736-platform" type="button" data-platform="wechat" aria-pressed="false" aria-label="WeChat"><span class="v736-logo v736-wechat"><b>●</b></span><span>WeChat</span></button>
 <button class="v736-platform" type="button" data-platform="kakaotalk" aria-pressed="false" aria-label="KakaoTalk"><span class="v736-logo v736-kakao"><b>●</b></span><span>KakaoTalk</span></button>
 </div>
-
+<section id="providerMechanisms" class="ary-provider-mechanisms" aria-label="Penyedia mesin platform">
+ <div class="ary-provider-header"><div><strong>Mesin platform</strong><small id="providerSummary">Memakai penyedia yang benar-benar tersedia; Apify adalah katalog Actor, bukan layanan MP4 otomatis.</small></div><button id="providerExplore" type="button" class="tag">Lihat metode penyedia</button></div>
+ <div id="providerMethods" class="ary-provider-methods" hidden></div>
+</section>
 
 <div id="linkModePanel"><label class="label" for="url">TEMPEL TAUTAN MEDIA</label><div class="inputrow v674-input-row"><input class="field" id="url" type="text" inputmode="url" placeholder="Tempel tautan video atau audio…" autocomplete="url" spellcheck="false"><button class="ary-field-clear" type="button" data-clear-input="url" aria-label="Hapus tautan" hidden>×</button><button class="primary" id="analyze">Periksa ↗</button></div><div class="format-strip v674-format-strip"><span>MP4</span><span>MP3</span><span>M4A</span><span>WAV</span></div></div>
 <div id="titleModePanel" hidden><label class="label" for="titleSearch">CARI VIDEO / GAMBAR</label><div class="v674-input-row v674-search-type-row"><select id="titleSearchType" class="field" aria-label="Jenis hasil pencarian"><option value="video">Video</option><option value="image">Gambar</option></select></div><div class="inputrow v674-input-row"><input class="field" id="titleSearch" type="search" placeholder="Contoh: DJ Alan Walker, Tabola Bale, gambar kucing…" autocomplete="off"><button class="primary" id="titleSearchBtn" type="button">Cari ⌕</button></div><p class="v674-title-help" id="titleSearchHelp">Pilih platform dan jenis hasil. Hasil hanya dari platform yang dipilih.</p><div class="v674-search-results" id="titleSearchResults" hidden aria-live="polite"></div></div>
@@ -1838,4 +1842,5 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script><script src="/scrapr-hub.js?v=__ARYANZZ_VERSION__" defer></script><script src="/apify-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/tool-video-guides.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/playlist-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/provider-mechanisms.js?v=__ARYANZZ_VERSION__" defer></script>
 </body></html>
