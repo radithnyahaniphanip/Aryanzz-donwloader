@@ -4,7 +4,7 @@ const CACHE=new Map(), BUCKETS=new Map();
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8",
   "cache-control":"public, max-age=45, stale-while-revalidate=90",
   "x-content-type-options":"nosniff"};
-const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:JSON_HEADERS});
+const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:status>=400?{...JSON_HEADERS,"cache-control":"no-store"}:JSON_HEADERS});
 const clean=(value,max=180)=>String(value??"").replace(/[\u0000-\u001f]+/g," ").trim().slice(0,max);
 function publicActor(item){
   const username=clean(item?.username,80),name=clean(item?.name,80);
@@ -53,8 +53,9 @@ export async function handleApifyStore(request){
   if(pricing)upstream.searchParams.set("pricingModel",pricing);
   try{
     const response=await fetch(upstream.href,{headers:{accept:"application/json"},
-      redirect:"error",signal:AbortSignal.timeout(9500)});
-    if(!response.ok)return respond({ok:false,error:"Katalog Apify belum dapat diakses (HTTP "+response.status+").",
+      redirect:"follow",signal:AbortSignal.timeout(14500)});
+    if(!response.ok)return respond({ok:false,error:"Katalog Apify belum dapat diakses dari Cloudflare (HTTP "+response.status+").",
+      code:"APIFY_UPSTREAM_HTTP",upstreamStatus:response.status,
       source:"Apify Store API",retryable:response.status>=500||response.status===429},response.status===429?429:502);
     const raw=await response.json();
     const data=raw?.data;
@@ -70,7 +71,9 @@ export async function handleApifyStore(request){
     CACHE.set(key,{expires:Date.now()+60000,value});
     return respond(value);
   }catch(error){
-    return respond({ok:false,error:"Katalog Apify sedang tidak merespons. Periksa koneksi atau coba lagi.",
-      code:"APIFY_CATALOG_UNAVAILABLE",retryable:true},502);
+    const timeout=error?.name==="TimeoutError"||error?.name==="AbortError";
+    return respond({ok:false,
+      error:timeout?"Koneksi Cloudflare ke Apify melewati batas waktu. Coba jalur langsung dari browser.":"Cloudflare gagal terhubung ke Apify. Coba jalur langsung dari browser.",
+      code:timeout?"APIFY_UPSTREAM_TIMEOUT":"APIFY_CATALOG_UNAVAILABLE",retryable:true},502);
   }
 }
