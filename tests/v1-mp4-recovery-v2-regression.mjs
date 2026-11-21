@@ -25,7 +25,7 @@ const successes=[],attemptGroups=[];
 const mkMux=()=>new Function(
   "navigator","youtubeMuxMemoryBudget","downloadResumePrefix","probeYoutubeTrack","fetchYoutubeTrack",
   "loadBrowserFfmpeg","formatDownloadSize","formatDownloadRate","inspectMp4Blob","saveBrowserBlob",
-  "remember","clearDownloadChunks","activeDownloadController",
+  "safeFilename","remember","clearDownloadChunks","activeDownloadController",
   "return ("+body+");"
 )(
   {deviceMemory:4},()=>({maxTrack:100*1024*1024,maxCombined:180*1024*1024}),
@@ -38,7 +38,7 @@ const mkMux=()=>new Function(
     assert.equal(blob.size,4096);
   },
   async(blob,filename)=>{successes.push({blob,filename});},
-  ()=>{},async()=>{},null
+  name=>name,()=>{},async()=>{},null
 );
 const fakeProgress=()=>({
   bar:{style:{width:"0%"},parentElement:{classList:{add(){},remove(){}},setAttribute(){}}},
