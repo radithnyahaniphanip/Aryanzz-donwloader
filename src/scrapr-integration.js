@@ -78,8 +78,73 @@ export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11
   try{return await Promise.any(jobs)}catch{return null}
 }
 
+// Railway-only HD MP4 service: bounded public job API, never an arbitrary URL proxy.
+const YOUTUBE_HD_BUCKETS=new Map();
+async function handleScraprYoutubeMp4(request,config){
+  if(!config)return respond({ok:false,error:"Server MP4 HD Railway belum terhubung."},503);
+  const u=new URL(request.url),prefix="/api/scrapr/youtube/mp4/";
+  const suffix=u.pathname.slice(prefix.length),method=request.method;
+  let endpoint=null,body=null,timeout=12000,stream=false;
+  if(suffix==="health"&&method==="GET")endpoint="/youtube/mp4/health";
+  else if(suffix==="qualities"&&method==="GET"){
+    const id=u.searchParams.get("id")||"";
+    if(!/^[A-Za-z0-9_-]{11}$/.test(id))return respond({ok:false,error:"ID YouTube harus tepat 11 karakter."},400);
+    endpoint="/youtube/mp4/qualities?id="+encodeURIComponent(id);timeout=40000;
+  }else if(suffix==="jobs"&&method==="POST"){
+    let data;
+    try{
+      const raw=await request.text();
+      if(raw.length>512)return respond({ok:false,error:"Permintaan terlalu besar."},413);
+      data=JSON.parse(raw);
+    }catch{return respond({ok:false,error:"JSON tidak valid."},400)}
+    if(!/^[A-Za-z0-9_-]{11}$/.test(String(data.videoId||""))||
+       ![360,480,720,1080,1440,2160,4320].includes(Number(data.height)))
+      return respond({ok:false,error:"ID video atau kualitas tidak valid."},400);
+    body=JSON.stringify({videoId:String(data.videoId),height:Number(data.height)});
+    endpoint="/youtube/mp4/jobs";timeout=42000;
+  }else{
+    const matched=suffix.match(/^jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
+    if(!matched||method!=="GET")return respond({ok:false,error:"Endpoint MP4 tidak dikenal."},404);
+    endpoint="/youtube/mp4/"+suffix;stream=matched[2]==="file";
+  }
+  if(!stream){
+    const ip=request.headers.get("cf-connecting-ip")||"unknown";
+    const bucket=YOUTUBE_HD_BUCKETS.get(ip)||{start:Date.now(),reads:0,creates:0};
+    if(Date.now()-bucket.start>60000){bucket.start=Date.now();bucket.reads=0;bucket.creates=0;}
+    if(method==="POST")bucket.creates++;else bucket.reads++;
+    YOUTUBE_HD_BUCKETS.set(ip,bucket);
+    if(YOUTUBE_HD_BUCKETS.size>1200)YOUTUBE_HD_BUCKETS.clear();
+    if((method==="POST"&&bucket.creates>2)||(method!=="POST"&&bucket.reads>60))
+      return respond({ok:false,error:"Batas permintaan server MP4 tercapai. Coba lagi setelah jeda."},429);
+  }
+  try{
+    const headers={"accept":stream?"video/mp4":"application/json",
+      ...(config.token?{"authorization":"Bearer "+config.token}:{}),
+      ...(body?{"content-type":"application/json"}:{})};
+    const range=request.headers.get("range");
+    if(stream&&range&&/^bytes=\d+-\d*$/.test(range))headers.range=range;
+    const response=await fetch(config.url+endpoint,{method,headers,body:body||undefined,
+      cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(timeout)});
+    if(stream&&response.ok&&response.body){
+      const h=new Headers({"content-type":"video/mp4","cache-control":"private, no-store",
+        "x-content-type-options":"nosniff","accept-ranges":"bytes"});
+      for(const name of ["content-disposition","content-length","content-range"]){
+        const value=response.headers.get(name);if(value)h.set(name,value);
+      }
+      return new Response(response.body,{status:response.status,headers:h});
+    }
+    const data=await response.json().catch(()=>({ok:false,error:"Respons MP4 server tidak valid."}));
+    return respond(data,[200,202,400,404,405,409,416,422,429,502,503].includes(response.status)?response.status:502);
+  }catch(error){
+    return respond({ok:false,code:"HD_BACKEND_UNAVAILABLE",
+      error:"Server MP4 HD tidak merespons. Coba pemeriksaan kembali.",
+      diagnostic:safeConnectionError(error)},502);
+  }
+}
+
 export async function handleScraprApi(request,env){
   const u=new URL(request.url),path=u.pathname,config=bridgeConfig(env);
+  if(path.startsWith("/api/scrapr/youtube/mp4/"))return handleScraprYoutubeMp4(request,config);
   if(path==="/api/scrapr/status"&&request.method==="GET"){
     if(!config)return respond({ok:true,connected:false,groups:GROUPS,
       message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
