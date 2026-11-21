@@ -46,10 +46,20 @@ async function upstream(config,path,method="GET",body=null,headers={},timeout=70
 // Optional, bounded media-only rescue for the main ARYANZZ downloader.
 // Unlike the Scrapr Hub, this runs only if the normal provider has no usable media.
 // Scrapr's YouTube methods are not reliable HD muxers or general title search.
+// Only method IDs discovered in the live Scrapr catalogue are routable.
+// These remain best-effort fallbacks after the native provider. No Spotify
+// DRM/stream rippers are exposed through the generic media downloader.
 const AUTO_MEDIA_METHODS={
-  tiktok:["tiktok.snaptik","tiktok.tiktokio"],
-  instagram:["instagram.direct","instagram.snapsave"],
-  threads:["threads.threadster"]
+  tiktok:["tiktok.snaptik","tiktok.tiktokio","tiktok.savetik","tiktok.ssstik"],
+  instagram:["instagram.direct","instagram.snapsave","instagram.snapinsta","instagram.indown"],
+  threads:["threads.threadster"],
+  facebook:["facebook.fdown","facebook.snapsave"],
+  x:["twitter.direct","twitter.savetwt","twitter.tweeload"],
+  twitter:["twitter.direct","twitter.savetwt","twitter.tweeload"],
+  pinterest:["pinterest.direct","pinterest.pindown"],
+  reddit:["reddit.rapidsave"],
+  soundcloud:["soundcloud.klickaud"],
+  bilibili:["bilibili.direct"]
 };
 export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11000){
   const config=bridgeConfig(env),methods=AUTO_MEDIA_METHODS[platform];
