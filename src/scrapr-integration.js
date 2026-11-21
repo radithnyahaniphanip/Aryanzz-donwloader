@@ -61,7 +61,8 @@ export async function handleScraprApi(request,env){
       const methods=result.data.methods.filter(x=>x&&typeof x.method==="string"&&/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}$/i.test(x.method))
         .slice(0,180).map(x=>({method:x.method,group:String(x.group||"").slice(0,30),
           label:String(x.label||x.method).slice(0,130),name:String(x.name||x.method).slice(0,80),
-          inputType:x.inputType==="query"?"query":"url"}));
+          inputType:x.inputType==="query"?"query":"url",enabled:x.enabled!==false,
+          reason:String(x.reason||"").slice(0,140)}));
       return respond({ok:true,connected:true,groups:GROUPS,methods,methodCount:methods.length,provider:"@coflyn/scrapr"});
     }catch{return respond({ok:true,connected:false,groups:GROUPS,methods:[],message:"Mesin Node.js Scrapr belum merespons."})}
   }
