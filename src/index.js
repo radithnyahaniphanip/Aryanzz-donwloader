@@ -4436,6 +4436,17 @@ const workerHandler = {async fetch(request,env){
     if(url.pathname==="/api/security/status"&&request.method==="GET")return json({ok:true,security:{active:true,mode:"worker-edge-defense",controls:["origin-validation","method-allowlist","content-type-validation","request-size-guard","per-ip-endpoint-rate-limits","content-security-policy","strict-transport-security","frame-protection","mime-sniffing-protection","request-id","sanitized-error-handling"],events:{blockedOrigin:SECURITY_EVENTS.blockedOrigin,rateLimited:SECURITY_EVENTS.rateLimited,oversizedRequest:SECURITY_EVENTS.oversizedRequest,blockedMethod:SECURITY_EVENTS.blockedMethod},note:"Event counters are per Worker isolate and are not a global security incident log."}});
   // AdSense Auto ads are enabled only with an approved publisher ID.
   // This endpoint is public configuration, NEVER a payment credential.
+  // Publish truthful ads.txt only after the actual AdSense publisher ID is set.
+  // This is an authorized seller declaration, not an ad or a fake placeholder.
+  if(url.pathname==="/ads.txt"&&request.method==="GET"){
+    const publisher=String(env.ADSENSE_PUBLISHER_ID||"").trim();
+    const enabled=/^ca-pub-[0-9]{16}$/.test(publisher)&&
+      String(env.ADSENSE_AUTO_ADS_ENABLED||"").trim().toLowerCase()==="true";
+    if(!enabled)return new Response("AdSense publisher is not configured.\n",{status:404,
+      headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+    return new Response("google.com, "+publisher.slice(3)+", DIRECT, f08c47fec0942fa0\n",{
+      headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600"}});
+  }
   if(url.pathname==="/api/ads/config"&&request.method==="GET"){
     const publisher=String(env.ADSENSE_PUBLISHER_ID||"").trim();
     const valid=/^ca-pub-[0-9]{16}$/.test(publisher);
