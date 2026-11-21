@@ -1268,7 +1268,15 @@ function collectTikTokSearchItems(value,out,seen,depth=0,desiredMode="video"){
   if(mode===desiredMode&&/^\d{8,}$/.test(id)&&username&&desc){
     const route=imagePost?"photo":"video";
     const url="https://www.tiktok.com/@"+encodeURIComponent(username)+"/"+route+"/"+id;
-    if(!seen.has(url)){seen.add(url);out.push({title:desc,url,snippet:desc,platform:"tiktok",mediaMode:mode,searchProvider:"TikTok public search"});}
+    if(!seen.has(url)){
+      const cover=nestedVideo.originCover||nestedVideo.cover||nestedVideo.dynamicCover||value.cover;
+      const rawCover=typeof cover==="string"?cover:Array.isArray(cover?.urlList)?cover.urlList[0]:Array.isArray(cover?.url_list)?cover.url_list[0]:"";
+      const thumbnail=safePublicMediaUrl(rawCover)?.href||null;
+      seen.add(url);
+      out.push({title:desc.slice(0,230),url,snippet:desc.slice(0,260),thumbnail,
+        platform:"tiktok",mediaMode:mode,searchProvider:"TikTok public search page",
+        verified:false,downloadable:false,searchOnly:true});
+    }
   }
   for(const [key,item] of Object.entries(value))if(item&&typeof item==="object"&&key!=="author"&&key!=="authorInfo")collectTikTokSearchItems(item,out,seen,depth+1,desiredMode);
 }
@@ -1613,6 +1621,20 @@ async function searchSocial(request){
     const searchTerms=platform==="all"?[query]
       :[query,...(strippedTikTokQuery.length>=3&&strippedTikTokQuery.toLowerCase()!==query.toLowerCase()?[strippedTikTokQuery]:[]),...variants]
         .filter((value,index,array)=>array.findIndex(item=>item.toLowerCase()===value.toLowerCase())===index).slice(0,4);
+    // Launch genuine TikTok public search-page reads immediately, in parallel
+    // with the independent search engines. This is public HTML, NOT an
+    // unauthenticated official TikTok Research API or fabricated video list.
+    const nativeTikTokTerms=(canonicalPlatform==="tiktok"&&desiredMode==="video")
+      ?[query,strippedTikTokQuery,query+" video",...variants].filter((term,index,array)=>
+        term.length>=3&&array.findIndex(item=>item.toLowerCase()===term.toLowerCase())===index).slice(0,4)
+      :[];
+    const nativeTikTokPromise=nativeTikTokTerms.length
+      ?Promise.all([
+        Promise.all(nativeTikTokTerms.map(term=>searchTikTokPublicPage(term,desiredMode))),
+        Promise.all([...new Set([query,strippedTikTokQuery].filter(term=>term.length>=3))]
+          .map(term=>searchTikWmPublicFeed(term))).then(groups=>groups.flat())
+      ])
+      :null;
     const pages=await boundedLookup(searchTerms.flatMap(term=>searchSites.map(searchSite=>({term,searchSite}))),async ({term,searchSite})=>{
       const url=new URL("https://html.duckduckgo.com/html/");url.searchParams.set("q",(searchSite?searchSite+" ":"")+term);
       const response=await fetch(url.href,{headers:{accept:"text/html","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/86.2; +https://aryanzz-donwloader.aryanz.workers.dev)"},signal:AbortSignal.timeout(4600),cache:"no-store"});
@@ -1704,16 +1726,18 @@ async function searchSocial(request){
       const tiktokDirectTerms=platform==="all"?[query]
         :[query,...(strippedTikTokQuery.length>=3&&strippedTikTokQuery.toLowerCase()!==query.toLowerCase()?[strippedTikTokQuery]:[]),...variants]
           .filter((value,index,array)=>array.findIndex(item=>item.toLowerCase()===value.toLowerCase())===index).slice(0,3);
-      const [directPages,keywordResults]=await Promise.all([
-        Promise.all(tiktokDirectTerms.map(term=>searchTikTokPublicPage(term,desiredMode))),
-        shouldUseKeywordIndex?searchTikWmPublicFeed(query):Promise.resolve([])
-      ]);
+      const [directPages,keywordResults]=nativeTikTokPromise
+        ?await nativeTikTokPromise
+        :await Promise.all([
+          Promise.all(tiktokDirectTerms.map(term=>searchTikTokPublicPage(term,desiredMode))),
+          shouldUseKeywordIndex?searchTikWmPublicFeed(query):Promise.resolve([])
+        ]);
       for(const item of keywordResults){if(!seen.has(item.url)){seen.add(item.url);candidates.push(item)}}
       tiktokPageDiagnostics.keywordIndexAttempted=shouldUseKeywordIndex;
       tiktokPageDiagnostics.keywordIndexCount=keywordResults.length;
       for(let index=0;index<directPages.length;index++){
         const direct=directPages[index];
-        tiktokPageDiagnostics.queries.push({query:tiktokDirectTerms[index],status:direct.status,bytes:direct.bytes,count:direct.items.length});
+        tiktokPageDiagnostics.queries.push({query:(nativeTikTokPromise?nativeTikTokTerms:tiktokDirectTerms)[index],status:direct.status,bytes:direct.bytes,count:direct.items.length});
         if(index===0)tiktokPageDiagnostics={...tiktokPageDiagnostics,status:direct.status,bytes:direct.bytes,count:direct.items.length,pageTitle:direct.pageTitle,scriptIds:direct.scriptIds,videoLinks:direct.videoLinks,hasUniversalData:direct.hasUniversalData,hasSigiState:direct.hasSigiState};
         for(const item of direct.items){if(!seen.has(item.url)){seen.add(item.url);candidates.push(item)}}
       }
