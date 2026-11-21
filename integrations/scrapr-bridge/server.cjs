@@ -31,7 +31,7 @@ function publicUrl(value){
   let u;try{u=new URL(value.trim())}catch{return null}
   const h=u.hostname.toLowerCase().replace(/\.$/,"");
   if(!["http:","https:"].includes(u.protocol)||u.port||u.username||u.password
-    ||!h||isIP(h)||h==="localhost"||/(\.localhost|\.local|\.internal|\.test|\.invalid)$/.test(h))return null;
+    ||!h||h.startsWith("[")||isIP(h)||h==="localhost"||/(\.localhost|\.local|\.internal|\.test|\.invalid)$/.test(h))return null;
   return u;
 }
 function hostMatches(host,pattern){
@@ -40,6 +40,10 @@ function hostMatches(host,pattern){
   return h.split(".").some((part,i,parts)=>i===parts.length-2&&part===p);
 }
 function inputAllowed(method,input){
+  // The upstream unshorten method may follow arbitrary user-controlled
+  // redirects. Never expose that SSRF-capable path on a public service
+  // without a sandboxed egress proxy and per-hop DNS/private-IP validation.
+  if(method==="resolver.unshorten")return false;
   if(method.endsWith(".search")){
     const q=String(input||"").trim();
     return q.length>=2&&q.length<=160&&q.replace(/\s/g,"").length>=2;
@@ -59,7 +63,9 @@ function catalogue(library){
       if(typeof value==="function"){
         if(parts.length>=2&&!seen.has(key)){
           seen.add(key);methods.push({method:key,group:parts[0],name:parts.slice(1).join(" · "),
-            inputType:name==="search"?"query":"url",label:parts.join(" / ")});
+            inputType:name==="search"?"query":"url",label:parts.join(" / "),
+            enabled:key!=="resolver.unshorten",
+            reason:key==="resolver.unshorten"?"Perlu isolasi jaringan dan perlindungan SSRF per redirect.":null});
         }
       }else if(value&&typeof value==="object")walk(value,parts,depth+1);
     }
