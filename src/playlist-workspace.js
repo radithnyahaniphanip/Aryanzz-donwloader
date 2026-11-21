@@ -264,10 +264,21 @@ async function spotifyPlaylistSearch(query,env){
 }
 async function spotifyPlaylist(ref,env){
  // Token acquisition via POST is required, not a public MP3 endpoint.
- if(!env?.SPOTIFY_CLIENT_ID||!env?.SPOTIFY_CLIENT_SECRET)
-  return {items:[],title:"Playlist Spotify",source:"Spotify link",
-    error:"Daftar track Spotify memerlukan kredensial aplikasi yang diizinkan. Spotify tidak menyediakan MP3 yang bisa diunduh dari embed.",
+ if(!env?.SPOTIFY_CLIENT_ID||!env?.SPOTIFY_CLIENT_SECRET){
+  let title="Playlist Spotify",thumbnail=null;
+  try{
+    // Spotify's public oEmbed supplies cover and title only, never MP3 data.
+    const endpoint=new URL("https://open.spotify.com/oembed");
+    endpoint.searchParams.set("url",ref.url);
+    const response=await fetched(endpoint.href,6000);
+    title=text(response.title||title,180);
+    const cover=String(response.thumbnail_url||"");
+    if(/^https:\/\//i.test(cover))thumbnail=cover.slice(0,550);
+  }catch{}
+  return {items:[],title,thumbnail,source:"Spotify public metadata",limited:true,
+    error:"Judul/sampul dapat ditampilkan, tetapi daftar lagu lengkap memerlukan akses API Spotify yang diizinkan. Spotify tidak menyediakan unduhan MP3 dari embed.",
     canDownload:false};
+ }
  const basic=btoa(String(env.SPOTIFY_CLIENT_ID)+":"+String(env.SPOTIFY_CLIENT_SECRET));
  const tokenResponse=await fetch("https://accounts.spotify.com/api/token",{
   method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",authorization:"Basic "+basic},
