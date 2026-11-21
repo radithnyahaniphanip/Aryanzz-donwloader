@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";import{readFileSync}from"node:fs";
+const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+const js=readFileSync(new URL("../public/playlist-workspace.js",import.meta.url),"utf8");
+const css=readFileSync(new URL("../public/playlist-workspace.css",import.meta.url),"utf8");
+assert.match(js,/function officialEmbed\(/);
+assert.match(js,/youtube-nocookie\.com\/embed\/videoseries\?list=/);
+assert.match(js,/open\.spotify\.com\/embed\//);
+assert.match(js,/addOfficialPlayer\(items,data\.url\)/);
+assert.match(js,/showMetadataFallback\(url,error\)/);
+assert.match(js,/Pemutaran resmi tergantung akses sumber/);
+assert.match(js,/bukan file MP3\/MP4 unduhan/);
+assert.match(css,/ary-playlist-official-embed/);
+assert.match(html,/playlist-workspace\.js/);
+console.log("No-key official playlist playback fallback smoke passed.");
