@@ -11,6 +11,11 @@ const GROUPS=[
   ["anime","Anime"],["comic","Komik / Manga"]
 ].map(([id,name])=>({id,name}));
 const CLIENT_BUCKETS=new Map();
+function safeConnectionError(error){
+  const name=String(error?.name||"Error").slice(0,35);
+  const message=String(error?.message||"Network error").replace(/https?:\/\/[^\s]+/g,"[remote]").slice(0,120);
+  return name+": "+message;
+}
 function respond(data,status=200){
   return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8",
     "cache-control":"no-store","x-content-type-options":"nosniff"}});
@@ -32,7 +37,7 @@ async function upstream(config,path,method="GET",body=null,headers={},timeout=70
     const response=await fetch(config.url+path,{method,
       headers:{...(config.token?{"authorization":"Bearer "+config.token}:{}),"accept":"application/json",
         ...(body?{"content-type":"application/json"}:{}),...headers},
-      body:body?JSON.stringify(body):undefined,redirect:"error",cache:"no-store",signal:controller.signal});
+      body:body?JSON.stringify(body):undefined,redirect:"follow",signal:controller.signal});
     const text=(await response.text()).slice(0,220000);
     let json;try{json=JSON.parse(text)}catch{return{status:502,data:{ok:false,error:"Backend Scrapr tidak mengirim JSON yang valid."}}}
     return{status:response.status,data:json};
@@ -45,11 +50,12 @@ export async function handleScraprApi(request,env){
       message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
     try{
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
-      let response;try{response=await fetch(config.url+"/health",{cache:"no-store",signal:controller.signal,redirect:"error"})}finally{clearTimeout(timer)}
+      let response;try{response=await fetch(config.url+"/health",{signal:controller.signal,redirect:"follow"})}finally{clearTimeout(timer)}
       const data=await response.json();
       return respond({ok:true,connected:response.ok&&data?.ok===true,groups:GROUPS,
-        provider:"@coflyn/scrapr",version:data.version||"1.4.0",methodCount:Number(data.methodCount)||0});
-    }catch{return respond({ok:true,connected:false,groups:GROUPS,message:"Server Scrapr terdaftar tetapi belum dapat dijangkau."})}
+        provider:"@coflyn/scrapr",version:data.version||"1.4.0",methodCount:Number(data.methodCount)||0,
+        ...(!response.ok?{diagnostic:"Railway HTTP "+response.status}:{})});
+    }catch(error){return respond({ok:true,connected:false,groups:GROUPS,message:"Server Scrapr terdaftar tetapi belum dapat dijangkau.",diagnostic:safeConnectionError(error)})}
   }
   if(path==="/api/scrapr/catalog"&&request.method==="GET"){
     if(!config)return respond({ok:true,connected:false,groups:GROUPS,methods:[],
@@ -64,7 +70,7 @@ export async function handleScraprApi(request,env){
           inputType:x.inputType==="query"?"query":"url",enabled:x.enabled!==false,
           reason:String(x.reason||"").slice(0,140)}));
       return respond({ok:true,connected:true,groups:GROUPS,methods,methodCount:methods.length,provider:"@coflyn/scrapr"});
-    }catch{return respond({ok:true,connected:false,groups:GROUPS,methods:[],message:"Mesin Node.js Scrapr belum merespons."})}
+    }catch(error){return respond({ok:true,connected:false,groups:GROUPS,methods:[],message:"Mesin Node.js Scrapr belum merespons.",diagnostic:safeConnectionError(error)})}
   }
   if(path!=="/api/scrapr/resolve"||request.method!=="POST")
     return respond({ok:false,error:"Endpoint Scrapr tidak ditemukan."},404);
