@@ -55,5 +55,5 @@ assert.ok(client.includes("addRailwayYoutubeMp4Panel"));
 assert.ok(client.includes("/api/scrapr/youtube/mp4/qualities?id="));
 assert.ok(client.includes("/api/scrapr/youtube/mp4/jobs"));
 assert.ok(client.includes('height==="no-upscale"')===false);
-assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&client.includes("addRailwayYoutubeMp4Panel(box,url.href"),"HD service remains accessible when community YouTube extraction fails without empty legacy form");
+assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&!client.includes("addRailwayYoutubeMp4Panel(box,url.href"),"HD Railway must no longer be offered in the native-only YouTube user flow");
 console.log("ARYANZZ Railway HD MP4: real heights, server jobs, worker stream, strict input and UI tests passed.");
