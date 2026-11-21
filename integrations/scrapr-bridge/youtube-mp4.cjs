@@ -30,7 +30,8 @@ function createYoutubeMp4Service(options={}){
   const jobs=new Map(),catalog=new Map(),buckets=new Map();
   const startProcess=options.spawn||spawn;
   const now=options.now||Date.now;
-  let active=0;
+  let active=0,metadataActive=0;
+  const metadataInflight=new Map();
   const send=(res,status,data)=>{
     res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
       "x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
@@ -43,7 +44,7 @@ function createYoutubeMp4Service(options={}){
   const sweep=()=>{
     for(const [id,job] of jobs){
       if(now()-job.createdAt<TTL||job.status==="processing")continue;
-      try{if(job.file)fs.rmSync(job.file,{force:true});}catch{}
+      try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true});}catch{}
       jobs.delete(id);
     }
     for(const [key,value] of catalog)if(value.expires<now())catalog.delete(key);
@@ -82,19 +83,26 @@ function createYoutubeMp4Service(options={}){
   async function infoFor(id){
     const cached=catalog.get(id);
     if(cached&&cached.expires>now())return cached.info;
-    const input="https://www.youtube.com/watch?v="+id;
-    const output=await command(["--dump-single-json","--skip-download","--no-playlist",
-      "--no-warnings","--socket-timeout","15","--extractor-retries","1",input],35000);
-    const info=JSON.parse(output);
-    if(String(info.id||"")!==id)throw Error("ID video tidak cocok.");
-    if(info.is_live||info.live_status==="is_live"||info.live_status==="is_upcoming")
-      throw Error("LIVE dan video terjadwal belum didukung.");
-    if(!Number.isFinite(Number(info.duration))||Number(info.duration)<=0||Number(info.duration)>MAX_DURATION)
-      throw Error("Video dibatasi maksimal 30 menit untuk mengontrol sumber daya server.");
-    const result={id,title:sanitizedTitle(info.title),duration:Number(info.duration),heights:actualHeights(info)};
-    if(catalog.size>60)catalog.clear();
-    catalog.set(id,{info:result,expires:now()+60000});
-    return result;
+    if(metadataInflight.has(id))return metadataInflight.get(id);
+    if(metadataActive>=2)throw new Error("Pemeriksaan kualitas lain sedang berlangsung. Coba lagi.");
+    metadataActive++;
+    const task=(async()=>{
+      const input="https://www.youtube.com/watch?v="+id;
+      const output=await command(["--dump-single-json","--skip-download","--no-playlist",
+        "--no-warnings","--socket-timeout","15","--extractor-retries","1",input],35000);
+      const info=JSON.parse(output);
+      if(String(info.id||"")!==id)throw Error("ID video tidak cocok.");
+      if(info.is_live||info.live_status==="is_live"||info.live_status==="is_upcoming")
+        throw Error("LIVE dan video terjadwal belum didukung.");
+      if(!Number.isFinite(Number(info.duration))||Number(info.duration)<=0||Number(info.duration)>MAX_DURATION)
+        throw Error("Video dibatasi maksimal 30 menit untuk mengontrol sumber daya server.");
+      const result={id,title:sanitizedTitle(info.title),duration:Number(info.duration),heights:actualHeights(info)};
+      if(catalog.size>60)catalog.clear();
+      catalog.set(id,{info:result,expires:now()+60000});
+      return result;
+    })();
+    metadataInflight.set(id,task);
+    try{return await task}finally{metadataActive--;metadataInflight.delete(id);}
   }
   async function readJson(req,maxSize=1024){
     let raw="",size=0;
@@ -120,14 +128,15 @@ function createYoutubeMp4Service(options={}){
     job.progress=0;
     try{
       fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
-      const file=path.join(ROOT,job.id+".mp4");
+      job.dir=fs.mkdtempSync(path.join(ROOT,"job-"));
+      const file=path.join(job.dir,job.id+".mp4");
       const url="https://www.youtube.com/watch?v="+job.videoId;
       const selector="bv[ext=mp4][height="+job.height+"]+ba[ext=m4a]/b[ext=mp4][height="+job.height+"]";
       await command(["--no-playlist","--no-warnings","--no-part",
         "--socket-timeout","15","--retries","1","--fragment-retries","1",
         "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
         "-f",selector,"--merge-output-format","mp4",
-        "--remux-video","mp4","--newline","-o",path.join(ROOT,job.id+".%(ext)s"),url],
+        "--remux-video","mp4","--newline","-o",path.join(job.dir,job.id+".%(ext)s"),url],
         240000,value=>{job.progress=value;});
       if(!fs.existsSync(file))throw new Error("Hasil penggabungan MP4 belum tersedia.");
       const stat=fs.statSync(file);
@@ -138,7 +147,7 @@ function createYoutubeMp4Service(options={}){
       job.file=file;job.bytes=stat.size;job.progress=100;job.status="ready";
     }catch(error){
       job.status="failed";job.error=String(error?.message||"Provider tidak mengizinkan video ini.").slice(0,350);
-      try{fs.rmSync(path.join(ROOT,job.id+".mp4"),{force:true});}catch{}
+      try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true});}catch{}
     }finally{active--;}
   }
   async function handle(req,res,url){
@@ -167,7 +176,7 @@ function createYoutubeMp4Service(options={}){
         if(!info.heights.includes(height))return fail(res,422,"Resolusi "+height+"p tidak tersedia sebagai MP4 asli pada sumber ini.","QUALITY_UNAVAILABLE");
         sweep();
         const job={id:randomUUID(),videoId:body.videoId,height,title:info.title,status:"processing",
-          progress:0,error:null,file:null,bytes:0,createdAt:now()};
+          progress:0,error:null,file:null,dir:null,bytes:0,createdAt:now()};
         jobs.set(job.id,job);
         // Reserve a slot synchronously before responding to avoid duplicate jobs.
         active++;
