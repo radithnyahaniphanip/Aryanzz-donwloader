@@ -130,11 +130,12 @@ function renderItems(data,append=false){
  next.hidden=!(data.hasMore&&data.platform==="youtube");
  next.disabled=false;
 }
-async function resolvePlaylist(url,page=1){
+async function resolvePlaylist(url,page=1,pageToken=""){
  if(!getAllowed(url))return;
  reset();const id=++requestId;setStatus("Membaca metadata playlist dari sumber…");
  try{
-  const response=await api("/api/playlist/resolve?"+new URLSearchParams({url,page:String(page)}));
+  const params=new URLSearchParams({url,page:String(page)});if(pageToken)params.set("pageToken",pageToken);
+  const response=await api("/api/playlist/resolve?"+params);
   if(id!==requestId||!modeOn)return;
   current=response;renderItems(response);
  }catch(error){if(id===requestId)setStatus("Playlist belum tersedia: "+String(error.message||error).slice(0,250),true);}
@@ -142,7 +143,8 @@ async function resolvePlaylist(url,page=1){
 async function findPlaylists(term){
  reset();const id=++requestId;setStatus("Mencari playlist publik yang sesuai judul…");
  try{
-  const response=await api("/api/playlist/search?query="+encodeURIComponent(term));
+  const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
+  const response=await api("/api/playlist/search?query="+encodeURIComponent(term)+"&platform="+chosen);
   if(id!==requestId||!modeOn)return;
   searchResults.replaceChildren();
   for(const item of response.items||[]){
@@ -164,7 +166,7 @@ form.addEventListener("submit",e=>{
 });
 next.addEventListener("click",()=>{
  if(!current?.url)return;
- const val=current.url,page=(Number(current.page)||1)+1;resolvePlaylist(val,page);
+ const val=current.url,page=(Number(current.page)||1)+1;resolvePlaylist(val,page,String(current.nextToken||""));
 });
 document.addEventListener("aryanzz:platform-change",()=>{
  if(!modeOn)return;
