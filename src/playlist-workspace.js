@@ -360,6 +360,16 @@ async function spotifyPlaylist(ref,env){
 export async function playlistApi(request,env){
  if(request.method!=="GET")return out({ok:false,error:"Metode tidak diizinkan."},405);
  const u=new URL(request.url);
+ if(u.pathname==="/api/playlist/status"){
+  const youtubeApiConfigured=Boolean(env?.YOUTUBE_DATA_API_KEY);
+  const spotifyApiConfigured=Boolean(env?.SPOTIFY_CLIENT_ID&&env?.SPOTIFY_CLIENT_SECRET);
+  return out({ok:true,source:"ARYANZZ playlist providers",maxPublicFeedItems:15,
+   youtube:{officialApi:youtubeApiConfigured,publicMetadataFallback:true,
+    titleSearch:youtubeApiConfigured?"official-api":"best-effort-public"},
+   spotify:{officialMetadataApi:spotifyApiConfigured,oembedFallback:true,
+    titleSearch:spotifyApiConfigured?"official-api":"unavailable",
+    mp3ExportFromSpotify:false}});
+ }
  if(u.pathname==="/api/playlist/resolve"){
    const raw=u.searchParams.get("url")||"",ref=sourceFromLink(raw);
    if(!ref)return out({ok:false,error:"Masukkan tautan playlist YouTube atau Spotify yang benar."},400);
