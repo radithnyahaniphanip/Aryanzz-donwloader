@@ -28,7 +28,7 @@ function mount(){
  <div class="ary-support-promo-body"><div class="ary-support-promo-symbol" aria-hidden="true">✦</div><div class="ary-support-promo-copy"><h2>Dukung ARYANZZ tetap gratis</h2><p>Bagikan ARYANZZ ke temanmu atau jelajahi marketplace pilihan. Tautan di bawah menuju situs resmi, bukan klaim sponsor atau kerja sama afiliasi.</p></div></div>
  <div class="ary-support-promo-actions"><button type="button" class="ary-support-share" id="arySupportShare">Bagikan ARYANZZ</button><a href="https://shopee.co.id/" target="_blank" rel="noopener noreferrer">Jelajahi Shopee</a><a href="https://www.lazada.co.id/" target="_blank" rel="noopener noreferrer">Jelajahi Lazada</a></div>
  <p class="ary-support-promo-foot" id="arySupportPromoStatus" role="status">Promosi ini dibatasi maksimal sekali setiap 7 hari. Tautan marketplace saat ini bukan tautan afiliasi; tidak ada komisi yang dijanjikan.</p>`;
- hero.after(card);
+ (home.querySelector(".v674-download")||hero).after(card);
  const state=read();state.lastShown=now();save(state);
  document.getElementById("arySupportDismiss").addEventListener("click",dismiss);
  document.getElementById("arySupportShare").addEventListener("click",async()=>{

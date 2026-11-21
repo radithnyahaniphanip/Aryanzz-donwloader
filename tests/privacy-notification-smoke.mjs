@@ -24,6 +24,7 @@ assert.doesNotMatch(notifications,/MutationObserver/,"Only real download events 
 assert.ok(Array.isArray(notes.notes)&&notes.notes.length>=3);
 assert.ok(notes.notes.every(n=>n.id&&n.title&&n.body&&Array.isArray(n.details)&&n.details.length),"Release notes must be concrete");
 assert.match(promo,/Jangan tampilkan ini/);
+assert.match(promo,/home\.querySelector\("\.v674-download"\)/,"Promo should follow downloader in two-column desktop layout");
 assert.match(promo,/SNOOZE_DAYS=30,SHOW_INTERVAL_DAYS=7/);
 assert.match(promo,/https:\/\/shopee\.co\.id\//);
 assert.match(promo,/https:\/\/www\.lazada\.co\.id\//);
