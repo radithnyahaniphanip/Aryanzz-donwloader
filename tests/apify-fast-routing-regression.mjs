@@ -7,7 +7,7 @@ function mockElement(tag="div"){
  return {
   tagName:tag,children:[],listeners:new Map(),textContent:"",value:"",hidden:false,disabled:false,
   classList:{contains:()=>true},style:{},dataset:{},attributes:{},
-  append(...items){this.children.push(...items)},
+  append(...items){for(const item of items){if(item?.tagName==="fragment")this.children.push(...item.children);else this.children.push(item)}},
   replaceChildren(...items){this.children=[...items]},
   addEventListener(type,handler){this.listeners.set(type,handler)},
   setAttribute(key,value){this.attributes[key]=value},
@@ -21,7 +21,7 @@ function initScenario(responses){
  nodes.apifyQuery.value="video";
  const root=mockElement("root");root.querySelector=selector=>nodes[selector.slice(1)]||null;
  const context={
-  document:{getElementById:()=>root,createElement:tag=>mockElement(tag)},
+  document:{getElementById:()=>root,createElement:tag=>mockElement(tag),createDocumentFragment:()=>mockElement("fragment")},
   MutationObserver:class{observe(){}},
   navigator:{clipboard:{writeText:async()=>{}}},
   URL,URLSearchParams,AbortController,AbortSignal,Response,Request,AggregateError,Map,
