@@ -1,5 +1,7 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
+const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
+const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const PLANS = [
   {
@@ -849,7 +851,7 @@ export class MembershipStore {
     }
 
     let checkError = "";
-    if (order.status === "pending") {
+    if (order.status === "pending" || order.status === "expired") {
       try {
         await this.checkOrderStatus(order);
       } catch (error) {
@@ -871,7 +873,10 @@ export class MembershipStore {
   }
 
   async checkOrderStatus(order) {
-    if (!order || order.status !== "pending") return order;
+    // AirPay may turn an Expired invoice into Success after late settlement.
+    // A final-looking QR expiry does not remove the need to verify a later
+    // signed payment.success webhook or a recent expired status recheck.
+    if (!order || !["pending", "expired"].includes(order.status)) return order;
     if (!order.transactionId) return order;
     if (this.paymentConfigError()) throw new Error(this.paymentConfigError());
 
@@ -925,6 +930,8 @@ export class MembershipStore {
       await this.ctx.storage.put("order:" + order.id, order);
       await this.saveOrderList(order.userId, order);
     } else {
+      // Never revive a verified expired QR merely because the gateway
+      // temporarily reports Pending during late reconciliation.
       order.lastCheckError = "";
       order.lastCheckedAt = Date.now();
       await this.ctx.storage.put("order:" + order.id, order);
@@ -987,17 +994,36 @@ export class MembershipStore {
   async alarm() {
     try {
       const entries = await this.ctx.storage.list({ prefix: "order:", limit: 1000 });
+      const now = Date.now();
       const pendingOrders = Array.from(entries.values()).filter(order => order && order.status === "pending");
-      if (!pendingOrders.length) {
-        await this.ctx.storage.deleteAlarm();
+      // Expired AirPay invoices can still settle late. Check recent expired
+      // invoices less frequently, for up to one day, even without a webhook.
+      const recentExpired = Array.from(entries.values()).filter(order => {
+        if (!order || order.status !== "expired" || !order.transactionId) return false;
+        const expiry = Date.parse(String(order.expiryAt || ""));
+        return Number.isFinite(expiry) && expiry <= now &&
+          now - expiry < LATE_PAYMENT_RECHECK_WINDOW_MS &&
+          now - Number(order.lastCheckedAt || 0) >= EXPIRED_RECHECK_MS;
+      });
+      if (!pendingOrders.length && !recentExpired.length) {
+        // Keep a slower alarm for recent expired invoices whose next
+        // recheck is not yet due; otherwise the alarm can stop.
+        const stillWithinWindow = Array.from(entries.values()).some(order => {
+          const expiry = Date.parse(String(order?.expiryAt || ""));
+          return order && order.status === "expired" && Number.isFinite(expiry) &&
+            expiry <= now && now - expiry < LATE_PAYMENT_RECHECK_WINDOW_MS;
+        });
+        if (stillWithinWindow) await this.ctx.storage.setAlarm(now + EXPIRED_RECHECK_MS);
+        else await this.ctx.storage.deleteAlarm();
         return;
       }
 
-      // Rotate the batch cursor so pending orders beyond the first 20 are not starved.
+      // Serve pending payments first; old expired invoices are secondary.
+      const orders = pendingOrders.concat(recentExpired);
       const cursor = String(await this.ctx.storage.get("membership-alarm-cursor") || "");
-      let start = pendingOrders.findIndex(order => String(order.id) > cursor);
+      let start = orders.findIndex(order => String(order.id) > cursor);
       if (start < 0) start = 0;
-      const rotated = pendingOrders.slice(start).concat(pendingOrders.slice(0, start));
+      const rotated = orders.slice(start).concat(orders.slice(0, start));
       const batch = rotated.slice(0, 20);
 
       for (const order of batch) {
@@ -1012,7 +1038,7 @@ export class MembershipStore {
       }
 
       if (batch.length) await this.ctx.storage.put("membership-alarm-cursor", String(batch[batch.length - 1].id));
-      await this.ctx.storage.setAlarm(Date.now() + STATUS_POLL_MS);
+      await this.ctx.storage.setAlarm(Date.now() + (pendingOrders.length ? STATUS_POLL_MS : EXPIRED_RECHECK_MS));
     } catch (error) {
       console.error("[ARYANZZ_MEMBERSHIP] alarm_failed", error && error.name || "unknown");
       await this.ctx.storage.setAlarm(Date.now() + STATUS_POLL_MS).catch(() => {});
