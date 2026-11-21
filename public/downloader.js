@@ -2690,7 +2690,7 @@ function socialNetworkPlan(selected=0){
         audioBitrate.hidden=true;
         bitrateLabel.hidden=true;
         start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?"Unduh Audio":"⬇ Unduh MP4 instan";
-        speedLabel.hidden=!isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
+        speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
         updateQualityHint();
         progressMeta.textContent=mode.value==="audio"?"Target: 1 file audio · ukuran tergantung sumber.":isYouTube?"MP4 asli satu file langsung ke Chrome. Tidak menggunakan mesin penggabungan FFmpeg.":"Target: 1 file MP4 · ukuran tergantung sumber.";
       });
@@ -2715,7 +2715,9 @@ function socialNetworkPlan(selected=0){
         progressText.textContent=isYouTube?"Memeriksa MP4 langsung yang benar-benar tersedia…":"Memeriksa tautan unduhan…";
         const speedName=({1:"Speed",3:"Max Speed",5:"Mega Speed"})[Number(speedSelect.value)]||"Max Speed";
         const effectivePlan=socialNetworkPlan(Number(speedSelect.value)||0);
-        progressMeta.textContent="Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · "+(isYouTube&&mode.value==="video"?speedName+" · "+effectivePlan.lanes+" jalur efektif (maks "+effectivePlan.requestedLanes+" dipilih).":"Chrome mengelola kecepatan unduhan.");
+        progressMeta.textContent=isYouTube&&mode.value==="video"
+          ?"MP4 satu file dari sumber yang tersedia · tanpa FFmpeg, tanpa menggabungkan audio/video. Chrome mengelola unduhan."
+          :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · Chrome mengelola kecepatan unduhan.";
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
           const filename = isYouTube&&downloadInfo.providerName!=="Public API" ? await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3) : await downloadFile(url.href, mode.value, Number(quality.value) || 0, bar, progressText, downloadInfo, audioFormat.value,progressMeta);
@@ -2732,7 +2734,7 @@ function socialNetworkPlan(selected=0){
           if(deniedYoutube){
             const help=make("div","ary-youtube-source-help");
             help.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center";
-            const lower=[...quality.options].map(option=>Number(option.value)).filter(value=>value>0&&value<Number(quality.value)).sort((a,b)=>b-a)[0];
+            const lower=[...quality.options].filter(option=>!option.disabled).map(option=>Number(option.value)).filter(value=>value>0&&value<Number(quality.value)).sort((a,b)=>b-a)[0];
             if(lower){
               const retry=make("button","tag","Coba "+lower+"p");
               retry.type="button";
