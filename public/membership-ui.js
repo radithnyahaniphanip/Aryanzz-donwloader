@@ -374,6 +374,15 @@
           if (status.response.ok && status.data?.ok) previous = status.data.order;
         } catch {}
       }
+      if (previous && previous.status === "pending" && previous.replacementAllowed) {
+        stopPolling();
+        stopCountdown();
+        closePaymentActions();
+        state.activeOrderId = "";
+        await refreshMe().catch(() => {});
+        renderCart();
+        return openCheckout();
+      }
       if (previous && previous.status === "pending") {
         showPayment(previous, {
           qrUrl: previous.qrUrl,
@@ -706,6 +715,22 @@
 
     const order = result.data.order;
     if (result.data.membership) state.membership = result.data.membership;
+    // The gateway-issued QR is no longer payable (expiry + settlement
+    // grace). Release the *checkout* lock without pretending a pending
+    // bank transaction is final; the server keeps reconciling it.
+    if (order.status === "pending" && order.replacementAllowed) {
+      stopPolling();
+      stopCountdown();
+      closePaymentActions();
+      state.activeOrderId = "";
+      byId("membershipPayment").hidden = true;
+      byId("membershipCheckout").hidden = true;
+      await refreshMe().catch(() => {});
+      renderCart();
+      renderPlans();
+      setMessage("QRIS lama sudah kedaluwarsa. Kamu bisa memilih paket dan membuat checkout baru. Status pembayaran lama tetap diperiksa AirPay.", "warning");
+      return false;
+    }
     if (order.status === "paid") {
       stopPolling();
       stopCountdown();
@@ -740,9 +765,13 @@
       Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
     if (checkoutExpired) {
       byId("membershipPaymentBack").hidden = false;
-      setMessage("Checkout berakhir. Status AirPay masih diperiksa.", "warning");
+      setMessage(result.data.checkError
+        ? "QR lama ditutup. Status AirPay belum dapat dikonfirmasi: " + result.data.checkError
+        : "QR checkout sudah ditutup. Status akhir AirPay masih diperiksa.", "warning");
     } else {
-      setMessage("Menunggu pembayaran…", "pending");
+      setMessage(result.data.checkError
+        ? "Pemeriksaan AirPay terganggu: " + result.data.checkError
+        : "Menunggu pembayaran…", result.data.checkError ? "warning" : "pending");
     }
     return true;
   }
@@ -841,7 +870,11 @@
         Date.now() >= Number(order.checkoutExpiresAt || Number(order.createdAt || Date.now()) + 600000));
       const shownStatus = terminal.has(rawStatus) || expiredCheckout ? "CANCELLED" : rawStatus.toUpperCase();
       const chip = make("span", "ary-membership-order-status status-" + (shownStatus === "CANCELLED" ? "cancelled" : rawStatus), shownStatus);
-      chip.title = expiredCheckout ? "Checkout ditutup setelah 10 menit; AirPay masih diperiksa." : "";
+      chip.title = expiredCheckout
+        ? order.replacementAllowed
+          ? "QR AirPay kedaluwarsa. Boleh membuat checkout baru, tetapi status lama tetap dipantau."
+          : "Sesi checkout ARYANZZ berakhir. Menunggu hasil akhir AirPay."
+        : "";
       row.append(chip);
       if (order.status === "paid") {
         const receipt = make("button", "ary-membership-receipt", "Bukti transaksi ↓");
@@ -849,14 +882,32 @@
         receipt.addEventListener("click", () => downloadReceipt(order));
         row.append(receipt);
       } else if (order.status === "pending") {
-        const resume = make("button", "ary-membership-receipt", "Periksa");
+        const resume = make("button", "ary-membership-receipt",
+          order.replacementAllowed ? "Checkout baru →" : "Periksa");
         resume.type = "button";
-        resume.addEventListener("click", () => showPayment(order, {
-          qrUrl: order.qrUrl,
-          totalAmount: order.totalAmount,
-          feeAmount: order.feeAmount,
-          expiryAt: order.gatewayExpiresAt || order.expiresAt
-        }));
+        resume.addEventListener("click", async () => {
+          if (order.replacementAllowed) {
+            stopPolling();
+            stopCountdown();
+            closePaymentActions();
+            state.activeOrderId = "";
+            byId("membershipPayment").hidden = true;
+            state.cart = { planId: order.planId, period: order.billingPeriod };
+            persistCart();
+            renderCart();
+            byId("membershipCart").hidden = false;
+            byId("membershipCartToggle").setAttribute("aria-expanded", "true");
+            setMessage("QR lama tidak dapat dibayar. Pilih metode checkout untuk tagihan baru; transaksi lama masih diperiksa oleh server.", "info");
+            byId("membershipCart").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          } else {
+            showPayment(order, {
+              qrUrl: order.qrUrl,
+              totalAmount: order.totalAmount,
+              feeAmount: order.feeAmount,
+              expiryAt: order.gatewayExpiresAt || order.expiresAt
+            });
+          }
+        });
         row.append(resume);
       }
       list.append(row);
@@ -925,7 +976,20 @@
         ? "Jeda keamanan ARYANZZ selama 20 detik setelah 5 percobaan checkout. Tidak ada permintaan QRIS otomatis."
         : "AirPay masih membatasi invoice QRIS (429). ARYANZZ tidak melakukan percobaan ulang otomatis.", "warning");
     }
-    const pending = state.orders.find(order => order.status === "pending" && order.transactionId);
+    const pending = state.orders.find(order => order.status === "pending" && order.transactionId && !order.replacementAllowed);
+    if (!pending) {
+      if (state.activeOrderId && state.orders.some(order => order.id === state.activeOrderId && order.replacementAllowed)) {
+        stopPolling();
+        stopCountdown();
+        closePaymentActions();
+        state.activeOrderId = "";
+        byId("membershipPayment").hidden = true;
+        renderCart();
+      }
+      if (state.orders.some(order => order.status === "pending" && order.replacementAllowed)) {
+        setMessage("QR lama kedaluwarsa. Checkout baru sudah dapat dibuka; status pembayaran lama tetap diperiksa.", "info");
+      }
+    }
     if (pending && !state.activeOrderId) {
       showPayment(pending, {
         qrUrl: pending.qrUrl,
