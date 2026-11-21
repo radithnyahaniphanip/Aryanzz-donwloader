@@ -18,7 +18,7 @@ function respond(data,status=200){
 function bridgeConfig(env){
   const token=typeof env?.SCRAPR_BRIDGE_TOKEN==="string"?env.SCRAPR_BRIDGE_TOKEN:"";
   const value=typeof env?.SCRAPR_BRIDGE_URL==="string"?env.SCRAPR_BRIDGE_URL.trim():"";
-  if(token.length<24||!value)return null;
+  if(!value||(token&&token.length<24))return null;
   try{
     const url=new URL(value);
     if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash)return null;
@@ -30,7 +30,7 @@ async function upstream(config,path,method="GET",body=null,headers={},timeout=70
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
   try{
     const response=await fetch(config.url+path,{method,
-      headers:{"authorization":"Bearer "+config.token,"accept":"application/json",
+      headers:{...(config.token?{"authorization":"Bearer "+config.token}:{}),"accept":"application/json",
         ...(body?{"content-type":"application/json"}:{}),...headers},
       body:body?JSON.stringify(body):undefined,redirect:"error",cache:"no-store",signal:controller.signal});
     const text=(await response.text()).slice(0,220000);
@@ -53,7 +53,7 @@ export async function handleScraprApi(request,env){
   }
   if(path==="/api/scrapr/catalog"&&request.method==="GET"){
     if(!config)return respond({ok:true,connected:false,groups:GROUPS,methods:[],
-      message:"Mesin Node.js Scrapr belum terhubung; jalankan sidecar dan konfigurasi SCRAPR_BRIDGE_URL serta SCRAPR_BRIDGE_TOKEN."});
+      message:"Mesin Node.js Scrapr belum terhubung; pasang server Railway dan konfigurasi SCRAPR_BRIDGE_URL."});
     try{
       const result=await upstream(config,"/catalog");
       if(result.status!==200||!Array.isArray(result.data.methods))
