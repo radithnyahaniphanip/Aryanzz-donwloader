@@ -14,7 +14,7 @@ assert.equal((ui.match(/addRailwayYoutubeMp4Panel\(/g)||[]).length,1,
 assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,value+"p · MP4 + audio asli"])'));
 assert.ok(ui.includes("MP4 lengkap dengan audio"));
 assert.ok(!ui.includes('if(isYouTube)addRailwayYoutubeMp4Panel('));
-assert.ok(html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'));
+assert.ok(!html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'),"Apify API integration remains available without a tool-grid card");
 assert.ok(html.includes('/apify-catalog.js?v=__ARYANZZ_VERSION__'));
 assert.ok(html.includes('/tool-video-guides.js?v=__ARYANZZ_VERSION__'));
 assert.ok(html.includes('/tool-video-guides.css?v=__ARYANZZ_VERSION__'));

@@ -20,8 +20,8 @@ assert.ok(html.includes("/arya-ui-overhaul.css"),"The shared visual overhaul sty
 assert.match(html,/<body[^>]*data-motion="on"/,"Motion should be enabled by default");
 const toolGrid=html.match(/<div class="all-tools-grid v674-tool-grid" id="toolGrid">([\s\S]*?)<\/div>\s*<div/);
 assert.ok(toolGrid,"The main tool grid must exist");
-assert.ok((toolGrid[1].match(/<button\b/g)||[]).length>=43,"Original 42 tools plus the new Apify Explorer must remain in the catalogue");
-assert.ok(toolGrid[1].includes('data-panel="apifyCatalog"'),"Apify Actor Explorer must have an accessible tool card");
+assert.ok((toolGrid[1].match(/<button\b/g)||[]).length>=41,"Visible user tools retained after hidden Apify/Scrapr engine cards were removed");
+assert.ok(!toolGrid[1].includes('data-panel="apifyCatalog"')&&!toolGrid[1].includes('data-panel="scraprHub"'),"Provider engines must not clutter the Alat card menu");
 assert.ok(css.includes("#toolsArea #allTools .tool")&&css.includes(".ary-guide-hub-card"),"All tool cards and the guide hub must use the new card layout");
 assert.ok(css.includes("aryBrandDrift")&&css.includes("box-shadow:none!important"),"The home logo should animate without the old purple glow");
 assert.ok(!html.includes("#7b78ff")&&!html.includes("#c18cff"),"The home logo must not retain its purple gradient stops");

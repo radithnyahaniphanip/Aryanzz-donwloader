@@ -10,7 +10,7 @@ const source=read("src/index.js"),worker=read("src/scrapr-integration.js");
 const npm=JSON.parse(read("integrations/scrapr-bridge/package.json"));
 assert.equal(npm.dependencies["@coflyn/scrapr"],"1.4.0");
 assert.ok(read("integrations/scrapr-bridge/THIRD_PARTY_LICENSE.md").includes("Copyright (c) 2026 coflyn"));
-assert.ok(html.includes('data-panel="scraprHub"')&&html.includes('id="scraprHub"'));
+assert.ok(!html.includes('data-panel="scraprHub"')&&html.includes('id="scraprHub"')&&html.includes('id="providerMechanisms"'),"Scrapr remains connected behind platform choice instead of a separate tool card");
 assert.ok(html.includes("/scrapr-hub.js?v=__ARYANZZ_VERSION__"));
 assert.ok(html.includes("/scrapr-hub.css?v=__ARYANZZ_VERSION__"));
 assert.ok(ui.includes('"/api/scrapr/resolve"')&&ui.includes("method.value"));
@@ -125,7 +125,7 @@ try{
   assert.equal(live.method,"tiktok.tiktokio");
   assert.equal(live.downloads.length,1,"Reject unsafe download schemes from third-party provider");
   assert.equal(live.downloads[0].quality,"720p");
-  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio"].sort());
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.savetik","tiktok.ssstik"].sort(),"Only real TikTok Scrapr catalogue methods should run in parallel");
   assert.equal(await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/123",{},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://localhost:9000/admin",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://www.youtube.com/watch?v=abc",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"youtube"),null,
