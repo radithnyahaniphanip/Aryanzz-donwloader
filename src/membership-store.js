@@ -130,6 +130,8 @@ function publicOrder(order) {
     gatewayExpiresAt: order.expiryAt || null,
     checkoutExpiresAt: order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000),
     checkoutExpired: order.status === "pending" && Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000)),
+    replacementAllowed: replacementAllowed(order),
+    awaitingFinalSettlement: replacementAllowed(order),
     transactionId: order.transactionId || null,
     qrUrl: order.qrUrl || null,
     payUrl: order.payUrl || null,
@@ -161,11 +163,22 @@ async function verifyAirPaySignature(rawBody, signature, apiKey) {
   return constantTimeEqual(hex(digest), String(signature).trim().toLowerCase());
 }
 
+// Provider QRIS ceases being payable at its own expiry, independent of
+// ARYANZZ's shorter 10-minute UI timer. Give AirPay two minutes to finish
+// settlement before allowing a *new* checkout if status checks are delayed.
+const GATEWAY_EXPIRY_GRACE_MS = 2 * 60 * 1000;
+function replacementAllowed(order, now = Date.now()) {
+  if (!order || order.status !== "pending" || !order.transactionId) return false;
+  const gatewayDeadline = Date.parse(String(order.expiryAt || ""));
+  return Number.isFinite(gatewayDeadline) && gatewayDeadline > 0
+    && now >= gatewayDeadline + GATEWAY_EXPIRY_GRACE_MS;
+}
+
 function normalizedPaymentStatus(value) {
   const status = String(value || "").trim().toLowerCase();
   if (["success", "paid", "settled", "lunas", "payment.success", "checkout.successful"].includes(status)) return "paid";
-  if (["expired", "expire", "timeout", "payment.expired", "checkout.expired"].includes(status)) return "expired";
-  if (["cancelled", "canceled", "failed", "rejected", "refunded", "payment.failed", "checkout.cancelled"].includes(status)) return "failed";
+  if (["expired", "expire", "timeout", "payment.expired", "checkout.expired", "kedaluwarsa", "kadaluarsa", "expiry", "expired_payment"].includes(status)) return "expired";
+  if (["cancelled", "canceled", "failed", "rejected", "refunded", "payment.failed", "checkout.cancelled", "dibatalkan", "gagal"].includes(status)) return "failed";
   return "pending";
 }
 
@@ -566,6 +579,11 @@ export class MembershipStore {
       }
       const latest = await this.ctx.storage.get("order:" + candidate.id) || candidate;
       if (latest.status !== "pending") continue;
+      // AirPay's signed invoice expiry is authoritative for QR validity.
+      // Do not pin the customer to an expired QR just because a late
+      // settlement check returns Pending or its status endpoint errors.
+      // The old order STAYS pending for alarms/webhooks and late-paid credits.
+      if (replacementAllowed(latest)) continue;
       if (!latest.transactionId && Date.now() - Number(latest.createdAt || 0) > 2 * 60 * 1000) {
         latest.status = "rejected";
         latest.note = "Invoice tidak selesai dibuat oleh gateway dan ditutup otomatis.";
@@ -836,6 +854,10 @@ export class MembershipStore {
         await this.checkOrderStatus(order);
       } catch (error) {
         checkError = String(error && error.message || error).slice(0, 180);
+        order.lastCheckError = checkError;
+        order.lastCheckedAt = Date.now();
+        await this.ctx.storage.put("order:" + order.id, order);
+        await this.saveOrderList(order.userId, order);
       }
     }
 
@@ -844,7 +866,7 @@ export class MembershipStore {
       ok: true,
       order: publicOrder(updated),
       membership: await this.membershipFor(session.id),
-      checkError: checkError || null
+      checkError: checkError || updated.lastCheckError || null
     });
   }
 
@@ -891,16 +913,19 @@ export class MembershipStore {
       throw new Error("Total pembayaran transaksi AirPay tidak cocok dengan invoice ARYANZZ.");
     }
 
-    const status = normalizedPaymentStatus(result.status || payload.status);
+    const status = normalizedPaymentStatus(result.status || result.payment_status || result.transaction_status || payload.status);
     if (status === "paid") {
+      order.lastCheckError = "";
       await this.activateMembership(order, result);
     } else if (status === "expired" || status === "failed") {
       order.status = status;
       order.note = status === "expired" ? "Invoice QRIS kedaluwarsa." : "Transaksi QRIS gagal atau dibatalkan.";
       order.lastCheckedAt = Date.now();
+      order.lastCheckError = "";
       await this.ctx.storage.put("order:" + order.id, order);
       await this.saveOrderList(order.userId, order);
     } else {
+      order.lastCheckError = "";
       order.lastCheckedAt = Date.now();
       await this.ctx.storage.put("order:" + order.id, order);
       await this.saveOrderList(order.userId, order);
