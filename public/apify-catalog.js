@@ -38,6 +38,7 @@ function render(items){
 // when Cloudflare's outbound connection fails; never put an API token here.
 async function readApifyDirect(params,signal){
  const query=new URLSearchParams(params);
+ if(!query.get("pricingModel"))query.delete("pricingModel");
  query.set("responseFormat","full");
  const url="https://api.apify.com/v2/store?"+query.toString();
  const response=await fetch(url,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store",

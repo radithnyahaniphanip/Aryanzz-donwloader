@@ -22,6 +22,7 @@ assert.ok(apify.includes('method:"HEAD"')===false,"Apify catalog does not requir
 assert.ok(apify.includes("/api/apify/store?"));
 assert.ok(apify.includes("readApifyDirect(params,abort.signal)"),"Proxy failure falls back to public Apify API without token");
 assert.ok(apify.includes("https://api.apify.com/v2/store?"),"Fallback has fixed official origin");
+assert.ok(apify.includes('if(!query.get("pricingModel"))query.delete("pricingModel")'),"Default Apify search must not send an empty enum pricingModel (HTTP 400)");
 assert.ok(apify.includes("Cari langsung di Apify Store"),"User can continue if both API paths are unreachable");
 assert.ok(tutorial.includes("window.speechSynthesis"),"Browser guidance can narrate aloud on Android");
 assert.ok(tutorial.includes('line.lang="id-ID"'));
