@@ -2669,7 +2669,9 @@ function socialNetworkPlan(selected=0){
       quality.addEventListener("change",updateQualityHint);
       mode.dispatchEvent(new Event("change"));
       start.addEventListener("click", async () => {
-        box.querySelector(".v851-complete-panel")?.remove();box.classList.remove("v851-download-complete");
+        box.querySelector(".v851-complete-panel")?.remove();
+        box.querySelector("[data-aryanzz-lower-quality]")?.remove();
+        box.classList.remove("v851-download-complete");
         resetDownloadRate(progressMeta);
         const runController=new AbortController();activeDownloadController=runController;activeDownloadFfmpeg=null;publishDownloadState();
         cancel.hidden=false;cancel.disabled=false;cancel.textContent="Batalkan";
@@ -2689,7 +2691,7 @@ function socialNetworkPlan(selected=0){
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
           const filename = isYouTube&&downloadInfo.providerName!=="Public API" ? await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3) : await downloadFile(url.href, mode.value, Number(quality.value) || 0, bar, progressText, downloadInfo, audioFormat.value,progressMeta);
-          start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "Unduhan dikirim ke Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="Unduhan dimulai otomatis di Chrome. Kamu bisa mengubah format atau kualitas dan mengunduh lagi dari tautan yang sama.";progressMeta.textContent="Nama file: "+filename+" · periksa notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
+          start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "Unduhan disiapkan untuk Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="Permintaan unduhan telah dikirim ke Chrome. Jika belum mulai, gunakan tautan unduh manual yang muncul di bawah.";progressMeta.textContent="Nama file: "+filename+" · konfirmasi hasil sebenarnya melalui notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
@@ -2697,6 +2699,24 @@ function socialNetworkPlan(selected=0){
           status(progressText,cancelled?"Unduhan dibatalkan.":error.message||"Unduhan gagal.",!cancelled);
           progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":"Belum ada file siap. Coba kualitas lain atau ulangi nanti.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
+          // Offer a lower genuine source resolution only after the user chooses
+          // to change quality; never silently re-label 360p as 1080p.
+          const currentHeight=Number(quality.value)||0;
+          if(isYouTube&&mode.value==="video"&&currentHeight>0){
+            const smaller=[...quality.options].map(option=>Number(option.value)).filter(height=>height>0&&height<currentHeight).sort((a,b)=>b-a);
+            if(smaller.length){
+              const alternative=make("button","tag ary-quality-retry","Coba kualitas "+smaller[0]+"p");
+              alternative.type="button";
+              alternative.dataset.aryanzzLowerQuality="1";
+              alternative.addEventListener("click",()=>{
+                quality.value=String(smaller[0]);
+                quality.dispatchEvent(new Event("change"));
+                alternative.remove();
+                progressMeta.textContent="Kualitas "+smaller[0]+"p dipilih. Tekan Coba lagi untuk memeriksa apakah MP4 benar-benar tersedia.";
+              },{once:true});
+              actions.append(alternative);
+            }
+          }
         } finally {
           if(activeDownloadController===runController)activeDownloadController=null;
           activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
