@@ -1578,7 +1578,16 @@ async function searchSocial(request){
       : desiredMode==="image"
         ? [query,query+" photo",query+" image",query+" picture",...queryVariants]
         : [query,query+" video",query+" clip",query+" shorts",query+" DJ remix",query+" official video",...queryVariants]).filter((value,index,array)=>array.indexOf(value)===index).slice(0,platform==="all"?3:12);
-    const searchTerms=platform==="all"?[query]:variants.slice(0,4);
+    // V1 title discovery worked well with the underlying track title.
+    // Restore that narrower query as an additional *TikTok-only* lookup
+    // ("DJ tabola bale" -> "tabola bale"), without expanding into other
+    // platforms or inventing videos when public indexes are blocked.
+    const strippedTikTokQuery=(canonicalPlatform==="tiktok"&&desiredMode==="video")
+      ?query.replace(/^(?:dj|remix|video|lagu|musik)\s+/i,"").trim()
+      :"";
+    const searchTerms=platform==="all"?[query]
+      :[query,...(strippedTikTokQuery.length>=3&&strippedTikTokQuery.toLowerCase()!==query.toLowerCase()?[strippedTikTokQuery]:[]),...variants]
+        .filter((value,index,array)=>array.findIndex(item=>item.toLowerCase()===value.toLowerCase())===index).slice(0,4);
     const pages=await boundedLookup(searchTerms.flatMap(term=>searchSites.map(searchSite=>({term,searchSite}))),async ({term,searchSite})=>{
       const url=new URL("https://html.duckduckgo.com/html/");url.searchParams.set("q",(searchSite?searchSite+" ":"")+term);
       const response=await fetch(url.href,{headers:{accept:"text/html","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/86.2; +https://aryanzz-donwloader.aryanz.workers.dev)"},signal:AbortSignal.timeout(4600),cache:"no-store"});
@@ -1667,8 +1676,11 @@ async function searchSocial(request){
     if((platform==="tiktok"||platform==="tiktoklite")||(platform==="all"&&!candidates.some(item=>platformIdForUrl(item.url)==="tiktok"))){
       const shouldUseKeywordIndex=desiredMode==="video"&&(platform==="tiktok"||platform==="tiktoklite")&&
         !candidates.some(item=>canonicalPlatformId(platformIdForUrl(item.url)||"")==="tiktok"&&strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7);
+      const tiktokDirectTerms=platform==="all"?[query]
+        :[query,...(strippedTikTokQuery.length>=3&&strippedTikTokQuery.toLowerCase()!==query.toLowerCase()?[strippedTikTokQuery]:[]),...variants]
+          .filter((value,index,array)=>array.findIndex(item=>item.toLowerCase()===value.toLowerCase())===index).slice(0,3);
       const [directPages,keywordResults]=await Promise.all([
-        Promise.all(variants.slice(0,platform==="all"?1:3).map(term=>searchTikTokPublicPage(term,desiredMode))),
+        Promise.all(tiktokDirectTerms.map(term=>searchTikTokPublicPage(term,desiredMode))),
         shouldUseKeywordIndex?searchTikWmPublicFeed(query):Promise.resolve([])
       ]);
       for(const item of keywordResults){if(!seen.has(item.url)){seen.add(item.url);candidates.push(item)}}
@@ -1676,7 +1688,7 @@ async function searchSocial(request){
       tiktokPageDiagnostics.keywordIndexCount=keywordResults.length;
       for(let index=0;index<directPages.length;index++){
         const direct=directPages[index];
-        tiktokPageDiagnostics.queries.push({query:variants[index],status:direct.status,bytes:direct.bytes,count:direct.items.length});
+        tiktokPageDiagnostics.queries.push({query:tiktokDirectTerms[index],status:direct.status,bytes:direct.bytes,count:direct.items.length});
         if(index===0)tiktokPageDiagnostics={...tiktokPageDiagnostics,status:direct.status,bytes:direct.bytes,count:direct.items.length,pageTitle:direct.pageTitle,scriptIds:direct.scriptIds,videoLinks:direct.videoLinks,hasUniversalData:direct.hasUniversalData,hasSigiState:direct.hasSigiState};
         for(const item of direct.items){if(!seen.has(item.url)){seen.add(item.url);candidates.push(item)}}
       }
