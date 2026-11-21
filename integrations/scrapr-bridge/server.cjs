@@ -107,9 +107,11 @@ function authorize(req,token){
   const a=Buffer.from(h.slice(7)),b=Buffer.from(token);
   return a.length===b.length&&timingSafeEqual(a,b);
 }
-function createApp({library,token,now=Date.now}){
+function createApp({library,token="",now=Date.now}){
   if(!library||typeof library!=="object")throw Error("Scrapr library belum dimuat.");
-  if(typeof token!=="string"||token.length<24)throw Error("SCRAPR_BRIDGE_TOKEN minimal 24 karakter.");
+  // API keys are optional. A missing token activates strict public rate limits
+  // instead of leaking a secret to browser clients.
+  if(typeof token!=="string"||(token.length>0&&token.length<24))throw Error("Jika dipakai, token internal minimal 24 karakter.");
   const methods=catalogue(library),allowed=new Set(methods.map(x=>x.method));
   const buckets=new Map();let active=0;
   const send=(res,code,data)=>{
@@ -122,14 +124,16 @@ function createApp({library,token,now=Date.now}){
     if(path==="/health"&&req.method==="GET")
       return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.4.0",
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length});
-    if(!authorize(req,token))return send(res,401,{ok:false,error:"Token bridge tidak valid."});
+    if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
     if(path==="/catalog"&&req.method==="GET")
       return send(res,200,{ok:true,provider:"@coflyn/scrapr",version:"1.4.0",methods});
     if(path!=="/resolve"||req.method!=="POST")return send(res,404,{ok:false,error:"Endpoint tidak ditemukan."});
-    const ip=String(req.headers["x-aryanzz-ip"]||req.socket.remoteAddress||"").slice(0,80);
+    // The publicly accessible tokenless endpoint must NOT trust unverified
+    // x-aryanzz-ip / x-forwarded-for request headers supplied by strangers.
+    const ip=String(token?req.headers["x-aryanzz-ip"]||req.socket.remoteAddress:req.socket.remoteAddress||"unknown").slice(0,80);
     const b=buckets.get(ip)||{start:now(),count:0};if(now()-b.start>60000){b.start=now();b.count=0;}
     b.count++;buckets.set(ip,b);if(buckets.size>500)buckets.clear();
-    if(b.count>20)return send(res,429,{ok:false,error:"Batas 20 permintaan per menit tercapai."});
+    if(b.count>(token?20:12))return send(res,429,{ok:false,error:"Batas permintaan layanan publik per menit tercapai."});
     if(active>=3)return send(res,429,{ok:false,error:"Mesin sedang mengerjakan tiga permintaan. Coba lagi."});
     let raw="",size=0;
     try{
@@ -164,15 +168,12 @@ function createApp({library,token,now=Date.now}){
 module.exports={createApp,catalogue,publicUrl,inputAllowed,cleanResult};
 if(require.main===module){
   const token=process.env.SCRAPR_BRIDGE_TOKEN||"";
-  if(token.length<24){console.error("SCRAPR_BRIDGE_TOKEN minimal 24 karakter.");process.exitCode=1;}
-  else{
-    let library;
-    try{library=require("@coflyn/scrapr");}
-    catch(error){console.error("Tidak bisa memuat @coflyn/scrapr:",error.message);process.exitCode=1;}
-    if(library){
-      const server=createApp({library,token});
-      const port=Number(process.env.PORT)||8789;
-      server.listen(port,"0.0.0.0",()=>console.log("Scrapr Bridge aktif di port "+port+", "+catalogue(library).length+" metode."));
-    }
+  let library;
+  try{library=require("@coflyn/scrapr");}
+  catch(error){console.error("Tidak bisa memuat @coflyn/scrapr:",error.message);process.exitCode=1;}
+  if(library){
+    const server=createApp({library,token});
+    const port=Number(process.env.PORT)||8789;
+    server.listen(port,"0.0.0.0",()=>console.log("Scrapr Bridge aktif di port "+port+"; "+catalogue(library).length+" metode; mode "+(token?"internal":"publik terbatas")+"."));
   }
 }
