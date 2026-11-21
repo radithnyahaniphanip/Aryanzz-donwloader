@@ -4434,6 +4434,16 @@ const workerHandler = {async fetch(request,env){
    if(url.pathname==="/api/youtube/hybrid/thumbnail"&&request.method==="GET")return hybridYoutubeThumbnail(request);
   if(url.pathname==="/api/youtube/info"&&request.method==="GET")return youtubeInfo(request,env);
     if(url.pathname==="/api/security/status"&&request.method==="GET")return json({ok:true,security:{active:true,mode:"worker-edge-defense",controls:["origin-validation","method-allowlist","content-type-validation","request-size-guard","per-ip-endpoint-rate-limits","content-security-policy","strict-transport-security","frame-protection","mime-sniffing-protection","request-id","sanitized-error-handling"],events:{blockedOrigin:SECURITY_EVENTS.blockedOrigin,rateLimited:SECURITY_EVENTS.rateLimited,oversizedRequest:SECURITY_EVENTS.oversizedRequest,blockedMethod:SECURITY_EVENTS.blockedMethod},note:"Event counters are per Worker isolate and are not a global security incident log."}});
+  // AdSense Auto ads are enabled only with an approved publisher ID.
+  // This endpoint is public configuration, NEVER a payment credential.
+  if(url.pathname==="/api/ads/config"&&request.method==="GET"){
+    const publisher=String(env.ADSENSE_PUBLISHER_ID||"").trim();
+    const valid=/^ca-pub-[0-9]{16}$/.test(publisher);
+    const enabled=valid&&String(env.ADSENSE_AUTO_ADS_ENABLED||"").trim().toLowerCase()==="true";
+    return json({ok:true,enabled,provider:enabled?"google-adsense":"not-configured",
+      publisherId:enabled?publisher:null,cooldownHours:3,
+      note:enabled?"Ads only load for guests without a verified permanent ad-free entitlement.":"Approved AdSense publisher ID and opt-in not configured."});
+  }
   if(url.pathname.startsWith("/api/membership/")){
       const membershipNamespace=env.MEMBERSHIP_STORE;
       if(!membershipNamespace||typeof membershipNamespace.idFromName!=="function")return json({ok:false,error:"MembershipStore belum dikonfigurasi pada Worker."},503);
