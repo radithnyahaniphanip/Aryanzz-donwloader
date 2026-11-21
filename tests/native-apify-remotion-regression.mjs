@@ -20,7 +20,7 @@ assert.ok(html.includes('/tool-video-guides.js?v=__ARYANZZ_VERSION__'));
 assert.ok(html.includes('/tool-video-guides.css?v=__ARYANZZ_VERSION__'));
 assert.ok(apify.includes('method:"HEAD"')===false,"Apify catalog does not require expensive media probes");
 assert.ok(apify.includes("/api/apify/store?"));
-assert.ok(tutorial.includes("window.speechSynthesis")&&tutorial.includes('lang="id-ID"')===false);
+assert.ok(tutorial.includes("window.speechSynthesis"),"Browser guidance can narrate aloud on Android");
 assert.ok(tutorial.includes('line.lang="id-ID"'));
 assert.ok(tutorial.includes('area.querySelectorAll(":scope > .panel[id]")'),"Tutorial controls cover every current and future panel");
 assert.ok(tutorial.includes('fetch(url,{method:"HEAD"'),"Rendered Remotion MP4 is used when available");
