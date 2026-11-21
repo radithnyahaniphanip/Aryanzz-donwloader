@@ -126,7 +126,7 @@ async function handleTranslationApi(request,env){
   }
   if(path!=="/api/i18n/translate")return respond({ok:false,error:"Not found"},404);
   if(request.method!=="POST")return respond({ok:false,error:"Method not allowed"},405);
-free no key  let input;
+  let input;
   try{
     if(Number(request.headers.get("content-length")||0)>16000)return respond({ok:false,error:"Request too large"},413);
     input=await request.json();
