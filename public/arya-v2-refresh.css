@@ -469,3 +469,11 @@ body .ary-v2-reveal.arya-v2-pending.arya-v2-in{opacity:1!important;transform:tra
     animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important;
   }
 }
+
+/* Android library edge fix: keep the hero visibly inside the panel border.
+   A previous responsive override collapsed its 12px inset to 1px. */
+@media(max-width:767px){
+  body #toolsArea #history.ary-library-panel > .ary-library-hero {
+    margin-top:12px!important;
+  }
+}
