@@ -47,6 +47,7 @@ Security: allowlisted methods + platform domains, token authentication, max 3 si
 - Most scrapr methods accept a public POST URL, not a search title. Only methods named .search accept queries (anime, manga etc). This library does not implement general TikTok title search.
 - YouTube may reject file streams with HTTP 403. Scrapr cannot guarantee otherwise.
 - All exported library methods become visible to the connected Hub, but some upstream provider functions can be broken, rate-limited or require optional dependencies.
+- resolver.unshorten is deliberately disabled by default: upstream can follow arbitrary shortlink redirects and would need per-hop SSRF protection and restricted egress before exposing to public users.
 - This is a separate optional provider tool. It does NOT replace original ARYANZZ /api/youtube, /api/platform/info, accounts, membership or checkout.
 
 Run regression tests at repository root with: node tests/scrapr-bridge-smoke.mjs
