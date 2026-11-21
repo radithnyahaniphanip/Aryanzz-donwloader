@@ -266,7 +266,7 @@ export function parseYoutubePlaylistSearch(payload){
  return found;
 }
 async function youtubeInnerTubePlaylistSearch(query){
- const attempts=INNERTUBE_PLAYLIST_CLIENTS.map(async client=>{
+ const attempts=INNERTUBE_PLAYLIST_CLIENTS.map(client=>async()=>{
   const response=await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
    method:"POST",headers:{"content-type":"application/json","accept":"application/json",
     origin:"https://www.youtube.com",referer:"https://www.youtube.com/",
