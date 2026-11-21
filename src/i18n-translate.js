@@ -143,7 +143,8 @@ free no key  let input;
   catch{return respond({ok:false,error:"Daftar bahasa belum dapat diverifikasi."},503);}
   if(!languages.some(x=>x.code===to))return respond({ok:false,error:"Bahasa tidak didukung penyedia penerjemahan."},400);
   if(to==="id")return respond({ok:true,translations:texts});
-  const keys=texts.map(x=>to+"\u0000"+x);
+  const providerKey=freeMode(env)?"free":"azure";
+  const keys=texts.map(x=>providerKey+"\u0000"+to+"\u0000"+x);
   const missing=[],unknownKeys=[];
   for(let i=0;i<texts.length;i++)if(!translatedCache.has(keys[i])){
     if(!unknownKeys.includes(keys[i])){unknownKeys.push(keys[i]);missing.push(texts[i]);}
