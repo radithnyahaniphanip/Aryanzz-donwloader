@@ -101,12 +101,42 @@ async function fetchGoogleTranslation(source,to){
  error.status=lastStatus===429?503:502;
  throw error;
 }
+// MyMemory's public API has a documented anonymous quota (currently about
+// 5,000 characters/day) and a 500-byte request limit. It is a fallback,
+// never advertised as an unlimited or official Google translation service.
+let fallbackWindow=0,fallbackRequests=0;
+async function fetchMyMemoryTranslation(source,to){
+ if(new TextEncoder().encode(source).length>470)throw new Error("Teks melebihi batas MyMemory.");
+ const now=Date.now();
+ if(now-fallbackWindow>60000){fallbackWindow=now;fallbackRequests=0}
+ if(++fallbackRequests>18)throw new Error("Batas frekuensi penerjemah cadangan tercapai.");
+ const endpoint=new URL("https://api.mymemory.translated.net/get");
+ endpoint.searchParams.set("q",source);
+ endpoint.searchParams.set("langpair","id|"+to);
+ const response=await fetch(endpoint.href,{headers:{accept:"application/json"},
+  cache:"no-store",signal:AbortSignal.timeout(7000)});
+ if(!response.ok)throw new Error("MyMemory HTTP "+response.status);
+ const result=await response.json();
+ const output=String(result?.responseData?.translatedText||"").trim();
+ if(result?.quotaFinished===true||Number(result?.responseStatus)!==200||
+   !output||/QUERY LENGTH LIMIT|MYMEMORY WARNING|INVALID LANGUAGE|DAILY LIMIT/i.test(output))
+   throw new Error("Penyedia cadangan sedang membatasi kuota atau tidak mendukung bahasa ini.");
+ return output;
+}
 async function translateText(original,to){
  if(to==="id")return original;
  const key=to+"\u0000"+original;
  if(cache.has(key))return cache.get(key);
  // Keeping requests small makes responses fast and avoids URL-length failures.
- const translated=await fetchGoogleTranslation(original,to);
+ let translated;
+ try{translated=await fetchGoogleTranslation(original,to)}
+ catch(primaryError){
+  try{translated=await fetchMyMemoryTranslation(original,to)}
+  catch(secondaryError){
+   const error=new Error("Google membatasi akses dan cadangan MyMemory juga tidak tersedia atau sudah melewati kuotanya. Terjemahan tersimpan tetap dapat digunakan.");
+   error.status=503;throw error;
+  }
+ }
  cache.set(key,translated);
  if(cache.size>6000){
   for(const oldKey of cache.keys()){cache.delete(oldKey);if(cache.size<=4000)break}
@@ -119,9 +149,9 @@ async function handleTranslationApi(request){
   if(request.method!=="GET")return respond({ok:false,error:"Method not allowed"},405);
   return respond({
    ok:true,languages:LANGUAGES,translationReady:true,
-   provider:"Google Translate · public endpoint (unofficial)",
-   freeTier:true,requiresApiKey:false,siteDailyQuota:null,
-   message:"Tanpa MyMemory, Azure, biaya langganan, atau kuota harian buatan ARYANZZ. Layanan publik Google dapat sewaktu-waktu membatasi koneksi."
+   provider:"Google public (unofficial) + MyMemory limited fallback",
+   freeTier:true,requiresApiKey:false,siteDailyQuota:"MyMemory anonymous: sekitar 5.000 karakter/hari",
+   message:"Google publik digunakan lebih dulu. Saat gagal, ARYANZZ mencoba MyMemory gratis yang mempunyai batas sekitar 5.000 karakter per hari. Terjemahan yang pernah berhasil disimpan di cache."
   });
  }
  if(path!=="/api/i18n/translate")return respond({ok:false,error:"Not found"},404);
@@ -153,9 +183,9 @@ async function handleTranslationApi(request){
   entries.forEach(([value,indexes],index)=>{
    for(const position of indexes)translated[position]=pending[index];
   });
-  return respond({ok:true,translations:translated,provider:"Google public translation"});
+  return respond({ok:true,translations:translated,provider:"Google public / MyMemory fallback (cache supported)"});
  }catch(error){
-  return respond({ok:false,code:"FREE_GOOGLE_TRANSLATION_UNAVAILABLE",
+  return respond({ok:false,code:"FREE_TRANSLATION_PROVIDERS_UNAVAILABLE",
    error:String(error?.message||"Penerjemah gratis gagal."),
    retryable:true},error?.status||502);
  }
