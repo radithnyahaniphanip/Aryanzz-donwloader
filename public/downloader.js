@@ -867,7 +867,7 @@
       // Legacy V1 MP4 recovery: remux first, then AAC audio repair, then
       // bounded H.264 only if the phone has sufficient RAM and <=1080p video.
       // Keep the source resolution; never fake 1080p by upscaling 360p.
-      const allowVideoReencode=!lowMemory&&Number(videoItem.height)>0&&Number(videoItem.height)<=1080&&videoSize+audioSize<=120*1024*1024;
+      const allowVideoReencode=!lowMemory&&Number(videoItem.height)>0&&Number(videoItem.height)<=1080&&transferBytes<=120*1024*1024;
       const muxStrategies=[
         {label:"MP4 tanpa konversi",args:["-c:v","copy","-c:a","copy"]},
         {label:"MP4 dengan audio AAC",args:["-c:v","copy","-c:a","aac","-b:a","192k"]},
