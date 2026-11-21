@@ -55,7 +55,7 @@ function initScenario(responses){
 {
  const state={direct:"ok",proxy:"502",calls:[]};
  const app=initScenario(state);app.submit();await app.flush();
- assert.match(app.nodes.apifyStatus.textContent,/Direktori aktif via Apify langsung/);
+ assert.match(app.nodes.apifyStatus.textContent,/Direktori aktif via Apify langsung/,"first scenario: "+JSON.stringify({calls:app.calls,children:app.nodes.apifyResults.children.map(c=>({tag:c.tagName,text:c.textContent}))}));
  assert.equal(app.nodes.apifyResults.children.length,1);
  assert.match(app.nodes.apifyResults.children[0].children[1].textContent,/Video Downloader/);
  assert.equal(app.calls.length,2,"Both independent routes start concurrently, without waiting for slow 502");
