@@ -987,7 +987,12 @@
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
         if(error.code==="MEDIA_VALIDATION_FAILED")throw error;
-        handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{size:actualBytes,exact:actualSizeExact,reason:"Transfer dalam halaman tidak tersedia; Chrome melanjutkan file sumber. "+String(error.message||error).slice(0,110)});
+        // A 403/404/429/5xx response is not a download. Passing the same
+        // failing Worker URL to Chrome and reporting success hid the error.
+        // Bubble it up so other genuine same-quality sources can be tried.
+        const reason=String(error?.message||error);
+        if(/HTTP (?:403|404|410|429|5\\d\\d)|stream tidak tersedia|ditolak|403 Forbidden|expired/i.test(reason))throw error;
+        handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{size:actualBytes,exact:actualSizeExact,reason:"Transfer dalam halaman tidak tersedia; Chrome melanjutkan file sumber. "+reason.slice(0,110)});
         remember(url,filename,mode,actualQuality||quality);return filename;
       }
     }
@@ -1008,22 +1013,30 @@
     const uniqueProviders=[...new Map(providers.filter(item=>item?.instance).map(item=>[item.instance,item])).values()];
     return {...data,...previousInfo,providerName:"Hybrid",providerReady:true,formats,providers:uniqueProviders,diagnostics:[...(data.diagnostics||[]),...(previousInfo.diagnostics||[])].slice(0,20)};
   }
+  function selectDistinctYoutubeSources(formats,maxPerSource=3,maxTotal=8){
+    // A single YouTube InnerTube instance can expose several genuine streams
+    // for the same resolution (H.264, VP9, AV1, different CDN signed URLs).
+    // Never discard these solely because their height and instance coincide.
+    // Only unique *real URLs* are attempted; each source stays bounded.
+    const seen=new Set(),counts=new Map(),selected=[];
+    for(const item of Array.isArray(formats)?formats:[]){
+      const href=String(item?.url||"");
+      if(!href||seen.has(href))continue;
+      const source=[String(item.instance||item.provider||"unknown"),item.mode||"video",Number(item.height)||0,String(item.ext||"")].join("|");
+      if((counts.get(source)||0)>=maxPerSource)continue;
+      seen.add(href);counts.set(source,(counts.get(source)||0)+1);
+      selected.push(item);
+      if(selected.length>=maxTotal)break;
+    }
+    return selected;
+  }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]}){
     if(info.providerName!=="Hybrid"||!info.providerReady)throw new Error("Tidak ada stream gratis yang tersedia dari instance komunitas saat ini.");
     const attempted=new Set(Array.isArray(retryState.attempted)?retryState.attempted:[]);
     let ffmpegUnavailable=!!retryState.ffmpegUnavailable;
     const candidateKey=item=>[item.instance||info.instance,item.mode,item.height||0,item.videoOnly?"video-only":"muxed",item.url].join("|");
-    const selectProviderCandidates=(formats,maxPerHeight=3,maxTotal=4)=>{
-      const counts=new Map(),instances=new Set(),selected=[];
-      for(const item of formats){
-        const height=Number(item.height)||0,instance=String(item.instance||info.instance||"");
-        const key=height+"|"+instance;
-        if(instances.has(key)||(counts.get(height)||0)>=maxPerHeight)continue;
-        instances.add(key);counts.set(height,(counts.get(height)||0)+1);selected.push(item);
-        if(selected.length>=maxTotal)break;
-      }
-      return selected;
-    };
+    const selectProviderCandidates=(formats,maxPerHeight=3,maxTotal=4)=>
+      selectDistinctYoutubeSources(formats,maxPerHeight,maxTotal);
     const all=(Array.isArray(info.formats)?info.formats:[]).filter(item=>item.mode===mode&&item.url);
     let candidates=[];
     if(mode==="audio"){
