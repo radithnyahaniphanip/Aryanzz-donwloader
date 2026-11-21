@@ -1,0 +1,40 @@
+{
+  "release": "V2",
+  "date": "2026-11-22",
+  "notes": [
+    {
+      "id": "v2-20261122-privacy-security",
+      "type": "feature",
+      "title": "Pusat keamanan dan privasi",
+      "body": "Menu Privacy kini berfokus pada keamanan, bukan penggantian warna.",
+      "details": [
+        "Periksa koneksi HTTPS dan status perlindungan server secara langsung.",
+        "Akses pengaturan akun dan perangkat dari halaman Privacy.",
+        "Hapus riwayat unduhan lokal tanpa menghapus file atau akun online.",
+        "Pilihan tema gelap/terang dihapus sesuai permintaan."
+      ]
+    },
+    {
+      "id": "v2-20261122-notification-details",
+      "type": "fix",
+      "title": "Notifikasi diperjelas",
+      "body": "Kartu pembaruan kini menampilkan perubahan secara rinci. Status unduhan dibedakan antara mulai, berhasil, dan gagal.",
+      "details": [
+        "Kategori Update, Perbaikan, Fitur, dan Unduhan dapat difilter.",
+        "Unduhan berhasil hanya ditandai setelah aplikasi mengirim konfirmasi selesai.",
+        "Daftar perubahan bersumber dari catatan rilis, bukan teks pemberitahuan otomatis yang tidak jelas."
+      ]
+    },
+    {
+      "id": "v2-20261122-support-promo",
+      "type": "feature",
+      "title": "Promosi dukungan yang tidak mengganggu",
+      "body": "Kartu promosi pada Beranda dilengkapi tombol Jangan tampilkan ini.",
+      "details": [
+        "Promosi memiliki jeda tayang minimal tujuh hari pada browser yang sama.",
+        "Jangan tampilkan ini menyembunyikan promosi selama 30 hari.",
+        "Tautan marketplace ditandai sebagai tautan eksternal, tanpa klaim sponsor atau komisi yang belum ada."
+      ]
+    }
+  ]
+}
