@@ -91,8 +91,64 @@ async function googlePlaylist(ref,key,page=1,query=null,pageToken=""){
   hasMore:Boolean(data.nextPageToken),nextToken:data.nextPageToken||null,
   source:"YouTube Data API"};
 }
+// Read public playlist metadata directly from YouTube HTML as an independent
+// fallback. This does not access the media stream, cookies, or private content.
+async function youtubeInitialData(url){
+ const response=await fetch(url,{headers:{accept:"text/html","accept-language":"id-ID,id;q=0.8,en;q=0.5"},
+   redirect:"error",cache:"no-store",signal:AbortSignal.timeout(9500)});
+ if(!response.ok)throw Error("Halaman YouTube HTTP "+response.status);
+ const page=(await response.text()).slice(0,2700000);
+ const markers=["var ytInitialData = ","window[\"ytInitialData\"] = ","ytInitialData = "];
+ let start=-1;
+ for(const marker of markers){const p=page.indexOf(marker);if(p>=0){start=page.indexOf("{",p+marker.length);break}}
+ if(start<0)throw Error("Metadata publik tidak ada.");
+ let depth=0,quoted=false,slash=false,end=-1;
+ for(let i=start;i<page.length;i++){
+  const c=page[i];
+  if(quoted){if(slash)slash=false;else if(c==="\\")slash=true;else if(c==='"')quoted=false;continue}
+  if(c==='"'){quoted=true;continue}
+  if(c==="{")depth++;
+  else if(c==="}"&&!--depth){end=i+1;break}
+ }
+ if(end<0||end-start>2400000)throw Error("Metadata terlalu besar.");
+ return JSON.parse(page.slice(start,end));
+}
+function deepCollect(data,target,limit=75){
+ const out=[],stack=[data];let visited=0;
+ while(stack.length&&out.length<limit&&visited<24000){
+  const node=stack.pop();visited++;
+  if(!node||typeof node!=="object")continue;
+  if(Object.prototype.hasOwnProperty.call(node,target))out.push(node[target]);
+  for(const child of Object.values(node))if(child&&typeof child==="object")stack.push(child);
+ }
+ return out;
+}
+const runs=node=>text(node?.simpleText||(node?.runs||[]).map(r=>r.text).join(""),180);
+async function youtubeHtmlPlaylist(ref){
+ const tree=await youtubeInitialData(ref.url);
+ const rows=deepCollect(tree,"playlistVideoRenderer",120);
+ const items=rows.map(x=>normalizeVideo({videoId:x.videoId,
+   title:runs(x.title),thumbnail:x.thumbnail?.thumbnails?.[0]?.url,
+   duration:Number(x.lengthSeconds)||null})).filter(Boolean);
+ const heading=deepCollect(tree,"playlistSidebarPrimaryInfoRenderer",1)[0];
+ return {items,title:runs(heading?.title)||"Playlist YouTube",
+  total:items.length,hasMore:items.length>=100,partial:items.length>=100,
+  source:"YouTube public playlist page"};
+}
+async function youtubeHtmlPlaylistSearch(query){
+ const url="https://www.youtube.com/results?search_query="+encodeURIComponent(query)+"&sp=EgIQAw%3D%3D";
+ const tree=await youtubeInitialData(url);
+ const rows=deepCollect(tree,"playlistRenderer",50);
+ const items=rows.map(x=>{
+  const id=youtubeId(x.playlistId);
+  return id?{platform:"youtube",id,title:runs(x.title)||"Playlist",
+    url:"https://www.youtube.com/playlist?list="+id,source:"YouTube public search"}:null;
+ }).filter(Boolean);
+ return {items,source:"YouTube public search"};
+}
 async function publicYoutubePlaylist(ref,page=1){
  const calls=[
+  ...(page===1?[async()=>youtubeHtmlPlaylist(ref)]:[]),
   ...PIPE.slice(0,3).filter(()=>page===1).map(base=>async()=>{
    const d=await fetched(base+"/playlists/"+encodeURIComponent(ref.id),8500);
    const items=(d.relatedStreams||d.videos||[]).map(normalizeVideo).filter(Boolean);
@@ -111,6 +167,7 @@ async function publicYoutubePlaylist(ref,page=1){
 }
 async function publicPlaylistSearch(query){
  const calls=[
+  async()=>youtubeHtmlPlaylistSearch(query),
   ...PIPE.slice(0,3).map(base=>async()=>{
    const d=await fetched(base+"/search?q="+encodeURIComponent(query)+"&filter=playlists",8500);
    const raw=Array.isArray(d.items)?d.items:[];
