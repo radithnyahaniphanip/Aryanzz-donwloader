@@ -477,7 +477,22 @@ if(help)help.textContent=youtubeFallbackOnly?(mediaCount+" hasil YouTube ditemuk
 }
 // Setiap pencarian selalu mengambil hasil terbaru; request lama tidak boleh menimpa hasil baru.
 const go=async()=>{
-const q=(searchInput?.value||"").trim();if(!q){if(help)help.textContent="Masukkan judul atau kata kunci gambar.";return}if(q.length<2){if(help)help.textContent="Masukkan minimal 2 karakter.";return}
+const q=(searchInput?.value||"").trim();
+if(!q){if(help)help.textContent="Masukkan judul atau kata kunci gambar.";return}
+if(q.length<2){if(help)help.textContent="Masukkan minimal 2 karakter.";return}
+// A pasted social-media URL is not a title. Route it through the link checker
+// with automatic platform detection instead of a doomed search request.
+if(/^https?:\/\/\S+$/i.test(q)){
+ try{
+  const address=new URL(q);
+  if(["https:","http:"].includes(address.protocol)&&linkInput){
+   linkInput.value=q;detectPlatformFromPastedLink();setMode("link");
+   if(help)help.textContent="Tautan terdeteksi, dialihkan ke pemeriksa media.";
+   $("analyze")?.click();
+   return;
+  }
+ }catch{}
+}
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},34000);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
