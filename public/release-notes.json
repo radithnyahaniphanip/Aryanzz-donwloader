@@ -3,6 +3,19 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-ads-three-hours-permanent-membership",
+      "type": "update",
+      "title": "Sistem iklan dan Membership diperbarui",
+      "body": "Kartu promosi marketplace telah dihapus. Iklan website disiapkan untuk jaringan resmi, dengan jeda 3 jam dan keuntungan permanen untuk paket tertentu.",
+      "details": [
+        "Kartu dukungan Beranda dan tombol Shopee/Lazada dihapus dari website.",
+        "Iklan sungguhan hanya tampil jika Google AdSense terhubung dan akun penerbit disetujui; ARYANZZ tidak membuat sponsor palsu.",
+        "Jangan tampilkan ini menyembunyikan iklan selama 3 jam di browser yang sama.",
+        "Semua varian Tahunan dan Max Bulanan menawarkan bebas iklan selamanya setelah pembayaran AirPay terverifikasi.",
+        "Hak bebas iklan disimpan di server serta tetap berlaku setelah periode Membership berakhir selama transaksi valid."
+      ]
+    },
+    {
       "id": "v2-20261122-release-overview",
       "type": "update",
       "title": "Pembaruan ARYANZZ V2 — keamanan dan pengalaman pengguna",
