@@ -327,7 +327,7 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
-    t("Bahasa "+labelFor(lang)+" aktif di seluruh antarmuka. Tidak memerlukan MyMemory, Azure, atau kuota harian ARYANZZ. Nama file, ID akun, tautan, dan konten pribadi tidak diterjemahkan.");
+    t("Bahasa "+labelFor(lang)+" aktif. Terjemahan menggunakan cache lokal dan penyedia gratis yang memiliki batas penggunaan. Nama file, ID akun, tautan, dan konten pribadi tidak diterjemahkan.");
   }
   function labelFor(code){
     const row=availableLanguages.find(x=>x.code===code);
@@ -443,7 +443,7 @@
       lselect.size=1;
       const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
-      t(availableLanguages.length+" bahasa tersedia dengan nama lengkap. Google Translate gratis tanpa MyMemory/Azure dan tanpa kuota harian dari ARYANZZ. Ketersediaan jaringan Google dapat berubah. Pilih bahasa lalu tekan Terapkan bahasa.");
+      t(availableLanguages.length+" bahasa tersedia. Google publik dicoba lebih dulu, lalu MyMemory (cadangan dengan kuota harian) jika perlu. Terjemahan tersimpan dipakai ulang saat provider membatasi akses.");
        if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
       observer=new MutationObserver(onExternalMutation);
       observer.observe(document.body,{subtree:true,characterData:true,childList:true});
