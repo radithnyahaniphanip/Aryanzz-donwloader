@@ -2,6 +2,7 @@ const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate } from "./auth.js";
 import { MembershipStore } from "./membership-store.js";
+import { handleTranslationApi } from "./i18n-translate.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const DEFAULT_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev";
@@ -4250,6 +4251,7 @@ const workerHandler = {async fetch(request,env){
     if(body.byteLength>2097152)return json({ok:false,error:"Ukuran tes upload terlalu besar."},413);
     return json({ok:true,received:body.byteLength});
   }
+  if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/link-bypass"&&request.method==="GET")return bypassSflLink(request);
   if(url.pathname==="/api/music/scan-video"&&request.method==="POST")return recognizeMusicVideo(request,env);
   if(url.pathname==="/api/music/status"&&request.method==="GET")return musicStatus(env);
