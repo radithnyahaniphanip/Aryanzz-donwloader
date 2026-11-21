@@ -1724,7 +1724,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
   </form>
   <form id="aryResetStartForm" class="ary-auth-form" hidden autocomplete="off">
    <p class="ary-auth-step-note">Tenang, kami bantu kamu mendapatkan kembali akses akun ARYANZZ.</p>
-   <label>Email akun<input id="aryResetEmail" type="email" autocomplete="email" placeholder="nama@gmail.com" required></label>
+   <label>Email akun terdaftar<input id="aryResetEmail" type="text" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="nama@gmail.com (bukan ID ARY-...)" aria-describedby="aryResetEmailHint" required></label><p class="ary-auth-step-note" id="aryResetEmailHint">Reset password membutuhkan alamat email asli akun terdaftar, bukan ID pengunjung ARY-XXXXXXXXXX. Pengunjung belum memiliki password akun online.</p>
    <div id="aryResetCheckPanel" class="ary-reset-check-panel" hidden>
     <div class="ary-reset-check-heading"><b id="aryResetProgressText">Memeriksa email kamu…</b><strong id="aryResetProgressPercent">0%</strong></div>
     <div class="ary-reset-progress-track"><i id="aryResetProgressFill"></i></div>

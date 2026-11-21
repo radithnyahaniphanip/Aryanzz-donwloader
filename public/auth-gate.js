@@ -428,14 +428,16 @@
     event.preventDefault();
     const email = normalizeEmail($("aryResetEmail").value), button = $("aryResetStartSubmit");
     if (!resetVerifiedUserId) {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan alamat email yang benar.", true);
+      if (/^ARY-[A-Z0-9-]+$/i.test(email)) return say("Itu ID ARYANZZ, bukan email akun. Reset password hanya bisa memakai email yang sudah kamu daftarkan.", true);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan alamat email terdaftar, misalnya nama@gmail.com, bukan ID ARYANZZ.", true);
       const captchaToken = config.ready ? takeCaptcha() : "";
       if (config.ready && !captchaToken) return;
       const users = config.ready ? null : readUsers();
       if (!config.ready && !Array.isArray(users)) return say("Data akun pada browser tidak dapat dibaca.", true);
       button.disabled = true; button.textContent = "Memeriksa email kamu…";
       try {
-        await animateDeviceCheck();
+        // No simulated verification animation before a real server response.
+        if ($("aryResetCheckPanel")) $("aryResetCheckPanel").hidden = true;
         if (config.ready) {
           try {
             const result = await post("/api/auth/reset/device/start", {
