@@ -1299,8 +1299,8 @@ async function searchTikWmPublicFeed(query){
       if(!entry||typeof entry!=="object")continue;
       const id=String(entry.id||entry.aweme_id||"").trim();
       const author=String(entry.author?.unique_id||entry.author?.uniqueId||entry.author?.username||entry.author?.id||"").replace(/^@/,"").trim();
-      if(!/^\\d{8,25}$/.test(id)||!/^[-\\w.]{2,40}$/.test(author))continue;
-      const title=String(entry.title||entry.desc||"").replace(/\\s+/g," ").trim().slice(0,230);
+      if(!/^\d{8,25}$/.test(id)||!/^[-\w.]{2,40}$/.test(author))continue;
+      const title=String(entry.title||entry.desc||"").replace(/\s+/g," ").trim().slice(0,230);
       if(!title||strictTitleIntentScore(query,title)<0.7)continue;
       const url="https://www.tiktok.com/@"+author+"/video/"+id;
       if(seen.has(url))continue;
@@ -1649,7 +1649,7 @@ async function searchSocial(request){
       strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6)){
       rssRequested=true;
       const rssSite="site:"+searchTargets[0].domains[0];
-      const trimmed=query.replace(/^(?:dj|remix|official|video|lagu|musik)\\s+/i,"").trim();
+      const trimmed=query.replace(/^(?:dj|remix|official|video|lagu|musik)\s+/i,"").trim();
       const rssTerms=[query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"];
       const rssPages=await boundedLookup([...new Set(rssTerms)],async term=>{
         const url=new URL("https://www.bing.com/search");
