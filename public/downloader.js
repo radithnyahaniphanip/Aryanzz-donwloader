@@ -248,12 +248,24 @@
       return 0;
     });
   }
+  function youtubeAudioForVideo(video,formats=[]){
+    // Restore the old V1 compatible-audio selection only for YouTube streams.
+    // Never pair streams belonging to different instances or providers.
+    const preference=["m4a","aac","mp3","webm","opus","ogg","wav","flac"];
+    return (Array.isArray(formats)?formats:[])
+      .filter(item=>item?.mode==="audio"&&item.url&&preference.includes(String(item.ext||"").toLowerCase())
+        &&(!video.instance||!item.instance||video.instance===item.instance)
+        &&(!video.provider||!item.provider||video.provider===item.provider))
+      .sort((a,b)=>preference.indexOf(String(a.ext||"").toLowerCase())-preference.indexOf(String(b.ext||"").toLowerCase())||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0]||null;
+  }
   function youtubeQualityEstimate(info,height){
     const formats=Array.isArray(info?.formats)?info.formats:[];
     const wanted=Number(height)||480;
+    // Reuse V1's broader audio pairing when a video track is WebM and a
+    // provider offers only M4A/AAC. FFmpeg verifies MP4 output later.
     const compatibleAudioFor=video=>{
-      const compatible=video.ext==="webm"?["webm","opus","ogg"]:["m4a","aac","mp3"];
-      return formats.filter(item=>item.mode==="audio"&&compatible.includes(String(item.ext||"").toLowerCase())&&(!video.instance||!item.instance||item.instance===video.instance)).sort((a,b)=>(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0]||null;
+      const preferences=["m4a","aac","mp3","webm","opus","ogg","wav","flac"];
+      return formats.filter(item=>item.mode==="audio"&&preferences.includes(String(item.ext||"").toLowerCase())&&(!video.instance||!item.instance||item.instance===video.instance)&&(!video.provider||!item.provider||video.provider===item.provider)).sort((a,b)=>preferences.indexOf(String(a.ext||"").toLowerCase())-preferences.indexOf(String(b.ext||"").toLowerCase())||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0]||null;
     };
     const candidates=formats.filter(item=>item.mode==="video"&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&Number(item.height)>0&&(!item.videoOnly||compatibleAudioFor(item)));
     const selected=youtubeCandidateQualityOrder(candidates,wanted)[0];
@@ -800,11 +812,16 @@
     // Resolve the output container before using it in the progress UI.
     // Previously this was declared below the first use, throwing a TDZ
     // ReferenceError on every adaptive YouTube MP4/WebM mux attempt.
-    const outputExt=String(videoItem.ext||"mp4").toLowerCase()==="webm"?"webm":"mp4";
-    progressText.textContent="Memeriksa ukuran komponen dan menyiapkan satu file "+outputExt.toUpperCase()+"…";
-    progressMeta.textContent="Mode kecepatan aktif · "+(Math.max(1,Math.min(5,Number(speed)||3)))+" jalur paralel jika sumber mendukung. Ukuran video dan audio diperiksa sebelum penggabungan.";
+    // Restore the proven V1 MP4 recovery path while keeping V2 stream
+    // validation, exact source quality and bounded device-memory checks.
+    // The input container must retain its original extension; output is MP4
+    // only after FFmpeg produces a valid MP4, never WebM renamed to .mp4.
+    const outputExt="mp4";
+    const videoExt=String(videoItem.ext||"mp4").toLowerCase();
     const audioExt=String(audioItem.ext||"m4a").toLowerCase();
-    const inputVideo="aryanzz-video."+outputExt,inputAudio="aryanzz-audio."+audioExt,output="aryanzz-output."+outputExt;
+    const inputVideo="aryanzz-video."+videoExt,inputAudio="aryanzz-audio."+audioExt,output="aryanzz-output.mp4";
+    progressText.textContent="Memeriksa ukuran komponen dan menyiapkan satu file MP4…";
+    progressMeta.textContent="Mode kecepatan aktif · "+(Math.max(1,Math.min(5,Number(speed)||3)))+" jalur paralel jika sumber mendukung. Ukuran video dan audio diperiksa sebelum penggabungan.";
     let ffmpeg;
     try{
       const [videoProbe,audioProbe]=await Promise.all([probeYoutubeTrack(videoItem,info),probeYoutubeTrack(audioItem,info)]);
@@ -847,20 +864,42 @@
         progressText.textContent="Tahap 3/3 · Menyatukan MP4 · "+Math.round(pct*100)+"%";
         progressMeta.textContent="Total "+Math.round(overall)+"% · hampir selesai";
       };
+      // Legacy V1 MP4 recovery: remux first, then AAC audio repair, then
+      // bounded H.264 only if the phone has sufficient RAM and <=1080p video.
+      // Keep the source resolution; never fake 1080p by upscaling 360p.
+      const allowVideoReencode=!lowMemory&&Number(videoItem.height)>0&&Number(videoItem.height)<=1080&&transferBytes<=120*1024*1024;
+      const muxStrategies=[
+        {label:"MP4 tanpa konversi",args:["-c:v","copy","-c:a","copy"]},
+        {label:"MP4 dengan audio AAC",args:["-c:v","copy","-c:a","aac","-b:a","192k"]},
+        ...(allowVideoReencode?[{label:"MP4 H.264 kompatibel",args:["-c:v","libx264","-preset","ultrafast","-crf","20","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k"]}]:[])
+      ];
+      let blob=null,lastMuxError=null;
       ffmpeg.on?.("progress",onProgress);
-      let code;
-      const muxArgs=["-i",inputVideo,"-i",inputAudio,"-map","0:v:0","-map","1:a:0","-c","copy"];
-      if(outputExt==="mp4")muxArgs.push("-movflags","+faststart");
-      muxArgs.push("-shortest",output);
-      try{code=await ffmpeg.exec(muxArgs,300000);}
-      finally{ffmpeg.off?.("progress",onProgress);}
-      if(code!==0)throw new Error("Mesin MP4 tidak dapat menyatukan format sumber (kode "+code+").");
-      const result=await ffmpeg.readFile(output);
-      if(!result||result.length<1024)throw new Error("Hasil MP4 kosong atau tidak lengkap.");
-      const blob=new Blob([result],{type:outputExt==="webm"?"video/webm":"video/mp4"}),filename=safeFilename((info.outputName||info.title||"aryanzz-youtube").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+"."+outputExt);
-      if(outputExt==="mp4")await inspectMp4Blob(blob,info.duration,Number(videoItem.height)||0);
-      progressText.textContent=outputExt.toUpperCase()+" selesai dirakit.";
-      progressMeta.textContent="Ukuran file "+formatDownloadSize(blob.size)+" · tekan tombol unduh di bawah.";
+      try{
+        for(const strategy of muxStrategies){
+          if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+          try{await ffmpeg.deleteFile(output)}catch{}
+          progressText.textContent="Tahap 3/3 · "+strategy.label+"…";
+          try{
+            const code=await ffmpeg.exec(["-i",inputVideo,"-i",inputAudio,"-map","0:v:0","-map","1:a:0",...strategy.args,"-movflags","+faststart","-shortest",output],300000);
+            if(code!==0)throw new Error("FFmpeg kode "+code+" pada "+strategy.label+".");
+            const result=await ffmpeg.readFile(output);
+            if(!result||result.length<1024)throw new Error("File hasil "+strategy.label+" kosong.");
+            const candidate=new Blob([result],{type:"video/mp4"});
+            // Validation is essential: provider HTML, WebM, and incomplete MP4
+            // cannot be mislabeled as a successful .mp4 download.
+            await inspectMp4Blob(candidate,info.duration,Number(videoItem.height)||0);
+            blob=candidate;break;
+          }catch(error){
+            if(activeDownloadController?.signal.aborted)throw error;
+            lastMuxError=error;
+          }
+        }
+      }finally{ffmpeg.off?.("progress",onProgress);}
+      if(!blob)throw new Error("Sumber video/audio belum bisa dikonversi menjadi MP4. "+String(lastMuxError?.message||"Codec tidak kompatibel.").slice(0,170));
+      const filename=safeFilename((info.outputName||info.title||"aryanzz-youtube").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+".mp4");
+      progressText.textContent="MP4 selesai dirakit dan diperiksa.";
+      progressMeta.textContent="File MP4 tervalidasi · "+formatDownloadSize(blob.size)+" · tekan tombol unduh di bawah.";
       await saveBrowserBlob(blob,filename,progressText.parentElement);
       completed=true;
       track?.classList.remove("is-indeterminate");
@@ -992,7 +1031,7 @@
       if(!candidates.length)candidates=selectProviderCandidates(all,2,8);
     }else{
       const wanted=Number(quality)||480;
-      const videoFormats=all.filter(item=>["mp4","webm"].includes(item.ext)&&Number(item.height)===wanted&&(!item.videoOnly||(info.formats||[]).some(audio=>audio.mode==="audio"&&(item.ext==="webm"?["webm","opus","ogg"]:["m4a","aac","mp3"]).includes(String(audio.ext||"").toLowerCase())&&(!item.instance||!audio.instance||audio.instance===item.instance))));
+      const videoFormats=all.filter(item=>["mp4","webm"].includes(String(item.ext||"").toLowerCase())&&Number(item.height)===wanted&&(!item.videoOnly||!!youtubeAudioForVideo(item,info.formats)));
       if(!videoFormats.length)throw new Error("Kualitas "+wanted+"p tidak disediakan bersama audio yang kompatibel. Pilih kualitas lain yang benar-benar tersedia; ARYANZZ tidak akan mengirim 360p dengan label HD.");
       const progressive=videoFormats.filter(item=>!item.videoOnly).sort((a,b)=>(a.ext==="mp4"?0:1)-(b.ext==="mp4"?0:1));
       const adaptive=videoFormats.filter(item=>item.videoOnly).sort((a,b)=>(a.ext==="mp4"?0:1)-(b.ext==="mp4"?0:1));
@@ -1024,9 +1063,7 @@
       progressMeta.textContent="Jika provider menolak stream (403/429), ARYANZZ otomatis beralih ke provider lain yang menyediakan format setara.";
       try{
         if(mode==="video"&&selected.videoOnly){
-          const compatibleAudio=selected.ext==="webm"?["webm","opus","ogg"]:["m4a","aac","mp3"];
-          const audios=(info.formats||[]).filter(item=>item.mode==="audio"&&compatibleAudio.includes(item.ext)&&(!instance||!item.instance||item.instance===instance)).sort((a,b)=>Number(b.bitrate)-Number(a.bitrate));
-          const audioItem=audios[0];
+          const audioItem=youtubeAudioForVideo(selected,info.formats);
           if(!audioItem)throw new Error("Komponen media tidak lengkap pada provider ini.");
           return await muxYoutubeMp4(selected,audioItem,{...info,url},bar,progressText,progressMeta,speed);
         }

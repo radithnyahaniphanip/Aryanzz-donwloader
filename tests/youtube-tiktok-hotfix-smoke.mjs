@@ -6,9 +6,8 @@ const muxStart=downloader.indexOf("async function muxYoutubeMp4(");
 assert.ok(muxStart>=0,"Youtube muxing function must exist");
 const muxEnd=downloader.indexOf("async function ",muxStart+12);
 const muxSource=downloader.slice(muxStart,muxEnd<0?muxStart+15000:muxEnd);
-const declaration=muxSource.indexOf('const outputExt=String(videoItem.ext');
-const firstUse=muxSource.indexOf('progressText.textContent="Memeriksa ukuran komponen dan menyiapkan satu file "+outputExt.toUpperCase()');
-assert.ok(declaration>=0&&firstUse>declaration,"outputExt must be initialized before any progress UI reads it (prevents ReferenceError/TDZ)");
+const declaration=muxSource.indexOf('const outputExt=');
+assert.ok(declaration>=0&&!muxSource.slice(0,declaration).includes("outputExt"),"outputExt must be initialized before any progress UI reads it (prevents ReferenceError/TDZ)");
 
 const originalFetch=globalThis.fetch;
 const sourceCalls=[];
