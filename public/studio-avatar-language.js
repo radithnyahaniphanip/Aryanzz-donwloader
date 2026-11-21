@@ -208,7 +208,7 @@
     "#profile .ary-profile2-name","#profile .ary-profile2-bio",
     "[data-user-generated]","[data-private]"
   ].join(",");
-  let availableLanguages=[],serviceReady=false,selected="id",generation=0;
+  let availableLanguages=[],serviceReady=false,freeTier=false,selected="id",generation=0;
   let running=false,observer=null,pendingTimer=null;
   const clean=raw=>String(raw||"").trim();
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -290,7 +290,7 @@
     }
     // Bounded batches (per Worker validation), sequential to reduce cost and
     // avoid hitting the provider's per-second throttling limit.
-    const BATCH=32;
+    const BATCH=freeTier?8:32;
     let done=0;
     for(let pos=0;pos<missing.length;pos+=BATCH){
       if(token!==generation)return;
@@ -299,7 +299,7 @@
       if(token!==generation)return;
       result.forEach((v,i)=>textCache.set(lang+"\u0000"+slice[i],v));
       done+=slice.length;
-      t("Menerjemahkan tampilan ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
+      t("Menerjemahkan tampilan ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks"+(freeTier?" (kuota gratis terbatas)":"")+"…");
       await sleep(70);
     }
     if(token!==generation)return;
@@ -316,7 +316,7 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
-    t("Bahasa "+labelFor(lang)+" aktif. Teks antarmuka diterjemahkan; nama file, ID akun, tautan, dan konten pribadi tidak diubah.");
+    t("Bahasa "+labelFor(lang)+" aktif. Teks antarmuka diterjemahkan"+(freeTier?" via MyMemory gratis":"")+". Nama file, ID akun, tautan, dan konten pribadi tidak diubah.");
   }
   function labelFor(code){
     const row=availableLanguages.find(x=>x.code===code);
@@ -426,14 +426,15 @@
         return a.name.localeCompare(b.name,"id");
       });
       serviceReady=!!data.translationReady;
+      freeTier=!!data.freeTier;
       if(!availableLanguages.length)throw Error("Daftar bahasa kosong");
       renderOptions();
       lselect.size=1;
       const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
-      t(availableLanguages.length+" bahasa resmi ditemukan. "+(
-        serviceReady?"Terjemahan otomatis tersedia. Pilih bahasa dan tekan Terapkan bahasa."
-        :"Layanan penerjemah belum dikonfigurasi. Hanya bahasa Indonesia yang aktif sampai penerjemah server dihubungkan."));
+      t(availableLanguages.length+" pilihan bahasa dengan nama lengkap tersedia. "+(freeTier
+        ?"Mode MyMemory gratis aktif tanpa Azure, dengan kuota harian terbatas dan tidak semua pasangan bahasa dijamin."
+        :"Azure Translator aktif.")+" Pilih bahasa dan tekan Terapkan bahasa.");
       if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
       observer=new MutationObserver(onExternalMutation);
       observer.observe(document.body,{subtree:true,characterData:true,childList:true});
