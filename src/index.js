@@ -1278,6 +1278,41 @@ async function searchTikTokPublicPage(query,desiredMode="video"){
     return {items,status:response.status,bytes:html.length,pageTitle,scriptIds,videoLinks,hasUniversalData:html.includes("__UNIVERSAL_DATA_FOR_REHYDRATION__"),hasSigiState:html.includes("SIGI_STATE"),universalDiagnostics};
   }catch(error){return {items:[],status:0,bytes:0,error:String(error?.message||error).slice(0,100)}}
 }
+// Best-effort, optional real TikTok keyword index. This third-party public
+// endpoint may rate-limit/deny Worker traffic; never treat a blocked request
+// as zero videos on TikTok, and never present its media URL as verified MP4.
+// Only canonical public posts with genuine creator and numeric video IDs are
+// accepted. No proxying of arbitrary URLs or fabricated search cards.
+async function searchTikWmPublicFeed(query){
+  try{
+    const response=await fetch("https://www.tikwm.com/api/feed/search",{
+      method:"POST",
+      headers:{"content-type":"application/x-www-form-urlencoded; charset=UTF-8",accept:"application/json","user-agent":"Mozilla/5.0"},
+      body:new URLSearchParams({keywords:String(query).slice(0,120),count:"25",cursor:"0",web:"1",hd:"1"}).toString(),
+      cache:"no-store",signal:AbortSignal.timeout(6500)
+    });
+    if(!response.ok)return [];
+    const data=await response.json().catch(()=>({}));
+    if(data.code!==0||!Array.isArray(data.data?.videos))return [];
+    const out=[],seen=new Set();
+    for(const entry of data.data.videos.slice(0,35)){
+      if(!entry||typeof entry!=="object")continue;
+      const id=String(entry.id||entry.aweme_id||"").trim();
+      const author=String(entry.author?.unique_id||entry.author?.uniqueId||entry.author?.username||entry.author?.id||"").replace(/^@/,"").trim();
+      if(!/^\d{8,25}$/.test(id)||!/^[-\w.]{2,40}$/.test(author))continue;
+      const title=String(entry.title||entry.desc||"").replace(/\s+/g," ").trim().slice(0,230);
+      if(!title||strictTitleIntentScore(query,title)<0.7)continue;
+      const url="https://www.tiktok.com/@"+author+"/video/"+id;
+      if(seen.has(url))continue;
+      seen.add(url);
+      out.push({url,title,platform:"tiktok",searchProvider:"TikWM public keyword index",snippet:title,
+        verified:false,downloadable:false,searchOnly:true,
+        thumbnail:safePublicMediaUrl(entry.cover||entry.origin_cover||"")?.href||null,
+        duration:Number(entry.duration)||null});
+    }
+    return out;
+  }catch{return []}
+}
 function decodeBingSocialResultUrl(raw){
   let link;try{link=new URL(decodeSearchHtml(raw),"https://www.bing.com")}catch{return null}
   if(link.hostname==="www.bing.com"||link.hostname==="bing.com"){
@@ -1603,17 +1638,22 @@ async function searchSocial(request){
     });
     let googleCandidateCount=0;
     for(const page of googlePages){const parsed=parseGoogleSocialVideoResults(page,platform,query,seen,desiredMode);googleCandidateCount+=parsed.length;candidates.push(...parsed)}
-    // Add an HTML-independent public index path for TikTok (still scoped to TikTok).
-    // This never claims a title is downloadable before the user verifies its link.
+    // Independent Bing RSS index when visual search engines return no strong
+    // results. Extend to other dedicated social platforms rather than silently
+    // reporting no content. Every result is scoped to the requested domain.
     let rssCandidateCount=0,rssRequested=false;
-    if((platform==="tiktok"||platform==="tiktoklite")&&
-       !candidates.some(item=>canonicalPlatformId(platformIdForUrl(item.url)||"")==="tiktok"&&
-         strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6)){
+    const rssEligible=platform!=="all"&&desiredMode==="video"&&
+      ["tiktok","tiktoklite","instagram","instagramlite","facebook","facebooklite","x","threads","snackvideo","capcut","pinterest"].includes(platform);
+    if(rssEligible&&!candidates.some(item=>
+      canonicalPlatformId(platformIdForUrl(item.url)||"")===canonicalPlatform&&
+      strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6)){
       rssRequested=true;
-      const rssTerms=[query,query+" video"];
-      const rssPages=await boundedLookup(rssTerms,async term=>{
+      const rssSite="site:"+searchTargets[0].domains[0];
+      const trimmed=query.replace(/^(?:dj|remix|official|video|lagu|musik)\s+/i,"").trim();
+      const rssTerms=[query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"];
+      const rssPages=await boundedLookup([...new Set(rssTerms)],async term=>{
         const url=new URL("https://www.bing.com/search");
-        url.searchParams.set("q","site:tiktok.com "+term);
+        url.searchParams.set("q",rssSite+" "+term);
         url.searchParams.set("format","rss");
         const response=await fetch(url.href,{headers:{accept:"application/rss+xml,application/xml,text/xml","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/2.0; media title indexing)"},signal:AbortSignal.timeout(5500),cache:"no-store"});
         return response.ok?await response.text():"";
@@ -1625,7 +1665,15 @@ async function searchSocial(request){
     }
     let tiktokPageDiagnostics={status:null,bytes:0,count:0,queries:[]};
     if((platform==="tiktok"||platform==="tiktoklite")||(platform==="all"&&!candidates.some(item=>platformIdForUrl(item.url)==="tiktok"))){
-      const directPages=await Promise.all(variants.slice(0,platform==="all"?1:3).map(term=>searchTikTokPublicPage(term,desiredMode)));
+      const shouldUseKeywordIndex=desiredMode==="video"&&(platform==="tiktok"||platform==="tiktoklite")&&
+        !candidates.some(item=>canonicalPlatformId(platformIdForUrl(item.url)||"")==="tiktok"&&strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7);
+      const [directPages,keywordResults]=await Promise.all([
+        Promise.all(variants.slice(0,platform==="all"?1:3).map(term=>searchTikTokPublicPage(term,desiredMode))),
+        shouldUseKeywordIndex?searchTikWmPublicFeed(query):Promise.resolve([])
+      ]);
+      for(const item of keywordResults){if(!seen.has(item.url)){seen.add(item.url);candidates.push(item)}}
+      tiktokPageDiagnostics.keywordIndexAttempted=shouldUseKeywordIndex;
+      tiktokPageDiagnostics.keywordIndexCount=keywordResults.length;
       for(let index=0;index<directPages.length;index++){
         const direct=directPages[index];
         tiktokPageDiagnostics.queries.push({query:variants[index],status:direct.status,bytes:direct.bytes,count:direct.items.length});
@@ -2981,8 +3029,12 @@ function strictTitleIntentScore(query,title,snippet=""){
   const titleMatches=tokens.filter(token=>titleWords.has(token)).length;
   // Snippets often contain recommendations for unrelated tracks. Require the actual title
   // to match all distinctive words; a matching description alone is not an exact title match.
-  if(titleMatches!==tokens.length)return 0;
-  return 1;
+  if(titleMatches===tokens.length)return 1;
+  // Hashtags often join distinct words: #TabolaBale and #DJTabolaBale
+  // should match "tabola bale", but unrelated individual words in a
+  // description must not qualify as an exact title match.
+  if(tokens.length>=2&&tokens.join("").length>=6&&normalize(title).replace(/\s+/g,"").includes(tokens.join("")))return 0.85;
+  return 0;
 }
 function parseBingSocialImageResults(html,platform,requestUrl,query,allowWeb=false){
   const results=[],seen=new Set(),domains=socialSearchDomains(platform);
