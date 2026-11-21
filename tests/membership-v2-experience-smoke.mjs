@@ -86,7 +86,7 @@ assert.equal((await storage.get("order:" + paid.id)).status, "paid");
 assert.equal((await store.fetch(rq("/api/membership/orders/clear-failed", "POST"))).status, 200);
 assert.equal((await store.fetch(new Request("https://aryanzz.test/api/membership/orders/clear-failed", { method: "POST" }))).status, 401);
 
-await storage.put("airpay-create-rate-limit-until", Date.now() + 90000);
+await storage.put("airpay-create-rate-limit-v3", { until: Date.now() + 20000, last429At: Date.now(), consecutive: 1, origin: "local" });
 const limited = await store.fetch(rq("/api/membership/orders", "POST"));
 assert.equal(limited.status, 429, "Repeated live invoice attempts must back off without contacting AirPay");
 assert.equal((await limited.json()).code, "AIRPAY_RATE_LIMITED");
