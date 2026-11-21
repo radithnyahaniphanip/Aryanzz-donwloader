@@ -976,6 +976,18 @@
     const estimate=estimateFormatBytes(selected,info.duration);
     if(!actualBytes){actualBytes=estimate.bytes||0;actualSizeExact=estimate.exact;}
     const actualQuality=Number(selected.height)||0,requestedQuality=Number(quality)||0;
+    // Fast path: the Worker already confirmed real MP4 signature and source
+    // readiness. Hand the complete file URL to Chrome's download manager,
+    // without downloading into JS memory or starting FFmpeg on Android.
+    if(mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4"&&probeResult?.signatureValid){
+      progressText.textContent="MP4 asli "+actualQuality+"p diperiksa · membuka unduhan Chrome…";
+      progressMeta.textContent="Tanpa penggabungan/konversi. Download dilanjutkan oleh Chrome; periksa notifikasi unduh sampai file benar-benar tersimpan.";
+      handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{
+        size:actualBytes,exact:actualSizeExact,reason:"MP4 dari sumber tervalidasi (16 byte awal). Chrome mengelola transfer langsung."
+      });
+      remember(url,filename,mode,actualQuality||quality);
+      return filename;
+    }
     const maxClientBytes=Math.min(180*1024*1024,youtubeMuxMemoryBudget().maxTrack);
     const sizeLabel=actualBytes?(actualSizeExact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(actualBytes):"Ukuran total belum diberikan provider";
     if(!browserStream&&actualBytes>0&&actualBytes<=maxClientBytes){
