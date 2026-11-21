@@ -62,44 +62,69 @@ async function readApifyDirect(params,signal){
  return {ok:true,items,count:items.length,total:Number(raw.total)||0,
    source:"Apify Store API (langsung)",searchMode:params.has("search")};
 }
+// Run both trusted read-only catalogue routes in parallel. A Cloudflare 502
+// must not make mobile users wait 11 seconds before the direct CORS route.
+async function readApifyProxy(params,signal){
+  const res=await fetch("/api/apify/store?"+params.toString(),{
+    signal:AbortSignal.any([signal,AbortSignal.timeout(12500)]),cache:"no-store"});
+  const data=await res.json().catch(()=>({ok:false,error:"Proxy Cloudflare tidak mengirim JSON."}));
+  if(!res.ok||data.ok!==true)throw new Error(String(data.error||"Proxy Cloudflare HTTP "+res.status).slice(0,180));
+  if(!Array.isArray(data.items))throw new Error("Format data proxy tidak lengkap.");
+  return data;
+}
+const resultCache=new Map();
 async function load(){
   requestId++;const current=requestId;
   abort?.abort();abort=new AbortController();
-  prev.disabled=true;next.disabled=true;status.textContent="Mengambil katalog Actor publik dari Apify…";
-  const params=new URLSearchParams({limit:"18",pricingModel:price.value});
+  prev.disabled=true;next.disabled=true;status.textContent="Mencari Actor publik Apify…";
+  const params=new URLSearchParams({limit:"18"});
+  if(price.value)params.set("pricingModel",price.value);
   if(search)params.set("search",search);else params.set("offset",String(offset));
+  const key=params.toString(),cached=resultCache.get(key);
   try{
-    let data,route="Cloudflare";
-    try{
-      const res=await fetch("/api/apify/store?"+params.toString(),{
-        signal:AbortSignal.any([abort.signal,AbortSignal.timeout(11000)]),cache:"no-store"});
-      data=await res.json().catch(()=>({ok:false,error:"Proxy tidak mengirim JSON."}));
-      if(!res.ok||data.ok!==true)throw new Error(data.error||"HTTP "+res.status);
-    }catch(error){
-      if(abort.signal.aborted)return;
-      status.textContent="Proxy Cloudflare gagal; mencoba katalog publik Apify langsung…";
-      data=await readApifyDirect(params,abort.signal);
-      route="Apify langsung";
+    let data,route;
+    if(cached?.expires>Date.now()){
+      ({data,route}=cached);route+=" · cache";
+    }else{
+      const directCtl=new AbortController(),proxyCtl=new AbortController();
+      const cancel=()=>{directCtl.abort();proxyCtl.abort()};
+      abort.signal.addEventListener("abort",cancel,{once:true});
+      try{
+        const winner=await Promise.any([
+          readApifyDirect(params,directCtl.signal).then(data=>({data,route:"Apify langsung"})),
+          readApifyProxy(params,proxyCtl.signal).then(data=>({data,route:"Cloudflare"}))
+        ]);
+        ({data,route}=winner);
+        if(route==="Apify langsung")proxyCtl.abort();else directCtl.abort();
+        if(resultCache.size>48)resultCache.clear();
+        resultCache.set(key,{data,route,expires:Date.now()+60000});
+      }finally{
+        abort.signal.removeEventListener("abort",cancel);
+      }
     }
-    if(current!==requestId)return;
+    if(current!==requestId||abort.signal.aborted)return;
     loaded=true;lastTotal=Number.isFinite(data.total)?data.total:0;lastCount=data.items.length;
     render(data.items);
     total.textContent=search
-      ?data.count+" hasil relevan · Apify membatasi pencarian ke satu halaman."
-      :"Menampilkan "+(offset+1)+"–"+(offset+data.count)+" dari "+lastTotal.toLocaleString("id-ID")+" Actor publik.";
-    status.textContent="Direktori siap via "+route+". Actor dijalankan di platform Apify; sebagian membutuhkan akun atau pembayaran.";
+      ?data.count+" hasil relevan · Pencarian Apify hanya menyediakan satu halaman."
+      :data.count?"Menampilkan "+(offset+1)+"–"+(offset+data.count)+" dari "+lastTotal.toLocaleString("id-ID")+" Actor publik."
+      :"Belum ada Actor pada halaman ini.";
+    status.textContent="Direktori aktif via "+route+". Actor dijalankan di Apify; beberapa memerlukan akun atau pembayaran.";
     prev.disabled=!!search||offset===0;
     next.disabled=!!search||lastCount<18||(lastTotal>0&&offset+lastCount>=lastTotal);
   }catch(error){
     if(current!==requestId||abort.signal.aborted)return;
     list.replaceChildren();
-    const note=mk("p","warning","Gagal memuat direktori: "+String(error.message||error).slice(0,210));
+    const causes=error instanceof AggregateError&&Array.isArray(error.errors)
+      ?error.errors.map(item=>String(item?.message||item).slice(0,125)).join(" · ")
+      :String(error?.message||error);
+    const note=mk("p","warning","Katalog gagal dibaca dari kedua koneksi: "+causes.slice(0,240));
     const retry=mk("button","tag","Coba lagi");retry.type="button";retry.addEventListener("click",load);
     const external=mk("a","tag","Cari langsung di Apify Store");
     external.href="https://apify.com/store"+(search?"?search="+encodeURIComponent(search):"");
     external.target="_blank";external.rel="noopener noreferrer";
     list.append(note,retry,external);
-    status.textContent="Katalog belum tersedia pada jaringan ini. Apify Store tetap dapat dibuka.";
+    status.textContent="Katalog belum tersedia di jaringan ini. Kamu tetap bisa membuka Apify Store resmi.";
   }
 }
 function update(){
@@ -107,7 +132,7 @@ function update(){
   offset=0;load();
 }
 form.addEventListener("submit",e=>{e.preventDefault();clearTimeout(debounce);update()});
-input.addEventListener("input",()=>{clearTimeout(debounce);debounce=setTimeout(update,450)});
+input.addEventListener("input",()=>{clearTimeout(debounce);debounce=setTimeout(update,650)});
 price.addEventListener("change",()=>{offset=0;load()});
 prev.addEventListener("click",()=>{offset=Math.max(0,offset-18);load()});
 next.addEventListener("click",()=>{if(!search&&lastCount===18){offset+=18;load()}});

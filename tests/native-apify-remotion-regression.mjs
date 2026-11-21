@@ -20,7 +20,7 @@ assert.ok(html.includes('/tool-video-guides.js?v=__ARYANZZ_VERSION__'));
 assert.ok(html.includes('/tool-video-guides.css?v=__ARYANZZ_VERSION__'));
 assert.ok(apify.includes('method:"HEAD"')===false,"Apify catalog does not require expensive media probes");
 assert.ok(apify.includes("/api/apify/store?"));
-assert.ok(apify.includes("readApifyDirect(params,abort.signal)"),"Proxy failure falls back to public Apify API without token");
+assert.ok(apify.includes("readApifyDirect(params,directCtl.signal)")&&apify.includes("readApifyProxy(params,proxyCtl.signal)")&&apify.includes("Promise.any(["),"Official public API and Cloudflare proxy race safely without tokens");
 assert.ok(apify.includes("https://api.apify.com/v2/store?"),"Fallback has fixed official origin");
 assert.ok(apify.includes('if(!query.get("pricingModel"))query.delete("pricingModel")'),"Default Apify search must not send an empty enum pricingModel (HTTP 400)");
 assert.ok(apify.includes("Cari langsung di Apify Store"),"User can continue if both API paths are unreachable");
