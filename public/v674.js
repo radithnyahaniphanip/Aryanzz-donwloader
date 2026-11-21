@@ -150,6 +150,35 @@ const setPlatform=(id,options={})=>{
 };
 picker?.addEventListener("click",e=>{const btn=e.target.closest("[data-platform]");if(btn)setPlatform(btn.dataset.platform)});
 window.aryanzzSelectedPlatform=()=>selected;window.aryanzzAutoSelectPlatform=id=>setPlatform(id,{preserveLink:true,preserveOutput:true,silent:true});picker?.setAttribute("data-selected-platform",selected);
+/* Keep the platform picker, URL label, and placeholder in sync with a pasted
+ * link BEFORE the user presses Periksa. The URL always wins over a stale tab.
+ * Never send the pasted address to a search engine or a translator. */
+function detectPlatformFromPastedLink(){
+ if(!linkInput)return;
+ const text=String(linkInput.value||"").trim();
+ if(!/^https?:\/\/\S+$/i.test(text))return;
+ let parsed;
+ try{parsed=new URL(text)}catch{return}
+ if(!["https:","http:"].includes(parsed.protocol))return;
+ let name="";
+ try{name=String(window.aryanzzPlatformForUrl?.(parsed.href)||"").toLowerCase()}catch{}
+ const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
+ if(!name){
+  if(host==="youtu.be"||host==="youtube.com"||host.endsWith(".youtube.com")||host==="youtube-nocookie.com")name="youtube";
+  else if(host==="vt.tiktok.com"||host==="vm.tiktok.com"||host==="tiktok.com"||host.endsWith(".tiktok.com"))name="tiktok";
+  else if(host==="fb.watch"||host==="facebook.com"||host.endsWith(".facebook.com"))name="facebook";
+  else if(host==="instagram.com"||host.endsWith(".instagram.com"))name="instagram";
+  else if(host==="x.com"||host==="twitter.com")name="x";
+ }
+ const aliases={tiktoklite:"tiktok",instagramlite:"instagram",facebooklite:"facebook",twitter:"x"};
+ name=aliases[name]||name;
+ if(name&&name!==selected&&(platforms[name]||platformCatalog.some(item=>item.id===name)))
+  setPlatform(name,{preserveLink:true,preserveOutput:true,silent:true});
+}
+linkInput?.addEventListener("input",detectPlatformFromPastedLink);
+linkInput?.addEventListener("change",detectPlatformFromPastedLink);
+linkInput?.addEventListener("paste",()=>setTimeout(detectPlatformFromPastedLink,0));
+setTimeout(detectPlatformFromPastedLink,0);
 setMode(activeMode);
 const updateSearchHelp=()=>{
  if(!help)return;
