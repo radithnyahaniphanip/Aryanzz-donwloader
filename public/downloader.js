@@ -1823,16 +1823,20 @@ function socialNetworkPlan(selected=0){
         return;
       }
       if(isDirectMediaUrl)intro.textContent="File media langsung terdeteksi · memeriksa isi file sebelum menampilkan unduhan…";
-      if(!isDirectMediaUrl&&detectedKey!==selectedPlatform){
-        // The pasted URL is the source of truth. Switch the picker to its
-        // detected provider even if a stale/specific platform was selected,
-        // preserving the pasted URL and the current result surface.
+      // A chosen platform is a strict filter, never an auto-switch suggestion.
+      // "Semua platform" is the only selection that may infer from the URL.
+      if(selectedPlatform!=="all"&&(isDirectMediaUrl||detectedKey!==selectedPlatform)){
         const actualName=selectedNames[detectedKey]||detectedEntry?.name||detectedPlatform;
-        if(typeof window.aryanzzAutoSelectPlatform==="function"){
-          window.aryanzzAutoSelectPlatform(detectedKey);
-        }
+        box.replaceChildren(
+          make("b","","🚫 Tautan tidak sesuai platform"),
+          make("p","warning","Tautan kamu berasal dari media lain, perhatikan lagi untuk memeriksa tautan yg benar."),
+          make("p","muted","Platform dipilih: "+(selectedNames[selectedPlatform]||selectedPlatform)+". Sumber tautan: "+actualName+". Pilih platform yang tepat atau Semua platform.")
+        );
+        return;
+      }
+      if(selectedPlatform==="all"&&!isDirectMediaUrl){
         selectedPlatform=detectedKey;
-        intro.textContent="Platform terdeteksi otomatis: "+actualName+". Memeriksa video, foto, dan galeri…";
+        intro.textContent="Sumber terdeteksi: "+(selectedNames[detectedKey]||detectedPlatform)+". Memeriksa media publik…";
       }
       const host=url.hostname.toLowerCase();
       const isYouTube=!isDirectMediaUrl&&["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(host);
@@ -2270,7 +2274,7 @@ function socialNetworkPlan(selected=0){
           preview.disablePictureInPicture=true;
           preview.disableRemotePlayback=true;
           preview.playsInline=true;
-          preview.preload="metadata";
+          preview.preload="auto";
           preview.draggable=false;
           preview.setAttribute("webkit-playsinline","");
           preview.style.cssText="display:block;height:auto;max-width:100%;max-height:70svh;margin:0 auto;object-fit:contain;object-position:center;background:#000;border-radius:12px";
@@ -2325,8 +2329,11 @@ function socialNetworkPlan(selected=0){
           });
           previewWrap.addEventListener("contextmenu",event=>event.preventDefault());
           ["loadedmetadata","durationchange","timeupdate","play","pause","ended","volumechange"].forEach(name=>preview.addEventListener(name,updatePlayerControls));
-          let previewCandidateIndex=0,previewDirectFallbackTried=false,previewWatchdog=null,previewDeepRetryTriggered=false;
-          const clearPreviewWatchdog=()=>{if(previewWatchdog){clearTimeout(previewWatchdog);previewWatchdog=null;}};
+          let previewCandidateIndex=0,previewDirectFallbackTried=false,previewWatchdog=null,previewDeepRetryTriggered=false,bufferRecoveryTimer=null;
+          const clearPreviewWatchdog=()=>{
+            if(previewWatchdog){clearTimeout(previewWatchdog);previewWatchdog=null;}
+            if(bufferRecoveryTimer){clearTimeout(bufferRecoveryTimer);bufferRecoveryTimer=null;}
+          };
           const previewSourceFor=(candidate,direct=false)=>{
             const source=safeUrl(direct?candidate?.url:(candidate?.previewUrl||candidate?.downloadUrl));
             if(!source)return null;
@@ -2450,8 +2457,34 @@ function socialNetworkPlan(selected=0){
            });
            preview.addEventListener("canplay",()=>{clearPreviewWatchdog();previewStatus.textContent="Video siap diputar · kontrol dan durasi aktif.";previewStatus.className="muted"});
            preview.addEventListener("playing",()=>{clearPreviewWatchdog();previewStatus.textContent="Video sedang diputar.";previewStatus.className="muted"});
-           preview.addEventListener("waiting",()=>{if(preview.readyState<1){previewStatus.textContent="Menunggu metadata · mencoba jalur alternatif bila sumber tidak merespons…";armPreviewWatchdog();}else previewStatus.textContent="Memuat bagian video berikutnya…";});
-           preview.addEventListener("stalled",()=>{if(preview.readyState<1){previewStatus.textContent="Koneksi stream tertahan · mencoba jalur alternatif…";armPreviewWatchdog();}else{previewStatus.textContent="Koneksi stream tertahan · menunggu data berikutnya…";previewStatus.className="warning";}});
+           preview.addEventListener("waiting",()=>{
+             if(preview.readyState<1){
+               previewStatus.textContent="Menunggu metadata video dari sumber…";
+               armPreviewWatchdog();
+               return;
+             }
+             previewStatus.textContent="Buffering video · mencoba mempertahankan pemutaran.";
+             // A stalled Range proxy should not lock a fast connection in an
+             // endless spinner. Try the original HTTPS CDN once, retaining time.
+             if(bufferRecoveryTimer||preview.paused||previewDirectFallbackTried)return;
+             bufferRecoveryTimer=setTimeout(()=>{
+               bufferRecoveryTimer=null;
+               if(runId!==analysisRunId||preview.paused||preview.readyState>=3)return;
+               const resume=Number(preview.currentTime)||0;
+               previewDirectFallbackTried=true;
+               preview.addEventListener("loadedmetadata",()=>{
+                 if(resume>0&&Number.isFinite(preview.duration)&&resume<preview.duration){
+                   try{preview.currentTime=resume}catch{}
+                 }
+                 preview.play().catch(()=>{});
+               },{once:true});
+               setPreviewCandidate(previewCandidateIndex,true,"Mengalihkan pratinjau ke sumber HTTPS langsung");
+             },7000);
+           });
+           preview.addEventListener("stalled",()=>{
+             if(preview.readyState<1){previewStatus.textContent="Sumber lambat merespons; mencoba jalur lain…";armPreviewWatchdog();}
+             else{previewStatus.textContent="Koneksi video tertahan. Pemutar mencoba melanjutkan secara otomatis.";previewStatus.className="warning";}
+           });
            const armPreviewWatchdog=()=>{
              clearPreviewWatchdog();
              previewWatchdog=setTimeout(()=>{
@@ -2776,6 +2809,17 @@ function socialNetworkPlan(selected=0){
   }
   document.addEventListener("aryanzz:platform-change",()=>{
     analysisRunId++;
+    stopYouTubeLiveMonitor();
+    if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
+    if(activeDownloadFfmpeg){try{activeDownloadFfmpeg.terminate()}catch{}activeDownloadFfmpeg=null;}
+    const out=$("downloadResult");
+    if(out){
+      out.querySelectorAll("video,audio").forEach(player=>{
+        try{player.pause();player.removeAttribute("src");player.load();}catch{}
+      });
+      out.querySelectorAll("iframe").forEach(frame=>{try{frame.removeAttribute("src")}catch{}});
+      out.replaceChildren();out.hidden=true;
+    }
     const button=$("analyze");
     if(button){button.disabled=false;button.textContent="Periksa ↗";}
   });

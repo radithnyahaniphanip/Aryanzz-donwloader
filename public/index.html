@@ -1683,16 +1683,12 @@ $('analyze').onclick=async()=>{
  const aliases={tiktoklite:"tiktok",instagramlite:"instagram",facebooklite:"facebook"};
  let normalizedChosen=aliases[chosen]||chosen;
  const isLinkMode=!$("linkModePanel")?.hidden;
- // In link mode, the URL is authoritative. Auto-correct the picker instead of rejecting
- // valid links because a stale selection or "All 200" state remained active.
- if(isLinkMode&&detected){
-  if(normalizedChosen!==detected){
-   const picker=document.getElementById("platformPicker");
-   const targetButton=picker?.querySelector('[data-platform="'+detected+'"]');
-   if(targetButton)targetButton.click();
-   else document.dispatchEvent(new CustomEvent("aryanzz:platform-autodetected",{detail:{platform:detected}}));
-   normalizedChosen=detected;
-  }
+ // In link mode the explicit platform remains authoritative. "Semua 200"
+ // may infer the source, but a TikTok tab must reject a YouTube URL and vice versa.
+ if(isLinkMode&&detected&&normalizedChosen!=="all"&&normalizedChosen!==detected){
+  const message=document.createElement("p");message.className="warning";
+  message.textContent="🚫 Tautan kamu berasal dari media lain, perhatikan lagi untuk memeriksa tautan yg benar.";
+  out.append(message);return;
  }
  if(isLinkMode&&!detected){
   const b=document.createElement("b"),p=document.createElement("p");
