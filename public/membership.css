@@ -275,3 +275,21 @@ body .nav button span:last-child{font-size:9px}
   #membership .ary-qris-download{max-width:100%;width:100%;text-align:center}
   #membership .ary-membership-orders-heading{align-items:flex-start}
 }
+
+
+/* Checkout remains actionable when a prior invoice must be revisited on a
+   second phone. Explain the state directly under the cart controls. */
+#membership .ary-membership-cart-hint {
+  margin:10px 0 0;
+  padding:10px 12px;
+  border:1px solid rgba(95,190,219,.33);
+  border-radius:12px;
+  background:rgba(26,61,90,.42);
+  color:#b8dff0;
+  font-size:11px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+#membership .ary-membership-cart-hint[hidden]{display:none!important}
+#membership #membershipCartCheckout:not(:disabled){opacity:1!important;cursor:pointer}
+#membership #membershipCartCheckout:focus-visible{outline:2px solid #72e4ee;outline-offset:3px}
