@@ -14,19 +14,17 @@ This is an OPTIONAL Node.js service. Cloudflare Workers cannot directly run all 
 Use a Node.js 20+ web service (Render, another container host or VPS). Set its root directory to integrations/scrapr-bridge.
 
 1. Install packages: npm install --omit=dev
-2. Generate and configure a random environment secret SCRAPR_BRIDGE_TOKEN of at least 24 characters.
+2. No API token is required for tokenless public mode. The bridge keeps rate limits, URL allowlists, disabled unsafe shortlink redirect, and max 3 concurrent provider calls. Optionally set a 24+ character SCRAPR_BRIDGE_TOKEN on both servers to restrict access later.
 3. Start the service: node server.cjs. Expose the Node host through HTTPS. GET /health returns ok:true and a count of actual callable methods.
-4. Configure these two Cloudflare Worker secrets to connect ARYANZZ:
-
-    npx wrangler secret put SCRAPR_BRIDGE_URL
+4. Configure the public Railway HTTPS origin as SCRAPR_BRIDGE_URL in the Worker. For ARYANZZ, it is already set in wrangler.toml to https://scrapr-node-production.up.railway.app. No API token is required in public mode. If you later opt into internal authentication:
 
     npx wrangler secret put SCRAPR_BRIDGE_TOKEN
 
-   The URL value is your Node host HTTPS origin. The token must match the Node service's secret. Do not put secrets in HTML, JavaScript, GitHub files or screenshots.
+   The optional token must match the Node service's secret. Do not put secrets in HTML, JavaScript, GitHub files or screenshots.
 5. Deploy ARYANZZ Worker as usual. The existing deployment uses --keep-vars.
 6. Open Pusat Alat > Scrapr Hub and select Perbarui status.
 
-No Node host = NO WORKING Scrapr extractor. The new menu shows its not-connected state instead of inventing results. This change does not deploy a Node server automatically.
+No working Railway Node host = NO WORKING Scrapr extractor. The new menu shows its not-connected state instead of inventing results. This change does not deploy a Node server automatically.
 
 ## API
 
