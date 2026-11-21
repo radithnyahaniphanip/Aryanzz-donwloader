@@ -146,9 +146,64 @@ async function youtubeHtmlPlaylistSearch(query){
  }).filter(Boolean);
  return {items,source:"YouTube public search"};
 }
+// YouTube offers a public Atom feed for playlist metadata. The feed is
+// limited to recent entries (usually up to 15); no audio/video data or login.
+function atomText(value){
+ return String(value||"").replace(/&#(x[0-9a-f]+|\d+);/gi,(_,num)=>{
+  const code=/^x/i.test(num)?parseInt(num.slice(1),16):Number(num);
+  return code>0&&code<=0x10ffff&&!(code>=0xd800&&code<=0xdfff)
+   ?String.fromCodePoint(code):"";
+ }).replace(/&(?:amp|lt|gt|quot|apos);/g,entity=>({
+  "&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'"}[entity]||entity))
+ .replace(/<[^>]*>/g,"").trim().slice(0,220);
+}
+function extractAtom(xml,tag){
+ if(!["yt:videoId","title","name"].includes(tag))return "";
+ const match=String(xml||"").match(new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)<\\/"+tag+">","i"));
+ return atomText(match?.[1]||"");
+}
+export function parseYoutubePlaylistAtom(xml,id){
+ const source=String(xml||"");
+ if(!id||!youtubeId(id)||source.length>750000||
+    !/<feed(?:\s|>)/i.test(source)||!/youtube/i.test(source.slice(0,1500)))return null;
+ const entries=[...source.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/gi)].slice(0,15);
+ const items=[],seen=new Set();
+ for(const match of entries){
+  const block=match[1];
+  const video=videoId(extractAtom(block,"yt:videoId"));
+  if(!video||seen.has(video))continue;
+  seen.add(video);
+  const title=extractAtom(block,"title")||"Video YouTube";
+  const channel=extractAtom(block,"name");
+  items.push(normalizeVideo({videoId:video,title,channelTitle:channel}));
+ }
+ // Empty or private lists are not evidence of downloadable media.
+ if(!items.length)return null;
+ const feedTitle=source.split(/<entry(?:\s|>)/i)[0];
+ return {items,title:extractAtom(feedTitle,"title")||"Playlist YouTube",
+  total:items.length,hasMore:false,partial:items.length>=15,limited:true,
+  note:"Feed publik YouTube memuat maksimal sekitar 15 video terbaru. Daftar lengkap memerlukan YouTube Data API.",
+  source:"YouTube playlist Atom feed"};
+}
+async function youtubeAtomPlaylist(ref){
+ const url="https://www.youtube.com/feeds/videos.xml?playlist_id="+encodeURIComponent(ref.id);
+ const response=await fetch(url,{method:"GET",headers:{
+  accept:"application/atom+xml,application/xml;q=0.9,text/xml;q=0.8"},
+  cache:"no-store",redirect:"follow",signal:AbortSignal.timeout(10500)});
+ const final=new URL(response.url||url);
+ if(final.protocol!=="https:"||!["www.youtube.com","youtube.com"].includes(final.hostname))
+  throw new Error("Feed playlist dialihkan ke host yang tidak dikenal.");
+ if(!response.ok)throw new Error("Feed publik YouTube HTTP "+response.status);
+ const type=String(response.headers.get("content-type")||"");
+ if(type&&!/(xml|atom)/i.test(type))throw new Error("Respons feed bukan XML.");
+ const xml=(await response.text()).slice(0,750001);
+ const data=parseYoutubePlaylistAtom(xml,ref.id);
+ if(!data)throw new Error("Feed playlist kosong/tidak publik.");
+ return data;
+}
 async function publicYoutubePlaylist(ref,page=1){
  const calls=[
-  ...(page===1?[async()=>youtubeHtmlPlaylist(ref)]:[]),
+  ...(page===1?[async()=>youtubeAtomPlaylist(ref),async()=>youtubeHtmlPlaylist(ref)]:[]),
   ...PIPE.slice(0,3).filter(()=>page===1).map(base=>async()=>{
    const d=await fetched(base+"/playlists/"+encodeURIComponent(ref.id),8500);
    const items=(d.relatedStreams||d.videos||[]).map(normalizeVideo).filter(Boolean);
