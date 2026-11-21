@@ -220,8 +220,70 @@ async function publicYoutubePlaylist(ref,page=1){
  ];
  return firstValid(calls);
 }
+// Prefer YouTube's own playlist search metadata before public community
+// instances. A playlist result is metadata only, never an MP4 or MP3 stream.
+const INNERTUBE_PLAYLIST_CLIENTS=[
+ {name:"ANDROID",version:"20.10.38",id:"3",
+  ua:"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+  context:{clientName:"ANDROID",clientVersion:"20.10.38",androidSdkVersion:34,hl:"id",gl:"ID"}},
+ {name:"WEB",version:"2.20261115.00.00",id:"1",
+  ua:"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+  context:{clientName:"WEB",clientVersion:"2.20261115.00.00",hl:"id",gl:"ID"}}
+];
+function youtubeMetaText(value){
+ if(typeof value==="string")return text(value,180);
+ if(!value||typeof value!=="object")return "";
+ if(typeof value.simpleText==="string")return text(value.simpleText,180);
+ if(typeof value.content==="string")return text(value.content,180);
+ if(typeof value.text==="string")return text(value.text,180);
+ if(Array.isArray(value.runs))return text(value.runs.map(item=>item?.text||"").join(""),180);
+ if(value.title)return youtubeMetaText(value.title);
+ return "";
+}
+export function parseYoutubePlaylistSearch(payload){
+ const found=[],seen=new Set(),stack=[payload];let steps=0;
+ while(stack.length&&found.length<25&&steps++<25000){
+  const node=stack.pop();
+  if(!node||typeof node!=="object")continue;
+  if(Array.isArray(node)){for(let i=node.length-1;i>=0;i--)stack.push(node[i]);continue}
+  for(const item of [node.playlistRenderer,node.gridPlaylistRenderer,
+    node.playlistLockupViewModel,node.lockupViewModel]){
+   if(!item||typeof item!=="object")continue;
+   // Modern lockups contain contentId; older results use playlistId.
+   if(item.contentType&&item.contentType!=="PLAYLIST")continue;
+   const id=youtubeId(item.playlistId||item.contentId||
+     String(item.navigationEndpoint?.browseEndpoint?.browseId||"").replace(/^VL/,"")||
+     item.onTap?.innertubeCommand?.browseEndpoint?.browseId?.replace(/^VL/,""));
+   const title=youtubeMetaText(item.title||item.metadata?.title||item.metadata?.lockupMetadataViewModel?.title);
+   if(!id||!title||seen.has(id))continue;
+   seen.add(id);
+   found.push({platform:"youtube",id,title,
+    url:"https://www.youtube.com/playlist?list="+id,
+    source:"YouTube official playlist results",downloadReady:false});
+  }
+  for(const child of Object.values(node))if(child&&typeof child==="object")stack.push(child);
+ }
+ return found;
+}
+async function youtubeInnerTubePlaylistSearch(query){
+ const attempts=INNERTUBE_PLAYLIST_CLIENTS.map(client=>async()=>{
+  const response=await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
+   method:"POST",headers:{"content-type":"application/json","accept":"application/json",
+    origin:"https://www.youtube.com",referer:"https://www.youtube.com/",
+    "user-agent":client.ua,"x-youtube-client-name":client.id,"x-youtube-client-version":client.version},
+   body:JSON.stringify({context:{client:client.context},query,params:"EgIQAw%3D%3D"}),
+   cache:"no-store",signal:AbortSignal.timeout(7500)});
+  if(!response.ok)throw new Error("YouTube playlist search HTTP "+response.status);
+  const data=await response.json();
+  const items=parseYoutubePlaylistSearch(data);
+  if(!items.length)throw new Error("YouTube official search returned no public playlists");
+  return {items,source:"YouTube official playlist results"};
+ });
+ return firstValid(attempts);
+}
 async function publicPlaylistSearch(query){
  const calls=[
+  async()=>youtubeInnerTubePlaylistSearch(query),
   async()=>youtubeHtmlPlaylistSearch(query),
   ...PIPE.slice(0,3).map(base=>async()=>{
    const d=await fetched(base+"/search?q="+encodeURIComponent(query)+"&filter=playlists",8500);
