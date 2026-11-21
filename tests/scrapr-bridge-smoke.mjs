@@ -19,6 +19,9 @@ assert.ok(source.includes('import { handleScraprApi } from "./scrapr-integration
 assert.ok(source.includes('if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);'));
 assert.ok(worker.includes("SCRAPR_BRIDGE_TOKEN")&&!html.includes("SCRAPR_BRIDGE_TOKEN"));
 assert.ok(worker.includes("SCRAPR_BRIDGE_URL")&&!html.includes("SCRAPR_BRIDGE_URL"));
+assert.ok(worker.includes('redirect:"manual"'),"Cloudflare Workers only supports manual/follow redirects, not error redirect mode");
+assert.ok(!/redirect:"error"\s*[,}]/.test(worker),"Avoid unsupported redirect:error in Cloudflare subrequests");
+assert.ok(worker.includes("response.status>=300&&response.status<400"),"Never follow an upstream redirect into untrusted origins");
 const mock={
  tiktok:{snaptik:async input=>({status:true,result:{title:"Public TikTok",type:"video",
   downloads:[{url:"https://cdn.example.com/video.mp4",type:"video",quality:"720p"},
