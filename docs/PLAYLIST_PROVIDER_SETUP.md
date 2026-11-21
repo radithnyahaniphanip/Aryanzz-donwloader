@@ -8,6 +8,14 @@ Playlist discovery is metadata-only. It never converts Spotify streams into MP3 
 - Spotify: public oEmbed can supply playlist name/cover, but not the track list or any playable MP3.
 - On failed title search, the website offers a direct link to the source's official playlist search; the visitor can copy a publicly accessible playlist URL back into ARYANZZ.
 
+## Tanpa API key (mode gratis utama)
+
+- **YouTube Playlist:** ARYANZZ membaca metadata publik lewat halaman YouTube, InnerTube, Atom/RSS (biasanya maksimal 15 entri), Piped, dan Invidious tanpa API key. Sumber dapat menolak permintaan (502/429) atau memiliki daftar tidak lengkap. ARYANZZ tidak boleh mengarang video atau tautan MP3/MP4.
+- **Pemutar playlist resmi:** Jika pengambilan metadata gagal, tab Playlist tetap menawarkan tombol putar YouTube melalui `youtube-nocookie.com` atau Spotify melalui `open.spotify.com/embed`. Pemutar hanya dibuat setelah pengguna menekan tombol. Pembatasan wilayah, akun, atau izin embed tetap berlaku; ini bukan ekspor file.
+- **Spotify:** Playlist atau album publik dapat dibuka dan diputar dalam embed resmi tanpa kredensial API aplikasi. Daftar lagu lengkap di antarmuka ARYANZZ memerlukan akses metadata berizin; Spotify tidak menyediakan file MP3 unduhan lewat embed.
+- **Pencarian judul:** Saat mesin publik gagal, gunakan tautan pencarian YouTube/Spotify resmi yang sudah ditampilkan UI, lalu tempel link playlist publik untuk pemutar tanpa API. Ini tidak disamakan dengan pencarian judul terintegrasi yang berhasil.
+- **Optimasi:** Hindari polling berlebihan dan scraping paksa untuk mengakali pembatasan penyedia. Gunakan fallback pemutar resmi dan tampilkan status ketersediaan asli.
+
 ## Reliable YouTube Data API (optional)
 
 1. Create/select a project at [Google Cloud Console](https://console.cloud.google.com/) that is authorized for this use.

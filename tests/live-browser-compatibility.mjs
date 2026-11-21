@@ -151,16 +151,11 @@ async function openHome(context, label) {
     // Privacy and notification controls are real desktop actions, not inert badges.
     await page.locator('nav.nav button[data-nav="privacy"]').click();
     await page.locator("#privacy").waitFor({ state: "visible", timeout: 15000 });
-    await page.locator('[data-ary-appearance-choice="light"]').click();
-    const appearance = await page.evaluate(() => ({
-      choice: document.documentElement.dataset.aryAppearance,
-      background: getComputedStyle(document.body).backgroundColor,
-      text: getComputedStyle(document.body).color
-    }));
-    assert.equal(appearance.choice, "light", label + " light mode did not activate.");
-    assert.notEqual(appearance.background, "rgb(8, 8, 19)", label + " light mode retained dark body background.");
-    await page.locator('[data-ary-appearance-choice="dark"]').click();
-    assert.equal(await page.locator('html').getAttribute("data-ary-appearance"), "dark", label + " dark mode was not restored.");
+    assert.equal(await page.locator("#aryPrivacyHttps").innerText(), "HTTPS aktif", label + " Privacy should show HTTPS status.");
+    await page.locator("#aryPrivacyRefreshSecurity").click();
+    assert.equal(await page.locator('[data-ary-appearance-choice]').count(), 0, label + " removed light/dark switch must stay removed.");
+    assert.equal(await page.locator("#aryPrivacyClearHistory").count(), 1, label + " Privacy must offer local history deletion.");
+    assert.equal(await page.locator("#aryPrivacyNotifyEnabled").count(), 1, label + " Privacy must provide notification preference.");
     await page.locator("nav.nav .ary-desktop-notif-trigger").click();
     await page.locator("#aryNotifications").waitFor({ state: "visible", timeout: 15000 });
     await page.locator("#aryNotifClose").click();
