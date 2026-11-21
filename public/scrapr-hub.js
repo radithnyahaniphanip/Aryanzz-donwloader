@@ -26,15 +26,19 @@
     input.type=isQuery?"search":"url";
     input.placeholder=isQuery?"Masukkan judul anime atau komik…":"https://www.tiktok.com/@contoh/video/…";
     input.autocomplete=isQuery?"off":"url";
-    methodHint.textContent=isQuery?"Metode ini mencari berdasarkan judul; untuk platform media lain gunakan tautan publik.":"Tempel tautan publik yang sesuai dengan platform dan metode. Hasil tergantung respons penyedia.";
+    methodHint.textContent=item?.enabled===false?(item.reason||"Metode dinonaktifkan untuk keamanan.")
+      :isQuery?"Metode ini mencari berdasarkan judul; untuk platform media lain gunakan tautan publik."
+      :"Tempel tautan publik yang sesuai dengan platform dan metode. Hasil tergantung respons penyedia.";
     format.parentElement.hidden=!["youtube.ytmp3","youtube.ytmp3gg"].includes(item?.method);
   };
   const rebuild=()=>{
     method.replaceChildren();const selected=group.value;
     const available=methods.filter(item=>!selected||item.group===selected);
-    for(const item of available)selectOption(method,item.method,item.label||item.method);
-    method.disabled=!connected||!available.length;
-    submit.disabled=!connected||!available.length;
+    for(const item of available)selectOption(method,item.method,(item.label||item.method)+(item.enabled===false?" · dibatasi":""),item.enabled===false);
+    const first=available.find(item=>item.enabled!==false);
+    if(first)method.value=first.method;
+    method.disabled=!connected||!first;
+    submit.disabled=!connected||!first;
     count.textContent=connected?available.length+" metode tersedia di kategori ini":"Mesin Node.js belum tersambung";
     showMethod();
   };
@@ -101,7 +105,7 @@
   };
   form.addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!connected||!currentMethod())return;
+    if(!connected||!currentMethod()||currentMethod().enabled===false)return;
     const value=input.value.trim();
     if(!value){message("Masukkan judul atau tautan terlebih dahulu.");return}
     if(currentMethod().inputType!=="query"&&!validUrl(value)){message("Tautan harus berupa HTTP/HTTPS yang valid.");return}
