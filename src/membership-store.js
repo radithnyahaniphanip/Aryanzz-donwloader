@@ -722,6 +722,19 @@ export class MembershipStore {
       if (!response.ok || !payload || payload.success === false) {
         if (response.status === 429) {
           const cooldown = await this.recordAirPay429(response.headers.get("retry-after"));
+          const providerCode = String(payload?.code || payload?.error_code || "").trim();
+          const gatewayRequestId = String(response.headers.get("cf-ray") || response.headers.get("x-request-id") || "").trim();
+          const diagnosticId = "ARYD-" + Date.now().toString(36).toUpperCase() + "-" + randomId().slice(0, 6);
+          // All fields below are public-safe technical data, never API keys,
+          // customer details, webhook signatures or payment instruments.
+          console.warn("[ARYANZZ_AIRPAY_CREATE_REFUSED]", JSON.stringify({
+            diagnosticId,
+            httpStatus: 429,
+            providerCode: /^[a-z0-9._-]{1,48}$/i.test(providerCode) ? providerCode : "",
+            gatewayRequestId: /^[a-z0-9._-]{1,100}$/i.test(gatewayRequestId) ? gatewayRequestId : "",
+            hasRetryAfter: !!response.headers.get("retry-after"),
+            occurredAt: new Date().toISOString()
+          }));
           const error = new Error(cooldown.rateLimitOrigin === "provider"
             ? "AirPay menolak QRIS (429) dan memberi batas tunggu resmi. Belum ada invoice yang dapat dibayar."
             : "AirPay belum menerbitkan QRIS (HTTP 429). Tidak ada batas tunggu resmi; ARYANZZ tidak akan mengunci pengguna baru atau menambah timer otomatis.");
@@ -730,6 +743,10 @@ export class MembershipStore {
           error.rateLimitUntil = cooldown.rateLimitUntil;
           error.rateLimitAttempts = cooldown.consecutive;
           error.rateLimitOrigin = cooldown.rateLimitOrigin;
+          error.diagnosticId = diagnosticId;
+          error.gatewayRequestId = /^[a-z0-9._-]{1,100}$/i.test(gatewayRequestId) ? gatewayRequestId : "";
+          error.gatewayCode = /^[a-z0-9._-]{1,48}$/i.test(providerCode) ? providerCode : "";
+          error.gatewayHttpStatus = 429;
           throw error;
         }
         const gatewayMessage = String(payload?.message || payload?.error || "");
@@ -841,7 +858,11 @@ export class MembershipStore {
           rateLimitUntil: error.rateLimitUntil ?? 0,
           rateLimitAttempts: error.rateLimitAttempts || 1,
           rateLimitSource: "airpay",
-          rateLimitOrigin: error.rateLimitOrigin || "unconfirmed"
+          rateLimitOrigin: error.rateLimitOrigin || "unconfirmed",
+          diagnosticId: error.diagnosticId || null,
+          gatewayRequestId: error.gatewayRequestId || null,
+          gatewayCode: error.gatewayCode || null,
+          gatewayHttpStatus: 429
         } : {})
       }, code === "AIRPAY_RATE_LIMITED" ? 429 : ["AIRPAY_INVALID_API_KEY", "AIRPAY_MERCHANT_BLOCKED", "AIRPAY_API_FORBIDDEN"].includes(code) ? 503 : 502);
     }

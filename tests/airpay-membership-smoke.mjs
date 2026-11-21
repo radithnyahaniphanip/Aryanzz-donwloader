@@ -116,6 +116,6 @@ assert.match(ui,/Akses API QRIS AirPay ditolak \(403\)/,
   "UI must explain QRIS permission refusal without inventing a payment");
 assert.match(membership,/if \(error\?\.code === "AIRPAY_MERCHANT_BLOCKED"\)/,
   "Only explicitly classified merchant blocks should activate the temporary 2-minute circuit breaker");
-assert.match(ui,/supportLink\.hidden = !\(merchantBlocked \|\| apiForbidden \|\| \(rateLimited && state\.rateLimitOrigin !== "provider"\)\)/,
+assert.match(ui,/supportLink\.hidden = !\(merchantBlocked \|\| apiForbidden \|\| rateLimited\)/,
   "Merchant dashboard must stay accessible after AirPay 403 and unconfirmed 429 without Retry-After");
 console.log("ARYANZZ AirPay membership smoke tests passed.");

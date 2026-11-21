@@ -293,3 +293,44 @@ body .nav button span:last-child{font-size:9px}
 #membership .ary-membership-cart-hint[hidden]{display:none!important}
 #membership #membershipCartCheckout:not(:disabled){opacity:1!important;cursor:pointer}
 #membership #membershipCartCheckout:focus-visible{outline:2px solid #72e4ee;outline-offset:3px}
+
+
+/* AirPay diagnostic is opt-in; keep checkout compact on small phones. */
+#membership .ary-airpay-diagnostic {
+  min-width:0;
+  padding:10px 12px;
+  border:1px solid rgba(245,180,148,.3);
+  border-radius:12px;
+  background:rgba(12,24,39,.52);
+}
+#membership .ary-airpay-diagnostic[hidden] {display:none!important}
+#membership .ary-airpay-diagnostic summary {
+  cursor:pointer;
+  color:#ffcfb2;
+  font-size:11px;
+  font-weight:800;
+  line-height:1.5;
+}
+#membership .ary-airpay-diagnostic pre {
+  margin:10px 0 5px;
+  padding:10px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  overflow-x:auto;
+  border-radius:8px;
+  background:rgba(9,17,29,.72);
+  color:#e8f3ff;
+  font-size:10px;
+  line-height:1.6;
+}
+#membership .ary-airpay-diagnostic button {
+  min-height:38px;
+  margin:5px 0 0;
+  font-size:11px;
+}
+#membership .ary-checkout-error #membershipCheckoutSupport {
+  color:#eacfc6;
+  font-size:11px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
