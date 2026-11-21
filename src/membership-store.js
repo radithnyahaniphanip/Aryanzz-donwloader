@@ -270,6 +270,34 @@ export class MembershipStore {
     return { retryAfterSeconds: seconds, rateLimitUntil: record.until, consecutive };
   }
 
+  // ARYANZZ's own anti-spam guard is separate from AirPay's HTTP 429.
+  // Five actual invoice-creation attempts in 5 minutes trigger a 20s pause.
+  // It never shortens a provider-imposed Retry-After/circuit-breaker.
+  async localCheckoutRateStatus(sessionId) {
+    if (!sessionId) return { retryAfterSeconds: 0, until: 0, attempts: 0 };
+    const record = await this.ctx.storage.get("airpay-local-attempts:" + sessionId) || {};
+    const now = Date.now();
+    const until = Number(record.until) || 0;
+    const attempts = (Array.isArray(record.attempts) ? record.attempts : [])
+      .filter(time => Number(time) > now - 5 * 60 * 1000);
+    return { until, retryAfterSeconds: Math.max(0, Math.ceil((until - now) / 1000)), attempts: attempts.length };
+  }
+
+  async recordLocalCheckoutAttempt(sessionId) {
+    const key = "airpay-local-attempts:" + sessionId;
+    const now = Date.now();
+    const record = await this.ctx.storage.get(key) || {};
+    if (Number(record.until) > now) {
+      return { until: Number(record.until), retryAfterSeconds: Math.ceil((record.until - now) / 1000), attempts: 5 };
+    }
+    const attempts = (Array.isArray(record.attempts) ? record.attempts : [])
+      .filter(time => Number(time) > now - 5 * 60 * 1000);
+    attempts.push(now);
+    const until = attempts.length >= 5 ? now + 20 * 1000 : 0;
+    await this.ctx.storage.put(key, { attempts: until ? [] : attempts, until });
+    return { until, retryAfterSeconds: until ? 20 : 0, attempts: attempts.length };
+  }
+
   async activeMerchantBlock() {
     // Only explicit gateway "merchant blocked" responses trigger a short
     // cooldown. An otherwise unexplained 403 is an API permission error,
@@ -309,6 +337,9 @@ export class MembershipStore {
       const sandboxBlocked = this.sandboxBlocked();
       const merchantBlocked = !!await this.activeMerchantBlock();
       const throttle = await this.airPayCooldown();
+      const localThrottle = await this.localCheckoutRateStatus(session?.id);
+      const providerRateLimited = throttle.retryAfterSeconds > 0;
+      const rateLimited = providerRateLimited || localThrottle.retryAfterSeconds > 0;
       const ready = apiKeyReady && identityReady && !sandboxBlocked && !merchantBlocked;
       const missing = [];
       const optionalMissing = [];
@@ -325,10 +356,11 @@ export class MembershipStore {
         keyInstalledNotValidated: apiKeyReady,
         gatewayAuthorization: merchantBlocked ? "merchant-blocked" : "not-verified",
         merchantBlocked,
-        rateLimited: throttle.retryAfterSeconds > 0,
-        retryAfterSeconds: throttle.retryAfterSeconds,
-        rateLimitUntil: throttle.until,
-        rateLimitAttempts: throttle.consecutive,
+        rateLimited,
+        rateLimitSource: providerRateLimited ? "airpay" : localThrottle.retryAfterSeconds > 0 ? "aryanzz" : null,
+        retryAfterSeconds: providerRateLimited ? throttle.retryAfterSeconds : localThrottle.retryAfterSeconds,
+        rateLimitUntil: providerRateLimited ? throttle.until : localThrottle.until,
+        rateLimitAttempts: providerRateLimited ? throttle.consecutive : localThrottle.attempts,
         sandboxBlocked,
         authReady,
         identityReady,
@@ -563,6 +595,21 @@ export class MembershipStore {
       }, 409);
     }
 
+    const localThrottle = await this.localCheckoutRateStatus(session.id);
+    if (localThrottle.retryAfterSeconds > 0) {
+      return json({
+        ok: false,
+        code: "ARYANZZ_CHECKOUT_COOLDOWN",
+        error: "Batas 5 percobaan checkout ARYANZZ tercapai. Jeda keamanan 20 detik berlaku tanpa mengirim permintaan ke AirPay.",
+        retryAfterSeconds: localThrottle.retryAfterSeconds,
+        rateLimitUntil: localThrottle.until,
+        rateLimitSource: "aryanzz"
+      }, 429, { "retry-after": String(localThrottle.retryAfterSeconds) });
+    }
+    // Only genuine gateway create attempts count; viewing/resuming a pending
+    // invoice or checking its status never consumes the local limit.
+    await this.recordLocalCheckoutAttempt(session.id);
+
     const now = Date.now();
     const id = "ARYM-" + now.toString(36).toUpperCase() + "-" + randomId().slice(0, 8);
     const order = {
@@ -750,7 +797,8 @@ export class MembershipStore {
         ...(code === "AIRPAY_RATE_LIMITED" ? {
           retryAfterSeconds: error.retryAfterSeconds || 90,
           rateLimitUntil: error.rateLimitUntil || Date.now() + 90000,
-          rateLimitAttempts: error.rateLimitAttempts || 1
+          rateLimitAttempts: error.rateLimitAttempts || 1,
+          rateLimitSource: "airpay"
         } : {})
       }, code === "AIRPAY_RATE_LIMITED" ? 429 : ["AIRPAY_INVALID_API_KEY", "AIRPAY_MERCHANT_BLOCKED", "AIRPAY_API_FORBIDDEN"].includes(code) ? 503 : 502);
     }
