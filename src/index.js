@@ -3,7 +3,7 @@ import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformFor
 import { handleAuthRequest, moderationGate } from "./auth.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
-import { handleScraprApi } from "./scrapr-integration.js";
+import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integration.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const DEFAULT_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev";
@@ -432,7 +432,7 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
   }catch{}
   return json({ok:true,platform:"spotify",type:"audio",mediaMode:"audio",title,artist,thumbnail,embedUrl,externalUrl,spotifyType:kind,spotifyId:id,providerName:"Spotify official embed",provider:"Spotify Embed Player",providerReady:true,directDownloadAvailable:false,formats:[],message:"Pemutar resmi Spotify siap. Login Spotify mungkin diperlukan; sebagian konten hanya menyediakan cuplikan sesuai kebijakan Spotify."});
 }
-async function platformMediaInfo(request){
+async function platformMediaInfo(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const raw=String(body?.url||"").trim();
   if(raw.length>3000)return json({error:"Tautan terlalu panjang."},400);
@@ -453,10 +453,34 @@ async function platformMediaInfo(request){
   if(normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
 
+  // Only rescue failed PUBLIC posts. Never override a valid native result,
+  // login/private/DRM errors, or live-stream status.
+  const withScraprRescue=async original=>{
+    if(!["tiktok","instagram","threads"].includes(key))return original;
+    const originalData=await original.clone().json().catch(()=>({}));
+    if(original.status===401||original.status===403||originalData?.errorType==="login_required"
+      ||originalData?.isLive||originalData?.isUpcoming
+      ||(original.ok&&Array.isArray(originalData?.formats)
+        &&originalData.formats.some(item=>item?.mode==="video"||item?.mode==="audio")))return original;
+    const scraped=await resolveScraprMediaFallback(parsed.href,env,key,body?.fast===true?6500:11000);
+    if(!scraped)return original;
+    const media=scraped.downloads.map(item=>{
+      const kind=/audio|mp3|m4a/i.test(item.type)?"audio":"video";
+      return {type:kind,label:(item.quality||"Sumber")+" · Scrapr",quality:item.quality,url:item.url};
+    });
+    const mapped=freeProviderMediaInfo({normalized:{
+      title:scraped.title,thumbnail:scraped.thumbnail,media
+    }},parsed.href,request.url);
+    if(!mapped?.formats?.length)return original;
+    return json({...mapped,ok:true,providerName:"Scrapr automatic fallback",
+      provider:scraped.provider,fallbackUsed:true,scraprMethod:scraped.method,
+      primaryProviderError:String(originalData.error||"Provider utama belum menghasilkan stream.").slice(0,220)});
+  };
+
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true||key==="threads")return primary;
+  if(body?.fast===true||key==="threads")return withScraprRescue(primary);
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
@@ -469,7 +493,7 @@ async function platformMediaInfo(request){
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
   }
-  return primary;
+  return withScraprRescue(primary);
 }
 async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   const response=await fetch(rawUrl,{
@@ -4402,7 +4426,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/health"&&request.method==="GET")return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,youtubeDownloader:true,youtubeApiKeyConfigured:false,cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api"});
   if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
-  if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request);
+  if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
   if(url.pathname==="/api/info"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/info");if(proxied)return proxied;return info(request);}
   if(url.pathname==="/api/direct-file"&&request.method==="GET")return download(request);
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
