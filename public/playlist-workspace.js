@@ -93,6 +93,55 @@ function handoff(item,kind){
  analyze.click();
  const result=$("downloadResult");result?.scrollIntoView?.({behavior:"smooth",block:"start"});
 }
+// Official on-demand embeds work without an ARYANZZ API key. The provider
+// decides which public tracks are playable; embeds are never downloadable MP3.
+function officialEmbed(raw){
+ let url;try{url=new URL(raw)}catch{return null}
+ const host=url.hostname.toLowerCase().replace(/^www\./,"");
+ if(["youtube.com","m.youtube.com","music.youtube.com","youtu.be"].includes(host)){
+  const id=String(url.searchParams.get("list")||"");
+  if(!/^[A-Za-z0-9_-]{10,90}$/.test(id))return null;
+  return {src:"https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(id),
+   label:"▶ Putar playlist YouTube (tanpa API key)",platform:"youtube"};
+ }
+ if(host==="open.spotify.com"){
+  const match=url.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\/([A-Za-z0-9]{22})(?:\/|$)/i);
+  if(!match)return null;
+  return {src:"https://open.spotify.com/embed/"+match[1].toLowerCase()+"/"+match[2],
+   label:"▶ Putar playlist Spotify (embed resmi)",platform:"spotify"};
+ }
+ return null;
+}
+function addOfficialPlayer(target,sourceUrl){
+ const embed=officialEmbed(sourceUrl);if(!embed)return false;
+ const wrap=element("div","ary-playlist-official-embed");
+ const button=element("button","tag",embed.label);button.type="button";
+ const note=element("small","muted","Pemutaran resmi tergantung akses sumber, wilayah, login, dan izin embed. Ini bukan file MP3/MP4 unduhan.");
+ button.addEventListener("click",()=>{
+  const current=wrap.querySelector("iframe");
+  if(current){current.remove();button.textContent=embed.label;return;}
+  const frame=element("iframe","ary-playlist-player");
+  frame.src=embed.src;frame.loading="lazy";frame.title=embed.platform==="spotify"?"Pemutar Spotify resmi":"Pemutar playlist YouTube resmi";
+  frame.referrerPolicy="strict-origin-when-cross-origin";
+  frame.allow="encrypted-media; picture-in-picture; fullscreen";
+  frame.allowFullscreen=true;wrap.append(frame);button.textContent="Tutup pemutar";
+ });
+ wrap.append(button,note);target.append(wrap);return true;
+}
+function showMetadataFallback(sourceUrl,error){
+ items.replaceChildren();next.hidden=true;
+ const wrapper=element("div","ary-playlist-fallback");
+ wrapper.append(element("b","","Daftar media belum tersedia dari penyedia."));
+ wrapper.append(element("p","muted","Gunakan pemutar resmi tanpa API key, atau buka playlist langsung di platform asal. Format MP3/MP4 hanya muncul ketika file yang valid tersedia."));
+ const offered=addOfficialPlayer(wrapper,sourceUrl);
+ if(offered){
+  const link=element("a","tag","Buka playlist di platform resmi");
+  link.href=sourceUrl;link.target="_blank";link.rel="noopener noreferrer";wrapper.append(link);
+ }
+ items.append(wrapper);
+ setStatus("Metadata playlist gagal dimuat: "+String(error?.message||error||"sumber tidak merespons").slice(0,150)+
+  (offered?" · Pemutar resmi tersedia sebagai alternatif.":""),true);
+}
 function renderItems(data,append=false){
  if(!append)items.replaceChildren();
  current=data;
@@ -104,6 +153,7 @@ function renderItems(data,append=false){
  const heading=element("h3","",data.title||"Daftar Playlist");
  if(!append){
   items.append(heading);
+  if(data.url)addOfficialPlayer(items,data.url);
   if(data.thumbnail&&/^https:\/\//.test(String(data.thumbnail))){
    const cover=element("img","ary-playlist-thumb");cover.src=String(data.thumbnail);
    cover.alt="Sampul playlist";cover.loading="lazy";
@@ -167,7 +217,7 @@ async function resolvePlaylist(url,page=1,pageToken=""){
   const response=await api("/api/playlist/resolve?"+params);
   if(id!==requestId||!modeOn)return;
   current=response;renderItems(response,append);
- }catch(error){if(id===requestId)setStatus("Playlist belum tersedia: "+String(error.message||error).slice(0,250),true);}
+ }catch(error){if(id===requestId&&modeOn)showMetadataFallback(url,error);}
 }
 async function findPlaylists(term){
  reset();const id=++requestId;setStatus("Mencari playlist publik yang sesuai judul…");
