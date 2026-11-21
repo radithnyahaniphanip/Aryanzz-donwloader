@@ -37,7 +37,7 @@ function publicUrl(value){
 function hostMatches(host,pattern){
   const h=host.toLowerCase(),p=pattern.toLowerCase();
   if(p.includes("."))return h===p||h.endsWith("."+p);
-  return h.split(".").some((part,i,parts)=>i<parts.length-1&&(part===p||part==="www-"+p));
+  return h.split(".").some((part,i,parts)=>i===parts.length-2&&part===p);
 }
 function inputAllowed(method,input){
   if(method.endsWith(".search")){
