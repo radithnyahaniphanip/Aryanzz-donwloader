@@ -125,7 +125,7 @@ try{
   assert.equal(live.method,"tiktok.tiktokio");
   assert.equal(live.downloads.length,1,"Reject unsafe download schemes from third-party provider");
   assert.equal(live.downloads[0].quality,"720p");
-  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio"].sort());
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.savetik","tiktok.ssstik"].sort(),"Only real TikTok Scrapr catalogue methods should run in parallel");
   assert.equal(await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/123",{},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://localhost:9000/admin",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://www.youtube.com/watch?v=abc",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"youtube"),null,
