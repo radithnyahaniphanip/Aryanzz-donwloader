@@ -68,8 +68,10 @@
     const noIdentity = code === "ARYANZZ_IDENTITY_NOT_READY";
     const localCooldown = code === "ARYANZZ_CHECKOUT_COOLDOWN";
     const rateLimited = code === "AIRPAY_RATE_LIMITED";
+    const report = byId("membershipAirPayDiagnostic");
+    if (report) { report.hidden = true; report.open = false; }
     byId("membershipCheckoutErrorTitle").textContent = localCooldown ? "Jeda keamanan ARYANZZ (20 detik)" : rateLimited
-      ? state.rateLimitAttempts > 1 ? "AirPay masih membatasi QRIS (429)" : "AirPay membatasi permintaan QRIS (429)" : merchantBlocked
+      ? "QRIS AirPay belum tersedia (429)" : merchantBlocked
       ? "AirPay menolak merchant (403)" 
       : apiForbidden
         ? "Akses API QRIS AirPay ditolak (403)"
@@ -86,8 +88,8 @@
       ? "Lima percobaan QRIS dalam waktu singkat. ARYANZZ memberi jeda 20 detik agar tombol tidak diklik berulang; ini berbeda dengan batas resmi AirPay."
       : rateLimited
       ? state.rateLimitOrigin === "provider"
-        ? "AirPay menolak QRIS dan memberikan waktu tunggu resmi. Belum ada invoice; coba kembali setelah jeda tersebut."
-        : "AirPay mengembalikan HTTP 429 tanpa batas tunggu resmi. QRIS belum diterbitkan. ARYANZZ tidak mengunci perangkat lain atau membuat timer berulang. Kamu bisa coba lagi satu kali, tetapi perlu dukungan AirPay bila tetap ditolak." : merchantBlocked
+        ? "AirPay menolak penerbitan tagihan dan memberikan jeda resmi. Paket tetap tersimpan. Jangan mencoba ulang selama pembatasan berlaku."
+        : "AirPay menolak membuat QRIS. Tidak ada pembayaran yang terjadi dan paketmu tetap tersimpan. Percobaan berulang belum tentu berhasil; hubungi bantuan merchant AirPay bila terus ditolak." : merchantBlocked
       ? "AirPay menolak pembuatan invoice (HTTP 403). Dokumentasi AirPay menyebut kode ini sebagai status merchant dibanned. Status akun/izin API perlu diperiksa oleh dukungan AirPay; masuk dasbor saja tidak memastikan API QRIS live sudah aktif."
       : apiForbidden
         ? "AirPay belum menerbitkan invoice (HTTP 403), jadi belum ada QRIS yang bisa dipindai. Error ini datang dari gateway, bukan karena akun ARYANZZ diblokir. Minta dukungan AirPay memeriksa izin API QRIS untuk API Key live yang terpasang. Key sandbox berawalan ak_test_ hanya untuk simulasi dan tidak dapat menerima pembayaran sungguhan."
@@ -103,7 +105,31 @@
     panel.hidden = !error;
     byId("membershipCheckoutRetry").hidden = invalidKey || merchantBlocked || apiForbidden || sandboxBlocked || unconfigured || noIdentity;
     const supportLink = byId("membershipCheckoutSupport");
-    if (supportLink) supportLink.hidden = !(merchantBlocked || apiForbidden || (rateLimited && state.rateLimitOrigin !== "provider"));
+    if (supportLink) supportLink.hidden = !(merchantBlocked || apiForbidden || rateLimited);
+  }
+
+  function showAirPayDiagnostic(details = {}) {
+    const section = byId("membershipAirPayDiagnostic");
+    const target = byId("membershipAirPayDiagnosticText");
+    if (!section || !target) return;
+    const clean = (value, max = 110) => String(value || "")
+      .replace(/[^a-zA-Z0-9._:-]/g, "").slice(0, max);
+    const occurredAt = new Date().toISOString();
+    const lines = [
+      "Laporan masalah QRIS ARYANZZ",
+      "Waktu (UTC): " + occurredAt,
+      "API: POST /api/qris/create",
+      "HTTP: 429 (Too Many Requests)",
+      "Referensi ARYANZZ: " + (clean(details.diagnosticId) || "tidak tersedia"),
+      "Referensi AirPay: " + (clean(details.gatewayRequestId) || "tidak diberikan"),
+      "Kode provider: " + (clean(details.gatewayCode) || "tidak diberikan"),
+      "Retry-After resmi: " + (details.rateLimitOrigin === "provider"
+        ? Math.max(0, Number(details.retryAfterSeconds) || 0) + " detik"
+        : "tidak diberikan"),
+      "Catatan: kunci API dan data pribadi tidak disertakan."
+    ];
+    target.textContent = lines.join("\n");
+    section.hidden = false;
   }
 
   function syncAirPayCooldownUI() {
@@ -145,6 +171,7 @@
       state.rateLimitOrigin = "unconfirmed";
       state.rateLimitSource = "airpay";
       setCheckoutError(details.message || "AirPay belum menerbitkan QRIS (429).", "AIRPAY_RATE_LIMITED");
+      showAirPayDiagnostic(details);
       const retry = byId("membershipCheckoutRetry");
       if (retry) { retry.hidden = false; retry.disabled = false; retry.textContent = "Coba satu kali lagi"; }
       syncAirPayCooldownUI();
@@ -159,6 +186,7 @@
       state.rateLimitSource === "aryanzz" ? "Jeda pengaman setelah 5 percobaan checkout." : "AirPay sedang membatasi pembuatan invoice QRIS.",
       state.rateLimitSource === "aryanzz" ? "ARYANZZ_CHECKOUT_COOLDOWN" : "AIRPAY_RATE_LIMITED"
     );
+    if (state.rateLimitSource === "airpay") showAirPayDiagnostic(details);
     syncAirPayCooldownUI();
     if (state.rateLimitUntil > Date.now() && !state.rateLimitTimer) {
       state.rateLimitTimer = window.setInterval(syncAirPayCooldownUI, 1000);
@@ -666,6 +694,9 @@
         error.rateLimitAttempts = Number(result.data.rateLimitAttempts || 0);
         error.rateLimitSource = String(result.data.rateLimitSource || "airpay");
         error.rateLimitOrigin = String(result.data.rateLimitOrigin || "local");
+        error.diagnosticId = String(result.data.diagnosticId || "");
+        error.gatewayRequestId = String(result.data.gatewayRequestId || "");
+        error.gatewayCode = String(result.data.gatewayCode || "");
         throw error;
       }
 
@@ -1092,6 +1123,17 @@
   });
   byId("membershipCheckoutForm").addEventListener("submit", submitCheckout);
   byId("membershipCheckoutRetry")?.addEventListener("click", checkAirPayReadiness);
+  byId("membershipAirPayCopyReport")?.addEventListener("click", async () => {
+    const report = byId("membershipAirPayDiagnosticText")?.textContent || "";
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report);
+      const button = byId("membershipAirPayCopyReport");
+      if (button) button.textContent = "Laporan disalin";
+    } catch {
+      setMessage("Tidak dapat menyalin otomatis. Buka Detail untuk dukungan AirPay dan salin isi laporannya.", "warning");
+    }
+  });
   byId("membershipCheckStatus").addEventListener("click", async () => {
     if (!state.activeOrderId) return;
     stopPolling();
