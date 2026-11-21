@@ -88,8 +88,23 @@ function createYoutubeMp4Service(options={}){
     metadataActive++;
     const task=(async()=>{
       const input="https://www.youtube.com/watch?v="+id;
-      const output=await command(["--dump-single-json","--skip-download","--no-playlist",
-        "--no-warnings","--socket-timeout","15","--extractor-retries","1",input],35000);
+      const common=["--dump-single-json","--skip-download","--no-playlist",
+        "--no-warnings","--socket-timeout","12","--extractor-retries","1"];
+      let output;
+      try{
+        output=await command([...common,input],17000);
+      }catch(firstError){
+        const message=String(firstError?.message||firstError);
+        // Do not retry private, age-gated, unavailable or login-gated videos.
+        if(/private|members.only|age.restrict|not available|unavailable in your|sign in|confirm you.re not a bot|login required/i.test(message))
+          throw new Error("YouTube menolak akses publik ke video ini: "+message.slice(0,170));
+        try{
+          output=await command([...common,"--extractor-args","youtube:player_client=web,android",input],17000);
+        }catch(secondError){
+          throw new Error("Dua jalur metadata YouTube gagal. Awal: "+message.slice(0,120)+
+            "; alternatif: "+String(secondError?.message||secondError).slice(0,120));
+        }
+      }
       const info=JSON.parse(output);
       if(String(info.id||"")!==id)throw Error("ID video tidak cocok.");
       if(info.is_live||info.live_status==="is_live"||info.live_status==="is_upcoming")
@@ -162,7 +177,12 @@ function createYoutubeMp4Service(options={}){
       try{
         const data=await infoFor(videoId);
         return send(res,200,{ok:true,...data,serverMux:true,maximumHeight:Math.max(0,...data.heights)});
-      }catch(error){return fail(res,502,String(error.message||error).slice(0,350),"YOUTUBE_METADATA_UNAVAILABLE");}
+      }catch(error){
+        const message=String(error?.message||error).slice(0,300);
+        const denied=/menolak akses publik|private|sign in|not available|age.restrict|login required/i.test(message);
+        return send(res,denied?422:502,{ok:false,code:denied?"YOUTUBE_SOURCE_RESTRICTED":"YOUTUBE_METADATA_UNAVAILABLE",
+          retryable:!denied,error:denied?"Video ini dibatasi oleh YouTube dan tidak dapat diperiksa sebagai sumber publik.":message});
+      }
     }
     if(pathname==="/youtube/mp4/jobs"&&req.method==="POST"){
       if(!allow(req,"job"))return fail(res,429,"Maksimal dua permintaan pembuatan MP4 per menit.");
