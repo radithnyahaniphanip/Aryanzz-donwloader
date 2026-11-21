@@ -150,6 +150,35 @@ const setPlatform=(id,options={})=>{
 };
 picker?.addEventListener("click",e=>{const btn=e.target.closest("[data-platform]");if(btn)setPlatform(btn.dataset.platform)});
 window.aryanzzSelectedPlatform=()=>selected;window.aryanzzAutoSelectPlatform=id=>setPlatform(id,{preserveLink:true,preserveOutput:true,silent:true});picker?.setAttribute("data-selected-platform",selected);
+/* Keep the platform picker, URL label, and placeholder in sync with a pasted
+ * link BEFORE the user presses Periksa. The URL always wins over a stale tab.
+ * Never send the pasted address to a search engine or a translator. */
+function detectPlatformFromPastedLink(){
+ if(!linkInput)return;
+ const text=String(linkInput.value||"").trim();
+ if(!/^https?:\/\/\S+$/i.test(text))return;
+ let parsed;
+ try{parsed=new URL(text)}catch{return}
+ if(!["https:","http:"].includes(parsed.protocol))return;
+ let name="";
+ try{name=String(window.aryanzzPlatformForUrl?.(parsed.href)||"").toLowerCase()}catch{}
+ const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
+ if(!name){
+  if(host==="youtu.be"||host==="youtube.com"||host.endsWith(".youtube.com")||host==="youtube-nocookie.com")name="youtube";
+  else if(host==="vt.tiktok.com"||host==="vm.tiktok.com"||host==="tiktok.com"||host.endsWith(".tiktok.com"))name="tiktok";
+  else if(host==="fb.watch"||host==="facebook.com"||host.endsWith(".facebook.com"))name="facebook";
+  else if(host==="instagram.com"||host.endsWith(".instagram.com"))name="instagram";
+  else if(host==="x.com"||host==="twitter.com")name="x";
+ }
+ const aliases={tiktoklite:"tiktok",instagramlite:"instagram",facebooklite:"facebook",twitter:"x"};
+ name=aliases[name]||name;
+ if(name&&name!==selected&&(platforms[name]||platformCatalog.some(item=>item.id===name)))
+  setPlatform(name,{preserveLink:true,preserveOutput:true,silent:true});
+}
+linkInput?.addEventListener("input",detectPlatformFromPastedLink);
+linkInput?.addEventListener("change",detectPlatformFromPastedLink);
+linkInput?.addEventListener("paste",()=>setTimeout(detectPlatformFromPastedLink,0));
+setTimeout(detectPlatformFromPastedLink,0);
 setMode(activeMode);
 const updateSearchHelp=()=>{
  if(!help)return;
@@ -448,7 +477,22 @@ if(help)help.textContent=youtubeFallbackOnly?(mediaCount+" hasil YouTube ditemuk
 }
 // Setiap pencarian selalu mengambil hasil terbaru; request lama tidak boleh menimpa hasil baru.
 const go=async()=>{
-const q=(searchInput?.value||"").trim();if(!q){if(help)help.textContent="Masukkan judul atau kata kunci gambar.";return}if(q.length<2){if(help)help.textContent="Masukkan minimal 2 karakter.";return}
+const q=(searchInput?.value||"").trim();
+if(!q){if(help)help.textContent="Masukkan judul atau kata kunci gambar.";return}
+if(q.length<2){if(help)help.textContent="Masukkan minimal 2 karakter.";return}
+// A pasted social-media URL is not a title. Route it through the link checker
+// with automatic platform detection instead of a doomed search request.
+if(/^https?:\/\/\S+$/i.test(q)){
+ try{
+  const address=new URL(q);
+  if(["https:","http:"].includes(address.protocol)&&linkInput){
+   linkInput.value=q;detectPlatformFromPastedLink();setMode("link");
+   if(help)help.textContent="Tautan terdeteksi, dialihkan ke pemeriksa media.";
+   $("analyze")?.click();
+   return;
+  }
+ }catch{}
+}
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},34000);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
