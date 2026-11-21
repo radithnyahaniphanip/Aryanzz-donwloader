@@ -55,7 +55,7 @@ function normalizeVideo(entry){
   duration:Number(entry.duration||entry.lengthSeconds)||null,
   canInspectMp4:true,canInspectAudio:true,downloadReady:false};
 }
-async function googlePlaylist(ref,key,page=1,query=null){
+async function googlePlaylist(ref,key,page=1,query=null,pageToken=""){
  const api="https://www.googleapis.com/youtube/v3/";
  if(query){
   const search=new URL(api+"search");
@@ -74,9 +74,8 @@ async function googlePlaylist(ref,key,page=1,query=null){
  const itemsUrl=new URL(api+"playlistItems");
  for(const [k,v] of Object.entries({part:"snippet,contentDetails",playlistId:ref.id,maxResults:"50",key}))itemsUrl.searchParams.set(k,v);
  if(page>1){
-   // API tokens are opaque, so pagination is only exposed through pageToken,
-   // not synthetic page numbers.
-   throw new Error("Lanjut halaman playlist gunakan nextPageToken dari respons sebelumnya.");
+  if(!/^[A-Za-z0-9_-]{1,200}$/.test(pageToken))throw new Error("Token halaman playlist tidak valid.");
+  itemsUrl.searchParams.set("pageToken",pageToken);
  }
  const [data,meta]=await Promise.all([
   fetched(itemsUrl.href),
@@ -133,12 +132,23 @@ async function publicPlaylistSearch(query){
  ];
  return firstValid(calls);
 }
-async function spotifyBearer(env){
- if(!env?.SPOTIFY_CLIENT_ID||!env?.SPOTIFY_CLIENT_SECRET)return null;
- const value=btoa(String(env.SPOTIFY_CLIENT_ID)+":"+String(env.SPOTIFY_CLIENT_SECRET));
- const response=await fetched("https://accounts.spotify.com/api/token",10000,{
-  authorization:"Basic "+value});
- return response.access_token||null;
+async function spotifyPlaylistSearch(query,env){
+ if(!env?.SPOTIFY_CLIENT_ID||!env?.SPOTIFY_CLIENT_SECRET)
+  return null;
+ const basic=btoa(String(env.SPOTIFY_CLIENT_ID)+":"+String(env.SPOTIFY_CLIENT_SECRET));
+ const tokenResponse=await fetch("https://accounts.spotify.com/api/token",{
+   method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",authorization:"Basic "+basic},
+   body:"grant_type=client_credentials",signal:AbortSignal.timeout(9000)});
+ if(!tokenResponse.ok)throw Error("Otorisasi pencarian Spotify tidak tersedia.");
+ const auth=await tokenResponse.json();
+ const d=await fetched("https://api.spotify.com/v1/search?type=playlist&limit=20&q="+encodeURIComponent(query),10500,
+   {authorization:"Bearer "+auth.access_token});
+ const items=(d.playlists?.items||[]).map(i=>{
+   const id=/^[A-Za-z0-9]{22}$/.test(String(i?.id||""))?i.id:null;
+   return id?{platform:"spotify",id,title:text(i.name,180),
+      url:"https://open.spotify.com/playlist/"+id,description:text(i.description,200)}:null;
+ }).filter(Boolean);
+ return {items,source:"Spotify metadata API"};
 }
 async function spotifyPlaylist(ref,env){
  // Token acquisition via POST is required, not a public MP3 endpoint.
@@ -169,11 +179,12 @@ export async function playlistApi(request,env){
    const raw=u.searchParams.get("url")||"",ref=sourceFromLink(raw);
    if(!ref)return out({ok:false,error:"Masukkan tautan playlist YouTube atau Spotify yang benar."},400);
    const page=Math.max(1,Math.min(20,Number(u.searchParams.get("page"))||1));
+   const pageToken=text(u.searchParams.get("pageToken"),200);
    try{
      const data=ref.platform==="youtube"
       ?await (async()=>{
         if(env?.YOUTUBE_DATA_API_KEY){
-          try{return await googlePlaylist(ref,env.YOUTUBE_DATA_API_KEY,page)}catch{}
+          try{return await googlePlaylist(ref,env.YOUTUBE_DATA_API_KEY,page,null,pageToken)}catch{}
         }
         return publicYoutubePlaylist(ref,page);
        })()
@@ -187,13 +198,20 @@ export async function playlistApi(request,env){
  if(u.pathname==="/api/playlist/search"){
    const query=text(u.searchParams.get("query"),140);
    if(query.length<3)return out({ok:false,error:"Judul playlist minimal 3 karakter."},400);
+   const requested=String(u.searchParams.get("platform")||"youtube").toLowerCase();
+   if(!["youtube","spotify"].includes(requested))return out({ok:false,error:"Platform pencarian playlist tidak dikenal."},400);
    let result=null;
-   if(env?.YOUTUBE_DATA_API_KEY){
-     try{result=await googlePlaylist(null,env.YOUTUBE_DATA_API_KEY,1,query)}catch{}
+   if(requested==="spotify"){
+     try{result=await spotifyPlaylistSearch(query,env)}catch{}
+     if(!result)return out({ok:false,error:"Pencarian judul playlist Spotify memerlukan akses API Spotify yang diizinkan."},503);
+   }else{
+     if(env?.YOUTUBE_DATA_API_KEY){
+       try{result=await googlePlaylist(null,env.YOUTUBE_DATA_API_KEY,1,query)}catch{}
+     }
+     if(!result)result=await publicPlaylistSearch(query);
    }
-   if(!result)result=await publicPlaylistSearch(query);
    if(!result)return out({ok:false,error:"Pencarian playlist tidak tersedia dari sumber publik saat ini."},502);
-   return out({ok:true,query,items:result.items.slice(0,25),source:result.source});
+   return out({ok:true,query,platform:requested,items:result.items.slice(0,25),source:result.source});
  }
  return out({ok:false,error:"Endpoint playlist tidak ditemukan."},404);
 }
