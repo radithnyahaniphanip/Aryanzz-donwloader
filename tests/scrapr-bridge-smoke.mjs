@@ -36,6 +36,7 @@ assert.ok(!inputAllowed("tiktok.snaptik","https://www.youtube.com/watch?v=abc"))
 assert.ok(!inputAllowed("tiktok.snaptik","http://127.0.0.1/private"));
 assert.ok(!inputAllowed("tiktok.snaptik","https://localhost/admin"));
 assert.ok(!inputAllowed("comic.komiku.scrape","https://komiku.attacker.com/manga/abc"));
+assert.equal(inputAllowed("resolver.unshorten","https://bit.ly/some-link"),false,"Unsafe arbitrary redirect resolver must remain disabled without SSRF sandboxing");
 assert.ok(inputAllowed("comic.komiku.search","Tabola Bale"));
 assert.equal(publicUrl("javascript:alert(1)"),null);
 assert.equal(cleanResult({status:true,result:{downloads:[{url:"javascript:alert(1)"},{url:"https://cdn.example.com/video.mp4"}]}}).downloads.length,1);
