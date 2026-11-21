@@ -266,6 +266,8 @@ body{background-color:var(--ary-app-bg)}
 @media(prefers-reduced-motion:reduce){#toolsArea>.panel.active{animation:none}html{scroll-behavior:auto}}
 </style><link rel="stylesheet" href="/link-bypass.css?v=94.0"><link rel="stylesheet" href="/theme-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/auth-gate.css?v=__ARYANZZ_VERSION__">
+<link rel="preconnect" href="https://challenges.cloudflare.com" crossorigin>
+<link rel="stylesheet" href="/studio-avatar-language.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/v95-ui.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/workspace-home.css?v=__ARYANZZ_VERSION__">
 
@@ -547,6 +549,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <div class="ary-tools-results-meta" id="toolResultsMeta" role="status" aria-live="polite">Memuat daftar alat…</div>
 <div class="all-tools-grid v674-tool-grid" id="toolGrid">
 <button class="tool ary-guide-hub-card" type="button" data-guide-open="all" data-category="guide"><div class="ico">✦</div><b>Pusat Panduan Interaktif</b><small>Pelajari 21 fitur, cari tutorial, dan tandai progres belajarmu.</small><span class="v674-tool-category">PANDUAN · 21 FITUR</span></button>
+<button class="tool" data-panel="avatarStudio" data-category="creative"><div class="ico">◕</div><b>Avatar Studio</b><small>Buat avatar anime, voxel, pixel, komik, robot, dan lainnya. Ekspor PNG lokal.</small><span class="v674-tool-category">KREATIF · GRATIS</span></button>
+<button class="tool" data-panel="languageStudio" data-category="utility"><div class="ico">🌐</div><b>Language Studio</b><small>Pilih dari 120 bahasa; terjemahkan antarmuka inti dan cek dukungan browser.</small><span class="v674-tool-category">BAHASA · MULTILINGUAL</span></button>
 <button class="tool" data-panel="speed" data-category="utility"><div class="ico">ϟ</div><b>Internet Speed Test</b><small>Ukur kecepatan jaringan dan latensi.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="checker" data-category="utility"><div class="ico">◎</div><b>Website Checker</b><small>Validasi format tautan dan buka situs.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="linkBypass" data-category="utility"><div class="ico">↗</div><b>Link Bypass</b><small>Periksa pengalihan shortlink SFL dan tampilkan tujuan.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -762,6 +766,30 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </aside>
   </div>
   <p class="editor-disclaimer">Editor mendukung multi-clip berurutan, trim, split, susun ulang, musik latar, volume, teks, filter, transisi fade-to-black, undo/redo, dan ekspor lokal. Proyek menyimpan susunan dan pengaturan, bukan file video sumber. Format ekspor bergantung pada dukungan browser; file tidak diunggah ke server.</p>
+</div>
+<div class="panel card ary-avatar-studio" id="avatarStudio">
+  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / CREATIVE LAB</span><h2>Avatar Studio</h2><p>Rancang avatar orisinal di perangkatmu. Mode anime, voxel 3D-look ala game blok, pixel, komik, cyber, robot, dan abstrak. Ini generator ilustrasi lokal, bukan model AI cloud.</p></header>
+  <div class="ary-avatar-layout">
+    <div class="ary-avatar-preview"><canvas id="aryAvatarCanvas" width="512" height="512" role="img" aria-label="Pratinjau avatar yang sedang dibuat"></canvas><small id="aryAvatarStatus" role="status">Siap membuat avatar.</small></div>
+    <div class="ary-studio-controls">
+      <label>Gaya avatar<select id="aryAvatarStyle" class="field">
+        <option value="anime">Anime</option><option value="voxel">Voxel / Block Game</option><option value="pixel">Pixel Art</option><option value="comic">Komik</option><option value="chibi">Chibi</option><option value="cyber">Cyberpunk</option><option value="robot">Robot</option><option value="minimal">Minimalis</option><option value="fantasy">Fantasi</option>
+      </select></label>
+      <label>Warna utama<input id="aryAvatarColor" type="color" value="#6d5df5" aria-label="Warna utama avatar"></label>
+      <label>Ekspresi<select id="aryAvatarMood" class="field"><option value="smile">Senyum</option><option value="cool">Cool</option><option value="happy">Ceria</option><option value="calm">Tenang</option><option value="wink">Kedip</option></select></label>
+      <label>Aksesori<select id="aryAvatarAccessory" class="field"><option value="none">Tanpa aksesori</option><option value="glasses">Kacamata</option><option value="headphones">Headphone</option><option value="cap">Topi</option><option value="halo">Halo</option><option value="star">Bintang</option></select></label>
+      <div class="ary-studio-action-row"><button id="aryAvatarRandom" type="button">Acak variasi</button><button id="aryAvatarDownload" type="button" class="primary">Unduh PNG</button><button id="aryAvatarApply" type="button">Gunakan di Profil</button></div>
+      <p class="ary-studio-note">Variasi dibuat berdasarkan seed acak, tanpa unggah foto atau biaya API. Hasil disimpan di browser ini jika dipakai sebagai foto profil.</p>
+    </div>
+  </div>
+</div>
+<div class="panel card ary-language-studio" id="languageStudio">
+  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / LANGUAGE</span><h2>Language Studio</h2><p>Pilih bahasa tampilan dan baca informasi dukungan. Bahasa yang telah diterjemahkan penuh untuk panel inti diberi tanda khusus; bahasa lain tersedia untuk pemilihan, namun belum semua konten memiliki terjemahan manual.</p></header>
+  <label class="ary-language-label" for="aryLanguageSearch">Cari bahasa<input id="aryLanguageSearch" type="search" class="field" placeholder="Cari nama bahasa atau kode..."></label>
+  <label class="ary-language-label" for="aryLanguageSelect">Bahasa pilihan<select id="aryLanguageSelect" class="field" size="6" aria-describedby="aryLanguageStatus"></select></label>
+  <div class="ary-studio-action-row"><button type="button" class="primary" id="aryLanguageApply">Terapkan bahasa</button><button type="button" id="aryLanguageReset">Bahasa Indonesia</button></div>
+  <p id="aryLanguageStatus" role="status" aria-live="polite">Memuat daftar bahasa.</p>
+  <p class="ary-studio-note">Daftar 120 bahasa tidak berarti semua kalimat situs sudah diterjemahkan. Fitur inti dapat beralih pada bahasa yang didukung; lainnya menggunakan fallback sampai terjemahan lengkap tersedia. Konten milik pengguna tidak diterjemahkan otomatis.</p>
 </div>
 <div class="panel card speed-panel" id="speed">
   <div class="speed-heading">
@@ -1293,6 +1321,11 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </div>
   </section>
 
+  <section class="ary-profile-identity-card v25-profile-card" aria-label="Identitas akun ARYANZZ">
+    <div><small>ID ARYANZZ</small><strong id="profileRandomId" aria-live="polite">Menyiapkan ID…</strong><p id="profileIdDescription">ID acak permanen selama akun yang sama digunakan. Tidak berubah setiap memuat ulang halaman.</p></div>
+    <button id="profileCopyId" type="button" class="ary-profile2-secondary">Salin ID</button>
+    <div class="ary-profile-email-row"><small>EMAIL AKUN</small><span id="profileAccountEmail">Belum terhubung</span><small id="profileAccountNote">Memeriksa status akun…</small></div>
+  </section>
   <section class="ary-profile2-stats v25-profile-stats" aria-label="Ringkasan akun">
     <div class="ary-profile2-stat"><span class="ary-profile2-stat-icon">⇩</span><div><b id="profileHistoryCount">0</b><small>Riwayat unduhan</small></div></div>
     <div class="ary-profile2-stat"><span class="ary-profile2-stat-icon">♡</span><div><b id="profileFavoriteCount">0</b><small>Media favorit</small></div></div>
@@ -1725,12 +1758,19 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryLegacyResetStrengthBar"></i></div><b id="aryLegacyResetStrengthLabel">Kekuatan password: belum diisi</b></div>
    <button class="ary-auth-submit" type="submit" id="aryResetVerifySubmit">Simpan password baru</button>
   </form>
-  <div id="aryAuthCaptcha" class="ary-auth-captcha" hidden aria-label="Verifikasi CAPTCHA"></div>
+  <div class="ary-captcha-section">
+    <div id="aryAuthCaptcha" class="ary-auth-captcha" hidden aria-label="Verifikasi CAPTCHA Cloudflare Turnstile"></div>
+    <div id="aryAuthCaptchaRecovery" class="ary-auth-captcha-recovery" role="status" hidden>
+      <span id="aryAuthCaptchaRecoveryText">Verifikasi keamanan belum tersedia.</span>
+      <button id="aryAuthCaptchaRetry" type="button">Muat ulang CAPTCHA</button>
+      <small>Jika masih gagal, periksa internet atau DNS pribadi, dan izin domain di pengaturan Turnstile website.</small>
+    </div>
+  </div>
   <p id="aryAuthMessage" class="ary-auth-message" role="status" aria-live="polite"></p>
   <p id="aryAuthFoot" class="ary-auth-foot">Memeriksa layanan akun online…</p>
  </div>
 </div>
 
 <script src="/update-manager.js?v=__ARYANZZ_VERSION__" defer></script><script src="/speed-test.js?v=94.6" defer></script>
-<script src="/auth-gate.js?v=__ARYANZZ_VERSION__" defer></script><script src="/guest-access.js?v=__ARYANZZ_VERSION__" defer></script><script src="/text-protection.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/auth-gate.js?v=__ARYANZZ_VERSION__" defer></script><script src="/studio-avatar-language.js?v=__ARYANZZ_VERSION__" defer></script><script src="/guest-access.js?v=__ARYANZZ_VERSION__" defer></script><script src="/text-protection.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script></body></html>
