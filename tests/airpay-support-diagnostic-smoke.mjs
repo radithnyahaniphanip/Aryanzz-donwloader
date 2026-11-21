@@ -15,6 +15,9 @@ assert.ok(html.includes('id="membershipAirPayCopyReport"'), "Merchant can copy p
 assert.ok(js.includes("function showAirPayDiagnostic("), "Diagnostic display must exist");
 assert.ok(js.includes("navigator.clipboard.writeText(report)"), "Copy button must be wired");
 assert.ok(js.includes("kunci API dan data pribadi tidak disertakan"), "Never expose credentials in report");
+assert.ok(js.includes('gatewayAttemptedForCart: ""'), "Track the first auto-create attempt per plan/period");
+assert.ok(js.includes('state.gatewayAttemptedForCart === state.selectedPlan?.id + ":" + state.period'),
+  "Changing DANA/GoPay/other QRIS preferences after a failed attempt must not auto-submit again");
 
 const originalFetch = globalThis.fetch;
 let requests = 0;
