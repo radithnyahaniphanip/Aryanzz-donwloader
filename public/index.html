@@ -478,6 +478,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 }
 </style>
 <link rel="stylesheet" href="/auth-profile-v1.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/privacy-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/scrapr-hub.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'">
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div class="app-shell wrap">
@@ -1490,6 +1491,41 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <div id="advancedNotice" class="result" hidden></div>
 </div>
 
+<div class="panel card ary-privacy-panel" id="privacy" hidden aria-label="Privacy dan Pengaturan Website">
+ <header class="ary-privacy-heading"><span class="section-kicker">ARYANZZ / PREFERENSI</span><h1>Privacy & Pengaturan</h1><p>Kontrol tampilan, pemberitahuan, cache offline dan data tampilan pada perangkat ini. Akun, Membership, pembayaran dan avatar tidak dihapus otomatis.</p></header>
+ <section class="ary-privacy-section" aria-labelledby="aryThemeControlHeading">
+  <div><h2 id="aryThemeControlHeading">Tampilan website</h2><p>Pilih mode warna untuk seluruh halaman. Tema terang menggunakan latar dan kartu putih, serta teks gelap yang tetap terbaca.</p></div>
+  <div class="ary-privacy-choice" role="group" aria-label="Pilih mode tampilan">
+   <button type="button" data-privacy-theme="dark">☾ Gelap</button>
+   <button type="button" data-privacy-theme="light">☀ Terang</button>
+   <button type="button" data-privacy-theme="system">◐ Sistem</button>
+  </div>
+ </section>
+ <section class="ary-privacy-section" aria-labelledby="aryPrivacyNotifHeading">
+  <div><h2 id="aryPrivacyNotifHeading">Notifikasi</h2><p>Atur pemberitahuan di dalam website. Izin notifikasi perangkat hanya diminta setelah kamu menekan tombol izin.</p></div>
+  <label class="ary-privacy-toggle"><span><b>Pembaruan website</b><small>Perubahan fitur dan versi ARYANZZ</small></span><input type="checkbox" data-privacy-notification="update" checked></label>
+  <label class="ary-privacy-toggle"><span><b>Hasil unduhan</b><small>Pemberitahuan setelah proses yang benar-benar selesai</small></span><input type="checkbox" data-privacy-notification="download" checked></label>
+  <label class="ary-privacy-toggle"><span><b>Keamanan & akun</b><small>Informasi penting terkait keamanan di dalam website</small></span><input type="checkbox" data-privacy-notification="security" checked></label>
+  <label class="ary-privacy-toggle"><span><b>Membership</b><small>Status akses paket dan pemberitahuan terkait</small></span><input type="checkbox" data-privacy-notification="membership" checked></label>
+  <div class="ary-privacy-actions"><button id="aryPrivacyAllowNotifications" type="button">Izinkan notifikasi perangkat</button><button id="aryPrivacyOpenNotifications" type="button">Buka pusat notifikasi</button></div>
+  <small id="aryPrivacyNotificationStatus" role="status">Notifikasi perangkat belum diperiksa.</small>
+ </section>
+ <section class="ary-privacy-section" aria-labelledby="aryPrivacyStorageHeading">
+  <div><h2 id="aryPrivacyStorageHeading">Cache & penyimpanan</h2><p>Periksa penyimpanan browser, hapus aset offline lama dan cache terjemahan secara terpisah. Riwayat akun dan pembayaran tidak terhapus oleh tombol ini.</p></div>
+  <p id="aryPrivacyStorageStatus" role="status">Mengukur cache di perangkat…</p>
+  <div class="ary-privacy-actions">
+   <button id="aryPrivacyMeasureCache" type="button">Periksa penyimpanan</button>
+   <button id="aryPrivacyClearCache" type="button">Hapus cache offline</button>
+   <button id="aryPrivacyClearTranslations" type="button">Hapus cache terjemahan</button>
+   <button id="aryPrivacyClearNotifications" type="button">Hapus riwayat notifikasi</button>
+  </div>
+ </section>
+ <section class="ary-privacy-section">
+  <div><h2>Preferensi pribadi</h2><p>Pengaturan ini disimpan di browser perangkat, bukan dibagikan kepada pemasang iklan.</p></div>
+  <div class="ary-privacy-actions"><button id="aryPrivacyReset" type="button">Reset preferensi Privacy</button></div>
+ </section>
+</div>
+
 <div class="panel owner-panel ary-owner-v2" id="owner">
   <div class="ary-owner2-shell">
     <main class="ary-owner2-main">
@@ -1586,7 +1622,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 </section>
 
 <footer>© <span id="year"></span> ARYANZZ</footer></div>
-<nav class="nav" aria-label="Navigasi utama"><button class="active" data-nav="home"><span class="nav-icon">⌂</span><span>Beranda</span></button><button data-nav="allTools"><span class="nav-icon">✦</span><span>Alat</span></button><button data-nav="history"><span class="nav-icon">◷</span><span>Pustaka</span></button><button data-nav="owner"><span class="nav-icon">♛</span><span>Pemilik</span></button><button data-nav="profile"><span class="nav-icon">◉</span><span>Profil</span></button><button data-nav="membership"><span class="nav-icon">♛</span><span>Member</span></button></nav>
+<nav class="nav" aria-label="Navigasi utama"><button class="active" data-nav="home"><span class="nav-icon">⌂</span><span>Beranda</span></button><button data-nav="allTools"><span class="nav-icon">✦</span><span>Alat</span></button><button data-nav="history"><span class="nav-icon">◷</span><span>Pustaka</span></button><button data-nav="owner"><span class="nav-icon">♛</span><span>Pemilik</span></button><button data-nav="profile"><span class="nav-icon">◉</span><span>Profil</span></button><button data-nav="membership"><span class="nav-icon">♛</span><span>Member</span></button><button class="ary-privacy-nav" data-nav="privacy" aria-label="Privacy dan Pengaturan"><span class="nav-icon">⚙</span><span>Privacy</span></button></nav>
 <script src="/workspace-home.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-layout.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/toolbox-100.js?v=__ARYANZZ_VERSION__"></script>
@@ -1843,4 +1879,5 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <script src="/tool-video-guides.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/playlist-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/provider-mechanisms.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/privacy-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 </body></html>
