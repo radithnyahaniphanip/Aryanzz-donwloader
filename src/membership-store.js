@@ -115,6 +115,15 @@ function planFor(id) {
   return PLANS.find(plan => plan.id === String(id || "")) || null;
 }
 
+function effectiveCheckoutExpiry(order) {
+  // Never hide a paid-for gateway QR while AirPay still says it is valid.
+  // Old ARYANZZ orders contained a shorter, arbitrary 10-minute UI deadline;
+  // AirPay's returned expiry_at (often 15m) is the real QR expiration.
+  const providerExpiry = Date.parse(String(order.expiryAt || ""));
+  if (Number.isFinite(providerExpiry) && providerExpiry > 0) return providerExpiry;
+  return Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
+}
+
 function publicOrder(order) {
   return {
     id: order.id,
@@ -130,8 +139,8 @@ function publicOrder(order) {
     paidAt: order.paidAt || null,
     expiresAt: order.expiryAt || null,
     gatewayExpiresAt: order.expiryAt || null,
-    checkoutExpiresAt: order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000),
-    checkoutExpired: order.status === "pending" && Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000)),
+    checkoutExpiresAt: effectiveCheckoutExpiry(order),
+    checkoutExpired: order.status === "pending" && Date.now() >= effectiveCheckoutExpiry(order),
     replacementAllowed: replacementAllowed(order),
     awaitingFinalSettlement: replacementAllowed(order),
     transactionId: order.transactionId || null,
@@ -783,10 +792,9 @@ export class MembershipStore {
       }
       order.expiryAt = invoice.expiry_at || new Date(now + 15 * 60 * 1000).toISOString();
       const gatewayExpiry = Date.parse(order.expiryAt);
-      order.checkoutExpiresAt = Number.isFinite(gatewayExpiry)
-        ? Math.min(now + 10 * 60 * 1000, gatewayExpiry)
-        : now + 10 * 60 * 1000;
-      order.note = "Invoice QRIS dibuat. Sesi checkout ARYANZZ berlaku 10 menit; status gateway tetap direkonsiliasi sampai final.";
+      order.checkoutExpiresAt = Number.isFinite(gatewayExpiry) && gatewayExpiry > now
+        ? gatewayExpiry : now + 10 * 60 * 1000;
+      order.note = "Invoice QRIS resmi dibuat. Kode dapat dipindai hingga expiry_at dari AirPay; pembayaran diverifikasi server.";
       await this.ctx.storage.delete("airpay-merchant-block");
       await this.ctx.storage.delete("airpay-provider-retry-after-v4");
       await this.ctx.storage.delete("airpay-create-rate-limit-v3");
