@@ -20,9 +20,8 @@ assert.ok(auth.includes('registerNotice.hidden = !(id === "aryRegisterForm" && !
 assert.ok(css.includes(".ary-auth-registration-notice")&&css.includes(".ary-auth-captcha-actions"));
 assert.ok(backend.includes("await captcha(request, b.captchaToken, env)"),"Never bypass Cloudflare Turnstile on the server");
 assert.ok(html.includes("Pendaftaran online belum tersedia."),"Account UI must not pretend local signup is online");
-for(const x of ["navHome","navTools","navLibrary","heroLine1","heroLine2","toolsIntro","langIntro","searchLangHint"]){
- assert.ok(lang.includes(x+":"),x+" missing from localized UI");
-}
-assert.ok(lang.includes("const display={...baseline,...(d||{})}"),"Switching languages should restore baseline text rather than leaving stale translations");
+assert.ok(lang.includes("document.createTreeWalker"),"All UI panels require real DOM translation");
+assert.ok(lang.includes('fetch("/api/i18n/translate"'),"Translations must use a real service, not a partial label dictionary");
+assert.ok(!lang.includes("const display={...baseline,...(d||{})}"),"Incomplete one-panel language switching must be retired");
 assert.ok(pay.includes("AIRPAY_RATE_LIMITED")&&pay.includes("response.status === 429"),"Provider 429 must not be bypassed or turned into fake QRIS");
 console.log("Video-based regression: signup form, Cloudflare reset, localized navigation, and safe AirPay 429 passed.");
