@@ -88,7 +88,14 @@ function renderItems(data,append=false){
   items.append(empty);
  }
  const heading=element("h3","",data.title||"Daftar Playlist");
- if(!append)items.append(heading);
+ if(!append){
+  items.append(heading);
+  if(data.thumbnail&&/^https:\/\//.test(String(data.thumbnail))){
+   const cover=element("img","ary-playlist-thumb");cover.src=String(data.thumbnail);
+   cover.alt="Sampul playlist";cover.loading="lazy";
+   items.append(cover);
+  }
+ }
  let count=0;
  for(const item of rows){
   const identity=String(item.url||item.id||"");
@@ -129,7 +136,9 @@ function renderItems(data,append=false){
   }
   body.append(title,artist,actions);card.append(body);items.append(card);count++;
  }
- const suffix=data.partial||data.hasMore?" Sebagian item sudah dimuat; sisanya bergantung pada akses API sumber.":"";
+ const suffix=data.limited
+  ?" "+String(data.note||"Hanya metadata terbatas dari sumber publik yang tersedia.").slice(0,200)
+  :data.partial||data.hasMore?" Sebagian item sudah dimuat; sisanya bergantung pada akses API sumber.":"";
  setStatus(count+" item playlist berhasil ditampilkan."+suffix);
  next.hidden=!(data.hasMore&&data.platform==="youtube");
  next.disabled=false;
