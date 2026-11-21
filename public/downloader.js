@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const FORMATS = {
     audio: [["mp3","MP3 Audio"],["m4a","M4A Audio"]],
-    video: [[144,"144p"],[240,"240p"],[360,"360p"],[480,"480p"],[720,"720p HD"],[1080,"1080p Full HD"],[1440,"1440p · 2K"],[2160,"2160p · 4K"],[4320,"4320p · 8K"]]
+    video: [[144,"144p"],[240,"240p"],[360,"360p"],[480,"480p"],[720,"720p HD"],[1080,"1080p Full HD"],[1440,"1440p · 2K"]]
   };
   const PLATFORM_NAMES = [
     ["youtube.com","YouTube"],["youtu.be","YouTube"],["tiktok.com","TikTok"],
@@ -2132,24 +2132,32 @@ function socialNetworkPlan(selected=0){
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
       if(selectedPlatform==="spotify"&&info?.embedUrl){
+        // Spotify's embed controls are not customizable (logo, +, overflow).
+        // Use accessible metadata instead; never present Spotify streams as MP3.
         box.replaceChildren();
-        const title=make("b","youtube-title",info.title||"Audio Spotify");
-        const meta=make("small","muted",[info.artist||"", "Spotify · pemutar resmi"].filter(Boolean).join(" · "));
-        const embedUrl=safeUrl(info.embedUrl);
-        if(!embedUrl||embedUrl.origin!=="https://open.spotify.com"||!embedUrl.pathname.startsWith("/embed/"))throw new Error("Alamat pemutar Spotify tidak valid.");
-        const frame=make("iframe","ary-spotify-embed");
-        frame.src=embedUrl.href;
-        frame.title="Pemutar Spotify · "+(info.title||"audio");
-        frame.loading="lazy";
-        frame.referrerPolicy="strict-origin-when-cross-origin";
-        frame.allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
-        frame.allowFullscreen=true;
-        frame.style.cssText="display:block;width:100%;height:"+(["playlist","album","show"].includes(info.spotifyType)?352:152)+"px;border:0;border-radius:14px;background:#101010";
-        const wrap=make("div","ary-spotify-player");wrap.append(frame);
-        const note=make("p","muted",info.message||"Pemutar resmi Spotify. Login Spotify mungkin diperlukan.");
-        const source=make("a","tag","Buka di Spotify ↗");
-        source.href=info.externalUrl||url.href;source.target="_blank";source.rel="noopener noreferrer";
-        box.append(title,meta,wrap,note,source);
+        const title=make("b","youtube-title",info.title||"Audio");
+        const meta=make("small","muted",[info.artist||"","Audio · metadata"].filter(Boolean).join(" · "));
+        const wrap=make("div","ary-audio-native-card");
+        const art=String(info.thumbnail||"");
+        if(/^https:\/\//.test(art)){
+          const image=make("img","ary-audio-cover");image.src=art;image.alt="Sampul audio";image.loading="lazy";
+          wrap.append(image);
+        }
+        const content=make("div","ary-audio-native-details");
+        content.append(title,meta);
+        const action=make("button","tag","Unduh MP3");action.type="button";
+        // No MP3 bits are provided by Spotify's metadata or embed interface.
+        // Never substitute an unrelated recording or mislabel streamed audio.
+        action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini.";
+        const status=make("small","muted","Sumber ini hanya menyediakan informasi audio, bukan file MP3 langsung. Gunakan file yang memang boleh diunduh.");
+        content.append(action,status);wrap.append(content);box.append(wrap);
+        if(["playlist","album"].includes(info.spotifyType)){
+          const playlistButton=make("button","tag","Lihat daftar lagu");
+          playlistButton.type="button";playlistButton.addEventListener("click",()=>{
+            window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href);
+          });
+          box.append(playlistButton);
+        }
         return;
       }
       const isTikTokResolvedPhotoPost=isTikTokPlatform&&/\/photo\//i.test(String(info?.canonicalUrl||""));
@@ -2397,7 +2405,7 @@ function socialNetworkPlan(selected=0){
         if(isYouTube){
           box.replaceChildren(
             make("b","youtube-title","Belum tersedia MP4 langsung dari sumber"),
-            make("p","warning","Sumber saat ini tidak menyediakan MP4 lengkap dengan audio. ARYANZZ tidak akan menampilkan 480p, 1080p, atau 8K palsu."),
+            make("p","warning","Sumber ini belum menyediakan MP4 lengkap dengan audio pada resolusi tinggi. Maksimal 2K hanya ditampilkan jika file asli memang tersedia."),
             make("p","muted","Periksa apakah video milikmu dapat diunduh di YouTube Studio atau kembali saat sumber menyediakan file yang sesuai.")
           );
           const original=make("a","tag","Buka video di YouTube");original.href=url.href;
@@ -2746,7 +2754,7 @@ function socialNetworkPlan(selected=0){
       const qualityFormats=isYouTube?youtubeInstantMp4Formats(info)
         :hasProviderDownloadFormats?(info.formats||[]).filter(item=>item.mode==="video"&&item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||hasCompatibleProviderAudio(item))):info.formats||[];
       const heights = Array.isArray(qualityFormats)
-        ? [...new Set(qualityFormats.map(item => Number(typeof item === "number" ? item : item.height)).filter(n => Number.isFinite(n)&&n>=100&&n<=4320))].sort((a,b) => a-b)
+        ? [...new Set(qualityFormats.map(item => Number(typeof item === "number" ? item : item.height)).filter(n => Number.isFinite(n)&&n>=100&&n<=1440))].sort((a,b) => a-b)
         : [];
       const progressiveHeights=[...new Set((qualityFormats||[]).filter(item=>item.mode==="video"&&["mp4","m4v","webm"].includes(item.ext)&&!item.videoOnly&&Number(item.height)>0).map(item=>Number(item.height)))].sort((a,b)=>a-b);
       const adaptiveHeights=[...new Set((info.formats||[]).filter(item=>item.mode==="video"&&["mp4","webm"].includes(item.ext)&&item.videoOnly&&Number(item.height)>0).map(item=>Number(item.height)))].sort((a,b)=>a-b);
@@ -2758,7 +2766,7 @@ function socialNetworkPlan(selected=0){
         else{mode.value="video";if(audioOption)audioOption.disabled=true}
         mode.disabled=true;
       }else{
-        const available = heights.length ? heights : (isYouTube||hasProviderDownloadFormats?[]:[360,480,720,1080,1440,2160]);
+        const available = heights.length ? heights : (isYouTube||hasProviderDownloadFormats?[]:[360,480,720,1080,1440]);
         // Prefer a real HD/FHD source by default, not a 360p source
         // when a genuine 720p or 1080p stream is available.
         const quickHeight=available.filter(height=>height>=720&&height<=1080).sort((a,b)=>b-a)[0]||available.filter(height=>height<=1080).sort((a,b)=>b-a)[0]||available[0]||0;
@@ -2800,19 +2808,19 @@ function socialNetworkPlan(selected=0){
         qualityHint.hidden=mode.value==="audio"||(!isYouTube&&!hasProviderDownloadFormats&&!directMedia);
         if(qualityHint.hidden)return;
         if(directMedia){
-          qualityHint.textContent="Resolusi mengikuti file sumber. 4K/8K hanya tersedia jika sumber benar-benar menyediakan resolusi tersebut; upscaling tidak menambah detail asli.";
+          qualityHint.textContent="Resolusi maksimal 2K, sesuai file asli yang tersedia. Memperbesar ukuran file tidak menambahkan detail baru.";
           return;
         }
         if(!isYouTube){
           if(!heights.length){
-            qualityHint.textContent="Provider hanya mengirim kualitas asli. 4K/8K tidak bisa dipaksakan saat mengunduh; resolusi lebih tinggi memerlukan stream sumber atau proses upscaling.";
+            qualityHint.textContent="Provider mengirim kualitas asli. Resolusi tidak bisa dipaksakan; pilihan maksimal 2K.";
             return;
           }
           const candidates=(qualityFormats||[]).filter(item=>Number(item.height)===height);
           const best=candidates.slice().sort((a,b)=>(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
           const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
           const size=estimate.bytes?(estimate.exact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(estimate.bytes)+". ":"";
-          qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah akan digabung menjadi satu file. ":"Resolusi progresif asli dari sumber. ")+size+"4K/8K hanya muncul jika provider benar-benar menyediakan stream tersebut; tidak ada resolusi palsu.";
+          qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah akan digabung menjadi satu file. ":"Resolusi progresif asli dari sumber. ")+size+"Maksimal 2K hanya jika stream aslinya tersedia.";
           return;
         }
         const direct=youtubeInstantMp4Formats(info).find(item=>Number(item.height)===height);
