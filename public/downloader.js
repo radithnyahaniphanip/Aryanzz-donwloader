@@ -2314,7 +2314,15 @@ function socialNetworkPlan(selected=0){
         const source=make("a","tag","Buka halaman siaran ↗");source.href=url.href;source.target="_blank";source.rel="noopener noreferrer";box.append(source);
         return;
       }
-      if(!hasAnyFormat&&!imageGallery&&!isYouTube){
+      if(!hasAnyFormat&&!imageGallery){
+        if(isYouTube){
+          box.replaceChildren(
+            make("b","youtube-title","YouTube · periksa kualitas MP4 lewat Railway"),
+            make("p","muted",info.providerMessage||"Instance komunitas tidak menyediakan MP4 langsung. Server dapat memeriksa dan menggabungkan kualitas asli secara terpisah.")
+          );
+          addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId);
+          return;
+        }
         box.replaceChildren(make("b","youtube-title","Media belum dapat diambil"),make("p","warning",info.error||"Provider tidak mengirim format video/audio yang dapat diunduh. Tidak ada file yang disiapkan."));
         return;
       }
