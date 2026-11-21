@@ -274,6 +274,8 @@ body{background-color:var(--ary-app-bg)}
 <link rel="stylesheet" href="/wa-quote-generator.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/workspace-library.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/workspace-navigation.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/apify-catalog.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/tool-video-guides.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/workspace-guides.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/stage1-tools.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/emote-studio.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
@@ -559,6 +561,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 
 <button class="tool" data-panel="members" data-category="personal"><div class="ico">♙</div><b>Anggota & Pengunjung</b><small>Lihat sesi aktif dan ringkasan kunjungan.</small><span class="v674-tool-category">PERSONAL</span></button>
 <button class="tool" data-panel="membership" data-category="personal"><div class="ico">♛</div><b>Membership ARYANZZ</b><small>Pilih paket Starter, Pro, Ultra, atau Max.</small><span class="v674-tool-category">MEMBERSHIP · AIRPAY QRIS</span></button>
+<button class="tool" type="button" data-panel="apifyCatalog" data-category="utility"><div class="ico">✳</div><b>Apify Actor Explorer</b><small>Telusuri katalog Actor publik yang diperbarui langsung dari Apify. Jalankan di akun Apify.</small><span class="v674-tool-category">APIFY · LIVE CATALOG</span></button>
 <button class="tool" type="button" data-panel="scraprHub" data-category="media"><div class="ico">⇢</div><b>Scrapr Hub · Multi Provider</b><small>TikTok, YouTube, Instagram, X, Spotify, file resolver, anime &amp; komik. Perlu Node.js.</small><span class="v674-tool-category">MEDIA · SCRAPR NODE</span></button>
 <button class="tool" data-panel="mediaStudio" data-membership-min="pro" data-category="media"><div class="ico">▣</div><b>Media Studio Pro</b><small>Pustaka media lokal, pemutar video, antrean unduhan, dan penyimpanan.</small><span class="v674-tool-category">MEDIA · PRO</span></button>
 <button class="tool" data-panel="queue" data-membership-min="pro" data-category="media"><div class="ico">⇄</div><b>Smart Queue</b><small>Atur beberapa unduhan dalam antrean.</small><span class="v674-tool-category">MEDIA</span></button>
@@ -596,6 +599,20 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <p class="v674-no-tools" id="toolEmpty" hidden>Tools tidak ditemukan. Coba kata kunci lain.</p></div>
 <div class="panel card v1lt-panel" id="v1LightTools"><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2</span><h3>Menyiapkan Tools Studio…</h3><p>Modul alat sedang dimuat.</p></div></div>
 <div class="panel card emote-panel" id="emoteStudio" data-membership-min="max" hidden><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2 · CREATIVE LAB</span><h3>Menyiapkan Emote Studio…</h3><p>Modul kreatif sedang dimuat.</p></div></div>
+<div class="panel card ary-apify-panel" id="apifyCatalog" hidden>
+  <div class="v674-tools-head"><div><span class="section-kicker">ARYANZZ · APIFY STORE API</span>
+  <h2>Apify Actor Explorer</h2><p>Cari Actor asli dari Apify secara langsung. Hasil katalog bukan kode yang disalin atau fitur gratis otomatis.</p></div></div>
+  <form id="apifyForm" class="ary-apify-form">
+   <label for="apifyQuery">CARI ACTOR</label><input id="apifyQuery" class="field" type="search" maxlength="80" placeholder="Contoh: riset sosial media, web scraping, AI">
+   <label for="apifyPrice">MODEL HARGA</label>
+   <select id="apifyPrice" class="field"><option value="">Semua jenis</option><option value="FREE">Gratis</option><option value="PAY_PER_EVENT">Bayar per aksi</option><option value="PRICE_PER_DATASET_ITEM">Bayar per item</option></select>
+   <button class="primary" type="submit">Cari Actor</button>
+  </form>
+  <p id="apifyStatus" class="muted" aria-live="polite">Buka halaman ini untuk memuat Actor dari API publik Apify.</p>
+  <p id="apifyTotal" class="muted"></p><div id="apifyResults" class="ary-apify-results"></div>
+  <div class="ary-apify-pages"><button class="tag" id="apifyPrev" type="button" disabled>Sebelumnya</button><button class="tag" id="apifyNext" type="button" disabled>Berikutnya</button></div>
+  <p class="muted">Menjelajah katalog tidak perlu token. Menjalankan Actor membutuhkan akun Apify, dan sebagian Actor dikenakan biaya. Jangan memasukkan token API di browser publik.</p>
+ </div>
 <div class="panel card ary-scrapr-panel" id="scraprHub">
  <div class="ary-scrapr-head">
   <div><span class="section-kicker">ARYANZZ V2 · MIT OPEN SOURCE</span>
@@ -1805,4 +1822,6 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 
 <script src="/update-manager.js?v=__ARYANZZ_VERSION__" defer></script><script src="/speed-test.js?v=94.6" defer></script>
 <script src="/auth-gate.js?v=__ARYANZZ_VERSION__" defer></script><script src="/studio-avatar-language.js?v=__ARYANZZ_VERSION__" defer></script><script src="/guest-access.js?v=__ARYANZZ_VERSION__" defer></script><script src="/text-protection.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script><script src="/scrapr-hub.js?v=__ARYANZZ_VERSION__" defer></script></body></html>
+<script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script><script src="/scrapr-hub.js?v=__ARYANZZ_VERSION__" defer></script><script src="/apify-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/tool-video-guides.js?v=__ARYANZZ_VERSION__" defer></script>
+</body></html>

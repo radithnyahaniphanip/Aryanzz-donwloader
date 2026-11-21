@@ -40,5 +40,5 @@ assert.ok(progressive.includes('mode==="video"&&String(selected.ext||"").toLower
 assert.ok(progressive.includes("handoffDownloadToChrome(progressText.parentElement,transferTarget,filename"),"Send ready MP4 to Chrome instead of buffering in JS");
 assert.ok(script.includes('option.disabled=!ready;'),"Disable adaptive-only quality options");
 assert.ok(script.includes("hanya video terpisah, MP4 instan belum tersedia"),"Be transparent why 480p–8K cannot instantly download");
-assert.ok(script.includes("Unduh MP4 instan"),"Rename slow preparation button");
+assert.ok(script.includes("⬇ Unduh MP4 langsung"),"Use direct MP4 download wording without preparation or Railway HD");
 console.log("ARYANZZ instant-only MP4: true 360p/720p readiness, exact high-res labeling, no browser mux, short retries and Chrome handoff passed.");

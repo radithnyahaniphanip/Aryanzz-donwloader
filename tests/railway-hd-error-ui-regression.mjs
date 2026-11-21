@@ -22,7 +22,7 @@ assert.ok(ui.includes('if(runIsCurrent()&&panel.isConnected)check.click()'),"Qua
 assert.ok(ui.includes('option.disabled=false'),"An adaptive quality only becomes enabled upon metadata confirmation");
 assert.ok(ui.includes('HTML')&&ui.includes('HTTP "+response.status'),"Non-JSON 502 must show actionable HTTP diagnosis");
 assert.ok(ui.includes('controls.refreshStart?.()'));
-assert.ok(ui.includes('quality.selectedOptions[0]?.dataset.railway==="true"'),"Shared source quality selector distinguishes Railway HD from native MP4");
+assert.ok(!ui.includes("if(isYouTube)addRailwayYoutubeMp4Panel("),"Retired Railway MP4 HD UI must not be invoked from native YouTube downloader");
 function spawnMock(successfulFallback=false){
   return (_command,args)=>{
     const child=new EventEmitter();
@@ -64,4 +64,4 @@ async function exercise(fallbackWorks){
 }
 await exercise(false);
 await exercise(true);
-console.log("ARYANZZ HD: real 502 JSON, bounded yt-dlp retry, single dropdown, automated quality probe passed");
+console.log("ARYANZZ HD: real 502 JSON, bounded yt-dlp retry, dormant backend resilience and native-only YouTube UI passed");

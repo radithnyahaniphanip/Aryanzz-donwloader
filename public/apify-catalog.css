@@ -1,0 +1,19 @@
+.ary-apify-panel{max-width:920px;margin-inline:auto;min-width:0}
+.ary-apify-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:10px;margin:18px 0}
+.ary-apify-form label{font-size:11px;letter-spacing:.08em;font-weight:750;color:#abc8dd;grid-row:1}
+.ary-apify-form label[for="apifyQuery"]{grid-column:1}
+.ary-apify-form label[for="apifyPrice"]{grid-column:2}
+.ary-apify-form input{grid-column:1;min-width:0}
+.ary-apify-form select{grid-column:2;min-width:0}
+.ary-apify-form button{grid-column:3;grid-row:2;min-height:44px}
+.ary-apify-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
+.ary-apify-item{padding:16px;border:1px solid rgba(136,168,223,.24);border-radius:16px;background:linear-gradient(145deg,rgba(25,33,60,.94),rgba(14,26,43,.98));min-width:0}
+.ary-apify-item h3{font-size:16px;margin:7px 0;overflow-wrap:anywhere}
+.ary-apify-item p{font-size:12px;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}
+.ary-apify-item-head{display:flex;justify-content:flex-end}
+.ary-apify-verified{font-size:10px;color:#91eed2}
+.ary-apify-meta{color:#b9b7ea}
+.ary-apify-actions,.ary-apify-pages{display:flex;flex-wrap:wrap;gap:8px}
+.ary-apify-actions a,.ary-apify-actions button{font-size:11px;text-align:center;min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:8px 11px;white-space:normal}
+.ary-apify-pages{justify-content:space-between;margin:18px 0}
+@media(max-width:650px){.ary-apify-form{grid-template-columns:1fr;}.ary-apify-form label,.ary-apify-form input,.ary-apify-form select,.ary-apify-form button{grid-column:1;grid-row:auto}.ary-apify-form label{margin-bottom:-7px}.ary-apify-results{grid-template-columns:1fr}}

@@ -2396,10 +2396,12 @@ function socialNetworkPlan(selected=0){
       if(!hasAnyFormat&&!imageGallery){
         if(isYouTube){
           box.replaceChildren(
-            make("b","youtube-title","YouTube · periksa kualitas MP4 lewat Railway"),
-            make("p","muted",info.providerMessage||"Instance komunitas tidak menyediakan MP4 langsung. Server dapat memeriksa dan menggabungkan kualitas asli secara terpisah.")
+            make("b","youtube-title","Belum tersedia MP4 langsung dari sumber"),
+            make("p","warning","Sumber saat ini tidak menyediakan MP4 lengkap dengan audio. ARYANZZ tidak akan menampilkan 480p, 1080p, atau 8K palsu."),
+            make("p","muted","Periksa apakah video milikmu dapat diunduh di YouTube Studio atau kembali saat sumber menyediakan file yang sesuai.")
           );
-          addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId);
+          const original=make("a","tag","Buka video di YouTube");original.href=url.href;
+          original.target="_blank";original.rel="noopener noreferrer";box.append(original);
           return;
         }
         box.replaceChildren(make("b","youtube-title","Media belum dapat diambil"),make("p","warning",info.error||"Provider tidak mengirim format video/audio yang dapat diunduh. Tidak ada file yang disiapkan."));
@@ -2768,7 +2770,7 @@ function socialNetworkPlan(selected=0){
             .filter(item=>item?.mode==="video"&&Number(item.height)>0&&["mp4","webm","m4v"].includes(String(item.ext||"").toLowerCase()))
             .map(item=>Number(item.height)))];
           const qualityOptions=isYouTube
-            ?FORMATS.video.filter(item=>advertisedYouTubeHeights.includes(Number(item[0]))).map(([value,label])=>[Number(value),label])
+            ?available.map(value=>[value,value+"p · MP4 + audio asli"])
             :available.map(value=>{
               const candidates=(qualityFormats||[]).filter(item=>Number(item.height)===Number(value));
               const best=candidates.slice().sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
@@ -2811,10 +2813,6 @@ function socialNetworkPlan(selected=0){
           const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
           const size=estimate.bytes?(estimate.exact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(estimate.bytes)+". ":"";
           qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah akan digabung menjadi satu file. ":"Resolusi progresif asli dari sumber. ")+size+"4K/8K hanya muncul jika provider benar-benar menyediakan stream tersebut; tidak ada resolusi palsu.";
-          return;
-        }
-        if(quality.selectedOptions[0]?.dataset.railway==="true"){
-          qualityHint.textContent="MP4 asli "+height+"p dari server Railway. Audio dan video yang terpisah akan digabung di server. Besar file tergantung video sumber; tidak ada peningkatan resolusi palsu.";
           return;
         }
         const direct=youtubeInstantMp4Formats(info).find(item=>Number(item.height)===height);
@@ -2908,14 +2906,8 @@ function socialNetworkPlan(selected=0){
       }
       const engineStatus=make("small","youtube-engine-status","");engineStatus.hidden=true;
       box.append(progress, progressText, progressMeta, engineStatus, actions);
-      if(isYouTube)addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId,{
-        quality,mode,start,updateQualityHint,
-        refreshStart:()=>{
-          if(mode.value!=="video")return;
-          start.textContent=quality.selectedOptions[0]?.dataset.railway==="true"
-            ?"⬇ Unduh MP4 HD via Railway":"⬇ Unduh MP4 instan";
-        }
-      });
+      // Native-only flow: do not contact Railway HD for YouTube extraction.
+      // TikTok/Instagram Scrapr bridge remains separate and unaffected.
       cancel.addEventListener("click",()=>{
         if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
         if(activeDownloadFfmpeg){try{activeDownloadFfmpeg.terminate()}catch{}activeDownloadFfmpeg=null;aryanzzFfmpegPromise=null;publishDownloadState();}
@@ -2928,7 +2920,7 @@ function socialNetworkPlan(selected=0){
         audioLabel.hidden=audioFormat.hidden;
         audioBitrate.hidden=true;
         bitrateLabel.hidden=true;
-        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?"Unduh Audio":quality.selectedOptions[0]?.dataset.railway==="true"?"⬇ Unduh MP4 HD via Railway":"⬇ Unduh MP4 instan";
+        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?"Unduh Audio":"⬇ Unduh MP4 langsung";
         speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
         updateQualityHint();
         progressMeta.textContent=mode.value==="audio"?"Target: 1 file audio · ukuran tergantung sumber.":isYouTube?"MP4 asli satu file langsung ke Chrome. Tidak menggunakan mesin penggabungan FFmpeg.":"Target: 1 file MP4 · ukuran tergantung sumber.";
