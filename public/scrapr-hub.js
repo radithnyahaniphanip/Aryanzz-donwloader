@@ -16,8 +16,9 @@
     try{const u=new URL(raw);return ["https:","http:"].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}
     catch{return null}
   };
-  const selectOption=(parent,value,label)=>{
-    const option=document.createElement("option");option.value=value;option.textContent=label;parent.append(option);
+  const selectOption=(parent,value,label,disabled=false)=>{
+    const option=document.createElement("option");option.value=value;option.textContent=label;
+    option.disabled=disabled;parent.append(option);
   };
   const currentMethod=()=>methods.find(item=>item.method===method.value);
   const showMethod=()=>{
