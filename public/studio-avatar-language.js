@@ -180,7 +180,7 @@
 
   // The menu supports 120 *language choices*, while actual authored UI
   // translations are deliberately limited to reviewed dictionaries.
-  const codes="id en ms es fr pt de it nl sv da no fi is fo pl cs sk hu ro bg hr sr bs sl sq el ru uk be et lv lt ca eu gl ga cy gd mt lb af sw zu xh yo ig ha am om so ti rw ny mg mi sm to fj haw eo la he fa ur ps ku sd pa gu ta te kn ml mr ne si bn as or bo my km lo mn kk ky uz tk tg az hy ka tt ug yi fil jv su ceb ilo hmn ht qu gn ay nah br co sc oc kl iu ba cv os sa ks dv bho mai mni sat kok doi".split(" ");
+  const codes="id en ms es fr pt de it ja zh ko ar hi ru tr vi th nl sv da no fi is fo pl cs sk hu ro bg hr sr bs sl sq el ru uk be et lv lt ca eu gl ga cy gd mt lb af sw zu xh yo ig ha am om so ti rw ny mg mi sm to fj haw eo la he fa ur ps ku sd pa gu ta te kn ml mr ne si bn as or bo my km lo mn kk ky uz tk tg az hy ka tt ug yi fil jv su ceb ilo hmn ht qu gn ay nah br co sc oc kl iu ba cv os sa ks dv bho mai mni sat kok doi".split(" ");
   const supported={
     id:{tools:"Pusat Alat",profile:"Profil Saya",avatar:"Avatar Studio",languages:"Language Studio",random:"Acak variasi",download:"Unduh PNG",use:"Gunakan di Profil",apply:"Terapkan bahasa",reset:"Bahasa Indonesia",search:"Cari alat: video, gambar, PDF, QR, warna..."},
     en:{tools:"Tools Center",profile:"My Profile",avatar:"Avatar Studio",languages:"Language Studio",random:"Randomize",download:"Download PNG",use:"Use as profile picture",apply:"Apply language",reset:"Indonesian",search:"Search tools: video, image, PDF, QR, color..."},
