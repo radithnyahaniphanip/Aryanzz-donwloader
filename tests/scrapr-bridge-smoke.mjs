@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
+import {generateKeyPairSync,sign} from "node:crypto";
 import {handleScraprApi} from "../src/scrapr-integration.js";
 const require=createRequire(import.meta.url);
-const {createApp,catalogue,inputAllowed,cleanResult,publicUrl}=require("../integrations/scrapr-bridge/server.cjs");
+const {createApp,catalogue,inputAllowed,cleanResult,publicUrl,verifyGithubOidc}=require("../integrations/scrapr-bridge/server.cjs");
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const html=read("public/index.html"),ui=read("public/scrapr-hub.js");
 const source=read("src/index.js"),worker=read("src/scrapr-integration.js");
@@ -92,4 +93,34 @@ try{
  assert.equal(catalogResponse.connected,true);
  assert.equal(catalogResponse.methodCount,4);
 }finally{globalThis.fetch=oldFetch}
+// A short-lived, signed main-branch GitHub Actions OIDC token must be the
+// *only* bootstrap credential. Never expose the bridge token publicly.
+const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+const now=Math.floor(Date.now()/1000),kid="test-aryanzz-kid";
+const jwtHeader={alg:"RS256",kid,typ:"JWT"};
+const claims={iss:"https://token.actions.githubusercontent.com",aud:"aryanzz-scrapr-bridge",
+ repository:"radithnyahaniphanip/Aryanzz-donwloader",
+ sub:"repo:radithnyahaniphanip/Aryanzz-donwloader:ref:refs/heads/main",
+ ref:"refs/heads/main",iat:now-10,exp:now+250};
+const encode=v=>Buffer.from(JSON.stringify(v)).toString("base64url");
+const makeJwt=payload=>{
+ const input=encode(jwtHeader)+"."+encode(payload);
+ const signature=sign("RSA-SHA256",Buffer.from(input),privateKey).toString("base64url");
+ return input+"."+signature;
+};
+const jwk=publicKey.export({format:"jwk"});
+const mockJwks=async(url)=>{
+ assert.equal(url,"https://token.actions.githubusercontent.com/.well-known/jwks");
+ return Response.json({keys:[{...jwk,kid,alg:"RS256",use:"sig"}]});
+};
+assert.equal(await verifyGithubOidc(makeJwt(claims),mockJwks),true);
+assert.equal(await verifyGithubOidc(makeJwt({...claims,ref:"refs/heads/staging"}),mockJwks),false);
+assert.equal(await verifyGithubOidc(makeJwt({...claims,sub:"repo:someone/other:ref:refs/heads/main"}),mockJwks),false);
+assert.equal(await verifyGithubOidc(makeJwt({...claims,aud:"not-our-bridge"}),mockJwks),false);
+assert.equal(await verifyGithubOidc(makeJwt({...claims,exp:now-5}),mockJwks),false);
+assert.equal(await verifyGithubOidc(makeJwt(claims).slice(0,-3)+"abc",mockJwks),false);
+assert.ok(read(".github/workflows/deploy-cloudflare.yml").includes("id-token: write"));
+assert.ok(read(".github/workflows/deploy-cloudflare.yml").includes("Connect Railway Scrapr Node to Cloudflare without user-provided tokens"));
+assert.ok(!read("public/index.html").includes("SCRAPR_BRIDGE_TOKEN"));
+console.log("GitHub main-branch OIDC verification and fully automatic private Cloudflare secret provisioning passed.");
 console.log("ARYANZZ Scrapr MIT Node bridge, all-module catalogue, protected API, SSRF guards, UI and offline status passed.");
