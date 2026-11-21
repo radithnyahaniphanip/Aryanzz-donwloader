@@ -49,7 +49,7 @@ function showPanel(id){
   panel.setAttribute("aria-hidden",String(!active));
   panel.classList.remove("v677-enter","v677-reveal","v25-reveal");
  });
- const navKey=isHome?"home":panelId==="history"?"history":panelId==="owner"?"owner":panelId==="profile"?"profile":panelId==="membership"?"membership":"allTools";
+ const navKey=isHome?"home":panelId==="history"?"history":panelId==="owner"?"owner":panelId==="profile"?"profile":panelId==="membership"?"membership":panelId==="privacy"?"privacy":"allTools";
  nav.querySelectorAll("[data-nav]").forEach(button=>{
   const active=button.dataset.nav===navKey;
   button.classList.toggle("active",active);

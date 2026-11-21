@@ -1,0 +1,36 @@
+/* Privacy, light-mode contrast, and site notifications. Loaded after existing styles. */
+.ary-privacy-panel{max-width:980px;margin-inline:auto;color:var(--txt,#f1f5ff)}
+.ary-privacy-heading{margin-bottom:20px}.ary-privacy-heading h2{margin:8px 0;font-size:clamp(23px,3vw,32px)}.ary-privacy-heading p,.ary-privacy-setting p{font-size:13px;line-height:1.6;opacity:.86}
+.ary-privacy-setting{padding:18px;margin-block:13px;border:1px solid var(--line,#34455e);border-radius:16px;background:var(--panel,#101b2e)}.ary-privacy-setting h3{font-size:16px;margin:0 0 8px}
+.ary-privacy-options{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}.ary-privacy-options button{flex:1 1 120px;min-height:48px;padding:10px;border:1px solid var(--line,#34455e);border-radius:13px;background:var(--panel,#132238);color:inherit;font-weight:800}
+.ary-privacy-options button.active{border-color:var(--ary-accent,#6752eb);box-shadow:0 0 0 2px color-mix(in srgb,var(--ary-accent,#6752eb) 26%,transparent)}.ary-privacy-toggle{display:flex;align-items:center;gap:12px;line-height:1.45}.ary-privacy-toggle input{width:19px;height:19px;accent-color:var(--ary-accent,#6752eb)}
+.ary-privacy-setting .tag{min-height:40px;margin-top:8px}.ary-privacy-status{min-height:22px;font-size:12px}
+.ary-notif-bell{position:relative;min-width:42px;min-height:42px;border:1px solid #8ba1c45c;border-radius:12px;background:#182741;color:#fff;font-size:23px;cursor:pointer}
+.ary-notif-bell b{position:absolute;right:-6px;top:-7px;padding:2px 5px;min-width:18px;border-radius:99px;background:#f05b72;color:#fff;font-size:10px}
+.ary-notifications-panel{position:fixed;right:clamp(10px,3vw,28px);top:76px;z-index:2000;width:min(420px,calc(100vw - 20px));max-height:min(80vh,690px);overflow:auto;padding:19px;border:1px solid #667eaa66;border-radius:21px;background:#12213a;color:#ecf4ff;box-shadow:0 22px 64px #0007}
+.ary-notif-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.ary-notif-head h2{font-size:20px;margin:3px 0 13px}.ary-notif-head small{font-size:10px;letter-spacing:.15em;opacity:.8}
+.ary-notif-head button,.ary-notif-actions button{border:1px solid #8ca4c454;border-radius:10px;background:#1b2e4c;color:inherit;padding:9px 11px;cursor:pointer}.ary-notif-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:13px}.ary-notif-actions button{font-size:11px}.ary-notif-actions button.active{background:#2f5fa8}
+.ary-notif-list{display:grid;gap:9px}.ary-notif-item{padding:13px;border:1px solid #6683ad55;border-radius:13px;background:#172944}.ary-notif-item.unread{border-color:#6dbed0;background:#203e59}.ary-notif-item b{display:block;font-size:13px}.ary-notif-item p{font-size:12px;line-height:1.55;margin:6px 0}.ary-notif-item small{display:block;font-size:10px;opacity:.7}
+@media(max-width:899px){.ary-desktop-notif-trigger{display:none!important}.ary-notifications-panel{top:70px;right:10px}}
+/* Override deep hard-coded dark surfaces in the existing V1/V2 visual modules. */
+html[data-ary-appearance="light"]{color-scheme:light;--bg:#f5f7fc;--panel:#fff;--line:#d3ddea;--txt:#14263e;--muted:#536781;--ary-bg:#f5f7fc;--ary-surface:#fff;--ary-v2-text:#14263e;--ary-v2-bg:#f5f7fc}
+html[data-ary-appearance="light"] body,html[data-ary-appearance="light"] body[data-ary-theme="custom"]{background:#f5f7fc!important;color:#14263e!important}
+html[data-ary-appearance="light"] body:before{opacity:.08!important;animation:none!important}
+html[data-ary-appearance="light"] body :is(.panel,.panel.card,.card,.tool,.ary-privacy-setting,.all-tools-panel,.ary-membership-panel,.v25-profile-card,.ary-members-status,.ary-member-privacy,.v674-download,.v89-welcome,.v674-top,.nav,.ary-seo-guides,.home-shortcuts .shortcut,.ary-playlist-item,.ary-playlist-result,.ary-theme-studio,.ary-notifications-panel){background:#fff!important;color:#14263e!important;border-color:#d6dfea!important;box-shadow:0 4px 22px rgba(27,44,74,.055)!important}
+html[data-ary-appearance="light"] body #home>.v674-top,html[data-ary-appearance="light"] body #home>.v89-welcome,html[data-ary-appearance="light"] body #home>.v674-download{background:#fff!important;color:#14263e!important;border-color:#d6dfea!important}
+html[data-ary-appearance="light"] body .nav{background:#fff!important;border-color:#d6dfea!important}
+html[data-ary-appearance="light"] body .nav:before{color:#182c45!important;border-color:#d6dfea!important}
+html[data-ary-appearance="light"] body .nav button{color:#415772!important}
+html[data-ary-appearance="light"] body .nav button.active{background:#e3edff!important;color:#2456af!important;border-color:#91b4ef!important}
+html[data-ary-appearance="light"] body :is(p,small,label,summary,dt,dd,li,span,h1,h2,h3,h4,b,strong){text-shadow:none}
+html[data-ary-appearance="light"] body :is(.muted,.ary-theme-hero p,.ary-privacy-setting p,.ary-theme-status,.v674-security-indicator,.v674-brand small,.shortcut small,.ary-seo-guide-card small){color:#526982!important}
+html[data-ary-appearance="light"] body :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select,.field){background:#fff!important;color:#14263e!important;border-color:#b9c8dd!important}
+html[data-ary-appearance="light"] body :is(input,textarea)::placeholder{color:#647895!important}
+html[data-ary-appearance="light"] body :is(.ary-privacy-options button,.ary-notif-head button,.ary-notif-actions button,.tag,.back-home,.shortcut,.v736-platform){background:#edf3fc!important;color:#1a3959!important;border-color:#c6d7eb!important}
+html[data-ary-appearance="light"] body :is(.primary,button.primary,.ary-membership-cart-checkout){background:#3568d5!important;color:#fff!important;border-color:#3568d5!important}
+html[data-ary-appearance="light"] body :is(.ary-v1-hero-title,.v674-brand,.v674-brand>span:last-child,.ary-theme-hero h2){color:#12263c!important}
+html[data-ary-appearance="light"] body .ary-notif-item{background:#f4f8ff!important;color:#1a314f!important;border-color:#cbd9e9!important}
+html[data-ary-appearance="light"] body .ary-notif-item.unread{background:#e9f2ff!important;border-color:#8cb2e7!important}
+html[data-ary-appearance="light"] body .ary-notif-bell{background:#eef4ff!important;color:#284e8b!important;border-color:#b4c9e2!important}
+html[data-ary-appearance="light"] body .ary-privacy-options button.active{background:#ddeaff!important;color:#174ca4!important}
+@media(prefers-reduced-motion:reduce){.ary-notif-bell,.ary-privacy-options button{transition:none!important}}
