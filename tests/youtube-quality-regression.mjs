@@ -104,10 +104,10 @@ assert.match(downloader, /Biarkan halaman ini tetap terbuka/, "The UI must expla
 assert.match(downloader, /if\(latest\.isLive\)/, "Live monitoring must keep the active stream state separate from archive-ready state");
 
 
-assert.ok(downloader.includes('Number(item.height)===wanted&&(!item.videoOnly'),
-  "Real YouTube downloads must only try streams at the EXACT selected resolution");
-assert.match(downloader,/tidak akan mengirim 360p dengan label HD/,
-  "Missing HD/2K/4K/8K source must produce an explicit failure, not fake success");
+assert.ok(downloader.includes('youtubeInstantMp4Formats(info).filter(item=>Number(item.height)===wanted)'),
+  "Instant YouTube downloads must try only exact-resolution complete MP4 streams");
+assert.match(downloader,/Kualitas ini mungkin hanya berupa video tanpa audio/,
+  "Unavailable high-resolution adaptive-only media must produce an explicit failure, never a fake download");
 assert.match(downloader,/orderedCandidates=orderedCandidates\.filter\(item=>Number\(item\.height\)===Number\(quality\)\)/,
   "The Public API/Cari Judul download route must also keep the requested YouTube resolution");
 assert.match(downloader,/const quickHeight=available\.filter\(height=>height>=720&&height<=1080\)/,
