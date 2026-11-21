@@ -520,11 +520,6 @@ if(!response.ok||data.ok===false){
  throw searchFailure;
 }
 if(requestId!==searchRequestId)return;
-if(data.ok===false){
- searchFailure=new Error(data.error||"Pencarian "+target.name+" belum tersedia.");
- if(kind==="image"||selected==="youtube")throw searchFailure;
- data={results:[]};
-}
 let mediaItems=[],imageItems=[],unavailable=Number(data.unavailableCount)||0;
 if(kind==="image"){
 imageItems=(data.results||[]).flatMap(group=>(Array.isArray(group?.images)?group.images:[]).map(item=>({...item,platform:item.platform||group.platform,sourceUrl:item.sourceUrl||group.sourceUrl}))).filter(item=>searchResultBelongsTo({url:item.sourceUrl},selected));
