@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";import{readFileSync}from"node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const html=read("public/index.html"),js=read("public/privacy-controls.js"),css=read("public/privacy-controls.css"),notifications=read("public/notifications.js"),nav=read("public/workspace-navigation.js");
+assert.match(html,/privacy-controls\.css/);assert.match(html,/privacy-controls\.js/);assert.match(html,/notifications\.js/);
+assert.ok(html.indexOf("/privacy-controls.js")<html.indexOf("/notifications.js"),"privacy DOM must load before notification listeners");
+assert.match(js,/data\.nav="privacy"/);assert.match(js,/navMember\.after\(privacyButton\)/);assert.match(js,/tools\.append\(privacy\)/);
+assert.match(nav,/querySelectorAll\(":scope > \.panel"\)/);
+assert.match(js,/data-ary-appearance-choice="light"/);assert.match(js,/applyTheme\(/);assert.match(css,/data-ary-appearance="light"/);
+assert.match(js,/id="aryNotifList"/);assert.match(js,/id="aryNotifBadge"/);
+assert.match(notifications,/aryanzz:download-complete/);assert.match(notifications,/privacy-notifications/);
+assert.doesNotMatch(notifications,/MutationObserver/,"do not infer successful download from status text");
+console.log("Privacy, light appearance and notification UI smoke passed.");
