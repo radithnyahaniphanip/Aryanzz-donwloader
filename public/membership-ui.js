@@ -19,6 +19,7 @@
     paymentConfig: null,
     paymentMethod: "qris",
     checkoutBusy: false,
+    gatewayAttemptedForCart: "",
     rateLimitUntil: 0,
     rateLimitAttempts: 0,
     rateLimitSource: "airpay",
@@ -660,6 +661,10 @@
       }
     }
     setCheckoutError("");
+    // One automatic gateway-create attempt per selected plan/period.
+    // Tapping seven wallet preference cards must not produce seven
+    // separate requests to the SAME AirPay QRIS endpoint.
+    state.gatewayAttemptedForCart = state.selectedPlan.id + ":" + state.period;
     state.checkoutBusy = true;
     const button = byId("membershipCreateInvoice");
     button.disabled = true;
@@ -1118,6 +1123,10 @@
       if (!allowedCheckoutMethods.has(method) || state.checkoutBusy || state.activeOrderId) return;
       state.paymentMethod = method;
       document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]").forEach(item => item.classList.toggle("selected", item === button));
+      if (state.gatewayAttemptedForCart === state.selectedPlan?.id + ":" + state.period) {
+        setMessage("DANA, GoPay, OVO dan bank menggunakan QRIS AirPay yang sama. Mengganti pilihan tidak membuat invoice baru; gunakan tombol di panel error bila ingin mencoba ulang.", "info");
+        return;
+      }
       await submitCheckout({ preventDefault() {} });
     });
   });
