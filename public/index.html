@@ -474,6 +474,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 }
 </style>
 <link rel="stylesheet" href="/auth-profile-v1.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/scrapr-hub.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'">
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div class="app-shell wrap">
 <section id="home" class="v674-home">
@@ -558,6 +559,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 
 <button class="tool" data-panel="members" data-category="personal"><div class="ico">♙</div><b>Anggota & Pengunjung</b><small>Lihat sesi aktif dan ringkasan kunjungan.</small><span class="v674-tool-category">PERSONAL</span></button>
 <button class="tool" data-panel="membership" data-category="personal"><div class="ico">♛</div><b>Membership ARYANZZ</b><small>Pilih paket Starter, Pro, Ultra, atau Max.</small><span class="v674-tool-category">MEMBERSHIP · AIRPAY QRIS</span></button>
+<button class="tool" type="button" data-panel="scraprHub" data-category="media"><div class="ico">⇢</div><b>Scrapr Hub · Multi Provider</b><small>TikTok, YouTube, Instagram, X, Spotify, file resolver, anime &amp; komik. Perlu Node.js.</small><span class="v674-tool-category">MEDIA · SCRAPR NODE</span></button>
 <button class="tool" data-panel="mediaStudio" data-membership-min="pro" data-category="media"><div class="ico">▣</div><b>Media Studio Pro</b><small>Pustaka media lokal, pemutar video, antrean unduhan, dan penyimpanan.</small><span class="v674-tool-category">MEDIA · PRO</span></button>
 <button class="tool" data-panel="queue" data-membership-min="pro" data-category="media"><div class="ico">⇄</div><b>Smart Queue</b><small>Atur beberapa unduhan dalam antrean.</small><span class="v674-tool-category">MEDIA</span></button>
 <button class="tool" data-panel="editor" data-membership-min="ultra" data-category="video"><div class="ico">▶</div><b>Video Editor Studio</b><small>Trim, filter, teks, audio, subtitle, dan ekspor.</small><span class="v674-tool-category">CREATIVE</span></button>
@@ -594,6 +596,35 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <p class="v674-no-tools" id="toolEmpty" hidden>Tools tidak ditemukan. Coba kata kunci lain.</p></div>
 <div class="panel card v1lt-panel" id="v1LightTools"><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2</span><h3>Menyiapkan Tools Studio…</h3><p>Modul alat sedang dimuat.</p></div></div>
 <div class="panel card emote-panel" id="emoteStudio" data-membership-min="max" hidden><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2 · CREATIVE LAB</span><h3>Menyiapkan Emote Studio…</h3><p>Modul kreatif sedang dimuat.</p></div></div>
+<div class="panel card ary-scrapr-panel" id="scraprHub">
+ <div class="ary-scrapr-head">
+  <div><span class="section-kicker">ARYANZZ V2 · MIT OPEN SOURCE</span>
+   <h2>Scrapr Hub · Multi Provider</h2>
+   <p>Tambahan metode ekstraksi dari library <b>@coflyn/scrapr</b> untuk banyak platform. Sistem ARYANZZ lama tidak diganti. Modul ini membutuhkan server Node.js terpisah, bukan hanya Cloudflare Workers.</p>
+  </div>
+  <button type="button" class="tag" id="scraprRefresh">Perbarui status</button>
+ </div>
+ <div id="scraprStatus" role="status" aria-live="polite">Memeriksa sambungan Scrapr…</div>
+ <form id="scraprForm">
+  <div class="ary-scrapr-fields">
+   <div><label class="ary-scrapr-label" for="scraprGroup">PLATFORM / KATEGORI</label>
+    <select id="scraprGroup" class="field" aria-label="Kategori Scrapr"><option value="">Memuat katalog…</option></select></div>
+   <div><label class="ary-scrapr-label" for="scraprMethod">METODE / PENYEDIA</label>
+    <select id="scraprMethod" class="field" aria-label="Metode Scrapr" disabled><option value="">Hubungkan Node.js terlebih dahulu</option></select></div>
+  </div>
+  <small id="scraprMethodCount">Memuat daftar metode…</small>
+  <label class="ary-scrapr-label" for="scraprInput">TAUTAN PUBLIK ATAU KATA KUNCI</label>
+  <input id="scraprInput" class="field" type="url" inputmode="url" placeholder="https://www.tiktok.com/@contoh/video/…" maxlength="2048" autocomplete="url">
+  <small id="scraprMethodHint">Scrapr umumnya menerima tautan. Pencarian berdasarkan judul tersedia hanya untuk metode yang memiliki fitur search.</small>
+  <div class="ary-scrapr-actions">
+   <div><label class="ary-scrapr-label" for="scraprFormat">FORMAT</label>
+    <select id="scraprFormat" class="field"><option value="mp4">MP4</option><option value="mp3">MP3</option></select></div>
+   <button id="scraprSubmit" class="primary" type="submit" disabled>Periksa dengan Scrapr</button>
+  </div>
+ </form>
+ <div id="scraprResult" aria-live="polite"></div>
+ <p class="ary-scrapr-credit">Engine open source: <a href="https://github.com/coflyn/scrapr" rel="noopener noreferrer" target="_blank">coflyn/scrapr</a> (MIT License, Copyright © 2026 coflyn). Untuk konten milik sendiri atau dengan izin. Ketersediaan file tergantung penyedia; tidak mendukung pembobolan akun, akses privat, atau DRM.</p>
+</div>
 <div class="panel card v93-bypass-panel" id="linkBypass">
   <div class="v93-bypass-hero"><span class="section-kicker">ARYANZZ · LINK TOOLS</span><div class="v93-bypass-mark">↗</div><h2>Lewati link SFL, langsung ke tujuan.</h2><p>Tempel tautan sf1.gl atau sfl.gl. ARYANZZ akan memeriksa pengalihan yang tersedia dan menampilkan alamat tujuan jika dapat ditemukan.</p></div>
   <form id="sflBypassForm" class="v93-bypass-form">
@@ -1778,4 +1809,4 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 
 <script src="/update-manager.js?v=__ARYANZZ_VERSION__" defer></script><script src="/speed-test.js?v=94.6" defer></script>
 <script src="/auth-gate.js?v=__ARYANZZ_VERSION__" defer></script><script src="/studio-avatar-language.js?v=__ARYANZZ_VERSION__" defer></script><script src="/guest-access.js?v=__ARYANZZ_VERSION__" defer></script><script src="/text-protection.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script></body></html>
+<script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script><script src="/scrapr-hub.js?v=__ARYANZZ_VERSION__" defer></script></body></html>
