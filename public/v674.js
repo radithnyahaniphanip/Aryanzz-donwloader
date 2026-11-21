@@ -76,7 +76,8 @@ const releaseMediaSurface=node=>{
  node.querySelectorAll("iframe").forEach(frame=>{try{frame.removeAttribute("src");}catch{}});
  node.replaceChildren();node.hidden=true;
 };
-const invalidateSearch=()=>{searchRequestId++;searchController?.abort();searchController=null;currentPage=1;};
+const mp4SearchControllers=new Set();
+const invalidateSearch=()=>{searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
 const setMode=v=>{
  const nextMode=v==="link"?"link":"title";
  const switching=nextMode!==activeMode;
@@ -435,6 +436,75 @@ card.append(title,note,open);results.append(card);
 function safeImageProxy(raw){
 try{const url=new URL(raw,location.origin);return url.origin===location.origin&&["/api/social-image-file","/api/image/file"].includes(url.pathname)?url.href:""}catch{return ""}
 }
+// The Search result MP4 action never invents a download URL. It resolves the
+// actual public posting and asks the existing safe media proxy to verify bytes.
+async function downloadSearchResultMp4(item,platform,button,status){
+ const source=SEARCH_PLATFORM_ALIASES[platform]||platform;
+ let post;
+ try{post=new URL(item?.url||"")}catch{status.textContent="Alamat hasil pencarian tidak valid.";return}
+ const validHost=(host,domain)=>host===domain||host.endsWith("."+domain);
+ const allowed={
+  tiktok:["tiktok.com"],instagram:["instagram.com"],
+  facebook:["facebook.com","fb.watch"],threads:["threads.net","threads.com"],
+  x:["x.com","twitter.com"],pinterest:["pinterest.com"],reddit:["reddit.com"],
+  snackvideo:["snackvideo.com"],capcut:["capcut.com"],vimeo:["vimeo.com"]
+ };
+ if(post.protocol!=="https:"||!allowed[source]?.some(domain=>validHost(post.hostname.toLowerCase(),domain))){
+  status.textContent="🚫 Sumber hasil berbeda dari platform. Unduhan tidak diteruskan.";return;
+ }
+ const ctl=new AbortController();mp4SearchControllers.add(ctl);
+ const requestNumber=searchRequestId;
+ const original=button.textContent;
+ button.disabled=true;button.textContent="Memeriksa MP4…";
+ try{
+  let media=null,lastError="";
+  for(const fast of [true,false]){
+   if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
+   status.textContent=fast?"Memeriksa tautan MP4 asli…":"Sumber utama tidak memberi MP4; mencoba penyedia alternatif…";
+   const response=await fetch("/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({url:post.href,expectedPlatform:source,fast}),
+    signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(fast?19000:28000)]),
+    cache:"no-store"
+   });
+   const data=await response.json().catch(()=>({error:"Respons provider bukan JSON."}));
+   if(!response.ok){lastError=String(data.error||"Provider HTTP "+response.status);if([400,401,403,429].includes(response.status))break;continue;}
+   media=(Array.isArray(data.formats)?data.formats:[])
+    .filter(format=>format?.mode==="video"&&!format.videoOnly&&String(format.ext||"").toLowerCase()==="mp4")
+    .sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0))
+    .find(format=>{
+      try{
+       const u=new URL(format.downloadUrl,location.origin);
+       return u.origin===location.origin&&u.pathname==="/api/social-file";
+      }catch{return false}
+    });
+   if(media)break;
+   lastError="Postingan ditemukan, tetapi penyedia belum mengirim file MP4 yang lengkap.";
+  }
+  if(!media)throw new Error(lastError||"MP4 asli tidak ditemukan.");
+  if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
+  status.textContent="Memvalidasi file MP4 sebelum download…";
+  const link=new URL(media.downloadUrl,location.origin);
+  const probe=new URL(link.href);probe.searchParams.set("probe","1");
+  const validation=await fetch(probe.href,{
+    signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(18000)]),
+    headers:{accept:"application/json"},cache:"no-store"
+  });
+  const proof=await validation.json().catch(()=>({}));
+  if(!validation.ok||proof.valid!==true)throw new Error(proof.error||"Stream MP4 tidak lolos validasi atau penyedia menolak koneksi.");
+  if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
+  const download=document.createElement("a");
+  download.href=link.href;
+  download.download=(String(item.title||"aryanzz-video").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4";
+  document.body.append(download);download.click();download.remove();
+  status.textContent="MP4 "+(media.height?media.height+"p ":"")+"diverifikasi · unduhan diserahkan ke Chrome.";
+ }catch(error){
+  if(!ctl.signal.aborted&&requestNumber===searchRequestId)status.textContent="MP4 belum bisa diunduh: "+String(error.message||error).slice(0,190);
+ }finally{
+  mp4SearchControllers.delete(ctl);
+  if(requestNumber===searchRequestId){button.disabled=false;button.textContent=original;}
+ }
+}
 function render(items,target,q,unavailableCount=0,imageItems=[]){
 results.replaceChildren();
 const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageItems)?imageItems:[];
@@ -466,7 +536,18 @@ try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin==
 }
 pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa & buat MP3":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
 pick.addEventListener("click",()=>{const input=$("url");if(!input||!item.url)return;const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;if(platforms[source])setPlatform(source);setMode("link");input.value=item.url;$("analyze")?.click();$("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"})});
-info.append(title,meta,snippet,pick);card.append(info);
+info.append(title,meta,snippet,pick);
+const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
+const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
+if(searchType?.value!=="image"&&oneClickSources.has(sourceKey)&&item.url){
+ const direct=document.createElement("button");direct.type="button";
+ direct.className="tag ary-search-mp4-direct";direct.textContent="⬇ Unduh MP4";
+ const feedback=document.createElement("small");feedback.className="muted";
+ feedback.setAttribute("aria-live","polite");
+ direct.addEventListener("click",()=>downloadSearchResultMp4(item,sourceKey,direct,feedback));
+ info.append(direct,feedback);
+}
+card.append(info);
 // Keep every platform result in one shared grid; platform identity stays on each card.
 results.append(card);
 });
