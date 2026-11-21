@@ -41,13 +41,12 @@ let platformPageLink=Math.max(1,Math.min(50,Number(restoredPlatformSession?.plat
 let platformPageTitle=Math.max(1,Math.min(50,Number(restoredPlatformSession?.platformPageTitle)||restoredPage));
 let platformCatalog=[],platformPage=activeMode==="title"?platformPageTitle:platformPageLink;
 if(platformSearch&&typeof restoredPlatformSession?.platformQuery==="string")platformSearch.value=restoredPlatformSession.platformQuery;
-if(linkInput&&typeof restoredPlatformSession?.linkValue==="string")linkInput.value=restoredPlatformSession.linkValue;
 if(searchInput&&typeof restoredPlatformSession?.titleValue==="string")searchInput.value=restoredPlatformSession.titleValue;
 if(searchType&&["video","image"].includes(restoredPlatformSession?.searchType))searchType.value=restoredPlatformSession.searchType;
 const persistPlatformSession=()=>{
  try{sessionStorage.setItem(PLATFORM_SESSION_KEY,JSON.stringify({
   selected,activeMode,platformPage,platformPageLink,platformPageTitle,
-  platformQuery:platformSearch?.value||"",linkValue:linkInput?.value||"",
+  platformQuery:platformSearch?.value||"",
   titleValue:searchInput?.value||"",searchType:searchType?.value||"video",
   scrollY:Math.max(0,Number(window.scrollY)||0)
  }));}catch{}
@@ -68,9 +67,30 @@ const PLATFORM_GUIDES={
  vimeo:{link:"Tempel tautan video Vimeo…",search:"Cari judul video Vimeo…",videoHelp:"Vimeo: periksa video publik yang tidak dilindungi kata sandi.",imageHelp:"Vimeo: gambar hanya tersedia jika halaman publik mengekspos media gambar asli."},
  soundcloud:{link:"Tempel tautan lagu atau audio SoundCloud…",search:"Cari judul lagu SoundCloud…",videoHelp:"SoundCloud adalah platform audio; hasilnya tidak akan dipaksakan menjadi MP4.",imageHelp:"SoundCloud: pencarian gambar tidak tersedia untuk konten audio."}
 };
+// Drop stale media nodes and their network traffic before moving between modes.
+const releaseMediaSurface=node=>{
+ if(!node)return;
+ node.querySelectorAll("video,audio").forEach(media=>{
+  try{media.pause();media.removeAttribute("src");media.load();}catch{}
+ });
+ node.querySelectorAll("iframe").forEach(frame=>{try{frame.removeAttribute("src");}catch{}});
+ node.replaceChildren();node.hidden=true;
+};
+const invalidateSearch=()=>{searchRequestId++;searchController?.abort();searchController=null;currentPage=1;};
 const setMode=v=>{
  const nextMode=v==="link"?"link":"title";
- if(nextMode!==activeMode)platformPage=nextMode==="link"?platformPageLink:platformPageTitle;
+ const switching=nextMode!==activeMode;
+ if(switching){
+  platformPage=nextMode==="link"?platformPageLink:platformPageTitle;
+  invalidateSearch();
+  if(nextMode==="title"){
+   if(linkInput)linkInput.value="";
+   releaseMediaSurface($("downloadResult"));
+   document.dispatchEvent(new Event("aryanzz:platform-change"));
+  }else{
+   releaseMediaSurface(results);
+  }
+ }
  activeMode=nextMode;
  const useLink=activeMode==="link";
  const entry=platformCatalog.find(platform=>platform.id===selected);
@@ -114,10 +134,11 @@ const setPlatform=(id,options={})=>{
  const preserveLink=options.preserveLink===true,preserveOutput=options.preserveOutput===true,silent=options.silent===true;
  window.aryanzzSelectedPlatform=()=>selected;
  if(next!==selected){
-  if(!silent)searchController?.abort();
-  const downloadResult=$("downloadResult");
-  if(downloadResult&&!preserveOutput){downloadResult.replaceChildren();downloadResult.hidden=true;}
-  if(results&&!preserveOutput){results.replaceChildren();results.hidden=true;}
+  invalidateSearch();
+  if(!silent&&!preserveLink&&linkInput)linkInput.value="";
+  if(!silent&&searchInput)searchInput.value="";
+  if(!preserveOutput){releaseMediaSurface($("downloadResult"));releaseMediaSurface(results);}
+
   if(help)help.textContent=(silent?"Platform terdeteksi otomatis: ":"Platform berubah ke ")+(next==="all"?"Semua platform yang mendukung mode pencarian":(platforms[next]?.name||"platform pilihan"))+". Panduan tempel tautan dan pencarian ikut menyesuaikan.";
   if(!silent)document.dispatchEvent(new Event("aryanzz:platform-change"));
  }
@@ -150,9 +171,8 @@ const setPlatform=(id,options={})=>{
 };
 picker?.addEventListener("click",e=>{const btn=e.target.closest("[data-platform]");if(btn)setPlatform(btn.dataset.platform)});
 window.aryanzzSelectedPlatform=()=>selected;window.aryanzzAutoSelectPlatform=id=>setPlatform(id,{preserveLink:true,preserveOutput:true,silent:true});picker?.setAttribute("data-selected-platform",selected);
-/* Keep the platform picker, URL label, and placeholder in sync with a pasted
- * link BEFORE the user presses Periksa. The URL always wins over a stale tab.
- * Never send the pasted address to a search engine or a translator. */
+/* Validate pasted link provenance without changing the user's explicit
+ * platform selection. "Semua platform" accepts any recognized public source. */
 function detectPlatformFromPastedLink(){
  if(!linkInput)return;
  const text=String(linkInput.value||"").trim();
@@ -172,13 +192,18 @@ function detectPlatformFromPastedLink(){
  }
  const aliases={tiktoklite:"tiktok",instagramlite:"instagram",facebooklite:"facebook",twitter:"x"};
  name=aliases[name]||name;
- if(name&&name!==selected&&(platforms[name]||platformCatalog.some(item=>item.id===name)))
-  setPlatform(name,{preserveLink:true,preserveOutput:true,silent:true});
+ if(name&&selected!=="all"&&name!==({tiktoklite:"tiktok",instagramlite:"instagram",facebooklite:"facebook",twitter:"x"}[selected]||selected)){
+  if(help)help.textContent="🚫 Tautan kamu berasal dari media lain, perhatikan lagi untuk memeriksa tautan yg benar.";
+  linkInput.setAttribute("aria-invalid","true");
+ }else linkInput.removeAttribute("aria-invalid");
 }
-linkInput?.addEventListener("input",detectPlatformFromPastedLink);
+linkInput?.addEventListener("input",()=>{
+ releaseMediaSurface($("downloadResult"));
+ document.dispatchEvent(new Event("aryanzz:platform-change"));
+ detectPlatformFromPastedLink();
+});
 linkInput?.addEventListener("change",detectPlatformFromPastedLink);
 linkInput?.addEventListener("paste",()=>setTimeout(detectPlatformFromPastedLink,0));
-setTimeout(detectPlatformFromPastedLink,0);
 setMode(activeMode);
 const updateSearchHelp=()=>{
  if(!help)return;
