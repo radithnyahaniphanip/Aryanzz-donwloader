@@ -86,8 +86,8 @@
       ? "Lima percobaan QRIS dalam waktu singkat. ARYANZZ memberi jeda 20 detik agar tombol tidak diklik berulang; ini berbeda dengan batas resmi AirPay."
       : rateLimited
       ? state.rateLimitOrigin === "provider"
-        ? "AirPay menolak permintaan dan memberi waktu tunggu resmi. QRIS belum diterbitkan; tombol coba hanya aktif setelah waktu tersebut selesai."
-        : "AirPay menolak permintaan tanpa memberi waktu tunggu. ARYANZZ memberi jeda tetap 20 detik; tidak ada percobaan otomatis atau kenaikan timer." : merchantBlocked
+        ? "AirPay menolak QRIS dan memberikan waktu tunggu resmi. Belum ada invoice; coba kembali setelah jeda tersebut."
+        : "AirPay mengembalikan HTTP 429 tanpa batas tunggu resmi. QRIS belum diterbitkan. ARYANZZ tidak mengunci perangkat lain atau membuat timer berulang. Kamu bisa coba lagi satu kali, tetapi perlu dukungan AirPay bila tetap ditolak." : merchantBlocked
       ? "AirPay menolak pembuatan invoice (HTTP 403). Dokumentasi AirPay menyebut kode ini sebagai status merchant dibanned. Status akun/izin API perlu diperiksa oleh dukungan AirPay; masuk dasbor saja tidak memastikan API QRIS live sudah aktif."
       : apiForbidden
         ? "AirPay belum menerbitkan invoice (HTTP 403), jadi belum ada QRIS yang bisa dipindai. Error ini datang dari gateway, bukan karena akun ARYANZZ diblokir. Minta dukungan AirPay memeriksa izin API QRIS untuk API Key live yang terpasang. Key sandbox berawalan ak_test_ hanya untuk simulasi dan tidak dapat menerima pembayaran sungguhan."
@@ -103,7 +103,7 @@
     panel.hidden = !error;
     byId("membershipCheckoutRetry").hidden = invalidKey || merchantBlocked || apiForbidden || sandboxBlocked || unconfigured || noIdentity;
     const supportLink = byId("membershipCheckoutSupport");
-    if (supportLink) supportLink.hidden = !(merchantBlocked || apiForbidden);
+    if (supportLink) supportLink.hidden = !(merchantBlocked || apiForbidden || (rateLimited && state.rateLimitOrigin !== "provider"));
   }
 
   function syncAirPayCooldownUI() {
@@ -119,8 +119,8 @@
         ? (state.rateLimitSource === "aryanzz" || state.rateLimitOrigin !== "provider" ? "Jeda keamanan " : "Jeda AirPay ") + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
         : "Coba terbitkan QRIS";
       const errorText = byId("membershipCheckoutErrorText");
-      if (!blocked && errorText && !state.checkoutBusy) {
-        errorText.textContent = "Jeda selesai. QRIS tidak akan dibuat otomatis. Tekan Coba terbitkan QRIS untuk mengirim satu permintaan baru ke AirPay.";
+      if (!blocked && state.rateLimitUntil > 0 && errorText && !state.checkoutBusy) {
+        errorText.textContent = "Jeda selesai. QRIS belum dibuat. Tekan Coba terbitkan QRIS hanya jika ingin mengirim satu permintaan baru.";
       }
     }
     methods.forEach(button => {
@@ -137,11 +137,24 @@
 
   function showAirPayCooldown(details = {}) {
     const seconds = Math.max(0, Number(details.retryAfterSeconds) || 0);
+    if (seconds <= 0 && !(Number(details.rateLimitUntil) > Date.now())) {
+      // Upstream 429 without a Retry-After is an ERROR, not a wait
+      // obligation for every visitor. Do not invent a countdown.
+      state.rateLimitAttempts = 0;
+      state.rateLimitUntil = 0;
+      state.rateLimitOrigin = "unconfirmed";
+      state.rateLimitSource = "airpay";
+      setCheckoutError(details.message || "AirPay belum menerbitkan QRIS (429).", "AIRPAY_RATE_LIMITED");
+      const retry = byId("membershipCheckoutRetry");
+      if (retry) { retry.hidden = false; retry.disabled = false; retry.textContent = "Coba satu kali lagi"; }
+      syncAirPayCooldownUI();
+      return;
+    }
     const until = Number(details.rateLimitUntil) || Date.now() + seconds * 1000;
     state.rateLimitUntil = Math.max(Date.now(), until);
     state.rateLimitAttempts = Math.max(1, Number(details.rateLimitAttempts) || 1);
     state.rateLimitSource = details.rateLimitSource === "aryanzz" || details.code === "ARYANZZ_CHECKOUT_COOLDOWN" ? "aryanzz" : "airpay";
-    state.rateLimitOrigin = details.rateLimitOrigin === "provider" ? "provider" : "local";
+    state.rateLimitOrigin = details.rateLimitOrigin === "provider" ? "provider" : details.rateLimitOrigin === "unconfirmed" ? "unconfirmed" : "local";
     setCheckoutError(
       state.rateLimitSource === "aryanzz" ? "Jeda pengaman setelah 5 percobaan checkout." : "AirPay sedang membatasi pembuatan invoice QRIS.",
       state.rateLimitSource === "aryanzz" ? "ARYANZZ_CHECKOUT_COOLDOWN" : "AIRPAY_RATE_LIMITED"
