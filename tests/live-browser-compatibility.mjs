@@ -50,9 +50,9 @@ async function openHome(context, label) {
   const navigation = await page.evaluate(() => {
     const element = document.querySelector("nav.nav");
     const outer = element.getBoundingClientRect();
-    const tabs = Array.from(element.querySelectorAll("button")).map(button => {
+    const tabs = Array.from(element.querySelectorAll("button")).filter(button => getComputedStyle(button).display !== "none").map(button => {
       const rect = button.getBoundingClientRect();
-      return { key: button.dataset.nav, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      return { key: button.dataset.nav || (button.classList.contains("ary-desktop-notif-trigger") ? "notifications" : ""), left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
     });
     return {
       display: getComputedStyle(element).display,
@@ -60,7 +60,9 @@ async function openHome(context, label) {
       tabs
     };
   });
-  assert.equal(navigation.tabs.length, 6, label + " must preserve all six navigation tabs.");
+  const expectedNav = ["home", "allTools", "history", "owner", "profile", "membership"];
+  if (layout.width >= 900) expectedNav.push("privacy", "notifications");
+  assert.deepEqual(navigation.tabs.map(tab => tab.key), expectedNav, label + " nav order must preserve six mobile actions and add Privacy/Notifications only on desktop.");
   if (layout.width < 900) {
     assert.equal(navigation.display, "grid", label + " must use a six-column bottom nav.");
     assert.ok(navigation.tabs.every(t => Math.abs(t.top - navigation.tabs[0].top) <= 3),
@@ -146,6 +148,24 @@ async function openHome(context, label) {
       label + " desktop navigation is not a vertical rail.");
     assert.ok(navigation.outer.left >= 0 && navigation.outer.left <= 42,
       label + " desktop navigation rail is not left-aligned.");
+    // Privacy and notification controls are real desktop actions, not inert badges.
+    await page.locator('nav.nav button[data-nav="privacy"]').click();
+    await page.locator("#privacy").waitFor({ state: "visible", timeout: 15000 });
+    await page.locator('[data-ary-appearance-choice="light"]').click();
+    const appearance = await page.evaluate(() => ({
+      choice: document.documentElement.dataset.aryAppearance,
+      background: getComputedStyle(document.body).backgroundColor,
+      text: getComputedStyle(document.body).color
+    }));
+    assert.equal(appearance.choice, "light", label + " light mode did not activate.");
+    assert.notEqual(appearance.background, "rgb(8, 8, 19)", label + " light mode retained dark body background.");
+    await page.locator('[data-ary-appearance-choice="dark"]').click();
+    assert.equal(await page.locator('html').getAttribute("data-ary-appearance"), "dark", label + " dark mode was not restored.");
+    await page.locator("nav.nav .ary-desktop-notif-trigger").click();
+    await page.locator("#aryNotifications").waitFor({ state: "visible", timeout: 15000 });
+    await page.locator("#aryNotifClose").click();
+    assert.equal(await page.locator("#aryNotifications").isVisible(), false, label + " notification panel did not close.");
+    await page.locator('nav.nav button[data-nav="home"]').click();
 
     const homeTypography = await page.evaluate(() => {
       const title=document.querySelector("#home .ary-v1-hero-title");
@@ -185,7 +205,7 @@ async function openHome(context, label) {
     };
   });
   console.log("STARTUP "+label+" metrics: "+JSON.stringify(startup));
-  console.log("PASS " + label + " layout: viewport=" + layout.width + "px, document=" + layout.documentWidth + "px, controls and all six nav tabs visible.");
+  console.log("PASS " + label + " layout: viewport=" + layout.width + "px, document=" + layout.documentWidth + "px, navigation and controls visible.");
   return page;
 }
 
