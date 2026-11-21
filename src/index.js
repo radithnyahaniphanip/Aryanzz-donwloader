@@ -81,11 +81,6 @@ function freePlatformKey(raw){
   try{return platformForHost(new URL(raw).hostname)?.providerKey||null}catch{return null}
 }
 const SOCIAL_RATE_BUCKETS=new Map();
-// Cache only *real indexed results*, never a failed or empty search. Public
-// search engines intermittently block Worker requests; a brief positive cache
-// makes repeated queries consistent without presenting invented videos.
-const SOCIAL_POSITIVE_SEARCH_CACHE=new Map();
-const SOCIAL_SEARCH_CACHE_MS=120000;
 function socialRateLimited(request){
   const ip=request.headers.get("cf-connecting-ip")||"unknown",now=Date.now();
   let bucket=SOCIAL_RATE_BUCKETS.get(ip);
@@ -1523,14 +1518,7 @@ async function searchSocial(request){
     return json({ok:false,error:name+" belum memiliki provider "+desiredMode+" terverifikasi untuk Cari Judul. Gunakan Tempel Tautan untuk pemeriksaan manual jika sumbernya publik."},400);
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
-  const cacheKey=desiredMode+"\u0000"+platform+"\u0000"+query.normalize("NFKC").toLowerCase();
-  const prior=SOCIAL_POSITIVE_SEARCH_CACHE.get(cacheKey);
-  if(prior&&prior.expires>Date.now()&&!body?.forceRefresh)
-    return json({...prior.payload,cached:true,cacheSecondsRemaining:Math.ceil((prior.expires-Date.now())/1000)});
-  if(prior&&prior.expires<=Date.now())SOCIAL_POSITIVE_SEARCH_CACHE.delete(cacheKey);
-  if(socialRateLimited(request))return json({ok:false,code:"SEARCH_RATE_LIMIT",
-    error:"Pencarian terlalu sering dalam satu menit. Tunggu sebentar sebelum mencoba lagi.",
-    retryAfterSeconds:60},429);
+  if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
     ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
@@ -1719,16 +1707,7 @@ async function searchSocial(request){
     const verifiedCount=resultsWithThumbnails.filter(item=>item.verified===true&&item.downloadable===true).length;
     const verificationFailedCount=Math.max(0,checked.length-verifiedResults.length);
     const unsupportedCandidateCount=Math.max(0,candidates.length-platformScopedCandidates.length);
-    const responsePayload={ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length};
-    if(resultsWithThumbnails.length>0){
-      SOCIAL_POSITIVE_SEARCH_CACHE.set(cacheKey,{expires:Date.now()+SOCIAL_SEARCH_CACHE_MS,payload:responsePayload});
-      if(SOCIAL_POSITIVE_SEARCH_CACHE.size>160){
-        for(const [key,entry] of SOCIAL_POSITIVE_SEARCH_CACHE){
-          if(entry.expires<=Date.now()||SOCIAL_POSITIVE_SEARCH_CACHE.size>110)SOCIAL_POSITIVE_SEARCH_CACHE.delete(key);
-        }
-      }
-    }
-    return json(responsePayload);  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
+    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
 }
 
 function imageSafeFilename(title,index,ext){

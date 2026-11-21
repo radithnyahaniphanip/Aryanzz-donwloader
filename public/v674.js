@@ -110,7 +110,7 @@ a?.addEventListener("click",()=>{setMode("link");renderPlatformPage(platformPage
 b?.addEventListener("click",()=>{setMode("title");updateSearchHelp();renderPlatformPage(platformPage)});
 
 const setPlatform=(id,options={})=>{
- const next=(id==="all"||platforms[id]||platformCatalog.some(platform=>platform.id===id))?id:"all";
+ const next=(id==="all"||platforms[id])?id:"youtube";
  const preserveLink=options.preserveLink===true,preserveOutput=options.preserveOutput===true,silent=options.silent===true;
  window.aryanzzSelectedPlatform=()=>selected;
  if(next!==selected){
@@ -493,7 +493,7 @@ if(/^https?:\/\/\S+$/i.test(q)){
   }
  }catch{}
 }
-const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},65000);currentPage=1;
+const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},34000);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
@@ -539,13 +539,7 @@ if(shouldTryYoutube){
  }
 }
 if(requestId!==searchRequestId)return;
-if(!mediaItems.length){
- const upstream=data.providerDiagnostics||{};
- const blocked=[upstream.ddgNonEmpty,upstream.bingNonEmpty,upstream.googleNonEmpty].every(value=>Number(value||0)===0);
- throw searchFailure||new Error(blocked
-  ?"Sumber pencarian publik sedang tidak merespons untuk "+target.name+". Hasil kosong ini bukan berarti videonya tidak ada; coba lagi atau tempel tautan asli."
-  :"Belum ada judul publik yang cocok dari "+target.name+". Coba kata kunci lebih singkat atau tempel tautan asli.");
-}
+if(!mediaItems.length)throw searchFailure||new Error("Belum ada hasil publik yang cocok dari "+target.name+". Hasil dari platform lain tidak akan ditampilkan.");
 }
 render(mediaItems,target,q,unavailable,imageItems);
 const resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
@@ -561,7 +555,7 @@ pager.append(prev,status,size,next);results.append(pager);updatePage();
 }catch(error){
 if(requestId!==searchRequestId)return;
 if(error?.name==="AbortError"&&!timedOut)return;
-if(timedOut)error=new Error("Pencarian melebihi 65 detik karena sumber publik lambat atau membatasi koneksi. Ulangi pencarian atau gunakan tautan video publik.");
+if(timedOut)error=new Error("Pencarian melewati batas waktu. Coba kata kunci lebih spesifik atau ulangi.");
 if(error?.name==="TimeoutError")error=new Error("Sumber pencarian terlalu lambat. Coba judul lebih spesifik atau pilih platform terlebih dahulu.");
 results.replaceChildren();
 const note=document.createElement("p");note.className="v674-title-help";note.textContent=String(error?.message||"Pencarian belum tersedia.").slice(0,220);results.append(note);
