@@ -3,6 +3,19 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-release-overview",
+      "type": "update",
+      "title": "Pembaruan ARYANZZ V2 — keamanan dan pengalaman pengguna",
+      "body": "Pembaruan kali ini berfokus pada Privacy, notifikasi rinci, promosi dukungan yang jarang tampil, dan pemutar playlist resmi tanpa API key.",
+      "details": [
+        "Privacy diganti menjadi pusat keamanan; pengaturan gelap/terang dihapus.",
+        "Setiap update, perbaikan, dan fitur baru dapat dijelaskan satu per satu lewat catatan rilis.",
+        "Notifikasi unduhan membedakan proses dimulai, selesai, dan gagal.",
+        "Pemutar playlist resmi tetap dapat dicoba meskipun metadata API tidak tersedia.",
+        "Promosi dukungan dapat disembunyikan selama 30 hari pada browser yang sama."
+      ]
+    },
+    {
       "id": "v2-20261122-privacy-security",
       "type": "feature",
       "title": "Pusat keamanan dan privasi",
