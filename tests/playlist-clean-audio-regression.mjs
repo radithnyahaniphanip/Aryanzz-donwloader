@@ -24,7 +24,7 @@ assert.ok(downloader.includes('action.disabled=true;action.title="File MP3 tidak
  "A Spotify embed is not an MP3 file and must never be downloadable by pretending");
 assert.ok(downloader.includes('n>=100&&n<=1440'));
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'));
-assert.ok(ui.includes('window.ARYANZZ_REQUESTED_MEDIA_MODE=kind==="audio"?"audio":"video"'));
+assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
 assert.ok(ui.includes('Periksa MP3 / Audio'),"Playlist audio must use downloader real format validation");
 assert.ok(ui.includes("Periksa MP4")&&ui.includes("Lihat video"));
 assert.ok(ui.includes("aryanzz:platform-change"));

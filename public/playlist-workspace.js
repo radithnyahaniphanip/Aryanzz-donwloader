@@ -23,21 +23,30 @@ function activate(shouldActivate=true){
  if(shouldActivate){
   if(!modeOn){reset();setStatus("Cari playlist melalui tautan atau judul.");}
   modeOn=true;
+  window.ARYANZZPlaylistMode=true;
+  document.body.dataset.aryanzzMediaMode="playlist";
+  const mediaCard=document.querySelector("#home .v674-download");
+  if(mediaCard)mediaCard.dataset.mode="playlist";
   panel.hidden=false;
   $("linkModePanel").hidden=true;$("titleModePanel").hidden=true;
-  if($("downloadResult")){$("downloadResult").hidden=true;
-   $("downloadResult").querySelectorAll("video,audio").forEach(p=>{p.pause();p.removeAttribute("src");p.load()});
+  const stale=$("downloadResult");
+  if(stale){
+   stale.querySelectorAll("video,audio").forEach(player=>{try{player.pause();player.removeAttribute("src");player.load()}catch{}});
+   stale.replaceChildren();stale.hidden=true;stale.style.setProperty("display","none","important");
   }
-  document.dispatchEvent(new Event("aryanzz:platform-change"));
+  const titleResults=$("titleSearchResults");if(titleResults)titleResults.hidden=true;
   for(const b of [linkTab,titleTab,tab]){b.classList.toggle("active",b===tab);b.setAttribute("aria-selected",String(b===tab))}
   $("aryWorkspaceHeadline").textContent="Jelajahi playlist dan media";
  }else if(modeOn){
-  modeOn=false;reset();panel.hidden=true;query.value="";
+  modeOn=false;window.ARYANZZPlaylistMode=false;reset();panel.hidden=true;query.value="";
+  document.body.dataset.aryanzzMediaMode="link";
+  $("downloadResult")?.style.removeProperty("display");
  }
 }
+panel.hidden=true;
 tab.addEventListener("click",()=>activate(true));
 for(const button of [linkTab,titleTab])button.addEventListener("click",()=>activate(false));
-document.addEventListener("aryanzz:platform-change",()=>{if(modeOn&&controller){controller.abort();controller=null}},false);
+// One platform-change listener below handles query and pending request reset.
 async function api(url){
  controller?.abort();const ctl=new AbortController();controller=ctl;
  const response=await fetch(url,{cache:"no-store",headers:{accept:"application/json"},
@@ -70,12 +79,17 @@ function handoff(item,kind){
  }
  activate(false);
  // Use the existing single-file verification engine instead of a second MP4/MP3 downloader.
- const yt=$("platformPicker")?.querySelector('[data-platform="youtube"]');
- yt?.click();linkTab?.click();
+ linkTab?.click();
+ // A playlist may be selected while YouTube is on another catalog page.
+ // Use the platform controller rather than a tile that may be paginated away.
+ if(typeof window.aryanzzAutoSelectPlatform==="function")window.aryanzzAutoSelectPlatform("youtube");
+ else $("platformPicker")?.querySelector('[data-platform="youtube"]')?.click();
  const input=$("url"),analyze=$("analyze");
  if(!input||!analyze)return;
  input.value=dest;input.dispatchEvent(new Event("input",{bubbles:true}));
- window.ARYANZZ_REQUESTED_MEDIA_MODE=kind==="audio"?"audio":"video";
+ const requested=kind==="audio"?"audio":"video";
+ window.ARYANZZMediaIntent={url:dest,mode:requested};
+ window.ARYANZZ_REQUESTED_MEDIA_MODE=requested;
  analyze.click();
  const result=$("downloadResult");result?.scrollIntoView?.({behavior:"smooth",block:"start"});
 }
@@ -198,6 +212,21 @@ document.addEventListener("aryanzz:platform-change",()=>{
  if(!modeOn)return;
  query.value="";reset();setStatus("Platform berganti. Masukkan ulang judul atau tautan playlist.");
 });
+// A pasted playlist URL must enter Playlist mode, not the single-video MP4 engine.
+const check=$("analyze"),linkInput=$("url");
+check?.addEventListener("click",event=>{
+ const value=String(linkInput?.value||"").trim();
+ let isOnlyPlaylist=false;
+ try{
+  const target=new URL(value);
+  isOnlyPlaylist=sourceOf(value)!==null&&
+    (target.hostname.endsWith("spotify.com")||target.pathname.toLowerCase().includes("/playlist")||
+      (target.searchParams.has("list")&&!target.searchParams.has("v")));
+ }catch{}
+ if(!isOnlyPlaylist)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ window.ARYANZZPlaylist.open(value);
+},{capture:true});
 window.ARYANZZPlaylist={open:url=>{
  activate(true);query.value=String(url||"");
  if(sourceOf(query.value))resolvePlaylist(query.value);
