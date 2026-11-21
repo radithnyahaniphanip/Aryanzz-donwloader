@@ -4,7 +4,7 @@
 const http=require("node:http");
 const {URL}=require("node:url");
 const {isIP}=require("node:net");
-const {timingSafeEqual}=require("node:crypto");
+const {timingSafeEqual,createPublicKey,verify}=require("node:crypto");
 const HOSTS={
   tiktok:["tiktok.com","tt.site"],youtube:["youtube.com","youtu.be","youtube-nocookie.com"],
   instagram:["instagram.com","instagr.am"],facebook:["facebook.com","fb.watch"],
@@ -107,6 +107,39 @@ function authorize(req,token){
   const a=Buffer.from(h.slice(7)),b=Buffer.from(token);
   return a.length===b.length&&timingSafeEqual(a,b);
 }
+// GitHub Actions OIDC attestation is the sole provisioning channel for the
+// private Railway->Cloudflare bridge secret. No public/tokenless extraction.
+async function verifyGithubOidc(jwt,fetchJwks=fetch,clock=Date.now){
+  if(typeof jwt!=="string"||jwt.length>12000)return false;
+  const pieces=jwt.split(".");
+  if(pieces.length!==3)return false;
+  let header,claims;
+  try{
+    header=JSON.parse(Buffer.from(pieces[0],"base64url").toString("utf8"));
+    claims=JSON.parse(Buffer.from(pieces[1],"base64url").toString("utf8"));
+  }catch{return false}
+  const issuer="https://token.actions.githubusercontent.com";
+  const audience="aryanzz-scrapr-bridge";
+  const ownerRepo="radithnyahaniphanip/Aryanzz-donwloader";
+  const expectedSubject="repo:"+ownerRepo+":ref:refs/heads/main";
+  const now=Math.floor(clock()/1000);
+  if(header?.alg!=="RS256"||typeof header.kid!=="string"||header.kid.length>160||
+     claims?.iss!==issuer||claims?.aud!==audience||
+     claims?.repository!==ownerRepo||claims?.sub!==expectedSubject||
+     claims?.ref!=="refs/heads/main"||
+     !Number.isFinite(claims?.exp)||claims.exp<=now||claims.exp>now+3600||
+     !Number.isFinite(claims?.iat)||claims.iat>now+60||claims.iat<now-1800||
+     (claims?.nbf!==undefined&&Number(claims.nbf)>now+60))return false;
+  try{
+    const response=await fetchJwks(issuer+"/.well-known/jwks",{redirect:"error",signal:AbortSignal.timeout(9000),headers:{accept:"application/json"}});
+    if(!response.ok)return false;
+    const jwks=await response.json();
+    const key=jwks.keys?.find(k=>k.kid===header.kid&&k.kty==="RSA"&&(!k.alg||k.alg==="RS256")&&(!k.use||k.use==="sig"));
+    if(!key)return false;
+    const publicKey=createPublicKey({key,format:"jwk"});
+    return verify("RSA-SHA256",Buffer.from(pieces[0]+"."+pieces[1],"utf8"),publicKey,Buffer.from(pieces[2],"base64url"));
+  }catch{return false}
+}
 function createApp({library,token,now=Date.now}){
   if(!library||typeof library!=="object")throw Error("Scrapr library belum dimuat.");
   if(typeof token!=="string"||token.length<24)throw Error("SCRAPR_BRIDGE_TOKEN minimal 24 karakter.");
@@ -122,6 +155,15 @@ function createApp({library,token,now=Date.now}){
     if(path==="/health"&&req.method==="GET")
       return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.4.0",
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length});
+    // Only the signed main-branch GitHub Actions runner can retrieve the
+    // automatically generated Railway secret. This endpoint never serves
+    // browser clients or unauthenticated requests.
+    if(path==="/bootstrap/github-oidc"&&req.method==="POST"){
+      const header=String(req.headers.authorization||"");
+      const jwt=header.startsWith("Bearer ")?header.slice(7):"";
+      if(!await verifyGithubOidc(jwt))return send(res,403,{ok:false,error:"Deployment identity tidak terverifikasi."});
+      return send(res,200,{ok:true,bridgeToken:token});
+    }
     if(!authorize(req,token))return send(res,401,{ok:false,error:"Token bridge tidak valid."});
     if(path==="/catalog"&&req.method==="GET")
       return send(res,200,{ok:true,provider:"@coflyn/scrapr",version:"1.4.0",methods});
@@ -161,7 +203,7 @@ function createApp({library,token,now=Date.now}){
     }catch(error){return send(res,502,{ok:false,error:String(error?.message||"Provider gagal.").slice(0,260),code:"PROVIDER_UNAVAILABLE"});}
   });
 }
-module.exports={createApp,catalogue,publicUrl,inputAllowed,cleanResult};
+module.exports={createApp,catalogue,publicUrl,inputAllowed,cleanResult,verifyGithubOidc};
 if(require.main===module){
   const token=process.env.SCRAPR_BRIDGE_TOKEN||"";
   if(token.length<24){console.error("SCRAPR_BRIDGE_TOKEN minimal 24 karakter.");process.exitCode=1;}
