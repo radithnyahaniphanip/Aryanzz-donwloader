@@ -7,7 +7,7 @@ const worker=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
 const source=readFileSync(new URL("../src/i18n-translate.js",import.meta.url),"utf8");
 const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
 new Function(ui);
-assert.ok(!source.includes("api.mymemory.translated.net"),"MyMemory must not be used for full-site translation");
+assert.ok(source.includes("api.mymemory.translated.net"),"Quota-limited MyMemory is used only after Google fails");
 assert.ok(!source.includes("api.cognitive.microsofttranslator.com"),"Azure must not be required");
 assert.ok(source.includes("translate.googleapis.com"),"Free Google public endpoint must be available");
 assert.ok(ui.includes('fetch("/api/i18n/languages"'),"UI must obtain human-readable language names");
@@ -40,9 +40,9 @@ try{
  const catalog=await handleTranslationApi(request("/api/i18n/languages"),{});
  const data=await catalog.json();
  assert.equal(data.ok,true);
- assert.equal(data.provider,"Google Translate · public endpoint (unofficial)");
+ assert.equal(data.provider,"Google public (unofficial) + MyMemory limited fallback");
  assert.equal(data.requiresApiKey,false);
- assert.equal(data.siteDailyQuota,null);
+ assert.ok(data.siteDailyQuota.includes("5.000"),"Free fallback quota must be transparent");
  assert.ok(data.languages.length>=30);
  for(const code of ["id","en","ms","ja","ko","ar","fr","zh-cn"]){
   const language=data.languages.find(x=>x.code===code);
@@ -61,6 +61,20 @@ try{
  assert.equal(unknown.status,400);
  const oversized=await handleTranslationApi(request("/api/i18n/translate","POST",{to:"en",texts:["A".repeat(700)]}),{});
  assert.equal(oversized.status,400);
+ // Simulate Google 429 and verify the permitted translation-memory fallback.
+ let fallbackRequests=0;
+ globalThis.fetch=async url=>{
+  const host=new URL(url).hostname;
+  if(host==="api.mymemory.translated.net"){
+   fallbackRequests++;
+   return Response.json({responseStatus:200,responseData:{translatedText:"Fallback berhasil"}});
+  }
+  return new Response("limited",{status:429});
+ };
+ const fallback=await handleTranslationApi(request("/api/i18n/translate","POST",{to:"fr",texts:["Fallback Google dibatasi hari ini"]}),{});
+ assert.equal(fallback.status,200);
+ assert.deepEqual((await fallback.json()).translations,["Fallback berhasil"]);
+ assert.equal(fallbackRequests,1);
  let attempts=0;
  globalThis.fetch=async()=>{attempts++;return new Response("limited",{status:429})};
  const failed=await handleTranslationApi(request("/api/i18n/translate","POST",{to:"fr",texts:["Teks baru untuk diterjemahkan"]}),{});
@@ -70,4 +84,4 @@ try{
  assert.equal(error.retryable,true);
  assert.ok(attempts>=1,"Upstream blocks must not be reported as successful translations");
 }finally{globalThis.fetch=originalFetch}
-console.log("ARYANZZ Google translation language catalog, full-site UI, cache, failure-handling and security regression passed.");
+console.log("ARYANZZ Google+MyMemory limited fallback, language catalog, cache, failure handling and UI security regression passed.");
