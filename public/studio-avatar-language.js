@@ -196,6 +196,16 @@
   const originals=new WeakMap(),lastOutput=new WeakMap();
   const attrOriginals=new WeakMap();
   const textCache=new Map();
+   const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v4";
+   try {
+     const rows=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"[]");
+     if(Array.isArray(rows))for(const entry of rows.slice(-1400))
+       if(Array.isArray(entry)&&typeof entry[0]==="string"&&typeof entry[1]==="string")
+         textCache.set(entry[0],entry[1]);
+   }catch{}
+   function saveTranslationCache(){
+     try{localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify([...textCache].slice(-1400)))}catch{}
+   }
   const excludedSelector=[
     "script","style","noscript","svg","canvas","code","pre","textarea",
     "[translate='no']",".notranslate","[data-i18n-ignore]",
@@ -290,7 +300,7 @@
     }
     // Bounded batches (per Worker validation), sequential to reduce cost and
     // avoid hitting the provider's per-second throttling limit.
-    const BATCH=freeTier?8:32;
+    const BATCH=16;
     let done=0;
     for(let pos=0;pos<missing.length;pos+=BATCH){
       if(token!==generation)return;
@@ -299,11 +309,12 @@
       if(token!==generation)return;
       result.forEach((v,i)=>textCache.set(lang+"\u0000"+slice[i],v));
       done+=slice.length;
-      t("Menerjemahkan tampilan ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks"+(freeTier?" (kuota gratis terbatas)":"")+"…");
+      t("Menerjemahkan seluruh tampilan ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
       await sleep(70);
     }
     if(token!==generation)return;
-    // All-or-nothing DOM commit: on translation errors the original page is
+    saveTranslationCache();
+     // All-or-nothing DOM commit: on translation errors the original page is
     // kept instead of showing mixed Indonesian/English fragments.
     for(const [original,rows] of refs){
       const translation=textCache.get(lang+"\u0000"+original);
@@ -316,7 +327,7 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
-    t("Bahasa "+labelFor(lang)+" aktif. Teks antarmuka diterjemahkan"+(freeTier?" via MyMemory gratis":"")+". Nama file, ID akun, tautan, dan konten pribadi tidak diubah.");
+    t("Bahasa "+labelFor(lang)+" aktif di seluruh antarmuka. Tidak memerlukan MyMemory, Azure, atau kuota harian ARYANZZ. Nama file, ID akun, tautan, dan konten pribadi tidak diterjemahkan.");
   }
   function labelFor(code){
     const row=availableLanguages.find(x=>x.code===code);
@@ -329,7 +340,7 @@
     for(const row of availableLanguages){
       const label=labelFor(row.code);
       if(q&&!label.toLocaleLowerCase().includes(q)&&!row.code.includes(q))continue;
-      const opt=new Option(label+" · "+row.code.toUpperCase(),row.code);
+      const opt=new Option(label,row.code);
       lselect.add(opt);
     }
     if([...lselect.options].some(o=>o.value===prior))lselect.value=prior;
@@ -342,7 +353,7 @@
     }
     if(running && lang===selected)return;
     if(lang!=="id"&&!serviceReady){
-      t("Terjemahan seluruh website belum aktif. Pemilik perlu mengatur layanan Azure Translator di Cloudflare. Pilihan bahasa tidak akan dipalsukan.");
+      t("Layanan terjemahan gratis sedang tidak tersedia. Coba kembali saat koneksi pulih.");
       return;
     }
     generation++;
@@ -432,10 +443,8 @@
       lselect.size=1;
       const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
-      t(availableLanguages.length+" pilihan bahasa dengan nama lengkap tersedia. "+(freeTier
-        ?"Mode MyMemory gratis aktif tanpa Azure, dengan kuota harian terbatas dan tidak semua pasangan bahasa dijamin."
-        :"Azure Translator aktif.")+" Pilih bahasa dan tekan Terapkan bahasa.");
-      if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
+      t(availableLanguages.length+" bahasa tersedia dengan nama lengkap. Google Translate gratis tanpa MyMemory/Azure dan tanpa kuota harian dari ARYANZZ. Ketersediaan jaringan Google dapat berubah. Pilih bahasa lalu tekan Terapkan bahasa.");
+       if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
       observer=new MutationObserver(onExternalMutation);
       observer.observe(document.body,{subtree:true,characterData:true,childList:true});
     }catch(error){
