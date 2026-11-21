@@ -11,6 +11,69 @@ const translatedCache=new Map();
 const SEND_LIMIT=32;
 const TEXT_LIMIT=400;
 const TOTAL_LIMIT=8000;
+// MyMemory's free public GET endpoint does not need Azure or any API key.
+// Free anonymous quota: 5000 characters/day; optional MYMEMORY_CONTACT_EMAIL
+// can raise that limit to 50000 characters/day according to provider docs.
+// These are conservative candidate language pairs; the provider may reject
+// a pair, in which case we show the error rather than fake a translation.
+const FREE_LANGUAGES=[
+  ["id","Indonesian","Bahasa Indonesia"],["en","English","English"],
+  ["ms","Malay","Bahasa Melayu"],["es","Spanish","Español"],
+  ["fr","French","Français"],["de","German","Deutsch"],
+  ["it","Italian","Italiano"],["pt","Portuguese","Português"],
+  ["nl","Dutch","Nederlands"],["ja","Japanese","日本語"],
+  ["ko","Korean","한국어"],["zh","Chinese","中文"],
+  ["ar","Arabic","العربية"],["hi","Hindi","हिन्दी"],
+  ["ru","Russian","Русский"],["tr","Turkish","Türkçe"],
+  ["vi","Vietnamese","Tiếng Việt"],["th","Thai","ไทย"],
+  ["pl","Polish","Polski"],["uk","Ukrainian","Українська"],
+  ["sv","Swedish","Svenska"],["da","Danish","Dansk"],
+  ["no","Norwegian","Norsk"],["fi","Finnish","Suomi"],
+  ["cs","Czech","Čeština"],["hu","Hungarian","Magyar"],
+  ["ro","Romanian","Română"],["el","Greek","Ελληνικά"],
+  ["he","Hebrew","עברית"],["fa","Persian","فارسی"],
+  ["bn","Bengali","বাংলা"],["ta","Tamil","தமிழ்"],
+  ["ur","Urdu","اردو"],["sw","Swahili","Kiswahili"]
+].map(([code,name,nativeName])=>({code,name,nativeName,dir:["ar","he","fa","ur"].includes(code)?"rtl":"ltr"}));
+const MYMEMORY_URL="https://api.mymemory.translated.net/get";
+function freeMode(env){return !configured(env);}
+function currentLanguages(env){return freeMode(env)?Promise.resolve(FREE_LANGUAGES):getSupportedLanguages();}
+function utf8Bytes(value){return new TextEncoder().encode(value).length;}
+function splitText(value,maxBytes=450){
+  const result=[];let current="";
+  for(const unit of value){
+    if(utf8Bytes(current+unit)>maxBytes){if(current)result.push(current);current=unit;}
+    else current+=unit;
+  }
+  if(current)result.push(current);
+  return result;
+}
+async function translateMyMemory(text,to,env){
+  const parts=splitText(text);
+  let result="";
+  for(const part of parts){
+    const uri=new URL(MYMEMORY_URL);
+    uri.searchParams.set("q",part);
+    uri.searchParams.set("langpair","id|"+to);
+    const contact=String(env?.MYMEMORY_CONTACT_EMAIL||"").trim();
+    if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact))uri.searchParams.set("de",contact);
+    let response,body;
+    try{
+      response=await fetch(uri.href,{headers:{"accept":"application/json"},signal:AbortSignal.timeout(7000)});
+      body=await response.json();
+    }catch{throw Object.assign(new Error("Layanan terjemahan gratis sedang tidak dapat dihubungi."),{status:502});}
+    const code=Number(body?.responseStatus ?? response.status);
+    const translated=body?.responseData?.translatedText;
+    if(!response.ok||code!==200||typeof translated!=="string"||!translated.trim()){
+      const quota=code===429||code===403||code===402||/limit|quota|daily|usage|requests/i.test(String(body?.responseDetails||""));
+      throw Object.assign(new Error(quota
+        ?"Kuota harian terjemahan gratis MyMemory sudah habis atau dibatasi. Coba lagi esok hari."
+        :"MyMemory belum dapat menerjemahkan pasangan bahasa ini. Pilih bahasa lain atau gunakan terjemahan browser."),{status:quota?429:502});
+    }
+    result+=translated;
+  }
+  return result;
+}
 function respond(payload,status=200){
   return new Response(JSON.stringify(payload),{status,headers:{
     "content-type":"application/json; charset=utf-8",
@@ -50,23 +113,20 @@ async function handleTranslationApi(request,env){
   if(path==="/api/i18n/languages"){
     if(request.method!=="GET")return respond({ok:false,error:"Method not allowed"},405);
     try{
-      const languages=await getSupportedLanguages();
-      return respond({ok:true,languages,translationReady:configured(env),
-        provider:"Microsoft Azure Translator",
-        message:configured(env)
-          ?"Penerjemahan server tersedia untuk bahasa yang didukung."
-          :"Pilihan bahasa telah divalidasi, tetapi penerjemah seluruh website belum aktif. Pemilik perlu memasang AZURE_TRANSLATOR_KEY pada Cloudflare Worker."});
+      const languages=await currentLanguages(env);
+      return respond({ok:true,languages,translationReady:true,
+        provider:freeMode(env)?"MyMemory Free API":"Microsoft Azure Translator",
+        freeTier:freeMode(env),
+        message:freeMode(env)
+          ?"Mode gratis MyMemory aktif tanpa API key Azure. Kuota publik terbatas; beberapa pasangan bahasa bisa tidak tersedia."
+          :"Azure Translator aktif untuk bahasa yang didukung."});
     }catch{
       return respond({ok:false,error:"Daftar bahasa resmi tidak dapat diambil. Periksa koneksi penerjemah."},503);
     }
   }
   if(path!=="/api/i18n/translate")return respond({ok:false,error:"Not found"},404);
   if(request.method!=="POST")return respond({ok:false,error:"Method not allowed"},405);
-  if(!configured(env))return respond({
-    ok:false,code:"TRANSLATOR_NOT_CONFIGURED",
-    error:"Penerjemah 120 bahasa belum diaktifkan. Tambahkan AZURE_TRANSLATOR_KEY sebagai Secret Cloudflare Worker."
-  },503);
-  let input;
+free no key  let input;
   try{
     if(Number(request.headers.get("content-length")||0)>16000)return respond({ok:false,error:"Request too large"},413);
     input=await request.json();
@@ -79,7 +139,7 @@ async function handleTranslationApi(request,env){
     return respond({ok:false,error:"Permintaan terjemahan tidak valid atau terlalu besar."},400);
   }
   let languages;
-  try{languages=await getSupportedLanguages();}
+  try{languages=await currentLanguages(env);}
   catch{return respond({ok:false,error:"Daftar bahasa belum dapat diverifikasi."},503);}
   if(!languages.some(x=>x.code===to))return respond({ok:false,error:"Bahasa tidak didukung penyedia penerjemahan."},400);
   if(to==="id")return respond({ok:true,translations:texts});
@@ -88,7 +148,20 @@ async function handleTranslationApi(request,env){
   for(let i=0;i<texts.length;i++)if(!translatedCache.has(keys[i])){
     if(!unknownKeys.includes(keys[i])){unknownKeys.push(keys[i]);missing.push(texts[i]);}
   }
-  if(missing.length){
+  if(missing.length && freeMode(env)){
+    if(missing.length>8 || missing.reduce((count,x)=>count+x.length,0)>1900)
+      return respond({ok:false,code:"FREE_TRANSLATION_BATCH_LIMIT",
+        error:"Mode gratis membatasi 8 teks per permintaan. Muat ulang halaman untuk melanjutkan."},413);
+    const results=[];
+    try{
+      for(const original of missing)results.push(await translateMyMemory(original,to,env));
+    }catch(error){
+      return respond({ok:false,code:"FREE_TRANSLATION_UNAVAILABLE",
+        error:error instanceof Error?error.message:"Penerjemah gratis sementara gagal."},
+        Number(error?.status)||502);
+    }
+    results.forEach((translated,i)=>translatedCache.set(unknownKeys[i],translated));
+  }else if(missing.length){
     const endpoint=ROOT+"/translate?api-version=3.0&from=id&to="+encodeURIComponent(to);
     const headers={"content-type":"application/json",
       "Ocp-Apim-Subscription-Key":String(env.AZURE_TRANSLATOR_KEY).trim()};
