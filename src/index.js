@@ -3029,8 +3029,12 @@ function strictTitleIntentScore(query,title,snippet=""){
   const titleMatches=tokens.filter(token=>titleWords.has(token)).length;
   // Snippets often contain recommendations for unrelated tracks. Require the actual title
   // to match all distinctive words; a matching description alone is not an exact title match.
-  if(titleMatches!==tokens.length)return 0;
-  return 1;
+  if(titleMatches===tokens.length)return 1;
+  // Hashtags often join distinct words: #TabolaBale and #DJTabolaBale
+  // should match "tabola bale", but unrelated individual words in a
+  // description must not qualify as an exact title match.
+  if(tokens.length>=2&&tokens.join("").length>=6&&normalize(title).replace(/\s+/g,"").includes(tokens.join("")))return 0.85;
+  return 0;
 }
 function parseBingSocialImageResults(html,platform,requestUrl,query,allowWeb=false){
   const results=[],seen=new Set(),domains=socialSearchDomains(platform);
