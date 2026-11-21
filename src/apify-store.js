@@ -46,7 +46,7 @@ export async function handleApifyStore(request){
   if(cached?.expires>Date.now())return respond({...cached.value,cached:true});
   const upstream=new URL("https://api.apify.com/v2/store");
   upstream.searchParams.set("limit",String(limit));
-  upstream.searchParams.set("responseFormat","agent");
+  upstream.searchParams.set("responseFormat","full");
   if(search)upstream.searchParams.set("search",search);
   else upstream.searchParams.set("offset",String(offset));
   if(category)upstream.searchParams.set("category",category);
