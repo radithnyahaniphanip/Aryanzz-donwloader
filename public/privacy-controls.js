@@ -1,78 +1,102 @@
 (()=>{"use strict";
-const THEME_KEY="aryanzz.privacy.appearance.v1",NOTIF_KEY="aryanzz.privacy.notifications.v1";
+const NOTIF_KEY="aryanzz.privacy.notifications.v1",LEGACY_THEME_KEY="aryanzz.privacy.appearance.v1";
+const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
-function applyTheme(choice,persist=false){
- const theme=choice==="light"?"light":"dark";
- document.documentElement.dataset.aryAppearance=theme;
- document.documentElement.style.colorScheme=theme;
- if(document.body)document.body.dataset.aryAppearance=theme;
- document.querySelectorAll("[data-ary-appearance-choice]").forEach(button=>{
-  const selected=button.dataset.aryAppearanceChoice===theme;
-  button.setAttribute("aria-pressed",String(selected));button.classList.toggle("active",selected);
- });
- if(persist)try{localStorage.setItem(THEME_KEY,theme)}catch{}
- window.dispatchEvent(new CustomEvent("aryanzz:appearance-change",{detail:{theme}}));
+function resetLegacyTheme(){
+ // The user removed the light/dark switch; older saved light mode must not linger.
+ try{localStorage.removeItem(LEGACY_THEME_KEY)}catch{}
+ document.documentElement.removeAttribute("data-ary-appearance");
+ document.documentElement.style.removeProperty("color-scheme");
+ document.body?.removeAttribute("data-ary-appearance");
 }
-applyTheme(read(THEME_KEY,"dark"));
-function init(){
- const nav=document.querySelector("nav.nav"),tools=document.getElementById("toolsArea");
- if(!nav||!tools)return;
- const navMember=nav.querySelector('[data-nav="membership"]');
- if(!navMember)return;
- if(document.getElementById("privacy"))return;
- const privacyButton=document.createElement("button");
- privacyButton.type="button";privacyButton.dataset.nav="privacy";
- privacyButton.innerHTML='<span class="nav-icon" aria-hidden="true">◐</span><span>Privacy</span>';
- navMember.after(privacyButton);
+function build(){
+ const nav=document.querySelector("nav.nav"),tools=$("toolsArea");
+ const member=nav?.querySelector('[data-nav="membership"]');
+ if(!member||!tools||$("privacy"))return;
+ const button=document.createElement("button");
+ button.type="button";button.dataset.nav="privacy";
+ button.innerHTML='<span class="nav-icon" aria-hidden="true">♧</span><span>Privacy</span>';
+ member.after(button);
  const privacy=document.createElement("section");
  privacy.id="privacy";privacy.className="panel card ary-privacy-panel";
  privacy.hidden=true;privacy.inert=true;privacy.setAttribute("aria-hidden","true");
- privacy.innerHTML=`<div class="ary-privacy-heading"><span class="section-kicker">ARYANZZ · PRIVACY & APPEARANCE</span><h2>Privasi & tampilan</h2><p>Atur pengalaman ARYANZZ pada perangkat ini.</p></div>
- <section class="ary-privacy-setting"><h3>Mode tampilan</h3><p>Pilih tema gelap atau terang. Pengaturan diterapkan di seluruh halaman dan disimpan di browser ini.</p><div class="ary-privacy-options" role="group" aria-label="Tema website"><button type="button" data-ary-appearance-choice="dark" aria-pressed="true">☾ Gelap</button><button type="button" data-ary-appearance-choice="light" aria-pressed="false">☀ Terang</button></div></section>
- <section class="ary-privacy-setting"><h3>Notifikasi website</h3><label class="ary-privacy-toggle"><input type="checkbox" id="aryPrivacyNotifyEnabled"><span>Tampilkan pemberitahuan unduhan dan pembaruan</span></label><p>Pemberitahuan ini muncul di dalam website; bukan izin push dari Android.</p><button type="button" id="aryPrivacyClearNotifications" class="tag">Hapus seluruh notifikasi</button></section>
- <section class="ary-privacy-setting"><h3>Informasi penyimpanan</h3><p>Preferensi tema dan pemberitahuan disimpan secara lokal di browser. Menghapus data situs melalui pengaturan browser akan mereset preferensi tersebut.</p></section>
- <p class="ary-privacy-status" id="aryPrivacyStatus" role="status" aria-live="polite"></p>`;
+ privacy.innerHTML=`<div class="ary-privacy-heading"><span class="section-kicker">ARYANZZ · KEAMANAN & PRIVASI</span><h2>Pusat keamanan</h2><p>Lihat status perlindungan website dan kendalikan data yang disimpan di perangkat ini.</p></div>
+ <section class="ary-privacy-setting" aria-labelledby="arySecurityHeading"><h3 id="arySecurityHeading">🛡️ Status keamanan</h3>
+ <div class="ary-privacy-metrics"><div><small>Koneksi</small><b id="aryPrivacyHttps">Memeriksa…</b></div><div><small>Perlindungan server</small><b id="aryPrivacyServer">Memeriksa…</b></div><div><small>Status akun</small><b id="aryPrivacyAccount">Memeriksa…</b></div></div>
+ <p id="aryPrivacySecurityNote">Status perlindungan server dibaca dari endpoint resmi ARYANZZ dan bukan pengganti audit keamanan.</p>
+ <button type="button" class="tag" id="aryPrivacyRefreshSecurity">↻ Periksa ulang</button></section>
+ <section class="ary-privacy-setting"><h3>🔐 Akun dan perangkat</h3><p>Kelola akun, riwayat perangkat, dan izin lokasi melalui Profil. Izin kamera, mikrofon, serta lokasi presisi ditentukan oleh browser dan perangkat.</p><button type="button" class="tag" id="aryPrivacyOpenProfile">Buka Profil & perangkat</button></section>
+ <section class="ary-privacy-setting"><h3>🗂️ Data lokal</h3><p>Riwayat unduhan dan favorit dapat tersimpan di browser. Menghapus riwayat lokal tidak menghapus berkas yang sudah diunduh, akun online, atau transaksi Membership.</p><button type="button" class="tag" id="aryPrivacyClearHistory">Hapus riwayat unduhan lokal</button></section>
+ <section class="ary-privacy-setting"><h3>🔔 Privasi notifikasi</h3><label class="ary-privacy-toggle"><input type="checkbox" id="aryPrivacyNotifyEnabled"><span>Izinkan notifikasi update, perbaikan, fitur baru, dan unduhan di website</span></label><p>Notifikasi hanya tampil di dalam ARYANZZ; ini tidak mengaktifkan push browser.</p><button type="button" class="tag" id="aryPrivacyClearNotifications">Hapus riwayat notifikasi</button></section>
+ <section class="ary-privacy-setting"><h3>🛍️ Promosi dukungan</h3><p>Promosi dapat disembunyikan selama 30 hari. Tautan marketplace bersifat eksternal dan bukan bukti kerja sama resmi.</p><button type="button" class="tag" id="aryPrivacyHidePromos">Sembunyikan promosi 30 hari</button></section>
+ <p id="aryPrivacyStatus" class="ary-privacy-status" role="status" aria-live="polite"></p>`;
  tools.append(privacy);
- const status=privacy.querySelector("#aryPrivacyStatus");
- function say(msg){status.textContent=msg}
- function syncNotify(){privacy.querySelector("#aryPrivacyNotifyEnabled").checked=read(NOTIF_KEY,"1")!=="0"}
+ const status=$("aryPrivacyStatus");
+ const tell=message=>{status.textContent=message};
+ const syncNotify=()=>{$("aryPrivacyNotifyEnabled").checked=read(NOTIF_KEY,"1")!=="0"};
  syncNotify();
- privacy.querySelectorAll("[data-ary-appearance-choice]").forEach(button=>button.addEventListener("click",()=>{
-  applyTheme(button.dataset.aryAppearanceChoice,true);say("Tema "+(button.dataset.aryAppearanceChoice==="light"?"terang":"gelap")+" berhasil diterapkan.");
- }));
- privacy.querySelector("#aryPrivacyNotifyEnabled").addEventListener("change",event=>{
+ async function checkSecurity(){
+  $("aryPrivacyHttps").textContent=location.protocol==="https:"?"HTTPS aktif":"HTTPS tidak aktif";
+  const logout=$("accountLogout");
+  $("aryPrivacyAccount").textContent=logout&&!logout.hidden?"Akun masuk":"Pengunjung / belum masuk";
+  $("aryPrivacyServer").textContent="Memeriksa…";
+  try{
+   const response=await fetch("/api/security/status",{cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout(8500)});
+   const data=await response.json();
+   const active=response.ok&&data?.security?.active===true;
+   $("aryPrivacyServer").textContent=active?"Proteksi dilaporkan aktif":"Belum terverifikasi";
+   $("aryPrivacySecurityNote").textContent=active?
+    "Server melaporkan perlindungan aktif. Status ini tidak berarti website kebal dari semua ancaman.":
+    "Status perlindungan server belum terverifikasi. Jangan masukkan kredensial jika koneksi tidak aman.";
+  }catch{
+   $("aryPrivacyServer").textContent="Tidak dapat diperiksa";
+   $("aryPrivacySecurityNote").textContent="Pemeriksaan server gagal. Periksa koneksi internet dan coba lagi.";
+  }
+ }
+ $("aryPrivacyRefreshSecurity").addEventListener("click",()=>{void checkSecurity()});
+ $("aryPrivacyOpenProfile").addEventListener("click",()=>window.aryanzzShowPanel?.("profile"));
+ $("aryPrivacyClearHistory").addEventListener("click",()=>{
+  if(!confirm("Hapus semua riwayat unduhan dari browser ini? File yang sudah tersimpan dan akun online tidak akan dihapus."))return;
+  for(const key of ["aryanzz.history.v2","aryanzz-download-history-v1"])try{localStorage.removeItem(key)}catch{}
+  window.ARYANZZLibrary?.renderHistory?.();
+  window.ARYANZZLibrary?.renderLibrary?.();
+  window.dispatchEvent(new Event("aryanzz:history-updated"));
+  window.dispatchEvent(new Event("aryanzz:library-updated"));
+  tell("Riwayat unduhan lokal dihapus. File dan akun online tetap ada.");
+ });
+ $("aryPrivacyNotifyEnabled").addEventListener("change",event=>{
   try{localStorage.setItem(NOTIF_KEY,event.target.checked?"1":"0")}catch{}
   window.dispatchEvent(new CustomEvent("aryanzz:privacy-notifications",{detail:{enabled:event.target.checked}}));
-  say(event.target.checked?"Notifikasi diaktifkan.":"Notifikasi dinonaktifkan.");
+  tell(event.target.checked?"Notifikasi website diaktifkan.":"Notifikasi website dinonaktifkan.");
  });
- privacy.querySelector("#aryPrivacyClearNotifications").addEventListener("click",()=>{
-  window.ARYANZZNotifications?.clear?.();say("Riwayat notifikasi di browser ini telah dibersihkan.");
+ $("aryPrivacyClearNotifications").addEventListener("click",()=>{
+  if(!confirm("Hapus seluruh riwayat notifikasi di browser ini?"))return;
+  window.ARYANZZNotifications?.clear?.();tell("Riwayat notifikasi lokal dihapus.");
  });
- const bell=document.createElement("button");
- bell.id="aryNotifBell";bell.type="button";bell.className="ary-notif-bell";
- bell.setAttribute("aria-expanded","false");bell.setAttribute("aria-controls","aryNotifications");
- bell.setAttribute("aria-label","Buka notifikasi");
+ $("aryPrivacyHidePromos").addEventListener("click",()=>{
+  window.ARYANZZSupportPromo?.dismiss?.();
+  tell("Promosi dukungan disembunyikan selama 30 hari.");
+ });
+ const bell=document.createElement("button");bell.id="aryNotifBell";
+ bell.type="button";bell.className="ary-notif-bell";
+ bell.setAttribute("aria-expanded","false");bell.setAttribute("aria-controls","aryNotifications");bell.setAttribute("aria-label","Buka pusat notifikasi");
  bell.innerHTML='<span aria-hidden="true">🔔</span><b id="aryNotifBadge" hidden>0</b>';
- const header=document.querySelector("#home .v674-top-actions")||document.querySelector("#home .v674-top");
- header?.append(bell);
- const navBell=document.createElement("button");
- navBell.type="button";navBell.className="ary-desktop-notif-trigger";
- navBell.innerHTML='<span class="nav-icon" aria-hidden="true">🔔</span><span>Notifikasi</span>';
- navBell.setAttribute("aria-label","Buka notifikasi");
- privacyButton.after(navBell);
- navBell.addEventListener("click",()=>bell.click());
- const notice=document.createElement("aside");
- notice.id="aryNotifications";notice.className="ary-notifications-panel";notice.hidden=true;
+ (document.querySelector("#home .v674-top-actions")||document.querySelector("#home .v674-top"))?.append(bell);
+ const desktopBell=document.createElement("button");desktopBell.type="button";
+ desktopBell.className="ary-desktop-notif-trigger";desktopBell.setAttribute("aria-label","Buka pusat notifikasi");
+ desktopBell.innerHTML='<span class="nav-icon" aria-hidden="true">🔔</span><span>Notifikasi</span>';
+ button.after(desktopBell);
+ desktopBell.addEventListener("click",()=>bell.click());
+ const notice=document.createElement("aside");notice.id="aryNotifications";
+ notice.className="ary-notifications-panel";notice.hidden=true;
  notice.setAttribute("role","dialog");notice.setAttribute("aria-label","Pusat notifikasi");
- notice.innerHTML=`<div class="ary-notif-head"><div><small>ARYANZZ</small><h2>Pusat notifikasi</h2></div><button type="button" id="aryNotifClose" aria-label="Tutup notifikasi">✕</button></div>
- <div class="ary-notif-actions"><button type="button" id="aryNotifReadAll">Tandai semua dibaca</button><button type="button" data-notif-filter="all" class="active">Semua</button><button type="button" data-notif-filter="update">Update</button><button type="button" data-notif-filter="fix">Perbaikan</button><button type="button" data-notif-filter="download">Unduhan</button></div>
+ notice.innerHTML=`<div class="ary-notif-head"><div><small>ARYANZZ · AKTIVITAS</small><h2>Pusat notifikasi</h2></div><button type="button" id="aryNotifClose" aria-label="Tutup notifikasi">✕</button></div>
+ <div class="ary-notif-actions"><button type="button" id="aryNotifReadAll">Tandai semua dibaca</button><button type="button" data-notif-filter="all" class="active">Semua</button><button type="button" data-notif-filter="update">Update</button><button type="button" data-notif-filter="fix">Perbaikan</button><button type="button" data-notif-filter="feature">Fitur</button><button type="button" data-notif-filter="download">Unduhan</button></div>
  <div id="aryNotifList" class="ary-notif-list" aria-live="polite"></div>`;
  document.body.append(notice);
- applyTheme(read(THEME_KEY,"dark"));
- window.addEventListener("storage",event=>{
-  if(event.key===THEME_KEY)applyTheme(read(THEME_KEY,"dark"));
-  if(event.key===NOTIF_KEY)syncNotify();
- });
+ void checkSecurity();
+ window.addEventListener("storage",event=>{if(event.key===NOTIF_KEY)syncNotify()});
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+resetLegacyTheme();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build,{once:true});else build();
 })();
