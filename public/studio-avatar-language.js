@@ -6,9 +6,10 @@
   const style = $("aryAvatarStyle"), tone = $("aryAvatarColor");
   const mood = $("aryAvatarMood"), accessory = $("aryAvatarAccessory");
   const status = $("aryAvatarStatus");
-  if (!canvas || !style || !tone || !mood || !accessory) return;
+  // Language controls must work even if a browser disables Canvas.
+  if (canvas && style && tone && mood && accessory) {
   const ctx=canvas.getContext("2d");
-  if (!ctx) return;
+  if (ctx) {
   let seed=42;
   const palette=["#6d5df5","#29b6c8","#f59a58","#ef75ac","#3ac68a","#e4bb5f","#8fa9f8","#d86fe4"];
   const styles=["anime","voxel","pixel","comic","chibi","cyber","robot","minimal","fantasy"];
@@ -177,166 +178,281 @@
   $("aryAvatarDownload")?.addEventListener("click",download);
   $("aryAvatarApply")?.addEventListener("click",applyProfile);
   paint();
+  }
+  }
 
-  // The menu supports 120 *language choices*, while actual authored UI
-  // translations are deliberately limited to reviewed dictionaries.
-  const codes="id en ms es fr pt de it ja zh ko ar hi ru tr vi th nl sv da no fi is fo pl cs sk hu ro bg hr sr bs sl sq el ru uk be et lv lt ca eu gl ga cy gd mt lb af sw zu xh yo ig ha am om so ti rw ny mg mi sm to fj haw eo la he fa ur ps ku sd pa gu ta te kn ml mr ne si bn as or bo my km lo mn kk ky uz tk tg az hy ka tt ug yi fil jv su ceb ilo hmn ht qu gn ay nah br co sc oc kl iu ba cv os sa ks dv bho mai mni sat kok doi".split(" ");
-  const supported={
-    id:{tools:"Pusat Alat",profile:"Profil Saya",avatar:"Avatar Studio",languages:"Language Studio",random:"Acak variasi",download:"Unduh PNG",use:"Gunakan di Profil",apply:"Terapkan bahasa",reset:"Bahasa Indonesia",search:"Cari alat: video, gambar, PDF, QR, warna..."},
-    en:{tools:"Tools Center",profile:"My Profile",avatar:"Avatar Studio",languages:"Language Studio",random:"Randomize",download:"Download PNG",use:"Use as profile picture",apply:"Apply language",reset:"Indonesian",search:"Search tools: video, image, PDF, QR, color..."},
-    ms:{tools:"Pusat Alat",profile:"Profil Saya",avatar:"Studio Avatar",languages:"Studio Bahasa",random:"Rawakkan",download:"Muat turun PNG",use:"Gunakan pada profil",apply:"Gunakan bahasa",reset:"Bahasa Indonesia",search:"Cari alat: video, gambar, PDF, QR..."},
-    es:{tools:"Centro de herramientas",profile:"Mi perfil",avatar:"Estudio de avatares",languages:"Estudio de idiomas",random:"Aleatorio",download:"Descargar PNG",use:"Usar en perfil",apply:"Aplicar idioma",reset:"Indonesio",search:"Buscar herramientas..."},
-    fr:{tools:"Centre d'outils",profile:"Mon profil",avatar:"Studio d'avatars",languages:"Studio des langues",random:"Aléatoire",download:"Télécharger PNG",use:"Définir comme avatar",apply:"Appliquer",reset:"Indonésien",search:"Rechercher des outils..."},
-    de:{tools:"Werkzeugzentrum",profile:"Mein Profil",avatar:"Avatar-Studio",languages:"Sprachstudio",random:"Zufällig",download:"PNG herunterladen",use:"Als Profilbild",apply:"Sprache anwenden",reset:"Indonesisch",search:"Werkzeuge suchen..."},
-    ja:{tools:"ツールセンター",profile:"マイプロフィール",avatar:"アバタースタジオ",languages:"言語スタジオ",random:"ランダム",download:"PNGを保存",use:"プロフィールに設定",apply:"言語を適用",reset:"インドネシア語",search:"ツールを検索..."},
-    zh:{tools:"工具中心",profile:"我的资料",avatar:"头像工作室",languages:"语言工作室",random:"随机生成",download:"下载 PNG",use:"设为头像",apply:"应用语言",reset:"印尼语",search:"搜索工具..."},
-    ko:{tools:"도구 센터",profile:"내 프로필",avatar:"아바타 스튜디오",languages:"언어 스튜디오",random:"무작위",download:"PNG 다운로드",use:"프로필에 사용",apply:"언어 적용",reset:"인도네시아어",search:"도구 검색..."},
-    ar:{tools:"مركز الأدوات",profile:"ملفي الشخصي",avatar:"استوديو الصور الرمزية",languages:"استوديو اللغات",random:"عشوائي",download:"تنزيل PNG",use:"استخدم كصورة شخصية",apply:"تطبيق اللغة",reset:"الإندونيسية",search:"البحث عن الأدوات..."},
-    hi:{tools:"टूल केंद्र",profile:"मेरी प्रोफ़ाइल",avatar:"अवतार स्टूडियो",languages:"भाषा स्टूडियो",random:"रैंडम",download:"PNG डाउनलोड",use:"प्रोफ़ाइल में लगाएँ",apply:"भाषा लागू करें",reset:"इंडोनेशियाई",search:"टूल खोजें..."},
-    it:{tools:"Centro strumenti",profile:"Il mio profilo",avatar:"Studio avatar",languages:"Studio lingue",random:"Casuale",download:"Scarica PNG",use:"Usa nel profilo",apply:"Applica lingua",reset:"Indonesiano",search:"Cerca strumenti..."},
-    pt:{tools:"Central de ferramentas",profile:"Meu perfil",avatar:"Estúdio de avatar",languages:"Estúdio de idiomas",random:"Aleatório",download:"Baixar PNG",use:"Usar no perfil",apply:"Aplicar idioma",reset:"Indonésio",search:"Buscar ferramentas..."},
-    ru:{tools:"Центр инструментов",profile:"Мой профиль",avatar:"Студия аватаров",languages:"Языковая студия",random:"Случайный",download:"Скачать PNG",use:"В профиль",apply:"Применить язык",reset:"Индонезийский",search:"Поиск инструментов..."},
-    tr:{tools:"Araç merkezi",profile:"Profilim",avatar:"Avatar Stüdyosu",languages:"Dil Stüdyosu",random:"Rastgele",download:"PNG indir",use:"Profilde kullan",apply:"Dili uygula",reset:"Endonezce",search:"Araç ara..."},
-    vi:{tools:"Trung tâm công cụ",profile:"Hồ sơ của tôi",avatar:"Studio Avatar",languages:"Studio ngôn ngữ",random:"Ngẫu nhiên",download:"Tải PNG",use:"Dùng làm ảnh hồ sơ",apply:"Áp dụng",reset:"Tiếng Indonesia",search:"Tìm công cụ..."},
-    th:{tools:"ศูนย์เครื่องมือ",profile:"โปรไฟล์ของฉัน",avatar:"สตูดิโออวาตาร์",languages:"สตูดิโอภาษา",random:"สุ่ม",download:"ดาวน์โหลด PNG",use:"ใช้เป็นรูปโปรไฟล์",apply:"ใช้ภาษา",reset:"ภาษาอินโดนีเซีย",search:"ค้นหาเครื่องมือ..."}
-  };
-  // Extend translations from isolated headings to a coherent navigation and
-  // homepage experience. Untranslated locales continue to have a truthful
-  // Indonesian fallback rather than mixing the previously selected language.
-  const extended = {
-    id:{navHome:"Beranda",navTools:"Alat",navLibrary:"Pustaka",navOwner:"Pemilik",navProfile:"Profil",navMember:"Member",
-      heroLine1:"Semua berawal",heroLine2:"dari satu tautan",heroIntro:"Satu tautan untuk menemukan, mengelola, dan mengolah media publik. Semua dimulai di sini.",
-      workHeading:"Tempel tautan, mulai berkarya",linkMode:"↗ Tempel tautan",titleMode:"⌕ Cari judul",
-      toolsIntro:"Temukan alat untuk mengelola media, membuat konten, dan menyelesaikan pekerjaan. Pilih kategori atau cari nama alat.",
-      libraryTitle:"Pustaka",regTab:"Daftar akun",loginTab:"Masuk",forgot:"Lupa password?",
-      searchLang:"Cari bahasa",selectLang:"Bahasa pilihan",
-      searchLangHint:"Cari nama bahasa atau kode...",
-      avatarIntro:"Rancang avatar orisinal di perangkatmu. Mode anime, voxel 3D-look ala game blok, pixel, komik, cyber, robot, dan abstrak. Ini generator ilustrasi lokal, bukan model AI cloud.",
-      langIntro:"Pilih bahasa tampilan dan baca informasi dukungan. Bahasa yang telah diterjemahkan penuh untuk panel inti diberi tanda khusus; bahasa lain tersedia untuk pemilihan, namun belum semua konten memiliki terjemahan manual."},
-    en:{navHome:"Home",navTools:"Tools",navLibrary:"Library",navOwner:"Creator",navProfile:"Profile",navMember:"Member",
-      heroLine1:"Everything starts",heroLine2:"with one link",heroIntro:"Find, organize, and process public media from a single link. Start here.",
-      workHeading:"Paste a link, start creating",linkMode:"↗ Paste link",titleMode:"⌕ Search by title",
-      toolsIntro:"Discover tools for media, creativity, and everyday tasks. Filter by category or search for a tool.",
-      libraryTitle:"Library",regTab:"Sign up",loginTab:"Sign in",forgot:"Forgot password?",
-      searchLang:"Find a language",selectLang:"Selected language",searchLangHint:"Search by language name or code...",
-      avatarIntro:"Create original avatars directly on your device. Local illustrated styles include anime, voxel, pixel art, comic and robot; no cloud AI provider is connected.",
-      langIntro:"Choose a display language. A check mark indicates reviewed translations for core labels; other content may remain in Indonesian."},
-    es:{navHome:"Inicio",navTools:"Herramientas",navLibrary:"Biblioteca",navOwner:"Creador",navProfile:"Perfil",navMember:"Miembro",
-      heroLine1:"Todo empieza",heroLine2:"con un enlace",heroIntro:"Encuentra, organiza y procesa contenido multimedia público desde un solo enlace.",
-      workHeading:"Pega un enlace y empieza a crear",linkMode:"↗ Pegar enlace",titleMode:"⌕ Buscar por título",
-      toolsIntro:"Encuentra herramientas multimedia, creativas y útiles. Elige una categoría o busca una herramienta.",
-      libraryTitle:"Biblioteca",regTab:"Crear cuenta",loginTab:"Iniciar sesión",forgot:"¿Olvidaste la contraseña?",
-      searchLang:"Buscar idioma",selectLang:"Idioma seleccionado",searchLangHint:"Busca por idioma o código...",
-      avatarIntro:"Crea avatares originales en tu dispositivo con estilos anime, voxel, píxel, cómic y robot. Es un generador local, no un servicio de IA en la nube.",
-      langIntro:"Elige un idioma de visualización. La marca de verificación indica traducciones revisadas de las etiquetas principales; parte del sitio sigue en indonesio."},
-    ms:{navHome:"Utama",navTools:"Alat",navLibrary:"Pustaka",navOwner:"Pencipta",navProfile:"Profil",navMember:"Ahli",
-      heroLine1:"Semuanya bermula",heroLine2:"dengan satu pautan",heroIntro:"Cari, urus dan proses media awam melalui satu pautan.",
-      workHeading:"Tampal pautan, mula berkarya",linkMode:"↗ Tampal pautan",titleMode:"⌕ Cari tajuk",
-      toolsIntro:"Terokai alat media, kreativiti dan tugasan harian. Pilih kategori atau cari alat.",
-      libraryTitle:"Pustaka",regTab:"Daftar akaun",loginTab:"Log masuk",forgot:"Lupa kata laluan?",
-      searchLang:"Cari bahasa",selectLang:"Bahasa pilihan",searchLangHint:"Cari bahasa atau kod...",
-      avatarIntro:"Cipta avatar ilustrasi tempatan seperti anime, voxel, seni piksel dan robot terus pada peranti. Bukan AI awan.",
-      langIntro:"Pilih bahasa paparan. Tanda semak bermaksud label asas telah diterjemahkan; kandungan lain mungkin kekal dalam bahasa Indonesia."}
-  };
-  for(const [code,values] of Object.entries(extended)) Object.assign(supported[code],values);
-  const lselect=$("aryLanguageSelect"),search=$("aryLanguageSearch"),info=$("aryLanguageStatus");
-  if(!lselect||!search||!info)return;
-  const distinct=[...new Set(codes)].slice(0,120);
-  const labelOf=code=>{
-    try{
-      const inEnglish=new Intl.DisplayNames(["en"],{type:"language"}).of(code);
-      const local=new Intl.DisplayNames([code],{type:"language"}).of(code);
-      return (local&&local!==code?local+" · ":"")+(inEnglish||code);
-    }catch{return code;}
-  };
-  const locales=distinct.map(code=>({code,name:labelOf(code)}));
-  function drawLocales(q=""){
-    const query=q.trim().toLocaleLowerCase();
-    const selected=lselect.value||localStorage.getItem("aryanzz.ui.language.v2")||"id";
+  /* Full-site UI localization. Languages are sourced from the provider's
+   * verified list, not a hand-written collection of abbreviated ISO codes.
+   * The Worker owns the translation key; the browser never receives it.
+   */
+  const lselect=$("aryLanguageSelect");
+  const search=$("aryLanguageSearch");
+  const info=$("aryLanguageStatus");
+  const apply=$("aryLanguageApply");
+  const reset=$("aryLanguageReset");
+  if(!lselect||!search||!info||!apply||!reset)return;
+  const STORAGE_KEY="aryanzz.ui.language.v3";
+  const previousKey="aryanzz.ui.language.v2";
+  const originals=new WeakMap(),lastOutput=new WeakMap();
+  const attrOriginals=new WeakMap();
+  const textCache=new Map();
+  const excludedSelector=[
+    "script","style","noscript","svg","canvas","code","pre","textarea",
+    "[translate='no']",".notranslate","[data-i18n-ignore]",
+    "[contenteditable]","#aryLanguageSelect","#aryLanguageStatus",
+    "#profileAvatar","#profileAccountEmail","#profileRandomId",
+    "#profileName","#profileDisplayName","#membershipQrCode","#membershipQrImage",
+    ".ary-library-file-name",".download-filename",
+    "#history .ary-library-item","#history .ary-library-card",
+    "#membershipHistory",".ary-membership-history",
+    "#profile .ary-profile2-name","#profile .ary-profile2-bio",
+    "[data-user-generated]","[data-private]"
+  ].join(",");
+  let availableLanguages=[],serviceReady=false,selected="id",generation=0;
+  let running=false,observer=null,pendingTimer=null;
+  const clean=raw=>String(raw||"").trim();
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function t(msg){info.textContent=msg;}
+  function eligible(str){
+    const text=clean(str);
+    if(text.length<2||text.length>400)return false;
+    // Never send likely personal/account details, URLs, secrets or binary
+    // contents to a paid third-party translator.
+    if(/https?:\/\/|www\.|@[a-z0-9.-]+\.[a-z]{2,}|\bARY-[A-Z0-9-]{6,}\b|\b(?:ak_live|ak_test|sk_live|sk_test)_[A-Z0-9]+\b/i.test(text))return false;
+    if(!/[\p{L}]/u.test(text))return false;
+    if(/^[0-9\s.,:/#+%()_*-]+$/.test(text))return false;
+    return true;
+  }
+  function excluded(node){
+    const p=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
+    return !p || !!p.closest(excludedSelector);
+  }
+  function collectNodes(){
+    const refs=new Map(),roots=[document.body];
+    for(const root of roots){
+      if(!root)continue;
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      let node;
+      while(node=walker.nextNode()){
+        if(excluded(node))continue;
+        if(!originals.has(node))originals.set(node,node.nodeValue);
+        const original=originals.get(node);
+        if(!eligible(original))continue;
+        if(!refs.has(original))refs.set(original,[]);
+        refs.get(original).push({node,kind:"text",original});
+      }
+      for(const el of root.querySelectorAll("[placeholder],[title],[aria-label]")){
+        if(excluded(el))continue;
+        let map=attrOriginals.get(el);
+        if(!map){map={};attrOriginals.set(el,map);}
+        for(const kind of ["placeholder","title","aria-label"]){
+          if(!el.hasAttribute(kind))continue;
+          if(!Object.hasOwn(map,kind))map[kind]=el.getAttribute(kind);
+          const original=map[kind];
+          if(!eligible(original))continue;
+          if(!refs.has(original))refs.set(original,[]);
+          refs.get(original).push({node:el,kind,original});
+        }
+      }
+    }
+    return refs;
+  }
+  function commit(ref,value){
+    if(ref.kind==="text"){
+      if(!ref.node.isConnected)return;
+      ref.node.nodeValue=value;
+      lastOutput.set(ref.node,value);
+    }else if(ref.node.isConnected){
+      ref.node.setAttribute(ref.kind,value);
+    }
+  }
+  function restore(){
+    const refs=collectNodes();
+    for(const rows of refs.values())for(const ref of rows)commit(ref,ref.original);
+  }
+  async function translateBatch(lang,texts){
+    const response=await fetch("/api/i18n/translate",{
+      method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({to:lang,texts}),
+      credentials:"same-origin"
+    });
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok||!body.ok||!Array.isArray(body.translations)||body.translations.length!==texts.length)
+      throw Error(body.error||"Penerjemah tidak dapat dihubungi.");
+    return body.translations;
+  }
+  async function translatePage(lang,token){
+    const refs=collectNodes();
+    const missing=[];
+    for(const original of refs.keys()){
+      if(!textCache.has(lang+"\u0000"+original))missing.push(original);
+    }
+    // Bounded batches (per Worker validation), sequential to reduce cost and
+    // avoid hitting the provider's per-second throttling limit.
+    const BATCH=32;
+    let done=0;
+    for(let pos=0;pos<missing.length;pos+=BATCH){
+      if(token!==generation)return;
+      const slice=missing.slice(pos,pos+BATCH);
+      const result=await translateBatch(lang,slice);
+      if(token!==generation)return;
+      result.forEach((v,i)=>textCache.set(lang+"\u0000"+slice[i],v));
+      done+=slice.length;
+      t("Menerjemahkan tampilan ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
+      await sleep(70);
+    }
+    if(token!==generation)return;
+    // All-or-nothing DOM commit: on translation errors the original page is
+    // kept instead of showing mixed Indonesian/English fragments.
+    for(const [original,rows] of refs){
+      const translation=textCache.get(lang+"\u0000"+original);
+      if(!translation)continue;
+      for(const ref of rows){
+        const leading=ref.original.match(/^\s*/)?.[0]||"";
+        const trailing=ref.original.match(/\s*$/)?.[0]||"";
+        commit(ref,leading+String(translation).trim()+trailing);
+      }
+    }
+    document.documentElement.lang=lang;
+    document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
+    t("Bahasa "+labelFor(lang)+" aktif. Teks antarmuka diterjemahkan; nama file, ID akun, tautan, dan konten pribadi tidak diubah.");
+  }
+  function labelFor(code){
+    const row=availableLanguages.find(x=>x.code===code);
+    return row?row.nativeName+(row.nativeName!==row.name?" ("+row.name+")":""):code;
+  }
+  function renderOptions(query=""){
+    const q=clean(query).toLocaleLowerCase();
+    const prior=lselect.value||selected;
     lselect.replaceChildren();
-    for(const item of locales){
-      if(query && ![item.code,item.name].join(" ").toLocaleLowerCase().includes(query))continue;
-      const option=new Option(item.name+(supported[item.code]?" ✓":""),item.code);
-      lselect.add(option);
+    for(const row of availableLanguages){
+      const label=labelFor(row.code);
+      if(q&&!label.toLocaleLowerCase().includes(q)&&!row.code.includes(q))continue;
+      const opt=new Option(label+" · "+row.code.toUpperCase(),row.code);
+      lselect.add(opt);
     }
-    if([...lselect.options].some(o=>o.value===selected))lselect.value=selected;
+    if([...lselect.options].some(o=>o.value===prior))lselect.value=prior;
+    else if(lselect.options.length)lselect.selectedIndex=0;
   }
-  const targets={
-    tools:"#allTools .v674-tools-head h2",
-    profile:"#profile .ary-profile2-header h1",
-    avatar:"#avatarStudio .ary-studio-header h2",
-    languages:"#languageStudio .ary-studio-header h2",
-    random:"#aryAvatarRandom",download:"#aryAvatarDownload",use:"#aryAvatarApply",
-    apply:"#aryLanguageApply",reset:"#aryLanguageReset",
-    navHome:'.nav [data-nav="home"] span:last-child',
-    navTools:'.nav [data-nav="allTools"] span:last-child',
-    navLibrary:'.nav [data-nav="history"] span:last-child',
-    navOwner:'.nav [data-nav="owner"] span:last-child',
-    navProfile:'.nav [data-nav="profile"] span:last-child',
-    navMember:'.nav [data-nav="membership"] span:last-child',
-    heroLine1:"#home .v89-welcome .ary-v1-hero-line:first-child",
-    heroLine2:"#home .v89-welcome .ary-v1-hero-line:last-child",
-    heroIntro:"#home .v89-welcome-copy p",
-    workHeading:"#aryWorkspaceHeadline",
-    linkMode:"#downloadLinkMode",titleMode:"#downloadTitleMode",
-    toolsIntro:"#allTools .v674-tools-head p",
-    libraryTitle:"#history .ary-library-hero h2",
-    regTab:'#aryAuthTabs [data-auth-mode="register"]',
-    loginTab:'#aryAuthTabs [data-auth-mode="login"]',
-    forgot:"#aryForgotPassword",
-    avatarIntro:"#avatarStudio .ary-studio-header p",
-    langIntro:"#languageStudio .ary-studio-header p"
-  };
-  function applyLanguage(code,save=true){
-    const safeCode=locales.some(x=>x.code===code)?code:"id";
-    if(save)try{localStorage.setItem("aryanzz.ui.language.v2",safeCode)}catch{}
-    document.documentElement.lang=safeCode;
-    const d=supported[safeCode];
-    const baseline=supported.id;
-    // Apply the baseline first for every label so switching a translated
-    // language -> unsupported language never leaves stale foreign strings.
-    const display={...baseline,...(d||{})};
-    if(d){
-      for(const [key,selector] of Object.entries(targets)){
-        const node=document.querySelector(selector);
-        if(node&&display[key])node.textContent=display[key];
-      }
-      const input=$("toolSearch");
-      if(input)input.placeholder=display.search;
-      if(search)search.placeholder=display.searchLangHint||baseline.searchLangHint;
-      for(const [selector,key] of [
-        ['#languageStudio label[for="aryLanguageSearch"]',"searchLang"],
-        ['#languageStudio label[for="aryLanguageSelect"]',"selectLang"]
-      ]){
-        const label=document.querySelector(selector);
-        if(label && label.firstChild?.nodeType===Node.TEXT_NODE)label.firstChild.nodeValue=display[key];
-      }
-      info.textContent="Bahasa "+labelOf(safeCode)+" aktif untuk label inti yang tersedia. Konten lain masih memakai bahasa aslinya.";
-    }else{
-      for(const [key,selector] of Object.entries(targets)){
-        const node=document.querySelector(selector);
-        if(node&&baseline[key])node.textContent=baseline[key];
-      }
-      const input=$("toolSearch");
-      if(input)input.placeholder=baseline.search;
-      if(search)search.placeholder=baseline.searchLangHint;
-      for(const [selector,key] of [
-        ['#languageStudio label[for="aryLanguageSearch"]',"searchLang"],
-        ['#languageStudio label[for="aryLanguageSelect"]',"selectLang"]
-      ]){
-        const label=document.querySelector(selector);
-        if(label && label.firstChild?.nodeType===Node.TEXT_NODE)label.firstChild.nodeValue=baseline[key];
-      }
-      info.textContent="Bahasa "+labelOf(safeCode)+" dipilih. Terjemahan antarmuka belum tersedia untuk bahasa ini, jadi teks tetap bahasa Indonesia. Tidak ada terjemahan otomatis yang diklaim.";
+  async function setLanguage(lang,{save=true}={}){
+    if(!availableLanguages.some(x=>x.code===lang)){
+      t("Bahasa tersebut tidak ada dalam daftar terverifikasi. Pilih bahasa lain.");
+      return;
     }
-    window.dispatchEvent(new CustomEvent("aryanzz:language-change",{detail:{language:safeCode,translated:!!d}}));
+    if(running && lang===selected)return;
+    if(lang!=="id"&&!serviceReady){
+      t("Terjemahan seluruh website belum aktif. Pemilik perlu mengatur layanan Azure Translator di Cloudflare. Pilihan bahasa tidak akan dipalsukan.");
+      return;
+    }
+    generation++;
+    const token=generation;
+    selected=lang;
+    if(save){
+      try{
+        localStorage.setItem(STORAGE_KEY,lang);
+        localStorage.setItem(previousKey,lang);
+      }catch{}
+    }
+    apply.disabled=true;
+    running=true;
+    try{
+      restore();
+      document.documentElement.lang="id";
+      document.documentElement.dir="ltr";
+      if(lang==="id")t("Bahasa Indonesia aktif di seluruh website.");
+      else{
+        t("Memuat terjemahan untuk "+labelFor(lang)+"…");
+        await translatePage(lang,token);
+      }
+    }catch(error){
+      if(token===generation){
+        restore();
+        document.documentElement.lang="id";
+        document.documentElement.dir="ltr";
+        selected="id";
+        t("Penerjemahan gagal: "+String(error?.message||error)+". Website tetap berbahasa Indonesia. Tidak ada terjemahan palsu.");
+      }
+    }finally{
+      if(token===generation){running=false;apply.disabled=false;}
+    }
   }
-  search.addEventListener("input",()=>drawLocales(search.value));
-  $("aryLanguageApply")?.addEventListener("click",()=>applyLanguage(lselect.value));
-  $("aryLanguageReset")?.addEventListener("click",()=>{search.value="";drawLocales();lselect.value="id";applyLanguage("id")});
-  drawLocales();
-  const saved=localStorage.getItem("aryanzz.ui.language.v2")||"id";
-  applyLanguage(saved,false);
-  if(status)status.textContent+=" · "+distinct.length+" pilihan bahasa tersedia di Language Studio.";
-  window.ARYANZZLanguageStudio=Object.freeze({languages:distinct.length,translated:Object.keys(supported).length,getCurrent:()=>localStorage.getItem("aryanzz.ui.language.v2")||"id"});
+  function onExternalMutation(records){
+    if(selected==="id"||running)return;
+    let changed=false;
+    for(const record of records){
+      if(record.type==="characterData"){
+        if(!eligible(record.target.nodeValue)||excluded(record.target))continue;
+        if(record.target.nodeValue===lastOutput.get(record.target))continue;
+        originals.set(record.target,record.target.nodeValue);
+        changed=true;
+      }else if(record.type==="childList"&&record.addedNodes.length){
+        changed=true;
+      }else if(record.type==="attributes"&&record.target instanceof Element){
+        // Changes from ARYANZZ components must be retranslated.
+        const map=attrOriginals.get(record.target)||{};
+        const name=record.attributeName;
+        if(name&&name in map){
+          map[name]=record.target.getAttribute(name)||"";
+          attrOriginals.set(record.target,map);
+          changed=true;
+        }
+      }
+    }
+    if(!changed)return;
+    if(pendingTimer)clearTimeout(pendingTimer);
+    pendingTimer=setTimeout(async()=>{
+      if(selected==="id"||running||!serviceReady)return;
+      const token=++generation;
+      running=true;
+      try{await translatePage(selected,token);}
+      catch{t("Sebagian konten baru belum dapat diterjemahkan. Periksa layanan penerjemah.");}
+      finally{running=false;}
+    },350);
+  }
+  async function initializeLanguages(){
+    t("Memeriksa daftar bahasa resmi…");
+    try{
+      const response=await fetch("/api/i18n/languages",{cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok||!data.ok||!Array.isArray(data.languages))throw Error(data.error||"Daftar bahasa tidak tersedia");
+      // The provider decides language availability; no fake/unsupported
+      // ISO code options such as nah, br, co or raw abbreviations.
+      const all=data.languages.filter(x=>x&&typeof x.code==="string"&&x.name&&x.nativeName);
+      const priority=["id","en","ms","ar","ja","ko","zh","es","fr","de"];
+      availableLanguages=all.sort((a,b)=>{
+        const x=priority.indexOf(a.code),y=priority.indexOf(b.code);
+        if(x!==-1||y!==-1)return (x===-1?999:x)-(y===-1?999:y);
+        return a.name.localeCompare(b.name,"id");
+      });
+      serviceReady=!!data.translationReady;
+      if(!availableLanguages.length)throw Error("Daftar bahasa kosong");
+      renderOptions();
+      lselect.size=1;
+      const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
+      if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
+      t(availableLanguages.length+" bahasa resmi ditemukan. "+(
+        serviceReady?"Terjemahan otomatis tersedia. Pilih bahasa dan tekan Terapkan bahasa."
+        :"Layanan penerjemah belum dikonfigurasi. Hanya bahasa Indonesia yang aktif sampai penerjemah server dihubungkan."));
+      if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
+      observer=new MutationObserver(onExternalMutation);
+      observer.observe(document.body,{subtree:true,characterData:true,childList:true});
+    }catch(error){
+      availableLanguages=[{code:"id",name:"Indonesian",nativeName:"Bahasa Indonesia",dir:"ltr"}];
+      renderOptions();
+      lselect.size=1;
+      t("Daftar bahasa resmi gagal dimuat. Hanya Bahasa Indonesia ditampilkan; coba lagi saat koneksi tersedia.");
+    }
+  }
+  search.addEventListener("input",()=>renderOptions(search.value));
+  apply.addEventListener("click",()=>setLanguage(lselect.value));
+  reset.addEventListener("click",()=>{
+    search.value="";renderOptions();lselect.value="id";setLanguage("id");
+  });
+  initializeLanguages();
+  window.ARYANZZLanguageStudio=Object.freeze({
+    getCurrent:()=>selected,
+    isAvailable:()=>serviceReady,
+    languageCount:()=>availableLanguages.length
+  });
 })();

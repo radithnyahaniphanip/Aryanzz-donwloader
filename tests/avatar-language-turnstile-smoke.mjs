@@ -29,14 +29,9 @@ assert.ok(ui.includes('const key="aryanzz.profile.design.v25"'),"Avatar must sav
 assert.ok(ui.includes('aryanzz:profile-assets-updated'),"Profile should repaint with generated avatar");
 assert.ok(ui.includes("toDataURL(\"image/png\")"),"PNG generation must be a real local file");
 assert.ok(ui.includes("crypto.getRandomValues"),"Random generator should use cryptographic seed");
-const match=ui.match(/const codes="([^"]+)"\.split\(" "\)/);
-assert.ok(match,"Language options must exist");
-const codes=[...new Set(match[1].trim().split(/\s+/))];
-assert.equal(codes.length>=120,true,"At least 120 unique language choices should be listed");
-for(const x of ["id","en","ar","ja","zh","ko","fr","de","es","ru","hi","vi","th"]){
-  assert.ok(codes.slice(0,120).includes(x),x+" missing from visible 120 languages");
-}
-assert.ok(ui.includes("Konten lain masih memakai bahasa aslinya"),"No false claims of full-site translations");
-assert.ok(ui.includes("Terjemahan antarmuka belum tersedia"),"Untranslated languages must be clearly marked");
-assert.ok(css.includes("@media(max-width:680px)"),"Avatar editor needs a mobile layout");
-console.log("ARYANZZ Turnstile recovery, canonical profile ID, local avatar and 120-language selector smoke test passed.");
+assert.ok(ui.includes('fetch("/api/i18n/languages"'),"Language list must be fetched from a verified provider");
+assert.ok(ui.includes("document.createTreeWalker"),"Website panels must be translated through DOM walker");
+assert.ok(ui.includes("new MutationObserver"),"Dynamic interface text must be translated");
+assert.ok(!ui.includes('const codes="id en'),"Do not ship a fake 120-item ISO-code catalog");
+assert.ok(html.includes('id="aryLanguageSelect" class="field" size="1"'),"Mobile language picker should use a compact dropdown");
+console.log("ARYANZZ Turnstile recovery, canonical profile ID, local avatar and verified-language selector smoke test passed.");

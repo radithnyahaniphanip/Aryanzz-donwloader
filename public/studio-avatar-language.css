@@ -32,7 +32,7 @@
 .ary-studio-action-row button:focus-visible{outline:2px solid #7ce8ec;outline-offset:2px}
 .ary-studio-note{color:#94aeca;font-size:11px;line-height:1.55;margin:11px 0 0}
 .ary-language-label{margin:10px 0;max-width:640px}
-#aryLanguageSelect{height:186px;overflow-y:auto;background:#0d1b2d}
+#aryLanguageSelect{height:50px;min-height:50px;max-width:100%;overflow:hidden;background:#0d1b2d;color:#f4f8ff;line-height:1.4;cursor:pointer}
 #aryLanguageSelect option{padding:8px 12px}
 #aryLanguageStatus{margin:12px 0 0;padding:12px;border:1px solid #4c698a;border-radius:12px;background:#14283f;color:#cce9fd;font-size:12px;line-height:1.5}
 @media(max-width:680px){
