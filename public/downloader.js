@@ -2724,6 +2724,12 @@ function socialNetworkPlan(selected=0){
         mode.append(option);
       });
       if (info.type === "audio") mode.value = "audio";
+      // Playlist "Periksa Audio / MP3" explicitly enters audio inspection.
+      // The actual extension remains source-defined (MP3, M4A, Opus, etc.).
+      if(window.ARYANZZ_REQUESTED_MEDIA_MODE==="audio"||window.ARYANZZ_REQUESTED_MEDIA_MODE==="video"){
+        mode.value=window.ARYANZZ_REQUESTED_MEDIA_MODE;
+        delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
+      }
       const hasProviderDownloadFormats=Array.isArray(info.formats)&&info.formats.some(item=>item?.downloadUrl);
       if(info.providerName==="Hybrid"||hasProviderDownloadFormats){
         const videoOption=mode.querySelector('option[value="video"]');
