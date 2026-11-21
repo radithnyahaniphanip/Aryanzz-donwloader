@@ -6,6 +6,7 @@ const linkTab=$("downloadLinkMode"),titleTab=$("downloadTitleMode");
 const query=$("playlistQuery"),status=$("playlistStatus"),searchResults=$("playlistSearchResults");
 const items=$("playlistItems"),next=$("playlistNext");
 let current=null,controller=null,requestId=0,modeOn=false;
+const seenItems=new Set();
 const element=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const setStatus=(message,warning=false)=>{status.textContent=message;status.classList.toggle("warning",warning);};
 const sourceOf=(value)=>{
@@ -17,7 +18,7 @@ const sourceOf=(value)=>{
  return null;
 };
 const selectedPlatform=()=>window.aryanzzSelectedPlatform?.()||"all";
-const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;current=null;};
+const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;current=null;seenItems.clear();};
 function activate(shouldActivate=true){
  if(shouldActivate){
   if(!modeOn){reset();setStatus("Cari playlist melalui tautan atau judul.");}
@@ -90,6 +91,9 @@ function renderItems(data,append=false){
  if(!append)items.append(heading);
  let count=0;
  for(const item of rows){
+  const identity=String(item.url||item.id||"");
+  if(seenItems.has(identity))continue;
+  seenItems.add(identity);
   const card=element("article","ary-playlist-item");
   const art=String(item.thumbnail||"");
   if(/^https:\/\//.test(art)){
@@ -132,12 +136,14 @@ function renderItems(data,append=false){
 }
 async function resolvePlaylist(url,page=1,pageToken=""){
  if(!getAllowed(url))return;
- reset();const id=++requestId;setStatus("Membaca metadata playlist dari sumber…");
+ const append=page>1;
+ if(!append)reset();else controller?.abort();
+ const id=++requestId;setStatus("Membaca metadata playlist dari sumber…");
  try{
   const params=new URLSearchParams({url,page:String(page)});if(pageToken)params.set("pageToken",pageToken);
   const response=await api("/api/playlist/resolve?"+params);
   if(id!==requestId||!modeOn)return;
-  current=response;renderItems(response);
+  current=response;renderItems(response,append);
  }catch(error){if(id===requestId)setStatus("Playlist belum tersedia: "+String(error.message||error).slice(0,250),true);}
 }
 async function findPlaylists(term){
