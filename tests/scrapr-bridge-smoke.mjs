@@ -10,7 +10,7 @@ const source=read("src/index.js"),worker=read("src/scrapr-integration.js");
 const npm=JSON.parse(read("integrations/scrapr-bridge/package.json"));
 assert.equal(npm.dependencies["@coflyn/scrapr"],"1.4.0");
 assert.ok(read("integrations/scrapr-bridge/THIRD_PARTY_LICENSE.md").includes("Copyright (c) 2026 coflyn"));
-assert.ok(html.includes('data-panel="scraprHub"')&&html.includes('id="scraprHub"'));
+assert.ok(!html.includes('data-panel="scraprHub"')&&html.includes('id="scraprHub"')&&html.includes('id="providerMechanisms"'),"Scrapr remains connected behind platform choice instead of a separate tool card");
 assert.ok(html.includes("/scrapr-hub.js?v=__ARYANZZ_VERSION__"));
 assert.ok(html.includes("/scrapr-hub.css?v=__ARYANZZ_VERSION__"));
 assert.ok(ui.includes('"/api/scrapr/resolve"')&&ui.includes("method.value"));
