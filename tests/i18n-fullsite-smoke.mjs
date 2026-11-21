@@ -29,6 +29,15 @@ try{
         ar:{name:"Arabic",nativeName:"العربية",dir:"rtl"}
       }}),{status:200,headers:{"content-type":"application/json"}});
     }
+    if(path==="/get"){
+      observed.push("mymemory");
+      const phrase=new URL(url).searchParams.get("q");
+      const pair=new URL(url).searchParams.get("langpair");
+      assert.equal(pair,"id|en");
+      return new Response(JSON.stringify({
+        responseStatus:200,responseData:{translatedText:phrase==="Beranda"?"Home":"Library"}
+      }),{status:200,headers:{"content-type":"application/json"}});
+    }
     if(path==="/translate"){
       assert.equal(init.headers["Ocp-Apim-Subscription-Key"],"fake-value-for-testing");
       assert.equal(init.headers["Ocp-Apim-Subscription-Region"],"southeastasia");
@@ -49,11 +58,18 @@ try{
   const catalog=await handleTranslationApi(make("/api/i18n/languages"),{});
   const info=await catalog.json();
   assert.equal(info.ok,true);
-  assert.equal(info.translationReady,false,"Must not claim configured if key missing");
+  assert.equal(info.translationReady,true,"Free provider must work without Azure credentials");
+  assert.equal(info.freeTier,true);
+  assert.equal(info.provider,"MyMemory Free API");
+  assert.ok(info.languages.some(x=>x.code==="en"&&x.nativeName==="English"));
   assert.deepEqual(info.languages.map(x=>x.nativeName),["Bahasa Indonesia","English","Bahasa Melayu","العربية"]);
-  const blocked=await handleTranslationApi(make("/api/i18n/translate","POST",{to:"en",texts:["Beranda"]}),{});
-  assert.equal(blocked.status,503);
-  assert.equal((await blocked.json()).code,"TRANSLATOR_NOT_CONFIGURED");
+  const freeResult=await handleTranslationApi(make("/api/i18n/translate","POST",{to:"en",texts:["Beranda"]}),{});
+  assert.equal(freeResult.status,200,"Public free mode should really translate");
+  assert.equal((await freeResult.json()).translations[0],"Home");
+  assert.equal(observed.filter(x=>x==="mymemory").length,1);
+  const freeCached=await handleTranslationApi(make("/api/i18n/translate","POST",{to:"en",texts:["Beranda"]}),{});
+  assert.equal((await freeCached.json()).translations[0],"Home");
+  assert.equal(observed.filter(x=>x==="mymemory").length,1,"Free cached text should not burn daily quota");
   const env={AZURE_TRANSLATOR_KEY:"fake-value-for-testing",AZURE_TRANSLATOR_REGION:"southeastasia"};
   const translated=await handleTranslationApi(make("/api/i18n/translate","POST",{to:"en",texts:["Beranda","Pustaka"]}),env);
   assert.equal(translated.status,200);
