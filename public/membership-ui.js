@@ -21,6 +21,7 @@
     checkoutBusy: false,
     rateLimitUntil: 0,
     rateLimitAttempts: 0,
+    rateLimitSource: "airpay",
     rateLimitTimer: null
   };
 
@@ -64,8 +65,9 @@
     const sandboxBlocked = code === "AIRPAY_SANDBOX_PRODUCTION_BLOCKED";
     const unconfigured = code === "AIRPAY_KEY_NOT_CONFIGURED";
     const noIdentity = code === "ARYANZZ_IDENTITY_NOT_READY";
+    const localCooldown = code === "ARYANZZ_CHECKOUT_COOLDOWN";
     const rateLimited = code === "AIRPAY_RATE_LIMITED";
-    byId("membershipCheckoutErrorTitle").textContent = rateLimited
+    byId("membershipCheckoutErrorTitle").textContent = localCooldown ? "Jeda keamanan ARYANZZ (20 detik)" : rateLimited
       ? state.rateLimitAttempts > 1 ? "AirPay masih membatasi QRIS (429)" : "AirPay membatasi permintaan QRIS (429)" : merchantBlocked
       ? "AirPay menolak merchant (403)" 
       : apiForbidden
@@ -79,7 +81,9 @@
             : noIdentity
               ? "Identitas perangkat belum siap"
               : "Invoice belum berhasil dibuat";
-    byId("membershipCheckoutErrorText").textContent = rateLimited
+    byId("membershipCheckoutErrorText").textContent = localCooldown
+      ? "Lima percobaan QRIS dalam waktu singkat. ARYANZZ memberi jeda 20 detik agar tombol tidak diklik berulang; ini berbeda dengan batas resmi AirPay."
+      : rateLimited
       ? state.rateLimitAttempts > 1
         ? "AirPay kembali menolak permintaan. Tidak ada percobaan ulang otomatis; jeda berikutnya diperpanjang agar tidak terus ditolak."
         : "AirPay belum menerima pembuatan QRIS. ARYANZZ menghentikan permintaan selama jeda, tanpa percobaan ulang otomatis." : merchantBlocked
@@ -111,7 +115,7 @@
       retry.hidden = false;
       retry.disabled = blocked || state.checkoutBusy || !!state.activeOrderId;
       retry.textContent = blocked
-        ? "Jeda AirPay " + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
+        ? (state.rateLimitSource === "aryanzz" ? "Jeda ARYANZZ " : "Jeda AirPay ") + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
         : "Periksa kesiapan AirPay";
       const errorText = byId("membershipCheckoutErrorText");
       if (!blocked && errorText && !state.checkoutBusy) {
@@ -135,7 +139,11 @@
     const until = Number(details.rateLimitUntil) || Date.now() + seconds * 1000;
     state.rateLimitUntil = Math.max(Date.now(), until);
     state.rateLimitAttempts = Math.max(1, Number(details.rateLimitAttempts) || 1);
-    setCheckoutError("AirPay sedang membatasi pembuatan invoice QRIS.", "AIRPAY_RATE_LIMITED");
+    state.rateLimitSource = details.rateLimitSource === "aryanzz" || details.code === "ARYANZZ_CHECKOUT_COOLDOWN" ? "aryanzz" : "airpay";
+    setCheckoutError(
+      state.rateLimitSource === "aryanzz" ? "Jeda pengaman setelah 5 percobaan checkout." : "AirPay sedang membatasi pembuatan invoice QRIS.",
+      state.rateLimitSource === "aryanzz" ? "ARYANZZ_CHECKOUT_COOLDOWN" : "AIRPAY_RATE_LIMITED"
+    );
     syncAirPayCooldownUI();
     if (state.rateLimitUntil > Date.now() && !state.rateLimitTimer) {
       state.rateLimitTimer = window.setInterval(syncAirPayCooldownUI, 1000);
@@ -156,7 +164,9 @@
       } else if (!state.checkoutEnabled) {
         setCheckoutError("Konfigurasi checkout AirPay belum siap.", "AIRPAY_KEY_NOT_CONFIGURED");
       } else {
-        setCheckoutError("Pemeriksaan selesai. Jeda server sudah lewat, tetapi keberhasilan invoice belum dijamin oleh AirPay. Pilih satu metode untuk mencoba sekali.", "AIRPAY_RATE_LIMITED");
+        state.rateLimitAttempts = 0;
+        state.rateLimitUntil = 0;
+        setCheckoutError("Pemeriksaan selesai. Kesiapan API sudah dicek, tetapi pembuatan invoice masih bergantung pada AirPay.", "AIRPAY_RATE_LIMITED");
         const message = byId("membershipCheckoutErrorText");
         if (message) message.textContent = "Tidak ada invoice baru dibuat. Jika AirPay masih menolak (429), checkout akan dijeda lebih lama.";
       }
@@ -305,6 +315,8 @@
       items.append(make("p", "ary-membership-cart-empty", "Keranjang masih kosong. Tambahkan satu paket dari daftar Membership."));
       byId("membershipCartTotal").textContent = money(0);
       byId("membershipCartCheckout").disabled = true;
+      const hint = byId("membershipCartCheckoutHint");
+      if (hint) { hint.hidden = true; hint.textContent = ""; }
       return;
     }
     const price = priceForPeriod(plan, state.cart.period);
@@ -319,7 +331,18 @@
     row.append(remove);
     items.append(row);
     byId("membershipCartTotal").textContent = money(price);
-    byId("membershipCartCheckout").disabled = !!state.activeOrderId;
+    // A prior pending invoice should never make the cart button appear broken.
+    // Offer to reopen/check the same invoice instead of creating a duplicate.
+    const checkoutButton = byId("membershipCartCheckout");
+    checkoutButton.disabled = false;
+    checkoutButton.textContent = state.activeOrderId ? "Lihat tagihan sebelumnya →" : "Lanjut checkout →";
+    const hint = byId("membershipCartCheckoutHint");
+    if (hint) {
+      hint.hidden = !!state.identityReady && !state.activeOrderId;
+      hint.textContent = state.activeOrderId
+        ? "Ada tagihan yang belum berstatus final. Tekan tombol untuk melihat atau mengecek tagihan itu; tidak akan dibuat QRIS kedua."
+        : !state.identityReady ? "Akun/ID perangkat di HP ini belum siap. Tombol tetap bisa dibuka untuk melihat penyebabnya." : "";
+    }
   }
 
   function addToCart(plan) {
@@ -336,14 +359,39 @@
     byId("membershipCart").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function openCheckout() {
+  async function openCheckout() {
     const plan = state.cart && state.catalog?.plans?.find(item => item.id === state.cart.planId);
     if (!plan) {
       setMessage("Tambahkan paket Membership ke keranjang terlebih dahulu.", "warning");
       return;
     }
     if (state.activeOrderId) {
-      setMessage("Masih ada invoice yang menunggu status final AirPay. ARYANZZ mencegah pembuatan tagihan ganda.", "warning");
+      const originalOrderId = state.activeOrderId;
+      let previous = state.orders.find(order => order.id === originalOrderId && order.status === "pending");
+      if (!previous) {
+        try {
+          const status = await api("/api/membership/orders/status?orderId=" + encodeURIComponent(originalOrderId), { method: "GET" });
+          if (status.response.ok && status.data?.ok) previous = status.data.order;
+        } catch {}
+      }
+      if (previous && previous.status === "pending") {
+        showPayment(previous, {
+          qrUrl: previous.qrUrl,
+          payUrl: previous.payUrl,
+          totalAmount: previous.totalAmount,
+          feeAmount: previous.feeAmount,
+          expiryAt: previous.expiresAt
+        });
+        setMessage("Menampilkan kembali tagihan yang sudah ada. Tidak ada invoice kedua yang dibuat.", "pending");
+      } else if (previous && ["paid","expired","failed","rejected","cancelled"].includes(previous.status)) {
+        state.activeOrderId = "";
+        stopPolling();
+        await refreshMe().catch(() => {});
+        renderCart();
+        setMessage("Status tagihan sebelumnya: " + previous.status.toUpperCase() + ". Silakan lanjut checkout paket yang dipilih.", "info");
+      } else {
+        setMessage("Tagihan sebelumnya masih diperiksa AirPay. Buka riwayat atau periksa statusnya sebelum checkout baru.", "warning");
+      }
       return;
     }
     state.selectedPlan = plan;
@@ -520,6 +568,7 @@
     }
     byId("membershipPayment").scrollIntoView({ behavior: "smooth", block: "nearest" });
     startPolling(order.id);
+    renderCart();
   }
 
   async function submitCheckout(event) {
@@ -584,6 +633,7 @@
         error.retryAfterSeconds = Number(result.data.retryAfterSeconds || 0);
         error.rateLimitUntil = Number(result.data.rateLimitUntil || 0);
         error.rateLimitAttempts = Number(result.data.rateLimitAttempts || 0);
+        error.rateLimitSource = String(result.data.rateLimitSource || "airpay");
         throw error;
       }
 
@@ -593,7 +643,7 @@
     } catch (error) {
       const code = error?.code || "AIRPAY_CREATE_FAILED";
       setCheckoutError(error?.message || "Tidak dapat membuat invoice.", code);
-      if (code === "AIRPAY_RATE_LIMITED") showAirPayCooldown(error);
+      if (code === "AIRPAY_RATE_LIMITED" || code === "ARYANZZ_CHECKOUT_COOLDOWN") showAirPayCooldown(error);
       // The descriptive error lives in the checkout card. Avoid repeating the
       // same text underneath the card, as observed in the user's screenshots.
       setMessage("", "error");
@@ -728,6 +778,7 @@
     window.dispatchEvent(new CustomEvent("aryanzz:membership-updated", {detail:{tier: state.membership.tier || "free",billingPeriod:state.membership.billingPeriod || "monthly",status:state.membership.status || "free"}}));
     renderAccount();
     renderOrders();
+    renderCart();
     renderAutoReceipt(state.orders.find(order => order.status === "paid" && order.paidAt) || null);
     return true;
   }
@@ -870,7 +921,9 @@
     }
 
     if (config.rateLimited) {
-      setMessage("AirPay masih membatasi invoice QRIS (429). ARYANZZ tidak melakukan percobaan ulang otomatis.", "warning");
+      setMessage(config.rateLimitSource === "aryanzz"
+        ? "Jeda keamanan ARYANZZ selama 20 detik setelah 5 percobaan checkout. Tidak ada permintaan QRIS otomatis."
+        : "AirPay masih membatasi invoice QRIS (429). ARYANZZ tidak melakukan percobaan ulang otomatis.", "warning");
     }
     const pending = state.orders.find(order => order.status === "pending" && order.transactionId);
     if (pending && !state.activeOrderId) {
