@@ -6,7 +6,6 @@ let injected=false,busy=false;
 const now=()=>Date.now();
 const state=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"{}");return v&&typeof v==="object"?v:{}}catch{return {}}};
 const save=v=>{try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}};
-const isCooling=()=>{const s=state();return Math.max(Number(s.dismissUntil)||0,Number(s.lastLoadedAt)||0+COOLDOWN)>now()};
 function shouldSuppress(){
  const s=state(),t=now();
  return Number(s.dismissUntil)>t||Number(s.lastLoadedAt)>t-COOLDOWN;
