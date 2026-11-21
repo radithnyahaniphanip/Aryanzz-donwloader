@@ -6,9 +6,10 @@
   const style = $("aryAvatarStyle"), tone = $("aryAvatarColor");
   const mood = $("aryAvatarMood"), accessory = $("aryAvatarAccessory");
   const status = $("aryAvatarStatus");
-  if (!canvas || !style || !tone || !mood || !accessory) return;
+  // Language controls must work even if a browser disables Canvas.
+  if (canvas && style && tone && mood && accessory) {
   const ctx=canvas.getContext("2d");
-  if (!ctx) return;
+  if (ctx) {
   let seed=42;
   const palette=["#6d5df5","#29b6c8","#f59a58","#ef75ac","#3ac68a","#e4bb5f","#8fa9f8","#d86fe4"];
   const styles=["anime","voxel","pixel","comic","chibi","cyber","robot","minimal","fantasy"];
@@ -177,6 +178,8 @@
   $("aryAvatarDownload")?.addEventListener("click",download);
   $("aryAvatarApply")?.addEventListener("click",applyProfile);
   paint();
+  }
+  }
 
   /* Full-site UI localization. Languages are sourced from the provider's
    * verified list, not a hand-written collection of abbreviated ISO codes.
@@ -198,8 +201,12 @@
     "[translate='no']",".notranslate","[data-i18n-ignore]",
     "[contenteditable]","#aryLanguageSelect","#aryLanguageStatus",
     "#profileAvatar","#profileAccountEmail","#profileRandomId",
-    "#profileName","#membershipQrCode","#membershipQrImage",
-    ".ary-library-file-name",".download-filename"
+    "#profileName","#profileDisplayName","#membershipQrCode","#membershipQrImage",
+    ".ary-library-file-name",".download-filename",
+    "#history .ary-library-item","#history .ary-library-card",
+    "#membershipHistory",".ary-membership-history",
+    "#profile .ary-profile2-name","#profile .ary-profile2-bio",
+    "[data-user-generated]","[data-private]"
   ].join(",");
   let availableLanguages=[],serviceReady=false,selected="id",generation=0;
   let running=false,observer=null,pendingTimer=null;
