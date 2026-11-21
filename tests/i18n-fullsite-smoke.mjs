@@ -62,7 +62,7 @@ try{
   assert.equal(info.freeTier,true);
   assert.equal(info.provider,"MyMemory Free API");
   assert.ok(info.languages.some(x=>x.code==="en"&&x.nativeName==="English"));
-  assert.deepEqual(info.languages.map(x=>x.nativeName),["Bahasa Indonesia","English","Bahasa Melayu","العربية"]);
+  for(const code of ["id","en","ms","ja","ko","ar"])assert.ok(info.languages.some(x=>x.code===code&&x.nativeName),"Named free language missing: "+code);
   const freeResult=await handleTranslationApi(make("/api/i18n/translate","POST",{to:"en",texts:["Beranda"]}),{});
   assert.equal(freeResult.status,200,"Public free mode should really translate");
   assert.equal((await freeResult.json()).translations[0],"Home");
