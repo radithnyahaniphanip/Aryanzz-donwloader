@@ -255,7 +255,7 @@
     const formats=Array.isArray(info?.formats)?info.formats:[];
     const providerNeedsDownloadUrl=info?.providerName==="Public API";
     return formats.filter(item=>item?.mode==="video"&&
-      ["mp4","m4v"].includes(String(item.ext||"").toLowerCase())&&
+      String(item.ext||"").toLowerCase()==="mp4"&&
       !item.videoOnly&&Number(item.height)>0&&
       (providerNeedsDownloadUrl?!!item.downloadUrl:!!item.url));
   }
@@ -1095,7 +1095,7 @@
       try{
         // Explicit instant MP4 mode: never launch the browser FFmpeg/muxing
         // engine. Video-only streams are not complete downloadable MP4s.
-        if(mode==="video"&&(selected.videoOnly||!["mp4","m4v"].includes(String(selected.ext||"").toLowerCase())))
+        if(mode==="video"&&(selected.videoOnly||!["mp4"].includes(String(selected.ext||"").toLowerCase())))
           throw new Error("Provider tidak mengirim satu MP4 lengkap pada kualitas ini.");
         return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality);
       }catch(error){
