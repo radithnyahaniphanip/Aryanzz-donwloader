@@ -1,0 +1,96 @@
+// ARYANZZ V2 <-> optional Node.js @coflyn/scrapr (MIT) service.
+// Do not bundle Node-only dependencies or run Playwright inside Cloudflare Workers.
+// Keep credentials server-side. Do not claim public extractors are always available.
+const GROUPS=[
+  ["tiktok","TikTok"],["youtube","YouTube"],["instagram","Instagram"],
+  ["facebook","Facebook"],["twitter","X / Twitter"],["threads","Threads"],
+  ["pinterest","Pinterest"],["reddit","Reddit"],["spotify","Spotify"],
+  ["applemusic","Apple Music"],["soundcloud","SoundCloud"],["bandcamp","Bandcamp"],
+  ["bilibili","Bilibili"],["douyin","Douyin"],["pixiv","Pixiv"],
+  ["rednote","RedNote"],["terabox","TeraBox"],["resolver","File / Shortlink"],
+  ["anime","Anime"],["comic","Komik / Manga"]
+].map(([id,name])=>({id,name}));
+const CLIENT_BUCKETS=new Map();
+function respond(data,status=200){
+  return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8",
+    "cache-control":"no-store","x-content-type-options":"nosniff"}});
+}
+function bridgeConfig(env){
+  const token=typeof env?.SCRAPR_BRIDGE_TOKEN==="string"?env.SCRAPR_BRIDGE_TOKEN:"";
+  const value=typeof env?.SCRAPR_BRIDGE_URL==="string"?env.SCRAPR_BRIDGE_URL.trim():"";
+  if(token.length<24||!value)return null;
+  try{
+    const url=new URL(value);
+    if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash)return null;
+    if(/^(localhost|127\.|10\.|192\.168\.|172\.)|\.local$|\.internal$/i.test(url.hostname))return null;
+    return {url:url.origin,token};
+  }catch{return null}
+}
+async function upstream(config,path,method="GET",body=null,headers={},timeout=7000){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+  try{
+    const response=await fetch(config.url+path,{method,
+      headers:{"authorization":"Bearer "+config.token,"accept":"application/json",
+        ...(body?{"content-type":"application/json"}:{}),...headers},
+      body:body?JSON.stringify(body):undefined,redirect:"error",cache:"no-store",signal:controller.signal});
+    const text=(await response.text()).slice(0,220000);
+    let json;try{json=JSON.parse(text)}catch{return{status:502,data:{ok:false,error:"Backend Scrapr tidak mengirim JSON yang valid."}}}
+    return{status:response.status,data:json};
+  }finally{clearTimeout(timer)}
+}
+export async function handleScraprApi(request,env){
+  const u=new URL(request.url),path=u.pathname,config=bridgeConfig(env);
+  if(path==="/api/scrapr/status"&&request.method==="GET"){
+    if(!config)return respond({ok:true,connected:false,groups:GROUPS,
+      message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
+    try{
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+      let response;try{response=await fetch(config.url+"/health",{cache:"no-store",signal:controller.signal,redirect:"error"})}finally{clearTimeout(timer)}
+      const data=await response.json();
+      return respond({ok:true,connected:response.ok&&data?.ok===true,groups:GROUPS,
+        provider:"@coflyn/scrapr",version:data.version||"1.4.0",methodCount:Number(data.methodCount)||0});
+    }catch{return respond({ok:true,connected:false,groups:GROUPS,message:"Server Scrapr terdaftar tetapi belum dapat dijangkau."})}
+  }
+  if(path==="/api/scrapr/catalog"&&request.method==="GET"){
+    if(!config)return respond({ok:true,connected:false,groups:GROUPS,methods:[],
+      message:"Mesin Node.js Scrapr belum terhubung; jalankan sidecar dan konfigurasi SCRAPR_BRIDGE_URL serta SCRAPR_BRIDGE_TOKEN."});
+    try{
+      const result=await upstream(config,"/catalog");
+      if(result.status!==200||!Array.isArray(result.data.methods))
+        return respond({ok:true,connected:false,groups:GROUPS,methods:[],message:"Katalog Scrapr belum dapat dibaca."});
+      const methods=result.data.methods.filter(x=>x&&typeof x.method==="string"&&/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}$/i.test(x.method))
+        .slice(0,180).map(x=>({method:x.method,group:String(x.group||"").slice(0,30),
+          label:String(x.label||x.method).slice(0,130),name:String(x.name||x.method).slice(0,80),
+          inputType:x.inputType==="query"?"query":"url",enabled:x.enabled!==false,
+          reason:String(x.reason||"").slice(0,140)}));
+      return respond({ok:true,connected:true,groups:GROUPS,methods,methodCount:methods.length,provider:"@coflyn/scrapr"});
+    }catch{return respond({ok:true,connected:false,groups:GROUPS,methods:[],message:"Mesin Node.js Scrapr belum merespons."})}
+  }
+  if(path!=="/api/scrapr/resolve"||request.method!=="POST")
+    return respond({ok:false,error:"Endpoint Scrapr tidak ditemukan."},404);
+  if(!config)return respond({ok:false,code:"SCRAPR_NOT_CONFIGURED",
+    error:"Mesin Scrapr belum dihosting. Library Node.js tidak bisa dijalankan langsung pada Worker."},503);
+  const ip=request.headers.get("cf-connecting-ip")||"unknown";
+  const bucket=CLIENT_BUCKETS.get(ip)||{start:Date.now(),count:0};
+  if(Date.now()-bucket.start>60000){bucket.start=Date.now();bucket.count=0;}
+  if(++bucket.count>12)return respond({ok:false,error:"Batas 12 permintaan Scrapr per menit tercapai."},429);
+  CLIENT_BUCKETS.set(ip,bucket);if(CLIENT_BUCKETS.size>650)CLIENT_BUCKETS.clear();
+  const declared=Number(request.headers.get("content-length")||0);
+  if(declared>8192)return respond({ok:false,error:"Permintaan terlalu besar."},413);
+  let body;try{
+    const raw=await request.text();
+    if(raw.length>8192)return respond({ok:false,error:"Permintaan terlalu besar."},413);
+    body=JSON.parse(raw);
+  }catch{return respond({ok:false,error:"Body JSON tidak valid."},400)}
+  const method=String(body?.method||""),input=String(body?.input||"").trim();
+  if(!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}$/i.test(method)||input.length<2||input.length>2048)
+    return respond({ok:false,error:"Metode atau input tidak valid."},400);
+  try{
+    const result=await upstream(config,"/resolve","POST",
+      {method,input,format:body?.format==="mp3"?"mp3":"mp4",quality:String(body?.quality||"320")},
+      {"x-aryanzz-ip":ip},39000);
+    const status=[200,400,401,413,422,429,502,503].includes(result.status)?result.status:502;
+    return respond({...result.data,method},status);
+  }catch{return respond({ok:false,code:"SCRAPR_UPSTREAM_UNAVAILABLE",
+    error:"Mesin Scrapr belum merespons. Cek server Node.js atau coba downloader ARYANZZ yang lama."},502)}
+}
