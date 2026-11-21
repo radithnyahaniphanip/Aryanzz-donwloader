@@ -1801,9 +1801,11 @@ function socialNetworkPlan(selected=0){
     const download=make("button","primary","⬇ Unduh MP4 melalui server");download.type="button";download.disabled=true;download.hidden=!!controls;
     const stop=make("button","tag","Hentikan pemantauan");stop.type="button";stop.hidden=true;
     const status=make("small","muted","Memeriksa ketersediaan kualitas HD yang asli…");status.setAttribute("aria-live","polite");
+    const readyLink=make("a","primary ary-railway-file-ready","⬇ Simpan MP4 yang sudah siap");
+    readyLink.hidden=true;readyLink.rel="noopener";
     const meter=make("progress");meter.max=100;meter.value=0;meter.hidden=true;meter.style.width="100%";
     const actions=make("div","feature-row");actions.append(check,download,stop);
-    panel.append(guide,select,actions,meter,status);box.append(panel);
+    panel.append(guide,select,actions,meter,status,readyLink);box.append(panel);
     let jobId=null,controller=null;
     const getJSON=async(url,options={})=>{
       const response=await fetch(url,{...options,cache:"no-store",headers:{"accept":"application/json",...(options.headers||{})}});
@@ -1882,7 +1884,7 @@ function socialNetworkPlan(selected=0){
         }else{
           status.textContent=heights.length+" kualitas tersedia. Pilih resolusi lalu unduh.";
         }
-      }catch(error){if(runIsCurrent())status.textContent="Pemeriksaan MP4 Railway gagal: "+String(error.message||error).slice(0,200);}
+      }catch(error){if(runIsCurrent())status.textContent="Kualitas HD belum bisa diverifikasi: "+String(error.message||error).slice(0,220)+". MP4 langsung tetap dapat dipakai jika tersedia."; }
       finally{if(runIsCurrent())check.disabled=false}
     });
     stop.addEventListener("click",()=>{
@@ -1896,6 +1898,7 @@ function socialNetworkPlan(selected=0){
       controller=new AbortController();
       const signal=controller.signal;
       download.disabled=true;select.disabled=true;check.disabled=true;stop.hidden=false;meter.hidden=false;meter.value=0;
+      readyLink.hidden=true;readyLink.removeAttribute("href");
       if(controls?.start)controls.start.disabled=true;
       status.textContent="Meminta server menggabungkan video dan audio menjadi MP4…";
       try{
@@ -1926,9 +1929,14 @@ function socialNetworkPlan(selected=0){
           if(state.status==="failed")throw new Error(state.error||"Ekstraksi server gagal.");
         }
         if(!final)throw new Error("Batas waktu pekerjaan MP4 terlampaui. Jangan mengulangi terlalu sering.");
-        const link=make("a");
-        link.href=base+"/file";link.download="ARYANZZ-YouTube-"+id+"-"+select.value+"p.mp4";
-        document.body.append(link);link.click();link.remove();
+        readyLink.href=base+"/file";
+        readyLink.download="ARYANZZ-YouTube-"+id+"-"+select.value+"p.mp4";
+        readyLink.textContent="⬇ Simpan MP4 "+select.value+"p yang siap";
+        readyLink.hidden=false;
+        // Android can suppress delayed automatic downloads after async muxing.
+        // Keep a real, user-clickable fallback rather than claiming success.
+        try{readyLink.click()}catch{}
+        status.textContent="MP4 selesai dibuat. Jika Chrome tidak mengunduh otomatis, tekan 'Simpan MP4' di bawah ini.";
         meter.value=100;
       }catch(error){
         if(runIsCurrent())status.textContent=String(error.message||error).slice(0,230);
