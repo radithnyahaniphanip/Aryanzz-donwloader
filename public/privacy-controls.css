@@ -11,7 +11,7 @@
 .ary-notif-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.ary-notif-head h2{font-size:20px;margin:3px 0 13px}.ary-notif-head small{font-size:10px;letter-spacing:.15em;opacity:.8}
 .ary-notif-head button,.ary-notif-actions button{border:1px solid #8ca4c454;border-radius:10px;background:#1b2e4c;color:inherit;padding:9px 11px;cursor:pointer}.ary-notif-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:13px}.ary-notif-actions button{font-size:11px}.ary-notif-actions button.active{background:#2f5fa8}
 .ary-notif-list{display:grid;gap:9px}.ary-notif-item{padding:13px;border:1px solid #6683ad55;border-radius:13px;background:#172944}.ary-notif-item.unread{border-color:#6dbed0;background:#203e59}.ary-notif-item b{display:block;font-size:13px}.ary-notif-item p{font-size:12px;line-height:1.55;margin:6px 0}.ary-notif-item small{display:block;font-size:10px;opacity:.7}
-@media(max-width:899px){.ary-desktop-notif-trigger,nav.nav button[data-nav="privacy"]{display:none!important}.ary-notifications-panel{top:70px;right:10px}}
+@media(max-width:899px){body nav.nav button.ary-desktop-notif-trigger,body nav.nav button[data-nav="privacy"]{display:none!important}.ary-notifications-panel{top:70px;right:10px}}
 /* Override deep hard-coded dark surfaces in the existing V1/V2 visual modules. */
 html[data-ary-appearance="light"]{color-scheme:light;--bg:#f5f7fc;--panel:#fff;--line:#d3ddea;--txt:#14263e;--muted:#536781;--ary-bg:#f5f7fc;--ary-surface:#fff;--ary-v2-text:#14263e;--ary-v2-bg:#f5f7fc}
 html[data-ary-appearance="light"] body,html[data-ary-appearance="light"] body[data-ary-theme="custom"]{background:#f5f7fc!important;color:#14263e!important}
