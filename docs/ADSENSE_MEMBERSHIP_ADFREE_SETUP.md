@@ -13,7 +13,7 @@ ARYANZZ tidak lagi membuat kartu promosi homepage, tombol Shopee/Lazada, atau ik
    - `ADSENSE_AUTO_ADS_ENABLED`: `true`
    Tidak ada biaya API key untuk integrasi ini, tetapi akun AdSense dan kepatuhan kebijakannya tetap diperlukan.
 4. Deploy bila perlu dan periksa `GET /api/ads/config`: `enabled: true` hanya jika kedua variabel valid. Periksa juga status persetujuan iklan pada akun AdSense.
-5. Untuk `ads.txt` ikuti **kode persis** dari akun AdSense (biasanya `google.com, pub-..., DIRECT, f08c47fec0942fa0`); jangan menerbitkan ID iklan palsu. Tambahkan setelah ID diketahui.
+5. Saat kedua variabel benar, Worker secara otomatis menerbitkan `/ads.txt` berisi baris seller AdSense dari Publisher ID yang terkonfigurasi (`google.com, pub-..., DIRECT, f08c47fec0942fa0`). Jangan menerbitkan nomor contoh. Jika belum diatur, `/ads.txt` mengembalikan HTTP 404. Pastikan verifikasi persetujuan situs berhasil di dashboard AdSense.
 
 Worker menggunakan `keep_vars = true` agar variabel dashboard tetap dipertahankan saat rilis. Nilai publisher ID bersifat publik dan bukan API key pembayaran. **Jangan** kirim token pembayaran / API rahasia di chat.
 
@@ -35,3 +35,5 @@ Riwayat pembelian yang memenuhi syarat juga dibaca dari catatan pembayaran serve
 ## Verifikasi
 
 Jalankan `npm run test:release`, lalu tinjau GitHub Actions rilis dan pembukaan laman pada Android/desktop. Cek `/api/ads/config`, `/api/membership/ads-entitlement`, dan kartu Membership. **Jangan** menyatakan iklan atau QRIS beroperasi tanpa verifikasi di akun penyedia masing-masing.
+
+**Catatan domain:** nama `*.workers.dev` tidak dijamin diterima Google AdSense. Jika pemeriksaan situs tidak menerima subdomain tersebut, gunakan domain kustom yang kamu miliki dan selesaikan pemeriksaan ulang. Tidak ada mekanisme sah untuk mengakali verifikasi atau memaksa jaringan memilih iklan brand tertentu.
