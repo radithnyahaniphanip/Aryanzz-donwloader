@@ -1323,6 +1323,30 @@ function parseBingSocialVideoResults(html,platform,query,seen,desiredMode="video
   }
   return out;
 }
+/* Secondary RSS search path. XML is parsed as inert text, links are validated
+ * against the selected platform and media route, and no result is fabricated.
+ * This is useful when Bing/DDG HTML changes or blocks Worker visitors. */
+function parseBingRssSocialResults(xml,platform,query,seen,desiredMode="video"){
+ const out=[],domains=socialSearchDomains(platform);
+ for(const match of String(xml||"").matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)){
+  const block=match[1];
+  const field=tag=>decodeSearchHtml((block.match(new RegExp("<"+tag+"\\b[^>]*>([\\s\\S]*?)<\\/"+tag+">","i"))?.[1]||"")
+   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi,"$1").replace(/<[^>]+>/g," ")).trim();
+  const href=field("link"),title=field("title"),snippet=field("description");
+  if(!href||!title)continue;
+  let link;try{link=new URL(href)}catch{continue}
+  if(link.protocol!=="https:"||!domains.some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain)))continue;
+  const key=freePlatformKey(link.href);if(!key)continue;
+  if(key==="tiktok"&&!(desiredMode==="image"?/\/photo\//i.test(link.pathname):/\/video\//i.test(link.pathname)))continue;
+  if(key==="instagram"&&!(desiredMode==="image"?/\/(?:p|share)\//i.test(link.pathname):/\/(?:p|reel|tv|share)\//i.test(link.pathname)))continue;
+  if(key==="pinterest"&&!/\/pin\//i.test(link.pathname))continue;
+  if(publicSearchRelevance(query,title+" "+snippet)<0.17)continue;
+  const url=link.href.split("#")[0];if(seen.has(url))continue;
+  seen.add(url);out.push({title,url,snippet,platform:key,searchProvider:"Bing RSS"});
+  if(out.length>=35)break;
+ }
+ return out;
+}
 async function verifyYouTubeSearchResult(result,requestUrl,desiredMode="video"){
   const searchOnly=()=>({...result,platform:"youtube",verified:false,downloadable:false,searchOnly:true,mediaMode:desiredMode,channel:"YouTube · stream belum diverifikasi"});
   const videoId=youtubeVideoId(result.url);
@@ -1579,6 +1603,26 @@ async function searchSocial(request){
     });
     let googleCandidateCount=0;
     for(const page of googlePages){const parsed=parseGoogleSocialVideoResults(page,platform,query,seen,desiredMode);googleCandidateCount+=parsed.length;candidates.push(...parsed)}
+    // Add an HTML-independent public index path for TikTok (still scoped to TikTok).
+    // This never claims a title is downloadable before the user verifies its link.
+    let rssCandidateCount=0,rssRequested=false;
+    if((platform==="tiktok"||platform==="tiktoklite")&&
+       !candidates.some(item=>canonicalPlatformId(platformIdForUrl(item.url)||"")==="tiktok"&&
+         strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6)){
+      rssRequested=true;
+      const rssTerms=[query,query+" video"];
+      const rssPages=await boundedLookup(rssTerms,async term=>{
+        const url=new URL("https://www.bing.com/search");
+        url.searchParams.set("q","site:tiktok.com "+term);
+        url.searchParams.set("format","rss");
+        const response=await fetch(url.href,{headers:{accept:"application/rss+xml,application/xml,text/xml","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/2.0; media title indexing)"},signal:AbortSignal.timeout(5500),cache:"no-store"});
+        return response.ok?await response.text():"";
+      },2);
+      for(const xml of rssPages){
+        const indexed=parseBingRssSocialResults(xml,platform,query,seen,desiredMode);
+        rssCandidateCount+=indexed.length;candidates.push(...indexed);
+      }
+    }
     let tiktokPageDiagnostics={status:null,bytes:0,count:0,queries:[]};
     if((platform==="tiktok"||platform==="tiktoklite")||(platform==="all"&&!candidates.some(item=>platformIdForUrl(item.url)==="tiktok"))){
       const directPages=await Promise.all(variants.slice(0,platform==="all"?1:3).map(term=>searchTikTokPublicPage(term,desiredMode)));
@@ -1663,7 +1707,7 @@ async function searchSocial(request){
     const verifiedCount=resultsWithThumbnails.filter(item=>item.verified===true&&item.downloadable===true).length;
     const verificationFailedCount=Math.max(0,checked.length-verifiedResults.length);
     const unsupportedCandidateCount=Math.max(0,candidates.length-platformScopedCandidates.length);
-    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
+    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
 }
 
 function imageSafeFilename(title,index,ext){
