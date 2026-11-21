@@ -52,12 +52,12 @@ function init(){
  bell.id="aryNotifBell";bell.type="button";bell.className="ary-notif-bell";
  bell.setAttribute("aria-expanded","false");bell.setAttribute("aria-controls","aryNotifications");
  bell.setAttribute("aria-label","Buka notifikasi");
- bell.innerHTML='<span aria-hidden="true">♧</span><b id="aryNotifBadge" hidden>0</b>';
+ bell.innerHTML='<span aria-hidden="true">🔔</span><b id="aryNotifBadge" hidden>0</b>';
  const header=document.querySelector("#home .v674-top-actions")||document.querySelector("#home .v674-top");
  header?.append(bell);
  const navBell=document.createElement("button");
  navBell.type="button";navBell.className="ary-desktop-notif-trigger";
- navBell.innerHTML='<span class="nav-icon" aria-hidden="true">♧</span><span>Notifikasi</span>';
+ navBell.innerHTML='<span class="nav-icon" aria-hidden="true">🔔</span><span>Notifikasi</span>';
  navBell.setAttribute("aria-label","Buka notifikasi");
  privacyButton.after(navBell);
  navBell.addEventListener("click",()=>bell.click());
