@@ -44,7 +44,7 @@ assert.match(pCss, /@media\(min-width:900px\)/,"Desktop navigation must retain t
 assert.match(pCss, /body nav\.nav\s*\{[\s\S]*?display:flex!important/,"Desktop must use a vertical flex navigation");
 
 assert.match(html, /id="membershipCheckoutSupport"/,"Merchant recovery link must be present in checkout");
-assert.match(membership, /supportLink\.hidden = !\(merchantBlocked \|\| apiForbidden\)/,"Merchant support link should be visible for explicit blocks and generic 403 API denial");
+assert.match(membership, /supportLink\.hidden = !\(merchantBlocked \|\| apiForbidden \|\| \(rateLimited && state\.rateLimitOrigin !== "provider"\)\)/,"Merchant support link should remain available for 403 and unexplained 429 failures");
 assert.match(html, /href="https:\/\/airpaygateway\.site\/masuk"/,"Merchant recovery action must point to the official AirPay sign-in");
 
 assert.ok(membership.includes("membershipCheckoutError")&&membership.includes("membershipQrLoading")&&membership.includes("membershipPaymentCountdown"),"Payment must retain genuine QR loading and a 10-minute checkout countdown");

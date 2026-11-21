@@ -115,6 +115,15 @@ function planFor(id) {
   return PLANS.find(plan => plan.id === String(id || "")) || null;
 }
 
+function effectiveCheckoutExpiry(order) {
+  // Never hide a paid-for gateway QR while AirPay still says it is valid.
+  // Old ARYANZZ orders contained a shorter, arbitrary 10-minute UI deadline;
+  // AirPay's returned expiry_at (often 15m) is the real QR expiration.
+  const providerExpiry = Date.parse(String(order.expiryAt || ""));
+  if (Number.isFinite(providerExpiry) && providerExpiry > 0) return providerExpiry;
+  return Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
+}
+
 function publicOrder(order) {
   return {
     id: order.id,
@@ -130,8 +139,8 @@ function publicOrder(order) {
     paidAt: order.paidAt || null,
     expiresAt: order.expiryAt || null,
     gatewayExpiresAt: order.expiryAt || null,
-    checkoutExpiresAt: order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000),
-    checkoutExpired: order.status === "pending" && Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000)),
+    checkoutExpiresAt: effectiveCheckoutExpiry(order),
+    checkoutExpired: order.status === "pending" && Date.now() >= effectiveCheckoutExpiry(order),
     replacementAllowed: replacementAllowed(order),
     awaitingFinalSettlement: replacementAllowed(order),
     transactionId: order.transactionId || null,
@@ -253,50 +262,44 @@ export class MembershipStore {
   }
 
   async airPayCooldown() {
-    // V3 intentionally does NOT inherit V2's artificial exponential countdown.
-    // Previously a missing Retry-After became 90, 180, 360, 720 seconds...
-    // Old entries do not record whether that wait came from AirPay or us.
-    // Only V3's explicit provider Retry-After or brief local safety pause applies.
-    const record = await this.ctx.storage.get("airpay-create-rate-limit-v3") || {};
+    // Only an EXPLICIT upstream Retry-After is a merchant-wide pause.
+    // Earlier ARYANZZ v2/v3 records included our own 20-360s artificial
+    // cooldowns and must NEVER lock a newly registered user or device.
+    const record = await this.ctx.storage.get("airpay-provider-retry-after-v4") || {};
     const until = Number(record.until) || 0;
     return {
       until,
       retryAfterSeconds: Math.max(0, Math.ceil((until - Date.now()) / 1000)),
       consecutive: Number(record.consecutive) || 0,
-      origin: String(record.origin || "local")
+      origin: until > Date.now() ? "provider" : null
     };
   }
 
   async recordAirPay429(retryAfterHeader) {
     const now = Date.now();
-    const previous = await this.ctx.storage.get("airpay-create-rate-limit-v3") || {};
-    const consecutive = Number(previous.last429At) > now - 60 * 60 * 1000
-      ? Math.min(20, (Number(previous.consecutive) || 0) + 1) : 1;
     const raw = String(retryAfterHeader ?? "").trim();
     let providerSeconds = null;
-    if (/^\d+$/.test(raw)) {
-      providerSeconds = Math.ceil(Number(raw));
+    if (/^\d+$/.test(raw) && Number.isSafeInteger(Number(raw))) {
+      providerSeconds = Number(raw);
     } else if (raw) {
       const date = Date.parse(raw);
       if (Number.isFinite(date)) providerSeconds = Math.max(0, Math.ceil((date - now) / 1000));
     }
-    // AirPay's explicit Retry-After is authoritative. When absent, impose only
-    // 20s of local safety delay; never invent an escalating 6-minute ban.
-    const hasProviderWait = providerSeconds !== null && Number.isFinite(providerSeconds);
-    const seconds = hasProviderWait ? Math.max(20, providerSeconds) : 20;
-    const record = {
-      until: now + seconds * 1000,
-      last429At: now,
-      consecutive,
-      origin: hasProviderWait ? "provider" : "local"
-    };
-    await this.ctx.storage.put("airpay-create-rate-limit-v3", record);
-    return {
-      retryAfterSeconds: seconds,
-      rateLimitUntil: record.until,
-      consecutive,
-      rateLimitOrigin: record.origin
-    };
+    // HTTP 429 without Retry-After does NOT prove there is a merchant-wide
+    // ban for all customers. Do not store a shared synthetic 20s wait.
+    // Per-user 5-attempt/20s abuse controls remain in localCheckoutRateStatus.
+    if (providerSeconds === null) {
+      return { retryAfterSeconds: 0, rateLimitUntil: 0, consecutive: 1, rateLimitOrigin: "unconfirmed" };
+    }
+    const previous = await this.ctx.storage.get("airpay-provider-retry-after-v4") || {};
+    const consecutive = Number(previous.last429At) > now - 60 * 60 * 1000
+      ? Math.min(20, (Number(previous.consecutive) || 0) + 1) : 1;
+    const until = Math.max(Number(previous.until) || 0, now + providerSeconds * 1000);
+    await this.ctx.storage.put("airpay-provider-retry-after-v4", {
+      until, last429At: now, consecutive, origin: "provider"
+    });
+    return { retryAfterSeconds: Math.max(0, Math.ceil((until - now) / 1000)),
+      rateLimitUntil: until, consecutive, rateLimitOrigin: "provider" };
   }
 
   // ARYANZZ's own anti-spam guard is separate from AirPay's HTTP 429.
@@ -720,8 +723,8 @@ export class MembershipStore {
         if (response.status === 429) {
           const cooldown = await this.recordAirPay429(response.headers.get("retry-after"));
           const error = new Error(cooldown.rateLimitOrigin === "provider"
-            ? "AirPay mengembalikan HTTP 429 beserta waktu jeda. Belum ada QRIS resmi; coba kembali hanya setelah jeda selesai."
-            : "AirPay menolak pembuatan QRIS (HTTP 429) tanpa waktu tunggu. ARYANZZ memberi jeda 20 detik tanpa menambahnya secara otomatis.");
+            ? "AirPay menolak QRIS (429) dan memberi batas tunggu resmi. Belum ada invoice yang dapat dibayar."
+            : "AirPay belum menerbitkan QRIS (HTTP 429). Tidak ada batas tunggu resmi; ARYANZZ tidak akan mengunci pengguna baru atau menambah timer otomatis.");
           error.code = "AIRPAY_RATE_LIMITED";
           error.retryAfterSeconds = cooldown.retryAfterSeconds;
           error.rateLimitUntil = cooldown.rateLimitUntil;
@@ -789,11 +792,11 @@ export class MembershipStore {
       }
       order.expiryAt = invoice.expiry_at || new Date(now + 15 * 60 * 1000).toISOString();
       const gatewayExpiry = Date.parse(order.expiryAt);
-      order.checkoutExpiresAt = Number.isFinite(gatewayExpiry)
-        ? Math.min(now + 10 * 60 * 1000, gatewayExpiry)
-        : now + 10 * 60 * 1000;
-      order.note = "Invoice QRIS dibuat. Sesi checkout ARYANZZ berlaku 10 menit; status gateway tetap direkonsiliasi sampai final.";
+      order.checkoutExpiresAt = Number.isFinite(gatewayExpiry) && gatewayExpiry > now
+        ? gatewayExpiry : now + 10 * 60 * 1000;
+      order.note = "Invoice QRIS resmi dibuat. Kode dapat dipindai hingga expiry_at dari AirPay; pembayaran diverifikasi server.";
       await this.ctx.storage.delete("airpay-merchant-block");
+      await this.ctx.storage.delete("airpay-provider-retry-after-v4");
       await this.ctx.storage.delete("airpay-create-rate-limit-v3");
       await this.ctx.storage.delete("airpay-create-rate-limit-v2");
       await this.ctx.storage.delete("airpay-create-rate-limit-until");
@@ -834,11 +837,11 @@ export class MembershipStore {
         code,
         error: code === "AIRPAY_INVALID_API_KEY" || code === "AIRPAY_RATE_LIMITED" ? order.note : "Invoice AirPay gagal dibuat. " + order.note,
         ...(code === "AIRPAY_RATE_LIMITED" ? {
-          retryAfterSeconds: error.retryAfterSeconds || 20,
-          rateLimitUntil: error.rateLimitUntil || Date.now() + 20000,
+          retryAfterSeconds: error.retryAfterSeconds ?? 0,
+          rateLimitUntil: error.rateLimitUntil ?? 0,
           rateLimitAttempts: error.rateLimitAttempts || 1,
           rateLimitSource: "airpay",
-          rateLimitOrigin: error.rateLimitOrigin || "local"
+          rateLimitOrigin: error.rateLimitOrigin || "unconfirmed"
         } : {})
       }, code === "AIRPAY_RATE_LIMITED" ? 429 : ["AIRPAY_INVALID_API_KEY", "AIRPAY_MERCHANT_BLOCKED", "AIRPAY_API_FORBIDDEN"].includes(code) ? 503 : 502);
     }

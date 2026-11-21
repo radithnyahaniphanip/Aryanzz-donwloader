@@ -103,7 +103,8 @@ try {
   assert.equal(created.order.amount, 10000);
   assert.equal(created.order.totalAmount, 10365, "the Starter invoice includes the published AirPay fee");
   assert.equal(created.order.checkoutExpired, false);
-  assert.equal(created.order.checkoutExpiresAt - created.order.createdAt, 10 * 60 * 1000);
+  assert.ok(created.order.checkoutExpiresAt - created.order.createdAt >= 14 * 60 * 1000,
+    "QR must remain available for AirPay's full 15-minute validity, not ARYANZZ's previous 10-minute limit");
   assert.equal(created.payment.qrUrl, "https://airpaygateway.site/qr/smoke.png");
 
   const methods = await store.fetch(request("/api/membership/payment-methods"));
@@ -123,12 +124,21 @@ try {
   assert.equal(createCalls, 1, "AirPay should receive only one create request for the pending order");
 
   const storedOrder = await storage.get("order:" + created.order.id);
-  storedOrder.checkoutExpiresAt = Date.now() - 1;
+  storedOrder.checkoutExpiresAt = Date.now() - 1; // legacy premature 10-minute UI expiry
   await storage.put("order:" + storedOrder.id, storedOrder);
+  const legacyCheckout = await store.fetch(request("/api/membership/orders/status?orderId=" + encodeURIComponent(created.order.id)));
+  const legacyCheckoutData = await legacyCheckout.json();
+  assert.equal(legacyCheckoutData.order.status, "pending");
+  assert.equal(legacyCheckoutData.order.checkoutExpired, false,
+    "A previous local timeout must not hide the still-valid provider QR");
+
+  const trulyExpired = await storage.get("order:" + created.order.id);
+  trulyExpired.expiryAt = new Date(Date.now() - 2000).toISOString();
+  await storage.put("order:" + trulyExpired.id, trulyExpired);
   const expiredCheckout = await store.fetch(request("/api/membership/orders/status?orderId=" + encodeURIComponent(created.order.id)));
   const expiredCheckoutData = await expiredCheckout.json();
-  assert.equal(expiredCheckoutData.order.status, "pending", "the backend keeps reconciling the real AirPay invoice after the local 10-minute checkout closes");
-  assert.equal(expiredCheckoutData.order.checkoutExpired, true, "the 10-minute checkout must be hidden from the customer after timeout");
+  assert.equal(expiredCheckoutData.order.status, "pending", "an expired QR can still reconcile a late-paid transaction");
+  assert.equal(expiredCheckoutData.order.checkoutExpired, true, "QR must close only after its actual AirPay expiry");
 
   // AirPay's dashboard signs webhook.test with a sandbox key, not the live
   // invoice key. Test events must return 200 without changing an order.
