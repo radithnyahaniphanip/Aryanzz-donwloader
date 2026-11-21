@@ -25,6 +25,8 @@ function activate(shouldActivate=true){
   modeOn=true;
   window.ARYANZZPlaylistMode=true;
   document.body.dataset.aryanzzMediaMode="playlist";
+  const mediaCard=document.querySelector("#home .v674-download");
+  if(mediaCard)mediaCard.dataset.mode="playlist";
   panel.hidden=false;
   $("linkModePanel").hidden=true;$("titleModePanel").hidden=true;
   const stale=$("downloadResult");
