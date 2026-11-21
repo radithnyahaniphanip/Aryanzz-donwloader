@@ -561,7 +561,7 @@ pager.append(prev,status,size,next);results.append(pager);updatePage();
 }catch(error){
 if(requestId!==searchRequestId)return;
 if(error?.name==="AbortError"&&!timedOut)return;
-if(timedOut)error=new Error("Pencarian melebihi 65 detik karena sumber publik lambat atau membatasi koneksi. Coba lagi atau gunakan tautan video publik.");
+if(timedOut)error=new Error("Pencarian melebihi 65 detik karena sumber publik lambat atau membatasi koneksi. Ulangi pencarian atau gunakan tautan video publik.");
 if(error?.name==="TimeoutError")error=new Error("Sumber pencarian terlalu lambat. Coba judul lebih spesifik atau pilih platform terlebih dahulu.");
 results.replaceChildren();
 const note=document.createElement("p");note.className="v674-title-help";note.textContent=String(error?.message||"Pencarian belum tersedia.").slice(0,220);results.append(note);
