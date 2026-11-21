@@ -32,7 +32,10 @@ async function upstream(config,path,method="GET",body=null,headers={},timeout=70
     const response=await fetch(config.url+path,{method,
       headers:{...(config.token?{"authorization":"Bearer "+config.token}:{}),"accept":"application/json",
         ...(body?{"content-type":"application/json"}:{}),...headers},
-      body:body?JSON.stringify(body):undefined,redirect:"error",cache:"no-store",signal:controller.signal});
+      body:body?JSON.stringify(body):undefined,redirect:"manual",cache:"no-store",signal:controller.signal});
+    // Cloudflare Workers rejects redirect:"error" at Request construction time.
+    // Manual mode is supported; never follow a redirect to a new origin.
+    if(response.status>=300&&response.status<400)return{status:502,data:{ok:false,error:"Railway Scrapr mencoba redirect yang tidak diizinkan."}};
     const text=(await response.text()).slice(0,220000);
     let json;try{json=JSON.parse(text)}catch{return{status:502,data:{ok:false,error:"Backend Scrapr tidak mengirim JSON yang valid."}}}
     return{status:response.status,data:json};
@@ -45,7 +48,7 @@ export async function handleScraprApi(request,env){
       message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
     try{
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
-      let response;try{response=await fetch(config.url+"/health",{cache:"no-store",signal:controller.signal,redirect:"error"})}finally{clearTimeout(timer)}
+      let response;try{response=await fetch(config.url+"/health",{cache:"no-store",signal:controller.signal,redirect:"manual"})}finally{clearTimeout(timer)}
       const data=await response.json();
       return respond({ok:true,connected:response.ok&&data?.ok===true,groups:GROUPS,
         provider:"@coflyn/scrapr",version:data.version||"1.4.0",methodCount:Number(data.methodCount)||0});
