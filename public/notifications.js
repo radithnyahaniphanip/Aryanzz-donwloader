@@ -11,13 +11,21 @@
   let items=[];
   try{items=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(items))items=[];}catch{}
   const known=new Set(items.map(x=>x.id));
-  for(const n of seed)if(!known.has(n.id))items.push(n);
+  // Clearing notifications must not repopulate old announcements on reload.
+  const cleared=localStorage.getItem("aryanzz.notifications.cleared.v1")==="1";
+  if(!cleared)for(const n of seed)if(!known.has(n.id))items.push(n);
+  const enabled=type=>{
+    try{
+      const opts=JSON.parse(localStorage.getItem("aryanzz.privacy.notifications.v1")||"{}");
+      return opts[type]!==false;
+    }catch{return true}
+  };
   function save(){try{localStorage.setItem(KEY,JSON.stringify(items.slice(0,80)));}catch{}}
-  function unread(){return items.filter(x=>!x.read).length;}
+  function unread(){return items.filter(x=>!x.read&&enabled(x.type)).length;}
   function updateBadge(){const n=unread();badge.hidden=!n;badge.textContent=n>99?"99+":String(n);}
   let filter="all";
   function render(){
-    const shown=items.filter(x=>filter==="all"||x.type===filter).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const shown=items.filter(x=>enabled(x.type)&&(filter==="all"||x.type===filter)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     list.replaceChildren();
     if(!shown.length){const p=document.createElement("p");p.className="ary-members-empty";p.textContent="Belum ada pemberitahuan pada kategori ini.";list.append(p);}
     for(const n of shown){const article=document.createElement("article");article.className="ary-notif-item"+(n.read?"":" unread");
@@ -29,6 +37,7 @@
     updateBadge();
   }
   function add(type,title,body){
+    if(!enabled(type))return;
     const id=type+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
     items.unshift({id,type,title,body,date:new Date().toLocaleString("id-ID"),read:false});save();render();
   }
@@ -44,5 +53,7 @@
   }
   watchResult($("downloadResult"));watchResult($("imageDownloadResult"));
   window.addEventListener("aryanzz:download-complete",e=>add("download","Unduhan selesai",e.detail?.name||"File berhasil diproses."));
+  window.addEventListener("aryanzz:privacy-change",render);
+  window.addEventListener("aryanzz:notifications-cleared",()=>{items=[];save();render()});
   save();render();
 })();
