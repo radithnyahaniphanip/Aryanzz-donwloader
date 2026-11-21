@@ -493,7 +493,11 @@ if(/^https?:\/\/\S+$/i.test(q)){
   }
  }catch{}
 }
-const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},34000);currentPage=1;
+const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;
+// TikTok and all-platform discovery fan out across independent public indexes.
+// Give them time to finish, while keeping normal source searches bounded.
+const searchTimeoutMs=["tiktok","tiktoklite","all"].includes(selected)?60000:34000;
+const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},searchTimeoutMs);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
@@ -509,16 +513,13 @@ let data,searchFailure=null;
 const response=await fetch(endpoint,{...options,body:JSON.stringify({query:q,platform:selected,mediaType:kind}),signal});
 data=await response.json().catch(()=>({}));
 if(!response.ok||data.ok===false){
- searchFailure=new Error(data.error||"Pencarian "+target.name+" belum tersedia.");
- if(kind==="image"||selected==="youtube")throw searchFailure;
- data={results:[]};
+ searchFailure=new Error(response.status===429
+  ?"Terlalu banyak pencarian ke sumber publik. Tunggu sebentar sebelum mencoba lagi."
+  :data.error||"Pencarian "+target.name+" belum tersedia (HTTP "+response.status+").");
+ // A 429/503 is NOT evidence that a title does not exist on TikTok.
+ throw searchFailure;
 }
 if(requestId!==searchRequestId)return;
-if(data.ok===false){
- searchFailure=new Error(data.error||"Pencarian "+target.name+" belum tersedia.");
- if(kind==="image"||selected==="youtube")throw searchFailure;
- data={results:[]};
-}
 let mediaItems=[],imageItems=[],unavailable=Number(data.unavailableCount)||0;
 if(kind==="image"){
 imageItems=(data.results||[]).flatMap(group=>(Array.isArray(group?.images)?group.images:[]).map(item=>({...item,platform:item.platform||group.platform,sourceUrl:item.sourceUrl||group.sourceUrl}))).filter(item=>searchResultBelongsTo({url:item.sourceUrl},selected));
@@ -539,7 +540,11 @@ if(shouldTryYoutube){
  }
 }
 if(requestId!==searchRequestId)return;
-if(!mediaItems.length)throw searchFailure||new Error("Belum ada hasil publik yang cocok dari "+target.name+". Hasil dari platform lain tidak akan ditampilkan.");
+if(!mediaItems.length)throw searchFailure||new Error(
+ selected==="tiktok"||selected==="tiktoklite"
+ ?"Penyedia indeks TikTok tidak mengirim hasil untuk kata kunci ini. Video mungkin tetap ada di aplikasi TikTok; buka pencarian TikTok asli lalu tempel tautan publiknya di ARYANZZ."
+ :"Belum ada hasil publik yang cocok dari "+target.name+". Hasil dari platform lain tidak akan ditampilkan."
+);
 }
 render(mediaItems,target,q,unavailable,imageItems);
 const resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
@@ -555,12 +560,12 @@ pager.append(prev,status,size,next);results.append(pager);updatePage();
 }catch(error){
 if(requestId!==searchRequestId)return;
 if(error?.name==="AbortError"&&!timedOut)return;
-if(timedOut)error=new Error("Pencarian melewati batas waktu. Coba kata kunci lebih spesifik atau ulangi.");
+if(timedOut)error=new Error("Sumber pencarian tidak merespons dalam batas "+Math.round(searchTimeoutMs/1000)+" detik. Video bisa tetap tersedia di platform aslinya.");
 if(error?.name==="TimeoutError")error=new Error("Sumber pencarian terlalu lambat. Coba judul lebih spesifik atau pilih platform terlebih dahulu.");
 results.replaceChildren();
 const note=document.createElement("p");note.className="v674-title-help";note.textContent=String(error?.message||"Pencarian belum tersedia.").slice(0,220);results.append(note);
 showFallback(target,q,kind);
-if(help)help.textContent=kind==="image"?"Pencarian gambar belum menemukan hasil publik yang dapat diperiksa.":selected==="all"?"Belum ada hasil publik yang terindeks dari platform video yang didukung.":"Belum ada hasil publik yang cocok dari "+target.name+". Coba kata kunci lain atau gunakan tautan publik.";
+if(help)help.textContent=kind==="image"?"Pencarian gambar belum menemukan hasil publik yang dapat diperiksa.":selected==="all"?"Sumber indeks publik sedang membatasi pencarian atau tidak menemukan hasil yang dapat diperiksa.":selected==="tiktok"||selected==="tiktoklite"?"Hasil kosong bukan berarti video tidak ada di TikTok. Buka TikTok asli lalu tempel tautannya untuk diperiksa.":"Pencarian "+target.name+" belum mengembalikan hasil publik. Periksa sumber aslinya atau gunakan tautan video.";
 }finally{clearTimeout(timeoutId);if(requestId===searchRequestId&&btn){btn.disabled=false;btn.textContent="Cari ⌕"}}
 };
 $("titleSearchBtn")?.addEventListener("click",go);searchInput?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}});
