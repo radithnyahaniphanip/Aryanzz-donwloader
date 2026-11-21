@@ -797,9 +797,12 @@
     const {maxTrack,maxCombined}=youtubeMuxMemoryBudget();
     const videoPrefix=downloadResumePrefix(info.url||"",videoItem),audioPrefix=downloadResumePrefix(info.url||"",audioItem);
     let videoBytes=null,audioBytes=null,completed=false;
+    // Resolve the output container before using it in the progress UI.
+    // Previously this was declared below the first use, throwing a TDZ
+    // ReferenceError on every adaptive YouTube MP4/WebM mux attempt.
+    const outputExt=String(videoItem.ext||"mp4").toLowerCase()==="webm"?"webm":"mp4";
     progressText.textContent="Memeriksa ukuran komponen dan menyiapkan satu file "+outputExt.toUpperCase()+"…";
     progressMeta.textContent="Mode kecepatan aktif · "+(Math.max(1,Math.min(5,Number(speed)||3)))+" jalur paralel jika sumber mendukung. Ukuran video dan audio diperiksa sebelum penggabungan.";
-    const outputExt=String(videoItem.ext||"mp4").toLowerCase()==="webm"?"webm":"mp4";
     const audioExt=String(audioItem.ext||"m4a").toLowerCase();
     const inputVideo="aryanzz-video."+outputExt,inputAudio="aryanzz-audio."+audioExt,output="aryanzz-output."+outputExt;
     let ffmpeg;
