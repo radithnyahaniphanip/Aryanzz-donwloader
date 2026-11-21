@@ -37,6 +37,6 @@ for(const x of ["id","en","ar","ja","zh","ko","fr","de","es","ru","hi","vi","th"
   assert.ok(codes.slice(0,120).includes(x),x+" missing from visible 120 languages");
 }
 assert.ok(ui.includes("Konten lain masih memakai bahasa aslinya"),"No false claims of full-site translations");
-assert.ok(ui.includes("fallback"),"Untranslated languages must be clearly marked");
+assert.ok(ui.includes("Terjemahan antarmuka belum tersedia"),"Untranslated languages must be clearly marked");
 assert.ok(css.includes("@media(max-width:680px)"),"Avatar editor needs a mobile layout");
 console.log("ARYANZZ Turnstile recovery, canonical profile ID, local avatar and 120-language selector smoke test passed.");
