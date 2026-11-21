@@ -133,8 +133,24 @@ async function handleScraprYoutubeMp4(request,config){
       }
       return new Response(response.body,{status:response.status,headers:h});
     }
-    const data=await response.json().catch(()=>({ok:false,error:"Respons MP4 server tidak valid."}));
-    return respond(data,[200,202,400,404,405,409,416,422,429,502,503].includes(response.status)?response.status:502);
+    // Railway's edge can send HTML on 5xx/maintenance responses; never
+    // disguise that as a JSON parse error or leak the HTML to the client.
+    const contentType=String(response.headers.get("content-type")||"").toLowerCase();
+    const payload=(await response.text()).slice(0,12000);
+    let data=null;
+    if(contentType.includes("json")||payload.trimStart().startsWith("{")){
+      try{data=JSON.parse(payload)}catch{}
+    }
+    if(!data||typeof data!=="object"||Array.isArray(data)){
+      data={
+        ok:false,code:"MP4_UPSTREAM_NON_JSON",upstreamStatus:response.status,
+        retryable:response.status===429||response.status>=500,
+        error:response.status===429
+          ?"Railway sedang membatasi pemeriksaan kualitas MP4 (HTTP 429). Coba lagi."
+          :"Railway mengirim halaman error, bukan data kualitas video (HTTP "+response.status+"). Layanan sedang bermasalah atau sumber video ditolak."
+      };
+    }
+    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502);
   }catch(error){
     return respond({ok:false,code:"HD_BACKEND_UNAVAILABLE",
       error:"Server MP4 HD tidak merespons. Coba pemeriksaan kembali.",
