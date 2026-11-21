@@ -581,8 +581,15 @@
     const registerTab = document.querySelector('[data-auth-mode="register"]'); if (registerTab) registerTab.hidden = false;
     const authTabs=$("aryAuthTabs");if(authTabs)authTabs.hidden=false;
     refreshLocalCaptcha("aryReg"); refreshLocalCaptcha("aryLogin"); refreshLocalCaptcha("aryReset");
-    setUser(null);mode("login");
-    if($("aryAuthTitle"))$("aryAuthTitle").textContent="Masuk atau daftar ARYANZZ";
+    // /api/auth/config may resolve after a visitor has already selected
+    // "Daftar akun" on a slow Android connection. Do not overwrite that
+    // interaction with an asynchronous forced switch back to Login.
+    const authWasOpened=window.ARYANZZAccountOpen===true&&gate?.hidden===false;
+    const selectedAuthStep=gate?.dataset.authStep||"aryLoginForm";
+    setUser(null);
+    if(authWasOpened)showStep(selectedAuthStep);
+    else mode("login");
+    if(!authWasOpened&&$("aryAuthTitle"))$("aryAuthTitle").textContent="Masuk atau daftar ARYANZZ";
     if($("aryAuthIntro"))$("aryAuthIntro").querySelector("p")?.replaceChildren(document.createTextNode("Buat akun untuk menyimpan identitasmu. Akun lokal tersimpan di browser ini; akun server dapat disinkronkan dan digunakan untuk Membership."));
     if(config.ready)loadCaptcha();
     if(config.ready){
