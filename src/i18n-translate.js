@@ -1,195 +1,163 @@
 /*
- * ARYANZZ translation bridge.
- * Azure Translator is optional. Never return mocked translations or send a
- * subscription key to a browser. Key: AZURE_TRANSLATOR_KEY (Worker Secret);
- * region: AZURE_TRANSLATOR_REGION (Worker Variable/Secret).
- * See https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/translate
+ * ARYANZZ free language bridge (November 2026).
+ * No MyMemory, Azure key, paid translation subscription, or site-enforced
+ * daily character budget. This uses Google's publicly reachable translation
+ * website endpoint, which is NOT an official unlimited-use Google API.
+ * Google may impose abuse limits, require changes, or withdraw access.
+ * Fail visibly instead of returning fake translations.
  */
-const ROOT="https://api.cognitive.microsofttranslator.com";
-let cachedLanguages=null, cachedUntil=0;
-const translatedCache=new Map();
-const SEND_LIMIT=32;
-const TEXT_LIMIT=400;
-const TOTAL_LIMIT=8000;
-// MyMemory's free public GET endpoint does not need Azure or any API key.
-// Free anonymous quota: 5000 characters/day; optional MYMEMORY_CONTACT_EMAIL
-// can raise that limit to 50000 characters/day according to provider docs.
-// These are conservative candidate language pairs; the provider may reject
-// a pair, in which case we show the error rather than fake a translation.
-const FREE_LANGUAGES=[
-  ["id","Indonesian","Bahasa Indonesia"],["en","English","English"],
-  ["ms","Malay","Bahasa Melayu"],["es","Spanish","Español"],
-  ["fr","French","Français"],["de","German","Deutsch"],
-  ["it","Italian","Italiano"],["pt","Portuguese","Português"],
-  ["nl","Dutch","Nederlands"],["ja","Japanese","日本語"],
-  ["ko","Korean","한국어"],["zh","Chinese","中文"],
-  ["ar","Arabic","العربية"],["hi","Hindi","हिन्दी"],
-  ["ru","Russian","Русский"],["tr","Turkish","Türkçe"],
-  ["vi","Vietnamese","Tiếng Việt"],["th","Thai","ไทย"],
-  ["pl","Polish","Polski"],["uk","Ukrainian","Українська"],
-  ["sv","Swedish","Svenska"],["da","Danish","Dansk"],
-  ["no","Norwegian","Norsk"],["fi","Finnish","Suomi"],
-  ["cs","Czech","Čeština"],["hu","Hungarian","Magyar"],
-  ["ro","Romanian","Română"],["el","Greek","Ελληνικά"],
-  ["he","Hebrew","עברית"],["fa","Persian","فارسی"],
-  ["bn","Bengali","বাংলা"],["ta","Tamil","தமிழ்"],
-  ["ur","Urdu","اردو"],["sw","Swahili","Kiswahili"]
-].map(([code,name,nativeName])=>({code,name,nativeName,dir:["ar","he","fa","ur"].includes(code)?"rtl":"ltr"}));
-const MYMEMORY_URL="https://api.mymemory.translated.net/get";
-function freeMode(env){return !configured(env);}
-function currentLanguages(env){return freeMode(env)?Promise.resolve(FREE_LANGUAGES):getSupportedLanguages();}
-function utf8Bytes(value){return new TextEncoder().encode(value).length;}
-function splitText(value,maxBytes=450){
-  const result=[];let current="";
-  for(const unit of value){
-    if(utf8Bytes(current+unit)>maxBytes){if(current)result.push(current);current=unit;}
-    else current+=unit;
-  }
-  if(current)result.push(current);
-  return result;
+const CATALOG=[
+ ["id","Indonesian","Bahasa Indonesia"],["en","English","English"],
+ ["ms","Malay","Bahasa Melayu"],["jv","Javanese","Basa Jawa"],
+ ["su","Sundanese","Basa Sunda"],["es","Spanish","Español"],
+ ["fr","French","Français"],["de","German","Deutsch"],
+ ["it","Italian","Italiano"],["pt","Portuguese","Português"],
+ ["nl","Dutch","Nederlands"],["ja","Japanese","日本語"],
+ ["ko","Korean","한국어"],["zh-CN","Chinese (Simplified)","简体中文"],
+ ["zh-TW","Chinese (Traditional)","繁體中文"],["ar","Arabic","العربية"],
+ ["hi","Hindi","हिन्दी"],["ru","Russian","Русский"],
+ ["tr","Turkish","Türkçe"],["vi","Vietnamese","Tiếng Việt"],
+ ["th","Thai","ไทย"],["pl","Polish","Polski"],
+ ["uk","Ukrainian","Українська"],["sv","Swedish","Svenska"],
+ ["da","Danish","Dansk"],["no","Norwegian","Norsk"],
+ ["fi","Finnish","Suomi"],["cs","Czech","Čeština"],
+ ["hu","Hungarian","Magyar"],["ro","Romanian","Română"],
+ ["el","Greek","Ελληνικά"],["he","Hebrew","עברית"],
+ ["fa","Persian","فارسی"],["bn","Bengali","বাংলা"],
+ ["ta","Tamil","தமிழ்"],["ur","Urdu","اردو"],
+ ["sw","Swahili","Kiswahili"],["fil","Filipino","Filipino"],
+ ["tl","Tagalog","Tagalog"],["my","Myanmar (Burmese)","မြန်မာ"],
+ ["km","Khmer","ភាសាខ្មែរ"],["lo","Lao","ລາວ"],
+ ["ne","Nepali","नेपाली"],["si","Sinhala","සිංහල"],
+ ["gu","Gujarati","ગુજરાતી"],["kn","Kannada","ಕನ್ನಡ"],
+ ["ml","Malayalam","മലയാളം"],["mr","Marathi","मराठी"],
+ ["pa","Punjabi","ਪੰਜਾਬੀ"],["te","Telugu","తెలుగు"],
+ ["af","Afrikaans","Afrikaans"],["sq","Albanian","Shqip"],
+ ["am","Amharic","አማርኛ"],["az","Azerbaijani","Azərbaycan"],
+ ["be","Belarusian","Беларуская"],["bg","Bulgarian","Български"],
+ ["bs","Bosnian","Bosanski"],["ca","Catalan","Català"],
+ ["cy","Welsh","Cymraeg"],["et","Estonian","Eesti"],
+ ["eu","Basque","Euskara"],["ga","Irish","Gaeilge"],
+ ["gl","Galician","Galego"],["hr","Croatian","Hrvatski"],
+ ["hy","Armenian","Հայերեն"],["is","Icelandic","Íslenska"],
+ ["ka","Georgian","ქართული"],["kk","Kazakh","Қазақша"],
+ ["ky","Kyrgyz","Кыргызча"],["lt","Lithuanian","Lietuvių"],
+ ["lv","Latvian","Latviešu"],["mk","Macedonian","Македонски"],
+ ["mn","Mongolian","Монгол"],["mt","Maltese","Malti"],
+ ["sk","Slovak","Slovenčina"],["sl","Slovenian","Slovenščina"],
+ ["sr","Serbian","Српски"],["uz","Uzbek","Oʻzbekcha"],
+ ["zu","Zulu","isiZulu"]
+];
+const LANGUAGES=CATALOG.map(([code,name,nativeName])=>({
+ code:code.toLowerCase(),name,nativeName,
+ dir:["ar","he","fa","ur"].includes(code)?"rtl":"ltr"
+}));
+const SUPPORTED=new Set(LANGUAGES.map(item=>item.code));
+const cache=new Map();
+const MAX_TEXTS=24,MAX_TEXT=400,MAX_TOTAL=6500;
+function respond(body,status=200){
+ return new Response(JSON.stringify(body),{status,headers:{
+  "content-type":"application/json; charset=utf-8",
+  "cache-control":"no-store",
+  "x-content-type-options":"nosniff"
+ }});
 }
-async function translateMyMemory(text,to,env){
-  const parts=splitText(text);
-  let result="";
-  for(const part of parts){
-    const uri=new URL(MYMEMORY_URL);
-    uri.searchParams.set("q",part);
-    uri.searchParams.set("langpair","id|"+to);
-    const contact=String(env?.MYMEMORY_CONTACT_EMAIL||"").trim();
-    if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact))uri.searchParams.set("de",contact);
-    let response,body;
-    try{
-      response=await fetch(uri.href,{headers:{"accept":"application/json"},signal:AbortSignal.timeout(7000)});
-      body=await response.json();
-    }catch{throw Object.assign(new Error("Layanan terjemahan gratis sedang tidak dapat dihubungi."),{status:502});}
-    const code=Number(body?.responseStatus ?? response.status);
-    const translated=body?.responseData?.translatedText;
-    if(!response.ok||code!==200||typeof translated!=="string"||!translated.trim()){
-      const quota=code===429||code===403||code===402||/limit|quota|daily|usage|requests/i.test(String(body?.responseDetails||""));
-      throw Object.assign(new Error(quota
-        ?"Kuota harian terjemahan gratis MyMemory sudah habis atau dibatasi. Coba lagi esok hari."
-        :"MyMemory belum dapat menerjemahkan pasangan bahasa ini. Pilih bahasa lain atau gunakan terjemahan browser."),{status:quota?429:502});
-    }
-    result+=translated;
-  }
-  return result;
+function normalizedCode(value){
+ const code=String(value||"").trim().toLowerCase();
+ return /^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(code)?code:"";
 }
-function respond(payload,status=200){
-  return new Response(JSON.stringify(payload),{status,headers:{
-    "content-type":"application/json; charset=utf-8",
-    "cache-control":"no-store",
-    "x-content-type-options":"nosniff"
-  }});
+function parseGooglePayload(body){
+ const segments=Array.isArray(body)&&Array.isArray(body[0])?body[0]:null;
+ if(!segments)return "";
+ return segments.map(segment=>Array.isArray(segment)?String(segment[0]||""):"").join("").trim();
 }
-function validCode(code){
-  return typeof code==="string" && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(code);
-}
-function configured(env){
-  return !!String(env?.AZURE_TRANSLATOR_KEY||"").trim();
-}
-async function getSupportedLanguages(){
-  if(cachedLanguages && Date.now()<cachedUntil)return cachedLanguages;
-  const response=await fetch(ROOT+"/languages?api-version=3.0&scope=translation",{
-    headers:{"accept":"application/json","accept-language":"en"},
-    signal:AbortSignal.timeout(9000)
-  });
-  if(!response.ok)throw Error("Unable to verify language catalog");
-  const payload=await response.json();
-  const entries=Object.entries(payload?.translation||{});
-  const languages=entries.filter(([code,info])=>validCode(code)&&typeof info?.name==="string")
-    .map(([code,info])=>({
-      code:code.toLowerCase(),
-      name:info.name.slice(0,100),
-      nativeName:typeof info.nativeName==="string"?info.nativeName.slice(0,100):info.name.slice(0,100),
-      dir:info.dir==="rtl"?"rtl":"ltr"
-    }));
-  if(!languages.some(x=>x.code==="en")||!languages.some(x=>x.code==="id"))throw Error("Unsupported translation catalog");
-  cachedLanguages=languages;
-  cachedUntil=Date.now()+6*60*60*1000;
-  return languages;
-}
-async function handleTranslationApi(request,env){
-  const path=new URL(request.url).pathname;
-  if(path==="/api/i18n/languages"){
-    if(request.method!=="GET")return respond({ok:false,error:"Method not allowed"},405);
-    try{
-      const languages=await currentLanguages(env);
-      return respond({ok:true,languages,translationReady:true,
-        provider:freeMode(env)?"MyMemory Free API":"Microsoft Azure Translator",
-        freeTier:freeMode(env),
-        message:freeMode(env)
-          ?"Mode gratis MyMemory aktif tanpa API key Azure. Kuota publik terbatas; beberapa pasangan bahasa bisa tidak tersedia."
-          :"Azure Translator aktif untuk bahasa yang didukung."});
-    }catch{
-      return respond({ok:false,error:"Daftar bahasa resmi tidak dapat diambil. Periksa koneksi penerjemah."},503);
-    }
-  }
-  if(path!=="/api/i18n/translate")return respond({ok:false,error:"Not found"},404);
-  if(request.method!=="POST")return respond({ok:false,error:"Method not allowed"},405);
-  let input;
+async function fetchGoogleTranslation(source,to){
+ const endpoints=[
+  "https://translate.googleapis.com/translate_a/single",
+  "https://translate.google.com/translate_a/single"
+ ];
+ let lastStatus=502;
+ for(const base of endpoints){
+  const url=new URL(base);
+  url.searchParams.set("client","gtx");
+  url.searchParams.set("sl","id");
+  url.searchParams.set("tl",to);
+  url.searchParams.set("dt","t");
+  url.searchParams.set("q",source);
   try{
-    if(Number(request.headers.get("content-length")||0)>16000)return respond({ok:false,error:"Request too large"},413);
-    input=await request.json();
-  }catch{return respond({ok:false,error:"Invalid JSON"},400);}
-  const to=String(input?.to||"").toLowerCase();
-  const texts=input?.texts;
-  if(!validCode(to)||!Array.isArray(texts)||!texts.length||texts.length>SEND_LIMIT||
-    texts.some(x=>typeof x!=="string"||!x.trim()||x.length>TEXT_LIMIT)||
-    texts.reduce((n,x)=>n+x.length,0)>TOTAL_LIMIT){
-    return respond({ok:false,error:"Permintaan terjemahan tidak valid atau terlalu besar."},400);
-  }
-  let languages;
-  try{languages=await currentLanguages(env);}
-  catch{return respond({ok:false,error:"Daftar bahasa belum dapat diverifikasi."},503);}
-  if(!languages.some(x=>x.code===to))return respond({ok:false,error:"Bahasa tidak didukung penyedia penerjemahan."},400);
-  if(to==="id")return respond({ok:true,translations:texts});
-  const providerKey=freeMode(env)?"free":"azure";
-  const keys=texts.map(x=>providerKey+"\u0000"+to+"\u0000"+x);
-  const missing=[],unknownKeys=[];
-  for(let i=0;i<texts.length;i++)if(!translatedCache.has(keys[i])){
-    if(!unknownKeys.includes(keys[i])){unknownKeys.push(keys[i]);missing.push(texts[i]);}
-  }
-  if(missing.length && freeMode(env)){
-    if(missing.length>8 || missing.reduce((count,x)=>count+x.length,0)>1900)
-      return respond({ok:false,code:"FREE_TRANSLATION_BATCH_LIMIT",
-        error:"Mode gratis membatasi 8 teks per permintaan. Muat ulang halaman untuk melanjutkan."},413);
-    const results=[];
-    try{
-      for(const original of missing)results.push(await translateMyMemory(original,to,env));
-    }catch(error){
-      return respond({ok:false,code:"FREE_TRANSLATION_UNAVAILABLE",
-        error:error instanceof Error?error.message:"Penerjemah gratis sementara gagal."},
-        Number(error?.status)||502);
-    }
-    results.forEach((translated,i)=>translatedCache.set(unknownKeys[i],translated));
-  }else if(missing.length){
-    const endpoint=ROOT+"/translate?api-version=3.0&from=id&to="+encodeURIComponent(to);
-    const headers={"content-type":"application/json",
-      "Ocp-Apim-Subscription-Key":String(env.AZURE_TRANSLATOR_KEY).trim()};
-    if(String(env.AZURE_TRANSLATOR_REGION||"").trim())
-      headers["Ocp-Apim-Subscription-Region"]=String(env.AZURE_TRANSLATOR_REGION).trim();
-    let response,payload;
-    try{
-      response=await fetch(endpoint,{
-        method:"POST",headers,body:JSON.stringify(missing.map(Text=>({Text}))),
-        signal:AbortSignal.timeout(12000)
-      });
-      payload=await response.json();
-    }catch{return respond({ok:false,code:"TRANSLATOR_UNAVAILABLE",error:"Penerjemah tidak dapat dihubungi. Bahasa website tidak diubah."},502);}
-    if(!response.ok || !Array.isArray(payload)||payload.length!==missing.length){
-      console.warn("[ARYANZZ_I18N] Azure translation error HTTP",response.status);
-      return respond({ok:false,code:"TRANSLATOR_UPSTREAM_ERROR",error:"Layanan penerjemah menolak permintaan. Periksa kuota, key, dan region.",providerStatus:response.status},502);
-    }
-    for(let i=0;i<missing.length;i++){
-      const translated=payload[i]?.translations?.find(x=>String(x.to).toLowerCase()===to)?.text;
-      if(typeof translated!=="string"||!translated.trim())return respond({ok:false,error:"Penerjemahan tidak lengkap."},502);
-      translatedCache.set(unknownKeys[i],translated);
-    }
-    // Bound memory used by edge isolates, avoiding unlimited cache growth.
-    if(translatedCache.size>4500){
-      for(const key of translatedCache.keys()){translatedCache.delete(key);if(translatedCache.size<=3000)break;}
-    }
-  }
-  return respond({ok:true,translations:keys.map(key=>translatedCache.get(key))});
+   const response=await fetch(url.href,{
+    headers:{"accept":"application/json","accept-language":"id,en;q=0.8"},
+    cache:"no-store",signal:AbortSignal.timeout(8000)
+   });
+   lastStatus=response.status;
+   if(!response.ok)continue;
+   const translated=parseGooglePayload(await response.json());
+   if(translated)return translated;
+  }catch{}
+ }
+ const error=new Error(lastStatus===429
+  ?"Layanan penerjemah Google sedang membatasi permintaan. Terjemahan lama tetap tersimpan, coba ulang nanti."
+  :"Layanan terjemahan gratis sedang tidak tersedia. Tidak ada teks yang diganti dengan terjemahan palsu.");
+ error.status=lastStatus===429?503:502;
+ throw error;
 }
-export { handleTranslationApi };
+async function translateText(original,to){
+ if(to==="id")return original;
+ const key=to+"\u0000"+original;
+ if(cache.has(key))return cache.get(key);
+ // Keeping requests small makes responses fast and avoids URL-length failures.
+ const translated=await fetchGoogleTranslation(original,to);
+ cache.set(key,translated);
+ if(cache.size>6000){
+  for(const oldKey of cache.keys()){cache.delete(oldKey);if(cache.size<=4000)break}
+ }
+ return translated;
+}
+async function handleTranslationApi(request){
+ const path=new URL(request.url).pathname;
+ if(path==="/api/i18n/languages"){
+  if(request.method!=="GET")return respond({ok:false,error:"Method not allowed"},405);
+  return respond({
+   ok:true,languages:LANGUAGES,translationReady:true,
+   provider:"Google Translate · public endpoint (unofficial)",
+   freeTier:true,requiresApiKey:false,siteDailyQuota:null,
+   message:"Tanpa MyMemory, Azure, biaya langganan, atau kuota harian buatan ARYANZZ. Layanan publik Google dapat sewaktu-waktu membatasi koneksi."
+  });
+ }
+ if(path!=="/api/i18n/translate")return respond({ok:false,error:"Not found"},404);
+ if(request.method!=="POST")return respond({ok:false,error:"Method not allowed"},405);
+ if(Number(request.headers.get("content-length")||0)>14000)
+  return respond({ok:false,error:"Permintaan terlalu besar."},413);
+ let input;
+ try{input=await request.json()}catch{return respond({ok:false,error:"Body JSON tidak valid."},400)}
+ const to=normalizedCode(input?.to),texts=input?.texts;
+ if(!SUPPORTED.has(to)||!Array.isArray(texts)||!texts.length||texts.length>MAX_TEXTS||
+    texts.some(item=>typeof item!=="string"||!item.trim()||item.length>MAX_TEXT)||
+    texts.reduce((size,item)=>size+item.length,0)>MAX_TOTAL)
+  return respond({ok:false,error:"Bahasa atau isi terjemahan tidak valid."},400);
+ try{
+  // Keep bounded concurrency to avoid exhausting Worker subrequests and upstream.
+  const translated=new Array(texts.length),unique=new Map();
+  texts.forEach((value,index)=>{
+   if(!unique.has(value))unique.set(value,[]);
+   unique.get(value).push(index);
+  });
+  const entries=[...unique],pending=new Array(entries.length);
+  let cursor=0;
+  await Promise.all(Array.from({length:Math.min(3,entries.length)},async()=>{
+   while(cursor<entries.length){
+    const index=cursor++;
+    pending[index]=await translateText(entries[index][0],to);
+   }
+  }));
+  entries.forEach(([value,indexes],index)=>{
+   for(const position of indexes)translated[position]=pending[index];
+  });
+  return respond({ok:true,translations:translated,provider:"Google public translation"});
+ }catch(error){
+  return respond({ok:false,code:"FREE_GOOGLE_TRANSLATION_UNAVAILABLE",
+   error:String(error?.message||"Penerjemah gratis gagal."),
+   retryable:true},error?.status||502);
+ }
+}
+export {handleTranslationApi};
