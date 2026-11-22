@@ -129,7 +129,7 @@ function createApp({library,token="",now=Date.now}){
       return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.4.0",
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
-    if(path.startsWith("/youtube/audio/")){
+    if(path.startsWith("/youtube/audio/")||path.startsWith("/public/audio/")){
       const result=await youtubeAudio.handle(req,res,new URL(req.url,"http://internal"));
       if(result!==false)return;
     }
