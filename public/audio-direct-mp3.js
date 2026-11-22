@@ -84,7 +84,7 @@ async function download(raw,button,status,bitrate=192){
           ?"Audio ini dibatasi login atau akses privat. Pilih sumber publik lain."
           :busy
             ?"Mesin MP3 sedang sibuk. Permintaan lain sedang diproses."
-            :"MP3 belum tersedia dari sumber ini. "+detail.replace(/https?:\\/\\/\\S+/g,"").slice(0,105);
+            :"MP3 belum tersedia dari sumber ini. "+detail.split("http")[0].slice(0,105);
       status.classList.add("warning");
     }
     if(button)button.textContent=label;
