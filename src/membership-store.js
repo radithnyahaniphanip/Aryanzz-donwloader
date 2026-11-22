@@ -6,7 +6,6 @@ const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PLANS = [
   {
     id: "starter",
-    adFreeForeverPeriods: ["yearly"],
     name: "Starter",
     badge: "STARTER",
     monthlyPrice: 10000,
@@ -25,7 +24,6 @@ const PLANS = [
   },
   {
     id: "pro",
-    adFreeForeverPeriods: ["yearly"],
     name: "Pro",
     badge: "PRO",
     monthlyPrice: 66000,
@@ -44,7 +42,6 @@ const PLANS = [
   },
   {
     id: "ultra",
-    adFreeForeverPeriods: ["yearly"],
     name: "Ultra",
     badge: "ULTRA",
     monthlyPrice: 200000,
@@ -63,7 +60,6 @@ const PLANS = [
   },
   {
     id: "max",
-    adFreeForeverPeriods: ["monthly", "yearly"],
     name: "Max",
     badge: "MAX",
     monthlyPrice: 600000,
@@ -82,12 +78,6 @@ const PLANS = [
   }
 ];
 
-
-// Permanent ad-free is granted ONLY by a gateway-verified paid order.
-export function qualifiesLifetimeAdFree(planId, billingPeriod) {
-  return billingPeriod === "yearly" && !!planFor(planId) ||
-    planId === "max" && billingPeriod === "monthly";
-}
 
 const TIER_RANK = { free: 0, starter: 1, pro: 2, ultra: 3, max: 4 };
 
@@ -237,12 +227,6 @@ export class MembershipStore {
       const accountMembership = await this.ctx.storage.get("membership:" + accountId);
       if (deviceMembership && (!accountMembership || accountMembership.status !== "active")) {
         await this.ctx.storage.put("membership:" + accountId, deviceMembership);
-      }
-      const deviceAdGrants = await this.ctx.storage.get("adfree-grants:" + deviceId) || [];
-      if (Array.isArray(deviceAdGrants) && deviceAdGrants.length) {
-        const accountAdGrants = await this.ctx.storage.get("adfree-grants:" + accountId) || [];
-        await this.ctx.storage.put("adfree-grants:" + accountId,
-          [...new Set([...(Array.isArray(accountAdGrants) ? accountAdGrants : []), ...deviceAdGrants])].slice(-100));
       }
       const deviceOrders = await this.ctx.storage.get("orders:" + deviceId) || [];
       if (deviceOrders.length) {
@@ -447,13 +431,6 @@ export class MembershipStore {
       });
     }
 
-    if (path === "/api/membership/ads-entitlement" && method === "GET") {
-      const session = await this.session(request);
-      if (!session) return json({ ok: false, code: "IDENTITY_NOT_READY", error: "Identitas perangkat belum siap." }, 401);
-      return json({ ok: true, adFreeForever: await this.lifetimeAdFreeFor(session.id),
-        source: "server-verified-airpay-orders" });
-    }
-
     if (path === "/api/membership/me" && method === "GET") {
       const session = await this.session(request);
       if (!session) return json({ ok: false, error: "ID ARYANZZ belum siap. Muat ulang halaman dan tunggu sinkronisasi identitas selesai." }, 401);
@@ -463,7 +440,6 @@ export class MembershipStore {
         ok: true,
         user: { id: session.id },
         membership,
-        ads: { adFreeForever: await this.lifetimeAdFreeFor(session.id) },
         orders: orders.filter(order => !order.hiddenFromHistory).slice(0, 20).map(publicOrder)
       });
     }
@@ -511,29 +487,6 @@ export class MembershipStore {
       }
     }
     return json({ ok: true, hidden, message: hidden ? "Riwayat gagal disembunyikan." : "Tidak ada transaksi gagal yang dapat disembunyikan." });
-  }
-
-  async lifetimeAdFreeFor(sessionId) {
-    let grants = await this.ctx.storage.get("adfree-grants:" + sessionId) || [];
-    if (!Array.isArray(grants)) grants = [];
-    // Backfill prior paid purchases. Browser flags are never evidence.
-    const history = await this.ctx.storage.get("orders:" + sessionId) || [];
-    const additions = Array.isArray(history) ? history.filter(order =>
-      order && order.status === "paid" && qualifiesLifetimeAdFree(order.planId, order.billingPeriod)
-    ).map(order => order.id) : [];
-    const candidateIds = [...new Set([...grants, ...additions].filter(id =>
-      typeof id === "string" && /^ARYM-[A-Z0-9-]{8,80}$/.test(id)
-    ))].slice(-100);
-    if (candidateIds.length !== grants.length ||
-        candidateIds.some((id, index) => id !== grants[index])) {
-      await this.ctx.storage.put("adfree-grants:" + sessionId, candidateIds);
-    }
-    for (const id of candidateIds) {
-      const order = await this.ctx.storage.get("order:" + id);
-      if (order && order.userId === sessionId && order.status === "paid" &&
-          qualifiesLifetimeAdFree(order.planId, order.billingPeriod)) return true;
-    }
-    return false;
   }
 
   async membershipFor(sessionId) {
@@ -1068,11 +1021,6 @@ export class MembershipStore {
     };
 
     await this.ctx.storage.put("order:" + order.id, order);
-    if (qualifiesLifetimeAdFree(order.planId, order.billingPeriod)) {
-      const oldGrants = await this.ctx.storage.get("adfree-grants:" + order.userId) || [];
-      const merged = [...new Set([...(Array.isArray(oldGrants) ? oldGrants : []), order.id])].slice(-100);
-      await this.ctx.storage.put("adfree-grants:" + order.userId, merged);
-    }
     await this.ctx.storage.put("membership:" + order.userId, membership);
     await this.saveOrderList(order.userId, order);
     return order;
