@@ -28,7 +28,7 @@ function build(){
  <section class="ary-privacy-setting"><h3>🔐 Akun dan perangkat</h3><p>Kelola akun, riwayat perangkat, dan izin lokasi melalui Profil. Izin kamera, mikrofon, serta lokasi presisi ditentukan oleh browser dan perangkat.</p><button type="button" class="tag" id="aryPrivacyOpenProfile">Buka Profil & perangkat</button></section>
  <section class="ary-privacy-setting"><h3>🗂️ Data lokal</h3><p>Riwayat unduhan dan favorit dapat tersimpan di browser. Menghapus riwayat lokal tidak menghapus berkas yang sudah diunduh, akun online, atau transaksi Membership.</p><button type="button" class="tag" id="aryPrivacyClearHistory">Hapus riwayat unduhan lokal</button></section>
  <section class="ary-privacy-setting"><h3>🔔 Privasi notifikasi</h3><label class="ary-privacy-toggle"><input type="checkbox" id="aryPrivacyNotifyEnabled"><span>Izinkan notifikasi update, perbaikan, fitur baru, dan unduhan di website</span></label><p>Notifikasi hanya tampil di dalam ARYANZZ; ini tidak mengaktifkan push browser.</p><button type="button" class="tag" id="aryPrivacyClearNotifications">Hapus riwayat notifikasi</button></section>
- <section class="ary-privacy-setting"><h3>📰 Iklan website</h3><p>Iklan asli, jika jaringan periklanan sudah terhubung, dapat muncul di halaman situs lewat HP maupun desktop. Tidak ada lagi tombol promosi Shopee atau Lazada di Beranda.</p><p>Pada kunjungan pertama, iklan boleh dimuat langsung jika jaringan iklan aktif. Berikutnya jedanya bertahap: 2, 4, 7, 12, 20, 30, 45, 60, 90, 120, lalu maksimal 180 menit. Tidak ada pemuatan ulang otomatis pada halaman yang sedang dibuka. Tekan <b>Jangan tampilkan ini</b> untuk menyembunyikan iklan selama 3 jam di browser ini. Membership Tahunan atau Max Bulanan yang terverifikasi memberikan bebas iklan selamanya.</p><button type="button" class="tag" id="aryPrivacyHideAds">Jangan tampilkan ini · 3 jam</button><p id="aryPrivacyAdsStatus" role="status">Memeriksa status iklan…</p></section>
+
  <p id="aryPrivacyStatus" class="ary-privacy-status" role="status" aria-live="polite"></p>`;
  tools.append(privacy);
  const status=$("aryPrivacyStatus");
@@ -73,24 +73,6 @@ function build(){
   if(!confirm("Hapus seluruh riwayat notifikasi di browser ini?"))return;
   window.ARYANZZNotifications?.clear?.();tell("Riwayat notifikasi lokal dihapus.");
  });
- $("aryPrivacyHideAds").addEventListener("click",()=>{
-  window.ARYANZZSiteAds?.dismiss?.();
-  tell("Iklan disembunyikan selama 3 jam pada browser ini.");
- });
- async function statusAds(){
-  const el=$("aryPrivacyAdsStatus");
-  try{
-   const [c,e]=await Promise.all([
-    fetch("/api/ads/config",{cache:"no-store"}).then(r=>r.json()),
-    fetch("/api/membership/ads-entitlement",{cache:"no-store"}).then(r=>r.json())
-   ]);
-   el.textContent=e.adFreeForever===true
-    ?"Bebas iklan selamanya aktif dan terverifikasi dari pembayaran."
-    :c.enabled===true?"Iklan jaringan dapat tampil, kecuali sedang disembunyikan 3 jam."
-    :"Belum ada jaringan iklan terhubung. Tidak ada iklan palsu yang ditampilkan.";
-  }catch{el.textContent="Status jaringan iklan belum dapat diperiksa. Demi privasi, iklan tidak dimuat saat status tidak pasti."}
- }
- void statusAds();
  const bell=document.createElement("button");bell.id="aryNotifBell";
  bell.type="button";bell.className="ary-notif-bell";
  bell.setAttribute("aria-expanded","false");bell.setAttribute("aria-controls","aryNotifications");bell.setAttribute("aria-label","Buka pusat notifikasi");
