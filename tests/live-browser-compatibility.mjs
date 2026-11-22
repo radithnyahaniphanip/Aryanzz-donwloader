@@ -89,6 +89,36 @@ async function openHome(context, label) {
     assert.ok(navigation.tabs.every(t => t.left >= navigation.outer.left - 2 && t.right <= navigation.outer.right + 2),
       label + " navigation tab overflows its dock.");
     assert.ok(navigation.outer.height < 110, label + " mobile dock is too tall.");
+
+    // Screenshot regression: HTML mini games must not be clipped or covered by
+    // the six-tab mobile navigation when the fullscreen preview is opened.
+    if (layout.width <= 480) {
+      await page.locator('nav.nav button[data-nav="allTools"]').click();
+      await page.locator('#allTools [data-panel="codeToApk"]').click();
+      await page.locator("#codeToApk").waitFor({ state: "visible", timeout: 15000 });
+      const htmlGame='<!doctype html><html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#07142c;color:white;margin:0;font:16px system-ui"><h1>Mini Game</h1><p>Skor · Nyawa · Waktu</p><main style="min-height:1200px"><button onclick="document.body.dataset.started=1">Mulai Game</button></main><footer>Game footer</footer></body></html>';
+      await page.locator("#aryApkSource").fill(htmlGame);
+      await page.waitForFunction(() => Number(document.querySelector("#aryApkPreview")?.dataset.documentHeight)>1250, null, { timeout: 20000 });
+      const previewGeometry = await page.evaluate(() => {
+        const stage=document.querySelector("#aryApkPreviewStage").getBoundingClientRect();
+        const panel=document.querySelector("#codeToApk").getBoundingClientRect();
+        return { stageLeft:stage.left,stageRight:stage.right,stageHeight:stage.height,panelLeft:panel.left,panelRight:panel.right };
+      });
+      assert.ok(previewGeometry.stageHeight>800, label+" mini game preview is clipped vertically: "+JSON.stringify(previewGeometry));
+      assert.ok(previewGeometry.stageLeft>=previewGeometry.panelLeft-2&&previewGeometry.stageRight<=previewGeometry.panelRight+2,
+        label+" mini game preview overflows mobile card: "+JSON.stringify(previewGeometry));
+      await page.locator("#aryApkExpand").click();
+      await page.locator("#aryApkPreviewOverlay").waitFor({state:"visible",timeout:15000});
+      const fullscreen = await page.evaluate(() => {
+        const layer=document.querySelector("#aryApkPreviewOverlay");
+        return {atBody:layer.parentElement===document.body,navHidden:getComputedStyle(document.querySelector("nav.nav")).display==="none",
+          guideCount:layer.querySelectorAll(".ary-apk-preview-overlay-foot").length};
+      });
+      assert.ok(fullscreen.atBody&&fullscreen.navHidden&&fullscreen.guideCount===0,
+        label+" fullscreen must hide nav and extra footer: "+JSON.stringify(fullscreen));
+      await page.locator("#aryApkClosePreview").click();
+      assert.equal(await page.locator("#aryApkPreviewOverlay").isVisible(),false,label+" fullscreen did not close.");
+    }
     await page.locator('nav.nav button[data-nav="membership"]').click();
     await page.locator("#membership").waitFor({ state: "visible", timeout: 15000 });
     // User's Android screenshot showed cramped Profile heading and Pustaka
