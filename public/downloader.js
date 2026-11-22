@@ -2247,7 +2247,7 @@ function socialNetworkPlan(selected=0){
         const actions=make("div","ary-audio-v2-actions");
         const play=make("button","primary ary-audio-v2-play","▶ Putar di sini");
         play.type="button";play.setAttribute("aria-expanded","false");
-        const find=make("button","tag ary-audio-v2-find","⌕ Cari versi lain");
+        const find=make("button","tag ary-audio-v2-find","⌕ Cari audio MP3");
         find.type="button";
         const player=make("div","ary-audio-v2-player");player.hidden=true;
         const note=make("small","ary-audio-v2-note","Spotify tidak menyediakan file MP3 langsung untuk tautan ini.");
@@ -2280,7 +2280,7 @@ function socialNetworkPlan(selected=0){
             query.value=[info.title,info.artist].filter(Boolean).join(" ").slice(0,140);
             query.dispatchEvent(new Event("input",{bubbles:true}));
           }
-          const type=$("titleSearchType");if(type)type.value="video";
+          const type=$("titleSearchType");if(type){type.value="audio";type.dispatchEvent(new Event("change",{bubbles:true}));}
           $("titleSearchBtn")?.click();
           query?.scrollIntoView({behavior:"smooth",block:"center"});
         });
