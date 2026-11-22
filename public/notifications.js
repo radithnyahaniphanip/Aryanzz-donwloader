@@ -12,7 +12,21 @@ const RETIRED_AD_NOTES=new Set([
  "v2-20261122-ads-three-hours-permanent-membership",
  "v2-20261122-support-promo"
 ]);
-items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)).slice(0,80);
+function localizeAutomaticNote(note){
+ if(!/^v2-auto-[a-f0-9]{16}$/.test(String(note?.id||"")))return note;
+ const subject=String(note.body||"");
+ if(!/\b(?:enable|reject|update|fix|allow|prevent|use|add|improve|restore|stream|cache|source|test|platform|download|audio|mp3)\b/i.test(subject))return note;
+ const area=String(note.title||"").split(" · ").at(-1)||"Website";
+ const title=(note.type==="fix"?"Perbaikan bug":note.type==="feature"?"Fitur baru":"Pembaruan")+" · "+area;
+ let body="Pembaruan pada "+area+" telah diterbitkan. Periksa hasilnya di website.";
+ if(/full.length|inline|playback|player|preview/i.test(subject))body="Pemutar MP3 diperbaiki untuk memutar audio secara utuh dengan tombol unduhan yang terpisah.";
+ else if(/cache|stale|expired/i.test(subject))body="Tautan audio kedaluwarsa kini diperiksa ulang sebelum ditawarkan untuk diunduh.";
+ else if(/mp3|audio|soundcloud|spotify|bandcamp|platform|source/i.test(subject))body="Perbaikan sumber audio dan unduhan diterapkan agar platform tidak tertukar.";
+ else if(/lang|translat|rtl/i.test(subject))body="Penerjemahan antarmuka dan penyesuaian bahasa diperbaiki.";
+ else if(/apk|android|gradle/i.test(subject))body="Keandalan pembuatan APK dan pengolahan kode ditingkatkan.";
+ return {...note,title,body,details:[body]};
+}
+items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)).map(localizeAutomaticNote).slice(0,80);
 let seenRelease=getJSON(SEEN_KEY,[]);if(!Array.isArray(seenRelease))seenRelease=[];
 const safeWrite=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
 const store=()=>safeWrite(KEY,items.slice(0,80));
@@ -54,7 +68,7 @@ function add(type,title,body,extra={}){
  if(items.some(x=>x.id===id))return;
  const item={id,type:String(type||"update"),title:String(title||"Pemberitahuan").slice(0,130),
   body:String(body||"").slice(0,420),details,date:extra.date||new Date().toLocaleString("id-ID"),read:false};
- items.unshift(item);items=items.slice(0,80);store();render();
+ items.unshift(localizeAutomaticNote(item));items=items.slice(0,80);store();render();
 }
 let releaseLoading=null,lastReleaseCheck=0;
 async function loadReleaseNotes(){
@@ -113,7 +127,7 @@ window.addEventListener("aryanzz:privacy-notifications",()=>{
  if(!enabled())close();render();if(enabled())void loadReleaseNotes();
 });
 window.addEventListener("storage",e=>{
- if(e.key===KEY){const v=getJSON(KEY,[]);items=Array.isArray(v)?v:[];render()}
+ if(e.key===KEY){const v=getJSON(KEY,[]);items=Array.isArray(v)?v.map(localizeAutomaticNote):[];render()}
  if(e.key===ENABLED_KEY){if(!enabled())close();render()}
  if(e.key===SEEN_KEY){const v=getJSON(SEEN_KEY,[]);seenRelease=Array.isArray(v)?v:[]}
 });

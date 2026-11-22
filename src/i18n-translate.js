@@ -130,7 +130,7 @@ async function fetchGoogleTranslation(source,to){
  for(const base of endpoints){
   const url=new URL(base);
   url.searchParams.set("client","gtx");
-  url.searchParams.set("sl","id");
+  url.searchParams.set("sl","auto"); // Website labels can originally be Indonesian or English.
   url.searchParams.set("tl",to);
   url.searchParams.set("dt","t");
   url.searchParams.set("q",source);

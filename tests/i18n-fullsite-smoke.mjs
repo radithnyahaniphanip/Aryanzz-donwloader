@@ -22,6 +22,8 @@ assert.match(html,/id="aryLanguageRetry"/);
 assert.ok(ui.includes('document.documentElement.dir="ltr"; // Keep the site layout'),"RTL never inverts global website layout");
 assert.ok(ui.includes("setLeafDirection"),"RTL text is scoped to leaf elements");
 assert.ok(ui.includes("precacheSite(lang,backgroundId)"),"Unopened menus translate progressively");
+assert.ok(ui.includes("dirtyWhileRunning"),"Text added during translation is reprocessed");
+assert.ok(ui.includes("paintCached()"),"Saved translations appear immediately");
 assert.ok(ui.includes("TRANSLATION_CACHE_KEY"),"Translations must be cached across page loads");
 assert.ok(ui.includes("const opt=new Option(label,row.code)"),"No raw language-code labels");
 assert.ok(html.includes('id="aryLanguageSelect" class="field" size="1"'),"Language picker stays usable on mobile");
@@ -38,7 +40,7 @@ try{
   if(link.hostname!=="translate.googleapis.com"&&link.hostname!=="translate.google.com")throw Error("Unexpected outbound host: "+link.hostname);
   const from=link.searchParams.get("sl"),to=link.searchParams.get("tl"),q=link.searchParams.get("q");
   observed.push({host:link.hostname,from,to,q});
-  assert.equal(from,"id");
+  assert.equal(from,"auto");
   const translated=q==="Beranda"?"Home":q==="Pustaka"?"Library":q==="Cari judul"?"Search by title":"Translated: "+q;
   return new Response(JSON.stringify([[[translated,q,null,null,1]],null,"id"]),{
    status:200,headers:{"content-type":"application/json"}

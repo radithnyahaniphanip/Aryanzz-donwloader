@@ -35,6 +35,23 @@ function cleanSubject(subject){
     .replace(/^(?:feat(?:ure)?|fix|update|refactor|perf)(?:\([^)]{1,32}\))?:\s*/i,"")
     .replace(/https?:\/\/\S+/g,"[tautan]").replace(/\s+/g," ").trim().slice(0,145);
 }
+function summaryInIndonesian(subject,section,type){
+ if(/full.length|inline|playback|player|preview/i.test(subject)&&/audio|mp3|stream/i.test(subject))
+   return "Pemutar MP3 diperbaiki agar audio dapat diputar utuh dan tombol unduh tetap menyimpan file.";
+ if(/stale|cache|expired/i.test(subject)&&/audio|mp3|stream/i.test(subject))
+   return "Tautan audio yang kedaluwarsa tidak lagi ditampilkan sebagai file unduhan siap.";
+ if(/audio|mp3|spotify|bandcamp|soundcloud|platform|source/i.test(subject))
+   return "Pencarian, sumber, dan unduhan audio diperbaiki agar identitas platform tetap sesuai.";
+ if(/lang|translat|rtl|locale/i.test(subject))
+   return "Sistem penerjemahan antarmuka dan tata letak berbagai bahasa diperbaiki.";
+ if(/notification|release.note|bell/i.test(subject))
+   return "Pusat notifikasi dan informasi pembaruan website diperbaiki.";
+ if(/apk|gradle|android|code.to/i.test(subject))
+   return "Fitur pembuatan APK dan pengolahan kode diperbaiki.";
+ if(/membership|payment|checkout|member/i.test(subject))
+   return "Fitur membership dan pembayaran diperbarui.";
+ return (type==="feature"?"Fitur baru":type==="fix"?"Perbaikan":"Pembaruan")+" pada "+section+" telah diterbitkan.";
+}
 function recentCodeCommits(){
   try{
     // Only changes to the actual app code count; exclude test/CI-only commits.
@@ -56,9 +73,9 @@ function recentCodeCommits(){
         id:"v2-auto-"+hash.slice(0,16),
         type,
         title:CATEGORY_PREFIX[type]+" · "+section,
-        body:subject,
+        body:summaryInIndonesian(subject,section,type),
         date:date.toISOString().slice(0,10),
-        details:["Perubahan kode produk: "+subject],
+        details:["Perubahan kode produk telah diterbitkan.","Referensi perubahan: "+hash.slice(0,10)],
         commit:hash.slice(0,10),
         automatic:true
       });

@@ -302,12 +302,12 @@
    const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v4";
    try {
      const rows=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"[]");
-     if(Array.isArray(rows))for(const entry of rows.slice(-1400))
+     if(Array.isArray(rows))for(const entry of rows.slice(-2600))
        if(Array.isArray(entry)&&typeof entry[0]==="string"&&typeof entry[1]==="string")
          textCache.set(entry[0],entry[1]);
    }catch{}
    function saveTranslationCache(){
-     try{localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify([...textCache].slice(-1400)))}catch{}
+     try{localStorage.setItem(TRANSLATION_CACHE_KEY,JSON.stringify([...textCache].slice(-2600)))}catch{}
    }
   const excludedSelector=[
     "script","style","noscript","svg","canvas","code","pre","textarea",
@@ -319,10 +319,11 @@
     "#history .ary-library-item","#history .ary-library-card",
     "#membershipHistory",".ary-membership-history",
     "#profile .ary-profile2-name","#profile .ary-profile2-bio",
-    "[data-user-generated]","[data-private]"
+    "[data-user-generated]","[data-private]",
+    ".v674-audio-inline-main b",".v674-search-result h3"
   ].join(",");
   let availableLanguages=[],serviceReady=false,freeTier=false,selected="id",generation=0;
-  let running=false,observer=null,pendingTimer=null,precacheSerial=0;
+  let running=false,observer=null,pendingTimer=null,precacheSerial=0,dirtyWhileRunning=false;
   const clean=raw=>String(raw||"").trim();
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function t(msg){info.textContent=msg;}
@@ -357,11 +358,11 @@
         if(!refs.has(original))refs.set(original,[]);
         refs.get(original).push({node,kind:"text",original});
       }
-      for(const el of root.querySelectorAll("[placeholder],[title],[aria-label]")){
+      for(const el of root.querySelectorAll("[placeholder],[title],[aria-label],input[type=button],input[type=submit],input[type=reset]")){
         if(excluded(el,includeHidden))continue;
         let map=attrOriginals.get(el);
         if(!map){map={};attrOriginals.set(el,map);}
-        for(const kind of ["placeholder","title","aria-label"]){
+        for(const kind of ["placeholder","title","aria-label",...(el.matches("input[type=button],input[type=submit],input[type=reset]")?["value"]:[])]){
           if(!el.hasAttribute(kind))continue;
           if(!Object.hasOwn(map,kind))map[kind]=el.getAttribute(kind);
           const original=map[kind];
@@ -424,9 +425,23 @@
       if(offline&&!textCache.has(cacheKey))textCache.set(cacheKey,offline);
       if(!textCache.has(cacheKey))missing.push(original);
     }
+    // Apply cached translations before the first network request, so users see
+    // the selected language immediately instead of waiting for all batches.
+    const paintCached=()=>{
+      for(const [original,rows] of refs){
+        const translation=textCache.get(lang+"\u0000"+original);
+        if(!translation)continue;
+        for(const ref of rows){
+          const leading=ref.original.match(/^\s*/)?.[0]||"";
+          const trailing=ref.original.match(/\s*$/)?.[0]||"";
+          commit(ref,leading+String(translation).trim()+trailing,availableLanguages.find(x=>x.code===lang)?.dir==="rtl");
+        }
+      }
+    };
+    paintCached();
     // Translate only visible UI in small batches, then reuse persisted cache.
     // A network outage must not discard already translated menus.
-    const BATCH=5;
+    const BATCH=12;
     let done=0,failed=false;
     for(let pos=0;pos<missing.length;pos+=BATCH){
       if(token!==generation)return;
@@ -436,6 +451,7 @@
         if(token!==generation)return;
         result.forEach((v,i)=>{if(String(v||"").trim())textCache.set(lang+"\u0000"+slice[i],v);});
         done+=slice.length;
+        paintCached(); // Show each completed batch instead of leaving stale Indonesian labels.
       }catch(error){
         failed=true;
         t("Penerjemah gratis sedang membatasi permintaan. Mempertahankan "+done+" teks terjemahan dan cache yang tersedia.");
@@ -479,17 +495,17 @@
       if(!textCache.has(key))missing.push(original);
     }
     saveTranslationCache();
-    for(let pos=0;pos<missing.length;pos+=3){
+    for(let pos=0;pos<missing.length;pos+=12){
       if(serial!==precacheSerial||selected!==lang)return;
       while(running&&selected===lang&&serial===precacheSerial)await sleep(450);
       if(serial!==precacheSerial||selected!==lang)return;
-      await sleep(900); // Respect upstream rate limits, especially on mobile data.
+      await sleep(350); // Use bounded requests while allowing the active panel to take priority.
       try{
-        const batch=missing.slice(pos,pos+3);
+        const batch=missing.slice(pos,pos+12);
         const values=await translateBatch(lang,batch);
         if(serial!==precacheSerial||selected!==lang)return;
         values.forEach((v,i)=>{if(String(v||"").trim())textCache.set(lang+"\u0000"+batch[i],v)});
-        if(pos%24===0)saveTranslationCache();
+        if(pos%48===0)saveTranslationCache();
       }catch{
         saveTranslationCache();
         return; // Existing translations remain usable during upstream outages.
@@ -554,42 +570,41 @@
       if(token===generation){
         running=false;apply.disabled=false;
         if(lang!=="id")void precacheSite(lang,backgroundId);
+        if(dirtyWhileRunning){dirtyWhileRunning=false;refreshDynamic();}
       }
     }
   }
+  function refreshDynamic(){
+    if(selected==="id"||!serviceReady)return;
+    if(pendingTimer)clearTimeout(pendingTimer);
+    pendingTimer=setTimeout(async()=>{
+      pendingTimer=null;
+      if(selected==="id"||!serviceReady)return;
+      if(running){dirtyWhileRunning=true;return;}
+      const token=++generation;running=true;
+      try{await translatePage(selected,token);}
+      catch{retryVisible(true);t("Sebagian teks belum diterjemahkan. Gunakan Lengkapi terjemahan untuk mencoba kembali.");}
+      finally{if(token===generation){running=false;if(dirtyWhileRunning){dirtyWhileRunning=false;refreshDynamic()}}}
+    },350);
+  }
   function onExternalMutation(records){
-    if(selected==="id"||running)return;
+    if(selected==="id")return;
     let changed=false;
     for(const record of records){
       if(record.type==="characterData"){
         if(!eligible(record.target.nodeValue)||excluded(record.target))continue;
         if(record.target.nodeValue===lastOutput.get(record.target))continue;
-        originals.set(record.target,record.target.nodeValue);
-        changed=true;
-      }else if(record.type==="childList"&&record.addedNodes.length){
-        changed=true;
-      }else if(record.type==="attributes"&&record.target instanceof Element){
-        const map=attrOriginals.get(record.target)||{};
-        const name=record.attributeName;
-        if(name==="hidden"||name==="aria-hidden"){
-          changed=true;
-        }else if(name&&name in map){
-          map[name]=record.target.getAttribute(name)||"";
-          attrOriginals.set(record.target,map);
-          changed=true;
-        }
+        originals.set(record.target,record.target.nodeValue);changed=true;
+      }else if(record.type==="childList"&&record.addedNodes.length)changed=true;
+      else if(record.type==="attributes"&&record.target instanceof Element){
+        const map=attrOriginals.get(record.target)||{},name=record.attributeName;
+        if(name==="hidden"||name==="aria-hidden")changed=true;
+        else if(name&&name in map){map[name]=record.target.getAttribute(name)||"";attrOriginals.set(record.target,map);changed=true;}
       }
     }
     if(!changed)return;
-    if(pendingTimer)clearTimeout(pendingTimer);
-    pendingTimer=setTimeout(async()=>{
-      if(selected==="id"||running||!serviceReady)return;
-      const token=++generation;
-      running=true;
-      try{await translatePage(selected,token);}
-      catch{t("Sebagian teks baru belum tersedia; terjemahan sebelumnya tetap tersimpan.");}
-      finally{running=false;}
-    },350);
+    if(running){dirtyWhileRunning=true;return;}
+    refreshDynamic();
   }
   async function initializeLanguages(){
     t("Memeriksa daftar bahasa resmi…");
@@ -633,18 +648,7 @@
   });
   apply.addEventListener("click",()=>setLanguage(lselect.value));
   retry?.addEventListener("click",()=>setLanguage(selected,{save:false}));
-  document.addEventListener("aryanzz:panel-opened",()=>{
-    if(selected==="id"||!serviceReady)return;
-    if(pendingTimer)clearTimeout(pendingTimer);
-    pendingTimer=setTimeout(()=>{
-      if(selected==="id"||running)return;
-      const token=++generation;running=true;
-      translatePage(selected,token).catch(()=>{
-        retryVisible(true);
-        t("Terjemahan belum lengkap. Coba lagi saat koneksi stabil.");
-      }).finally(()=>{if(token===generation)running=false;});
-    },300);
-  });
+  document.addEventListener("aryanzz:panel-opened",refreshDynamic);
   reset.addEventListener("click",()=>{
     search.value="";renderOptions();lselect.value="id";setLanguage("id");
   });

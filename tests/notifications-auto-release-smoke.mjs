@@ -24,6 +24,7 @@ try{
  assert.equal(result.notes[0].type,"fix");
  assert.equal(result.notes[1].type,"feature");
  assert.equal(result.notes[2].title,"Catatan resmi");
+ assert.match(result.notes[0].body,/^(Perbaikan|Pembaruan|Pencarian|Pemutar|Tautan)/);
  assert.equal(result.notes.filter(note=>note.automatic).length,2,
    "Only real changes to product files are included, not test-only commits");
  assert.match(result.notes[0].id,/^v2-auto-[0-9a-f]{16}$/);
