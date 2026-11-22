@@ -28,3 +28,41 @@
 .ary-audio-v2-player iframe{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:158px!important;min-height:158px!important;max-height:158px!important;border:0!important;border-radius:13px!important;margin:0!important;padding:0!important}
 @media(max-width:520px){.ary-audio-v2{padding:13px;gap:11px;border-radius:15px}.ary-audio-v2-head{grid-template-columns:72px minmax(0,1fr);gap:11px}.ary-audio-v2-cover,.ary-audio-v2-placeholder{width:72px;height:72px;border-radius:11px}.ary-audio-v2-title{font-size:15px!important}.ary-audio-v2-actions{gap:7px}.ary-audio-v2-actions button{font-size:11px;padding:9px 6px;min-height:42px}}
 @media(max-width:340px){.ary-audio-v2-actions{grid-template-columns:minmax(0,1fr)}.ary-audio-v2-actions .ary-audio-v2-list{grid-column:auto}}
+
+
+/* Native playback is shown only when the source provides actual audio bytes. */
+.ary-audio-v2-actions .ary-audio-v2-play{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.ary-audio-source-card{display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;min-width:0;padding:13px;border:1px solid #365473;border-radius:16px;background:#101d32}
+.ary-audio-source-head{display:flex;align-items:center;gap:12px;min-width:0}
+.ary-audio-source-art{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:0 0 64px;display:grid;place-items:center;background:#223952;color:#badcf4;font-size:28px}
+.ary-audio-source-info{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.ary-audio-source-info b{font-size:14px;line-height:1.4;color:#fff}
+.ary-audio-source-info small{font-size:11px;color:#bad0e5}
+.ary-audio-source-link{display:flex;justify-content:center;align-items:center;min-height:40px;border:1px solid #3a5876;border-radius:10px;color:#c4e9fa;text-decoration:none;font-size:12px}
+.ary-audio-source-card .ary-audio-one-tap{width:100%;min-height:45px;border-radius:11px}
+.ary-audio-source-card .ary-audio-one-tap-state:empty,.ary-audio-v2-status:empty{display:none}
+.ary-audio-one-tap-state{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.ary-native-audio-player{display:flex;flex-direction:column;gap:10px;width:100%;max-width:100%;min-width:0;padding:12px;border:1px solid #355572;border-radius:15px;background:#10243a;color:#eaf7ff}
+.ary-native-audio-player audio{display:none}
+.ary-native-audio-top{display:flex;align-items:center;gap:11px;min-width:0}
+.ary-native-audio-icon{width:50px;height:50px;flex:0 0 50px;display:grid;place-items:center;border-radius:10px;background:#1f3654;color:#abdbf7;font-size:23px;overflow:hidden}
+.ary-native-audio-icon img{width:100%;height:100%;object-fit:cover}
+.ary-native-audio-label{display:flex;flex-direction:column;min-width:0;gap:3px}
+.ary-native-audio-label b{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.ary-native-audio-label small{font-size:11px;color:#9dbdd7}
+.ary-native-audio-controls{display:grid;grid-template-columns:36px 39px minmax(0,1fr) 39px 59px;gap:6px;align-items:center;width:100%;min-width:0}
+.ary-native-audio-play{min-width:36px;width:36px;height:36px;display:grid;place-items:center;border:1px solid #63b1d5;border-radius:50%;background:#205476;color:white;padding:0}
+.ary-native-audio-clock{font-size:10px;font-variant-numeric:tabular-nums;color:#cbe4f8;white-space:nowrap}
+.ary-native-audio-controls input[type=range]{width:100%;min-width:0;accent-color:#36bbce}
+.ary-native-audio-controls select{width:59px;min-height:34px;border:1px solid #527794;border-radius:9px;background:#142c46;color:#ecfaff;font-size:11px}
+.ary-native-audio-message{font-size:11px;color:#ffcbbe}
+.v674-audio-inline-result{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:10px;row-gap:9px;align-items:center;min-width:0;width:100%;max-width:100%;padding:12px;border:1px solid #345673;border-radius:14px;background:#112038}
+.v674-audio-inline-art{display:grid;place-items:center;width:56px;height:56px;object-fit:cover;border-radius:10px;background:#274362;color:#d5ecff;font-size:25px}
+.v674-audio-inline-main{min-width:0;overflow-wrap:anywhere}
+.v674-audio-inline-main b{display:block;font-size:13px;line-height:1.4}
+.v674-audio-inline-main small{display:block;font-size:11px;color:#aaccdf;margin-top:3px}
+.v674-audio-inline-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+.v674-audio-inline-actions .v674-audio-inline-action,.v674-audio-inline-actions .v674-audio-inline-source{display:flex;justify-content:center;align-items:center;text-align:center;min-height:39px;padding:8px 7px;border-radius:10px;background:#203754;border:1px solid #52789a;color:#e8f7ff;text-decoration:none;font-size:11px;font-weight:650;white-space:normal}
+.v674-audio-inline-result .v674-audio-feedback,.v674-audio-inline-result .ary-native-audio-player{grid-column:1/-1}
+.v674-audio-inline-result .v674-audio-feedback:empty{display:none}
+@media(max-width:360px){.ary-native-audio-controls{grid-template-columns:32px 36px minmax(0,1fr) 36px 53px;gap:4px}.ary-native-audio-controls select{width:53px}.v674-audio-inline-actions{grid-template-columns:1fr}}
