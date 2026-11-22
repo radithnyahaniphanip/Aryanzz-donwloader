@@ -27,13 +27,14 @@ const audioResultCss = read("../public/audio-result-clean.css");
 assert.ok(
   downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
   downloader.includes("ary-audio-v2") &&
-  downloader.includes("ary-audio-v2-player") &&
+  downloader.includes("ary-audio-v2-play") &&
+  downloader.includes('play.href=info.externalUrl||url.href') &&
   downloader.includes("ary-audio-v2-find") &&
   downloader.includes('const find=make("button","tag ary-audio-v2-find","⬇ Download MP3")') &&
   downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
   downloader.includes('ary-audio-v2-status') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
-  "Spotify share links show a compact one-tap MP3 action with source matching and honest download status"
+  "Spotify share links use official playback without fake full-track iframe"
 );
 assert.ok(
   audioResultCss.includes("@media(max-width:520px)") &&
@@ -44,7 +45,7 @@ assert.ok(
 assert.ok(downloader.includes("preview.controls=true") && downloader.includes('preview.setAttribute("controls","")'), "media preview exposes native playback controls instead of an inert custom player");
 assert.ok(search.includes("const requestId=++searchRequestId") && search.includes("if(requestId!==searchRequestId)return;") && !search.includes("recentTitleSearch"), "repeated identical title searches always run a fresh request and stale requests cannot overwrite results");
 assert.ok(search.includes("searchResultBelongsTo(item,selected)") && search.includes('selected==="all"&&!hasYoutubeResult'), "title-search results stay on the selected platform; YouTube fallback is limited to Smart Search");
-assert.ok(catalog.includes('"id":"spotify"') && catalog.includes('"spotify","mixcloud"') && catalogFallback.includes('"id":"spotify"') && catalogFallback.includes('"pasteLink":true'), "Spotify is registered for direct share-link analysis rather than title search");
+assert.ok(catalog.includes('"id":"spotify"') && catalog.includes('const linkOnlyAudio') && catalogFallback.includes('"id":"spotify"') && catalogFallback.includes('"searchModes":["audio"]'), "Spotify is registered for direct share-link analysis rather than title search");
 assert.ok(library.includes('"aryanzz.history.v2"') && library.includes('"aryanzz.favorites.v2"') && library.includes('aryanzz:history-updated'), "Pustaka history and favorites use the same storage keys as the Profile counters");
 assert.ok(profile.includes('Chrome Android: ketuk ikon pengaturan') && profile.includes('Setelan situs → Lokasi'), "location denial explains how to re-enable Chrome site permissions");
 assert.ok(profileCss.includes(".ary-profile2-cover{height:clamp(94px") && libraryCss.includes("#history .ary-library-hero{min-height:132px"), "Profile and Pustaka have compact responsive mobile layouts");
