@@ -15,6 +15,16 @@ assert.ok(client.includes('credentials:"same-origin"'));
 assert.ok(client.includes("textContent="),"Never render model HTML as raw markup");
 assert.ok(css.includes("#aiStudio"));
 assert.ok(mig.includes("ai_threads")&&mig.includes("ai_messages")&&mig.includes("ai_daily_usage"));
+const extras=read("src/ai-enhancements.js"),creditMigration=read("migrations/0010_ai_credits.sql");
+assert.ok(creditMigration.includes("ai_credit_wallet")&&creditMigration.includes("ai_credit_ledger"));
+assert.ok(creditMigration.includes("ai_persona_settings"),"AI profile must persist per account");
+assert.ok(extras.includes("balance>=?4"),"Credits are debited atomically without negative balances");
+assert.ok(extras.includes("refund_"),"Failed AI requests must refund credits");
+assert.ok(extras.includes("gatewayId:\"default\""),"Internet search runs through Cloudflare AI Gateway");
+assert.ok(api.includes('path==="/api/ai/wallet"')&&api.includes('path==="/api/ai/profile"'));
+assert.ok(api.includes("conversationContext(prior)"),"AI should use preceding turns, not just the latest message");
+assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");
+
 const db={prepare(sql){return {bind(){return this},async first(){return null},async all(){return {results:[]}},async run(){return {meta:{changes:1}}}};}};
 const req=(path,init)=>new Request("https://aryanzz.test/api/ai/"+path,init);
 const noBinding=await handleAIStudio(req("status"),{AUTH_DB:db});

@@ -154,7 +154,8 @@ export async function handleAIStudio(request,env){
   }catch(error){
    await Promise.allSettled([charged.refund(),reserved.refund()]);
    console.error("[ARYANZZ_AI] text_inference_failed",error instanceof Error?error.name:"unknown");
-   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",error:"Model AI belum dapat menjawab. Periksa Workers AI atau kuota akun Cloudflare."},502);
+   return reply({ok:false,code:useWeb?"AI_WEB_SEARCH_UNAVAILABLE":"AI_MODEL_UNAVAILABLE",
+     error:useWeb?"Pencarian internet belum tersedia. Cloudflare AI Gateway memerlukan saldo atau kunci penyedia web search. Kredit ARYANZZ dikembalikan. Coba matikan Cari internet.":"Model AI belum dapat menjawab. Kredit ARYANZZ dikembalikan. Periksa Workers AI atau kuota akun Cloudflare."},502);
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
