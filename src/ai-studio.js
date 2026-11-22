@@ -4,6 +4,7 @@ import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website
 import {verifyGeneratedMedia} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
+import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -12,7 +13,7 @@ import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
-const IMAGE_MODEL="@cf/black-forest-labs/flux-1-schnell";
+const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
 const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source)\b/i.test(String(text||""));
@@ -174,6 +175,14 @@ async function refundFailedAi(charged,reserved){
  return creditReturned;
 }
 const failedCreditsText=returned=>returned?"Kredit telah dikembalikan ke saldo akun.":"Pengembalian kredit belum dapat dikonfirmasi. Jangan ulangi pembayaran; hubungi admin dan sertakan ID akun untuk pemeriksaan saldo.";
+
+const mediaErrorNote=category=>({
+ AUTH:"Akun Cloudflare belum mengizinkan model atau penyedia ini.",
+ QUOTA:"Kuota atau saldo penagihan penyedia sedang habis.",
+ MODEL:"Model yang diminta tidak tersedia.",
+ CAPACITY:"Penyedia sedang sibuk atau waktu proses habis.",
+ INFERENCE:"Penyedia tidak mengembalikan hasil media yang valid."
+})[category]||"Pemrosesan penyedia gagal.";
 
 function chooseVideoModel(input,entitlement){
  const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
@@ -499,17 +508,19 @@ export async function handleAIStudio(request,env){
    // via a higher-tier reasoning model. Rendering receives the user's text.
    const imagePrompt=prepareImagePrompt(prompt);
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
-   const result=await env.AI.run(IMAGE_MODEL,{prompt:imagePrompt,steps:renderSteps});
-   const base64=String(result?.image||"");
-   if(!/^[a-zA-Z0-9+/=]+$/.test(base64)||base64.length<200)throw Error("EMPTY_IMAGE");
+   // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
+   // remains available if an individual image engine is unreachable.
+   const premium=profile.review||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id);
+   const render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
    const history=await savedMediaSafe(db,user,body,"image",prompt);
-   return reply({ok:true,image:"data:image/jpeg;base64,"+base64,format:"jpeg",prompt,model:profile.id,
-    engine:IMAGE_MODEL,effort:effort.id,steps:renderSteps,permanent:false,history,
+   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
+    engine:render.engine,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   console.error("[ARYANZZ_AI] image_inference_failed",error instanceof Error?error.name:"unknown");
-   return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,error:"Pembuatan gambar belum tersedia. "+failedCreditsText(creditsRefunded)},502);
+   const category=error?.category||aiErrorCategory(error);
+   console.error("[ARYANZZ_AI] image_inference_failed",category);
+   return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,error:"Gambar gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/music"&&request.method==="POST"){
@@ -561,9 +572,10 @@ export async function handleAIStudio(request,env){
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   console.warn("[ARYANZZ_AI] music_failed",aiErrorCategory(error));
-   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,
-    error:"Pembuatan musik MP3 gagal atau tautannya tidak dapat diputar. "+failedCreditsText(creditsRefunded)},502);
+   const category=error?.category||aiErrorCategory(error);
+   console.warn("[ARYANZZ_AI] music_failed",category);
+   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+    error:"Musik MP3 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/voice"&&request.method==="POST"){
@@ -606,9 +618,10 @@ export async function handleAIStudio(request,env){
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   console.warn("[ARYANZZ_AI] voice_failed",aiErrorCategory(error));
-   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,
-    error:"Voice-over MP3 gagal atau tautannya tidak dapat diputar. "+failedCreditsText(creditsRefunded)},502);
+   const category=error?.category||aiErrorCategory(error);
+   console.warn("[ARYANZZ_AI] voice_failed",category);
+   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+    error:"Voice-over MP3 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/video"&&request.method==="POST"){
@@ -660,9 +673,10 @@ export async function handleAIStudio(request,env){
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   console.error("[ARYANZZ_AI] video_failed",aiErrorCategory(error));
-   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,
-    error:"Video MP4 gagal dibuat atau tautannya tidak dapat diputar. "+failedCreditsText(creditsRefunded)},502);
+   const category=error?.category||aiErrorCategory(error);
+   console.error("[ARYANZZ_AI] video_failed",category);
+   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+    error:"Video MP4 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);
