@@ -101,6 +101,34 @@ async function putAiModelSettings(db,userId,model,effort){
 async function ownerThread(db,user,id){
  return db.prepare("SELECT id,user_id,title,created_at,updated_at FROM ai_threads WHERE id=?1 AND user_id=?2").bind(id,user.id).first();
 }
+const MEDIA_MARKER="ARYANZZ_MEDIA_V1:";
+async function validateMediaThread(db,user,body){
+ if(!body?.threadId)return {ok:true,id:null};
+ if(!isId(body.threadId))return {ok:false,error:"ID percakapan media tidak valid."};
+ const row=await ownerThread(db,user,body.threadId);
+ return row?{ok:true,id:row.id}:{ok:false,error:"Percakapan media bukan milik akun ini."};
+}
+async function persistMediaTurn(db,user,threadId,kind,prompt,url=""){
+ const now=Date.now(),id=threadId||crypto.randomUUID();
+ const userId=crypto.randomUUID(),answerId=crypto.randomUUID();
+ const meta=MEDIA_MARKER+JSON.stringify({kind,url:typeof url==="string"?url:"",prompt:prompt.slice(0,1800),createdAt:now,
+  permanent:false});
+ // Media URLs supplied by vendors can expire; save the verified link and title
+ // but never misrepresent ephemeral resources as permanently stored media.
+ if(!threadId)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES(?1,?2,?3,?4,?4)")
+   .bind(id,user.id,(kind.toUpperCase()+" · "+prompt).replace(/\s+/g," ").slice(0,72),now).run();
+ await db.batch([
+  db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES(?1,?2,'user',?3,?4)").bind(userId,id,prompt,now),
+  db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES(?1,?2,'assistant',?3,?4)").bind(answerId,id,meta,now+1),
+  db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,id,user.id)
+ ]);
+ return {saved:true,threadId:id,userMessageId:userId,message:{id:answerId,role:"assistant",content:meta,createdAt:now+1}};
+}
+async function savedMediaSafe(db,user,body,kind,prompt,url=""){
+ try{return await persistMediaTurn(db,user,body?.threadId||null,kind,prompt,url);}
+ catch(error){console.warn("[ARYANZZ_AI] media_history_not_saved",kind,String(error?.name||"StorageError").slice(0,30));
+  return {saved:false,error:"Media berhasil dibuat, tetapi riwayat tidak tersimpan. Unduh file ke perangkat sekarang."};}
+}
 async function bodyOf(request){
  const len=Number(request.headers.get("content-length")||0);
  if(len>15000)return null;
