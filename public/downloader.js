@@ -2284,35 +2284,16 @@ function socialNetworkPlan(selected=0){
         if(String(info.artist||"").trim())details.append(make("small","ary-audio-v2-artist",info.artist));
         head.append(details);
         const actions=make("div","ary-audio-v2-actions");
-        const play=make("button","primary ary-audio-v2-play","▶ Putar di sini");
-        play.type="button";play.setAttribute("aria-expanded","false");
+        // Spotify embeds own the (+), (•••) and "Preview" UI and may limit playback.
+        // Do not disguise or crop those official controls: open Spotify in its
+        // legitimate player instead; in-page full playback requires playable bytes.
+        const play=make("a","primary ary-audio-v2-play","▶ Putar di Spotify");
+        play.href=info.externalUrl||url.href;
+        play.target="_blank";play.rel="noopener noreferrer";
         const find=make("button","tag ary-audio-v2-find","⬇ Download MP3");
         find.type="button";
-        const player=make("div","ary-audio-v2-player");player.hidden=true;
         const downloadState=make("div","ary-audio-v2-status");
         downloadState.hidden=true;downloadState.setAttribute("aria-live","polite");
-        play.addEventListener("click",()=>{
-          if(!player.hidden){
-            player.replaceChildren();player.hidden=true;
-            play.textContent="▶ Putar di sini";play.setAttribute("aria-expanded","false");return;
-          }
-          let src;
-          try{
-            src=new URL(String(info.embedUrl||""));
-            if(src.protocol!=="https:"||src.hostname!=="open.spotify.com"||
-              !/^\/embed\/(track|episode|album|playlist)\//.test(src.pathname))throw Error("Invalid embed");
-          }catch{
-            downloadState.hidden=false;
-            downloadState.textContent="Pemutar tidak tersedia.";
-            return;
-          }
-          const frame=make("iframe","ary-audio-v2-frame");
-          frame.src=src.href;frame.title="Pemutar Spotify";
-          frame.loading="lazy";frame.allow="autoplay; encrypted-media; picture-in-picture";
-          frame.referrerPolicy="strict-origin-when-cross-origin";
-          player.replaceChildren(frame);player.hidden=false;
-          play.textContent="✕ Tutup pemutar";play.setAttribute("aria-expanded","true");
-        });
         find.addEventListener("click",async()=>{
           if(["playlist","album","show"].includes(info.spotifyType)){
             window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href);
@@ -2333,7 +2314,7 @@ function socialNetworkPlan(selected=0){
           list.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
           actions.append(list);
         }
-        card.append(head,actions,player,downloadState);
+        card.append(head,actions,downloadState);
         box.append(card);
         return;
       }
@@ -2581,26 +2562,33 @@ function socialNetworkPlan(selected=0){
       if(!hasAnyFormat&&!imageGallery){
         const audioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
         if(audioOnlyCatalog){
-          box.replaceChildren(
-            make("b","youtube-title",info.title||"Audio "+(catalogPlatform?.name||selectedPlatform)),
-            make("p","muted","Tautan dikenali. Memeriksa pilihan MP3 dari sumber publik; tidak akan menyimpan halaman atau metadata sebagai audio.")
-          );
+          box.replaceChildren();
+          const audioCard=make("section","ary-audio-source-card");
+          const sourceHead=make("div","ary-audio-source-head");
+          const art=String(info.thumbnail||"");
+          if(/^https:\/\//i.test(art)){
+            const cover=make("img","ary-audio-source-art");cover.src=art;
+            cover.alt="Sampul audio";cover.loading="lazy";sourceHead.append(cover);
+          }else sourceHead.append(make("span","ary-audio-source-art","♫"));
+          const details=make("div","ary-audio-source-info");
+          details.append(make("small","",String(catalogPlatform?.name||selectedPlatform).toUpperCase()),
+            make("b","",info.title||"Audio"));
+          if(info.artist)details.append(make("small","",info.artist));
+          sourceHead.append(details);audioCard.append(sourceHead);box.append(audioCard);
           const audioEngine=window.ARYANZZAudioMP3;
           const direct=!!audioEngine?.canDownload?.(url.href);
           const recognizedTitle=!!audioEngine?.usefulTrackTitle?.(info.title||"");
-          if(direct||recognizedTitle){
-            const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3");
-            downloadButton.type="button";downloadButton.style.cssText="min-height:44px;max-width:100%;width:100%;border-radius:12px";
-            const feedback=make("div","ary-audio-one-tap-state muted","");
-            feedback.setAttribute("aria-live","polite");feedback.style.cssText="font-size:12px;line-height:1.5;overflow-wrap:anywhere";
-            downloadButton.addEventListener("click",()=>audioEngine.downloadSmart({
-              url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
-            },downloadButton,feedback,192));
-            box.append(downloadButton,feedback);
-          }else{
-            box.append(make("small","muted","Tidak ada stream publik atau judul rekaman yang cukup jelas untuk mengunduh otomatis."));
-            addAudioDiscovery(box,info.title||"");
-          }
+          const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3");
+          downloadButton.type="button";
+          const feedback=make("div","ary-audio-one-tap-state muted","");
+          feedback.setAttribute("aria-live","polite");
+          downloadButton.addEventListener("click",()=>audioEngine?.downloadSmart?.({
+            url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
+          },downloadButton,feedback,192));
+          audioCard.append(downloadButton,feedback);
+          const sourceLink=make("a","ary-audio-source-link","▶ Putar di "+(catalogPlatform?.name||"platform asal"));
+          sourceLink.href=info.externalUrl||url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+          audioCard.append(sourceLink);
           return;
         }
         if(isYouTube){
@@ -2914,7 +2902,11 @@ function socialNetworkPlan(selected=0){
            box.append(previewWrap,previewStatus);
         }else{
           const audioPreview=(info.formats||[]).find(item=>item.mode==="audio"&&item.url);
-          if(audioPreview?.previewUrl){const preview=make("audio","v737-audio-preview");preview.src=audioPreview.previewUrl;preview.controls=true;preview.preload="metadata";box.append(preview)}
+          if(audioPreview?.previewUrl&&audioPreview.verified===true){
+            window.ARYANZZAudioMP3?.mountPlayer?.(box,audioPreview.previewUrl,{
+              title:info.title||"Audio",platform:catalogPlatform?.name||selectedPlatform,thumbnail:info.thumbnail
+            });
+          }
         }
       }
       if(isYouTube){
