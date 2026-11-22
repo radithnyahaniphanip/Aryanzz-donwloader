@@ -3,6 +3,7 @@ import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformFor
 import { handleAuthRequest, moderationGate } from "./auth.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
+import { handleLyricSearch } from "./music-lyrics-search.js";
 import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integration.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
@@ -4412,6 +4413,7 @@ const workerHandler = {async fetch(request,env){
     return json({ok:true,received:body.byteLength});
   }
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
+  if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
   if(url.pathname.startsWith("/api/playlist/"))return playlistApi(request,env);
   if(url.pathname.startsWith("/api/apk-builder/"))return handleApkBuilderRequest(request,env);
