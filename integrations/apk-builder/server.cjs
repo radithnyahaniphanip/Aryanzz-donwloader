@@ -248,7 +248,7 @@ async function compile(job){
       p.on("close",code=>{
         clearTimeout(watchdog);
         if(code===0)return resolve();
-        const causes=tail.match(/(?:Caused by:|java\\.io\\.IOException:|error=\\d+)[^\\r\\n]*/g)||[];
+        const causes=tail.match(/(?:Caused by:|java\.io\.IOException:|error=\d+)[^\r\n]*/g)||[];
         const diagnostic=causes.length?causes.slice(-3).join(" | "):tail.slice(-600);
         reject(Error(expired?"Build melebihi batas 10 menit.":"Gradle gagal (exit "+code+"): "+diagnostic.slice(0,600)));
       });
