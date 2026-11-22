@@ -197,6 +197,7 @@ function showNotice(version){
   pendingSnooze=currentNotice.policy;
   // Hiding the notification also starts the real update immediately.
   bar.hidden=true;
+  bar.style.display="none";
   notifyUpdate("update","Pembaruan otomatis dimulai","Mengunduh dan memasang versi "+version+" setelah tombol Jangan tampilkan lagi ditekan.","installing-"+version,["Tidak perlu menekan tombol unduh lagi.","Pengingat baru dijeda setelah pemasangan berhasil."]);
   void startUpdate(currentNotice.version);
  });
@@ -321,6 +322,7 @@ async function startUpdate(version){
   updating=false;
   pendingSnooze=null;
   ui.bar.hidden=false;
+  ui.bar.style.display="flex";
   notifyUpdate("fix","Pembaruan ARYANZZ gagal dipasang",String(error?.message||"Periksa koneksi dan coba lagi.").slice(0,350),"update-failed-"+version+"-"+Date.now());
   ui.button.disabled=false;
   if(ui.snoozeButton)ui.snoozeButton.disabled=false;
