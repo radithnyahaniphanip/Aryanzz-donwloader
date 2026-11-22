@@ -75,6 +75,7 @@ jobs:
     needs: test
     permissions:
       contents: write
+      id-token: write
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -250,6 +251,38 @@ jobs:
           printf '%s' "$secret" | wrangler secret put TURNSTILE_SECRET_KEY >/dev/null
           unset secret result
           echo "Turnstile Secret Key rotated and installed directly in Cloudflare without exposing its value."
+      - name: Securely pair APK compiler secret via signed GitHub OIDC
+        # Runner proves its repository/workflow/ref to Railway using a
+        # GitHub-signed JWT. Neither the token nor pairing key goes in Git.
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL" || { echo "::warning::GitHub OIDC is unavailable."; exit 1; }
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" || exit 1
+          OIDC_URL="$(node -e 'const u = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL); u.searchParams.set("audience","aryanzz-apk-worker-sync"); console.log(u.toString())')"
+          OIDC_JSON="$(curl --fail --silent --show-error --max-time 12 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$OIDC_URL")"
+          OIDC_JWT="$(printf '%s' "$OIDC_JSON" | jq -er '.value | strings | select(length > 120)')"
+          unset OIDC_JSON OIDC_URL
+          BRIDGE_JSON=""
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if BRIDGE_JSON="$(curl --fail --silent --show-error --max-time 15 \
+              -H "Authorization: Bearer $OIDC_JWT" \
+              "https://aryanzz-apk-builder-production.up.railway.app/internal/github-actions/secret")"; then
+              break
+            fi
+            echo "Compiler is still deploying (attempt $attempt)."
+            sleep 8
+          done
+          unset OIDC_JWT
+          BRIDGE_TOKEN="$(printf '%s' "$BRIDGE_JSON" | jq -er '.token | strings | select(length >= 32)')"
+          unset BRIDGE_JSON
+          echo "::add-mask::$BRIDGE_TOKEN"
+          printf '%s' "$BRIDGE_TOKEN" | wrangler secret put ARYANZZ_APK_BUILD_TOKEN >/dev/null
+          unset BRIDGE_TOKEN
+          echo "ARYANZZ APK compiler synchronized with Cloudflare Worker securely via GitHub OIDC."
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
