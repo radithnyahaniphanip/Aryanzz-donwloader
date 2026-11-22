@@ -1,0 +1,61 @@
+name: ARYANZZ — Live MP3 audio smoke test
+
+on:
+  push:
+    paths:
+      - ".github/workflows/mp3-real-live-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-mp3-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Test real public Creative Commons source through ARYANZZ
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev/api/scrapr/youtube/audio";
+          const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+          let pass=false;
+          try{
+            const ready=await fetch(base+"/health",{signal:AbortSignal.timeout(14000)});
+            const health=await ready.json();
+            console.log("MP3 health:",JSON.stringify(health));
+            if(!ready.ok||!health.ok||health.mode!=="audio-only")throw Error("MP3 proxy health failure");
+            // Blender's Big Buck Bunny is published under CC BY 3.0; this
+            // request only probes 16 bytes of the resulting MP3 through our service.
+            const requested=await fetch(base+"/jobs",{method:"POST",headers:{"content-type":"application/json"},
+              body:JSON.stringify({videoId:"YE7VzlLtp-4",bitrate:128}),signal:AbortSignal.timeout(15000)});
+            const job=await requested.json();
+            console.log("MP3 create status:",requested.status,JSON.stringify(job));
+            if(!requested.ok||!job.ok||!job.id)throw Error("Unable to create MP3 job: "+String(job.error||requested.status));
+            for(let i=0;i<65;i++){
+              await sleep(2000);
+              const stateResponse=await fetch(base+"/jobs/"+job.id,{signal:AbortSignal.timeout(12000)});
+              const state=await stateResponse.json();
+              if(state.status==="failed")throw Error("Public provider refused audio: "+state.error);
+              if(state.status==="ready"&&state.fileReady){
+                console.log("MP3 audio produced:",state.bytes,"bytes");
+                const file=await fetch(base+"/jobs/"+job.id+"/file",{headers:{range:"bytes=0-15"},signal:AbortSignal.timeout(15000)});
+                const bytes=new Uint8Array(await file.arrayBuffer());
+                const isMp3=bytes.length>=3&&(
+                  bytes[0]===73&&bytes[1]===68&&bytes[2]===51||
+                  bytes[0]===255&&(bytes[1]&224)===224
+                );
+                if(file.status!==206||!file.headers.get("content-type")?.includes("audio/mpeg")||!isMp3)
+                  throw Error("Result was not a valid byte-range MP3 file");
+                console.log("LIVE_MP3_RESULT=PASS",JSON.stringify({status:file.status,type:file.headers.get("content-type"),header:Array.from(bytes.slice(0,4))}));
+                pass=true;break;
+              }
+              if(i%10===0)console.log("MP3 processing:",i*2,"seconds",state.status,state.progress);
+            }
+            if(!pass)throw Error("MP3 job did not finish within 130 seconds");
+          }catch(error){
+            console.error("LIVE_MP3_RESULT=FAIL",String(error?.message||error));
+            process.exitCode=1;
+          }
+          NODE
