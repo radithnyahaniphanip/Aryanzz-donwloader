@@ -35,8 +35,8 @@ class FakeDB {
     }
     if(sql.startsWith("UPDATE ai_content_warnings SET warning_count=CASE")){
      const x=db.people.get(a[0]);
-     if(x.disabledUntil>a[2])return {meta:{changes:0}};
-     if(x.warnings>=4){x.warnings=0;x.strikes++;x.disabledUntil=a[1];}
+     if(x.disabledUntil>a[1])return {meta:{changes:0}};
+     if(x.warnings>=4){const duration=a[2+Math.min(x.strikes,3)];x.warnings=0;x.strikes++;x.disabledUntil=a[1]+duration;}
      else{x.warnings++;x.disabledUntil=0;}
      return {meta:{changes:1}};
     }
@@ -72,6 +72,8 @@ assert.ok(ui.includes("parseSavedMedia(content)")&&ui.includes("showMediaOutput(
 assert.ok(!html.includes("aryAiQaPanel")&&!html.includes("aryAiQaToggle"),"Remove QA testing UI entirely");
 assert.ok(!html.includes("/ai-qa-selftest.js")&&!html.includes("/ai-qa-selftest.css"));
 assert.ok(server.includes("paid+temporary"),"Trial and ordinary credits should both be shown without wallet mutation");
+assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes('code:"ADMIN_ONLY"')&&server.includes('ai_moderation_resets'),
+ "Suspension must be appealable by authenticated admin with an audit record");
 assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T04:00:00+07:00")));
 assert.ok(!qaAiEligible("ARY-CHGMF8JNUF",QA_AI_END));
 console.log("PASS chronological AI chat history, 5-warning moderation and escalating cooldown, saved media, no QA test panel, expiring trial credits");
