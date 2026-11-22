@@ -104,7 +104,7 @@ assert.equal(downloads.length,2,"Selecting a song in the same card must create a
 assert.ok(requests.filter(req=>req.path==="/api/scrapr/youtube/audio/jobs").length>=2);
 assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),"Audio choices must fit phone screens");
 assert.ok(page.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"'));
-assert.ok(page.includes('const ok=await window.ARYANZZAudioMP3?.downloadSmart?.('));
+assert.ok(page.includes('await window.ARYANZZAudioMP3.downloadSmart('),"Spotify button uses MP3 controller with offline-aware status");
 assert.ok(page.includes('window.ARYANZZAudioMP3?.downloadSmart?.({'));
 assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
