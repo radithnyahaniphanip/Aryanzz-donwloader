@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: aryanzz-audio-public-live-probe
+  cancel-in-progress: false
+
 jobs:
   public-creative-commons-audio:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
