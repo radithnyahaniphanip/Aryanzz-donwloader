@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode"),web=$("aryAiWeb");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
-let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false;
+let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5,webExtra:2};
 const asText=v=>String(v??"");
@@ -43,6 +43,8 @@ function buildChoices(){
  if(!membership.active)effortChoice.value="low";
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent=membership.active?"🎨 Buat gambar":"🎨 Buat gambar · Member";}
+ const videoOpt=mode.querySelector('option[value="video"]');
+ if(videoOpt){videoOpt.disabled=false;videoOpt.textContent=videoEnabled?"🎬 Buat video":"🎬 Video AI · perlu aktivasi";}
  if(!membership.active&&mode.value==="image")mode.value="chat";
  web.disabled=!membership.active||mode.value==="image";if(!membership.active)web.checked=false;
  updateCost();
@@ -83,11 +85,12 @@ function priceForChoice(){
  return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
 function updateCost(){
- const image=mode.value==="image";
- const cost=priceForChoice()+(image?0:web.checked?COST.webExtra:0);
- $("aryAiCost").textContent=membership.active?cost+" Credits / "+(image?"gambar":"pesan"):resetLabel();
+ const image=mode.value==="image",video=mode.value==="video";
+ const factor=({low:1,medium:2,high:3,extreme:5,"hard-extreme":8})[effortChoice.value]||1;
+ const cost=video?25*factor:priceForChoice()+(image?0:web.checked?COST.webExtra:0);
+ $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":image?"gambar":"pesan"):resetLabel();
  $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
- web.disabled=!membership.active||image;web.closest("label").hidden=!membership.active||image;
+ web.disabled=!membership.active||image||video;web.closest("label").hidden=!membership.active||image||video;
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topus 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -192,6 +195,9 @@ function initTools(){
   const description=document.createElement("small");description.textContent=item.description;
   b.append(name,description);
   b.addEventListener("click",()=>{
+   if(item.mode==="video"&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){
+    toggleTools(false);note(videoEnabled?"Video AI butuh membership Ultra atau Max.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
+   }
    if(item.mode==="image"&&!membership.active){
     $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
     note("Generator gambar membutuhkan membership aktif. Buka Member untuk memilih paket.",true);return;
@@ -207,6 +213,12 @@ function initTools(){
 function toggleTools(open){
  $("aryAiPlugins").hidden=!open;$("aryAiToolsToggle").setAttribute("aria-expanded",String(!!open));
  if(open)$("aryAiAdvanced").open=false;
+}
+function addVideo(src,text){
+ const card=addMessage("assistant",""),bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
+ const media=document.createElement("video");media.src=src;media.controls=true;media.preload="metadata";media.playsInline=true;media.style.maxWidth="100%";
+ const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.className="ary-ai-download-link";a.textContent="Buka / simpan MP4";
+ const p=document.createElement("p");p.textContent=text;bubble.append(media,p,a);messages.scrollTop=messages.scrollHeight;
 }
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
@@ -236,7 +248,8 @@ function newChat(){
 async function send(){
  const text=prompt.value.trim();if(busy||!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
- const image=mode.value==="image";
+ const image=mode.value==="image",video=mode.value==="video";
+ if(video&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){note(videoEnabled?"Video memerlukan Ultra atau Max.":"Provider video belum diaktifkan di Cloudflare.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
  setBusy(true);
  note(image?"Menghasilkan gambar…":web.checked?"Mencari referensi dan menyusun jawaban…":"Menyusun jawaban…");
@@ -247,6 +260,10 @@ async function send(){
    const data=await post("image",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
    lastImage=data.image;addImage(data.image,text);
    updateCredits(data.credits);note("Gambar selesai. Simpan ke perangkat untuk menyimpannya.");
+  }else if(video){
+   const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
+   addVideo(data.video,text);updateCredits(data.credits);
+   note("Video MP4 5 detik berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
   }else{
    const data=await post("chat",{threadId,message:text,web:web.checked,model:modelChoice.value,effort:effortChoice.value});
    threadId=data.threadId;lastAnswer=data.message.content;const response=addMessage("assistant",lastAnswer);
@@ -333,7 +350,7 @@ async function init(){
  initTools();showEmpty();updateCost();
  try{
   await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
-  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
+  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}videoEnabled=info.videoEnabled===true;
   await Promise.all([listThreads(),wallet()]);note("Siap membantu.");
  }catch(e){note(e.message,true);}
 }
