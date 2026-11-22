@@ -2279,9 +2279,9 @@ function socialNetworkPlan(selected=0){
         const details=make("div","ary-audio-v2-info");
         details.append(
           make("span","ary-audio-v2-source","SPOTIFY · AUDIO"),
-          make("h3","ary-audio-v2-title",info.title||"Audio Spotify"),
-          make("small","ary-audio-v2-artist",info.artist||"Putar dari sumber resmi")
+          make("h3","ary-audio-v2-title",info.title||"Audio Spotify")
         );
+        if(String(info.artist||"").trim())details.append(make("small","ary-audio-v2-artist",info.artist));
         head.append(details);
         const actions=make("div","ary-audio-v2-actions");
         const play=make("button","primary ary-audio-v2-play","▶ Putar di sini");
@@ -2289,7 +2289,6 @@ function socialNetworkPlan(selected=0){
         const find=make("button","tag ary-audio-v2-find","⬇ Download MP3");
         find.type="button";
         const player=make("div","ary-audio-v2-player");player.hidden=true;
-        const note=make("small","ary-audio-v2-note","MP3 dicari dari sumber publik yang cocok, bukan dari stream Spotify.");
         const downloadState=make("div","ary-audio-v2-status");
         downloadState.hidden=true;downloadState.setAttribute("aria-live","polite");
         play.addEventListener("click",()=>{
@@ -2303,7 +2302,9 @@ function socialNetworkPlan(selected=0){
             if(src.protocol!=="https:"||src.hostname!=="open.spotify.com"||
               !/^\/embed\/(track|episode|album|playlist)\//.test(src.pathname))throw Error("Invalid embed");
           }catch{
-            note.textContent="Pemutar Spotify tidak tersedia untuk tautan ini.";return;
+            downloadState.hidden=false;
+            downloadState.textContent="Pemutar tidak tersedia.";
+            return;
           }
           const frame=make("iframe","ary-audio-v2-frame");
           frame.src=src.href;frame.title="Pemutar Spotify";
@@ -2324,7 +2325,6 @@ function socialNetworkPlan(selected=0){
         });
         if(["playlist","album","show"].includes(info.spotifyType)){
           find.textContent="♫ Pilih lagu";
-          note.textContent="Pilih satu lagu dari daftar untuk membuat file MP3.";
         }
         actions.append(play,find);
         if(["playlist","album"].includes(info.spotifyType)){
@@ -2333,7 +2333,7 @@ function socialNetworkPlan(selected=0){
           list.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
           actions.append(list);
         }
-        card.append(head,actions,player,downloadState,note);
+        card.append(head,actions,player,downloadState);
         box.append(card);
         return;
       }
