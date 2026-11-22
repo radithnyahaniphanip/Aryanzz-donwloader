@@ -115,7 +115,10 @@
   feedback.textContent="Pemutar resmi Spotify dimuat di ARYANZZ. Pemutaran penuh atau cuplikan ditentukan oleh Spotify dan status login.";
  }
  $("musicSpotifyPlay")?.addEventListener("click",playSpotify);
- $("musicYoutubeSearch")?.addEventListener("click",()=>search($("musicLyricsInput")?.value||""));
+ $("musicYoutubeSearch")?.addEventListener("click",()=>{
+   const text=$("musicLyricsInput")?.value||"";
+   search(text+($("musicPreferRemix")?.checked?" DJ remix":""));
+ });
  $("musicYoutubeClose")?.addEventListener("click",()=>{holder.hidden=true;frame.removeAttribute("src");});
  window.ARYANZZMusicPlayers=Object.freeze({search,youtubeId,spotifyEmbed});
 })();

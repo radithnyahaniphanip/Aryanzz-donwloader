@@ -1060,8 +1060,13 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       <input class="field" id="musicFileOffset" type="text" maxlength="20" value="00:00" inputmode="text" placeholder="00:30 atau 0-50" aria-describedby="musicTimeHelp musicTimeStatus">
       <small class="music-help" id="musicTimeHelp">Isi <b>00:30</b> untuk mulai pada detik ke-30, atau <b>0-50</b> untuk memilih rentang 0 sampai 50 detik. AI memeriksa sampel sekitar 11 detik dari rentang tersebut.</small>
       <div id="musicTimeStatus" class="music-time-status" role="status" aria-live="polite">Belum ada file dianalisis.</div>
+      <label class="label" for="musicSpeechQuality">Ketelitian AI pengenal vokal</label>
+      <select id="musicSpeechQuality" class="field">
+        <option value="tiny" selected>Ringan · Whisper Tiny (hemat ruang)</option>
+        <option value="base">Lebih teliti · Whisper Base (model lebih besar)</option>
+      </select>
       <button class="primary music-action" id="musicLocalAnalyze" type="button" disabled>✦ Kenali vokal dari file (AI lokal)</button>
-      <small class="music-help">Audio diproses di perangkat. Saat pertama kali dipakai, model AI membutuhkan unduhan besar dan waktu pemrosesan; kamu akan diminta setuju lebih dahulu. Cocok untuk bagian lagu dengan vokal yang jelas.</small>
+      <small class="music-help">Audio diproses di perangkat. Mode Whisper Base dapat menggunakan RAM dan kuota lebih besar; pilih hanya jika HP mendukung. Pilih chorus dengan vokal jelas. Lagu instrumental/remix berat tidak selalu dapat dikenali.</small>
     </section>
     <section class="music-card">
       <div class="music-card-kicker">02 · KATA-KATA LAGU</div><h3>Cari judul berdasarkan lirik</h3>
@@ -1070,6 +1075,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
         <option value="lyrics" selected>Potongan lirik / kata-kata dari video</option>
         <option value="title">Judul lagu atau nama artis yang diketahui</option>
       </select>
+      <label class="music-remix-switch"><input type="checkbox" id="musicPreferRemix"> <span>Utamakan versi DJ / remix pada pencarian video YouTube</span></label>
       <label class="label" for="musicLyricsInput">Kata-kata lagu, judul atau nama artis</label>
       <textarea id="musicLyricsInput" class="field music-v3-lyrics" maxlength="280" rows="5" placeholder="Tulis beberapa kata dari bagian chorus lagu di sini…"></textarea>
       <button class="primary music-action" id="musicLyricSearch" type="button">⌕ Cari lagu dari lirik</button>

@@ -93,7 +93,8 @@ async function find(){
   render(text,result);
   status(result.matches?.length?"Ada kandidat, bukan kepastian lagu dari audio. Periksa dan putar hasil video.":"Belum teridentifikasi. Coba pencarian video atau bagian vokal lain.");
   const best=result.matches?.[0];
-  const youtubeQuery=best?best.title+" "+best.artist:mode==="title"?text:text.slice(0,95);
+  const baseQuery=best?best.title+" "+best.artist:mode==="title"?text:text.slice(0,95);
+  const youtubeQuery=baseQuery+($("musicPreferRemix")?.checked?" DJ remix":"");
   // Auto-load in-page candidate videos; no media autoplay and no automatic download.
   void window.ARYANZZMusicPlayers?.search(youtubeQuery);
  }catch(error){render(text,{matches:[],message:String(error.message||error)});status(String(error.message||error),true)}
@@ -153,13 +154,14 @@ async function pcmFromFile(input,start,seconds=11){
 }
 function makeWorker(){
  const code=[
-  'let transcriber=null;',
-  'self.onmessage=async event=>{const {id,audio}=event.data||{};try{',
-  'if(!transcriber){self.postMessage({id,type:"progress",text:"Mengunduh model AI gratis di browser…"});',
+  'let transcriber=null,loadedModel="";',
+  'self.onmessage=async event=>{const {id,audio,model}=event.data||{};try{',
+  'const want=model==="base"?"Xenova/whisper-base":"Xenova/whisper-tiny";',
+  'if(!transcriber||loadedModel!==want){transcriber=null;self.postMessage({id,type:"progress",text:"Menyiapkan model "+want+" di browser…"});',
   'const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");',
   'mod.env.allowLocalModels=false;',
-  'transcriber=await mod.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{device:"wasm",dtype:"q8",',
-  'progress_callback:p=>{if(p.status==="progress")self.postMessage({id,type:"progress",text:"Model AI "+Math.floor(p.progress||0)+"%"})}});}',
+  'transcriber=await mod.pipeline("automatic-speech-recognition",want,{device:"wasm",dtype:"q8",',
+  'progress_callback:p=>{if(p.status==="progress")self.postMessage({id,type:"progress",text:"Model AI "+Math.floor(p.progress||0)+"%"})}});loadedModel=want;}',
   'self.postMessage({id,type:"progress",text:"Mengenali kata dari vokal…"});',
   'const result=await transcriber(new Float32Array(audio),{task:"transcribe"});',
   'self.postMessage({id,type:"result",text:String(result?.text||"")});',
@@ -180,12 +182,14 @@ function transcribe(pcm){
    if(e.data.type==="error")reject(Error(e.data.text));else resolve(e.data.text);
   };
   modelWorker.addEventListener("message",handler);
-  modelWorker.postMessage({id,audio:pcm.buffer},[pcm.buffer]);
+  const model=$("musicSpeechQuality")?.value==="base"?"base":"tiny";
+  modelWorker.postMessage({id,audio:pcm.buffer,model},[pcm.buffer]);
  });
 }
 async function analyze(){
  if(busy||!file)return;
- if(!confirm("AI vokal lokal tanpa kredit API akan mengunduh model puluhan hingga ratusan MB sekali saat pertama kali. Di HP lama prosesnya bisa lambat. Lanjutkan?"))return;
+ const large=$("musicSpeechQuality")?.value==="base";
+ if(!confirm("AI lokal "+(large?"Whisper Base lebih akurat tetapi jauh lebih berat untuk HP dan kuota.":"Whisper Tiny ringan, namun tebakan lirik DJ bisa keliru.")+" Model diunduh saat pertama digunakan. Proses bisa lama. Lanjutkan?"))return;
  busySet(true);status("Menganalisis audio tanpa mengunggah file ke server…");
  try{
   const selected=selection();
