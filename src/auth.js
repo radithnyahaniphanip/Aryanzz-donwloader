@@ -39,14 +39,10 @@ function equal(a, b) {
   for (let i = 0; i < a.length; i++) value |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return value === 0;
 }
-function turnstileSecret(env) { return String(env.TURNSTILE_SECRET_KEY || env.TURNSTILE_SECRET || env.CF_TURNSTILE_SECRET_KEY || "").trim(); }
-function turnstileSiteKey(env) { return String(env.AUTH_TURNSTILE_SITE_KEY || env.TURNSTILE_SITE_KEY || env.CF_TURNSTILE_SITE_KEY || "").trim(); }
 function missingConfig(env) {
   const missing = [];
   if (!env.AUTH_DB || typeof env.AUTH_DB.prepare !== "function") missing.push("Cloudflare D1 (AUTH_DB)");
   if (String(env.AUTH_SESSION_SECRET || "").length < 32) missing.push("AUTH_SESSION_SECRET");
-  if (!turnstileSecret(env)) missing.push("TURNSTILE_SECRET_KEY (or TURNSTILE_SECRET / CF_TURNSTILE_SECRET_KEY)");
-  if (!turnstileSiteKey(env)) missing.push("AUTH_TURNSTILE_SITE_KEY (or TURNSTILE_SITE_KEY / CF_TURNSTILE_SITE_KEY)");
   return missing;
 }
 async function authSchemaMissing(env){
@@ -72,8 +68,7 @@ async function authSchemaMissing(env){
   }
 }
 function ready(env) {
-  return !!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&String(env.AUTH_SESSION_SECRET||"").length>=32&&
-    !!turnstileSecret(env)&&!!turnstileSiteKey(env);
+  return !!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&String(env.AUTH_SESSION_SECRET||"").length>=32;
 }
 function limited(request, name, max, windowMs) {
   const key = name + "|" + String(request.headers.get("cf-connecting-ip") || "unknown").slice(0, 80);
@@ -88,20 +83,6 @@ function limited(request, name, max, windowMs) {
 async function bodyOf(request) {
   try { const value = await request.json(); return value && typeof value === "object" && !Array.isArray(value) ? value : null; }
   catch { return null; }
-}
-async function captcha(request, token, env) {
-  if (!String(token || "").trim()) return false;
-  const form = new URLSearchParams({ secret: turnstileSecret(env), response: String(token) });
-  const ip = request.headers.get("cf-connecting-ip");
-  if (ip) form.set("remoteip", ip);
-  try {
-    const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form
-    });
-    if (!response.ok) return false;
-    const result = await response.json();
-    return result.success === true && (!result.hostname || String(result.hostname).toLowerCase() === new URL(request.url).hostname.toLowerCase());
-  } catch { return false; }
 }
 async function sendCode(email, code, purpose, env) {
   const reset = purpose === "reset";
@@ -363,7 +344,6 @@ async function startRegister(request, env) {
   if (!validPassword(password)) return reply({ ok: false, error: "Password minimal 12 karakter, berisi huruf besar, huruf kecil, angka, dan simbol." }, 400);
   if (password !== String(b.passwordConfirm || "")) return reply({ ok: false, error: "Konfirmasi password belum sama." }, 400);
   if (limited(request, "register", 5, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan pendaftaran." }, 429);
-  if (!(await captcha(request, b.captchaToken, env))) return reply({ ok: false, error: "Verifikasi CAPTCHA belum berhasil." }, 400);
   const deviceHash = await effectiveDeviceHash(request,b.deviceHash,env);
   if (!validDeviceHash(deviceHash)) return reply({ok:false,error:"Identitas browser tidak valid. Muat ulang halaman dan coba lagi."},400);
   const primary = await primaryDeviceOwner(deviceHash, env);
@@ -408,8 +388,7 @@ async function login(request, env) {
   if (!identifier || !password || password.length > 128) return reply({ ok: false, error: "Masukkan email/ID dan password." }, 400);
   if (!validDeviceHash(deviceHash)) return reply({ok:false,error:"Identitas browser tidak valid. Muat ulang halaman dan coba lagi."},400);
   if (await isDeviceBanned(deviceHash, env)) return reply({ok:false,code:"DEVICE_BANNED",error:"Akses ditolak. Perangkat ini terkait dengan akun yang diblokir permanen."},403);
-  if (limited(request, "login", 10, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan masuk. Tunggu beberapa menit." }, 429);
-  if (!(await captcha(request, b.captchaToken, env))) return reply({ ok: false, error: "Verifikasi CAPTCHA belum berhasil." }, 400);
+  if (limited(request, "login", 6, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan masuk. Tunggu beberapa menit." }, 429);
   const user = await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1")
     .bind(identifier, identifier).first();
   if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa email atau ID." }, 404);
@@ -436,7 +415,6 @@ async function startLegacy(request, env) {
       !/^[a-f0-9]{32,128}$/.test(salt) || !/^[a-f0-9]{64}$/.test(passwordHash) ||
       !Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return reply({ ok: false, error: "Data akun lokal lama tidak valid." }, 400);
   if (limited(request, "legacy", 4, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan migrasi akun." }, 429);
-  if (!(await captcha(request, b.captchaToken, env))) return reply({ ok: false, error: "Selesaikan CAPTCHA sebelum memindahkan akun." }, 400);
   const exists = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1").bind(email, id).first();
   if (exists) return reply({ ok: false, code: "ACCOUNT_EXISTS", error: "Akun sudah ada di sistem online. Silakan masuk." }, 409);
   const result = await issueCode(email, "legacy", { email, fullName, id, salt, passwordHash, iterations, redeemCode: String(old.redeemCode || "").slice(0, 64) }, env);
@@ -482,7 +460,6 @@ async function startDeviceReset(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
   if (!validEmail(email) || !validDeviceHash(deviceHash)) return reply({ ok: false, error: "Email atau identitas perangkat tidak valid." }, 400);
   if (limited(request, "device-reset-start", 4, 600000)) return reply({ ok: false, error: "Terlalu banyak pemeriksaan. Tunggu beberapa menit." }, 429);
-  if (!(await captcha(request, b.captchaToken, env))) return reply({ ok: false, error: "Selesaikan CAPTCHA sebelum memeriksa perangkat." }, 400);
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(email).first();
   if (!user) return reply({ ok: false, code: "DEVICE_NOT_RECOGNIZED", error: "Email atau perangkat tidak cocok dengan akun yang terdaftar." }, 404);
   const deviceKeyHash = await digest(String(env.AUTH_SESSION_SECRET) + "|trusted-device|" + deviceHash.toLowerCase());
@@ -522,7 +499,6 @@ async function startReset(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email);
   if (!validEmail(email)) return reply({ ok: false, error: "Masukkan email yang valid." }, 400);
   if (limited(request, "reset-start", 4, 600000)) return reply({ ok: false, error: "Terlalu banyak permintaan reset." }, 429);
-  if (!(await captcha(request, b.captchaToken, env))) return reply({ ok: false, error: "Selesaikan CAPTCHA sebelum memeriksa email." }, 400);
   const user = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(email).first();
   if (user) {
     const token = randomHex(32), now = Date.now();
@@ -572,7 +548,7 @@ export async function handleAuthRequest(request, env) {
     if(!schemaReady&&missingTables.length)missing.push("AUTH_DB_MIGRATIONS");
     const loginReady = ready(env)&&schemaReady;
     const registrationAllowed = String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()!=="false";
-    const missingLogin = missing.filter(item => ["Cloudflare D1 (AUTH_DB)","AUTH_DB_MIGRATIONS","AUTH_SESSION_SECRET","TURNSTILE_SECRET_KEY (or TURNSTILE_SECRET / CF_TURNSTILE_SECRET_KEY)","AUTH_TURNSTILE_SITE_KEY (or TURNSTILE_SITE_KEY / CF_TURNSTILE_SITE_KEY)"].includes(item));
+    const missingLogin = missing.filter(item => ["Cloudflare D1 (AUTH_DB)","AUTH_DB_MIGRATIONS","AUTH_SESSION_SECRET"].includes(item));
     const missingRegistration = [...missingLogin];
     if(!String(env.RESEND_API_KEY||"").trim())missingRegistration.push("RESEND_API_KEY");
     if(!String(env.AUTH_EMAIL_FROM||"").trim())missingRegistration.push("AUTH_EMAIL_FROM");
@@ -580,7 +556,7 @@ export async function handleAuthRequest(request, env) {
     const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
-    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, publicAccess:true, moderationReady, schemaReady, missingTables, publicVersion: "V2", captchaSiteKey: turnstileSiteKey(env), missing, missingLogin, missingRegistration,
+    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, publicAccess:true, moderationReady, schemaReady, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
       message: loginReady ? (registrationReady ? "Login dan pendaftaran akun publik ARYANZZ siap." : "Login online siap. Pendaftaran online menunggu konfigurasi email verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
