@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {CREDIT_COSTS,WELCOME_BONUS_CREDITS,WELCOME_BONUS_START,creditBalance,reserveCredits} from "../src/ai-enhancements.js";
+import {AI_EFFORTS} from "../src/ai-models.js";
+import {requestedVideoSettings} from "../src/ai-video-options.js";
+const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
+class FakeD1 {
+ constructor(){
+  this.people=new Map([
+   ["older",{createdAt:WELCOME_BONUS_START-3600000,role:"member"}],
+   ["fresh",{createdAt:WELCOME_BONUS_START+3600000,role:"member"}],
+   ["visitor",{createdAt:WELCOME_BONUS_START+3600000,role:"guest"}]
+  ]);
+  this.wallet=new Map();this.grants=new Map();this.ledger=new Map();
+ }
+ prepare(sql){
+  const db=this;return {
+   sql,args:[],
+   bind(...args){this.args=args;return this;},
+   async first(){
+    const a=this.args;
+    if(sql.includes("FROM sqlite_master"))return {c:4};
+    if(sql.startsWith("SELECT created_at AS createdAt,role FROM auth_users"))return db.people.get(a[0])||null;
+    if(sql.startsWith("SELECT balance FROM ai_credit_wallet"))return {balance:db.wallet.get(a[0])||0};
+    throw Error("UNEXPECTED_SELECT: "+sql);
+   },
+   async run(){
+    const a=this.args;let changes=0;
+    if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_wallet")){
+     if(!db.wallet.has(a[0])){db.wallet.set(a[0],0);changes=1;}
+    }else if(sql.startsWith("INSERT OR IGNORE INTO ai_welcome_grants")){
+     if(!db.grants.has(a[0])){db.grants.set(a[0],{amount:a[1],appliedAt:null});changes=1;}
+    }else if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
+     if(sql.includes("EXISTS (SELECT 1 FROM ai_welcome_grants")){
+      if(db.grants.get(a[2])?.appliedAt===null){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
+     }else if(db.wallet.has(a[2])&&(a.length<4||db.wallet.get(a[2])>=a[3])){
+      db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;
+     }
+    }else if(sql.startsWith("UPDATE ai_welcome_grants SET applied_at")){
+     const g=db.grants.get(a[1]);if(g&&g.appliedAt===null){g.appliedAt=a[0];changes=1;}
+    }else if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_ledger(")){
+     if(sql.includes("SELECT 'welcome:'")){
+      const g=db.grants.get(a[1]),id="welcome:"+a[1];
+      if(g?.appliedAt!==null&&!db.ledger.has(id)){db.ledger.set(id,1000);changes=1;}
+     }else{
+      const key=a[0];if(!db.ledger.has(key)){db.ledger.set(key,a[2]);changes=1;}
+     }
+    }else throw Error("UNEXPECTED_RUN: "+sql);
+    return {meta:{changes}};
+   }
+  };
+ }
+ async batch(statements){
+  const old={wallet:new Map(this.wallet),grants:new Map([...this.grants].map(([key,g])=>[key,{...g}])),ledger:new Map(this.ledger)};
+  try{const results=[];for(const s of statements)results.push(await s.run());return results;}
+  catch(error){this.wallet=old.wallet;this.grants=old.grants;this.ledger=old.ledger;throw error;}
+ }
+}
+assert.equal(CREDIT_COSTS.welcome,1000);
+assert.equal(WELCOME_BONUS_CREDITS,1000);
+const db=new FakeD1();
+assert.equal(await creditBalance(db,"older"),0,"Pre-existing account should not receive a retroactive bonus");
+assert.equal(await creditBalance(db,"visitor"),0,"Disposable anonymous guest IDs must not earn 1000 credits");
+assert.equal(await creditBalance(db,"fresh"),1000,"Eligible registered account must get its one-time bonus");
+assert.equal(await creditBalance(db,"fresh"),1000,"Refresh/login must not award another 1000");
+assert.equal(db.ledger.get("welcome:fresh"),1000,"Ledger must contain deterministic one-time welcome receipt");
+assert.equal(db.ledger.size,1);
+const reservation=await reserveCredits(db,"fresh",60,"test_video");
+assert.ok(reservation);
+assert.equal(await creditBalance(db,"fresh"),940);
+await reservation.refund();
+assert.equal(await creditBalance(db,"fresh"),1000);
+db.people.get("visitor").role="member";
+assert.equal(await creditBalance(db,"visitor"),1000,"Guest who registers after launch receives bonus once");
+assert.equal(await creditBalance(db,"visitor"),1000);
+assert.equal(db.ledger.size,4,"Welcome receipts and debit/refund entries must each be auditable");
+for(const e of AI_EFFORTS){
+ const clip=requestedVideoSettings({prompt:"A red cat",duration:5,aspectRatio:"9:16",effort:e.id});
+ assert.ok(clip.ok,e.id);assert.equal(clip.ratio,"9:16");
+ assert.ok(clip.credits>0);
+ const twenty=requestedVideoSettings({prompt:"A red cat",duration:20,effort:e.id});
+ assert.equal(twenty.credits,clip.credits*4);
+}
+assert.equal(requestedVideoSettings({prompt:"Buat video 9:16, tema bebas.",effort:"low"}).duration,5,"9:16 is not a clock duration");
+assert.equal(requestedVideoSettings({prompt:"Video 9:16, mulai sampai menit 9:00",effort:"astra-max"}).code,"AI_VIDEO_LONG_REQUEST");
+assert.equal(requestedVideoSettings({prompt:"Buat video 9 menit",effort:"low"}).ok,false);
+assert.equal(requestedVideoSettings({prompt:"Video 16:9 selama 10 detik",duration:5,effort:"low"}).duration,10);
+assert.equal(requestedVideoSettings({prompt:"Video 9:16 10 detik",effort:"low"}).ratio,"9:16");
+const server=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),html=read("public/index.html");
+assert.ok(server.includes("chooseVideoModel(body,membership)")&&!server.includes('code:"AI_VIDEO_MEMBER_ONLY"'),
+ "Video must be available to all membership tiers when credits suffice");
+assert.ok(server.includes('reserveFreeMessage(db,user.id)')&&server.includes('freeMode=true;profile=profileOf("topux")'),
+ "Credit exhaustion must switch chat only to free Topux Low");
+assert.ok(server.includes("duration,resolution,aspect_ratio:ratio"),"Backend must pass duration and 9:16 ratio to Pruna");
+assert.ok(ui.includes("videoCostNow()")&&ui.includes("isLongVideoRequest(text)"),"Frontend must show correct clip costs and reject long video");
+assert.ok(ui.includes("videoDuration.value")&&ui.includes("videoRatio.value"),"Video UI must send selection to server");
+assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"'));
+console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; free chat fallback; video 1–20s all levels and 9:16");
