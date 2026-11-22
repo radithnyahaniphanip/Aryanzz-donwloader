@@ -42,3 +42,16 @@
 .music-track-row h4{font-size:14px;line-height:1.35;margin:0 0 3px;overflow-wrap:anywhere}
 .music-track-row .music-artist{font-size:12px;margin:0 0 5px}
 .music-track-meta{display:block;margin-top:3px}
+
+/* Music Finder V3: small-screen-first, no paid API status gates. */
+.music-finder-v3 .music-v3-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.music-finder-v3 .music-card{min-width:0;overflow-wrap:anywhere}
+.music-v3-lyrics{display:block;width:100%;min-height:154px;resize:vertical;padding:14px;color:#e8f4ff;line-height:1.6}
+.music-finder-v3 .music-action{width:100%;min-height:48px;margin-top:12px}
+.music-finder-v3 .music-file-name{overflow-wrap:anywhere}
+.music-finder-v3 .music-lyrics-candidate{margin:11px 0;max-width:100%;overflow-wrap:anywhere}
+.music-finder-v3 .music-result-links{display:flex;flex-wrap:wrap;gap:8px}
+.music-finder-v3 .music-result-link{display:inline-flex;white-space:normal;max-width:100%}
+.music-finder-v3 .music-result-note{line-height:1.55}
+.music-finder-v3 .music-disclaimer{line-height:1.7}
+@media(max-width:760px){.music-finder-v3 .music-v3-grid{grid-template-columns:minmax(0,1fr)}.music-finder-v3 .music-head{align-items:flex-start}.music-finder-v3 .music-head h2{font-size:23px}}

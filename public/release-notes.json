@@ -3,6 +3,30 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-membership-bell-remove-language-reliability",
+      "type": "fix",
+      "title": "Membership lebih bersih dan Language Studio lebih hemat permintaan",
+      "body": "Tombol Pembaruan tambahan di Membership dihapus. Terjemahan sekarang dilakukan per menu yang terlihat, dipertahankan saat penyedia sementara membatasi akses.",
+      "details": [
+        "Kartu Membership dan periode langganan tetap tidak berubah.",
+        "Cache terjemahan lokal dan server mengurangi panggilan ulang ke penerjemah gratis.",
+        "Kegagalan satu kelompok teks tidak lagi membatalkan semua terjemahan yang sudah berhasil."
+      ]
+    },
+    {
+      "id": "v2-20261122-music-lyrics-free-local-engine",
+      "type": "feature",
+      "title": "Music Finder V3: kenali vokal di HP dan cari lagu dari lirik",
+      "body": "Fitur Music Finder kini menyediakan analisis vokal lokal dengan model terbuka serta pencarian kandidat dari katalog LRCLIB tanpa token AudD/Shazam atau kredit pengguna.",
+      "details": [
+        "Upload video/audio lalu pilih segmen yang memiliki vokal terdengar jelas.",
+        "Model AI lokal diunduh hanya setelah pengguna menyetujui kebutuhan kuota.",
+        "Lirik bisa dikoreksi dan dicari manual tanpa mengunduh model.",
+        "Hasil menampilkan kandidat katalog beserta tautan pencarian YouTube, Spotify, Apple Music, dan SoundCloud.",
+        "Lagu DJ instrumental dan remix tidak dijamin terdeteksi."
+      ]
+    },
+    {
       "id": "v2-20261122-apk-preview-complete-layout-fullscreen",
       "type": "fix",
       "title": "Code to APK: preview game utuh dan mode Perbesar lebih bersih",

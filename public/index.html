@@ -199,7 +199,7 @@ body:before{content:"";position:fixed;z-index:-1;inset:-30%;pointer-events:none;
 #downloadResult .aryanzz-inline-image-actions button{min-width:0;max-width:100%;white-space:normal}
 @media(min-width:480px){#downloadResult .aryanzz-inline-image-grid,.image-download-results{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:760px){#downloadResult .aryanzz-inline-image-grid,.image-download-results{grid-template-columns:repeat(4,minmax(0,1fr))}}
-</style><link rel="stylesheet" href="/v15.css?v=59.5"><link rel="stylesheet" href="/v25.css?v=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/owner.css?v=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/downloader.css?v=88.3&build=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/v59.css?v=59.5"><link rel="stylesheet" href="/editor-pro.css?v=65.0"><link rel="stylesheet" href="/music-recognition.css?v=71.0"><link rel="stylesheet" href="/brand-refresh.css?v=82.1">
+</style><link rel="stylesheet" href="/v15.css?v=59.5"><link rel="stylesheet" href="/v25.css?v=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/owner.css?v=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/downloader.css?v=88.3&build=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/v59.css?v=59.5"><link rel="stylesheet" href="/editor-pro.css?v=65.0"><link rel="stylesheet" href="/music-recognition.css?v=__ARYANZZ_VERSION__"><link rel="stylesheet" href="/brand-refresh.css?v=82.1">
 <link rel="stylesheet" href="/v89.css?v=__ARYANZZ_VERSION__"><style>
 .ary-members-panel{padding:18px}.ary-members-status,.ary-member-privacy,.ary-members-empty{padding:14px;border:1px solid #354664;border-radius:14px;margin-top:12px;background:#111d32}.ary-members-status p,.ary-member-privacy p{font-size:13px;line-height:1.55;color:#b9c6da;margin:6px 0 0}.ary-members-empty{color:#aebed4;text-align:center;font-size:13px}
 </style><style>
@@ -900,12 +900,12 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   </div>
 </div>
 <div class="panel card ary-language-studio" id="languageStudio">
-  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / LANGUAGE</span><h2>Language Studio</h2><p>Pilih bahasa dari daftar resmi. Jika penerjemah server aktif, menu, tombol, formulir, dan teks antarmuka di seluruh website akan diterjemahkan dan mengikuti perubahan halaman.</p></header>
+  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / LANGUAGE</span><h2>Language Studio</h2><p>Ubah bahasa menu yang sedang digunakan. Terjemahan disimpan otomatis di perangkat agar lebih cepat dan hemat kuota.</p></header>
   <label class="ary-language-label" for="aryLanguageSearch">Cari bahasa<input id="aryLanguageSearch" type="search" class="field" placeholder="Contoh: English, Melayu, Japanese, Arabic..."></label>
   <label class="ary-language-label" for="aryLanguageSelect">Bahasa pilihan<select id="aryLanguageSelect" class="field" size="1" aria-describedby="aryLanguageStatus"></select></label>
   <div class="ary-studio-action-row"><button type="button" class="primary" id="aryLanguageApply">Terapkan bahasa</button><button type="button" id="aryLanguageReset">Bahasa Indonesia</button></div>
   <p id="aryLanguageStatus" role="status" aria-live="polite">Memuat daftar bahasa.</p>
-  <p class="ary-studio-note">Daftar bahasa mengikuti penyedia terjemahan dan bukan kumpulan kode singkat. Terjemahan otomatis memerlukan layanan penerjemah server yang aktif. Nama file, ID akun, tautan, dan data pribadi tidak dikirim untuk diterjemahkan.</p>
+  <p class="ary-studio-note">Penerjemahan berjalan bertahap hanya pada menu yang dibuka. Koneksi ke penyedia gratis dapat dibatasi sementara; teks yang sudah diterjemahkan tetap tersimpan. Nama file, identitas akun, dan konten pribadi tidak dikirim.</p>
 </div>
 <div class="panel card speed-panel" id="speed">
   <div class="speed-heading">
@@ -1034,57 +1034,36 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <p>Pengaturan profil, riwayat, dan favorit tertentu disimpan pada browser perangkat. Jangan mengirimkan kata sandi, token API, data keuangan, atau dokumen identitas melalui laporan bug. Jika menggunakan perangkat bersama, hapus data lokal setelah selesai dan simpan cadangan dengan aman.</p>
 </section>
   <footer class="ary-editorial-footer">Terima kasih telah menggunakan ARYANZZ.</footer>
-</div><div class="panel card music-panel" id="musicFinder" data-membership-min="pro">
-  <div class="music-head">
-    <div><span class="section-kicker">ARYANZZ MUSIC LAB</span><h2>Music Finder </h2>
-      <p class="muted">Kenali lagu dari video, audio, tautan, atau mikrofon. Coba juga versi DJ/remix, slowed, atau sped up; hasil bergantung pada kecocokan katalog.</p></div>
-    <div class="music-head-mark" aria-hidden="true">♫</div>
-  </div>
-  <div class="music-status" id="musicApiStatus" role="status" aria-live="polite">Memeriksa layanan pengenal lagu…</div>
-  <div class="music-grid">
+</div><div class="panel card music-panel music-finder-v3" id="musicFinder" data-membership-min="pro">
+  <header class="music-head"><div><span class="section-kicker">ARYANZZ · MUSIC FINDER V3</span>
+    <h2>Temukan Musik dari Lirik &amp; Video</h2>
+    <p class="muted">Analisis suara langsung di HP, lalu cocokkan kata-kata yang terdengar dengan katalog lirik terbuka. Tanpa token Shazam, AudD, atau kredit berbayar.</p>
+  </div><div class="music-head-mark" aria-hidden="true">♫</div></header>
+  <div class="music-status" id="musicApiStatus" role="status" aria-live="polite">Menyiapkan Music Finder…</div>
+  <div class="music-grid music-v3-grid">
     <section class="music-card">
-      <div class="music-card-kicker">01 · FILE PERANGKAT</div><h3>Upload video atau audio</h3>
-      <label class="music-file-drop" for="musicFile"><span class="music-file-icon">＋</span><b>Pilih video / audio</b><small>MP4 · MOV · WEBM · MP3 · M4A · WAV · FLAC</small></label>
+      <div class="music-card-kicker">01 · FILE PERANGKAT</div><h3>Ambil lirik dari video/audio</h3>
+      <label class="music-file-drop" for="musicFile"><span class="music-file-icon">＋</span><b>Pilih video atau audio</b><small>MP4 · WEBM · MP3 · M4A · WAV yang didukung Chrome</small></label>
       <input id="musicFile" type="file" accept="audio/*,video/*" hidden>
       <div class="music-file-name" id="musicFileName">Belum ada file dipilih</div>
-      <label class="label" for="musicFileOffset">Mulai deteksi dari detik ke</label>
-      <input class="field" id="musicFileOffset" type="number" min="0" max="10800" step="1" value="0" inputmode="numeric">
-      <button class="primary music-action" id="musicFileButton" type="button" disabled>♫ Kenali satu lagu (12 detik)</button>
-      <button class="tag music-action-secondary" id="musicFileScanButton" type="button" disabled>♬ Pindai seluruh video / DJ mix</button>
-      <small class="music-help">Mode satu lagu mengirim cuplikan 12 detik. Mode DJ memindai seluruh file dan membuat daftar lagu beserta posisi waktunya.</small>
+      <label class="label" for="musicFileOffset">Mulai dengarkan dari detik</label>
+      <input class="field" id="musicFileOffset" type="number" min="0" max="10800" value="0" inputmode="numeric">
+      <button class="primary music-action" id="musicLocalAnalyze" type="button" disabled>✦ Kenali vokal dari file (AI lokal)</button>
+      <small class="music-help">Audio diproses di perangkat. Saat pertama kali dipakai, model AI membutuhkan unduhan besar dan waktu pemrosesan; kamu akan diminta setuju lebih dahulu. Cocok untuk bagian lagu dengan vokal yang jelas.</small>
     </section>
     <section class="music-card">
-      <div class="music-card-kicker">02 · LINK VIDEO</div><h3>Tempel tautan video</h3>
-      <input class="field music-url" id="musicVideoUrl" type="url" inputmode="url" placeholder="https://youtu.be/...">
-      <label class="label" for="musicScanSkip">Kerapatan pemindaian DJ mix</label>
-      <select class="field" id="musicScanSkip">
-        <option value="9">Hemat · 1 sampel setiap 2 menit</option>
-        <option value="4" selected>Seimbang · 1 sampel setiap 60 detik</option>
-        <option value="1">Rapat · 1 sampel setiap 24 detik</option>
-        <option value="0">Detail · 1 sampel setiap 12 detik</option>
-      </select>
-      <label class="label" for="musicScanLimit">Batas sampel per pemindaian</label>
-      <select class="field" id="musicScanLimit">
-        <option value="30">30 sampel</option>
-        <option value="60" selected>60 sampel</option>
-        <option value="100">100 sampel</option>
-      </select>
-      <button class="primary music-action" id="musicUrlButton" type="button" disabled>↗ Pindai video / DJ mix</button>
-      <small class="music-help" id="musicUrlHelp">Tautan publik dipindai langsung oleh AudD Enterprise. Mode seimbang memakai sekitar 1 kredit per menit video.</small>
-    </section>
-    <section class="music-card music-mic-card">
-      <div class="music-card-kicker">03 · SHAZAM MODE</div><h3>Dengarkan melalui mikrofon</h3>
-      <div class="music-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <button class="primary music-action" id="musicMicButton" type="button" disabled>◎ Mulai dengarkan 12 detik</button>
-      <p class="music-mic-status" id="musicMicStatus">Tekan tombol untuk mulai mendengarkan.</p>
-      <small class="music-help">Browser akan meminta izin mikrofon. Rekaman singkat dikirim untuk pencocokan lagu.</small>
+      <div class="music-card-kicker">02 · KATA-KATA LAGU</div><h3>Cari judul berdasarkan lirik</h3>
+      <label class="label" for="musicLyricsInput">Lirik yang terdengar (boleh dikoreksi)</label>
+      <textarea id="musicLyricsInput" class="field music-v3-lyrics" maxlength="280" rows="5" placeholder="Tulis beberapa kata dari bagian chorus lagu di sini…"></textarea>
+      <button class="primary music-action" id="musicLyricSearch" type="button">⌕ Cari lagu dari lirik</button>
+      <small class="music-help">Tidak perlu mengunduh model jika lirik sudah diketahui. Hanya teks yang dicari di katalog publik; video/audio tidak diunggah. Hasil berupa kandidat, bukan jaminan identifikasi remix.</small>
     </section>
   </div>
   <div class="music-result" id="musicResult" hidden></div>
-  <div class="music-history-head"><div><span class="section-kicker">YOUR DISCOVERIES</span><h3>Riwayat pencarian</h3></div>
+  <div class="music-history-head"><div><span class="section-kicker">HASIL TERSIMPAN</span><h3>Riwayat pencarian</h3></div>
     <button class="tag" id="musicClearHistory" type="button">Hapus riwayat</button></div>
   <div class="music-history" id="musicHistory"></div>
-  <p class="music-disclaimer">Mode satu lagu mencoba AudD terlebih dahulu, lalu otomatis memakai Shazam fallback jika kuota atau autentikasi AudD gagal. Mode DJ memindai beberapa segmen melalui AudD Enterprise, lalu memakai Shazam fallback jika perlu. Pemindaian fallback dibatasi maksimal 30 segmen per proses. File sementara dihapus setelah diproses; Shazam adalah layanan pihak ketiga dengan batas penggunaan tersendiri.</p>
+  <p class="music-disclaimer">Pengenalan lirik berjalan dengan model terbuka di browser dan memerlukan koneksi saat mengunduh model. Katalog LRCLIB dapat membatasi permintaan. Lagu instrumental/DJ tanpa vokal dan remix yang berbeda dari lagu asli belum tentu dapat dikenali. Tidak ada klaim bahwa seluruh lagu tersedia atau terdeteksi 100%.</p>
 </div>
 
 <div class="panel card audio-studio-panel" id="audioStudio" data-membership-min="ultra">
@@ -1811,7 +1790,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 },{once:true});
 
 </script><script src="/link-bypass.js?v=94.0" defer></script><script src="/audio-studio.js?v=92.5" defer></script><script src="/media-studio.js?v=92.0" defer></script>
-<script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.4" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/music-recognition.js?v=71.0" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.4" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>
 <div id="aryAuthGate" class="ary-auth-gate" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
  <div class="ary-auth-shell">
