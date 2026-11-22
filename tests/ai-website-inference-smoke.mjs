@@ -43,7 +43,7 @@ const prices=[
  ["starter",170000,700000],["pro",288000,856000],["ultra",370000,890000],["max",469000,1700000]
 ];
 for(const [tier,monthly,yearly] of prices){
- const start=pricing.indexOf('id: "'+tier+'"'),end=pricing.indexOf("\n  },",start);
+ const start=pricing.indexOf('id: "'+tier+'"'),end=pricing.indexOf("\n  }",start);
  assert.ok(start>=0&&end>start);
  const plan=pricing.slice(start,end);
  assert.ok(plan.includes("monthlyPrice: "+monthly),"Incorrect "+tier+" monthly");
