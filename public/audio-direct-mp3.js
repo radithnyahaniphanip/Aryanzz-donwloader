@@ -103,8 +103,112 @@ function addFallback(container,raw,title="⬇ Unduh MP3 · server audio"){
   status.style.cssText="font-size:12px;line-height:1.5;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:8px";
   const hint=document.createElement("small");hint.className="muted";
   hint.textContent="Mengambil audio saja dan membuat MP3 di server, jika sumber publik tersedia.";
-  button.addEventListener("click",()=>download(raw,button,status));
+  button.addEventListener("click",()=>downloadSmart({url:raw},button,status));
   panel.append(button,hint,status);container.append(panel);return true;
 }
-window.ARYANZZAudioMP3={download,addFallback,videoId,publicAudioUrl,canDownload,PUBLIC_AUDIO_HOSTS};
+
+const NOISE_TOKENS=new Set(["official","video","audio","lyrics","lyric","visualizer","hd","4k","full","song","music","vevo","youtube","spotify","original","version"]);
+const DIFFERENT_VERSIONS=new Set(["cover","karaoke","instrumental","reaction","tutorial","slowed","sped","nightcore","remix","live","acoustic","mashup","bootleg"]);
+function meaningfulWords(value){
+  return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").split(/\s+/).filter(Boolean).filter(word=>!NOISE_TOKENS.has(word));
+}
+function usefulTrackTitle(title){
+  const value=String(title||"").trim();
+  if(value.length<3||value.length>180||/^(?:track|album|playlist|episode|podcast|audio|music|media|lagu|spotify|apple music|deezer|tidal)(?:\s+(?:spotify|music|audio|track|file))?$/i.test(value))return false;
+  return meaningfulWords(value).length>=2;
+}
+function candidateMatch(item,title,artist){
+  if(!videoId(item?.url)||!usefulTrackTitle(title)||typeof item?.title!=="string")return null;
+  const expected=meaningfulWords(title),candidate=meaningfulWords(item.title);
+  const expectedPhrase=expected.join(" "),candidatePhrase=candidate.join(" ");
+  if(!expectedPhrase||!candidatePhrase||!(" "+candidatePhrase+" ").includes(" "+expectedPhrase+" "))return null;
+  for(const marker of DIFFERENT_VERSIONS)if(candidate.includes(marker)&&!expected.includes(marker))return null;
+  const artistWords=meaningfulWords(artist).filter(w=>w.length>2&&w!=="various"&&w!=="artists");
+  const artistKnown=artistWords.length>0;
+  const published=meaningfulWords([item.title,item.channel,item.uploader].filter(Boolean).join(" "));
+  if(artistKnown&&!artistWords.every(word=>published.includes(word)))return null;
+  const extra=Math.max(0,candidate.length-expected.length);
+  const exact=candidatePhrase===expectedPhrase;
+  const official=/official|vevo|topic\b/i.test([item.title,item.channel,item.uploader].join(" "));
+  const score=(exact?60:34)+Math.max(0,24-extra*3)+(artistKnown?22:0)+(official?11:0);
+  return {item,id:videoId(item.url),score,exact,official,artistKnown};
+}
+function selectMatchingTrack(items,title,artist){
+  const candidates=(Array.isArray(items)?items:[]).map(item=>candidateMatch(item,title,artist))
+    .filter(Boolean).sort((a,b)=>b.score-a.score||Number(b.exact)-Number(a.exact));
+  const best=candidates[0];
+  if(!best)return {reason:"no_match"};
+  const second=candidates.find(item=>item.id!==best.id);
+  // With no artist information, two similarly scored uploads may be different recordings.
+  if(second&&!best.artistKnown&&best.score-second.score<8)return {reason:"ambiguous"};
+  return {url:best.item.url,title:best.item.title,channel:best.item.channel||best.item.uploader||"",score:best.score};
+}
+async function searchMatchingSource(title,artist,status){
+  const q=[title,String(artist||"").trim()].filter(Boolean).join(" ").slice(0,160);
+  const endpoints=[
+    ["/api/search",{query:q}],
+    ["/api/social/search",{query:q,platform:"youtube",mediaType:"audio"}]
+  ];
+  let uncertain=false;
+  for(const [endpoint,body] of endpoints){
+    if(status)status.textContent="Mencari rekaman audio yang cocok…";
+    try{
+      const result=await jsonRequest(endpoint,{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify(body),signal:AbortSignal.timeout(24000)});
+      const selected=selectMatchingTrack(result.results,title,artist);
+      if(selected.url)return selected;
+      if(selected.reason==="ambiguous")uncertain=true;
+    }catch(error){if(status)status.textContent="Mencoba penyedia pencarian cadangan…";}
+  }
+  return {reason:uncertain?"ambiguous":"no_match"};
+}
+const autoRunning=new Set();
+async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
+  const title=String(metadata.title||"").trim(),artist=String(metadata.artist||"").trim();
+  if(!usefulTrackTitle(title)){
+    if(status)status.textContent="Judul audio belum cukup jelas untuk memilih rekaman yang benar. Masukkan judul di Cari Judul.";
+    return false;
+  }
+  const key=title.toLowerCase()+"|"+artist.toLowerCase();
+  if(autoRunning.has(key))return false;
+  autoRunning.add(key);
+  const label=button?.textContent||"⬇ Unduh MP3";
+  if(button){button.disabled=true;button.textContent="Mencari audio…";}
+  try{
+    const chosen=await searchMatchingSource(title,artist,status);
+    if(!chosen.url){
+      if(status){
+        status.textContent=chosen.reason==="ambiguous"
+          ?"Ada beberapa rekaman dengan judul serupa. Pilih yang tepat agar tidak mengunduh lagu yang salah."
+          :"Belum ada rekaman audio publik yang cocok dan dapat dipilih otomatis.";
+        const see=document.createElement("button");see.type="button";see.className="tag";
+        see.textContent="Lihat pilihan audio";see.style.cssText="margin-top:8px;min-height:38px";
+        see.addEventListener("click",()=>window.aryanzzFindAudioByTitle?.([title,artist].filter(Boolean).join(" ")));
+        status.append(document.createTextNode(" "),see);
+      }
+      return false;
+    }
+    if(status)status.textContent="Sumber cocok: "+String(chosen.title||title).slice(0,100)+". Membuat MP3…";
+    if(button)button.textContent="Membuat MP3…";
+    return await download(chosen.url,button,status,bitrate);
+  }catch(error){
+    if(status)status.textContent="Belum berhasil membuat MP3: "+String(error?.message||error).slice(0,110);
+    return false;
+  }finally{
+    autoRunning.delete(key);
+    if(button){button.disabled=false;button.textContent=label;}
+  }
+}
+async function downloadSmart(metadata={},button,status,bitrate=192){
+  const raw=String(metadata.url||"");
+  if(canDownload(raw)){
+    const direct=await download(raw,button,status,bitrate);
+    if(direct)return true;
+    if(status)status.textContent="Sumber audio utama tidak tersedia. Memeriksa alternatif…";
+  }
+  return downloadMatchingTrack(metadata,button,status,bitrate);
+}
+
+window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,addFallback,videoId,publicAudioUrl,canDownload,PUBLIC_AUDIO_HOSTS};
 })();
