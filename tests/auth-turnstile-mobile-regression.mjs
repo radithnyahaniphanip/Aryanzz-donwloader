@@ -6,7 +6,7 @@ const css=read("public/auth-gate.css");
 const library=read("public/workspace-library.css");
 const live=read("tests/live-browser-compatibility.mjs");
 const worker=read("src/index.js");
-assert.match(js,/!gate\.hidden/,"Auth panel must be gated until explicitly opened");
+assert.match(js,/gate\.hidden = true/,"Account panel must be hidden at initialization");
 assert.doesNotMatch(js,/loadCaptcha|captchaVisible|checkLocalCaptcha|takeCaptcha/,"No CAPTCHA must block mobile login");
 assert.match(js,/form\.inert = !visible/,"Inactive auth forms must be inert");
 assert.match(js,/form\.style\.setProperty\("display"/,"Mobile forms must have exclusive visibility");
