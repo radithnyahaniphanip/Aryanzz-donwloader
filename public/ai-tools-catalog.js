@@ -17,6 +17,8 @@ window.ARYANZZ_AI_TOOLS=Object.freeze([
   prompt:"Rancang integrasi API aman untuk kebutuhan berikut dengan endpoint, validasi, rate limit, dan contoh kode Cloudflare Workers:\n"},
  {id:"image",icon:"🎨",name:"Generator gambar",description:"Gambar dari prompt teks untuk anggota",mode:"image",
   prompt:"Buat gambar detail: "},
+ {id:"video-gen",icon:"📽️",name:"Generator MP4 · Beta",description:"Video 5 detik melalui provider berbayar jika diaktifkan",mode:"video",
+  prompt:"Buat video sinematik berdurasi 5 detik: "},
  {id:"video",icon:"🎬",name:"Storyboard video",description:"Naskah dan shot list, bukan render MP4",mode:"chat",
   prompt:"Buat storyboard video dengan narasi, shot list, durasi, transisi, dan prompt visual tiap adegan. Ini rencana produksi, bukan MP4. Konsep:\n"},
  {id:"data",icon:"📊",name:"Analisis data",description:"Tabel, CSV, JSON, kesimpulan",mode:"chat",

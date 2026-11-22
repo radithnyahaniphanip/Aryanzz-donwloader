@@ -38,6 +38,8 @@ database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
 
 [vars]
+# Real video generation needs explicit owner opt-in and third-party provider funding.
+ARYANZZ_VIDEO_ENABLED = "false"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Railway Node.js provider bridge is public-read with strict rate limits; no browser API token.
