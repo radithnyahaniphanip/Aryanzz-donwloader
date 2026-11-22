@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
-let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false;
+let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5};
 const asText=v=>String(v??"");
@@ -89,7 +89,7 @@ function priceForChoice(){
 }
 function updateCost(){
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
- const factor=({low:1,medium:2,high:3,extreme:5,"hard-extreme":8})[effortChoice.value]||1;
+ const factor=({low:1,medium:2,high:3,extreme:5,"hard-extreme":8,"ultra-extreme":10,"astra-max":12})[effortChoice.value]||1;
  const cost=video?25*factor:music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
  $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):resetLabel();
  $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
@@ -99,10 +99,13 @@ function updateCost(){
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
- busy=value;$("aryAiSend").disabled=value;$("aryAiNew").disabled=value;
- $("aryAiNewTop").disabled=value;$("aryAiDelete").disabled=value;mode.disabled=value;prompt.disabled=value;
+ busy=value;const lockNavigation=value&&mode.value!=="chat";
+ $("aryAiSend").disabled=value;$("aryAiNew").disabled=lockNavigation;
+ $("aryAiNewTop").disabled=lockNavigation;$("aryAiDelete").disabled=value;
+ mode.disabled=value;prompt.disabled=false;
  modelChoice.disabled=value;effortChoice.disabled=value;
  $("aryAiSend").textContent=value?"…":"➤";
+ $("aryAiSend").setAttribute("aria-label",value?"AI sedang memproses. Riwayat tetap dapat dibuka.":"Kirim pesan");
 }
 function showEmpty(){
  messages.replaceChildren();
@@ -354,20 +357,27 @@ async function listThreads(){
  if(!threadList.children.length){const x=document.createElement("span");x.className="ary-ai-thread-empty";x.textContent="Belum ada riwayat percakapan.";threadList.append(x);}
 }
 async function openThread(id){
- if(busy)return;
+ if(busy&&mode.value!=="chat")return;
+ const requestedView=++viewVersion;
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
+  if(requestedView!==viewVersion)return;
   threadId=data.thread.id;messages.replaceChildren();lastAnswer="";lastImage="";
-  for(const msg of data.messages||[]){addMessage(msg.role,msg.content);if(msg.role==="assistant")lastAnswer=msg.content;}
+  for(const msg of data.messages||[]){
+   addMessage(msg.role,msg.content,msg.id,threadId);
+   if(msg.role==="assistant")lastAnswer=msg.content;
+  }
   if(!data.messages?.length)showEmpty();
-  toggleHistory(false);await listThreads();note("Percakapan sebelumnya tersambung.");
- }catch(e){note(e.message,true);}
+  toggleHistory(false);await listThreads();
+  note(busy?"Riwayat terbuka. Jawaban sebelumnya masih diproses.":"Percakapan sebelumnya tersambung.");
+ }catch(e){if(requestedView===viewVersion)note(e.message,true);}
 }
 function newChat(){
- if(busy)return;
+ if(busy&&mode.value!=="chat")return;
+ viewVersion++;
  threadId=null;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
- note("Percakapan baru.");prompt.focus();
+ note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");prompt.focus();
 }
 async function send(){
  const text=prompt.value.trim();if(busy||!text)return;
