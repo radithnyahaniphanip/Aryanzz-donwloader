@@ -7,10 +7,10 @@ const origin = "https://aryanzz-donwloader.aryanz.workers.dev";
 const iconBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9TZ0YAAAAASUVORK5CYII=";
 const cases = [
   {
-    language: "python",
-    appName: "ARYANZZ Python QA",
-    packageName: "app.aryanzz.qapython",
-    source: 'def main():\n    print("ARYANZZ QA Python")\n    for i in range(3):\n        print("Baris", i+1)\n\nif __name__ == "__main__":\n    main()\n'
+    language: "html",
+    appName: "ARYANZZ HTML Runtime QA",
+    packageName: "app.aryanzz.qaruntime",
+    source: '<!doctype html><html lang="id"><body><h1>Runtime Check</h1></body></html>'
   }
 ];
 
