@@ -147,14 +147,44 @@ function firstOfficialMediaFromText(text){
   if(card)return card;
  }return null;
 }
-function addMessage(role,text){
- const wrap=document.createElement("article");
+async function copyChatText(value){
+ const valueToCopy=asText(value);
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(valueToCopy);
+  else{
+   const field=document.createElement("textarea");field.className="ary-copy-allowed";
+   field.value=valueToCopy;field.style.position="fixed";field.style.opacity="0";
+   root.append(field);field.focus();field.select();
+   const copied=document.execCommand("copy");field.remove();
+   if(!copied)throw Error("COPY_UNAVAILABLE");
+  }
+  note("Teks berhasil disalin.");
+ }catch{note("Gagal menyalin. Tekan lama teks, pilih lalu Salin.",true);}
+}
+async function removeChatMessage(card){
+ const id=card.dataset.messageId,owner=card.dataset.threadId;
+ if(!id||!owner){note("Pesan yang sedang dikirim belum dapat dihapus. Selesaikan proses terlebih dahulu.",true);return;}
+ if(!confirm("Hapus pesan ini dari riwayat percakapan?"))return;
+ try{
+  await post("delete-message",{threadId:owner,messageId:id});
+  card.remove();
+  const last=[...messages.querySelectorAll(".ary-ai-message.is-assistant")].at(-1);
+  lastAnswer=last?asText(last._rawText):"";
+  if(!messages.querySelector(".ary-ai-message"))showEmpty();
+  note("Pesan terhapus dari riwayat akun.");
+ }catch(error){note(error.message,true);}
+}
+function addMessage(role,text,messageId="",ownerThreadId=threadId){
+ const content=asText(text),wrap=document.createElement("article");
  wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
+ wrap._rawText=content;
+ if(messageId)wrap.dataset.messageId=messageId;
+ if(ownerThreadId)wrap.dataset.threadId=ownerThreadId;
  const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ ARYANZZ AI";
  const body=document.createElement("div");body.className="ary-ai-bubble";
- if(role==="user")body.textContent=asText(text);
+ if(role==="user")body.textContent=content;
  else{
-  const content=asText(text),matcher=/\x60{3}\s*([a-zA-Z0-9+#._-]*)\s*\r?\n([\s\S]*?)\x60{3}/g;
+  const matcher=/\x60{3}\s*([a-zA-Z0-9+#._-]*)\s*\r?\n([\s\S]*?)\x60{3}/g;
   let last=0,count=0;
   for(const m of content.matchAll(matcher)){
    count++;
@@ -163,7 +193,7 @@ function addMessage(role,text){
    const header=document.createElement("div");header.className="ary-ai-codeblock-header";
    const lang=document.createElement("small");lang.textContent=m[1]||"kode";
    const copy=document.createElement("button");copy.type="button";copy.textContent="Salin kode";
-   copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(m[2]);copy.textContent="Tersalin ✓";}catch{note("Clipboard tidak tersedia.",true);}});
+   copy.addEventListener("click",()=>void copyChatText(m[2]));
    header.append(lang,copy);
    const pre=document.createElement("pre"),code=document.createElement("code");code.textContent=m[2];
    pre.append(code);section.append(header,pre);body.append(section);
@@ -172,7 +202,29 @@ function addMessage(role,text){
   if(!count)body.textContent=content;
   else if(last<content.length)body.append(document.createTextNode(content.slice(last)));
  }
- wrap.append(name,body);if(role==="user"){const media=firstOfficialMediaFromText(text);if(media)wrap.append(media);}
+ wrap.append(name,body);
+ if(content){
+  const actions=document.createElement("div");actions.className="ary-ai-message-actions";
+  const action=(label,handler)=>{
+   const b=document.createElement("button");b.type="button";b.textContent=label;
+   b.addEventListener("click",handler);actions.append(b);return b;
+  };
+  action("Salin",()=>void copyChatText(content));
+  if(role==="user")action("Edit & kirim ulang",()=>{
+   prompt.value=content;prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
+  });
+  const artifact=role==="assistant"?codeArtifactFrom(content):null;
+  if(artifact){
+   if(artifact.ext==="html")action("▶ Preview",()=>previewCode(content));
+   action("↓ Kode",()=>downloadCode(content));
+   action("⇢ Code to APK",()=>toCodeToApk(content));
+  }
+  const deleteButton=action("Hapus",()=>void removeChatMessage(wrap));
+  deleteButton.disabled=!messageId;deleteButton.title=messageId?"Hapus pesan ini":"Aktif setelah pesan tersimpan";
+  wrap.setMessageId=(id,thread)=>{wrap.dataset.messageId=id;wrap.dataset.threadId=thread;deleteButton.disabled=false;};
+  wrap.append(actions);
+ }
+ if(role==="user"){const media=firstOfficialMediaFromText(content);if(media)wrap.append(media);}
  messages.append(wrap);messages.scrollTop=messages.scrollHeight;
  return wrap;
 }
