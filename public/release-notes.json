@@ -3,6 +3,20 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-audio-same-platform-native-player-10sec",
+      "type": "fix",
+      "title": "Audio lebih rapi: platform tetap sama & pemutar durasi asli",
+      "body": "Tautan Spotify tidak lagi diganti dengan remix dari YouTube atau TikTok. Pemutar audio penuh hanya muncul ketika sumber menyediakan file yang benar-benar dapat diputar.",
+      "date": "2026-11-22",
+      "details": [
+        "Mode Cari Judul Audio hanya menampilkan platform yang dipilih dan menyaring judul duplikat.",
+        "Pencarian audio dibatasi 10 detik agar tidak terus memuat tanpa kepastian.",
+        "Untuk sumber dengan audio terverifikasi, tersedia tombol putar, posisi 00:00/durasi nyata, geser posisi, serta kecepatan 0,75×–2×.",
+        "Kartu Spotify tidak lagi menyematkan kontrol Preview, tambah, dan menu dari embed. Putar di Spotify membuka pemutar resmi.",
+        "Spotify tidak menyediakan MP3 penuh melalui tautan publik; ARYANZZ tidak mengklaim file atau mengganti lagunya dengan sumber lain."
+      ]
+    },
+    {
       "id": "v2-20261122-bell-auto-release-feed",
       "type": "feature",
       "title": "🔔 Notifikasi otomatis untuk setiap rilis",
