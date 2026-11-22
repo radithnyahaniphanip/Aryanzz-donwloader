@@ -1,9 +1,9 @@
 "use strict";
 const fs=require("node:fs"),path=require("node:path"),{spawn}=require("node:child_process");
-const fsp=fs.promises,SDK="/opt/android-sdk",TOOLS=path.join(SDK,"build-tools","35.0.0");
+const fsp=fs.promises,SDK=process.env.ARYANZZ_ANDROID_SDK_PATH||"/opt/android-sdk",TOOLS=path.join(SDK,"build-tools","35.0.0");
 const AAPT2=path.join(TOOLS,"aapt2"),ZIPALIGN=path.join(TOOLS,"zipalign"),APKSIGNER=path.join(TOOLS,"apksigner");
 const ANDROID_JAR=path.join(SDK,"platforms","android-35","android.jar");
-const DEX="/opt/aryanzz-runtime/webview-classes.dex",KEYSTORE="/opt/aryanzz-runtime/debug.keystore";
+const DEX=process.env.ARYANZZ_WEBVIEW_DEX||"/opt/aryanzz-runtime/webview-classes.dex",KEYSTORE=process.env.ARYANZZ_ANDROID_KEYSTORE||"/opt/aryanzz-runtime/debug.keystore";
 const xml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&apos;"}[c]));
 function available(){return [AAPT2,ZIPALIGN,APKSIGNER,ANDROID_JAR,DEX,KEYSTORE,"/usr/bin/zip"].every(x=>{try{return fs.statSync(x).isFile()}catch{return false}})}
 function run(cmd,args,cwd,timeout=60000){
