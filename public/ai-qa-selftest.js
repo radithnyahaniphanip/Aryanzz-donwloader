@@ -5,9 +5,9 @@ if(!root||!launcher||!panel)return;
 const access=byId("aryAiQaAccess"),progress=byId("aryAiQaProgress"),results=byId("aryAiQaResults");
 const mediaBox=byId("aryAiQaMedia"),stopButton=byId("aryAiQaStop");
 let permission=false,available=false,running=false,stopRequested=false,account=null,records=[];
-const labels={models:"12 model",efforts:"7 tingkat kemampuan",code:"Kode HTML/game",image:"Gambar AI",voice:"Voice-over MP3",music:"Musik original MP3",video:"Video MP4",config:"Konfigurasi"};
-const costText={models:"91",efforts:"41",code:"13",image:"5",voice:"8",music:"60",video:"28",all:"246"};
-const taskOrder=["config","models","efforts","code","image","voice","music","video"];
+const labels={models:"12 model",efforts:"7 tingkat kemampuan",tools:"Alat website",web:"Baca website",gaul:"Bahasa gaul",code:"Kode HTML/game",image:"Gambar AI",voice:"Voice-over MP3",music:"Musik original MP3",video:"Video MP4",config:"Konfigurasi"};
+const costText={models:"91",efforts:"41",tools:"0",web:"1",gaul:"1",code:"13",image:"5",voice:"8",music:"60",video:"28",all:"248"};
+const taskOrder=["config","tools","models","efforts","web","gaul","code","image","voice","music","video"];
 function display(message){progress.textContent=message;}
 async function request(path,method="GET",body){
  const response=await fetch("/api/ai/"+path,{method,credentials:"same-origin",cache:"no-store",
@@ -88,6 +88,7 @@ async function testConfig(){
  const start=Date.now(),data=await request("status"),wallet=await request("wallet");
  const modes={chat:data.ready,image:!!data.imageModel,video:data.videoEnabled,voice:data.voiceEnabled,music:data.musicEnabled};
  const failures=Object.entries(modes).filter(([,ok])=>!ok).map(([name])=>name);
+ if((wallet.catalog?.models||[]).filter(x=>x.unlocked).length!==12)failures.push("12 model MAX belum terbuka");
  const detail="Chat, gambar, video, voice, musik: "+Object.entries(modes).map(([name,ok])=>name+" "+(ok?"aktif":"nonaktif")).join(", ")+
   "; model terbuka "+(wallet.catalog?.models||[]).filter(x=>x.unlocked).length+"/12; kredit QA "+Number(wallet.qaBalance?.remaining||0)+
   ". Konfigurasi saja, bukan bukti generasi.";
@@ -129,6 +130,35 @@ async function testChat(model,effort,title,promptText,codeTest=false){
   }
  }
 }
+async function testTools(){
+ const start=Date.now(),tiles=[...document.querySelectorAll("#allTools .tool[data-panel]")];
+ const linked=(window.ARYANZZ_AI_TOOLS||[]).length;
+ const pass=tiles.length>=15&&linked>=12;
+ row("Alat & Plugin",pass?"pass":"fail",
+  tiles.length+" alat website terlihat dan "+linked+" alur alat AI terdaftar. Sebagian alat dibuka lewat UI, bukan dieksekusi model secara otomatis.",elapsed(start));
+}
+async function testStyleAndWebsite(kind){
+ const start=Date.now();let response=null;
+ const website=kind==="web",name=website?"Baca website ARYANZZ":"Bahasa Indonesia gaul";
+ const message=website?
+  "Baca situs web ini, jelaskan 3 fitur nyata yang terlihat dalam tiga paragraf singkat, jangan jawab terpotong: https://aryanzz-donwloader.aryanz.workers.dev/":
+  "Jelasin dengan bahasa gaul yang natural pakai gue/lo: berapa 2 + 3 dan kenapa? Jawab dalam satu atau dua kalimat, jangan formal.";
+ try{
+  response=await post("chat",{qaTest:true,model:"topux",effort:"low",message});
+  const content=String(response.message?.content||"").trim();
+  const pass=website?(content.length>=100&&
+   (response.sources||[]).some(s=>String(s.url||"").includes("aryanzz-donwloader.aryanz.workers.dev"))&&
+   !/[.!?]\s+[A-Za-z]$/.test(content)):(/\b5\b|\blima\b/i.test(content)&&/\b(gue|lo|gak|nggak|nih|sip|oke|banget)\b/i.test(content));
+  row(name,pass?"pass":"fail",(pass?"Jawaban terverifikasi: ":"Jawaban belum memenuhi tes: ")+
+   content.slice(0,230)+(website?" · sumber "+(response.sources||[]).length:""),elapsed(start));
+ }catch(error){recordFailure(name,error,start);}
+ finally{
+  if(response?.threadId){
+   try{await post("delete",{threadId:response.threadId});}
+   catch(error){row(name+" · pembersihan","fail","Riwayat tes tidak terhapus: "+error.message);}
+  }
+ }
+}
 async function testImage(){
  const start=Date.now();
  try{
@@ -160,7 +190,7 @@ async function execute(kind){
  const list=kind==="all"?taskOrder:[kind];
  if(!permission||running)return;
  if(!list.every(k=>taskOrder.includes(k)))return;
- const isPaid=list.some(k=>k!=="config");
+ const isPaid=list.some(k=>!["config","tools"].includes(k));
  if(isPaid){
   const amount=costText[kind]||"sejumlah";
   const permissionText="Tes sungguhan akan mengurangi sekitar "+amount+
@@ -179,6 +209,8 @@ async function execute(kind){
   for(const stage of list){
    if(stopRequested)break;
    if(stage==="config"){await testConfig();continue;}
+   if(stage==="tools"){await testTools();continue;}
+   if(stage==="web"||stage==="gaul"){display("Menguji "+labels[stage]+" dengan model nyata…");await testStyleAndWebsite(stage);continue;}
    if(stage==="models"){
     const models=(account?.catalog?.models||[]).filter(m=>m.unlocked);
     for(const item of models){
