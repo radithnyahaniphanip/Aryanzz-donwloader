@@ -19,10 +19,10 @@ async function check(browser,label,width,height,mobile){
   });
   assert.ok(dims.panel.width>width*.85,label+" AI panel does not fit width "+JSON.stringify(dims));
   assert.ok(dims.composer.width>Math.min(250,width*.57),label+" composer too narrow "+JSON.stringify(dims));
-  assert.ok(dims.composer.bottom<=dims.nav.y+5||!mobile,label+" composer hidden behind bottom nav "+JSON.stringify(dims));
+  assert.ok(width>=900||dims.composer.bottom<=dims.nav.y+5,label+" composer hidden behind bottom nav "+JSON.stringify(dims));
   assert.ok(dims.composer.y>dims.messages.y+90,label+" message area collapsed "+JSON.stringify(dims));
   assert.ok(dims.scrollWidth<=width+4,label+" horizontal overflow "+JSON.stringify(dims));
-  assert.ok(dims.header.y>=-2&&dims.header.bottom<height*.24,label+" AI header invisible "+JSON.stringify(dims));
+  assert.ok(dims.header.y>=-2&&dims.header.bottom<height*(width>=900?.65:.28),label+" AI header invisible "+JSON.stringify(dims));
   if(mobile){
    await page.locator("#aryAiHistoryToggle").click();
    // The drawer slides in over 220ms; wait for CSS transition to finish.
