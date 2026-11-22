@@ -5,10 +5,10 @@ import {creditBalance,ensureCreditSchema} from "./ai-enhancements.js";
  * The browser never supplies an order ID or arbitrary credit amount here.
  */
 export const MEMBERSHIP_AI_CREDITS=Object.freeze({
- starter:Object.freeze({weekly:100,monthly:190,yearly:1800}),
- pro:Object.freeze({weekly:120,monthly:280,yearly:2600}),
- ultra:Object.freeze({weekly:140,monthly:400,yearly:4700}),
- max:Object.freeze({weekly:170,monthly:789,yearly:6000})
+ starter:Object.freeze({weekly:200,monthly:598,yearly:3600}),
+ pro:Object.freeze({weekly:400,monthly:688,yearly:4781}),
+ ultra:Object.freeze({weekly:450,monthly:823,yearly:8000}),
+ max:Object.freeze({weekly:480,monthly:916,yearly:10000})
 });
 export const AI_RANK=Object.freeze({free:0,starter:1,pro:2,ultra:3,max:4});
 export const FREE_WINDOW_MS=5*60*60*1000;

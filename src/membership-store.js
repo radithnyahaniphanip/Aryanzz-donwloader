@@ -7,7 +7,7 @@ const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PLANS = [
   {
     id: "starter",
-    aiCredits:{weekly:100,monthly:190,yearly:1800},
+    aiCredits:{weekly:200,monthly:598,yearly:3600},
     weeklyUpdateSnoozeDays: 2,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Starter",
@@ -28,7 +28,7 @@ const PLANS = [
   },
   {
     id: "pro",
-    aiCredits:{weekly:120,monthly:280,yearly:2600},
+    aiCredits:{weekly:400,monthly:688,yearly:4781},
     weeklyUpdateSnoozeDays: 4,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Pro",
@@ -49,7 +49,7 @@ const PLANS = [
   },
   {
     id: "ultra",
-    aiCredits:{weekly:140,monthly:400,yearly:4700},
+    aiCredits:{weekly:450,monthly:823,yearly:8000},
     weeklyUpdateSnoozeDays: 10,
     name: "Ultra",
     badge: "ULTRA",
@@ -69,7 +69,7 @@ const PLANS = [
   },
   {
     id: "max",
-    aiCredits:{weekly:170,monthly:789,yearly:6000},
+    aiCredits:{weekly:480,monthly:916,yearly:10000},
     weeklyUpdateSnoozeDays: 20,
     apkWithoutBrandingPeriods: ["weekly","yearly"],
     name: "Max",
@@ -395,8 +395,7 @@ export class MembershipStore {
         pricingStatus: "active",
         provider: "AirPay QRIS",
         paymentEnabled: !!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock(),
-        plans: PLANS.map(p=>({...p,features:[...p.features,
-          "ARYANZZ Credits AI: "+p.aiCredits.weekly+" Mingguan / "+p.aiCredits.monthly+" Bulanan / "+p.aiCredits.yearly+" Tahunan; saldo digabung dari pembelian lunas"]})),
+        plans: PLANS.map(p=>({...p,features:[...p.features]})),
         free: {
           aiFreeQuestions:10,aiResetHours:5,
           id: "free",

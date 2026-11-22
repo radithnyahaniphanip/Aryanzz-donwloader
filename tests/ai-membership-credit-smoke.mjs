@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {MEMBERSHIP_AI_CREDITS,FREE_MESSAGES,FREE_WINDOW_MS,creditsForPlan,
  grantVerifiedMembershipCredits,freeWindow,reserveFreeMessage,memberEntitlement} from "../src/ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,priceForAI,publicAiCatalog,profileOf,effortOf} from "../src/ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,featuredAiProfile,canUseProfile,priceForAI,publicAiCatalog,profileOf,effortOf} from "../src/ai-models.js";
 import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
 
 class FakeD1 {
@@ -60,10 +61,10 @@ class FakeD1 {
  async batch(statements){for(const statement of statements)await statement.run();}
 }
 const expected={
- starter:{weekly:100,monthly:190,yearly:1800},
- pro:{weekly:120,monthly:280,yearly:2600},
- ultra:{weekly:140,monthly:400,yearly:4700},
- max:{weekly:170,monthly:789,yearly:6000}
+ starter:{weekly:200,monthly:598,yearly:3600},
+ pro:{weekly:400,monthly:688,yearly:4781},
+ ultra:{weekly:450,monthly:823,yearly:8000},
+ max:{weekly:480,monthly:916,yearly:10000}
 };
 assert.deepEqual(MEMBERSHIP_AI_CREDITS,expected);
 for(const [tier,periods] of Object.entries(expected))for(const [period,amount] of Object.entries(periods))
@@ -74,40 +75,52 @@ assert.equal((await creditBalance(fake,"account-A")),0);
 const paid=(id,planId,billingPeriod)=>({id,userId:"account-A",planId,billingPeriod,
  status:"paid",paidAt:Date.now(),amount:5000});
 const active={tier:"starter",expiresAt:Date.now()+7*86400000};
-assert.equal((await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active)).amount,100);
-assert.equal(await creditBalance(fake,"account-A"),100);
+assert.equal((await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active)).amount,200);
+assert.equal(await creditBalance(fake,"account-A"),200);
 await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active);
-assert.equal(await creditBalance(fake,"account-A"),100,"Replayed webhook must not credit twice");
+assert.equal(await creditBalance(fake,"account-A"),200,"Replayed webhook must not credit twice");
 assert.equal(fake.ledger.size,1,"Membership ledger must contain exactly one row per paid invoice");
 const second={tier:"pro",expiresAt:Date.now()+30*86400000};
 await grantVerifiedMembershipCredits(env,paid("order-2","pro","monthly"),second);
-assert.equal(await creditBalance(fake,"account-A"),380,"Paid credits must stack across plan tiers");
+assert.equal(await creditBalance(fake,"account-A"),888,"Paid credits must stack across plan tiers");
 assert.equal((await memberEntitlement(fake,"account-A")).tier,"pro");
 const unauthorized={...paid("order-3","max","yearly"),status:"pending"};
 assert.equal((await grantVerifiedMembershipCredits(env,unauthorized,active)).ok,false);
-assert.equal(await creditBalance(fake,"account-A"),380,"Pending checkout must never mint credits");
+assert.equal(await creditBalance(fake,"account-A"),888,"Pending checkout must never mint credits");
 const device={...paid("order-4","max","yearly"),userId:"device-not-linked"};
 assert.equal((await grantVerifiedMembershipCredits(env,device,active)).deferred,true);
-assert.equal(await creditBalance(fake,"account-A"),380);
+assert.equal(await creditBalance(fake,"account-A"),888);
 const debit=await reserveCredits(fake,"account-A",200,"image_opus-extreme_hard-extreme");
 assert.ok(debit);
-assert.equal(await creditBalance(fake,"account-A"),180);
-await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380);
-await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380,"Refund must be one-time");
+assert.equal(await creditBalance(fake,"account-A"),688);
+await debit.refund();assert.equal(await creditBalance(fake,"account-A"),888);
+await debit.refund();assert.equal(await creditBalance(fake,"account-A"),888,"Refund must be one-time");
 const retries=await reserveCredits(fake,"account-A",10,"test_transient_refund");
-assert.equal(await creditBalance(fake,"account-A"),370);
+assert.equal(await creditBalance(fake,"account-A"),878);
 fake.failNextRefund=true;
 await assert.rejects(retries.refund(),/FAKE_TRANSIENT_D1_FAILURE/);
-assert.equal(await creditBalance(fake,"account-A"),370,"Failed D1 refund must not be reported as completed");
+assert.equal(await creditBalance(fake,"account-A"),878,"Failed D1 refund must not be reported as completed");
 assert.equal(await retries.refund(),true,"Retry should confirm the credit restoration");
-assert.equal(await creditBalance(fake,"account-A"),380);
-await retries.refund();assert.equal(await creditBalance(fake,"account-A"),380,"Repeated refund must never double-credit");
+assert.equal(await creditBalance(fake,"account-A"),888);
+await retries.refund();assert.equal(await creditBalance(fake,"account-A"),888,"Repeated refund must never double-credit");
 for(const [period,tier,expectedCount] of [
- ["free","free",1],["weekly","starter",4],["monthly","starter",8],["yearly","starter",12],
- ["monthly","max",8],["yearly","max",12]]){
- const listed=publicAiCatalog({active:period!=="free",tier,period}).models;
- assert.equal(listed.filter(p=>p.unlocked).length,expectedCount,period+" should have exactly "+expectedCount+" unlocked AI models");
+ ["free","free",1],
+ ["weekly","starter",1],["weekly","pro",2],["weekly","ultra",3],["weekly","max",4],
+ ["monthly","starter",5],["monthly","pro",6],["monthly","ultra",7],["monthly","max",8],
+ ["yearly","starter",9],["yearly","pro",10],["yearly","ultra",11],["yearly","max",12]]){
+ const entitlement={active:period!=="free",tier,period};
+ const catalog=publicAiCatalog(entitlement);
+ assert.equal(catalog.models.filter(p=>p.unlocked).length,expectedCount,
+  period+"/"+tier+" should have exactly "+expectedCount+" unlocked AI models");
+ const featured=period==="free"?"topux":AI_PLAN_MODELS[period][tier];
+ assert.equal(featuredAiProfile(entitlement),featured,"Correct model featured for "+period+"/"+tier);
+ assert.equal(catalog.access.featuredModelId,featured);
+ assert.equal(catalog.models.find(p=>p.id===featured).unlocked,true);
 }
+assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tier:"starter"}),false);
+assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tier:"max"}),true);
+assert.equal(canUseProfile(profileOf("astrarail"),{active:true,period:"monthly",tier:"max"}),false);
+assert.equal(canUseProfile(profileOf("throls37"),{active:true,period:"weekly",tier:"max"}),false);
 assert.deepEqual(AI_PROFILES.map(p=>p.id),[
  "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
@@ -135,4 +148,28 @@ assert.equal(beforeRefund.remaining,9);
 const refunded=await reserveFreeMessage(freeDb,who,now+FREE_WINDOW_MS+1000);
 assert.ok(refunded);await refunded.refund();
 assert.equal((await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000)).remaining,9);
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const aiServer=read("src/ai-studio.js"),aiBrowser=read("public/ai-studio.js"),
+ membershipBrowser=read("public/membership-ui.js"),membershipStore=read("src/membership-store.js");
+assert.equal(aiServer.split('const selection=chooseModel(body,membership);').length-1,4,
+ "Chat, image, voice and music must validate the selected model");
+assert.ok(aiServer.includes('const {profile,effort}=selection;'),
+ "Media must use an authorized selected ARYANZZ model");
+for(const provider of ['engine:"xai/grok-tts"','engine:"google/lyria-3"','engine:"pruna/p-video"']){
+ assert.ok(aiServer.includes(provider),"Brand profile must not masquerade as generation provider: "+provider);
+}
+assert.ok(aiBrowser.includes('post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value'),
+ "Music prompt must carry selected model to server");
+assert.ok(aiBrowser.includes('post("voice",{text,threadId:requestedThread,model:modelChoice.value'),
+ "Voice over must carry selected model to server");
+assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
+ "UI must select the plan's featured model on first entry");
+for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
+ "Throls Pro 3.7","Astrail 4.0","Ultra 4.4","HX Ultra 4.9",
+ "Astra Rail","Zoux Ultra","Throx Folr","Hour Fix"])
+ assert.ok(membershipBrowser.includes(name),"Membership flagship text missing: "+name);
+assert.ok(!membershipBrowser.includes('ary-membership-ai-credits"'),
+ "Remove the duplicated ARYANZZ Credits badge from every membership card");
+assert.ok(!membershipStore.includes("ARYANZZ Credits AI: "),
+ "API must not append duplicate credit-benefit rows");
 console.log("ARYANZZ Membership AI credit stacking, idempotent verified receipts, model entitlements, effort costs and free five-hour quota PASS");

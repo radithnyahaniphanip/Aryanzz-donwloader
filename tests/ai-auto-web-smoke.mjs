@@ -22,8 +22,8 @@ const failed=await autoLookup(async()=>{throw Error("provider_unavailable");},{A
 assert.equal(failed.searched,false);assert.equal(failed.reason,"WEB_UNAVAILABLE");
 const scenario={
  free:{active:false,tier:"free",period:"free",count:1},
- weekly:{active:true,tier:"starter",period:"weekly",count:4},
- monthly:{active:true,tier:"pro",period:"monthly",count:8},
+ weekly:{active:true,tier:"starter",period:"weekly",count:1},
+ monthly:{active:true,tier:"pro",period:"monthly",count:6},
  yearly:{active:true,tier:"max",period:"yearly",count:12}
 };
 for(const [period,s] of Object.entries(scenario)){

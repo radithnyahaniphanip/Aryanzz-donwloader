@@ -3,8 +3,8 @@
  * not separately trained proprietary networks. Availability and billing depend on
  * the owner's Cloudflare account. The model is picked on the SERVER.
  *
- * Term entitlement is cumulative: weekly 4, monthly 8, yearly 12.
- * The lowest model remains available for the 10 free messages / five hours.
+ * Model access depends on BOTH billing period and membership tier. Higher
+ * paid plans retain access to lower models; free chat uses Topux Low.
  */
 export const AI_EFFORTS=Object.freeze([
  {id:"low",label:"Rendah",factor:1,output:950,steps:5,detail:"Cepat, ringkas dan hemat"},
@@ -15,8 +15,18 @@ export const AI_EFFORTS=Object.freeze([
  {id:"ultra-extreme",label:"Ultra Extreme",factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
  {id:"astra-max",label:"Astra Max",factor:12,output:7600,steps:8,detail:"Analisis mendalam dengan revisi dan verifikasi konsistensi"}
 ]);
+// One featured model for every paid period × tier, exactly as advertised.
+export const AI_PLAN_MODELS=Object.freeze({
+ weekly:Object.freeze({starter:"topux",pro:"arzrall",ultra:"ox30",max:"tirl36"}),
+ monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
+ yearly:Object.freeze({starter:"astrarail",pro:"zouxultra",ultra:"throxfolr",max:"hourfix"})
+});
+const tierForProfile=(id,period)=>{
+ if(period==="free")return "free";
+ return Object.keys(AI_PLAN_MODELS[period]||{}).find(t=>AI_PLAN_MODELS[period][t]===id)||"max";
+};
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
- Object.freeze({id,name,minPeriod,minTier:minPeriod==="free"?"free":"starter",chatBase,imageBase,engine,description,...opts});
+ Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
 export const AI_PROFILES=Object.freeze([
  create("topux","ARYANZZ 2.4 Topux","free",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
@@ -55,9 +65,19 @@ export const periodRankOf=period=>({free:0,weekly:1,monthly:2,yearly:3})[period]
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
 export const effortOf=id=>AI_EFFORTS.find(e=>e.id===id)||null;
 export function canUseProfile(profile,entitlement={}){
- const active=entitlement?.active===true;
- if(profile?.minPeriod==="free")return true;
- return active&&rankOf(entitlement.tier)>0&&periodRankOf(entitlement.period)>=periodRankOf(profile.minPeriod);
+ if(!profile)return false;
+ if(profile.minPeriod==="free")return true;
+ return entitlement?.active===true&&
+  periodRankOf(entitlement.period)>=periodRankOf(profile.minPeriod)&&
+  (periodRankOf(entitlement.period)>periodRankOf(profile.minPeriod)||
+   rankOf(entitlement.tier)>=rankOf(profile.minTier));
+}
+// Access is cumulative across periods: yearly includes monthly & weekly, with
+// the member's tier enforced within the current (highest) period only.
+export function featuredAiProfile(entitlement={}){
+ const period=entitlement?.active?entitlement.period:null;
+ const tier=entitlement?.tier;
+ return AI_PLAN_MODELS[period]?.[tier]||"topux";
 }
 export const VIDEO_AI_CREDITS=Object.freeze({low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60});
 export const videoCostForEffort=effort=>VIDEO_AI_CREDITS[typeof effort==="string"?effort:effort?.id]??null;
@@ -75,7 +95,7 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
   efforts:AI_EFFORTS,costs:AI_PROFILES.flatMap(p=>AI_EFFORTS.map(e=>({model:p.id,effort:e.id,
    chat:priceForAI(p,e,"chat"),image:priceForAI(p,e,"image"),video:videoCostForEffort(e)}))),
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
-   weekly:4,monthly:8,yearly:12,cumulative:true}};
+   featuredModelId:featuredAiProfile(state),cumulative:true}};
 }
 export function modelRunOptions(profile,effort,system,messages){
  const intensity=Math.max(0,AI_EFFORTS.findIndex(v=>v.id===effort.id));

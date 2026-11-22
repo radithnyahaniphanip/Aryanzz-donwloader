@@ -7,7 +7,7 @@ import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-m
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,featuredAiProfile,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
@@ -91,7 +91,7 @@ async function ensureAiModelSettings(db){
 async function getAiModelSettings(db,userId){
  await ensureAiModelSettings(db);
  const row=await db.prepare("SELECT model_id AS model,effort_id AS effort FROM ai_model_preferences WHERE user_id=?1").bind(userId).first();
- return {model:profileOf(row?.model)?.id||"topux",effort:effortOf(row?.effort)?.id||"low"};
+ return {model:profileOf(row?.model)?.id||"topux",effort:effortOf(row?.effort)?.id||"low",saved:!!row};
 }
 async function putAiModelSettings(db,userId,model,effort){
  await ensureAiModelSettings(db);
@@ -319,9 +319,11 @@ export async function handleAIStudio(request,env){
   const membership=await memberEntitlement(db,user.id);
   const saved=await getAiModelSettings(db,user.id);
   const selected=chooseModel(saved,membership);
-  return reply({ok:true,model:selected.ok?saved.model:"topux",effort:selected.ok?saved.effort:"low",
-   membership:membership.tier,savedModel:saved.model,savedEffort:saved.effort,
-   notice:selected.ok?null:"Pengaturan sebelumnya terkunci karena masa membership berakhir."});
+  const featured=featuredAiProfile(membership);
+  return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,
+   effort:saved.saved&&selected.ok?saved.effort:"low",
+   membership:membership.tier,featuredModel:featured,savedModel:saved.saved?saved.model:null,savedEffort:saved.saved?saved.effort:null,
+   notice:saved.saved&&!selected.ok?"Model lama terkunci; model bawaan paket digunakan.":null});
  }
  if(path==="/api/ai/settings"&&request.method==="POST"){
   const body=await bodyOf(request),membership=await memberEntitlement(db,user.id);
@@ -489,11 +491,15 @@ export async function handleAIStudio(request,env){
   try{
    let imagePrompt=prompt;
    if(profile.twoPass||profile.review||["extreme","hard-extreme"].includes(effort.id)){
-    const enhancer=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
-      messages:[{role:"system",content:"Create one detailed original visual prompt: subject, composition, lighting and textures. Preserve user intent. Respond with the final prompt only, max 500 characters."},{role:"user",content:prompt}],
-      max_completion_tokens:950,temperature:0.4
-    });
-    imagePrompt=enhancer.text.slice(0,750)||prompt;
+    // The selected premium reasoning engine prepares the image prompt;
+    // the image pixels are rendered separately by IMAGE_MODEL.
+    try{
+     const enhancer=await runChatInference(env,profile.engine,{
+       messages:[{role:"system",content:"Create an original visual prompt with subject, composition, lighting and texture. Respect the user's request, avoid adding unrelated subjects. Output the final prompt only, max 500 characters."},{role:"user",content:prompt}],
+       max_completion_tokens:650,temperature:0.4
+     },{fallback:null});
+     imagePrompt=enhancer.text.slice(0,750)||prompt;
+    }catch(error){console.warn("[ARYANZZ_AI] image_prompt_refinement_skipped",aiErrorCategory(error));}
    }
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
    const result=await env.AI.run(IMAGE_MODEL,{prompt:imagePrompt,steps:renderSteps});
@@ -521,6 +527,9 @@ export async function handleAIStudio(request,env){
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
+  const selection=chooseModel(body,membership);
+  if(!selection.ok)return reply(selection,403);
+  const {profile,effort}=selection;
   // Registered welcome credits are valid for original music without a paid membership.
   if(!membership.active&&await creditBalance(db,user.id)<60)return reply({ok:false,code:"AI_CREDITS_EMPTY",
    error:"Musik original membutuhkan 60 kredit. Kredit bonus atau membership boleh dipakai."},402);
@@ -533,15 +542,25 @@ export async function handleAIStudio(request,env){
   if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",
    error:"Kredit kurang: diperlukan 60 ARYANZZ Credits untuk musik original 30 detik."},402);}
   try{
+   let musicPrompt=prompt;
+   if(profile.review){
+    try{
+     const guide=await runChatInference(env,profile.engine,{
+      messages:[{role:"system",content:"Turn this into a concise original instrumental music-production brief including style, tempo, mood, instruments and arrangement. Preserve the user's intended genre. Do not reference existing copyrighted melodies. Output only the brief, max 450 characters."},{role:"user",content:prompt}],
+      max_completion_tokens:500,temperature:0.4
+     },{fallback:null});
+     musicPrompt=guide.text.slice(0,700)||prompt;
+    }catch(error){console.warn("[ARYANZZ_AI] music_brief_refinement_skipped",aiErrorCategory(error));}
+   }
    const output=await env.AI.run("google/lyria-3",{
-    prompt:"Create an original 30-second music composition, not an imitation of an existing copyrighted recording or melody. Creative brief: "+prompt
+    prompt:"Create an original 30-second music composition, not an imitation of an existing copyrighted recording or melody. Creative brief: "+musicPrompt
    });
    const uri=String(output?.result?.audio||output?.audio||"");
    const audio=validatePublicUrl(uri);
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
    await verifyGeneratedMedia(audio.href,"audio");
    const history=await savedMediaSafe(db,user,body,"music",prompt,audio.href);
-   return reply({ok:true,audio:audio.href,format:"mp3",model:"google/lyria-3",duration:30,history,
+   return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"google/lyria-3",effort:effort.id,duration:30,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -565,7 +584,11 @@ export async function handleAIStudio(request,env){
   if(!["eve","ara","rex","sal","leo"].includes(voice))return reply({ok:false,error:"Jenis suara tidak valid."},400);
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  // MP3 generation may also use a new registered user's one-time welcome credits.
+  const selection=chooseModel(body,membership);
+  if(!selection.ok)return reply(selection,403);
+  const {profile,effort}=selection;
+  // TTS reads the supplied script verbatim; selected text profile controls
+  // membership access, but audio synthesis is performed by xAI Grok TTS.
   const cost=Math.ceil(text.length/200)*8;
   const charged=await charge(db,user,request,env,"voice");
   if(!charged.ok)return reply(charged,429);
@@ -582,7 +605,7 @@ export async function handleAIStudio(request,env){
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
    await verifyGeneratedMedia(audio.href,"audio");
    const history=await savedMediaSafe(db,user,body,"voice",text,audio.href);
-   return reply({ok:true,audio:audio.href,format:"mp3",model:"xai/grok-tts",language:lang,voice,history,
+   return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"xai/grok-tts",effort:effort.id,language:lang,voice,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -618,15 +641,25 @@ export async function handleAIStudio(request,env){
   try{
    const draft=effort.id==="low"||effort.id==="medium";
    const resolution=["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p";
+   let videoPrompt=prompt;
+   if(profile.review){
+    try{
+     const guide=await runChatInference(env,profile.engine,{
+      messages:[{role:"system",content:"Rewrite as a compact, coherent single-shot video prompt with subject, motion, scene, lighting and camera direction. Preserve the user's original intent. Output only the prompt, at most 550 characters."},{role:"user",content:prompt}],
+      max_completion_tokens:600,temperature:0.3
+     },{fallback:null});
+     videoPrompt=guide.text.slice(0,780)||prompt;
+    }catch(error){console.warn("[ARYANZZ_AI] video_prompt_refinement_skipped",aiErrorCategory(error));}
+   }
    const output=await env.AI.run("pruna/p-video",{
-    prompt,duration,resolution,aspect_ratio:ratio,draft,disable_safety_filter:false,save_audio:true
+    prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,draft,disable_safety_filter:false,save_audio:true
    });
    const uri=String(output?.result?.video||output?.video||"");
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    await verifyGeneratedMedia(video.href,"video");
    const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
-   return reply({ok:true,video:video.href,format:"mp4",prompt,model:"pruna/p-video",duration,aspectRatio:ratio,
+   return reply({ok:true,video:video.href,format:"mp4",prompt,model:profile.id,engine:"pruna/p-video",effort:effort.id,duration,aspectRatio:ratio,
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);

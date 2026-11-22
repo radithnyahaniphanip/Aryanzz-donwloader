@@ -340,7 +340,6 @@
     const plans = state.catalog && Array.isArray(state.catalog.plans) ? state.catalog.plans : [];
     plans.forEach(plan => {
       const price = priceForPeriod(plan, state.period);
-      const aiAmount=Number(plan.aiCredits?.[state.period]||0);
       const card = make("article", "ary-membership-plan" + (plan.id === "pro" ? " is-popular" : ""));
       const top = make("div", "ary-membership-plan-top");
       top.append(make("h3", "", plan.name + " · " + periodLabel(state.period)));
@@ -350,12 +349,15 @@
       card.append(make("div", "ary-membership-plan-period", "per " + periodUnit(state.period)));
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
       card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period)));
-      if(aiAmount)card.append(make("div","ary-membership-ai-credits","✦ "+aiAmount.toLocaleString("id-ID")+" ARYANZZ Credits · Ditambahkan setelah pembayaran lunas"));
       const list = make("ul", "");
-      const aiModelsByPeriod={weekly:"4 model: Topux 2.4, Arzrall 2.7, OX 3.0, Tirl 3.6",monthly:"8 model termasuk Throls Pro 3.7, Astrail 4.0, Ultra 4.4 dan HX Ultra 4.9",yearly:"12 model termasuk Astra Rail, Zoux Ultra, Throx Folr dan Hour Fix"};
-      list.append(make("li","","Modul ARYANZZ AI: "+aiModelsByPeriod[state.period]+" (akses kumulatif selama periode aktif)"));
-      list.append(make("li","","5 tingkat kemampuan AI: Rendah, Medium, High, Extreme, Hard Extreme; setiap tingkat memiliki biaya kredit berbeda"));
-      list.append(make("li","","Kredit dari pembelian membership bisa digabung ke saldo lama"));
+      const aiModelsByPeriod={
+        weekly:{starter:"Topux 2.4",pro:"Arzrall 2.7",ultra:"OX 3.0",max:"Tirl 3.6"},
+        monthly:{starter:"Throls Pro 3.7",pro:"Astrail 4.0",ultra:"Ultra 4.4",max:"HX Ultra 4.9"},
+        yearly:{starter:"Astra Rail",pro:"Zoux Ultra",ultra:"Throx Folr",max:"Hour Fix"}
+      };
+      const flagship=aiModelsByPeriod[state.period]?.[plan.id]||"Topux 2.4";
+      list.append(make("li","","Modul ARYANZZ AI: "+flagship+" (termasuk akses model di bawahnya)"));
+      list.append(make("li","","7 tingkat kemampuan AI: Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme, Astra Max"));
 
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
       const slots = Number(plan.queueSlots?.[state.period] || 0);
