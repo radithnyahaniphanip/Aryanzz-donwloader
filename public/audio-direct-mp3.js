@@ -52,7 +52,7 @@ async function download(raw,button,status,bitrate=192){
   const endpoint=id?API:"/api/scrapr/public/audio";
   const label=button?.textContent||"⬇ Unduh MP3";
   if(button){button.disabled=true;button.textContent="Menyiapkan MP3…"}
-  if(status)status.textContent="Meminta audio-only ke server. Tidak mengunduh MP4.";
+  if(status){status.classList?.remove?.("is-ready");status.textContent="Menyiapkan MP3…";}
   try{
     const job=await jsonRequest(endpoint+"/jobs",{method:"POST",
       headers:{"content-type":"application/json"},
@@ -68,7 +68,7 @@ async function download(raw,button,status,bitrate=192){
     }
     if(!complete)throw Error("Pembuatan MP3 melewati waktu tunggu. Coba audio lain.");
     const href=endpoint+"/jobs/"+job.id+"/file";
-    if(status){status.replaceChildren();const message=document.createElement("small");message.className="muted";message.textContent="File MP3 siap · "+Math.max(0,Math.round(Number(complete.bytes)||0)/1048576*10)/10+" MB. Unduhan dikirim ke browser.";status.append(message,document.createElement("span"));}
+    if(status){status.replaceChildren();status.classList?.add?.("is-ready");}
     showLink(status,href,complete.title||"aryanzz-audio");
     if(button)button.textContent="⬇ Unduh MP3 lagi";
     return true;
@@ -101,10 +101,8 @@ function addFallback(container,raw,title="⬇ Unduh MP3 · server audio"){
   button.style.cssText="width:100%;min-height:45px;white-space:normal";
   const status=document.createElement("div");status.className="ary-direct-mp3-status muted";status.setAttribute("aria-live","polite");
   status.style.cssText="font-size:12px;line-height:1.5;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:8px";
-  const hint=document.createElement("small");hint.className="muted";
-  hint.textContent="Mengambil audio saja dan membuat MP3 di server, jika sumber publik tersedia.";
   button.addEventListener("click",()=>downloadSmart({url:raw},button,status));
-  panel.append(button,hint,status);container.append(panel);return true;
+  panel.append(button,status);container.append(panel);return true;
 }
 
 const NOISE_TOKENS=new Set(["official","video","audio","lyrics","lyric","visualizer","hd","4k","full","song","music","vevo","youtube","spotify","original","version"]);
