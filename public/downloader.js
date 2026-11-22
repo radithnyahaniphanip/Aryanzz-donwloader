@@ -1707,7 +1707,8 @@ function socialNetworkPlan(selected=0){
       const canServer=!!window.ARYANZZAudioMP3?.canDownload?.(url);
       if(canServer)window.ARYANZZAudioMP3.addFallback(out,url,"⬇ Unduh MP3 · server audio");
       if(audioOnly){
-        if(!canServer)note.textContent="Tautan audio terdeteksi, tetapi platform ini belum menyediakan file MP3 publik melalui penyedia yang tersedia.";
+        title.textContent="Audio terdeteksi · pilihan MP3";
+        if(!canServer)note.textContent="Platform ini belum mengirim file MP3 publik dari tautan tersebut.";
         addAudioDiscovery(out,"");
       }
     }
@@ -3146,8 +3147,12 @@ function socialNetworkPlan(selected=0){
         // The MP3 server consumes only a verified public audio page or YouTube video ID.
         // Do not make an MP4 request or masquerade its bytes as an MP3.
         if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server){
-          await window.ARYANZZAudioMP3.download(url.href,start,progressMeta,Number(audioBitrate.value)||192);
-          return;
+          const serverOk=await window.ARYANZZAudioMP3.download(url.href,start,progressMeta,Number(audioBitrate.value)||192);
+          if(serverOk)return;
+          // Some public hosts block yt-dlp but supply a separately verified
+          // audio file via Scrapr. Try those source bytes as a second route.
+          if(!(info.formats||[]).some(item=>item.mode==="audio"&&item.downloadUrl&&item.verified===true))return;
+          progressMeta.textContent="Server MP3 ditolak sumber. Mencoba file audio terverifikasi dari penyedia cadangan…";
         }
         box.querySelector(".v851-complete-panel")?.remove();
         box.querySelector(".ary-youtube-source-help")?.remove();
@@ -3179,7 +3184,7 @@ function socialNetworkPlan(selected=0){
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
-          const deniedYoutube=isYouTube&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|MP4 instan|MP4 langsung/i.test(fullError);
+          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|MP4 instan|MP4 langsung/i.test(fullError);
           status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 langsung "+(quality.value?quality.value+"p ":"")+"belum tersedia atau ditolak sumber. Tidak ada penggabungan di HP dan kualitas tidak diturunkan diam-diam.":fullError.slice(0,300),!cancelled);
           progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 siap pada kualitas ini. Pilih kualitas MP4 yang aktif, atau cek sumber lain.":"Tidak ada file siap. Coba kualitas lain.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
