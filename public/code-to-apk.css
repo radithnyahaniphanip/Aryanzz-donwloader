@@ -18,9 +18,11 @@
 .ary-apk-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .ary-apk-section-title h3{font-size:15px;color:#e5f2ff;margin:0}
 .ary-apk-section-title span{font-size:9px;letter-spacing:.12em;color:#8bafc5;font-weight:800}
-.ary-apk-language{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:15px}
-.ary-apk-language button{border:1px solid #3e5679;background:#162944;border-radius:10px;padding:9px 10px;font-size:11px;color:#bcd1e9;cursor:pointer}
-.ary-apk-language button.active{background:linear-gradient(135deg,#7951dd,#238da9);border-color:#6dabea;color:white;font-weight:800}
+.ary-apk-unified{display:grid;gap:5px;padding:11px 12px;margin-bottom:9px;border:1px solid #3d5575;background:#102641;border-radius:11px}
+.ary-apk-unified strong{font-size:12px;color:#e4f7ff}
+.ary-apk-unified span{font-size:11px;line-height:1.5;color:#aac5dd}
+.ary-apk-detected{margin:0 0 13px;font-size:11px;line-height:1.5;color:#9ae9cb;overflow-wrap:anywhere}
+.ary-apk-detected[data-error=true]{color:#ffb8a7}
 .ary-apk-label{display:block;margin-bottom:7px;font-size:12px;font-weight:850;color:#dfe9ff}
 .ary-apk-source{display:block;width:100%;min-height:240px;padding:14px;background:#071326;border:1px solid #3b5477;border-radius:13px;color:#d9eaff;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;outline:none;tab-size:2}
 .ary-apk-source:focus,.ary-apk-fields input:focus,.ary-apk-fields select:focus{border-color:#70d5e5;box-shadow:0 0 0 2px #47c8e12b}
