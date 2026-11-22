@@ -71,6 +71,15 @@ function throttle(req){
   if(limits.size>2000)for(const [key,item] of limits)if(now-item.start>3600000)limits.delete(key);
   return next.count>4;
 }
+const pairLimits=new Map();
+function throttlePair(req){
+  const ip=String(req.headers["x-forwarded-for"]||req.socket.remoteAddress||"unknown").split(",")[0].slice(0,100);
+  const now=Date.now(),s=pairLimits.get(ip);
+  const next=!s||now-s.start>600000?{start:now,count:1}:{start:s.start,count:s.count+1};
+  pairLimits.set(ip,next);
+  if(pairLimits.size>1000)for(const [key,item] of pairLimits)if(now-item.start>600000)pairLimits.delete(key);
+  return next.count>30;
+}
 async function readJson(req){
   let size=0,parts=[];
   for await(const part of req){
@@ -191,7 +200,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java"]});
   if(req.method==="GET"&&u.pathname==="/internal/github-actions/secret"){
     if(KEY.length<32)return json(res,503,{ok:false,error:"Secret mesin build belum terpasang."});
-    if(throttle(req))return json(res,429,{ok:false,error:"Terlalu banyak permintaan sinkronisasi."});
+    if(throttlePair(req))return json(res,429,{ok:false,error:"Terlalu banyak permintaan sinkronisasi."});
     const bearer=String(req.headers.authorization||"").match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
     try{
       await verifyGitHubAction(bearer);
