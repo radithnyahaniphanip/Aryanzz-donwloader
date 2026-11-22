@@ -14,7 +14,7 @@ const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
 const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source)\b/i.test(String(text||""));
 const wantsCasual=text=>/\b(gaul|santai|nggak|gak|kagak|gue|gua|gw|lu|lo|woy|jir|bro|sumpah|kek|nih)\b/i.test(String(text||""));
-function hasIncompleteCode(text){
+export function hasIncompleteCode(text){
  const value=String(text||"");
  const fences=[...value.matchAll(/^\s*`{3}/gm)].length;
  if(fences%2!==0)return true;
@@ -23,7 +23,7 @@ function hasIncompleteCode(text){
  if(/<style\b[^>]*>/i.test(value)&&!/<\/style\s*>/i.test(value))return true;
  return false;
 }
-function isIncompleteAnswer(text,finishReason){
+export function isIncompleteAnswer(text,finishReason){
  const value=String(text||"").trim();
  if(["length","max_tokens","max_completion_tokens"].includes(String(finishReason||"").toLowerCase()))return true;
  if(value.length<80)return false;
