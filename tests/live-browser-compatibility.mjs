@@ -141,8 +141,8 @@ async function openHome(context, label) {
         label+" Profile card spills outside the shared gutters");
       assert.ok(Math.abs(profileGeometry.panel.left-libraryGeometry.panel.left)<6,
         label+" Pustaka and Profil panel gutters should match");
-      // Video 2026-11-22: tapping Daftar must not leave the Login form
-      // on-screen, and Reset must display its *required* server Turnstile.
+      // Account UI must show one form at a time and never require CAPTCHA in
+      // login, registration or password reset, including on Android Chromium.
       const openAccount=page.locator("#aryAccountOpen");
       if(await openAccount.count() && await openAccount.isEnabled()){
         await openAccount.click();
@@ -161,14 +161,9 @@ async function openHome(context, label) {
         await page.locator("#aryResetEmail").waitFor({state:"visible",timeout:15000});
         assert.equal(await page.locator("#aryLoginForm").isVisible(),false,
           label+" Reset must not show login inputs");
-        const serverConfig=await page.evaluate(async()=>{
-          try{const r=await fetch("/api/auth/config",{cache:"no-store"});return await r.json();}catch{return {};}
-        });
-        if(serverConfig.loginReady===true){
-          assert.equal(await page.locator("#aryAuthCaptcha").isVisible(),true,
-            label+" Reset requires server Turnstile even if email registration is disabled");
-          assert.equal(await page.locator("#aryAuthCaptchaRetryAlways").isVisible(),true,
-            label+" Reset must include visible CAPTCHA reload button");
+        for (const id of ["#aryAuthCaptcha","#aryRegCaptchaAnswer","#aryLoginCaptchaAnswer"]){
+          assert.equal(await page.locator(id).count(),0,
+            label+" must not display or require CAPTCHA: "+id);
         }
         await page.locator("#aryAuthClose").click();
         await page.locator("#aryAuthGate").waitFor({state:"hidden",timeout:15000});
