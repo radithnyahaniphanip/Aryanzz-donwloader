@@ -137,6 +137,18 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiQaToggle").click();
    await page.locator("#aryAiQaPanel").waitFor({state:"visible",timeout:6000});
    await page.locator('[data-ary-ai-qa="config"]').click();
+   await page.waitForTimeout(350);
+   console.log("QA_PANEL_DIAGNOSTIC",JSON.stringify(await page.evaluate(()=>{
+    const panel=document.querySelector("#aryAiQaPanel"),main=document.querySelector("#aiStudio"),
+      row=document.querySelector("#aryAiQaResults .ary-ai-qa-result");
+    const ancestor=[];let p=panel;
+    while(p&&p!==document.body){ancestor.push({tag:p.tagName,id:p.id,hidden:p.hidden,
+      display:getComputedStyle(p).display,visibility:getComputedStyle(p).visibility});p=p.parentElement;}
+    return {qaHidden:panel?.hidden,aiActive:main?.classList.contains("active"),
+      launcherHidden:document.querySelector("#aryAiQaToggle")?.hidden,
+      rowText:row?.textContent?.slice(0,160),resultCount:document.querySelectorAll("#aryAiQaResults .ary-ai-qa-result").length,
+      ancestor};
+   })));
    await page.locator("#aryAiQaResults .ary-ai-qa-result").first().waitFor({state:"visible",timeout:8000});
    assert.match(await page.locator("#aryAiQaResults").innerText(),/Konfigurasi server/);
    await page.route("**/api/ai/voice",async route=>route.fulfill({
