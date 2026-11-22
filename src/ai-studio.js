@@ -18,8 +18,8 @@ const ddl=[
  "CREATE TABLE IF NOT EXISTS ai_daily_usage (subject TEXT NOT NULL,day TEXT NOT NULL,action TEXT NOT NULL,used INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(subject,day,action))"
 ];
 async function ensureTables(db){
- const v=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ai_threads'").first();
- if(v)return;
+ const v=await db.prepare("SELECT count(*) AS count FROM sqlite_master WHERE type='table' AND name IN ('ai_threads','ai_messages','ai_daily_usage')").first();
+ if(Number(v?.count)===3)return;
  for(const sql of ddl)await db.prepare(sql).run();
 }
 async function session(request,env){
