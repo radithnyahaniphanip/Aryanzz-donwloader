@@ -218,3 +218,24 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 @media(prefers-reduced-motion:reduce){
  #aiStudio .ary-ai-thinking .ary-ai-bubble::before{animation:none}
 }
+
+/* ARYANZZ AI Gateway settings */
+#aiStudio .ary-ai-gateway-settings{position:absolute;inset:0;z-index:35;display:flex;justify-content:center;align-items:center;padding:12px;background:rgba(4,11,27,.92);overflow:auto}
+#aiStudio .ary-ai-gateway-settings[hidden],#aiStudio #aryAiKeyOwnerArea[hidden],#aiStudio #aryAiKeyRevealWrap[hidden]{display:none!important}
+#aiStudio .ary-ai-gateway-settings-body{width:min(100%,620px);max-height:96%;overflow-y:auto;display:flex;flex-direction:column;gap:12px;background:#13243e;border:1px solid #47699d;border-radius:17px;padding:18px;color:#eaf2ff;box-shadow:0 16px 45px rgba(0,0,0,.4)}
+#aiStudio .ary-ai-gateway-settings-body header{display:flex;gap:9px;align-items:center;justify-content:space-between}
+#aiStudio .ary-ai-gateway-settings-body h3{margin:0;font-size:18px}
+#aiStudio .ary-ai-gateway-settings-body h4{margin:5px 0;font-size:14px}
+#aiStudio .ary-ai-gateway-settings-body p,#aiStudio .ary-ai-gateway-settings-body small{font-size:11px;line-height:1.6;color:#bdcee7;margin:0}
+#aiStudio .ary-ai-gateway-settings-body label{font-weight:700;font-size:12px}
+#aiStudio .ary-ai-gateway-settings-body input,#aiStudio .ary-ai-gateway-settings-body textarea,#aiStudio .ary-ai-gateway-settings-body select{width:100%;min-width:0;border:1px solid #4c7297;border-radius:9px;background:#071b31;color:#eef7ff;padding:9px;font-size:12px;box-sizing:border-box}
+#aiStudio .ary-ai-gateway-settings-body textarea{overflow-wrap:anywhere;resize:vertical}
+#aiStudio .ary-ai-gateway-settings-body button{background:#22537a;border:1px solid #5681ae;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;max-width:100%}
+#aiStudio .ary-ai-gateway-settings-body button:hover{background:#306995}
+#aiStudio .ary-ai-gateway-settings-body #aryAiKeyOwnerArea{display:flex;flex-direction:column;gap:11px}
+#aiStudio .ary-ai-gateway-settings-body hr{width:100%;border:0;border-top:1px solid #355170}
+#aiStudio #aryAiKeyList{display:grid;gap:7px}
+#aiStudio .ary-ai-key-row{display:flex;justify-content:space-between;align-items:center;gap:9px;background:#091b30;border:1px solid #315172;border-radius:10px;padding:10px;font-size:11px}
+#aiStudio .ary-ai-key-row span{min-width:0;overflow-wrap:anywhere}
+#aiStudio #aryAiGatewaySettingsStatus[data-error="true"]{color:#ffb3b3}
+@media(max-width:420px){#aiStudio .ary-ai-gateway-settings{padding:6px}#aiStudio .ary-ai-gateway-settings-body{padding:13px}#aiStudio .ary-ai-credit-pill{padding:6px;font-size:10px}#aiStudio .ary-ai-identity strong{font-size:12px}}
