@@ -6,6 +6,7 @@ const {URL}=require("node:url");
 const {isIP}=require("node:net");
 const {timingSafeEqual}=require("node:crypto");
 const {createYoutubeMp4Service}=require("./youtube-mp4.cjs");
+const {createYoutubeAudioService}=require("./youtube-audio.cjs");
 const HOSTS={
   tiktok:["tiktok.com","tt.site"],youtube:["youtube.com","youtu.be","youtube-nocookie.com"],
   instagram:["instagram.com","instagr.am"],facebook:["facebook.com","fb.watch"],
@@ -116,6 +117,7 @@ function createApp({library,token="",now=Date.now}){
   const methods=catalogue(library),allowed=new Set(methods.map(x=>x.method));
   const buckets=new Map();let active=0;
   const youtubeMp4=createYoutubeMp4Service();
+  const youtubeAudio=createYoutubeAudioService();
   const send=(res,code,data)=>{
     res.writeHead(code,{"content-type":"application/json; charset=utf-8",
       "cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
@@ -127,6 +129,10 @@ function createApp({library,token="",now=Date.now}){
       return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.4.0",
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
+    if(path.startsWith("/youtube/audio/")){
+      const result=await youtubeAudio.handle(req,res,new URL(req.url,"http://internal"));
+      if(result!==false)return;
+    }
     if(path.startsWith("/youtube/mp4/")){
       const result=await youtubeMp4.handle(req,res,new URL(req.url,"http://internal"));
       if(result!==false)return;
