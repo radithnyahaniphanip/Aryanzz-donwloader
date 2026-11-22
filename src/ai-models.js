@@ -11,7 +11,9 @@ export const AI_EFFORTS=Object.freeze([
  {id:"medium",label:"Medium",factor:2,output:1550,steps:6,detail:"Lebih lengkap dengan contoh"},
  {id:"high",label:"High",factor:3,output:2400,steps:7,detail:"Memeriksa solusi dan asumsi"},
  {id:"extreme",label:"Extreme",factor:5,output:3700,steps:8,detail:"Perencanaan dua tahap"},
- {id:"hard-extreme",label:"Hard Extreme",factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"}
+ {id:"hard-extreme",label:"Hard Extreme",factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"},
+ {id:"ultra-extreme",label:"Ultra Extreme",factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
+ {id:"astra-max",label:"Astra Max",factor:12,output:7600,steps:8,detail:"Analisis mendalam dengan revisi dan verifikasi konsistensi"}
 ]);
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:minPeriod==="free"?"free":"starter",chatBase,imageBase,engine,description,...opts});
@@ -80,7 +82,9 @@ export function modelRunOptions(profile,effort,system,messages){
   "Beri contoh dan penjelasan praktis.",
   "Periksa konteks, asumsi, dan apakah jawaban benar.",
   "Tuliskan solusi, kemudian periksa keterbatasan dan alternatif.",
-  "Prioritaskan akurasi. Periksa konsistensi, risiko dan pengujian yang disarankan."
+  "Prioritaskan akurasi. Periksa konsistensi, risiko dan pengujian yang disarankan.",
+  "Bangun solusi mendalam dan periksa kualitas, asumsi, risiko, serta beberapa alternatif.",
+  "Pecah masalah kompleks ke komponen, validasi solusi dan berikan rekomendasi implementasi teruji tanpa mengklaim langkah yang belum dikerjakan."
  ][intensity];
  return {messages:[{role:"system",content:system+" "+instruction+" "+(profile.specialty||"")},...messages],
   max_tokens:effort.output,temperature:effort.id==="low"?.45:.50};
