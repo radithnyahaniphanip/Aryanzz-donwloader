@@ -172,21 +172,35 @@ async function handleScraprYoutubeMp4(request,config){
 const YOUTUBE_AUDIO_BUCKETS=new Map();
 async function handleScraprYoutubeAudio(request,config){
   if(!config)return respond({ok:false,error:"Server audio MP3 belum terhubung."},503);
-  const u=new URL(request.url),prefix="/api/scrapr/youtube/audio/";
+  const u=new URL(request.url),isPublic=u.pathname.startsWith("/api/scrapr/public/audio/");
+  const prefix=isPublic?"/api/scrapr/public/audio/":"/api/scrapr/youtube/audio/";
   const suffix=u.pathname.slice(prefix.length),method=request.method;
   let endpoint=null,body=null,stream=false,timeout=12000;
   if(suffix==="health"&&method==="GET")endpoint="/youtube/audio/health";
   else if(suffix==="jobs"&&method==="POST"){
     let data;try{const raw=await request.text();if(raw.length>512)return respond({ok:false,error:"Permintaan MP3 terlalu besar."},413);data=JSON.parse(raw)}
     catch{return respond({ok:false,error:"Permintaan MP3 tidak valid."},400)}
-    if(!/^[A-Za-z0-9_-]{11}$/.test(String(data.videoId||""))||![128,192,256].includes(Number(data.bitrate)))
-      return respond({ok:false,error:"ID video atau bitrate MP3 tidak valid."},400);
-    endpoint="/youtube/audio/jobs";timeout=20000;
-    body=JSON.stringify({videoId:String(data.videoId),bitrate:Number(data.bitrate)});
+    const permitted=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org","audiomack.com","mixcloud.com",
+      "spreaker.com","podbean.com","buzzsprout.com","acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com"];
+    let source=null;
+    if(isPublic){
+      try{
+        const input=new URL(String(data.sourceUrl||""));
+        const host=input.hostname.toLowerCase();
+        if(input.protocol!=="https:"||input.username||input.password||input.port||String(data.sourceUrl||"").length>850||
+          !permitted.some(domain=>host===domain||host.endsWith("."+domain)))throw Error("domain");
+        source=input.href;
+      }catch{return respond({ok:false,error:"Tautan ini bukan sumber audio publik yang didukung oleh mesin MP3."},400)}
+    }
+    if((isPublic?!source:!/^[A-Za-z0-9_-]{11}$/.test(String(data.videoId||"")))||
+      ![128,192,256].includes(Number(data.bitrate)))
+      return respond({ok:false,error:"ID video, tautan atau bitrate MP3 tidak valid."},400);
+    endpoint=isPublic?"/public/audio/jobs":"/youtube/audio/jobs";timeout=20000;
+    body=JSON.stringify(isPublic?{sourceUrl:source,bitrate:Number(data.bitrate)}:{videoId:String(data.videoId),bitrate:Number(data.bitrate)});
   }else{
     const match=suffix.match(/^jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
     if(!match||method!=="GET")return respond({ok:false,error:"Endpoint audio tidak dikenal."},404);
-    endpoint="/youtube/audio/"+suffix;stream=match[2]==="file";
+    endpoint=(isPublic?"/public/audio/":"/youtube/audio/")+suffix;stream=match[2]==="file";
   }
   const ip=request.headers.get("cf-connecting-ip")||"unknown";
   if(!stream){
@@ -230,6 +244,7 @@ export async function handleScraprApi(request,env){
   const u=new URL(request.url),path=u.pathname,config=bridgeConfig(env);
   if(path.startsWith("/api/scrapr/youtube/mp4/"))return handleScraprYoutubeMp4(request,config);
   if(path.startsWith("/api/scrapr/youtube/audio/"))return handleScraprYoutubeAudio(request,config);
+  if(path.startsWith("/api/scrapr/public/audio/"))return handleScraprYoutubeAudio(request,config);
   if(path==="/api/scrapr/status"&&request.method==="GET"){
     if(!config)return respond({ok:true,connected:false,groups:GROUPS,
       message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
