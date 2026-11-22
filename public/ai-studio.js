@@ -356,7 +356,7 @@ function addImage(src,text){
  const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
  const img=document.createElement("img");img.src=src;img.alt="Gambar AI: "+text.slice(0,120);
  const cap=document.createElement("p");cap.textContent=text;
- const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+ const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
  bubble.append(img,cap,a);messages.scrollTop=messages.scrollHeight;
 }
@@ -507,13 +507,15 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
  if(kind==="image"){
   const bubble=card.querySelector(".ary-ai-bubble");
   const img=document.createElement("img");img.src=src;img.alt="Gambar AI "+description.slice(0,90);
-  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
   a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
   bubble.prepend(img,a);
  }
  const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
  const engine=data.engine?" · Mesin media: "+data.engine:"";
- note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+". Simpan file sebelum tautan kedaluwarsa.");
+ note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+
+  (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
+  ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
 }
 async function listThreads(){
@@ -584,6 +586,22 @@ function createMediaProgress(kind){
   cancel(){window.clearInterval(timer);finished=true;card.remove();}
  };
 }
+function offerDeviceSpeech(text){
+ if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance!=="function")return;
+ const card=addMessage("assistant","");
+ const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
+ const explanation=document.createElement("p");
+ explanation.textContent="Alternatif gratis: putar naskah dengan suara perangkat. Ini pemutaran lokal, bukan file MP3 dan hasilnya bergantung pada suara yang tersedia di HP.";
+ const play=document.createElement("button");play.type="button";play.className="ary-ai-download-link";
+ play.textContent="▶ Dengarkan lewat suara HP";
+ play.addEventListener("click",()=>{
+  window.speechSynthesis.cancel();
+  const phrase=new SpeechSynthesisUtterance(text);
+  phrase.lang="id-ID";phrase.rate=1;
+  window.speechSynthesis.speak(phrase);
+ });
+ bubble.append(explanation,play);
+}
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const text=prompt.value.trim();
@@ -628,7 +646,10 @@ async function send(){
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(data.freeMode&&data.free)free=data.free;
-    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
+    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
+     data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
+     data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
+     data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
@@ -637,6 +658,7 @@ async function send(){
  }catch(error){
   if(requestedView===viewVersion){
    pending.remove();progress?.fail(error.message);if(!prompt.value)prompt.value=text;note(error.message,true);
+   if(voice)offerDeviceSpeech(voiceScript);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet();
  }finally{stopThinking();setBusy(false);if(requestedView===viewVersion)prompt.focus();}
