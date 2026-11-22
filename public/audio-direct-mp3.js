@@ -182,6 +182,11 @@ async function searchMatchingSource(title,artist,status){
 }
 const autoRunning=new Set();
 async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
+  // Never re-label a YouTube recording as a Spotify, Deezer, or other platform track.
+  if(metadata.platform!=="youtube"){
+    if(status)status.textContent="Pencarian MP3 lintas platform dimatikan. Gunakan file audio dari platform asal.";
+    return false;
+  }
   const title=String(metadata.title||"").trim(),artist=String(metadata.artist||"").trim();
   if(!usefulTrackTitle(title)){
     if(status)status.textContent="Judul audio belum cukup jelas untuk memilih rekaman yang benar. Masukkan judul di Cari Judul.";
@@ -241,13 +246,79 @@ async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
 }
 async function downloadSmart(metadata={},button,status,bitrate=192){
   const raw=String(metadata.url||"");
-  if(canDownload(raw)){
-    const direct=await download(raw,button,status,bitrate);
-    if(direct)return true;
-    if(status)status.textContent="Sumber audio utama tidak tersedia. Memeriksa alternatif…";
+  if(canDownload(raw))return download(raw,button,status,bitrate);
+  // Respect the source identity: a Spotify share URL must never silently turn
+  // into a YouTube/TikTok remix just because its title resembles another song.
+  const name=String(metadata.platform||"platform asal").replace(/[^a-z0-9 -]/gi,"").slice(0,40)||"platform asal";
+  if(status)status.textContent="File MP3 asli belum tersedia dari tautan "+name+". Tidak mengambil lagu dari platform lain.";
+  return false;
+}
+function clock(seconds){
+  const n=Number(seconds);if(!Number.isFinite(n)||n<0)return "--:--";
+  const value=Math.floor(n);
+  return String(Math.floor(value/60)).padStart(2,"0")+":"+String(value%60).padStart(2,"0");
+}
+function mountPlayer(container,source,details={}){
+  if(!container||!source)return false;
+  let parsed;try{parsed=new URL(source,location.origin)}catch{return false}
+  if(parsed.protocol!=="https:"&&parsed.origin!==location.origin)return false;
+  const root=document.createElement("section");root.className="ary-native-audio-player";
+  root.setAttribute("aria-label","Pemutar audio "+String(details.platform||""));
+  const audio=document.createElement("audio");audio.preload="metadata";audio.src=parsed.href;
+  const top=document.createElement("div");top.className="ary-native-audio-top";
+  const cover=document.createElement("span");cover.className="ary-native-audio-icon";cover.textContent="♫";
+  if(typeof details.thumbnail==="string"&&/^https:\/\//.test(details.thumbnail)){
+    const image=document.createElement("img");image.src=details.thumbnail;
+    image.alt="Sampul audio";image.loading="lazy";cover.replaceChildren(image);
   }
-  return downloadMatchingTrack(metadata,button,status,bitrate);
+  const label=document.createElement("div");label.className="ary-native-audio-label";
+  const name=document.createElement("b");name.textContent=String(details.title||"Audio").slice(0,105);
+  const provider=document.createElement("small");provider.textContent=String(details.platform||"Audio asli").slice(0,35);
+  label.append(name,provider);top.append(cover,label);
+  const controls=document.createElement("div");controls.className="ary-native-audio-controls";
+  const play=document.createElement("button");play.type="button";play.textContent="▶";
+  play.className="ary-native-audio-play";play.setAttribute("aria-label","Putar audio");
+  const position=document.createElement("span");position.className="ary-native-audio-clock";position.textContent="00:00";
+  const seek=document.createElement("input");seek.type="range";seek.min="0";seek.max="1000";seek.step="1";seek.value="0";
+  seek.setAttribute("aria-label","Geser posisi audio");
+  const length=document.createElement("span");length.className="ary-native-audio-clock";length.textContent="--:--";
+  const speed=document.createElement("select");speed.setAttribute("aria-label","Kecepatan pemutaran audio");
+  for(const factor of [0.75,1,1.25,1.5,2]){
+    const item=document.createElement("option");item.value=String(factor);
+    item.textContent=factor+"×";if(factor===1)item.selected=true;
+    speed.append(item);
+  }
+  const status=document.createElement("small");status.className="ary-native-audio-message";status.hidden=true;
+  const render=()=>{
+    position.textContent=clock(audio.currentTime||0);
+    if(Number.isFinite(audio.duration)&&audio.duration>0){
+      length.textContent=clock(audio.duration);
+      seek.value=String(Math.min(1000,Math.round((audio.currentTime/audio.duration)*1000)));
+    }else length.textContent="--:--";
+    play.textContent=audio.paused?"▶":"❚❚";
+    play.setAttribute("aria-label",audio.paused?"Putar audio":"Jeda audio");
+  };
+  play.addEventListener("click",()=>{
+    if(audio.paused)audio.play().catch(()=>{status.hidden=false;status.textContent="Sumber tidak mengizinkan pemutaran audio di browser."});
+    else audio.pause();
+  });
+  audio.addEventListener("loadedmetadata",render);
+  audio.addEventListener("durationchange",render);
+  audio.addEventListener("timeupdate",render);
+  audio.addEventListener("play",render);audio.addEventListener("pause",render);
+  audio.addEventListener("ended",render);
+  audio.addEventListener("error",()=>{
+    status.hidden=false;status.textContent="File audio tidak dapat diputar dari sumber ini.";
+    play.disabled=true;
+  });
+  seek.addEventListener("input",()=>{
+    if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=(Number(seek.value)/1000)*audio.duration;
+  });
+  speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value)||1});
+  controls.append(play,position,seek,length,speed);
+  root.append(top,controls,status,audio);
+  container.append(root);return true;
 }
 
-window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,addFallback,videoId,publicAudioUrl,canDownload,PUBLIC_AUDIO_HOSTS};
+window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,addFallback,videoId,publicAudioUrl,canDownload,PUBLIC_AUDIO_HOSTS};
 })();
