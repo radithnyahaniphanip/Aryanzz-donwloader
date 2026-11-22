@@ -208,12 +208,12 @@ async function handleScraprYoutubeAudio(request,config){
     if(Date.now()-bucket.start>60000){bucket.start=Date.now();bucket.reads=0;bucket.writes=0}
     if(method==="POST")bucket.writes++;else bucket.reads++;
     YOUTUBE_AUDIO_BUCKETS.set(ip,bucket);if(YOUTUBE_AUDIO_BUCKETS.size>1000)YOUTUBE_AUDIO_BUCKETS.clear();
-    if((method==="POST"&&bucket.writes>2)||(method==="GET"&&bucket.reads>60))
+    if((method==="POST"&&bucket.writes>4)||(method==="GET"&&bucket.reads>150))
       return respond({ok:false,error:"Batas mesin MP3 tercapai. Coba lagi setelah jeda."},429);
   }
   try{
     const headers={"accept":stream?"audio/mpeg":"application/json",
-      ...(config.token?{"authorization":"Bearer "+config.token}:{}),
+      ...(config.token?{"authorization":"Bearer "+config.token,"x-aryanzz-ip":ip}:{}),
       ...(body?{"content-type":"application/json"}:{})};
     const range=request.headers.get("range");
     if(stream&&range&&/^bytes=\d+-\d*$/.test(range))headers.range=range;
