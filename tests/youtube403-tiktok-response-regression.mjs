@@ -48,7 +48,7 @@ assert.ok(feedback.includes('official.href=url.href'),"Offer actual YouTube page
 assert.ok(feedback.includes('make("button","tag","Coba "+lower+"p")'),"Allow explicit user-controlled lower-quality retry");
 assert.ok(feedback.includes("fullError.slice(0,1200)"),"Technical error details remain accessible without walls of error text");
 
-assert.ok(searchUI.includes('const searchTimeoutMs=searchType?.value==="audio"?10000:') && searchUI.includes('["tiktok","tiktoklite","all"].includes(selected)?60000:34000'),"Audio has a ten-second timeout; TikTok video discovery retains sixty seconds");
+assert.ok(searchUI.includes('const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000):') && searchUI.includes('["tiktok","tiktoklite","all"].includes(selected)?60000:34000'),"Audio has a bounded provider-aware timeout; TikTok video discovery retains sixty seconds");
 assert.ok(searchUI.includes('response.status===429'),"A TikTok rate-limit must be distinguished from an absent video");
 const failSection=searchUI.slice(searchUI.indexOf("const response=await fetch(endpoint"),searchUI.indexOf("let mediaItems=[]"));
 assert.ok(failSection.includes("throw searchFailure"),"Frontend must surface genuine provider errors instead of hiding them");
