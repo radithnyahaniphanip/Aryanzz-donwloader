@@ -235,7 +235,10 @@
   }
   function excluded(node){
     const p=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
-    return !p || !!p.closest(excludedSelector);
+    // Only translate what a visitor can currently see; large hidden tool
+    // panels previously generated hundreds of free Google requests at once.
+    if(!p||p.closest(excludedSelector)||p.closest("[hidden],[aria-hidden='true']"))return true;
+    return p.getClientRects().length===0;
   }
   function collectNodes(){
     const refs=new Map(),roots=[document.body];
@@ -298,27 +301,34 @@
     for(const original of refs.keys()){
       if(!textCache.has(lang+"\u0000"+original))missing.push(original);
     }
-    // Bounded batches (per Worker validation), sequential to reduce cost and
-    // avoid hitting the provider's per-second throttling limit.
-    const BATCH=16;
-    let done=0;
+    // Translate only visible UI in small batches, then reuse persisted cache.
+    // A network outage must not discard already translated menus.
+    const BATCH=5;
+    let done=0,failed=false;
     for(let pos=0;pos<missing.length;pos+=BATCH){
       if(token!==generation)return;
       const slice=missing.slice(pos,pos+BATCH);
-      const result=await translateBatch(lang,slice);
-      if(token!==generation)return;
-      result.forEach((v,i)=>textCache.set(lang+"\u0000"+slice[i],v));
-      done+=slice.length;
-      t("Menerjemahkan seluruh tampilan ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
-      await sleep(70);
+      try{
+        const result=await translateBatch(lang,slice);
+        if(token!==generation)return;
+        result.forEach((v,i)=>{if(String(v||"").trim())textCache.set(lang+"\u0000"+slice[i],v);});
+        done+=slice.length;
+      }catch(error){
+        failed=true;
+        t("Penerjemah gratis sedang membatasi permintaan. Mempertahankan "+done+" teks terjemahan dan cache yang tersedia.");
+        break;
+      }
+      t("Menerjemahkan menu aktif ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
+      await sleep(200);
     }
     if(token!==generation)return;
     saveTranslationCache();
-     // All-or-nothing DOM commit: on translation errors the original page is
-    // kept instead of showing mixed Indonesian/English fragments.
+    let applied=0,total=0;
     for(const [original,rows] of refs){
       const translation=textCache.get(lang+"\u0000"+original);
+      total++;
       if(!translation)continue;
+      applied++;
       for(const ref of rows){
         const leading=ref.original.match(/^\s*/)?.[0]||"";
         const trailing=ref.original.match(/\s*$/)?.[0]||"";
@@ -327,7 +337,9 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
-    t("Bahasa "+labelFor(lang)+" aktif di seluruh antarmuka. Tidak memerlukan MyMemory, Azure, atau kuota harian ARYANZZ. Nama file, ID akun, tautan, dan konten pribadi tidak diterjemahkan.");
+    t(failed||applied<total
+      ?"Terjemahan "+labelFor(lang)+" sebagian tersedia ("+applied+"/"+total+" teks terlihat). Terjemahan tersimpan tetap aktif; coba lagi untuk melengkapi."
+      :"Terjemahan "+labelFor(lang)+" aktif pada menu yang terlihat. Buka menu lain untuk menerjemahkannya secara bertahap.");
   }
   function labelFor(code){
     const row=availableLanguages.find(x=>x.code===code);
@@ -378,11 +390,7 @@
       }
     }catch(error){
       if(token===generation){
-        restore();
-        document.documentElement.lang="id";
-        document.documentElement.dir="ltr";
-        selected="id";
-        t("Penerjemahan gagal: "+String(error?.message||error)+". Website tetap berbahasa Indonesia. Tidak ada terjemahan palsu.");
+        t("Tidak bisa mengambil terjemahan baru: "+String(error?.message||error)+". Terjemahan tersimpan tetap digunakan.");
       }
     }finally{
       if(token===generation){running=false;apply.disabled=false;}
@@ -400,10 +408,11 @@
       }else if(record.type==="childList"&&record.addedNodes.length){
         changed=true;
       }else if(record.type==="attributes"&&record.target instanceof Element){
-        // Changes from ARYANZZ components must be retranslated.
         const map=attrOriginals.get(record.target)||{};
         const name=record.attributeName;
-        if(name&&name in map){
+        if(name==="hidden"||name==="aria-hidden"){
+          changed=true;
+        }else if(name&&name in map){
           map[name]=record.target.getAttribute(name)||"";
           attrOriginals.set(record.target,map);
           changed=true;
@@ -417,7 +426,7 @@
       const token=++generation;
       running=true;
       try{await translatePage(selected,token);}
-      catch{t("Sebagian konten baru belum dapat diterjemahkan. Periksa layanan penerjemah.");}
+      catch{t("Sebagian teks baru belum tersedia; terjemahan sebelumnya tetap tersimpan.");}
       finally{running=false;}
     },350);
   }
@@ -443,10 +452,10 @@
       lselect.size=1;
       const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
-      t(availableLanguages.length+" bahasa tersedia dengan nama lengkap. Google Translate gratis tanpa MyMemory/Azure dan tanpa kuota harian dari ARYANZZ. Ketersediaan jaringan Google dapat berubah. Pilih bahasa lalu tekan Terapkan bahasa.");
+      t(availableLanguages.length+" bahasa tersedia. Terjemahan gratis diproses bertahap untuk menu yang sedang terbuka dan disimpan di perangkat. Jika layanan sedang membatasi akses, terjemahan sebelumnya tetap tampil.");
        if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
       observer=new MutationObserver(onExternalMutation);
-      observer.observe(document.body,{subtree:true,characterData:true,childList:true});
+      observer.observe(document.body,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:["hidden","aria-hidden"]});
     }catch(error){
       availableLanguages=[{code:"id",name:"Indonesian",nativeName:"Bahasa Indonesia",dir:"ltr"}];
       renderOptions();

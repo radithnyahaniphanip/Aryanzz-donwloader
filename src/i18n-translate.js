@@ -105,9 +105,26 @@ async function translateText(original,to){
  if(to==="id")return original;
  const key=to+"\u0000"+original;
  if(cache.has(key))return cache.get(key);
- // Keeping requests small makes responses fast and avoids URL-length failures.
+ // Cloudflare Cache API reuses public UI phrase translations between sessions,
+ // avoiding duplicate provider requests when different visitors open a menu.
+ const cacheKey="https://aryanzz-local-cache.invalid/i18n/"+encodeURIComponent(to)+"/"+encodeURIComponent(original);
+ const shared=(typeof caches!=="undefined"&&caches.default)||null;
+ if(shared){
+  try{
+   const stored=await shared.match(cacheKey);
+   if(stored?.ok){
+    const result=await stored.text();
+    if(result){cache.set(key,result);return result}
+   }
+  }catch{}
+ }
  const translated=await fetchGoogleTranslation(original,to);
  cache.set(key,translated);
+ if(shared){
+  try{
+   await shared.put(cacheKey,new Response(translated,{headers:{"cache-control":"public,max-age=2592000","content-type":"text/plain; charset=utf-8"}}));
+  }catch{}
+ }
  if(cache.size>6000){
   for(const oldKey of cache.keys()){cache.delete(oldKey);if(cache.size<=4000)break}
  }
@@ -144,7 +161,7 @@ async function handleTranslationApi(request){
   });
   const entries=[...unique],pending=new Array(entries.length);
   let cursor=0;
-  await Promise.all(Array.from({length:Math.min(3,entries.length)},async()=>{
+  await Promise.all(Array.from({length:Math.min(2,entries.length)},async()=>{
    while(cursor<entries.length){
     const index=cursor++;
     pending[index]=await translateText(entries[index][0],to);
