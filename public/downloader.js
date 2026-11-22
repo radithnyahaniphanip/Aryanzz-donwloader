@@ -2264,7 +2264,7 @@ function socialNetworkPlan(selected=0){
         // never mislabel a different recording as the Spotify original.
         if(!document.getElementById("aryAudioResultCss")){
           const sheet=make("link");sheet.id="aryAudioResultCss";sheet.rel="stylesheet";
-          sheet.href="/audio-result-clean.css?v=2.3";document.head.append(sheet);
+          sheet.href="/audio-result-clean.css?v=2.4";document.head.append(sheet);
         }
         box.replaceChildren();
         const card=make("section","ary-audio-v2");
