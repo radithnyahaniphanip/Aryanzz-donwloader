@@ -63,3 +63,5 @@
 @media(max-width:810px){.ary-apk-layout{grid-template-columns:1fr}.ary-apk-panel{padding:13px!important}.ary-apk-header{margin-bottom:14px}.ary-apk-card{padding:15px}.ary-apk-brandicon{width:48px;height:48px;flex-basis:48px;font-size:27px}.ary-apk-source{min-height:210px}}
 @media(max-width:390px){.ary-apk-actions{grid-template-columns:1fr}.ary-apk-fields{grid-template-columns:1fr}.ary-apk-fields label:nth-child(n){grid-column:auto}.ary-apk-footer{flex-wrap:wrap}.ary-apk-uploadrow{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){.ary-apk-panel *{transition:none!important}}
+
+.ary-apk-last-version{margin:13px 0 12px;padding:11px 13px;border:1px solid #304f70;border-radius:10px;background:#091a2e;color:#a3d3e5;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
