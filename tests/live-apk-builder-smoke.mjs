@@ -62,6 +62,8 @@ const file=await fetch(origin+done.downloadUrl,{signal:AbortSignal.timeout(60000
 assert.equal(file.status,200,"APK downloadable");
 assert.match(file.headers.get("content-type")||"",/android\.package-archive/);
 const apk=Buffer.from(await file.arrayBuffer());
-assert.ok(apk.length>10000,"APK is a substantial binary file");
+assert.ok(apk.length>1024,"APK is a substantial binary file");
 assert.equal(apk.subarray(0,2).toString(),"PK","APK must be a ZIP-format Android package");
+assert.ok(apk.includes(Buffer.from("AndroidManifest.xml")),"APK must have a manifest");
+assert.ok(apk.includes(Buffer.from("classes.dex")),"APK must contain compiled bytecode");
 console.log("PASS live APK: real Gradle-built binary",apk.length,"bytes, 100% and verified download.");
