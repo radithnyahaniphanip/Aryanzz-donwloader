@@ -1,64 +1,97 @@
-// Public lyric catalogue; never uploads the user's video/audio.
-const normalized=value=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/^\s*\[[^\]]+\]\s*/gm,"").replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
-function scoreCandidate(input,row){
- const query=normalized(input).split(" ").filter(Boolean);
- const source=normalized(row.plainLyrics||row.syncedLyrics||"");
- const meta=normalized((row.trackName||"")+" "+(row.artistName||""));
- let score=0;
- const meaningful=query.filter(x=>x.length>2);
- if(meaningful.length)score=Math.round(meaningful.filter(x=>meta.split(" ").includes(x)).length/meaningful.length*25);
- if(source){
-  outer:for(let size=Math.min(query.length,8);size>=3;size--)
-   for(let start=0;start+size<=query.length;start++)
-    if(source.includes(query.slice(start,start+size).join(" "))){
-     score+=size>=6?82:size>=4?68:50;break outer;
-    }
+/*
+ * ARYANZZ Music Finder: verified, keyless metadata/lyric candidate lookup.
+ * LRCLIB's /api/search searches track metadata (title/artist/album), NOT
+ * arbitrary full song lyrics. Never label a metadata match as identified.
+ * Clients can switch to title/artist mode after lyrics-based search fails.
+ */
+const normalize=value=>String(value||"").toLowerCase().normalize("NFKD")
+ .replace(/[\u0300-\u036f]/g,"").replace(/\[[^\]]*\]/g," ")
+ .replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
+const tokenize=value=>normalize(value).split(" ").filter(Boolean);
+function lyricScore(input,track){
+ const tokens=tokenize(input),lyrics=normalize(track.plainLyrics||track.syncedLyrics||"");
+ if(tokens.length<3||!lyrics)return 0;
+ // Only a verified consecutive lyric phrase qualifies for lyric confidence.
+ for(let count=Math.min(tokens.length,9);count>=3;count--){
+  for(let i=0;i+count<=tokens.length;i++){
+   if(lyrics.includes(tokens.slice(i,i+count).join(" ")))return count>=6?95:count>=4?80:64;
+  }
  }
- return Math.min(100,score);
+ return 0;
 }
-export function rankLyricCandidates(input,records){
+function titleScore(input,track){
+ const phrase=normalize(input),title=normalize(track.trackName),artist=normalize(track.artistName);
+ const combined=title+" "+artist;
+ if(!phrase||!title||!artist)return 0;
+ if(title===phrase)return 100;
+ if(combined===phrase||combined.includes(phrase))return 96;
+ if(title.includes(phrase)&&phrase.length>3)return 85;
+ const query=tokenize(phrase).filter(x=>x.length>2);
+ if(!query.length)return 0;
+ const titleWords=new Set(tokenize(combined));
+ const matches=query.filter(x=>titleWords.has(x)).length;
+ return matches/query.length>=.75?Math.round(matches/query.length*70):0;
+}
+export function rankLyricCandidates(input,records,{mode="lyrics"}={}){
  if(!Array.isArray(records))return [];
  const seen=new Set();
- return records.slice(0,30).map(row=>{
+ return records.slice(0,40).map(row=>{
   const title=String(row?.trackName||"").trim().slice(0,130);
   const artist=String(row?.artistName||"").trim().slice(0,130);
   if(!title||!artist)return null;
-  const score=scoreCandidate(input,row);
+  const score=mode==="title"?titleScore(input,row):lyricScore(input,row);
+  if(score<60)return null; // no unverified zero-score fake matches
   return {title,artist,album:String(row.albumName||"").slice(0,130),score,
-   confidence:score>=65?"Lirik cocok":score>=30?"Kandidat terkait":"Belum terverifikasi",
+   confidence:mode==="title"?"Judul/artis terkait":"Potongan lirik cocok",
    instrumental:!!row.instrumental,provider:"LRCLIB"};
- }).filter(Boolean).sort((a,b)=>b.score-a.score).filter(x=>{
-  const k=(x.title+"|"+x.artist).toLowerCase();
-  if(seen.has(k))return false;seen.add(k);return true;
- }).slice(0,7);
+ }).filter(Boolean).sort((a,b)=>b.score-a.score).filter(row=>{
+  const key=(row.title+"|"+row.artist).toLowerCase();
+  if(seen.has(key))return false;seen.add(key);return true;
+ }).slice(0,8);
 }
-function response(payload,status=200){
- return new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+function respond(body,status=200){
+ return new Response(JSON.stringify(body),{status,headers:{
+  "content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"
+ }});
 }
-const mem=new Map();
+const cache=new Map();
 export async function handleLyricSearch(request,{fetcher=fetch}={}){
- if(request.method!=="POST")return response({ok:false,error:"Gunakan POST."},405);
- if(Number(request.headers.get("content-length")||0)>1800)return response({ok:false,error:"Lirik terlalu panjang."},413);
+ if(request.method!=="POST")return respond({ok:false,error:"Gunakan POST."},405);
+ if(Number(request.headers.get("content-length")||0)>2000)return respond({ok:false,error:"Masukan terlalu panjang."},413);
  let body;
- try{body=await request.json()}catch{return response({ok:false,error:"JSON tidak valid."},400)}
- const text=String(body?.text||"").trim(),terms=normalized(text).split(" ").filter(Boolean);
- if(text.length<12||text.length>280||terms.length<3)return response({ok:false,error:"Masukkan minimal 3 kata lirik (maks. 280 karakter)."},400);
- const key=normalized(text).slice(0,160),cached=mem.get(key);
- if(cached&&Date.now()-cached.when<900000)return response({ok:true,...cached.result,fromCache:true});
- const url=new URL("https://lrclib.net/api/search");url.searchParams.set("q",terms.slice(0,6).join(" "));
- let items;
+ try{body=await request.json()}catch{return respond({ok:false,error:"JSON tidak valid."},400)}
+ const text=String(body?.text||"").trim(),tokens=tokenize(text);
+ const mode=body?.mode==="title"?"title":"lyrics";
+ if(text.length<4||text.length>280||(mode==="lyrics"&&tokens.length<3))
+  return respond({ok:false,error:mode==="lyrics"?"Masukkan setidaknya tiga kata lirik.":"Masukkan judul atau nama artis (maksimal 280 karakter)."},400);
+ const key=mode+"\u0000"+normalize(text).slice(0,160);
+ const hit=cache.get(key);
+ if(hit&&Date.now()-hit.when<10*60*1000)return respond({ok:true,...hit.result,fromCache:true});
+ const url=new URL("https://lrclib.net/api/search");
+ url.searchParams.set("q",(mode==="title"?tokens.slice(0,8):tokens.slice(0,5)).join(" "));
+ let records;
  try{
-  const res=await fetcher(url.href,{headers:{accept:"application/json","Lrclib-Client":"ARYANZZ-MusicFinder/2.0"},signal:AbortSignal.timeout(12000)});
-  if(!res.ok)return response({ok:false,error:res.status===429?"Katalog membatasi akses. Coba lagi nanti.":"Katalog lirik sedang tidak tersedia.",retryable:true},res.status===429?429:502);
-  const raw=await res.text();
-  if(raw.length>1300000)throw Error("Oversized result");
-  items=JSON.parse(raw);
- }catch{return response({ok:false,error:"Pencarian lirik tidak dapat dijangkau saat ini.",retryable:true},503)}
- const matches=rankLyricCandidates(text,items);
- const result={matches,source:"LRCLIB",message:matches.length
-  ?"Kandidat dari katalog terbuka; cocokkan judul dan versi secara manual."
-  :"Belum ditemukan di katalog. Coba bagian lirik lain atau tautan pencarian eksternal."};
- mem.set(key,{result,when:Date.now()});
- if(mem.size>100)mem.delete(mem.keys().next().value);
- return response({ok:true,...result});
+  const result=await fetcher(url.href,{
+   headers:{accept:"application/json","Lrclib-Client":"ARYANZZ-MusicFinder/3.1 (no audio upload)"},
+   signal:AbortSignal.timeout(12000)
+  });
+  if(!result.ok)return respond({ok:false,error:result.status===429
+   ?"Katalog sedang membatasi permintaan. Coba lagi nanti."
+   :"Katalog pencarian lagu sedang tidak tersedia.",retryable:true},result.status===429?429:502);
+  const raw=await result.text();
+  if(raw.length>1200000)throw Error("Oversized response");
+  records=JSON.parse(raw);
+ }catch{
+  return respond({ok:false,error:"Tidak dapat terhubung ke katalog lagu saat ini.",retryable:true},503);
+ }
+ const matches=rankLyricCandidates(text,records,{mode});
+ const message=mode==="title"
+  ?matches.length?"Judul atau artis terkait ditemukan dalam katalog. Pilih versi yang benar."
+    :"Belum ada judul/artis yang sesuai di katalog. Periksa ejaan atau coba tautan pencarian."
+  :matches.length?"Ada katalog lagu dengan potongan lirik yang cocok. Pastikan hasilnya benar."
+    :"Belum ditemukan lewat katalog. Indeks LRCLIB menelusuri judul/artis/album, bukan seluruh lirik; coba cari judul atau gunakan tautan pencarian lirik di Google.";
+ const result={matches,source:"LRCLIB",mode,message};
+ cache.set(key,{result,when:Date.now()});
+ if(cache.size>100)cache.delete(cache.keys().next().value);
+ return respond({ok:true,...result});
 }
