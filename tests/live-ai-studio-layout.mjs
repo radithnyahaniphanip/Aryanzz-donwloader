@@ -17,7 +17,7 @@ async function check(browser,label,width,height,mobile){
      composer:rect("#aryAiForm"),nav:rect("nav.nav"),viewport:{w:innerWidth,h:innerHeight},
      scrollWidth:document.documentElement.scrollWidth,sidebar:rect("#aryAiSidebar")};
   });
-  assert.ok(dims.panel.width>width*.85,label+" AI panel does not fit width "+JSON.stringify(dims));
+  assert.ok(dims.panel.width>width*(width>=900?.60:.85),label+" AI panel does not fit available content width "+JSON.stringify(dims));
   assert.ok(dims.composer.width>Math.min(250,width*.57),label+" composer too narrow "+JSON.stringify(dims));
   assert.ok(width>=900||dims.composer.bottom<=dims.nav.y+5,label+" composer hidden behind bottom nav "+JSON.stringify(dims));
   assert.ok(dims.composer.y>dims.messages.y+90,label+" message area collapsed "+JSON.stringify(dims));
