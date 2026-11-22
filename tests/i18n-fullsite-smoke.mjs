@@ -50,7 +50,12 @@ try{
  assert.equal(data.provider,"Google Translate · public endpoint (unofficial)");
  assert.equal(data.requiresApiKey,false);
  assert.equal(data.siteDailyQuota,null);
- assert.ok(data.languages.length>=30);
+ assert.ok(data.languages.length>=125,"Translation catalog includes 50+ new regional languages");
+assert.equal(new Set(data.languages.map(x=>x.code)).size,data.languages.length,"Language codes must be unique");
+for(const code of ["ar","ps","sd","ug","ckb","dv"]){
+ const lang=data.languages.find(x=>x.code===code);
+ assert.equal(lang?.dir,"rtl","RTL text direction is explicitly declared: "+code);
+}
  for(const code of ["id","en","ms","ja","ko","ar","fr","zh-cn"]){
   const language=data.languages.find(x=>x.code===code);
   assert.ok(language&&language.name.length>2&&language.nativeName.length>1,code+" must have human-readable label");

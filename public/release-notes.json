@@ -3,6 +3,42 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-music-finder-v4-inline-players",
+      "type": "feature",
+      "title": "Music Finder V4: Putar video YouTube dan Spotify di ARYANZZ",
+      "body": "Hasil kandidat lirik kini dapat ditelusuri sebagai video YouTube dan diputar di halaman yang sama. Tautan track/album/playlist Spotify dapat dibuka melalui pemutar resmi tertanam.",
+      "details": [
+        "Tombol Putar di sini memuat video resmi YouTube setelah pengguna memilihnya.",
+        "Tombol Periksa / unduh jika tersedia membawa URL hasil ke pemeriksaan media ARYANZZ.",
+        "Spotify memakai embed resmi dengan encrypted-media; tanpa login atau izin platform mungkin hanya cuplikan.",
+        "Whisper Tiny dan Whisper Base dapat dipilih sesuai kemampuan HP.",
+        "Opsi DJ/remix memprioritaskan hasil pencarian video, bukan menjamin pengenalan fingerprint audio."
+      ]
+    },
+    {
+      "id": "v2-20261122-language-v4-rtl-and-129",
+      "type": "fix",
+      "title": "Language Studio: 129 bahasa dan perbaikan layout bahasa Arab",
+      "body": "Arah teks Arab kini tidak membalikkan navigasi dan grid. Bahasa dipulihkan juga pada halaman tersembunyi; terjemahan menu lain disiapkan bertahap di cache perangkat.",
+      "details": [
+        "129 nama bahasa tersedia, termasuk 50 tambahan dari kategori Google Translate yang terdokumentasi.",
+        "Arab, Pashto, Sindhi, Uyghur, Sorani, dan beberapa bahasa lain memakai arah teks kanan-ke-kiri pada label tanpa membalik susunan website.",
+        "Teks menu tersembunyi dipulihkan ke Bahasa Indonesia saat bahasa direset.",
+        "Terjemahan halaman lain dipersiapkan bertahap; layanan gratis tetap dapat membatasi permintaan."
+      ]
+    },
+    {
+      "id": "v2-20261122-lyric-confidence-fix",
+      "type": "fix",
+      "title": "Music Finder: tidak lagi menampilkan judul berulang sebagai hasil pasti",
+      "body": "Hasil dari teks lirik diberi label kandidat belum terverifikasi audio, dan kemiripan tiga kata saja tidak cukup untuk menampilkan lagu.",
+      "details": [
+        "Diperlukan minimal lima kata berurutan dalam lirik katalog.",
+        "Judul yang hanya berbeda tanda baca digabung agar tidak berulang.",
+        "Hanya kandidat terbaik yang ditampilkan, sedangkan versi video dapat dibandingkan langsung."
+      ]
+    },
+    {
       "id": "v2-20261122-screen-recording-music-finder-time-and-confidence",
       "type": "fix",
       "title": "Music Finder: pilihan waktu jelas dan tidak lagi menganggap tebakan AI sebagai lagu pasti",
