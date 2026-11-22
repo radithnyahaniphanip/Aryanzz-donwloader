@@ -132,12 +132,16 @@ async function build(){
  finally{busy=false;validate()}
 }
 async function availability(){
+ if(busy)return;
+ let message="Ekspor ZIP tersedia. Mesin APK belum siap atau kunci server belum dipasang.";
  try{
   const r=await fetch("/api/apk-builder/config",{cache:"no-store",credentials:"same-origin"}),j=r.ok?await r.json():{};
   buildAvailable=j.enabled===true&&j.platform==="android-sdk";
+  if(!buildAvailable&&j.message)message=j.message;
  }catch{buildAvailable=false}
  validate();
- if(!buildAvailable)status("Ekspor proyek sudah aktif. Build APK langsung memerlukan server Android SDK yang belum terhubung.");
+ if(buildAvailable)status("Mesin Android SDK aktif! Isi kode dan detail aplikasi, lalu pilih Build APK untuk membuat APK sungguhan.");
+ else status(message);
 }
 root.querySelectorAll("[data-apk-language]").forEach(button=>button.addEventListener("click",()=>setLanguage(button.dataset.apkLanguage)));
 codeBox.value=samples.html;
@@ -159,5 +163,12 @@ $("aryApkPreviewBtn").addEventListener("click",preview);
 $("aryApkExport").addEventListener("click",exportProject);
 $("aryApkBuild").addEventListener("click",build);
 setLanguage("html");preview();availability();
-window.ARYANZZCodeToAPK=Object.freeze({validate});
+// SPA navigation can open this tool after the Android compiler finishes booting.
+// Recheck the real backend on every visit, not only on the first page load.
+document.addEventListener("click",event=>{
+ const target=event.target instanceof Element?event.target.closest('[data-panel="codeToApk"]'):null;
+ if(target)setTimeout(availability,60);
+});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!root.hidden&&root.classList.contains("active"))availability()});
+window.ARYANZZCodeToAPK=Object.freeze({validate,checkServer:availability});
 })();
