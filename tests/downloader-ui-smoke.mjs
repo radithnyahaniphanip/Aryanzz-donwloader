@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const downloader = read("../public/downloader.js");
 const guides = read("../public/workspace-guides.js");
@@ -58,4 +59,45 @@ assert.ok(home.includes('/brand-polish.css?v=__ARYANZZ_VERSION__'), "responsive 
 assert.ok(serviceWorker.includes('/brand-polish.css?v=__ARYANZZ_VERSION__'), "offline shell precaches downloader polish stylesheet");
 assert.ok(polish.includes("#downloadResult #aryOutputName") && polish.includes("min-height:56px") && polish.includes("font-size:16px"), "filename input and result form are enlarged for mobile");
 assert.ok(brandSystem.includes("#downloadResult .youtube-result select.field[hidden]") && brandSystem.includes("#downloadResult .youtube-result .label[hidden]"), "hidden audio format and bitrate controls must not be forced visible by broad form CSS");
+// Restored link-specific media choices must drive real independent pipelines.
+const kindsScript=read("../public/link-media-kinds.js");
+const kindSandbox={window:{},module:{exports:{}},console};
+vm.runInNewContext(kindsScript,kindSandbox,{filename:"link-media-kinds.js"});
+const kindApi=kindSandbox.window.ARYANZZLinkMediaKinds;
+assert.ok(kindApi,"Link media-kind script must initialize in the browser");
+const expectedKinds=["auto","video","video-live","video-photo","video-live-photo","photo-slide","photo","photo-live","live-replay","audio"];
+assert.equal(kindApi.MODES.map(row=>row.id).join(","),expectedKinds.join(","),
+ "Every restored link media type must have a real handler");
+for(const id of expectedKinds){
+ assert.ok(home.includes('data-link-media-mode="'+id+'"'),"Missing visible option: "+id);
+ assert.ok(kindApi.mode(id).label,"Media kind must have a visible label: "+id);
+}
+assert.ok(home.indexOf('src="/link-media-kinds.js')<home.indexOf('src="/downloader.js'),
+ "Media kind control must load before downloader uses its selected intent");
+assert.ok(home.includes('id="linkMediaKinds"')&&home.includes('id="linkMediaKindHelp"'),
+ "Restored media-kind controls and descriptions must be visible on pasted-link tab");
+assert.ok(downloader.includes('const mediaKinds=window.ARYANZZLinkMediaKinds')&&
+ downloader.includes('const explicitPhotoRequest=linkKind.photo===true&&!isYouTube')&&
+ downloader.includes('const imageNeedsWait=shouldTryImageExtraction&&(linkKind.photo===true||'),
+ "Video+Foto must execute and await both existing image/video source pipelines");
+assert.ok(downloader.includes('if(linkKind.photo&&!linkKind.video&&!linkKind.audio)')&&
+ downloader.includes('imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)")'),
+ "Photo/Photo Slide must use gallery and real video slideshow, not a fake MP4 fallback");
+const kindCss=read("../public/downloader.css");
+assert.ok(kindCss.includes(".ary-link-kinds-options")&&kindCss.includes("@media(max-width:370px)"),
+ "Media type picker must remain readable on narrow Android screens");
+const both=kindApi.inspect("video-photo",{video:true,photos:3,live:false});
+assert.equal(both.complete,true);
+assert.equal(kindApi.inspect("video-photo",{video:true,photos:0}).complete,false,
+ "A video thumbnail must not silently substitute for missing album photos");
+assert.equal(kindApi.inspect("video-live-photo",{video:true,photos:2,live:false}).complete,false,
+ "Video LIVE + Foto requires an actual live-state signal");
+assert.equal(kindApi.inspect("photo-slide",{photos:1}).complete,false,
+ "Single photo cannot masquerade as multi-photo slideshow");
+assert.equal(kindApi.inspect("photo-slide",{photos:4}).complete,true);
+assert.equal(kindApi.inspect("live-replay",{video:true,replay:false}).complete,false,
+ "An active livestream must not be reported as a downloadable archive");
+assert.equal(kindApi.inspect("live-replay",{video:true,replay:true}).complete,true);
+assert.equal(kindApi.inspect("photo",{video:true,photos:0}).complete,false);
+assert.equal(kindApi.inspect("audio",{audio:true}).complete,true);
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");

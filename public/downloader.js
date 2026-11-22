@@ -2091,15 +2091,21 @@ function socialNetworkPlan(selected=0){
     // Capture playlist intent before network resolution: this also determines
     // which empty-state message to show when the source returns no streams.
     const pendingIntent=window.ARYANZZMediaIntent;
-    const requestedMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
+    const mediaKinds=window.ARYANZZLinkMediaKinds;
+    const linkKind=mediaKinds?.mode(mediaKinds.selected())||{id:"auto",video:false,photo:false,live:false};
+    const playlistMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
       ?pendingIntent.mode:null;
-    if(requestedMediaMode){
+    const requestedMediaMode=playlistMediaMode||(linkKind.audio?"audio":linkKind.video?"video":null);
+    if(playlistMediaMode){
       delete window.ARYANZZMediaIntent;
       delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
     }
     const out = $("downloadResult");
     out.hidden = false;
     out.replaceChildren();
+    const linkKindStatus=linkKind.id!=="auto"?make("p","ary-link-kind-result",
+      "Memeriksa jenis "+linkKind.label+" dari tautan sumber asli. File tetap harus diverifikasi."):null;
+    if(linkKindStatus)out.append(linkKindStatus);
     const box = make("section", "youtube-result");
     const heading = make("b", "", "Memeriksa " + platformName(url) + "…");
     const intro = make("p", "muted", "Memeriksa apakah tautan bisa diunduh langsung dari browser ARYANZZ.");
@@ -2157,7 +2163,9 @@ function socialNetworkPlan(selected=0){
       const isPhotoRoute=!isDirectMediaUrl&&/\/(?:photo|photos|image|images|album|gallery|pin)\//i.test(url.pathname);
       const isExplicitVideoRoute=!isDirectMediaUrl&&/\/(?:video|reel|reels|watch|shorts|live|clip)\//i.test(url.pathname);
       const catalogPlatform=isDirectMediaUrl?null:platformCatalogEntries().find(platform=>platform.id===selectedPlatform||platform.aliasOf===selectedPlatform);
-      const shouldTryImageExtraction=!isDirectMediaUrl&&(selectedPlatform==="threads"||isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||(!isYouTube&&!isExplicitVideoRoute&&selectedPlatform!=="soundcloud"&&!isTikTokPlatform&&catalogPlatform?.mediaModes?.includes("image")));
+      // Selected mixed video/photo posts must check image and video providers.
+      const explicitPhotoRequest=linkKind.photo===true&&!isYouTube;
+      const shouldTryImageExtraction=!isDirectMediaUrl&&(explicitPhotoRequest||selectedPlatform==="threads"||isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||(!isYouTube&&!isExplicitVideoRoute&&selectedPlatform!=="soundcloud"&&!isTikTokPlatform&&catalogPlatform?.mediaModes?.includes("image")));
       const isSocialImagePostRoute=!isDirectMediaUrl&&/\/(?:p|post|posts|status|pin|photo|photos|image|images|album|gallery|share)\//i.test(url.pathname);
       const isThreadsPlatform=!isDirectMediaUrl&&selectedPlatform==="threads";
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
@@ -2268,11 +2276,26 @@ function socialNetworkPlan(selected=0){
       const hasVideoFormat=(info.formats||[]).some(item=>item?.mode==="video"||item?.type==="video"||/^video\//i.test(String(item?.mimeType||item?.mime_type||""))||["mp4","m4v","webm","mov","avi","3gp"].includes(String(item?.ext||"").toLowerCase()));
       // Threads posts may contain a video and a photo carousel in the same post.
       // Wait for both branches so a valid MP4 never hides the attached photo gallery.
-      const imageNeedsWait=shouldTryImageExtraction&&(!hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute);
+      const imageNeedsWait=shouldTryImageExtraction&&(linkKind.photo===true||!hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute);
       const imageResult=imageNeedsWait?await imageExtractionPromise:null;
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
+      // Report actual evidence rather than pretending all content types
+      // exist just because they were selected on the link form.
+      const updateLinkKindEvidence=(verifiedPhotoCount=0)=>{
+       if(!linkKindStatus||!mediaKinds)return;
+       const report=mediaKinds.inspect(linkKind.id,{
+        video:hasVideoFormat,
+        photos:verifiedPhotoCount,
+        audio:(info.formats||[]).some(item=>item?.mode==="audio"||item?.type==="audio"),
+        live:!!info.isLive,
+        replay:!!info.isLiveArchive||info.contentKind==="live-replay"
+       });
+       linkKindStatus.textContent=report.message;
+       linkKindStatus.classList.toggle("warning",!report.complete);
+      };
+      updateLinkKindEvidence(0);
       if(selectedPlatform==="spotify"&&info?.embedUrl){
         // Spotify metadata does not expose downloadable full-track MP3 files.
         // Keep the UI compact and route optional discovery through title search,
@@ -2493,6 +2516,7 @@ function socialNetworkPlan(selected=0){
         });
         if(grid.childElementCount){
           imageGallery=grid;
+          updateLinkKindEvidence(grid.childElementCount);
           imageGalleryNote=make("small","muted",grid.childElementCount+" foto ditemukan · resolusi asli dipertahankan tanpa menaikkan angka kualitas secara palsu.");
           imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)");
           imageGalleryAction.type="button";
@@ -2508,12 +2532,28 @@ function socialNetworkPlan(selected=0){
               box.append(note);
             }
           });
-          if(!hasAnyFormat||isTikTokPhotoPost||isTikTokResolvedPhotoPost){
+          // Keep trusted MP4 in a mixed photo post; unverified video
+          // candidates on TikTok Photo Mode must not be treated as real MP4.
+          const verifiedPhotoVideo=(info.formats||[]).some(item=>
+           item?.mode==="video"&&item?.verified===true&&item?.downloadUrl);
+          if(!hasAnyFormat||((isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!verifiedPhotoVideo)){
             box.replaceChildren();
             box.append(make("b","youtube-title",imageData.title||("Foto dari "+detectedPlatform)),imageGallery,imageGalleryNote,imageGalleryAction);
             return;
           }
         }
+      }
+      // Photo and Photo Slide have an image-only output: never replace an
+      // unavailable gallery with an unrelated MP4 or cover thumbnail.
+      if(linkKind.photo&&!linkKind.video&&!linkKind.audio){
+        if(imageGallery){
+          box.replaceChildren(make("b","youtube-title",imageData.title||info.title||"Galeri foto"),imageGallery,imageGalleryNote,imageGalleryAction);
+        }else{
+          box.replaceChildren(make("b","youtube-title","Foto dari tautan belum tersedia"),
+            make("p","warning",imageData.error||"Sumber belum menyediakan foto publik yang dapat diverifikasi. Video tidak akan dianggap sebagai foto postingan."),
+            make("p","muted","Gunakan Otomatis untuk memeriksa jenis lain atau tempel tautan foto publik."));
+        }
+        return;
       }
       if((isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!imageGallery){
         box.replaceChildren(make("b","youtube-title","TikTok Photo Mode belum bisa dibaca"),make("p","warning",imageData.error||info.error||"Postingan foto ini tidak mengirim gambar publik yang dapat diambil. Pastikan tautan Photo Mode dapat dibuka tanpa login atau pembatasan."));
