@@ -251,7 +251,10 @@
       users.push(user); localStorage.setItem(USERS_KEY, JSON.stringify(users));
       saveLocalSession(user); setUser(user, true);
       say("Akun lokal berhasil dibuat pada browser ini. Untuk akun online lintas perangkat, aktifkan verifikasi email terlebih dahulu.");
-    } catch (error) { say("Pendaftaran belum berhasil: " + error.message, true); }
+    } catch (error) {
+      const wait=Number(error.retryAfterSeconds||0);
+      say("Pendaftaran belum berhasil: "+error.message+(wait>0?" · Coba lagi dalam "+Math.ceil(wait/60)+" menit.":""),true);
+    }
     finally { button.disabled = false; syncRegistrationMode(); }
   }
   async function verifyRegister(event) {
@@ -280,6 +283,11 @@
           say(result.message || "Berhasil masuk. Akun ditemukan menggunakan email atau ID ARYANZZ.");
           return;
         } catch (error) {
+          if(error.code==="GUEST_NEEDS_PASSWORD"){
+            mode("register");
+            say("ID "+identifier.toUpperCase()+" masih akun pengunjung. Aktifkan password melalui Daftar akun di HP yang menyimpan ID ini. ID tersebut akan tetap sama.",true);
+            return;
+          }
           const localUser = error.code === "ACCOUNT_NOT_FOUND" ? legacyAccount(identifier) : null;
           if (localUser && await validLegacyPassword(localUser, password)) {
             if(config.registrationReady){
