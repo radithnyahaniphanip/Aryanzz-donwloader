@@ -68,7 +68,16 @@ async function download(raw,button,status,bitrate=192){
     }
     if(!complete)throw Error("Pembuatan MP3 melewati waktu tunggu. Coba audio lain.");
     const href=endpoint+"/jobs/"+job.id+"/file";
-    if(status){status.replaceChildren();status.classList?.add?.("is-ready");}
+    if(status){
+      status.replaceChildren();
+      status.classList?.add?.("is-ready");
+      // The generated MP3 is now a real, same-origin full audio file.
+      // Display duration/seek/speed only at this stage, never on metadata-only links.
+      if(status.nodeType===1){
+        const provider=id?"YouTube":new URL(publicSource).hostname.replace(/^www\./,"");
+        mountPlayer(status,href,{title:complete.title||"Audio MP3",platform:provider});
+      }
+    }
     showLink(status,href,complete.title||"aryanzz-audio");
     if(button)button.textContent="⬇ Unduh MP3 lagi";
     return true;
