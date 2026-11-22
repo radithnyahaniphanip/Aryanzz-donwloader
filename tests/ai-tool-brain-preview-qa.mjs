@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {memberEntitlement,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END} from "../src/ai-membership.js";
+import {publicAiCatalog} from "../src/ai-models.js";
+import {toolBrainFor,FIRST_PARTY_TOOL_DIRECTORY} from "../src/ai-tool-brain.js";
+await import("../public/apk-source-parser.js");
+await import("../public/ai-preview-runtime.js");
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const parser=globalThis.ARYANZZParseApkSource.parse;
+const fence=String.fromCharCode(96).repeat(3);
+const good=[fence+"html","<!doctype html><html><head></head><body><canvas id='g'></canvas></body></html>",fence,
+ fence+"css","canvas { background: black; width: 100%; }",fence,
+ fence+"javascript","document.getElementById('g').addEventListener('click',()=>{});",fence].join("\n");
+const parsed=parser(good);
+assert.deepEqual(parsed.errors,[]);
+assert.ok(parsed.source.includes("background: black"));
+assert.ok(parsed.source.includes("addEventListener"));
+assert.ok(globalThis.ARYANZZPreviewRuntime.prepare(parsed.source).includes("aryPreviewRuntimeWarning"),
+ "Preview must include actionable in-frame runtime diagnostics");
+const broken=parser([fence+"html","<html><body><script>bad()",fence].join("\n"));
+assert.ok(broken.errors.some(x=>/belum lengkap|tidak seimbang/i.test(x)),"Truncated HTML cannot be silently imported into APK preview");
+assert.ok(FIRST_PARTY_TOOL_DIRECTORY.length>=18);
+assert.equal(toolBrainFor("Buat game HTML lalu build APK").recommendations[0].panel,"codeToApk");
+assert.equal(toolBrainFor("Cek EXIF foto").recommendations[0].panel,"v1LightTools");
+const qaNow=Date.parse("2026-11-23T10:00:00+07:00");
+function makeDb(){
+ const rows=new Map(),key=(sub,day,action)=>[sub,day,action].join("|");
+ return {prepare(sql){return {bind(...params){return {
+  async first(){
+   if(sql.includes("sqlite_master"))return {n:3};
+   if(sql.includes("ai_membership_access"))return null;
+   if(sql.includes("SELECT used"))return {used:rows.get(key(params[0],params[1],"qa_budget"))||0};
+   return null;
+  },
+  async run(){
+   if(sql.includes("INSERT OR IGNORE INTO ai_daily_usage")){
+    const k=key(params[0],params[1],params[2]);if(!rows.has(k))rows.set(k,0);
+    return {meta:{changes:1}};
+   }
+   if(sql.includes("UPDATE ai_daily_usage")){
+    let k,inc,limit;
+    if(sql.includes("used=used+?1")){inc=params[0];k=key(params[1],params[2],"qa_budget");limit=params[3];}
+    else if(sql.includes("used=used+1")){inc=1;k=key(params[0],params[1],params[2]);limit=params[3]-1;}
+    else if(sql.includes("MAX(0,used-?1)")){
+     k=key(params[1],params[2],params[3]);rows.set(k,Math.max(0,(rows.get(k)||0)-params[0]));return {meta:{changes:1}};
+    }
+    const prev=rows.get(k)||0;
+    if(prev>limit)return {meta:{changes:0}};
+    rows.set(k,prev+inc);return {meta:{changes:1}};
+   }
+   return {meta:{changes:0}};
+  }
+ };}};},rows};
+}
+const db=makeDb();
+const membership=await memberEntitlement(db,QA_AI_ACCOUNT_ID,qaNow);
+assert.equal(membership.tier,"max");assert.equal(membership.period,"yearly");assert.equal(membership.testOnly,true);
+assert.equal(publicAiCatalog(membership).models.filter(p=>p.unlocked).length,12);
+assert.equal((await memberEntitlement(db,"ARY-OTHER1234",qaNow)).tier,"free");
+assert.equal((await memberEntitlement(db,QA_AI_ACCOUNT_ID,QA_AI_END)).tier,"free");
+const trial=await reserveQaAiCredits(db,QA_AI_ACCOUNT_ID,180,"chat",qaNow);
+assert.ok(trial);assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,720);
+await trial.refund();await trial.refund();
+assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,900);
+assert.equal(await reserveQaAiCredits(db,"ARY-OTHER1234",50,"video",qaNow),null);
+const code=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),apk=read("public/code-to-apk.js");
+assert.ok(!code.includes("model.text.slice(0,11000)"),"AI must never truncate HTML source mid-file");
+assert.ok(code.includes("MAX_AI_OUTPUT=60000"),"Server answer cap must exceed legacy 11k truncation");
+assert.ok(code.includes("reserveAiRequest(db,user,membership,cost"),"QA requests must use account-scoped capped reservation");
+assert.ok(ui.includes("thinkingIndicator()")&&ui.includes("Mencari jawaban"),"UI needs honest elapsed time during inference");
+assert.ok(ui.includes("websiteTools=[...document.querySelectorAll"),"AI tools menu should integrate actual website tools");
+assert.ok(ui.includes("tidyProse"),"UI should not show raw markdown emphasis on normal text");
+assert.ok(apk.includes("ARYANZZPreviewRuntime"),"APK preview must report runtime errors");
+assert.ok(read("public/index.html").includes("/ai-preview-runtime.js"),"Live HTML must load preview inspector");
+console.log("PASS: MAX QA single-account limits, unclipped code, diagnostics, tool brain, five-second chat status");
