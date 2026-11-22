@@ -9,9 +9,9 @@ async function read(path){
   return body;
 }
 const auth=await read("/api/auth/config");
-assert.ok(auth.captchaSiteKey,"Cloudflare Turnstile site key must be available to the browser");
+assert.equal(auth.captchaRequired,false,"Production login must no longer require CAPTCHA");
 assert.ok(!(auth.missingLogin||[]).some(x=>String(x).includes("AUTH_DB")),"Production Worker must retain the AUTH_DB binding after deployment");
-assert.ok(!(auth.missing||[]).some(x=>String(x).includes("TURNSTILE_SECRET_KEY")),"Production Worker must retain the Turnstile verification secret after deployment");
+assert.ok(!(auth.missingLogin||[]).some(x=>String(x).includes("TURNSTILE")),"Cloudflare Turnstile is not a login prerequisite");
 
 const payment=await read("/api/membership/payment-config");
 assert.equal(payment.provider,"AirPay QRIS","Membership checkout must use AirPay QRIS");
@@ -27,4 +27,4 @@ assert.ok(["sandbox","live","not-configured"].includes(payment.mode),"AirPay mod
 assert.equal(payment.webhookUrl,base+"/api/membership/webhook","AirPay webhook URL must follow the deployed ARYANZZ hostname");
 if(!payment.apiKeyReady)assert.ok(payment.missing.some(item=>String(item).includes("AIRPAY_API_KEY")),"A missing AirPay key must be clearly reported as a deployment prerequisite");
 
-console.log("ARYANZZ production runtime bindings verified: AUTH_DB, Turnstile, AirPay QRIS, signed webhook, and device-bound membership.");
+console.log("ARYANZZ production runtime bindings verified: AUTH_DB, CAPTCHA-free login, AirPay QRIS, signed webhook, and device-bound membership.");

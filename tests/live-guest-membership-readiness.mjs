@@ -17,10 +17,10 @@ const auth=await parse(authResponse);
 assert.equal(auth.ok,true);
 assert.equal(auth.schemaReady,true,"Production D1 schema must be initialized, not merely bound");
 assert.deepEqual(auth.missingTables,[],"All required auth tables must exist");
-assert.equal(auth.captchaSiteKey,"0x4AAAAAAF3YBaqlVpejw9CO",
-  "Turnstile's public sitekey must match the existing owner's widget");
+assert.equal(auth.captchaRequired,false,
+  "Live account login and registration must not require CAPTCHA");
 assert.equal(auth.loginReady,true,
-  "Login should be available when production D1, session Secret and both Turnstile keys are present");
+  "Login should be available when production D1 and session secret are present");
 assert.deepEqual(auth.missingLogin,[],
   "Login must report no missing security configuration");
 const cookie=(authResponse.headers.get("set-cookie")||"").match(/(?:^|[;, ]+)aryanzz_device_lock=([a-f0-9]{64})/i);
