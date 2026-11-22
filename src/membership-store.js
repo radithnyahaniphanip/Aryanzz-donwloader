@@ -1,3 +1,4 @@
+import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
@@ -6,6 +7,7 @@ const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PLANS = [
   {
     id: "starter",
+    aiCredits:{weekly:100,monthly:190,yearly:1800},
     weeklyUpdateSnoozeDays: 2,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Starter",
@@ -26,6 +28,7 @@ const PLANS = [
   },
   {
     id: "pro",
+    aiCredits:{weekly:120,monthly:280,yearly:2600},
     weeklyUpdateSnoozeDays: 4,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Pro",
@@ -46,6 +49,7 @@ const PLANS = [
   },
   {
     id: "ultra",
+    aiCredits:{weekly:140,monthly:400,yearly:4700},
     weeklyUpdateSnoozeDays: 10,
     name: "Ultra",
     badge: "ULTRA",
@@ -65,6 +69,7 @@ const PLANS = [
   },
   {
     id: "max",
+    aiCredits:{weekly:170,monthly:789,yearly:6000},
     weeklyUpdateSnoozeDays: 20,
     apkWithoutBrandingPeriods: ["weekly","yearly"],
     name: "Max",
@@ -273,6 +278,7 @@ export class MembershipStore {
           order.userId = accountId;
           await this.ctx.storage.put("order:" + order.id, order);
           if (!known.has(order.id)) await this.saveOrderList(accountId, order);
+          if(order.status==="paid")await this.ensureAiCreditsForPaid(order);
         }
       }
     } catch (error) {
@@ -389,8 +395,10 @@ export class MembershipStore {
         pricingStatus: "active",
         provider: "AirPay QRIS",
         paymentEnabled: !!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock(),
-        plans: PLANS,
+        plans: PLANS.map(p=>({...p,features:[...p.features,
+          "ARYANZZ Credits AI: "+p.aiCredits.weekly+" Mingguan / "+p.aiCredits.monthly+" Bulanan / "+p.aiCredits.yearly+" Tahunan; saldo digabung dari pembelian lunas"]})),
         free: {
+          aiFreeQuestions:10,aiResetHours:5,
           id: "free",
           name: "Free",
           price: 0,
@@ -473,6 +481,10 @@ export class MembershipStore {
       if (!session) return json({ ok: false, error: "ID ARYANZZ belum siap. Muat ulang halaman dan tunggu sinkronisasi identitas selesai." }, 401);
       const membership = temporaryQaMembership(session,await this.membershipFor(session.id));
       const orders = await this.ctx.storage.get("orders:" + session.id) || [];
+      // Reconcile previously verified invoices after D1 was temporarily unavailable.
+      for(const paid of orders.filter(item=>item.status==="paid").slice(0,50)){
+        try{await this.ensureAiCreditsForPaid(paid);}catch(error){console.warn("[ARYANZZ_AI_CREDITS] paid_invoice_reconcile_failed",error?.name||"unknown");}
+      }
       return json({
         ok: true,
         user: { id: session.id },
@@ -946,6 +958,9 @@ export class MembershipStore {
     }
 
     const updated = await this.ctx.storage.get("order:" + orderId) || order;
+    if(updated.status==="paid"){
+      try{await this.ensureAiCreditsForPaid(updated);}catch(error){console.warn("[ARYANZZ_AI_CREDITS] status_reconcile_failed",error?.name||"unknown");}
+    }
     return json({
       ok: true,
       order: publicOrder(updated),
@@ -1023,6 +1038,12 @@ export class MembershipStore {
     return await this.ctx.storage.get("order:" + order.id) || order;
   }
 
+  async ensureAiCreditsForPaid(order){
+    if(!this.env.AUTH_DB||order?.status!=="paid")return {ok:false,reason:"NO_VERIFIED_INVOICE"};
+    const membership=await this.membershipFor(order.userId);
+    return grantVerifiedMembershipCredits(this.env,order,membership);
+  }
+
   async activateMembership(order, paymentData = {}) {
     if (!order || order.status === "paid") return order;
 
@@ -1066,6 +1087,13 @@ export class MembershipStore {
     await this.ctx.storage.put("order:" + order.id, order);
     await this.ctx.storage.put("membership:" + order.userId, membership);
     await this.saveOrderList(order.userId, order);
+    try{
+      await this.ensureAiCreditsForPaid(order);
+    }catch(error){
+      // Payment remains PAID: a database outage must not erase a real purchase.
+      // Later authenticated /me or /orders/status requests retry idempotently.
+      console.warn("[ARYANZZ_AI_CREDITS] deferred_verified_credit",error?.name||"unknown");
+    }
     return order;
   }
 
