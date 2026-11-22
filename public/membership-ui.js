@@ -356,7 +356,19 @@
         yearly:{starter:"Astra Rail",pro:"Zoux Ultra",ultra:"Throx Folr",max:"Hour Fix"}
       };
       const flagship=aiModelsByPeriod[state.period]?.[plan.id]||"Topux 2.4";
-      list.append(make("li","","Modul ARYANZZ AI: "+flagship+" (termasuk akses model di bawahnya)"));
+      const aiCreditCount=Number(plan.aiCredits?.[state.period]);
+      const aiBenefits=make("div","ary-membership-ai-benefits");
+      const creditLabel=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0
+        ?aiCreditCount.toLocaleString("id-ID")+" kredit AI"
+        :"Kredit AI belum tersedia";
+      const creditRow=make("div","ary-membership-ai-benefit");
+      creditRow.append(make("small","","KREDIT PAKET"),make("strong","",creditLabel));
+      const modelRow=make("div","ary-membership-ai-benefit");
+      modelRow.append(make("small","","MODEL AI UNGGULAN"),make("strong","",flagship));
+      aiBenefits.append(creditRow,modelRow);
+      card.append(aiBenefits);
+      card.append(make("small","ary-membership-ai-benefits-note","Kredit ditambahkan setelah pembayaran lunas dan terverifikasi; model lain yang lebih rendah tetap tersedia."));
+      list.append(make("li","","Akses model AI: "+flagship+" dan model di bawahnya"));
       list.append(make("li","","7 tingkat kemampuan AI: Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme, Astra Max"));
 
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
