@@ -56,6 +56,7 @@ function showPanel(id){
   button.setAttribute("aria-current",active?"page":"false");
  });
  resetPanelScroll();
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home"}}));
  return panelId||"home";
 }
 window.aryanzzShowPanel=showPanel;

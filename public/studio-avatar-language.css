@@ -54,3 +54,7 @@
 .ary-language-studio #aryLanguageStatus{padding:15px;border-color:#406585;background:#11283d;line-height:1.65}
 .ary-language-studio .ary-studio-note{max-width:670px;color:#a3b9d0}
 @media(max-width:480px){.ary-language-quick button{flex:1 1 calc(33.333% - 7px);padding:9px}.ary-language-studio .ary-studio-action-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ary-language-studio .ary-studio-action-row button{min-width:0;overflow-wrap:anywhere;font-size:12px}}
+
+.ary-language-retry{display:block;width:100%;padding:12px 16px;margin:9px 0 0;border:1px solid #5086bd;border-radius:12px;background:#193853;color:#dff5ff;font-size:12px;font-weight:800;cursor:pointer}
+.ary-language-retry[hidden]{display:none!important}
+.ary-language-retry:focus-visible{outline:2px solid #90ebef;outline-offset:2px}

@@ -190,6 +190,7 @@
   const info=$("aryLanguageStatus");
   const apply=$("aryLanguageApply");
   const reset=$("aryLanguageReset");
+  const retry=$("aryLanguageRetry");
   if(!lselect||!search||!info||!apply||!reset)return;
   const quick=[...document.querySelectorAll("#aryLanguageQuick [data-language-code]")];
   function updateQuick(lang){
@@ -285,6 +286,7 @@
   const clean=raw=>String(raw||"").trim();
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function t(msg){info.textContent=msg;}
+  function retryVisible(visible){if(retry)retry.hidden=!visible;}
   function eligible(str){
     const text=clean(str);
     if(text.length<2||text.length>400)return false;
@@ -403,9 +405,11 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
-    t(failed||applied<total
-      ?"Terjemahan "+labelFor(lang)+" sebagian tersedia ("+applied+"/"+total+" teks terlihat). Terjemahan tersimpan tetap aktif; coba lagi untuk melengkapi."
-      :"Terjemahan "+labelFor(lang)+" aktif pada menu yang terlihat. Buka menu lain untuk menerjemahkannya secara bertahap.");
+    const partial=failed||applied<total;
+    retryVisible(partial);
+    t(partial
+      ?"Terjemahan "+labelFor(lang)+" belum lengkap ("+applied+"/"+total+" teks terlihat). Tekan Lengkapi terjemahan untuk mencoba lagi."
+      :"Terjemahan "+labelFor(lang)+" aktif. Menu lain ikut diterjemahkan saat dibuka.");
   }
   function labelFor(code){
     const row=availableLanguages.find(x=>x.code===code);
@@ -450,7 +454,7 @@
       restore();
       document.documentElement.lang="id";
       document.documentElement.dir="ltr";
-      if(lang==="id")t("Bahasa Indonesia aktif di seluruh website.");
+      if(lang==="id"){retryVisible(false);t("Bahasa Indonesia aktif di seluruh website.");}
       else{
         t("Memuat terjemahan untuk "+labelFor(lang)+"…");
         await translatePage(lang,token);
@@ -538,6 +542,19 @@
     search.value="";renderOptions();lselect.value=code;void setLanguage(code);
   });
   apply.addEventListener("click",()=>setLanguage(lselect.value));
+  retry?.addEventListener("click",()=>setLanguage(selected,{save:false}));
+  document.addEventListener("aryanzz:panel-opened",()=>{
+    if(selected==="id"||!serviceReady)return;
+    if(pendingTimer)clearTimeout(pendingTimer);
+    pendingTimer=setTimeout(()=>{
+      if(selected==="id"||running)return;
+      const token=++generation;running=true;
+      translatePage(selected,token).catch(()=>{
+        retryVisible(true);
+        t("Terjemahan belum lengkap. Coba lagi saat koneksi stabil.");
+      }).finally(()=>{if(token===generation)running=false;});
+    },300);
+  });
   reset.addEventListener("click",()=>{
     search.value="";renderOptions();lselect.value="id";setLanguage("id");
   });

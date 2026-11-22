@@ -14,6 +14,10 @@ assert.ok(ui.includes('fetch("/api/i18n/languages"'),"UI must obtain human-reada
 assert.ok(ui.includes('fetch("/api/i18n/translate"'),"UI should translate every visible interface string");
 assert.ok(ui.includes("document.createTreeWalker"),"Text-node walker must cover entire UI");
 assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must be translated");
+assert.match(readFileSync("public/workspace-navigation.js","utf8"),/aryanzz:panel-opened/);
+assert.match(ui,/aryanzz:panel-opened/);
+assert.match(ui,/retryVisible\(partial\)/);
+assert.match(html,/id="aryLanguageRetry"/);
 assert.ok(ui.includes("document.documentElement.dir="),"RTL languages supported");
 assert.ok(ui.includes("TRANSLATION_CACHE_KEY"),"Translations must be cached across page loads");
 assert.ok(ui.includes("const opt=new Option(label,row.code)"),"No raw language-code labels");
