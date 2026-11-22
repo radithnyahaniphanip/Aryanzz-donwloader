@@ -114,15 +114,16 @@ function priceForChoice(){
  return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
 function updateCost(){
- // Chat is the primary entry: explicitly requested media routes to existing,
- // authenticated endpoints, with unchanged credit and moderation checks.
+ // Calculate from the current composer text, not an undefined global variable.
+ // The prompt may be incomplete while typing; validation belongs to send().
+ const text=prompt.value.trim();
  const automatic=mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
- const voiceScript=voice?(automatic?.voiceText|| (mode.value==="voice"?text:"")):"";
- if(voice&&!voiceScript){note("Tuliskan naskah yang ingin dibacakan setelah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
+ const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
+ const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
+  image?(listed?.image??COST.image):(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -166,9 +167,22 @@ function officialMediaPlayer(value){
  }else if(host==="open.spotify.com"){
   const match=url.pathname.match(/\/(track|album|playlist)\/([a-zA-Z0-9]{22})(?:\/|$)/);
   if(!match)return null;embed="https://open.spotify.com/embed/"+match[1]+"/"+match[2];label="Spotify · pemutar resmi";
+ }else if(["soundcloud.com","www.soundcloud.com","m.soundcloud.com"].includes(host)){
+  if(url.pathname.split("/").filter(Boolean).length<2)return null;
+  embed="https://w.soundcloud.com/player/?url="+encodeURIComponent(url.href)+"&auto_play=false";label="SoundCloud · pemutar resmi";
+ }else if(["vimeo.com","www.vimeo.com","player.vimeo.com"].includes(host)){
+  const id=url.pathname.match(/\/(?:video\/)?(\d+)(?:\/|$)/)?.[1];
+  if(!id)return null;embed="https://player.vimeo.com/video/"+id;label="Vimeo · pemutar resmi";
+ }else if(["dailymotion.com","www.dailymotion.com","dai.ly"].includes(host)){
+  const id=(host==="dai.ly"?url.pathname.slice(1):url.pathname.match(/\/video\/([a-zA-Z0-9]+)/)?.[1])||"";
+  if(!/^[A-Za-z0-9]{4,20}$/.test(id))return null;
+  embed="https://www.dailymotion.com/embed/video/"+id;label="Dailymotion · pemutar resmi";
+ }else if(["tiktok.com","www.tiktok.com","m.tiktok.com"].includes(host)){
+  const id=url.pathname.match(/\/video\/(\d{12,24})(?:\/|$)/)?.[1];
+  if(!id)return null;embed="https://www.tiktok.com/embed/v2/"+id;label="TikTok · pemutar publik";
  }else return null;
  const card=document.createElement("div");card.className="ary-ai-official-media";
- const title=document.createElement("small");title.textContent=label+" · Diputar sesuai izin dan ketersediaan platform";
+ const title=document.createElement("small");title.textContent=label+" · Tersedia jika unggahan publik mendukung pemutaran sematan";
  const iframe=document.createElement("iframe");iframe.src=embed;iframe.loading="lazy";iframe.referrerPolicy="strict-origin-when-cross-origin";
  iframe.allow="autoplay; encrypted-media; picture-in-picture";iframe.title=label;
  iframe.setAttribute("allowfullscreen","");
@@ -355,7 +369,7 @@ function addImage(src,text){
  const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
  const img=document.createElement("img");img.src=src;img.alt="Gambar AI: "+text.slice(0,120);
  const cap=document.createElement("p");cap.textContent=text;
- const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+ const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
  bubble.append(img,cap,a);messages.scrollTop=messages.scrollHeight;
 }
@@ -506,13 +520,15 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
  if(kind==="image"){
   const bubble=card.querySelector(".ary-ai-bubble");
   const img=document.createElement("img");img.src=src;img.alt="Gambar AI "+description.slice(0,90);
-  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
   a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
   bubble.prepend(img,a);
  }
  const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
  const engine=data.engine?" · Mesin media: "+data.engine:"";
- note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+". Simpan file sebelum tautan kedaluwarsa.");
+ note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+
+  (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
+  ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
 }
 async function listThreads(){
@@ -583,6 +599,22 @@ function createMediaProgress(kind){
   cancel(){window.clearInterval(timer);finished=true;card.remove();}
  };
 }
+function offerDeviceSpeech(text){
+ if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance!=="function")return;
+ const card=addMessage("assistant","");
+ const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
+ const explanation=document.createElement("p");
+ explanation.textContent="Alternatif gratis: putar naskah dengan suara perangkat. Ini pemutaran lokal, bukan file MP3 dan hasilnya bergantung pada suara yang tersedia di HP.";
+ const play=document.createElement("button");play.type="button";play.className="ary-ai-download-link";
+ play.textContent="▶ Dengarkan lewat suara HP";
+ play.addEventListener("click",()=>{
+  window.speechSynthesis.cancel();
+  const phrase=new SpeechSynthesisUtterance(text);
+  phrase.lang="id-ID";phrase.rate=1;
+  window.speechSynthesis.speak(phrase);
+ });
+ bubble.append(explanation,play);
+}
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const text=prompt.value.trim();
@@ -627,7 +659,10 @@ async function send(){
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(data.freeMode&&data.free)free=data.free;
-    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
+    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
+     data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
+     data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
+     data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
@@ -636,6 +671,7 @@ async function send(){
  }catch(error){
   if(requestedView===viewVersion){
    pending.remove();progress?.fail(error.message);if(!prompt.value)prompt.value=text;note(error.message,true);
+   if(voice)offerDeviceSpeech(voiceScript);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet();
  }finally{stopThinking();setBusy(false);if(requestedView===viewVersion)prompt.focus();}
