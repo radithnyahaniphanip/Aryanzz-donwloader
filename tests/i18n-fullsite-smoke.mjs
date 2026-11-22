@@ -11,7 +11,7 @@ assert.ok(!source.includes("api.mymemory.translated.net"),"MyMemory must not be 
 assert.ok(!source.includes("api.cognitive.microsofttranslator.com"),"Azure must not be required");
 assert.ok(source.includes("translate.googleapis.com"),"Free Google public endpoint must be available");
 assert.ok(ui.includes("const refs=collectNodes(true);"),"Restoring language also covers unopened pages");
-assert.ok(ui.includes('fetch("/api/i18n/languages"');"UI must obtain human-readable language names");
+assert.ok(ui.includes('fetch("/api/i18n/languages"'),"UI must obtain human-readable language names");
 assert.ok(ui.includes('fetch("/api/i18n/translate"'),"UI should translate every visible interface string");
 assert.ok(ui.includes("document.createTreeWalker"),"Text-node walker must cover entire UI");
 assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must be translated");
