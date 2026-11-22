@@ -29,9 +29,11 @@ assert.ok(
   downloader.includes("ary-audio-v2") &&
   downloader.includes("ary-audio-v2-player") &&
   downloader.includes("ary-audio-v2-find") &&
-  downloader.includes('Spotify tidak menyediakan file MP3 langsung') &&
+  downloader.includes('MP3 dicari dari sumber publik yang cocok') &&
+  downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
+  downloader.includes('ary-audio-v2-status') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
-  "Spotify share links show the new compact playback/search card, without fake MP3 buttons"
+  "Spotify share links show a compact one-tap MP3 action with source matching and honest download status"
 );
 assert.ok(
   audioResultCss.includes("@media(max-width:520px)") &&
