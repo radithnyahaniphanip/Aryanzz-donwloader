@@ -307,6 +307,57 @@ async function guestBootstrap(request,env){
   return reply({ok:true,guest,publicAccess:true,user:publicUserData,restoredAt:restored},200,headers);
 }
 
+/* ID-first signup. Promote only the currently authenticated guest tied to the
+   HttpOnly device-lock cookie; never permit claiming an arbitrary displayed ID.
+   Generated @guest.aryanzz.invalid addresses are internal identifiers, not email
+   accounts, and cannot receive reset messages. */
+async function claimGuestAccount(request, env) {
+  const origin=request.headers.get("origin");
+  if(origin && origin!==new URL(request.url).origin)
+    return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak berasal dari website ARYANZZ."},403);
+  if(limited(request,"claim-guest",4,600000))
+    return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Terlalu banyak percobaan. Coba lagi nanti."},429);
+  const lockToken=deviceLockTokenFrom(request),sessionToken=tokenFrom(request);
+  if(!lockToken||!/^[a-f0-9]{64}$/i.test(sessionToken))
+    return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Muat ulang ARYANZZ agar ID pengunjung dan sesi perangkat tersimpan dahulu."},401);
+  const b=await bodyOf(request);
+  const fullName=String(b?.fullName||"").trim().replace(/\s+/g," ").slice(0,80);
+  const password=String(b?.password||""),confirm=String(b?.passwordConfirm||"");
+  if(fullName.length<2||fullName.length>80)
+    return reply({ok:false,error:"Nama akun harus 2–80 karakter."},400);
+  if(!validPassword(password))
+    return reply({ok:false,error:"Password minimal 12 karakter, gunakan huruf besar, huruf kecil, angka dan simbol."},400);
+  if(password!==confirm)return reply({ok:false,error:"Konfirmasi password belum sama."},400);
+  const lockHash=await digest(lockToken.toLowerCase());
+  const sessionHash=await digest(sessionToken);
+  const row=await env.AUTH_DB.prepare(
+    "SELECT u.id,u.role,u.email,u.created_at FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id JOIN auth_sessions s ON s.user_id=u.id WHERE d.lock_hash=?1 AND s.token_hash=?2 AND s.expires_at>?3 LIMIT 1"
+  ).bind(lockHash,sessionHash,Date.now()).first();
+  if(!row||row.role!=="guest")
+    return reply({ok:false,code:"NOT_A_GUEST",error:"ID pengunjung sudah diaktifkan atau sesi telah berubah. Gunakan menu Masuk."},409);
+  if(await userBan(row.id,env))
+    return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini tidak diizinkan melakukan pendaftaran."},403);
+  const deviceHash=await effectiveDeviceHash(request,b?.deviceHash,env);
+  if(await isDeviceBanned(deviceHash,env))
+    return reply({ok:false,code:"DEVICE_BANNED",error:"Perangkat diblokir."},403);
+  const primary=await primaryDeviceOwner(deviceHash,env);
+  const trusted=await trustedDeviceOwner(deviceHash,env);
+  if((primary&&primary.user_id!==row.id)||(trusted&&trusted.user_id!==row.id))
+    return primaryAccountNotice();
+  const salt=randomHex(16),hash=await passwordDigest(password,salt),now=Date.now();
+  const changed=await env.AUTH_DB.prepare(
+    "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest'"
+  ).bind(fullName,salt,hash,ITERATIONS,now,row.id).run();
+  if(Number(changed?.meta?.changes||0)!==1)
+    return reply({ok:false,code:"ACCOUNT_ALREADY_ACTIVATED",error:"ID ini sudah memiliki akun. Silakan masuk."},409);
+  if(!(await claimPrimaryDevice(row.id,deviceHash,env)))
+    return primaryAccountNotice();
+  await rememberTrustedDevice(row.id,deviceHash,env);
+  await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(row.id).run();
+  const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(row.id).first();
+  return createSession(user,env,{message:"ID ARYANZZ berhasil diaktifkan dengan password. Simpan ID dan password untuk masuk di perangkat lain."},request);
+}
+
 async function createSession(row, env, extra = {}, request = null) {
   if(request)await rememberDeviceLock(row.id,request,env);
   const token = randomHex(32), now = Date.now();
@@ -392,6 +443,7 @@ async function login(request, env) {
   const user = await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1")
     .bind(identifier, identifier).first();
   if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa email atau ID." }, 404);
+  if(user.role==="guest")return reply({ok:false,code:"GUEST_NEEDS_PASSWORD",error:"ID ini masih akun pengunjung tanpa password. Buka Daftar akun untuk mengaktifkannya terlebih dahulu."},409);
   if (await userBan(user.id, env)) return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
   const iterations = Math.max(100000, Math.min(1000000, Number(user.password_iterations) || ITERATIONS));
   if (!equal(await passwordDigest(password, user.password_salt, iterations), String(user.password_hash || ""))) {
@@ -561,6 +613,10 @@ export async function handleAuthRequest(request, env) {
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
   if (path === "/api/auth/logout" && request.method === "POST") return logout(request, env);
+  if (path === "/api/auth/guest/claim" && request.method === "POST") {
+    if(!ready(env))return reply({ok:false,code:"AUTH_NOT_CONFIGURED",error:"Database akun belum siap."},503);
+    try{return await claimGuestAccount(request,env)}catch(error){console.error("[ARYANZZ_AUTH] guest_claim_failed",error instanceof Error?error.name:"unknown");return reply({ok:false,code:"GUEST_CLAIM_UNAVAILABLE",error:"Aktivasi ID belum berhasil. Periksa sesi perangkat atau database."},503)}
+  }
   const moderationReady=!!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&String(env.AUTH_SESSION_SECRET||"").length>=32;
   if(path==="/api/auth/admin/ban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"ban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
   if(path==="/api/auth/admin/unban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"unban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
