@@ -106,7 +106,7 @@ assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),
 assert.ok(page.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"'));
 assert.ok(page.includes('const ok=await window.ARYANZZAudioMP3?.downloadSmart?.('));
 assert.ok(page.includes('window.ARYANZZAudioMP3?.downloadSmart?.({'));
-assert.ok(page.includes('actions.append(play);'));
+assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
 console.log("ARYANZZ same-source MP3: Spotify cross-provider block, YouTube audio job and in-card source identity PASS");
