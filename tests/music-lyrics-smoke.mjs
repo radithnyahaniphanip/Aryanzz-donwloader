@@ -21,7 +21,7 @@ const players=readFileSync("public/music-finder-players.js","utf8");
 new Function(players);
 assert.match(players,/youtube-nocookie\.com\/embed/);
 assert.match(players,/open\.spotify\.com\/embed/);
-assert.match(players,/encrypted-media/);
+assert.match(html,/allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"/);
 assert.match(players,/\/api\/search/);
 assert.match(html,/id="musicSpotifyPlay"/);
 assert.match(html,/id="musicYoutubeResults"/);
