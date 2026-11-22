@@ -94,7 +94,7 @@ function chooseModel(input,entitlement){
 }
 async function runSmartText(env,profile,effort,messages,system){
  const options=modelRunOptions(profile,effort,system,messages);
- if(profile.twoPass||effort.id==="extreme"||effort.id==="hard-extreme"){
+ if(profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)){
   const planner=profile.twoPass?"@cf/openai/gpt-oss-20b":profile.engine;
   const outline=await runChatInference(env,planner,{
    messages:[{role:"system",content:"Buat kerangka tugas singkat dalam bahasa pengguna. Maksimal 130 kata. Tanpa penalaran pribadi."},...messages.slice(-5)],
@@ -107,7 +107,7 @@ async function runSmartText(env,profile,effort,messages,system){
   // A paying member is never silently billed for a premium profile when a lower-cost model answered.
   fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null
  });
- if(!profile.review && effort.id!=="hard-extreme")return draft;
+ if(!profile.review && !["hard-extreme","ultra-extreme","astra-max"].includes(effort.id))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
  // Failure to review does not discard an otherwise valid first response.
  try{
