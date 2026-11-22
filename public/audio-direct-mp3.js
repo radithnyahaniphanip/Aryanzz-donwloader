@@ -9,6 +9,7 @@ const PUBLIC_AUDIO_HOSTS=["soundcloud.com","on.soundcloud.com","bandcamp.com","a
 function publicAudioUrl(raw){
   let u;try{u=new URL(raw)}catch{return null}
   if(u.protocol!=="https:"||u.username||u.password||u.port||String(raw).length>850)return null;
+  u.hash="";
   const host=u.hostname.toLowerCase();
   if(!PUBLIC_AUDIO_HOSTS.some(domain=>host===domain||host.endsWith("."+domain))||
     u.pathname==="/"||u.pathname.length<3)return null;
