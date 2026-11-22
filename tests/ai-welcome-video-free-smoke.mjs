@@ -45,6 +45,8 @@ class FakeD1 {
      }else{
       const key=a[0];if(!db.ledger.has(key)){db.ledger.set(key,a[2]);changes=1;}
      }
+    }else if(sql.startsWith("INSERT INTO ai_credit_ledger(id,user_id,amount,reason,created_at) VALUES")){
+     if(!db.ledger.has(a[0])){db.ledger.set(a[0],a[2]);changes=1;}
     }else throw Error("UNEXPECTED_RUN: "+sql);
     return {meta:{changes}};
    }
