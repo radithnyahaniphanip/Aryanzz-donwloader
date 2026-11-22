@@ -538,7 +538,7 @@ export async function handleAIStudio(request,env){
    error:"Kredit video tidak cukup ("+cost+" ARYANZZ Credits untuk konfigurasi ini)."},402);}
   try{
    const draft=effort.id==="low"||effort.id==="medium";
-   const resolution=["extreme","hard-extreme"].includes(effort.id)?"1080p":"720p";
+   const resolution=["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p";
    const output=await env.AI.run("pruna/p-video",{
     prompt,duration,resolution,aspect_ratio:ratio,draft,disable_safety_filter:false,save_audio:true
    });
