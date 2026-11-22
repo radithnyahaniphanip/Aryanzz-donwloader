@@ -24,8 +24,10 @@ export async function creditBalance(db,userId){
  // Keep existing wallets unchanged. Legacy users never receive a bonus just
  // because they opened AI Studio for the first time after this deployment.
  await db.prepare("INSERT OR IGNORE INTO ai_credit_wallet(user_id,balance,updated_at) VALUES(?1,0,?2)").bind(userId,now).run();
- const owner=await db.prepare("SELECT created_at AS createdAt FROM auth_users WHERE id=?1").bind(userId).first();
- if(Number(owner?.createdAt||0)>=WELCOME_BONUS_START){
+ const owner=await db.prepare("SELECT created_at AS createdAt,role FROM auth_users WHERE id=?1").bind(userId).first();
+ // Only fully registered, new account IDs receive this substantial bonus.
+ // Creating disposable anonymous guest IDs must not mint 1,000 credits.
+ if(owner?.role==="member"&&Number(owner.createdAt||0)>=WELCOME_BONUS_START){
   // The grant record and balance update are committed in the same D1 transaction.
   // A partially failed database call is safe to retry; applied_at is the guard.
   await db.prepare("INSERT OR IGNORE INTO ai_welcome_grants(user_id,amount,created_at,applied_at) VALUES(?1,?2,?3,NULL)")
