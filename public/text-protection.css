@@ -15,3 +15,11 @@ input,textarea{cursor:text!important}
   color:inherit!important;
   background:transparent!important;
 }
+
+/* AI chat is intentionally selectable on touch and desktop. */
+#aiStudio,#aiStudio *,#aiStudio *::before,#aiStudio *::after{
+ -webkit-user-select:text!important;user-select:text!important;
+ -webkit-touch-callout:default!important;
+}
+#aiStudio button,#aiStudio select,#aiStudio option,#aiStudio summary{-webkit-user-select:none!important;user-select:none!important}
+#aiStudio ::selection{color:#081629!important;background:#92d5ff!important}
