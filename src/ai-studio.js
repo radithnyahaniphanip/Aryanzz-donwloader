@@ -1,8 +1,9 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite} from "./ai-website-reader.js";
+import {autoLookup} from "./ai-auto-web.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,publicAiCatalog,rankOf,modelRunOptions} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
@@ -67,7 +68,7 @@ async function ensureAiModelSettings(db){
 async function getAiModelSettings(db,userId){
  await ensureAiModelSettings(db);
  const row=await db.prepare("SELECT model_id AS model,effort_id AS effort FROM ai_model_preferences WHERE user_id=?1").bind(userId).first();
- return {model:profileOf(row?.model)?.id||"topus",effort:effortOf(row?.effort)?.id||"low"};
+ return {model:profileOf(row?.model)?.id||"topux",effort:effortOf(row?.effort)?.id||"low"};
 }
 async function putAiModelSettings(db,userId,model,effort){
  await ensureAiModelSettings(db);
@@ -84,9 +85,9 @@ async function bodyOf(request){
 }
 const responseText=aiResponseText;
 function chooseModel(input,entitlement){
- const profile=profileOf(String(input?.model||"topus")),effort=effortOf(String(input?.effort||"low"));
+ const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Pilihan model atau tingkat kemampuan AI tidak dikenal."};
- if(rankOf(entitlement.tier)<rankOf(profile.minTier)||(!entitlement.active&&effort.id!=="low")){
+ if(!canUseProfile(profile,entitlement)||(!entitlement.active&&effort.id!=="low")){
   return {ok:false,code:"AI_MODEL_LOCKED",error:"Model atau tingkat kemampuan ini memerlukan membership yang sesuai dan masih aktif."};
  }
  return {ok:true,profile,effort};
@@ -119,13 +120,13 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/wallet"&&request.method==="GET"){
   const [balance,membership,free]=await Promise.all([creditBalance(db,user.id),memberEntitlement(db,user.id),freeWindow(db,user.id)]);
   return reply({ok:true,balance,trial:false,purchasesEnabled:false,costs:CREDIT_COSTS,
-   membership,free:{...free,active:!membership.active},catalog:publicAiCatalog(membership.tier),
+   membership,free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
    note:"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
  }
  if(path==="/api/ai/profile"&&request.method==="GET"){
   const [balance,persona,membership]=await Promise.all([creditBalance(db,user.id),personaFor(db,user.id),memberEntitlement(db,user.id)]);
   return reply({ok:true,name:"ARYANZZ AI",identity:"Asisten AI digital",persona,balance,trial:false,membership,
-   availableModels:publicAiCatalog(membership.tier).models,model:TEXT_MODEL,imageModel:IMAGE_MODEL});
+   availableModels:publicAiCatalog(membership).models,model:TEXT_MODEL,imageModel:IMAGE_MODEL});
  }
  if(path==="/api/ai/profile"&&request.method==="POST"){
   const saved=await savePersona(db,user.id,await bodyOf(request));
@@ -136,7 +137,7 @@ export async function handleAIStudio(request,env){
   const membership=await memberEntitlement(db,user.id);
   const saved=await getAiModelSettings(db,user.id);
   const selected=chooseModel(saved,membership);
-  return reply({ok:true,model:selected.ok?saved.model:"topus",effort:selected.ok?saved.effort:"low",
+  return reply({ok:true,model:selected.ok?saved.model:"topux",effort:selected.ok?saved.effort:"low",
    membership:membership.tier,savedModel:saved.model,savedEffort:saved.effort,
    notice:selected.ok?null:"Pengaturan sebelumnya terkunci karena masa membership berakhir."});
  }
@@ -178,14 +179,13 @@ export async function handleAIStudio(request,env){
   const membership=await memberEntitlement(db,user.id);
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
-  const {profile,effort}=selection,useWeb=body?.web===true;
-  if(!membership.active&&useWeb)return reply({ok:false,code:"AI_WEB_MEMBER_ONLY",error:"Cari internet membutuhkan membership aktif."},403);
-  const cost=priceForAI(profile,effort,"chat",useWeb);
+  const {profile,effort}=selection;
+  const cost=priceForAI(profile,effort,"chat");
   const charged=await charge(db,user,request,env,"chat");
   if(!charged.ok)return reply(charged,429);
   let reserved;
   try{reserved=membership.active
-    ?await reserveCredits(db,user.id,cost,"chat_"+profile.id+"_"+effort.id+(useWeb?"_web":""))
+    ?await reserveCredits(db,user.id,cost,"chat_"+profile.id+"_"+effort.id)
     :await reserveFreeMessage(db,user.id);}
   catch(error){await charged.refund();throw error;}
   if(!reserved){
@@ -196,8 +196,10 @@ export async function handleAIStudio(request,env){
   try{
    const prior=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
    const persona=await personaFor(db,user.id);
-   const sources=useWeb?await searchCurrentWeb(env,text,prior):[];
-   let websiteContext="";
+   const lookup=await autoLookup(searchCurrentWeb,env,text,prior);
+   const sources=[...lookup.sources];
+   let websiteContext=lookup.reason==="WEB_UNAVAILABLE"?
+     "\nPencarian online otomatis diperlukan tetapi belum tersedia. Jawab hanya berdasarkan pengetahuan tanpa mengarang sumber terbaru; jelaskan bila informasi belum terverifikasi.\n":"";
    const suppliedUrl=firstWebsiteLink(text);
    if(suppliedUrl){
     try{
@@ -223,7 +225,7 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
-    engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,
+    engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await creditBalance(db,user.id),spent:membership.active?cost:0,
     free:!membership.active?await freeWindow(db,user.id):null});
   }catch(error){
@@ -235,8 +237,8 @@ export async function handleAIStudio(request,env){
      category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
      category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
      "Model AI tidak menghasilkan jawaban. Coba lagi atau ganti model.";
-   return reply({ok:false,code:useWeb?"AI_WEB_SEARCH_UNAVAILABLE":"AI_MODEL_UNAVAILABLE",category,
-     error:(useWeb?"Pencarian web atau model gagal. ":"")+detail+" Jatah atau kredit telah dikembalikan."},category==="QUOTA"?429:502);
+   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,
+     error:detail+" Jatah atau kredit telah dikembalikan."},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
