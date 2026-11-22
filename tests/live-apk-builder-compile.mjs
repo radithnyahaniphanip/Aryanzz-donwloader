@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// Retest Python with Railway 1GB-safe Gradle daemon settings.
+// Diagnose Gradle exception root cause on Chaquopy-enabled Railway build (post stacktrace).
 // This is a one-time read-only QA of build infrastructure except for creating
 // short-lived test APK jobs. No real accounts, credentials, or payments used.
 const origin = "https://aryanzz-donwloader.aryanz.workers.dev";
