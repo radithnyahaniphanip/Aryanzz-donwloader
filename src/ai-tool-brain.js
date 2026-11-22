@@ -1,0 +1,39 @@
+/* Accurate server-side knowledge of first-party ARYANZZ tools.
+ * Only explicitly wired APIs (AI chat, website reader, web search, media generation)
+ * are executable by the model. Other features open through user-selected UI links. */
+export const FIRST_PARTY_TOOL_DIRECTORY=Object.freeze([
+ {panel:"codeToApk",name:"Code to APK",description:"Editor HTML/CSS/JS, Java dan Python, preview browser serta build Android",pattern:/\b(apk|android|code to apk|build app|python|javascript|html|game)\b/i},
+ {panel:"toolbox100",name:"100 Tools Lab",description:"Kumpulan utilitas lokal untuk teks, angka, JSON, data, warna dan file",pattern:/\b(json|regex|text tools|toolbox|kalkulator|konversi data)\b/i},
+ {panel:"v1LightTools",name:"Local Tools Studio",description:"Video Metadata, frame extraction, EXIF, ZIP, CSV, JWT, Regex",pattern:/\b(exif|jwt|zip|csv|metadata|frame|extractor)\b/i},
+ {panel:"musicFinder",name:"Music Finder",description:"Cari identitas lagu dari media publik atau input pengguna",pattern:/\b(cari lagu|identifikasi lagu|musik apa|music finder|judul lagu)\b/i},
+ {panel:"audioStudio",name:"MP4 ke MP3",description:"Konversi audio/video lokal dan ekspor dari file yang diizinkan",pattern:/\b(mp3|convert audio|ekstrak audio|converter)\b/i},
+ {panel:"editor",name:"Video Editor Studio",description:"Trim, teks, filter, transisi, soundtrack dan ekspor lokal",pattern:/\b(edit video|editor video|trim|subtitle|video editor)\b/i},
+ {panel:"imageTools",name:"Image Studio",description:"Edit gambar, resolusi, ukuran, kompresi dan ekspor",pattern:/\b(edit gambar|edit foto|resize|kompres gambar|image studio)\b/i},
+ {panel:"emoteStudio",name:"Emote Studio",description:"Stiker PNG/WebP, GIF dan stiker dalam video",pattern:/\b(stiker|emote|gif|webp)\b/i},
+ {panel:"avatarStudio",name:"Avatar Studio",description:"Buat avatar bergaya anime, pixel, komik dan robot secara lokal",pattern:/\b(avatar|pixel art|anime avatar)\b/i},
+ {panel:"waQuoteTools",name:"WA Quote Generator",description:"Mockup percakapan WhatsApp sebagai gambar",pattern:/\b(quote wa|whatsapp quote|mockup chat)\b/i},
+ {panel:"qrTools",name:"QR Generator",description:"Membuat QR dari teks atau URL secara lokal",pattern:/\b(qr code|qr generator|kode qr)\b/i},
+ {panel:"pdfTools",name:"PDF & Text Tools",description:"Utilitas berkas PDF dan pengolahan teks lokal",pattern:/\b(pdf|dokumen)\b/i},
+ {panel:"speed",name:"Internet Speed Test",description:"Ukur kecepatan dan latensi jaringan",pattern:/\b(speedtest|speed test|kecepatan internet|latensi)\b/i},
+ {panel:"gradientStudio",name:"Gradient Studio",description:"Generator CSS gradient dan PNG",pattern:/\b(gradient|gradasi)\b/i},
+ {panel:"fileHash",name:"File Hash Checker",description:"Hash file SHA-256/384/512",pattern:/\b(sha256|sha-256|file hash|checksum)\b/i},
+ {panel:"languageStudio",name:"Language Studio",description:"Pilihan bahasa dan penerjemahan website",pattern:/\b(bahasa website|language studio|translate website)\b/i},
+ {panel:"linkBypass",name:"Link Bypass",description:"Memeriksa URL tujuan pengalihan shortlink publik",pattern:/\b(shortlink|redirect|sfl.gl|sf1.gl)\b/i},
+ {panel:"checker",name:"Website Checker",description:"Validasi URL dan pemeriksaan berbasis browser",pattern:/\b(website checker|cek url|validasi website)\b/i},
+ {panel:"mediaStudio",name:"Media Studio Pro",description:"Pustaka dan pemutaran file media lokal",pattern:/\b(media studio|pustaka media)\b/i},
+ {panel:"queue",name:"Smart Queue",description:"Antrean pengunduhan media publik yang didukung",pattern:/\b(antrian unduhan|antrean unduhan|smart queue)\b/i}
+]);
+export function toolBrainFor(message){
+ const query=String(message||"");
+ const recommendations=FIRST_PARTY_TOOL_DIRECTORY.filter(entry=>entry.pattern.test(query)).slice(0,3)
+  .map(({panel,name,description})=>({panel,name,description}));
+ return {
+  recommendations,
+  context:"Katalog alat ARYANZZ yang tersedia melalui antarmuka, bukan semua alat otomatis dieksekusi: "+
+   FIRST_PARTY_TOOL_DIRECTORY.map(t=>t.name+" ["+t.panel+"]").join("; ")+
+   ". Alat internet yang benar-benar dapat dijalankan oleh sistem AI hanyalah pencarian web bila tersedia dan pembaca URL publik. "+
+   "Generator gambar/video/audio hanya bisa dijalankan lewat mode AI yang terhubung dengan penyedia dan jatah pengguna. "+
+   "Untuk fitur lain, jelaskan kegunaannya dan arahkan pengguna ke tombol Alat & Plugin atau tombol Buka Alat. "+
+   "Jangan mengklaim sudah membuka, mengedit, mengunduh, atau membangun APK hanya karena alat ada dalam katalog."
+ };
+}
