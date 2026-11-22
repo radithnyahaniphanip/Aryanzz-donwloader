@@ -243,6 +243,22 @@ function addSources(card,sources){
  const official=sources.map(s=>officialMediaPlayer(s.url)).find(Boolean);
  if(official&&!card.parentElement?.querySelector(".is-user .ary-ai-official-media"))card.append(official);
 }
+function addToolSuggestions(card,suggestions){
+ if(!Array.isArray(suggestions)||!suggestions.length)return;
+ const row=document.createElement("div");row.className="ary-ai-tool-recommendations";
+ const title=document.createElement("small");title.textContent="Alat ARYANZZ yang sesuai";
+ row.append(title);
+ for(const suggestion of suggestions.slice(0,3)){
+  const candidate=document.getElementById(String(suggestion.panel||""));
+  if(!candidate||!candidate.classList.contains("panel"))continue;
+  const btn=document.createElement("button");btn.type="button";
+  btn.textContent="Buka "+String(suggestion.name||"Alat").slice(0,45);
+  btn.title=String(suggestion.description||"");
+  btn.addEventListener("click",()=>window.aryanzzShowPanel?.(suggestion.panel));
+  row.append(btn);
+ }
+ if(row.querySelector("button"))card.append(row);
+}
 function addImage(src,text){
  const card=addMessage("assistant","");
  const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
@@ -328,6 +344,20 @@ function initTools(){
    $("aryAiAdvanced").open=false;
   });
   list.append(b);
+ }
+ const websiteTools=[...document.querySelectorAll("#allTools .tool[data-panel]")]
+  .filter(el=>el.dataset.panel&&el.dataset.panel!=="aiStudio");
+ if(websiteTools.length){
+  const heading=document.createElement("div");heading.className="ary-ai-unified-tools-heading";
+  heading.textContent="Semua alat website ("+websiteTools.length+" menu) · dibuka sesuai membership";
+  list.append(heading);
+  for(const original of websiteTools){
+   const item=document.createElement("button");item.type="button";item.className="ary-ai-site-tool";
+   const strong=document.createElement("strong");strong.textContent=original.querySelector(".ico")?.textContent?.trim()+" "+(original.querySelector("b")?.textContent||"Alat");
+   const desc=document.createElement("small");desc.textContent=original.querySelector("small")?.textContent||"Buka alat ARYANZZ";
+   item.append(strong,desc);item.addEventListener("click",()=>{toggleTools(false);original.click();});
+   list.append(item);
+  }
  }
 }
 function toggleTools(open){
@@ -418,7 +448,7 @@ async function send(){
     threadId=data.threadId;lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
-    addSources(response,data.sources);updateCredits(data.credits);
+    addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     note(data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
