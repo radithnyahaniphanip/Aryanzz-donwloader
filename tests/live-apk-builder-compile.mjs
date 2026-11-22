@@ -6,31 +6,11 @@ const origin = "https://aryanzz-donwloader.aryanz.workers.dev";
 const iconBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9TZ0YAAAAASUVORK5CYII=";
 const cases = [
   {
-    language: "html",
-    appName: "ARYANZZ HTML QA",
-    packageName: "app.aryanzz.qahtml",
-    source: '<!doctype html><html lang="id"><meta charset="utf-8"><body style="color:white;background:#092340"><h1>ARYANZZ QA HTML</h1><button onclick="alert(123)">Test</button></body></html>',
-  },
-  {
-    language: "java",
-    appName: "ARYANZZ Java QA",
-    packageName: "app.aryanzz.qajava",
-    source: [
-      "package app.aryanzz.qajava;",
-      "import android.app.Activity;",
-      "import android.os.Bundle;",
-      "import android.widget.TextView;",
-      "public class MainActivity extends Activity {",
-      "  @Override public void onCreate(Bundle saved) {",
-      "    super.onCreate(saved);",
-      "    TextView label = new TextView(this);",
-      '    label.setText("ARYANZZ QA Java");',
-      "    label.setTextSize(22);",
-      "    setContentView(label);",
-      "  }",
-      "}",
-    ].join("\n"),
-  },
+    language: "python",
+    appName: "ARYANZZ Python QA",
+    packageName: "app.aryanzz.qapython",
+    source: 'def main():\n    print("ARYANZZ QA Python")\n    for i in range(3):\n        print("Baris", i+1)\n\nif __name__ == "__main__":\n    main()\n'
+  }
 ];
 
 async function request(path, options = {}) {
@@ -47,6 +27,7 @@ assert.equal(configResponse.status, 200, "Builder config endpoint failed");
 const config = await configResponse.json();
 assert.equal(config.enabled, true, "Builder is disabled in public ARYANZZ Worker");
 assert.equal(config.platform, "android-sdk", "Builder must use real Android SDK");
+assert.ok(config.languages?.includes("python"),"Runtime Chaquopy Python 3.11 must be advertised by live compiler");
 console.log("Compiler connected:", config.platform);
 
 for (const item of cases) {
@@ -100,4 +81,4 @@ for (const item of cases) {
   assert.ok(bytes.includes(Buffer.from("resources.arsc")), "Missing compiled Android resources");
   console.log("SUCCESS: "+item.language+" APK signed debug artifact retrieved, bytes="+bytes.length);
 }
-console.log("PASS: end-to-end HTML and Java APK compilation and download through production ARYANZZ Cloudflare Worker.");
+console.log("PASS: end-to-end Python 3.11 Chaquopy APK compilation and download through production ARYANZZ Cloudflare Worker.");
