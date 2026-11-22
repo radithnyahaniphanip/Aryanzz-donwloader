@@ -25,7 +25,7 @@ assert.equal(toolBrainFor("Cek EXIF foto").recommendations[0].panel,"v1LightTool
 const qaNow=Date.parse("2026-11-23T10:00:00+07:00");
 function makeDb(){
  const rows=new Map(),key=(sub,day,action)=>[sub,day,action].join("|");
- return {prepare(sql){return {bind(...params){return {
+ return {prepare(sql){return {async first(){return {n:3}},bind(...params){return {
   async first(){
    if(sql.includes("sqlite_master"))return {n:3};
    if(sql.includes("ai_membership_access"))return null;
