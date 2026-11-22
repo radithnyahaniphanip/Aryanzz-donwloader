@@ -2227,10 +2227,17 @@ function socialNetworkPlan(selected=0){
       if(runId!==analysisRunId)return;
       // Cached audio metadata is not a current, verified download source. Media
       // saved as real offline files remains accessible through Pustaka separately.
-      const cachedAudioInfo=info?._aryanzzCached===true&&
-        !!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
+      const cachedAudioInfo=info?._aryanzzCached===true&&(
+        requestedMediaMode==="audio"||!!catalogPlatform?.mediaModes?.includes("audio")||
+        Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="audio")
+      );
       if(cachedAudioInfo){
-        info={...info,formats:[],providerReady:false,offlineMetadataOnly:true};
+        const onlyAudio=!!catalogPlatform?.mediaModes?.includes("audio")&&
+          !catalogPlatform?.mediaModes?.includes("video");
+        const remaining=onlyAudio||requestedMediaMode==="audio"?[]
+          :(Array.isArray(info.formats)?info.formats:[]).filter(item=>item?.mode!=="audio");
+        // Cached audio/CDN links expire; only locally stored real files work offline.
+        info={...info,formats:remaining,providerReady:false,offlineMetadataOnly:true};
         intro.textContent="Info audio tersimpan di perangkat · aktifkan Online untuk memeriksa file MP3.";
       }
       // Mode Cepat is adaptive: if a provider returns only metadata, an embed-only
