@@ -3,6 +3,19 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-remove-automatic-tool-video-buttons",
+      "type": "fix",
+      "title": "Tombol Tonton cara pakai dihapus dari seluruh halaman",
+      "body": "Tombol panduan video otomatis yang sebelumnya muncul di atas Pustaka, Profil, Membership, dan berbagai alat kini tidak lagi dibuat.",
+      "details": [
+        "Modul yang menambahkan tombol ▶ Tonton cara pakai otomatis ke setiap panel sudah dihapus.",
+        "Style dan pemuatan videonya dibuang dari Beranda, Pusat Alat, dan cache aplikasi offline.",
+        "Pustaka kini langsung menampilkan judul dan kontrol utamanya tanpa tombol video di atas.",
+        "Semua fungsi Alat, 100 Tools Lab, serta Pusat Panduan Interaktif yang terpisah tetap tersedia.",
+        "Pengujian desktop dan Android memeriksa tidak ada tombol tutorial otomatis yang kembali."
+      ]
+    },
+    {
       "id": "v2-20261122-ads-three-hours-permanent-membership",
       "type": "update",
       "title": "Sistem iklan dan Membership diperbarui",
