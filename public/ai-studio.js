@@ -2,11 +2,11 @@
 const root=document.getElementById("aiStudio");if(!root)return;
 const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
-const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode"),web=$("aryAiWeb");
+const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
-const COST={chat:1,image:5,webExtra:2};
+const COST={chat:1,image:5};
 const asText=v=>String(v??"");
 function note(message,bad=false){status.textContent=message;status.dataset.error=bad?"true":"false";}
 async function api(path,options={}){
@@ -29,15 +29,15 @@ function resetLabel(){
  return "Gratis: "+(free.remaining??10)+"/10 pertanyaan · Reset "+hours+"j "+minutes+"m";
 }
 function buildChoices(){
- const previous=modelChoice.value||"topus";
+ const previous=modelChoice.value||"topux";
  modelChoice.replaceChildren();
  for(const model of catalog.models||[]){
   const option=document.createElement("option");option.value=model.id;
-  option.textContent=model.name+(model.unlocked?"":" 🔒 "+model.minTier.toUpperCase());
+  option.textContent=model.name+(model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
   option.disabled=!model.unlocked;modelChoice.append(option);
  }
  const chosen=(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
-  (catalog.models||[]).find(p=>p.unlocked)?.id||"topus";
+  (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
  for(const option of effortChoice.options)option.disabled=!membership.active&&option.value!=="low";
  if(!membership.active)effortChoice.value="low";
@@ -46,7 +46,6 @@ function buildChoices(){
  const videoOpt=mode.querySelector('option[value="video"]');
  if(videoOpt){videoOpt.disabled=false;videoOpt.textContent=videoEnabled?"🎬 Buat video":"🎬 Video AI · perlu aktivasi";}
  if(!membership.active&&mode.value==="image")mode.value="chat";
- web.disabled=!membership.active||mode.value==="image";if(!membership.active)web.checked=false;
  updateCost();
 }
 async function wallet(){
@@ -87,11 +86,10 @@ function priceForChoice(){
 function updateCost(){
  const image=mode.value==="image",video=mode.value==="video";
  const factor=({low:1,medium:2,high:3,extreme:5,"hard-extreme":8})[effortChoice.value]||1;
- const cost=video?25*factor:priceForChoice()+(image?0:web.checked?COST.webExtra:0);
+ const cost=video?25*factor:priceForChoice();
  $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":image?"gambar":"pesan"):resetLabel();
  $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
- web.disabled=!membership.active||image||video;web.closest("label").hidden=!membership.active||image||video;
- const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topus 2.4";
+ const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
 }
@@ -99,7 +97,7 @@ function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
  busy=value;$("aryAiSend").disabled=value;$("aryAiNew").disabled=value;
  $("aryAiNewTop").disabled=value;$("aryAiDelete").disabled=value;mode.disabled=value;prompt.disabled=value;
- modelChoice.disabled=value;effortChoice.disabled=value;web.disabled=value||!membership.active;
+ modelChoice.disabled=value;effortChoice.disabled=value;
  $("aryAiSend").textContent=value?"…":"➤";
 }
 function showEmpty(){
@@ -252,7 +250,7 @@ async function send(){
  if(video&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){note(videoEnabled?"Video memerlukan Ultra atau Max.":"Provider video belum diaktifkan di Cloudflare.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
  setBusy(true);
- note(image?"Menghasilkan gambar…":web.checked?"Mencari referensi dan menyusun jawaban…":"Menyusun jawaban…");
+ note(image?"Menghasilkan gambar…":video?"Membuat video…":"Menyiapkan jawaban · pencarian internet berjalan otomatis jika diperlukan…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text);
  try{
@@ -265,10 +263,10 @@ async function send(){
    addVideo(data.video,text);updateCredits(data.credits);
    note("Video MP4 5 detik berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
   }else{
-   const data=await post("chat",{threadId,message:text,web:web.checked,model:modelChoice.value,effort:effortChoice.value});
+   const data=await post("chat",{threadId,message:text,model:modelChoice.value,effort:effortChoice.value});
    threadId=data.threadId;lastAnswer=data.message.content;const response=addMessage("assistant",lastAnswer);
    addSources(response,data.sources);updateCredits(data.credits);
-   note(web.checked&&data.sources?.length?"Jawaban dengan sumber internet selesai.":"Percakapan tersimpan.");
+   note(data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    await listThreads();
   }
   prompt.value="";void wallet();
@@ -322,7 +320,6 @@ prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.hei
 mode.addEventListener("change",()=>{updateCost();note(mode.value==="image"?"Mode gambar AI aktif.":"Mode percakapan aktif.");});
 modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
-web.addEventListener("change",updateCost);
 window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});
 setInterval(()=>{if(!busy&&root.classList.contains("active")&&!membership.active)updateCost();},60000);
 $("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classList.contains("ai-history-open")));
