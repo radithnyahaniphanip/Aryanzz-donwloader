@@ -2,6 +2,20 @@
 (()=>{"use strict";
 const API="/api/scrapr/youtube/audio";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+const PUBLIC_AUDIO_HOSTS=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
+  "audiomack.com","mixcloud.com","spreaker.com","podbean.com","buzzsprout.com",
+  "acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com"];
+function publicAudioUrl(raw){
+  let u;try{u=new URL(raw)}catch{return null}
+  if(u.protocol!=="https:"||u.username||u.password||u.port||String(raw).length>850)return null;
+  const host=u.hostname.toLowerCase();
+  if(!PUBLIC_AUDIO_HOSTS.some(domain=>host===domain||host.endsWith("."+domain))||
+    u.pathname==="/"||u.pathname.length<3)return null;
+  return u.href;
+}
+function canDownload(raw){return !!(videoId(raw)||publicAudioUrl(raw))}
+
 function videoId(raw){
   let u;try{u=new URL(raw)}catch{return null}
   if(u.protocol!=="https:"||u.username||u.password||u.port)return null;
@@ -29,27 +43,30 @@ function showLink(status,href,title){
 }
 const running=new Set();
 async function download(raw,button,status,bitrate=192){
-  const id=videoId(raw);
-  if(!id){if(status)status.textContent="Tautan ini bukan video YouTube yang valid. Gunakan pemeriksaan audio sumber.";return false}
-  if(running.has(id)){if(status)status.textContent="Audio ini sedang diproses.";return false}
-  running.add(id);
+  const id=videoId(raw),publicSource=id?null:publicAudioUrl(raw);
+  if(!id&&!publicSource){if(status)status.textContent="Sumber ini tidak menyediakan jalur MP3 publik. Gunakan Cari audio alternatif.";return false}
+  const key=id||publicSource;
+  if(running.has(key)){if(status)status.textContent="Audio ini sedang diproses.";return false}
+  running.add(key);
+  const endpoint=id?API:"/api/scrapr/public/audio";
   const label=button?.textContent||"⬇ Unduh MP3";
   if(button){button.disabled=true;button.textContent="Menyiapkan MP3…"}
   if(status)status.textContent="Meminta audio-only ke server. Tidak mengunduh MP4.";
   try{
-    const job=await jsonRequest(API+"/jobs",{method:"POST",
-      headers:{"content-type":"application/json"},body:JSON.stringify({videoId:id,bitrate:Number(bitrate)||192})});
+    const job=await jsonRequest(endpoint+"/jobs",{method:"POST",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify(id?{videoId:id,bitrate:Number(bitrate)||192}:{sourceUrl:publicSource,bitrate:Number(bitrate)||192})});
     if(!/^[a-f0-9-]{36}$/.test(String(job.id||"")))throw Error("Server tidak mengembalikan ID pekerjaan yang valid.");
     let complete=null;
     for(let n=0;n<75;n++){
       await sleep(2000);
-      const state=await jsonRequest(API+"/jobs/"+job.id);
+      const state=await jsonRequest(endpoint+"/jobs/"+job.id);
       if(state.status==="failed")throw Error(state.error||"Sumber audio tidak bisa diambil.");
       if(state.status==="ready"&&state.fileReady===true){complete=state;break}
       if(status)status.textContent="Mengolah audio MP3… "+Math.min(99,Math.round(Number(state.progress)||0))+"%";
     }
     if(!complete)throw Error("Pembuatan MP3 melewati waktu tunggu. Coba audio lain.");
-    const href=API+"/jobs/"+job.id+"/file";
+    const href=endpoint+"/jobs/"+job.id+"/file";
     if(status){status.replaceChildren();const message=document.createElement("small");message.className="muted";message.textContent="File MP3 siap · "+Math.max(0,Math.round(Number(complete.bytes)||0)/1048576*10)/10+" MB. Unduhan dikirim ke browser.";status.append(message,document.createElement("span"));}
     showLink(status,href,complete.title||"aryanzz-audio");
     if(button)button.textContent="⬇ Unduh MP3 lagi";
@@ -59,11 +76,11 @@ async function download(raw,button,status,bitrate=192){
     if(button)button.textContent=label;
     return false;
   }finally{
-    running.delete(id);if(button)button.disabled=false;
+    running.delete(key);if(button)button.disabled=false;
   }
 }
 function addFallback(container,raw,title="⬇ Unduh MP3 · server audio"){
-  if(!container||!videoId(raw)||container.querySelector(".ary-direct-mp3-panel"))return false;
+  if(!container||!canDownload(raw)||container.querySelector(".ary-direct-mp3-panel"))return false;
   const panel=document.createElement("div");panel.className="ary-direct-mp3-panel";
   panel.style.cssText="display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;margin:12px 0;padding:12px;border:1px solid #41658c;border-radius:12px;background:#112138";
   const button=document.createElement("button");button.type="button";button.className="primary";button.textContent=title;
@@ -75,5 +92,5 @@ function addFallback(container,raw,title="⬇ Unduh MP3 · server audio"){
   button.addEventListener("click",()=>download(raw,button,status));
   panel.append(button,hint,status);container.append(panel);return true;
 }
-window.ARYANZZAudioMP3={download,addFallback,videoId};
+window.ARYANZZAudioMP3={download,addFallback,videoId,publicAudioUrl,canDownload,PUBLIC_AUDIO_HOSTS};
 })();
