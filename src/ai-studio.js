@@ -199,17 +199,20 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false}=
  if(codeTask)options.max_tokens=Math.min(8100,codeTokens);
  if(codeTask)options.messages[0].content+=" Permintaan kode: berikan berkas yang benar-benar lengkap tanpa placeholder, elipsis atau TODO. Untuk web/game gunakan satu blok HTML utuh (termasuk CSS dan JavaScript); untuk Python satu blok python lengkap. Tutup setiap tag, blok dan pagar kode. Jangan memotong di tengah fungsi. Bila tugas terlalu besar, kerjakan versi minimal yang berfungsi penuh terlebih dahulu.";
  if(!faster&&(profile.twoPass&&codeTask||["hard-extreme","ultra-extreme","astra-max"].includes(effort.id)&&codeTask)){
-  const planner=profile.twoPass?"@cf/openai/gpt-oss-20b":profile.engine;
-  const outline=await runChatInference(env,planner,{
-   messages:[{role:"system",content:"Buat kerangka tugas singkat dalam bahasa pengguna. Maksimal 130 kata. Tanpa penalaran pribadi."},...messages.slice(-5)],
-   max_completion_tokens:700,temperature:0.3
-  });
-  const plan=outline.text.slice(0,1500);
-  options.messages[0].content+=" Gunakan rencana berikut sebagai catatan tugas, verifikasi sendiri asumsi dan jangan menyalinnya mentah: "+plan;
+  try{
+   const planner=profile.twoPass?"@cf/openai/gpt-oss-20b":profile.engine;
+   const outline=await runChatInference(env,planner,{
+    messages:[{role:"system",content:"Buat kerangka tugas singkat dalam bahasa pengguna. Maksimal 130 kata. Tanpa penalaran pribadi."},...messages.slice(-5)],
+    max_completion_tokens:700,temperature:0.3
+   });
+   options.messages[0].content+=" Gunakan rencana berikut sebagai catatan tugas, verifikasi sendiri asumsi dan jangan menyalinnya mentah: "+outline.text.slice(0,1500);
+  }catch(error){console.warn("[ARYANZZ_AI] optional_planning_skipped",error?.category||aiErrorCategory(error));}
  }
+ const fallbackEngine=profile.engine==="@cf/google/gemma-4-26b-a4b-it"?
+  "@cf/openai/gpt-oss-20b":"@cf/google/gemma-4-26b-a4b-it";
  const draft=await runChatInference(env,profile.engine,options,{
-  // A paying member is never silently billed for a premium profile when a lower-cost model answered.
-  fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null,fast:effort.id==="low"
+  // Disclose the serving engine when the selected premium primary is unavailable.
+  fallback:fallbackEngine,fast:effort.id==="low"
  });
  if(!codeTask&&isIncompleteAnswer(draft.text,draft.finishReason)){
   try{
@@ -221,6 +224,7 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false}=
    },{fallback:null,fast:effort.id==="low"});
    if(repaired.text&&!isIncompleteAnswer(repaired.text,repaired.finishReason))return repaired;
   }catch(error){console.warn("[ARYANZZ_AI] short_answer_repair_failed",String(error?.name||"error").slice(0,35));}
+  if(draft.text.trim().length>=100)return {...draft,partial:true};
   throw Object.assign(new Error("AI_INCOMPLETE_ANSWER"),{category:"INFERENCE"});
  }
  if(codeTask&&(hasIncompleteCode(draft.text)||isIncompleteAnswer(draft.text,draft.finishReason))){
@@ -440,7 +444,7 @@ export async function handleAIStudio(request,env){
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const model=await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+latestDirective+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)});
    const answer=model.text;
-   if(isIncompleteAnswer(answer,model.finishReason)||(isCodingTask(text)&&hasIncompleteCode(answer)))
+   if((!model.partial&&isIncompleteAnswer(answer,model.finishReason))||(isCodingTask(text)&&hasIncompleteCode(answer)))
     throw Object.assign(new Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
    if(answer.length>MAX_AI_OUTPUT)throw Object.assign(new Error("AI_OUTPUT_TOO_LONG"),{category:"INFERENCE"});
    if(!answer)throw Error("EMPTY_MODEL_REPLY");
@@ -454,7 +458,7 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
-    engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
+    engine:model.model,usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,
     free:freeMode?await freeWindow(db,user.id):null});
   }catch(error){
