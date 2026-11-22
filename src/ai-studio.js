@@ -1,6 +1,7 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
+import {verifyGeneratedMedia} from "./ai-media-probe.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,AI_RANK} from "./ai-membership.js";
@@ -113,6 +114,17 @@ async function reserveAiRequest(db,user,membership,cost,kind,reason){
   :reserveCredits(db,user.id,cost,reason);
 }
 const responseText=aiResponseText;
+async function refundFailedAi(charged,reserved){
+ let creditReturned=false;
+ for(let attempt=0;attempt<3&&!creditReturned;attempt++){
+  try{creditReturned=await reserved.refund()!==false;}
+  catch(error){console.warn("[ARYANZZ_AI] credit_refund_retry",attempt+1,String(error?.name||"D1Error").slice(0,28));}
+ }
+ try{await charged.refund();}catch(error){console.warn("[ARYANZZ_AI] rate_quota_refund_failed",String(error?.name||"D1Error").slice(0,28));}
+ return creditReturned;
+}
+const failedCreditsText=returned=>returned?"Kredit telah dikembalikan ke saldo akun.":"Pengembalian kredit belum dapat dikonfirmasi. Jangan ulangi pembayaran; hubungi admin dan sertakan ID akun untuk pemeriksaan saldo.";
+
 function chooseModel(input,entitlement){
  const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Pilihan model atau tingkat kemampuan AI tidak dikenal."};
@@ -413,13 +425,14 @@ export async function handleAIStudio(request,env){
    const uri=String(output?.result?.audio||output?.audio||"");
    const audio=validatePublicUrl(uri);
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
+   await verifyGeneratedMedia(audio.href,"audio");
    return reply({ok:true,audio:audio.href,format:"mp3",model:"google/lyria-3",duration:30,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    console.warn("[ARYANZZ_AI] music_failed",aiErrorCategory(error));
-   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",
-    error:"Pembuatan musik MP3 gagal. Kredit dikembalikan; periksa izin atau tagihan AI Gateway Cloudflare."},502);
+   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,
+    error:"Pembuatan musik MP3 gagal atau tautannya tidak dapat diputar. "+failedCreditsText(creditsRefunded)},502);
   }
  }
  if(path==="/api/ai/voice"&&request.method==="POST"){
@@ -450,13 +463,14 @@ export async function handleAIStudio(request,env){
    const uri=String(output?.result?.audio||output?.audio||"");
    let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
+   await verifyGeneratedMedia(audio.href,"audio");
    return reply({ok:true,audio:audio.href,format:"mp3",model:"xai/grok-tts",language:lang,voice,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    console.warn("[ARYANZZ_AI] voice_failed",aiErrorCategory(error));
-   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",
-    error:"Provider voice MP3 gagal memproses. Kredit telah dikembalikan. Periksa izin dan tagihan penyedia di Cloudflare."},502);
+   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,
+    error:"Voice-over MP3 gagal atau tautannya tidak dapat diputar. "+failedCreditsText(creditsRefunded)},502);
   }
  }
  if(path==="/api/ai/video"&&request.method==="POST"){
@@ -486,12 +500,14 @@ export async function handleAIStudio(request,env){
    const uri=String(output?.result?.video||output?.video||"");
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
+   await verifyGeneratedMedia(video.href,"video");
    return reply({ok:true,video:video.href,format:"mp4",prompt,model:"pruna/p-video",duration:5,
     resolution,draft,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] video_failed",aiErrorCategory(error));
-   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",error:"Provider video belum dapat membuat MP4. Kredit dikembalikan; periksa izin dan tagihan penyedia di Cloudflare."},502);
+   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,
+    error:"Video MP4 gagal dibuat atau tautannya tidak dapat diputar. "+failedCreditsText(creditsRefunded)},502);
   }
  }
  return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);
