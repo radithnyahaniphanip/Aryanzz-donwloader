@@ -521,7 +521,15 @@ action.addEventListener("click",()=>{
 if(item.verified&&String(item.extension||"").toLowerCase()==="mp3"&&item.downloadUrl){
 const link=document.createElement("a");link.href=item.downloadUrl;link.download=(item.title||"aryanzz-audio").replace(/[^a-z0-9 _-]/gi,"").trim().slice(0,70)+".mp3";document.body.append(link);link.click();link.remove();return;
 }
-const input=$("url");if(!input)return;input.value=item.url;setMode("link");$("analyze")?.click();$("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
+const input=$("url");if(!input||!item.url)return;
+try{
+ const target=new URL(item.url,location.origin);if(target.protocol!=="https:")return;
+ const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
+ if(platforms[source])setPlatform(source);
+ window.ARYANZZMediaIntent={url:target.href,mode:"audio"};
+ input.value=target.href;setMode("link");$("analyze")?.click();
+ $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
+}catch{};
 });
 card.append(main,action);results.append(card);return;
 }
