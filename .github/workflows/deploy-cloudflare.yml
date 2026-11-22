@@ -379,6 +379,12 @@ jobs:
           EXPECTED_BUILD_VERSION: ${{ env.EXPECTED_BUILD_VERSION }}
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
         run: node tests/live-browser-compatibility.mjs
+      - name: Verify ARYANZZ AI chat layout on 360px/390px phones and desktop
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          EXPECTED_BUILD_VERSION: ${{ env.EXPECTED_BUILD_VERSION }}
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
+        run: node tests/live-ai-studio-layout.mjs
       - name: Verify secondary Cloudflare Worker and public guest access
         continue-on-error: true
         env:
