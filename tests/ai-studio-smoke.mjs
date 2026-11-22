@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 import {handleAIStudio} from "../src/ai-studio.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js"),css=read("public/ai-studio.css"),api=read("src/index.js");
@@ -29,6 +30,43 @@ assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API 
 assert.ok(aiServer.includes("chooseModel(body,membership)"),"Premium model settings must check active membership");
 assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_preferences"),"Settings D1 table must be migrated");
 assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
+const context={window:{}};runInNewContext(read("public/ai-chat-intent.js"),context);
+const intent=context.window.ARYANZZChatMediaIntent;
+for(const [message,kind] of [
+ ["Aku mau buat gambar kucing","image"],
+ ["Tolong buatkan gambar rumah tanpa manusia","image"],
+ ["Buat video kucing 10 detik","video"],
+ ["Bikinkan animasi matahari terbit","video"],
+ ["Buat musik original bernuansa pantai","music"],
+ ["Buat lagu instrumental akustik","music"],
+ ["Bacakan ini: Halo teman-teman!","voice"],
+ ["Buat voice over MP3, teks: Selamat datang di ARYANZZ","voice"]
+]){
+ assert.equal(intent.detect(message)?.kind,kind,
+  "A direct media request must be routed from Chat without clicking a mode: "+message);
+}
+assert.equal(intent.detect("Bacakan ini: Halo teman-teman!")?.voiceText,"Halo teman-teman!");
+assert.equal(intent.detect("Buat voice over MP3, teks: Selamat datang di ARYANZZ")?.voiceText,"Selamat datang di ARYANZZ");
+for(const text of [
+ "Bagaimana cara buat gambar kucing?","Buat kode untuk membuat gambar kucing",
+ "Buat storyboard video kucing","Cari video kucing dari YouTube",
+ "Jelaskan fitur voice over MP3","Buat naskah voice over MP3","Halo apa kabar?"
+])assert.equal(intent.detect(text),null,"Informational/coding tasks must remain normal chat: "+text);
+assert.ok(html.indexOf('/ai-chat-intent.js')<html.indexOf('/ai-studio.js'),
+ "Intent detection must load before AI Studio");
+assert.ok(client.includes('window.ARYANZZChatMediaIntent?.detect(text)')&&
+ client.includes('const selectedMode=automatic?.kind||mode.value'),
+ "Chat mode must dispatch media commands through the existing authorized API routes");
+assert.ok(client.includes('duration:videoRequestedDuration(text)'),
+ "Natural-language video duration must reach the actual video endpoint");
+assert.ok(client.includes('text:voiceScript')&&client.includes("voiceText"),
+ "Voice media endpoint must receive the supplied script rather than spoken instructions");
+assert.ok(client.includes("progress?.complete()")&&client.includes("progress?.fail(error.message)"),
+ "Progress reaches 100 only on success; errors never show a successful completion");
+assert.ok(client.includes("bukan progres render sebenarnya")&&
+ css.includes("#aiStudio .ary-ai-progress-percent"),
+ "Media progress must be accessible and disclosed as an estimate, not fabricated provider telemetry");
+
 
 assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");
 

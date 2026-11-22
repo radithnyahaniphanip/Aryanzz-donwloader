@@ -55,6 +55,20 @@ const catalog = await (await store.fetch(rq("/api/membership/catalog"))).json();
 const plans = catalog.plans;
 assert.equal(plans.length, 4);
 assert.equal(plans[0].queueSlots.weekly, 0);
+const expectedDurations={
+ starter:{weekly:7,monthly:30},pro:{weekly:14,monthly:60},
+ ultra:{weekly:21,monthly:90},max:{weekly:28,monthly:120}
+};
+for(const [tier,durations] of Object.entries(expectedDurations)){
+ const plan=plans.find(p=>p.id===tier);
+ assert.ok(plan,"Missing tier "+tier);
+ assert.equal(plan.weeklyDurationDays,durations.weekly,tier+" weekly days must match advertised benefit");
+ assert.equal(plan.durationDays,durations.monthly,tier+" monthly days must match advertised benefit");
+ assert.equal(plan.yearlyDurationDays,365,"Yearly plans remain unchanged");
+}
+assert.ok(ui.includes("per paket · "),"Prices must say per package, not per week for 28-day weekly plans");
+assert.ok(ui.includes('periodDuration(state.period,plan.id)')&&ui.includes("recordedDays"),
+ "Every plan card/checkout must show its tier duration, while old paid receipts retain original days");
 for (const id of ["pro", "ultra", "max"]) {
   const p = plans.find(p => p.id === id);
   assert.ok(p && p.queueSlots.weekly < p.queueSlots.monthly &&
@@ -64,6 +78,21 @@ for (const id of ["pro", "ultra", "max"]) {
 assert.ok(plans.find(p=>p.id==="pro").queueSlots.weekly < plans.find(p=>p.id==="ultra").queueSlots.weekly);
 assert.ok(plans.find(p=>p.id==="ultra").queueSlots.weekly < plans.find(p=>p.id==="max").queueSlots.weekly);
 
+// The server must award the advertised days on every VERIFIED payment, not
+// only display them in the storefront. Each scenario has its own membership.
+for(const [tier,byPeriod] of Object.entries(expectedDurations)){
+ for(const [period,days] of Object.entries(byPeriod)){
+  const userId="duration-"+tier+"-"+period;
+  const transaction={id:"ARYM-EXACT-"+tier+"-"+period,userId,planId:tier,
+   billingPeriod:period,amount:5000,status:"pending"};
+  await store.activateMembership(transaction,{transaction_id:"test-"+tier+"-"+period});
+  assert.equal(transaction.durationDays,days,tier+"/"+period+" invoice days");
+  assert.equal(transaction.accessEndsAt-transaction.accessStartsAt,days*86400000,
+   tier+"/"+period+" must grant the paid duration on the server");
+  const membership=await store.membershipFor(userId);
+  assert.equal(membership.durationDays,days);
+ }
+}
 const session = await store.session(rq("/api/membership/me"));
 const now = Date.now();
 const base = { userId: session.id, planId: "starter", planName: "Starter",
