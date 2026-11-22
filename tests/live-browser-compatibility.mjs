@@ -25,6 +25,12 @@ async function openHome(context, label) {
   page.setDefaultTimeout(90000);
   await page.goto(WORKER_URL + "/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#url").waitFor({ state: "visible", timeout: 90000 });
+  // No advertising scripts, overlays, or Privacy ad settings on any viewport.
+  assert.equal(await page.locator('script[src*="googlesyndication.com"]').count(),0,
+    label+" must not load a third-party advertising network.");
+  assert.equal(await page.locator('#aryAdsDismissControl, .ary-ads-dismiss, #aryPrivacyHideAds').count(),0,
+    label+" must not display ad controls.");
+
   // User screenshot regression: never inject a "Tonton cara pakai" video
   // button into Pustaka, Profile, Membership or any 100+ tool panels.
   assert.equal(await page.locator(".ary-tool-video-button").count(), 0,
