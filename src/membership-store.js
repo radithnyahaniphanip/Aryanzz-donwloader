@@ -172,6 +172,9 @@ function publicOrder(order) {
     status: order.status,
     createdAt: order.createdAt,
     paidAt: order.paidAt || null,
+    durationDays: order.durationDays || null,
+    accessStartsAt: order.accessStartsAt || null,
+    accessEndsAt: order.accessEndsAt || null,
     expiresAt: order.expiryAt || null,
     gatewayExpiresAt: order.expiryAt || null,
     checkoutExpiresAt: effectiveCheckoutExpiry(order),
@@ -1036,6 +1039,11 @@ export class MembershipStore {
       : now;
     const durationDays = order.billingPeriod === "yearly" ? plan.yearlyDurationDays : order.billingPeriod === "weekly" ? 7 : plan.durationDays;
     const expiresAt = base + durationDays * DAY_MS;
+    // Each verified invoice grants precisely 7/30/365 days; earlier paid
+    // renewals remain intact and are shown separately from this purchase.
+    order.durationDays=durationDays;
+    order.accessStartsAt=base;
+    order.accessEndsAt=expiresAt;
 
     order.status = "paid";
     order.paidAt = now;
@@ -1051,6 +1059,7 @@ export class MembershipStore {
       expiresAt,
       sourceOrderId: order.id,
       billingPeriod: order.billingPeriod,
+      durationDays,
       updatedAt: now
     };
 

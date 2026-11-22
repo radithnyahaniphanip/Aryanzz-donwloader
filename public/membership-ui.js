@@ -13,6 +13,8 @@
     activeOrderId: "",
     pollTimer: null,
     countdownTimer: null,
+    receiptTimer: null,
+    expiryTimer: null,
     cart: null,
     checkoutEnabled: false,
     identityReady: false,
@@ -35,6 +37,36 @@
   const periodLabel = period => period === "yearly" ? "Tahunan" : period === "weekly" ? "Mingguan" : "Bulanan";
   const periodUnit = period => period === "yearly" ? "tahun" : period === "weekly" ? "minggu" : "bulan";
   const periodDuration = period => period === "yearly" ? "365 hari" : period === "weekly" ? "7 hari" : "30 hari";
+  const RECEIPT_DISPLAY_MS=40000;
+  const paidTimestamp=value=>typeof value==="number"?value:(Date.parse(String(value||""))||0);
+  function membershipActive(){
+    const m=state.membership;
+    return !!(m&&m.status==="active"&&(m.expiresAt==null||Number(m.expiresAt)>Date.now()));
+  }
+  function checkMembershipExpiry(){
+    if(membershipActive()||state.membership?.status!=="active")return;
+    state.membership={...state.membership,status:"expired",tier:"free",planName:"Free"};
+    renderAccount();renderPlans();renderCart();
+    window.dispatchEvent(new CustomEvent("aryanzz:membership-updated",{
+      detail:{tier:"free",billingPeriod:state.membership.billingPeriod||"monthly",status:"expired"}
+    }));
+    const open=document.querySelector("#toolsArea > .panel.active");
+    const trigger=open&&document.querySelector('[data-panel="'+CSS.escape(open.id)+'"][data-membership-min]');
+    if(trigger&&!canAccessTier(trigger.dataset.membershipMin))window.aryanzzShowPanel?.("membership");
+    void refreshMe().catch(()=>{});
+  }
+  function armMembershipExpiry(){
+    if(state.expiryTimer)clearTimeout(state.expiryTimer);
+    state.expiryTimer=null;
+    if(state.membership?.status!=="active"||state.membership.expiresAt==null)return;
+    const left=Number(state.membership.expiresAt)-Date.now();
+    if(left<=0){checkMembershipExpiry();return}
+    state.expiryTimer=setTimeout(()=>{
+      state.expiryTimer=null;
+      if(Number(state.membership?.expiresAt)>Date.now())armMembershipExpiry();
+      else checkMembershipExpiry();
+    },Math.min(left,2147483647));
+  }
 
   async function api(path, options) {
     const opts = options || {};
@@ -241,7 +273,7 @@
   }
 
   function canAccessTier(requiredTier) {
-    const current = state.membership && state.membership.status === "active"
+    const current = membershipActive()
       ? String(state.membership.tier || "free").toLowerCase()
       : "free";
     return (rank[current] || 0) >= (rank[String(requiredTier || "free").toLowerCase()] || 0);
@@ -264,14 +296,20 @@
 
   function renderAccount() {
     const membership = state.membership || { tier: "free", planName: "Free", status: "free" };
-    const active = membership.status === "active";
+    const active = membershipActive();
     const tier = active ? String(membership.tier || "free").toUpperCase() : "FREE";
     byId("membershipCurrentBadge").textContent = tier;
     byId("membershipAccountTitle").textContent = active
       ? "Membership " + (membership.planName || tier) + " aktif"
       : "Kamu menggunakan ARYANZZ Free";
+    const recent=state.orders.find(order=>order.id===membership.sourceOrderId);
+    const days=Number(membership.durationDays||recent?.durationDays||
+      (membership.billingPeriod==="weekly"?7:membership.billingPeriod==="yearly"?365:30));
+    const paid=paidTimestamp(recent?.paidAt);
+    const extended=active&&paid&&Number(membership.expiresAt)>paid+(days+0.1)*86400000;
     byId("membershipAccountExpiry").textContent = active
-      ? "Aktif sampai " + formatDate(membership.expiresAt)
+      ? "Aktif sampai " + formatDate(membership.expiresAt) +
+        (extended?" · Termasuk perpanjangan sebelumnya; setiap pembelian "+periodDuration(membership.billingPeriod)+".":"")
       : "Pilih paket untuk membuka fasilitas member.";
     renderFeatureLocks();
   }
@@ -729,35 +767,40 @@
   }
 
   function renderAutoReceipt(order) {
-    const section = byId("membershipReceipt");
-    const details = byId("membershipReceiptDetails");
-    if (!section || !details) return;
-    if (!order || order.status !== "paid" || !order.paidAt) {
-      section.hidden = true;
-      details.replaceChildren();
-      return;
+    const section=byId("membershipReceipt"),details=byId("membershipReceiptDetails");
+    if(!section||!details)return;
+    if(state.receiptTimer)clearTimeout(state.receiptTimer);
+    state.receiptTimer=null;
+    const time=paidTimestamp(order?.paidAt);
+    const remaining=time+RECEIPT_DISPLAY_MS-Date.now();
+    if(!order||order.status!=="paid"||!time||remaining<=0){
+      section.hidden=true;details.replaceChildren();return;
     }
     details.replaceChildren();
-    const rows = [
-      ["ID Pesanan", order.id],
-      ["Paket", order.planName || order.planId || "Membership"],
-      ["Periode", periodLabel(order.billingPeriod)],
-      ["Harga paket", money(order.amount)],
-      ["Biaya layanan", money(order.feeAmount || 0)],
-      ["Total lunas", money(order.totalAmount || order.amount)],
-      ["Aplikasi dipilih", ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || "QRIS"],
-      ["Waktu pembayaran", formatDate(order.paidAt)]
+    const rows=[
+      ["ID Pesanan",order.id],["Paket",order.planName||order.planId||"Membership"],
+      ["Periode",periodLabel(order.billingPeriod)+" · "+periodDuration(order.billingPeriod)],
+      ["Harga paket",money(order.amount)],["Biaya layanan",money(order.feeAmount||0)],
+      ["Total lunas",money(order.totalAmount||order.amount)],
+      ["Aplikasi dipilih",({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod]||"QRIS"],
+      ["Waktu pembayaran",formatDate(order.paidAt)]
     ];
-    rows.forEach(([label,value]) => {
-      const row = make("div", "ary-auto-receipt-row");
-      row.append(make("span", "", label), make("strong", "", value));
-      details.append(row);
+    rows.forEach(([label,value])=>{
+      const row=make("div","ary-auto-receipt-row");
+      row.append(make("span","",label),make("strong","",value));details.append(row);
     });
-    const download = make("button","ary-membership-receipt","Simpan bukti pembayaran");
-    download.type = "button";
-    download.addEventListener("click",()=>downloadReceipt(order));
-    details.append(download);
-    section.hidden = false;
+    const download=make("button","ary-membership-receipt","Simpan bukti pembayaran");
+    download.type="button";download.addEventListener("click",()=>downloadReceipt(order));
+    details.append(download);section.hidden=false;
+    const shownId=order.id;
+    state.receiptTimer=setTimeout(()=>{
+      state.receiptTimer=null;
+      if(!state.orders.some(item=>item.id===shownId&&item.status==="paid"))return;
+      section.hidden=true;details.replaceChildren();
+      if(!state.activeOrderId){
+        const payment=byId("membershipPayment");if(payment)payment.hidden=true;
+      }
+    },Math.max(1,remaining));
   }
 
   function stopPolling() {
@@ -871,6 +914,7 @@
     renderOrders();
     renderCart();
     renderAutoReceipt(state.orders.find(order => order.status === "paid" && order.paidAt) || null);
+    armMembershipExpiry();
     return true;
   }
 
@@ -1178,7 +1222,7 @@
       setMessage(message, "warning");
     },
     queueLimit() {
-      if (state.membership.status !== "active") return 0;
+      if (!membershipActive()) return 0;
       const plan = state.catalog?.plans?.find(item => item.id === state.membership.tier);
       return Number(plan?.queueSlots?.[state.membership.billingPeriod || "monthly"] || 0);
     }
@@ -1210,4 +1254,11 @@
     }
   }).catch(error => setMessage(error.message || "Gagal memuat Membership.", "error"));
   window.addEventListener("aryanzz:auth-change",()=>{load().catch(()=>{});});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible"){
+      checkMembershipExpiry();armMembershipExpiry();void refreshMe().catch(()=>{});
+    }
+  });
+  window.addEventListener("focus",()=>{checkMembershipExpiry();armMembershipExpiry();});
+  setInterval(checkMembershipExpiry,15000);
 })();
