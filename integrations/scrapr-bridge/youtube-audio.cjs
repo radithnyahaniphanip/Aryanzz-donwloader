@@ -55,7 +55,7 @@ function createYoutubeAudioService(options={}){
   }
   async function readBody(req){
     let raw="",length=0;
-    for await(const chunk of req){length+=chunk.length;if(length>512)throw Error("Permintaan terlalu besar");raw+=chunk.toString("utf8")}
+    for await(const chunk of req){length+=chunk.length;if(length>2048)throw Error("Permintaan terlalu besar");raw+=chunk.toString("utf8")}
     return JSON.parse(raw);
   }
   function execute(args,timeoutMs,onProgress){
@@ -81,7 +81,7 @@ function createYoutubeAudioService(options={}){
       job.dir=fs.mkdtempSync(path.join(ROOT,"track-"));
       const url=job.sourceUrl||("https://www.youtube.com/watch?v="+job.videoId);
       const output=path.join(job.dir,job.id+".%(ext)s");
-      const detectedTitle=await execute(["--no-playlist","--no-warnings","--no-part","--no-overwrites",
+      const detectedTitle=await execute(["--ignore-config","--no-playlist","--no-warnings","--no-part","--no-overwrites",
         "--socket-timeout","12","--retries","1","--fragment-retries","1",
         "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
         "-f","bestaudio[ext=m4a]/bestaudio","--extract-audio","--audio-format","mp3",
