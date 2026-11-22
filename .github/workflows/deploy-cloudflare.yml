@@ -255,6 +255,20 @@ jobs:
           printf '%s' "$secret" | wrangler secret put TURNSTILE_SECRET_KEY >/dev/null
           unset secret result
           echo "Turnstile Secret Key rotated and installed directly in Cloudflare without exposing its value."
+      - name: Deploy Worker and static assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm run build:version
+          set -o pipefail
+          wrangler deploy --keep-vars 2>&1 | awk '/AIRPAY_API_KEY|AUTH_SESSION_SECRET|TURNSTILE_SECRET_KEY|RESEND_API_KEY|AUDD_API_TOKEN|ak_live_|ak_test_/ { print "[ARYANZZ] Secret configuration redacted"; next } { print }' | tee /tmp/aryanzz-wrangler-deploy.log
+          VERSION_ID=$(grep -oE 'Current Version ID: [0-9a-f-]+' /tmp/aryanzz-wrangler-deploy.log | tail -n 1 | awk '{print $4}')
+          test -n "$VERSION_ID" || { echo "::error::Wrangler did not report the newly uploaded Worker version ID."; exit 1; }
+          echo "wrangler deploy has already activated Worker version $VERSION_ID on production traffic."
+          if ! wrangler deployments status; then
+            echo "::warning::Wrangler version-history lookup has not propagated yet; continuing to the live HTTP release verification below."
+          fi
       - name: Securely pair APK compiler secret via signed GitHub OIDC
         # Runner proves its repository/workflow/ref to Railway using a
         # GitHub-signed JWT. Neither the token nor pairing key goes in Git.
@@ -287,20 +301,6 @@ jobs:
           printf '%s' "$BRIDGE_TOKEN" | wrangler secret put ARYANZZ_APK_BUILD_TOKEN >/dev/null
           unset BRIDGE_TOKEN
           echo "ARYANZZ APK compiler synchronized with Cloudflare Worker securely via GitHub OIDC."
-      - name: Deploy Worker and static assets
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          npm run build:version
-          set -o pipefail
-          wrangler deploy --keep-vars 2>&1 | awk '/AIRPAY_API_KEY|AUTH_SESSION_SECRET|TURNSTILE_SECRET_KEY|RESEND_API_KEY|AUDD_API_TOKEN|ak_live_|ak_test_/ { print "[ARYANZZ] Secret configuration redacted"; next } { print }' | tee /tmp/aryanzz-wrangler-deploy.log
-          VERSION_ID=$(grep -oE 'Current Version ID: [0-9a-f-]+' /tmp/aryanzz-wrangler-deploy.log | tail -n 1 | awk '{print $4}')
-          test -n "$VERSION_ID" || { echo "::error::Wrangler did not report the newly uploaded Worker version ID."; exit 1; }
-          echo "wrangler deploy has already activated Worker version $VERSION_ID on production traffic."
-          if ! wrangler deployments status; then
-            echo "::warning::Wrangler version-history lookup has not propagated yet; continuing to the live HTTP release verification below."
-          fi
       - name: Deploy secondary ARYANZZ workers.dev endpoint
         continue-on-error: true
         env:
