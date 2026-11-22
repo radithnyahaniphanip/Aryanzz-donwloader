@@ -57,11 +57,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            ARYANZZ_ANDROID_SDK_PATH="$ANDROID_SDK_ROOT" \
-            ARYANZZ_WEBVIEW_DEX="$RUNNER_TEMP/aryanzz-runtime/classes.dex" \
-            ARYANZZ_ANDROID_KEYSTORE="$RUNNER_TEMP/aryanzz-runtime/debug.keystore" \
-            node tests/apk-runtime-emulator.cjs
+          script: ARYANZZ_ANDROID_SDK_PATH="$ANDROID_SDK_ROOT" ARYANZZ_WEBVIEW_DEX="$RUNNER_TEMP/aryanzz-runtime/classes.dex" ARYANZZ_ANDROID_KEYSTORE="$RUNNER_TEMP/aryanzz-runtime/debug.keystore" node tests/apk-runtime-emulator.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

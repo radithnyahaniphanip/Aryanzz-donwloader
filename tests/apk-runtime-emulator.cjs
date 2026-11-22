@@ -32,7 +32,8 @@ function icon(){
   const start=cmd("adb",["shell","am","start","-W","-n",appId+"/app.aryanzz.warmup.MainActivity"],45000);
   console.log("Launch result:",start);
   await new Promise(resolve=>setTimeout(resolve,7000));
-  const pid=cmd("adb",["shell","pidof",appId]).trim();
+  let pid="";
+  try{pid=cmd("adb",["shell","pidof",appId]).trim()}catch{}
   const logs=cmd("adb",["logcat","-d","-v","brief"],45000);
   fs.writeFileSync(path.join(process.cwd(),"aryanzz-runtime-logcat.txt"),logs);
   const fatal=logs.split("\n").filter(x=>/FATAL EXCEPTION|ClassNotFoundException|Process: app\.aryanzz\.runtimeqa|Unable to instantiate activity|Unable to start activity/i.test(x)).slice(-25);
