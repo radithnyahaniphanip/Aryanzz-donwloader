@@ -104,8 +104,8 @@ try{
  assert.equal((await callExternalChat(env,"anthropic",messages)).text,"Jawaban Claude via ARYANZZ");
  assert.equal(calls[1].options.headers.authorization,"Bearer unit_test_anthropic_secret");
  assert.equal(calls[1].options.headers["anthropic-version"],"2023-06-01");
- const clientRequest=(key,model,messages=messages)=>new Request("https://aryanzz.test/api/aryanzz/v1/chat/completions",{
-  method:"POST",headers:{"authorization":"Bearer "+key,"content-type":"application/json"},body:JSON.stringify({model,messages})
+ const clientRequest=(key,model,items=messages)=>new Request("https://aryanzz.test/api/aryanzz/v1/chat/completions",{
+  method:"POST",headers:{"authorization":"Bearer "+key,"content-type":"application/json"},body:JSON.stringify({model,messages:items})
  });
  res=await handleAryanzzPublicAPI(clientRequest("arz_live_"+"0".repeat(64),"openai"),env);
  assert.equal(res.status,401);
