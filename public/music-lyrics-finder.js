@@ -2,9 +2,38 @@
 const $=id=>document.getElementById(id);
 if(!$("musicLyricsInput"))return;
 const HISTORY="aryanzz.music.lyricHistory.v2";
-let file=null,busy=false,modelWorker=null,serial=0;
+let file=null,busy=false,modelWorker=null,serial=0,currentMediaUrl=null,currentDuration=Infinity;
+const timeTools=window.ARYANZZMusicTime;
+const timeStatus=$("musicTimeStatus");
+const videoPreview=$("musicVideoPreview"),audioPreview=$("musicAudioPreview");
+function timeMessage(value,error=false){
+ if(!timeStatus)return;
+ timeStatus.textContent=value;
+ timeStatus.classList.toggle("is-error",error);
+}
+function selection(){
+ if(!timeTools)throw Error("Pengaturan waktu audio belum dimuat. Muat ulang website.");
+ return timeTools.parseSegment($("musicFileOffset").value,currentDuration,11);
+}
+function updateTime(){
+ if(!file){timeMessage("Pilih video atau audio lebih dahulu.");return false}
+ try{
+  const selected=selection();
+  timeMessage("Bagian dipilih: "+selected.label+". Audio tetap di perangkat.");
+  return true;
+ }catch(error){timeMessage(error.message,true);return false}
+}
+function resetMediaUrl(){
+ try{videoPreview?.pause();audioPreview?.pause()}catch{}
+ if(currentMediaUrl){URL.revokeObjectURL(currentMediaUrl);currentMediaUrl=null}
+ for(const element of [videoPreview,audioPreview]){
+  if(!element)continue;
+  element.removeAttribute("src");element.load();element.hidden=true;
+ }
+}
+
 const status=(value,error=false)=>{const e=$("musicApiStatus");e.textContent=value;e.className="music-status "+(error?"is-warning":"is-ready")};
-function busySet(value){busy=value;$("musicLocalAnalyze").disabled=value||!file;$("musicLyricSearch").disabled=value}
+function busySet(value){busy=value;$("musicLocalAnalyze").disabled=value||!file||!updateTime();$("musicLyricSearch").disabled=value}
 function outbound(text){
  const q=encodeURIComponent(text),container=document.createElement("div");
  container.className="music-result-links";
@@ -153,20 +182,46 @@ async function analyze(){
  if(!confirm("AI vokal lokal tanpa kredit API akan mengunduh model puluhan hingga ratusan MB sekali saat pertama kali. Di HP lama prosesnya bisa lambat. Lanjutkan?"))return;
  busySet(true);status("Menganalisis audio tanpa mengunggah file ke server…");
  try{
-  const pcm=await pcmFromFile(file,Math.max(0,Number($("musicFileOffset").value)||0));
+  const selected=selection();
+  timeMessage("Memproses "+selected.label);
+  const pcm=await pcmFromFile(file,selected.start,selected.seconds);
+  let energy=0;for(let i=0;i<pcm.length;i++)energy+=pcm[i]*pcm[i];
+  const rms=Math.sqrt(energy/Math.max(1,pcm.length));
+  if(rms<0.0015)throw Error("Sampel hampir tidak bersuara. Periksa audio, lalu pilih rentang dengan vokal lebih jelas.");
   const words=String(await transcribe(pcm)).trim().replace(/\s+/g," ");
-  if(words.split(" ").length<3)throw Error("Lirik belum terdeteksi. Pilih bagian chorus yang terdengar jelas.");
+  if(words.split(" ").length<3)throw Error("Vokal tidak cukup jelas untuk mendapatkan lirik. Pilih rentang lain atau masukkan lirik manual.");
   $("musicLyricsInput").value=words.slice(0,280);
-  status("Vokal menjadi teks. Mencari kandidat lagu secara otomatis…");
-  busySet(false);await find();
+  if(timeTools.unreliableTranscript(words)){
+   status("Hasil transkripsi mungkin keliru atau mengulang-ulang kata. Periksa/koreksi lirik sebelum mencari lagu agar tidak mendapat kandidat palsu.",true);
+  }else{
+   status("Lirik sementara terdeteksi. Memeriksa kemungkinan judul lagu…");
+   busySet(false);await find();
+  }
  }catch(error){status(String(error.message||error),true)}
  finally{busySet(false)}
 }
 $("musicFile").addEventListener("change",e=>{
  file=e.target.files?.[0]||null;
+ currentDuration=Infinity;
+ resetMediaUrl();
  $("musicFileName").textContent=file?file.name+" · "+(file.size/1048576).toFixed(1)+" MB":"Belum ada file dipilih";
- busySet(false);
+ if(file){
+  currentMediaUrl=URL.createObjectURL(file);
+  const isVideo=/^video\//.test(file.type)||/\.(?:mp4|mov|webm|m4v)$/i.test(file.name);
+  const media=isVideo?videoPreview:audioPreview;
+  if(media){
+   media.hidden=false;media.src=currentMediaUrl;media.load();
+   media.addEventListener("loadedmetadata",()=>{
+    if(media.src!==currentMediaUrl)return;
+    currentDuration=Number.isFinite(media.duration)&&media.duration>0?media.duration:Infinity;
+    updateTime();busySet(false);
+   },{once:true});
+  }
+ }
+ updateTime();busySet(false);
 });
+$("musicFileOffset").addEventListener("input",()=>{updateTime();busySet(false)});
+window.addEventListener("pagehide",resetMediaUrl);
 $("musicLocalAnalyze").addEventListener("click",analyze);
 $("musicLyricSearch").addEventListener("click",find);
 $("musicLyricsInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))find()});
