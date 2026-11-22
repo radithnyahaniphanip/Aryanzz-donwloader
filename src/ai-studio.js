@@ -2,6 +2,7 @@ import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,persona
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {autoLookup} from "./ai-auto-web.js";
+import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
@@ -295,9 +296,10 @@ export async function handleAIStudio(request,env){
     ).join("\n");
    }
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages;
+   const tools=toolBrainFor(text);
    const messages=[...conversationContext(prior,effort.id==="low"?16000:34000),{role:"user",content:text+context}];
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
-   const model=await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)});
+   const model=await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)});
    const answer=model.text;
    if(answer.length>MAX_AI_OUTPUT)throw Object.assign(new Error("AI_OUTPUT_TOO_LONG"),{category:"INFERENCE"});
    if(!answer)throw Error("EMPTY_MODEL_REPLY");
@@ -311,7 +313,7 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
-    engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
+    engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:membership.active?cost:0,
     free:!membership.active?await freeWindow(db,user.id):null});
   }catch(error){
