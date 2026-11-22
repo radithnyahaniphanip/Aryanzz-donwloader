@@ -455,6 +455,7 @@ export async function handleAIStudio(request,env){
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
+  {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   if(!membership.active)return reply({ok:false,code:"AI_IMAGE_MEMBER_ONLY",error:"Generator gambar menggunakan kredit dari membership aktif. Pengguna Free mendapat 10 pertanyaan chat setiap 5 jam."},403);
@@ -481,8 +482,9 @@ export async function handleAIStudio(request,env){
    const result=await env.AI.run(IMAGE_MODEL,{prompt:imagePrompt,steps:renderSteps});
    const base64=String(result?.image||"");
    if(!/^[a-zA-Z0-9+/=]+$/.test(base64)||base64.length<200)throw Error("EMPTY_IMAGE");
+   const history=await savedMediaSafe(db,user,body,"image",prompt);
    return reply({ok:true,image:"data:image/jpeg;base64,"+base64,format:"jpeg",prompt,model:profile.id,
-    engine:IMAGE_MODEL,effort:effort.id,steps:renderSteps,permanent:false,
+    engine:IMAGE_MODEL,effort:effort.id,steps:renderSteps,permanent:false,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -499,6 +501,7 @@ export async function handleAIStudio(request,env){
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1800)return reply({ok:false,error:"Deskripsi musik harus 1–1.800 karakter."},400);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
+  {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   // Registered welcome credits are valid for original music without a paid membership.
@@ -520,7 +523,8 @@ export async function handleAIStudio(request,env){
    const audio=validatePublicUrl(uri);
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
    await verifyGeneratedMedia(audio.href,"audio");
-   return reply({ok:true,audio:audio.href,format:"mp3",model:"google/lyria-3",duration:30,
+   const history=await savedMediaSafe(db,user,body,"music",prompt,audio.href);
+   return reply({ok:true,audio:audio.href,format:"mp3",model:"google/lyria-3",duration:30,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -538,6 +542,7 @@ export async function handleAIStudio(request,env){
    lang=String(body?.language||"id"),voice=String(body?.voice||"ara");
   if(text.length<1||text.length>4500)return reply({ok:false,error:"Voice over memerlukan 1–4.500 karakter teks."},400);
   {const denied=await enforceContent(text);if(denied)return denied;}
+  {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   if(!["id","en","auto","ar-SA","ja","ko","zh","es-ES","fr","de"].includes(lang))
    return reply({ok:false,error:"Bahasa voice over tidak tersedia."},400);
   if(!["eve","ara","rex","sal","leo"].includes(voice))return reply({ok:false,error:"Jenis suara tidak valid."},400);
@@ -559,7 +564,8 @@ export async function handleAIStudio(request,env){
    let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
    await verifyGeneratedMedia(audio.href,"audio");
-   return reply({ok:true,audio:audio.href,format:"mp3",model:"xai/grok-tts",language:lang,voice,
+   const history=await savedMediaSafe(db,user,body,"voice",text,audio.href);
+   return reply({ok:true,audio:audio.href,format:"mp3",model:"xai/grok-tts",language:lang,voice,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -576,6 +582,7 @@ export async function handleAIStudio(request,env){
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi video harus 1–1.200 karakter."},400);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
+  {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   // All membership tiers (and registered Free users with welcome credits) can
@@ -601,8 +608,9 @@ export async function handleAIStudio(request,env){
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    await verifyGeneratedMedia(video.href,"video");
+   const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
    return reply({ok:true,video:video.href,format:"mp4",prompt,model:"pruna/p-video",duration,aspectRatio:ratio,
-    resolution,draft,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
+    resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] video_failed",aiErrorCategory(error));
