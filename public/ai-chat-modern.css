@@ -1,0 +1,78 @@
+/* ARYANZZ AI v3 — uncluttered conversation-first layout.
+   Keep controls in one narrow row and hide advanced tuning until requested. */
+#aiStudio{--ai-bg:#0b1020;--ai-surface:#101a2a;--ai-border:rgba(157,178,216,.20);--ai-soft:#a7b6ce;--ai-fg:#edf5ff}
+#aiStudio .ary-ai-app{background:#0b1120;border-color:var(--ai-border);border-radius:18px}
+#aiStudio .ary-ai-topbar{background:#111d30;border-bottom:1px solid var(--ai-border);height:61px;flex-basis:61px}
+#aiStudio .ary-ai-icon-btn{background:#16263d;border:1px solid #34445f}
+#aiStudio .ary-ai-mark{background:linear-gradient(140deg,#805ade,#2297bb)}
+#aiStudio .ary-ai-identity small{font-size:10px}
+#aiStudio .ary-ai-credit-pill{background:#14243b;border-color:#394e73}
+#aiStudio .ary-ai-main{position:relative}
+#aiStudio .ary-ai-compact-toolbar{position:relative;z-index:4;display:flex;flex-wrap:nowrap;gap:7px;align-items:center;min-height:51px;padding:7px 10px;background:#101c2e;border-bottom:1px solid var(--ai-border)}
+#aiStudio .ary-ai-compact-toolbar #aryAiMode{width:auto;flex:0 1 134px;min-width:96px;max-width:150px;font-size:12px;background:#182741;border-radius:11px;padding:8px}
+#aiStudio .ary-ai-compact-toolbar #aryAiToolsToggle{min-width:0;flex:0 0 auto;white-space:nowrap;padding:9px 12px;background:#162940;border:1px solid #36577b;border-radius:11px;font-size:11px;font-weight:750}
+#aiStudio .ary-ai-advanced{min-width:0;flex:1 1 125px;position:static;margin:0}
+#aiStudio .ary-ai-advanced summary{display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:1px solid #3c5274;background:#152a46;padding:9px 10px;color:#dce9ff;border-radius:11px;font-size:11px;font-weight:700}
+#aiStudio .ary-ai-advanced summary::-webkit-details-marker{display:none}
+#aiStudio .ary-ai-advanced[open] summary{border-color:#9b84ea}
+#aiStudio .ary-ai-advanced-content{position:absolute;right:9px;top:calc(100% - 2px);width:min(355px,calc(100vw - 20px));max-height:min(70dvh,480px);overflow:auto;z-index:8;display:grid;gap:8px;padding:14px;background:#142238;border:1px solid #4a6288;border-radius:15px;box-shadow:0 18px 45px #02040bd9}
+#aiStudio .ary-ai-advanced-content>label:not(.ary-ai-web-option){font-size:11px;color:#c4d3e9;font-weight:750}
+#aiStudio .ary-ai-advanced-content select{width:100%;max-width:100%;font-size:13px;background:#0d192c;color:#f3f7ff;border:1px solid #405b81;border-radius:10px;padding:9px}
+#aiStudio .ary-ai-advanced-content .ary-ai-web-option{font-size:12px;display:flex;align-items:center;margin:4px 0 0;white-space:normal;gap:7px}
+#aiStudio .ary-ai-advanced-content .ary-ai-web-option[hidden]{display:none!important}
+#aiStudio .ary-ai-advanced-content p{margin:0;font-size:11px;color:var(--ai-soft);line-height:1.6}
+#aiStudio .ary-ai-messages{padding:17px 16px;background:#0b1120;gap:17px}
+#aiStudio .ary-ai-bubble{background:#172338;border:1px solid #243e5f;font-size:13px;line-height:1.68}
+#aiStudio .is-user .ary-ai-bubble{background:#29365f;border-color:#444f91}
+#aiStudio .ary-ai-empty{max-width:385px}
+#aiStudio .ary-ai-empty strong{font-size:22px}
+#aiStudio .ary-ai-bottom{background:#0f1a2b;border-top:1px solid rgba(154,179,216,.15);padding:8px 12px 9px}
+#aiStudio .ary-ai-compose{background:#111f34;border:1px solid #3c557b;border-radius:17px;box-shadow:0 2px 8px #0002}
+#aiStudio #aryAiPrompt{font-size:14px;line-height:1.55;padding:7px 10px;min-height:35px}
+#aiStudio #aryAiSend{background:linear-gradient(135deg,#8558df,#278fb2);border-radius:12px}
+#aiStudio .ary-ai-bottom-hint{margin-top:6px;font-size:10px}
+#aiStudio .ary-ai-export-menu summary{font-size:11px;color:#a4bad5}
+#aiStudio .ary-ai-tools-panel[hidden],#aiStudio .ary-ai-code-dialog[hidden]{display:none!important}
+#aiStudio .ary-ai-tools-panel{position:absolute;inset:55px 10px 12px;z-index:7;display:flex;flex-direction:column;padding:15px;background:#122139;border:1px solid #526b95;border-radius:18px;box-shadow:0 14px 36px #02030ce3;overflow:hidden}
+#aiStudio .ary-ai-tools-panel header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+#aiStudio .ary-ai-tools-panel header strong{display:block;font-size:16px}
+#aiStudio .ary-ai-tools-panel header small{display:block;color:#aac1df;font-size:11px;margin-top:4px}
+#aiStudio .ary-ai-tools-panel header button,#aiStudio .ary-ai-code-dialog header button{border:1px solid #3b5577;background:#1c3150;border-radius:10px;padding:8px 12px;color:#dcecff}
+#aiStudio .ary-ai-tools-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-y:auto;min-height:0;padding:3px;scrollbar-width:thin}
+#aiStudio .ary-ai-tools-list button{background:#192d4c;border:1px solid #354b6c;border-radius:13px;padding:11px;text-align:left;display:flex;flex-direction:column;gap:6px;min-width:0}
+#aiStudio .ary-ai-tools-list button strong{font-size:12px;line-height:1.45}
+#aiStudio .ary-ai-tools-list button small{font-size:10px;color:#aac4e0;line-height:1.5}
+#aiStudio .ary-ai-tools-list button:focus-visible{outline:2px solid #ab93ff}
+#aiStudio .ary-ai-tools-list button[disabled]{opacity:.45}
+#aiStudio .ary-ai-tools-panel>p{font-size:10px;line-height:1.4;margin:10px 1px 0;color:#acc0d5}
+#aiStudio .ary-ai-code-dialog{position:absolute;inset:4% 3%;z-index:12;background:#111e31;border:1px solid #5472a5;border-radius:15px;display:flex;flex-direction:column;padding:12px;box-shadow:0 20px 45px #000c}
+#aiStudio .ary-ai-code-dialog header{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;font-size:14px;margin-bottom:9px}
+#aiStudio .ary-ai-code-dialog iframe{width:100%;flex:1;min-height:100px;border:0;border-radius:9px;background:#fff}
+#aiStudio .ary-ai-code-dialog p{margin:8px 0 0;font-size:10px;color:#b0c5df}
+#aiStudio .ary-ai-file-controls button{padding:8px 10px}
+#aiStudio .ary-ai-advanced-content option:disabled{color:#7484a4}
+@media(max-width:899px){
+ #aiStudio .ary-ai-app{border-radius:0}
+ #aiStudio .ary-ai-topbar{height:57px;flex-basis:57px;padding:6px 9px}
+ #aiStudio .ary-ai-topbar .ary-ai-identity{gap:7px}
+ #aiStudio .ary-ai-topbar .ary-ai-identity strong{font-size:13px}
+ #aiStudio .ary-ai-compact-toolbar{min-height:46px;padding:6px 7px;gap:5px}
+ #aiStudio .ary-ai-compact-toolbar #aryAiMode{flex:0 1 117px;max-width:117px;min-width:88px;padding:7px 5px;font-size:11px}
+ #aiStudio .ary-ai-compact-toolbar #aryAiToolsToggle{padding:8px 7px;font-size:11px}
+ #aiStudio .ary-ai-advanced summary{padding:8px 7px;font-size:10px}
+ #aiStudio .ary-ai-advanced-content{right:7px;top:100%}
+ #aiStudio .ary-ai-messages{padding:11px 12px}
+ #aiStudio .ary-ai-bubble{font-size:13px;padding:10px 11px}
+ #aiStudio .ary-ai-tools-panel{inset:48px 5px 5px;padding:12px}
+ #aiStudio .ary-ai-tools-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #aiStudio .ary-ai-tools-list button{padding:9px}
+ #aiStudio .ary-ai-bottom{padding:6px 9px max(8px,env(safe-area-inset-bottom))}
+ #aiStudio .ary-ai-export-menu{margin-bottom:3px}
+ #aiStudio .ary-ai-code-dialog{inset:2% 1%}
+}
+@media(max-width:370px){
+ #aiStudio .ary-ai-identity small{display:none}
+ #aiStudio .ary-ai-compact-toolbar #aryAiMode{flex-basis:100px;max-width:100px}
+ #aiStudio .ary-ai-compact-toolbar #aryAiToolsToggle{font-size:10px}
+ #aiStudio .ary-ai-advanced summary{font-size:10px}
+}
