@@ -20,9 +20,11 @@ assert.ok(sw.includes("playlist-workspace.js"));
 assert.ok(!downloader.includes('Buka di Spotify ↗'));
 assert.ok(!downloader.includes('frame.src=embedUrl.href'));
 assert.ok(downloader.includes('make("section","ary-audio-v2")'));
-assert.ok(downloader.includes('Spotify tidak menyediakan file MP3 langsung') &&
+assert.ok(downloader.includes('MP3 dicari dari sumber publik yang cocok') &&
+  downloader.includes('const find=make("button","tag ary-audio-v2-find","⬇ Download MP3")') &&
+  downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify only exposes metadata and playback; no fake downloadable MP3 is offered");
+ "Spotify metadata can trigger automatic matching of independent audio sources; it never claims a direct Spotify MP3 file");
 assert.ok(downloader.includes('n>=100&&n<=1440'));
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'));
 assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
