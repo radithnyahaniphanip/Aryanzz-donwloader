@@ -5,7 +5,6 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const ui=read("public/downloader.js");
 const html=read("public/index.html");
 const apify=read("public/apify-catalog.js");
-const tutorial=read("public/tool-video-guides.js");
 const remotion=read("remotion-tutorials/src/tutorial.tsx");
 const render=read("remotion-tutorials/scripts/render-all.mjs");
 const scraper=read("integrations/scrapr-bridge/server.cjs");
@@ -16,18 +15,16 @@ assert.ok(ui.includes("MP4 lengkap dengan audio"));
 assert.ok(!ui.includes('if(isYouTube)addRailwayYoutubeMp4Panel('));
 assert.ok(!html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'),"Apify API integration remains available without a tool-grid card");
 assert.ok(html.includes('/apify-catalog.js?v=__ARYANZZ_VERSION__'));
-assert.ok(html.includes('/tool-video-guides.js?v=__ARYANZZ_VERSION__'));
-assert.ok(html.includes('/tool-video-guides.css?v=__ARYANZZ_VERSION__'));
 assert.ok(apify.includes('method:"HEAD"')===false,"Apify catalog does not require expensive media probes");
 assert.ok(apify.includes("/api/apify/store?"));
 assert.ok(apify.includes("readApifyDirect(params,directCtl.signal)")&&apify.includes("readApifyProxy(params,proxyCtl.signal)")&&apify.includes("Promise.any(["),"Official public API and Cloudflare proxy race safely without tokens");
 assert.ok(apify.includes("https://api.apify.com/v2/store?"),"Fallback has fixed official origin");
 assert.ok(apify.includes('if(!query.get("pricingModel"))query.delete("pricingModel")'),"Default Apify search must not send an empty enum pricingModel (HTTP 400)");
 assert.ok(apify.includes("Cari langsung di Apify Store"),"User can continue if both API paths are unreachable");
-assert.ok(tutorial.includes("window.speechSynthesis"),"Browser guidance can narrate aloud on Android");
-assert.ok(tutorial.includes('line.lang="id-ID"'));
-assert.ok(tutorial.includes('area.querySelectorAll(":scope > .panel[id]")'),"Tutorial controls cover every current and future panel");
-assert.ok(tutorial.includes('fetch(url,{method:"HEAD"'),"Rendered Remotion MP4 is used when available");
+// The automatic video tutorial layer was intentionally removed from every
+// workspace panel. The separate Remotion rendering source can stay maintained.
+assert.ok(!html.includes("tool-video-guides.js")&&!html.includes("tool-video-guides.css"),"Removed video tutorials must never run on pages");
+assert.ok(!html.includes("ary-tool-video-button")&&!html.includes("Tonton cara pakai"),"No injected watch tutorial controls");
 assert.ok(remotion.includes("useCurrentFrame")&&remotion.includes("AbsoluteFill"));
 assert.ok(render.includes("data-panel")&&render.includes("public/tutorials"));
 assert.ok(scraper.includes("Scrapr Bridge aktif"),"Scrapr for TikTok remains intact");
@@ -59,4 +56,4 @@ try{
  const wrongVerb=await handleApifyStore(new Request("https://aryanzz.example/api/apify/store",{method:"POST"}));
  assert.equal(wrongVerb.status,405);
 }finally{globalThis.fetch=originalFetch}
-console.log("Native-only YouTube UI, dynamic Apify catalog and voice-guided Remotion-ready tool tutorials passed.");
+console.log("Native-only YouTube UI, dynamic Apify catalog, and removed automatic tutorial controls passed.");

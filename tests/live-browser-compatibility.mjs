@@ -25,6 +25,13 @@ async function openHome(context, label) {
   page.setDefaultTimeout(90000);
   await page.goto(WORKER_URL + "/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#url").waitFor({ state: "visible", timeout: 90000 });
+  // User screenshot regression: never inject a "Tonton cara pakai" video
+  // button into Pustaka, Profile, Membership or any 100+ tool panels.
+  assert.equal(await page.locator(".ary-tool-video-button").count(), 0,
+    label + " still contains injected watch-tutorial buttons.");
+  assert.equal(await page.evaluate(() => typeof window.ARYANZZToolVideos), "undefined",
+    label + " legacy automatic tutorial controller is still mounted.");
+
   const build = await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content");
   assert.equal(build, EXPECTED_BUILD_VERSION, label + " HTML build ID mismatch: " + build);
   const layout = await page.evaluate(() => {
@@ -77,6 +84,8 @@ async function openHome(context, label) {
     if(layout.width<=767){
       await page.locator('nav.nav button[data-nav="history"]').click();
       await page.locator('#history').waitFor({state:"visible",timeout:15000});
+      assert.equal(await page.locator("#history .ary-tool-video-button").count(),0,
+        label+" Pustaka must not show Tonton cara pakai above its heading.");
       const libraryGeometry=await page.evaluate(()=>{
         const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}};
         const root=document.querySelector("#history");
