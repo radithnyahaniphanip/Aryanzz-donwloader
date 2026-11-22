@@ -4,7 +4,7 @@ const rows = [{"id":"youtube","name":"YouTube","domains":["youtube.com","youtu.b
 // Audio streaming/catalog services that do not expose downloadable source files are search-only.
 // This controls the UI honestly; it does not claim that an extractor exists.
 const searchOnlyAudio = new Set(["applemusic","deezer","tidal","amazonmusic","audiomack","anghami","boomplay","jiosaavn","wynk","pandora","iheart","tunein","yandexmusic","qobuz","napster","beatport","traxsource","junodownload"]);
-const linkOnlyAudio = new Set(["spotify","mixcloud","spreaker","podbean","buzzsprout","acast","simplecast","transistor","captivate"]);
+const linkOnlyAudio = new Set(["mixcloud","spreaker","podbean","buzzsprout","acast","simplecast","transistor","captivate"]);
 export const PLATFORM_CATALOG = rows.map(row => {
   const audioOnly = row.mediaModes.length === 1 && row.mediaModes[0] === "audio";
   const inputModes = audioOnly && searchOnlyAudio.has(row.id) ? ["search"]
