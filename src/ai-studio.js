@@ -48,12 +48,12 @@ async function releaseQuota(db,subject,action){
 }
 async function charge(db,user,request,env,action){
  const isGuest=user.role==="guest";
- const perUser=action==="video"?8:action==="image"?50:400;
+ const perUser=action==="video"?8:action==="voice"?40:action==="image"?50:400;
  const ip=String(request.headers.get("cf-connecting-ip")||"unknown").slice(0,100);
  const ipSubject="ip:"+await sha(String(env.AUTH_SESSION_SECRET||"aryanzz")+"|ai|"+ip);
  const person="user:"+user.id;
  if(!await quota(db,person,action,perUser))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai. Coba kembali besok."};
- if(!await quota(db,ipSubject,action,action==="video"?30:action==="image"?150:700)){
+ if(!await quota(db,ipSubject,action,action==="video"?30:action==="voice"?90:action==="image"?150:700)){
   await releaseQuota(db,person,action);
   return {ok:false,code:"AI_NETWORK_LIMIT",error:"Batas permintaan AI jaringan sementara tercapai."};
  }
@@ -133,7 +133,7 @@ export async function handleAIStudio(request,env){
  if(!path.startsWith("/api/ai/"))return reply({ok:false,error:"Endpoint AI tidak ditemukan."},404);
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET")
-  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,
+  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
@@ -298,6 +298,43 @@ export async function handleAIStudio(request,env){
    await Promise.allSettled([charged.refund(),reserved.refund()]);
    console.error("[ARYANZZ_AI] image_inference_failed",error instanceof Error?error.name:"unknown");
    return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",error:"Pembuatan gambar belum tersedia. Periksa kuota atau izin model FLUX di Cloudflare."},502);
+  }
+ }
+ if(path==="/api/ai/voice"&&request.method==="POST"){
+  // Voice synthesis via paid Cloudflare xAI provider is opt-in and never free.
+  if(env.ARYANZZ_VOICE_ENABLED!=="true")return reply({ok:false,code:"AI_VOICE_DISABLED",
+   error:"Pembuatan MP3 voice over belum diaktifkan pemilik. Provider xAI Grok TTS membutuhkan izin dan biaya Cloudflare."},503);
+  if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
+  const body=await bodyOf(request),text=String(body?.text||"").trim(),
+   lang=String(body?.language||"id"),voice=String(body?.voice||"ara");
+  if(text.length<1||text.length>4500)return reply({ok:false,error:"Voice over memerlukan 1–4.500 karakter teks."},400);
+  if(!["id","en","auto","ar-SA","ja","ko","zh","es-ES","fr","de"].includes(lang))
+   return reply({ok:false,error:"Bahasa voice over tidak tersedia."},400);
+  if(!["eve","ara","rex","sal","leo"].includes(voice))return reply({ok:false,error:"Jenis suara tidak valid."},400);
+  const membership=await memberEntitlement(db,user.id);
+  if(!membership.active)return reply({ok:false,code:"AI_VOICE_MEMBER_ONLY",
+   error:"Voice over MP3 membutuhkan membership aktif."},403);
+  const cost=Math.ceil(text.length/200)*8;
+  const charged=await charge(db,user,request,env,"voice");
+  if(!charged.ok)return reply(charged,429);
+  let reserved;
+  try{reserved=await reserveCredits(db,user.id,cost,"voice_"+lang);}
+  catch(error){await charged.refund();throw error;}
+  if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Saldo ARYANZZ Credits tidak cukup untuk voice over."},402);}
+  try{
+   const output=await env.AI.run("xai/grok-tts",{
+    text,language:lang,voice_id:voice,output_format:{codec:"mp3",sample_rate:44100,bit_rate:192000}
+   });
+   const uri=String(output?.result?.audio||output?.audio||"");
+   let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
+   if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
+   return reply({ok:true,audio:audio.href,format:"mp3",model:"xai/grok-tts",language:lang,voice,
+    credits:await creditBalance(db,user.id),spent:cost,permanent:false});
+  }catch(error){
+   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   console.warn("[ARYANZZ_AI] voice_failed",aiErrorCategory(error));
+   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",
+    error:"Provider voice MP3 gagal memproses. Kredit telah dikembalikan. Periksa izin dan tagihan penyedia di Cloudflare."},502);
   }
  }
  if(path==="/api/ai/video"&&request.method==="POST"){
