@@ -4452,7 +4452,7 @@ const workerHandler = {async fetch(request,env){
     const valid=/^ca-pub-[0-9]{16}$/.test(publisher);
     const enabled=valid&&String(env.ADSENSE_AUTO_ADS_ENABLED||"").trim().toLowerCase()==="true";
     return json({ok:true,enabled,provider:enabled?"google-adsense":"not-configured",
-      publisherId:enabled?publisher:null,cooldownHours:3,
+      publisherId:enabled?publisher:null,cooldownHours:3,manualHideHours:3,initialIntervalMinutes:2,intervalMinutes:[2,4,7,12,20,30,45,60,90,120,180],autoRefresh:false,
       note:enabled?"Ads only load for guests without a verified permanent ad-free entitlement.":"Approved AdSense publisher ID and opt-in not configured."});
   }
   if(url.pathname.startsWith("/api/membership/")){
