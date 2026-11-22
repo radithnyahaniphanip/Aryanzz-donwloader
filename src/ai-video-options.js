@@ -21,7 +21,8 @@ export function requestedVideoSettings(input={}){
   "Pruna P-Video hanya dapat membuat klip 1–20 detik sekali proses. Permintaan "+askedSeconds+
   " detik membutuhkan "+Math.ceil(askedSeconds/20)+
   " klip (maksimal 20 detik tiap klip) dan penyatuan lewat Video Editor, termasuk narasi. Tidak ada kredit dipotong."};
- const duration=Number(input.duration??askedSeconds??5);
+ // An explicit length in the prompt overrides the UI default, never silently shorten.
+ const duration=Number(askedSeconds??input.duration??5);
  if(!Number.isInteger(duration)||duration<1||duration>20)
   return {ok:false,code:"AI_VIDEO_DURATION_INVALID",error:"Durasi klip harus 1–20 detik."};
  let ratio=String(input.aspectRatio||input.aspect_ratio||"").trim();
