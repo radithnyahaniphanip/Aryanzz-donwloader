@@ -3,9 +3,25 @@ const fs=require("node:fs"),path=require("node:path"),{spawn}=require("node:chil
 const fsp=fs.promises,SDK=process.env.ARYANZZ_ANDROID_SDK_PATH||"/opt/android-sdk",TOOLS=path.join(SDK,"build-tools","35.0.0");
 const AAPT2=path.join(TOOLS,"aapt2"),ZIPALIGN=path.join(TOOLS,"zipalign"),APKSIGNER=path.join(TOOLS,"apksigner");
 const ANDROID_JAR=path.join(SDK,"platforms","android-35","android.jar");
-const DEX=process.env.ARYANZZ_WEBVIEW_DEX||"/opt/aryanzz-runtime/webview-classes.dex",KEYSTORE=process.env.ARYANZZ_ANDROID_KEYSTORE||"/opt/aryanzz-runtime/debug.keystore";
+const DEX=process.env.ARYANZZ_WEBVIEW_DEX||"/opt/aryanzz-runtime/classes.dex",KEYSTORE=process.env.ARYANZZ_ANDROID_KEYSTORE||"/opt/aryanzz-runtime/debug.keystore";
+function dexFiles(){
+ try{
+  return fs.readdirSync(path.dirname(DEX)).filter(file=>/^classes(?:[2-9][0-9]*)?\.dex$/.test(file)&&fs.statSync(path.join(path.dirname(DEX),file)).isFile()).sort((a,b)=>{
+   const order=x=>x==="classes.dex"?1:Number(x.replace(/\D/g,""))||999;
+   return order(a)-order(b);
+  });
+ }catch{return []}
+}
+function containsMainActivity(){
+ try{return dexFiles().some(name=>fs.readFileSync(path.join(path.dirname(DEX),name))
+  .includes(Buffer.from("Lapp/aryanzz/warmup/MainActivity;")))}catch{return false}
+}
 const xml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&apos;"}[c]));
-function available(){return [AAPT2,ZIPALIGN,APKSIGNER,ANDROID_JAR,DEX,KEYSTORE,"/usr/bin/zip"].every(x=>{try{return fs.statSync(x).isFile()}catch{return false}})}
+function available(){
+ return [AAPT2,ZIPALIGN,APKSIGNER,ANDROID_JAR,DEX,KEYSTORE,"/usr/bin/zip"].every(x=>{
+  try{return fs.statSync(x).isFile()}catch{return false}
+ })&&containsMainActivity();
+}
 function run(cmd,args,cwd,timeout=60000){
  return new Promise((resolve,reject)=>{
   let tail="",closed=false,expired=false;
@@ -37,7 +53,9 @@ async function compileDirectWebview(directory,data,html,progress){
  await fsp.mkdir(path.join(work,"assets"),{recursive:true});
  await fsp.writeFile(path.join(work,"AndroidManifest.xml"),androidManifest(data));
  await fsp.writeFile(path.join(work,"assets","index.html"),html);
- await fsp.copyFile(DEX,path.join(work,"classes.dex"));
+ const bytecode=dexFiles();
+ if(!bytecode.length||!containsMainActivity())throw Error("Activity Android tidak ditemukan pada berkas DEX. APK tidak boleh dikirim karena akan langsung crash.");
+ for(const filename of bytecode)await fsp.copyFile(path.join(path.dirname(DEX),filename),path.join(work,filename));
  for(const density of ["mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"]){
   const target=path.join(res,"mipmap-"+density);
   await fsp.mkdir(target,{recursive:true});
@@ -49,7 +67,7 @@ async function compileDirectWebview(directory,data,html,progress){
  progress(42,"Membentuk AndroidManifest dan APK…");
  await run(AAPT2,["link","-o",unsigned,"-I",ANDROID_JAR,"--manifest",path.join(work,"AndroidManifest.xml"),"-R",compiled],work);
  progress(59,"Mengemas HTML dan bytecode WebView…");
- await run("/usr/bin/zip",["-q","-0",unsigned,"classes.dex","assets/index.html"],work);
+ await run("/usr/bin/zip",["-q","-0",unsigned,...bytecode,"assets/index.html"],work);
  progress(75,"Merapikan APK dan menandatangani debug…");
  await run(ZIPALIGN,["-f","4",unsigned,aligned],work);
  const output=path.join(directory,"app","build","outputs","apk","debug","app-debug.apk");
@@ -60,4 +78,4 @@ async function compileDirectWebview(directory,data,html,progress){
  await run(APKSIGNER,["verify","--verbose",output],work,30000);
  return output;
 }
-module.exports={compileDirectWebview,available,androidManifest};
+module.exports={compileDirectWebview,available,androidManifest,dexFiles,containsMainActivity};

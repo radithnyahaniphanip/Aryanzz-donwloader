@@ -37,8 +37,10 @@ jobs:
         run: |
           gradle -p integrations/apk-builder/warmup --no-daemon --console=plain :app:assembleDebug
           mkdir -p "$RUNNER_TEMP/aryanzz-runtime"
-          unzip -p integrations/apk-builder/warmup/app/build/outputs/apk/debug/app-debug.apk classes.dex > "$RUNNER_TEMP/aryanzz-runtime/classes.dex"
+          unzip -j -o integrations/apk-builder/warmup/app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d "$RUNNER_TEMP/aryanzz-runtime"
           test -s "$RUNNER_TEMP/aryanzz-runtime/classes.dex"
+          ls -lh "$RUNNER_TEMP/aryanzz-runtime"/classes*.dex
+          grep -a -l 'Lapp/aryanzz/warmup/MainActivity;' "$RUNNER_TEMP/aryanzz-runtime"/classes*.dex
           keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/aryanzz-runtime/debug.keystore" \
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA \
             -keysize 2048 -validity 3650 -dname "CN=ARYANZZ Debug,O=ARYANZZ,C=ID"

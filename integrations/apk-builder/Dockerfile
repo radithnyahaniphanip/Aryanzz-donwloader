@@ -27,12 +27,13 @@ COPY integrations/apk-builder/warmup /opt/warmup
 RUN cd /opt/warmup && gradle --no-daemon --console=plain :app:assembleDebug
 # Reuse the compiled WebView Activity in live HTML/CSS/JS APK jobs.
 RUN mkdir -p /opt/aryanzz-runtime \
- && unzip -p /opt/warmup/app/build/outputs/apk/debug/app-debug.apk classes.dex > /opt/aryanzz-runtime/webview-classes.dex \
- && test -s /opt/aryanzz-runtime/webview-classes.dex \
+ && unzip -j -o /opt/warmup/app/build/outputs/apk/debug/app-debug.apk 'classes*.dex' -d /opt/aryanzz-runtime \
+ && test -s /opt/aryanzz-runtime/classes.dex \
+ && grep -a -l 'Lapp/aryanzz/warmup/MainActivity;' /opt/aryanzz-runtime/classes*.dex >/dev/null \
  && keytool -genkeypair -noprompt -keystore /opt/aryanzz-runtime/debug.keystore \
    -storepass android -keypass android -alias androiddebugkey -keyalg RSA \
    -keysize 2048 -validity 3650 -dname "CN=ARYANZZ Debug,O=ARYANZZ,C=ID" \
- && chmod 644 /opt/aryanzz-runtime/webview-classes.dex /opt/aryanzz-runtime/debug.keystore
+ && chmod 644 /opt/aryanzz-runtime/classes*.dex /opt/aryanzz-runtime/debug.keystore
 # Chaquopy runtime is pre-built and cached so user-supplied Python is never
 # executed as part of the Docker image build or privileged Gradle script.
 COPY integrations/apk-builder/warmup-python /opt/warmup-python

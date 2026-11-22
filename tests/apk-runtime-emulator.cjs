@@ -1,7 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {execFileSync}=require("node:child_process"),{deflateSync}=require("node:zlib");
-const {compileDirectWebview,available}=require("../integrations/apk-builder/direct-webview.cjs");
+const {compileDirectWebview,available,containsMainActivity,dexFiles}=require("../integrations/apk-builder/direct-webview.cjs");
 function cmd(bin,args=[],timeout=60000){return execFileSync(bin,args,{encoding:"utf8",timeout,stdio:["ignore","pipe","pipe"]}).trim()}
 function crc(buf){let v=0xffffffff;for(const b of buf){v^=b;for(let j=0;j<8;j++)v=(v>>>1)^((v&1)?0xedb88320:0)}return(v^0xffffffff)>>>0}
 function chunk(name,buf){const h=Buffer.from(name),size=Buffer.alloc(4),sum=Buffer.alloc(4);size.writeUInt32BE(buf.length);sum.writeUInt32BE(crc(Buffer.concat([h,buf])));return Buffer.concat([size,h,buf,sum])}
@@ -16,6 +16,8 @@ function icon(){
 }
 (async()=>{
  assert.ok(available(),"Android tools, precompiled DEX, signer and debug keystore must be available");
+ assert.ok(containsMainActivity(),"Compiled DEX must contain MainActivity, otherwise app crashes at launch");
+ console.log("Runtime DEX files:",dexFiles().join(", "));
  const job=await fs.promises.mkdtemp(path.join(os.tmpdir(),"aryanzz-runtime-"));
  try{
   const appId="app.aryanzz.runtimeqa",html='<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0c1834;color:white"><h1>ARYANZZ QA GAME</h1><button onclick="document.body.dataset.play=1">MAIN</button></body></html>';
