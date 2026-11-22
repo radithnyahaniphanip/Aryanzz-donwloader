@@ -18,7 +18,8 @@
      const field=document.activeElement;
      if(field?.matches?.(allowedSelector)||field?.closest?.(allowedSelector))return;
      const selection=window.getSelection();
-     if(selection?.anchorNode?.parentElement?.closest?.(allowedSelector)||selection?.focusNode?.parentElement?.closest?.(allowedSelector))return;
+     const withinAllowed=node=>(node?.nodeType===1?node:node?.parentElement)?.closest?.(allowedSelector);
+     if(withinAllowed(selection?.anchorNode)||withinAllowed(selection?.focusNode))return;
      if(selection&&!selection.isCollapsed)selection.removeAllRanges();
      if(field&&/^(INPUT|TEXTAREA)$/.test(field.tagName)&&typeof field.selectionStart==="number"&&field.selectionStart!==field.selectionEnd){
        const caret=field.selectionEnd;field.setSelectionRange(caret,caret);
