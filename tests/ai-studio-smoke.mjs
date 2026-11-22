@@ -97,6 +97,13 @@ assert.ok(client.includes("data.usingFallback")&&client.includes("data.engine"),
  "When an engine falls back, disclose which provider served the answer");
 assert.ok(client.includes("offerDeviceSpeech(voiceScript)")&&client.includes("bukan file MP3"),
  "Failed online TTS should offer honest local phone playback, not fake an MP3");
+for(const official of ["https://www.youtube-nocookie.com/embed/","https://open.spotify.com/embed/",
+ "https://w.soundcloud.com/player/","https://player.vimeo.com/video/",
+ "https://www.dailymotion.com/embed/video/","https://www.tiktok.com/embed/v2/"]){
+ assert.ok(client.includes(official),"Public media player must use an official embed URL: "+official);
+}
+assert.ok(client.includes("Tersedia jika unggahan publik mendukung pemutaran sematan"),
+ "Embeds must never imply access to private, paywalled, or DRM-protected media");
 const jpeg=Buffer.concat([Buffer.from("ffd8ffe000104a464946","hex"),Buffer.alloc(220)]).toString("base64");
 const png=Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(220)]).toString("base64");
 const apiOptions={messages:[{role:"user",content:"Halo"}],max_completion_tokens:1900,temperature:0.4};
