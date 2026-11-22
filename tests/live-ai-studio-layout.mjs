@@ -38,6 +38,25 @@ async function check(browser,label,width,height,mobile){
   assert.ok(await page.locator("#aryAiProfileStyle").isVisible(),label+" AI profile preferences missing");
   await page.locator("#aryAiProfileClose").click();
   await page.locator("#aryAiProfileDialog").waitFor({state:"hidden",timeout:5000});
+  if(width===390){
+   // Real browser verification of the previously reported blank APK preview.
+   await page.evaluate(()=>window.aryanzzShowPanel?.("codeToApk"));
+   await page.locator("#codeToApk.active").waitFor({state:"visible",timeout:10000});
+   const interactive='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#101b30;color:white"><h1>Game Test</h1><button id="play" onclick="document.getElementById(\'result\').textContent=\'OK - dimainkan\'">Main</button><output id="result">Siap</output></body></html>';
+   await page.locator("#aryApkSource").fill(interactive);
+   await page.locator("#aryApkPreviewBtn").click();
+   const inside=page.frameLocator("#aryApkPreview");
+   await inside.locator("#play").waitFor({state:"visible",timeout:12000});
+   await inside.locator("#play").click();
+   assert.equal(await inside.locator("#result").textContent(),"OK - dimainkan","Embedded APK preview must execute JavaScript");
+   await page.locator("#aryApkExpand").click();
+   const expanded=page.frameLocator("#aryApkPreviewFull");
+   await expanded.locator("#play").waitFor({state:"visible",timeout:12000});
+   await expanded.locator("#play").click();
+   assert.equal(await expanded.locator("#result").textContent(),"OK - dimainkan","Expanded APK preview must execute JavaScript");
+   await page.locator("#aryApkClosePreview").click();
+   console.log("PASS HTML game inline and expanded previews actually run in browser");
+  }
   console.log("PASS AI responsive "+label+" viewport "+width+"x"+height+
    " composerBottom="+Math.round(dims.composer.bottom)+" navTop="+Math.round(dims.nav.y));
  }finally{await ctx.close();}
