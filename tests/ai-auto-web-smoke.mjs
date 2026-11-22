@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {shouldAutoSearch,autoLookup} from "../src/ai-auto-web.js";
+import {AI_PROFILES,publicAiCatalog,canUseProfile,profileOf,effortOf,priceForAI} from "../src/ai-models.js";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+assert.equal(AI_PROFILES.length,12,"Exactly 12 named ARYANZZ profiles required");
+assert.equal(shouldAutoSearch("Halo apa kabar?"),false);
+assert.equal(shouldAutoSearch("Buat game JavaScript sederhana"),false);
+assert.equal(shouldAutoSearch("Berita terbaru sepakbola hari ini?"),true);
+assert.equal(shouldAutoSearch("Cari lagu original dan video musik di YouTube"),true);
+assert.equal(shouldAutoSearch("https://aryanzz-donwloader.aryanz.workers.dev/"),false,"Direct URL reader handles supplied links");
+assert.equal(shouldAutoSearch("Apa kabar"),false);
+let searched=0;
+const fakeSearch=async()=>{searched++;return [{title:"Verified public source",url:"https://example.com",description:"Source"}];};
+const ignored=await autoLookup(fakeSearch,{AI:{websearch:()=>{}}},"Apa kabar?");
+assert.equal(ignored.searched,false);assert.equal(searched,0);
+const found=await autoLookup(fakeSearch,{AI:{websearch:()=>{}}},"Jadwal terbaru pertandingan?");
+assert.equal(found.searched,true);assert.equal(found.sources.length,1);assert.equal(searched,1);
+const absent=await autoLookup(fakeSearch,{AI:{}},"Beri berita terbaru");
+assert.equal(absent.searched,false);assert.equal(absent.reason,"WEB_UNAVAILABLE");
+const failed=await autoLookup(async()=>{throw Error("provider_unavailable");},{AI:{websearch:()=>{}}},"Cek harga saat ini");
+assert.equal(failed.searched,false);assert.equal(failed.reason,"WEB_UNAVAILABLE");
+const scenario={
+ free:{active:false,tier:"free",period:"free",count:1},
+ weekly:{active:true,tier:"starter",period:"weekly",count:4},
+ monthly:{active:true,tier:"pro",period:"monthly",count:8},
+ yearly:{active:true,tier:"max",period:"yearly",count:12}
+};
+for(const [period,s] of Object.entries(scenario)){
+ const catalog=publicAiCatalog(s);
+ assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count,period+" must expose correct entitlement");
+ for(const model of AI_PROFILES)assert.equal(canUseProfile(model,s),catalog.models.find(m=>m.id===model.id).unlocked);
+}
+assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,1,"Expiry must lock premium models");
+assert.equal(profileOf("topus").id,"topux");
+assert.equal(profileOf("opus-extreme").id,"astrarail");
+assert.ok(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image")<=500,"Largest request fits debit cap");
+const client=read("public/ai-studio.js"),html=read("public/index.html"),api=read("src/ai-studio.js");
+assert.ok(!html.includes('id="aryAiWeb"'),"Web search checkbox must be removed");
+assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidden client-side search toggle allowed");
+assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit web flag");
+assert.ok(api.includes("autoLookup(searchCurrentWeb,env,text,prior)"),"Web auto lookup must route into chat");
+assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
+assert.ok(client.includes("www.youtube-nocookie.com/embed/"),"Official YouTube playback must be embedded, not extracted");
+assert.ok(client.includes("https://open.spotify.com/embed/"),"Spotify playback uses official embed");
+assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
+assert.ok(api.includes('"xai/grok-tts"')&&api.includes('ARYANZZ_VOICE_ENABLED!=="true"'),"Voice over requires authorized paid provider");
+assert.ok(api.includes('ARYANZZ_VIDEO_ENABLED!=="true"'),"MP4 provider must stay owner-configurable");
+const tools=read("public/ai-tools-catalog.js");
+for(const id of ["voice-over","social","music","downloads","security","game"]){
+ assert.ok(tools.includes('id:"'+id+'"'),"Tool missing: "+id);
+}
+console.log("PASS: 12 period-based AI models, automatic best-effort web, official embeds, and opt-in Indonesian voiceover");
