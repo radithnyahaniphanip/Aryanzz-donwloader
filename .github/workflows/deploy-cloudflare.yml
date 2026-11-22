@@ -363,6 +363,10 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-guest-membership-readiness.mjs
+      - name: Verify ARYANZZ AI Studio and private D1 history (read-only AI inference)
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-ai-studio-smoke.mjs
       - name: Install Playwright for live desktop and Android-emulation QA
         timeout-minutes: 5
         run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
