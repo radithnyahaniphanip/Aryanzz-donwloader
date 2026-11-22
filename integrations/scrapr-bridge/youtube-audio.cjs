@@ -39,19 +39,19 @@ function mp3HeaderValid(bytes){
 function titleSafe(value){return String(value||"ARYANZZ Audio").replace(/[\u0000-\u001f\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,74)||"ARYANZZ Audio"}
 function createYoutubeAudioService(options={}){
   const run=options.spawn||spawn,now=options.now||Date.now;
-  const jobs=new Map(),rate=new Map();let active=0;
+  const jobs=new Map(),rate=new Map(),pending=[];let active=0;
   const send=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end(JSON.stringify(data))};
   const fail=(res,status,error)=>send(res,status,{ok:false,error});
   const publicJob=job=>({ok:true,id:job.id,status:job.status,progress:job.progress,bitrate:job.bitrate,title:job.title,bytes:job.status==="ready"?job.bytes:0,fileReady:job.status==="ready",error:job.status==="failed"?job.error:null});
   const cleanup=()=>{for(const [id,job] of jobs)if(now()-job.createdAt>TTL&&job.status!=="processing"){try{if(job.dir)fs.rmSync(job.dir,{recursive:true,force:true})}catch{}jobs.delete(id)};for(const [ip,b] of rate)if(now()-b.start>60000)rate.delete(ip)};
   const timer=setInterval(cleanup,60000);timer.unref?.();
   function limited(req,write=false){
-    const ip=String(req.socket?.remoteAddress||"unknown");
+    const ip=String(options.trustedProxy&&req.headers["x-aryanzz-ip"]?req.headers["x-aryanzz-ip"]:req.socket?.remoteAddress||"unknown").slice(0,70);
     const bucket=rate.get(ip)||{start:now(),reads:0,writes:0};
     if(now()-bucket.start>60000){bucket.start=now();bucket.reads=0;bucket.writes=0}
     if(write)bucket.writes++;else bucket.reads++;
     rate.set(ip,bucket);if(rate.size>500)rate.clear();
-    return write?bucket.writes<=2:bucket.reads<=55;
+    return write?bucket.writes<=4:bucket.reads<=150;
   }
   async function readBody(req){
     let raw="",length=0;
@@ -100,6 +100,12 @@ function createYoutubeAudioService(options={}){
       job.status="failed";try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true})}catch{}
     }finally{active--}
   }
+  function pump(){
+    if(active>=1)return;
+    const next=pending.shift();if(!next)return;
+    // process() reserves the only FFmpeg slot before its first await.
+    void process(next).finally(pump);
+  }
   async function handle(req,res,url){
     const pathname=url.pathname;
     if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
@@ -109,12 +115,15 @@ function createYoutubeAudioService(options={}){
       const publicSource=pathname==="/public/audio/jobs"?validatedPublicAudioUrl(body.sourceUrl):null;
       if((pathname==="/public/audio/jobs"?!publicSource:!audioValidId(body.videoId))||!RATES.has(Number(body.bitrate)))
         return fail(res,400,"Tautan audio publik atau bitrate MP3 tidak valid. Sumber streaming terlindungi tidak dapat diproses.");
-      if(active>=1)return fail(res,429,"Mesin MP3 sedang memproses file lain.");
+      if(pending.length>=3)return fail(res,429,"Antrean MP3 penuh. Coba lagi sesudah pekerjaan sebelumnya selesai.");
       cleanup();
-      const publicTitle=publicSource?decodeURIComponent(new URL(publicSource).pathname.split("/").filter(Boolean).at(-1)||"ARYANZZ Audio").replace(/[-_]+/g," ").slice(0,74):"ARYANZZ Audio";
+      let publicTitle="ARYANZZ Audio";
+      if(publicSource){
+        try{publicTitle=decodeURIComponent(new URL(publicSource).pathname.split("/").filter(Boolean).at(-1)||"ARYANZZ Audio").replace(/[-_]+/g," ").slice(0,74)}
+        catch{publicTitle="ARYANZZ Audio"}
+      }
       const job={id:randomUUID(),videoId:publicSource?null:body.videoId,sourceUrl:publicSource,bitrate:Number(body.bitrate),title:titleSafe(publicTitle),status:"queued",progress:0,createdAt:now(),bytes:0,error:null,file:null,dir:null};
-      jobs.set(job.id,job);job.status="processing";active++;
-      void Promise.resolve().then(()=>{active--;return process(job)}).catch(error=>{job.status="failed";job.error=String(error?.message||error)});
+      jobs.set(job.id,job);pending.push(job);pump();
       return send(res,202,publicJob(job));
     }
     const match=pathname.match(/^\/(?:youtube|public)\/audio\/jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
