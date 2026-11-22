@@ -380,17 +380,19 @@ function newChat(){
  note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");prompt.focus();
 }
 async function send(){
- const text=prompt.value.trim();if(busy||!text)return;
+ const text=prompt.value.trim();if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
  if(music&&(!musicEnabled||!membership.active)){note(musicEnabled?"Musik MP3 memerlukan membership aktif.":"Generator musik MP3 belum diaktifkan oleh pemilik.",true);return;}
  if(voice&&(!voiceEnabled||!membership.active)){note(voiceEnabled?"Voice over MP3 membutuhkan membership aktif.":"Provider voice over MP3 belum diaktifkan oleh pemilik.",true);return;}
  if(video&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){note(videoEnabled?"Video memerlukan Ultra atau Max.":"Provider video belum diaktifkan di Cloudflare.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
+ const requestedView=viewVersion,requestedThread=threadId;
  setBusy(true);
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
- const pending=addMessage("user",text);
+ const pending=addMessage("user",text,"",requestedThread);
+ prompt.value="";
  try{
   if(image){
    const data=await post("image",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
@@ -409,16 +411,23 @@ async function send(){
    addVideo(data.video,text);updateCredits(data.credits);
    note("Video MP4 5 detik berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
   }else{
-   const data=await post("chat",{threadId,message:text,model:modelChoice.value,effort:effortChoice.value});
-   threadId=data.threadId;lastAnswer=data.message.content;const response=addMessage("assistant",lastAnswer);
-   addSources(response,data.sources);updateCredits(data.credits);
-   note(data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
+   const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value});
+   if(requestedView===viewVersion){
+    threadId=data.threadId;lastAnswer=data.message.content;
+    pending.setMessageId?.(data.userMessageId,data.threadId);
+    const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    addSources(response,data.sources);updateCredits(data.credits);
+    note(data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
+   }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
-  prompt.value="";void wallet();
+  void wallet();
  }catch(error){
-  pending.remove();prompt.value=text;note(error.message,true);void wallet();
- }finally{setBusy(false);prompt.focus();}
+  if(requestedView===viewVersion){
+   pending.remove();if(!prompt.value)prompt.value=text;note(error.message,true);
+  }else note("Permintaan sebelumnya gagal: "+error.message,true);
+  void wallet();
+ }finally{setBusy(false);if(requestedView===viewVersion)prompt.focus();}
 }
 const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function exportFile(){
