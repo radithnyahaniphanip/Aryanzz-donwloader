@@ -107,8 +107,14 @@ async function bodyOf(request){
  try{const v=await request.json();return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 async function visibleAiCredits(db,user,membership){
- if(membership?.testOnly)return (await qaAiBalance(db,user.id))?.remaining??0;
- return creditBalance(db,user.id);
+ const paid=await creditBalance(db,user.id);
+ if(membership?.testOnly){
+  // Show combined spendable trial + ordinary balance. Trial credits never
+  // enter the paid wallet, and disappear automatically on QA expiry.
+  const temporary=(await qaAiBalance(db,user.id))?.remaining??0;
+  return paid+temporary;
+ }
+ return paid;
 }
 async function memberForMode(db,user,body){
  const normal=await memberEntitlement(db,user.id);
@@ -120,9 +126,13 @@ async function memberForMode(db,user,body){
 }
 const qaDenied=()=>reply({ok:false,code:"QA_ACCOUNT_ONLY",error:"Pengujian MAX hanya diizinkan untuk akun QA yang diverifikasi server."},403);
 async function reserveAiRequest(db,user,membership,cost,kind,reason){
- return membership?.testOnly
-  ?reserveQaAiCredits(db,user.id,cost,kind)
-  :reserveCredits(db,user.id,cost,reason);
+ if(membership?.testOnly){
+  // Exhaust disposable test credits first. Only then draw on separately
+  // earned/purchased account credits, never convert QA to paid wallet money.
+  const trial=await reserveQaAiCredits(db,user.id,cost,kind);
+  if(trial)return trial;
+ }
+ return reserveCredits(db,user.id,cost,reason);
 }
 const responseText=aiResponseText;
 async function refundFailedAi(charged,reserved){
@@ -242,10 +252,12 @@ export async function handleAIStudio(request,env){
   const [membership,free]=await Promise.all([memberEntitlement(db,user.id),freeWindow(db,user.id)]);
   const balance=await visibleAiCredits(db,user,membership);
   const qaAvailable=qaAiEligible(user.id),qaBalance=qaAvailable?await qaAiBalance(db,user.id):null;
+  const realCredits=membership.testOnly?await creditBalance(db,user.id):balance;
   return reply({ok:true,balance,trial:!!membership.testOnly,qaTestAvailable:qaAvailable,qaBalance,purchasesEnabled:false,costs:CREDIT_COSTS,
-   membership,free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
+   membership,trialCredits:qaBalance?.remaining||0,realCredits,
+   free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
    moderation:await aiModerationState(db,user.id),
-   note:membership.testOnly?"MAX QA sementara; jatah pengujian terpisah dari saldo berbayar, otomatis berakhir saat masa uji selesai.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
+   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
  }
  if(path==="/api/ai/profile"&&request.method==="GET"){
   const [persona,membership]=await Promise.all([personaFor(db,user.id),memberEntitlement(db,user.id)]);
