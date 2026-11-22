@@ -2,7 +2,16 @@
    Protect decorative/UI copy, but allow normal selection, copy, cut and clearing in media inputs. */
 (()=>{"use strict";
  const allowedSelector="#platformSearch,#url,#aryOutputName,#aiStudio,.ary-copy-allowed,[data-copy-allowed='true']";
- const isAllowed=e=>!!(e?.target?.closest?.(allowedSelector));
+ const withinAllowed=node=>(node?.nodeType===1?node:node?.parentElement)?.closest?.(allowedSelector);
+ const isAllowed=e=>{
+  if(e?.target?.closest?.(allowedSelector))return true;
+  // When text has been selected, browsers may dispatch Copy/keyboard events
+  // from document/body rather than the selected chat bubble.
+  if(!["copy","cut","keydown","contextmenu"].includes(String(e?.type||"")))return false;
+  const selection=window.getSelection?.();
+  return !!(selection&&!selection.isCollapsed&&
+   (withinAllowed(selection.anchorNode)||withinAllowed(selection.focusNode)));
+ };
  const stop=e=>{if(isAllowed(e))return;e.preventDefault();e.stopPropagation();};
  document.addEventListener("contextmenu",stop,true);
  document.addEventListener("copy",stop,true);
@@ -18,7 +27,6 @@
      const field=document.activeElement;
      if(field?.matches?.(allowedSelector)||field?.closest?.(allowedSelector))return;
      const selection=window.getSelection();
-     const withinAllowed=node=>(node?.nodeType===1?node:node?.parentElement)?.closest?.(allowedSelector);
      if(withinAllowed(selection?.anchorNode)||withinAllowed(selection?.focusNode))return;
      if(selection&&!selection.isCollapsed)selection.removeAllRanges();
      if(field&&/^(INPUT|TEXTAREA)$/.test(field.tagName)&&typeof field.selectionStart==="number"&&field.selectionStart!==field.selectionEnd){
