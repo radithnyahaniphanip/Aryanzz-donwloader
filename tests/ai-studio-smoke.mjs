@@ -24,7 +24,7 @@ assert.ok(extras.includes("gatewayId:\"default\""),"Internet search runs through
 const aiServer=read("src/ai-studio.js");
 assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path==="/api/ai/profile"'),
  "Account AI profile and wallet routes belong to the AI module");
-assert.ok(api.includes("conversationContext(prior)"),"AI should use preceding turns, not just the latest message");
+assert.ok(aiServer.includes("conversationContext(prior)"),"AI should use preceding turns, not just the latest message");
 assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");
 
 const db={prepare(sql){return {bind(){return this},async first(){return null},async all(){return {results:[]}},async run(){return {meta:{changes:1}}}};}};
