@@ -1,176 +1,186 @@
 (()=>{"use strict";
-const root=document.getElementById("aiStudio");
-if(!root)return;
+const root=document.getElementById("aiStudio");if(!root)return;
 const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
-const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
-let threadId=null,busy=false,lastAnswer="",lastImage="";
-const asText=value=>String(value||"");
+const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode"),web=$("aryAiWeb");
+let threadId=null,busy=false,lastAnswer="",credits=null,lastImage="";
+const COST={chat:1,image:5,webExtra:2};
+const asText=v=>String(v??"");
 function note(message,bad=false){status.textContent=message;status.dataset.error=bad?"true":"false";}
 async function api(path,options={}){
- const res=await fetch("/api/ai/"+path,{
-  credentials:"same-origin",cache:"no-store",...options,
-  ...(options.body?{headers:{"content-type":"application/json",...options.headers}}:{})
- });
+ const res=await fetch("/api/ai/"+path,{credentials:"same-origin",cache:"no-store",...options,
+  ...(options.body?{headers:{"content-type":"application/json",...options.headers}}:{})});
  const data=await res.json().catch(()=>({}));
- if(!res.ok||data.ok===false)throw Error(data.error||"AI sedang tidak tersedia.");
+ if(!res.ok||data.ok===false)throw Error(data.error||"Layanan AI tidak tersedia.");
  return data;
 }
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
+function updateCredits(value){if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiBalance").textContent=credits;$("aryAiProfileBalance").textContent=credits;}}
+async function wallet(){try{const data=await api("wallet");updateCredits(data.balance);}catch(error){note(error.message,true);}}
+function updateCost(){
+ const image=mode.value==="image",cost=image?COST.image:COST.chat+(web.checked?COST.webExtra:0);
+ $("aryAiCost").textContent=cost+" Credits / "+(image?"gambar":"pesan");
+ $("aryAiSend").title=image?"Buat gambar ("+cost+" Credits)":"Kirim ("+cost+" Credits)";
+ web.disabled=image;web.closest("label").hidden=image;
+}
+function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
- busy=value;$("aryAiSend").disabled=value;
- $("aryAiSend").textContent=value?"Memproses…":mode.value==="image"?"Buat gambar":"Kirim pesan";
- $("aryAiNew").disabled=value;$("aryAiDelete").disabled=value;
- prompt.disabled=value;mode.disabled=value;
+ busy=value;$("aryAiSend").disabled=value;$("aryAiNew").disabled=value;
+ $("aryAiNewTop").disabled=value;$("aryAiDelete").disabled=value;mode.disabled=value;prompt.disabled=value;
+ $("aryAiSend").textContent=value?"…":"➤";
 }
-function emptyThread(){
+function showEmpty(){
  messages.replaceChildren();
- const p=document.createElement("div");p.className="ary-ai-empty";
- p.textContent="Hai! Aku ARYANZZ AI. Kita bisa ngobrol, membuat teks dan kode, menyusun file, atau membuat gambar. Pilih mode dan tulis permintaanmu.";
- messages.append(p);
+ const wrap=document.createElement("div");wrap.className="ary-ai-empty";
+ const mark=document.createElement("div");mark.className="ary-ai-mark";mark.textContent="✦";mark.style.margin="0 auto";
+ const heading=document.createElement("strong");heading.textContent="Ada yang bisa kubantu?";
+ const body=document.createElement("p");body.textContent="Ngobrol, kembangkan ide, buat gambar, atau lanjutkan pembahasan sebelumnya.";
+ const ideas=document.createElement("div");ideas.className="ary-ai-starters";
+ for(const text of ["Bantu aku belajar","Buatkan ide kreatif","Jelaskan dengan mudah"]){
+  const b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",()=>{prompt.value=text;prompt.focus();});
+  ideas.append(b);
+ }
+ wrap.append(mark,heading,body,ideas);messages.append(wrap);
 }
-function renderMessage(role,text){
- const wrap=document.createElement("article");wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
- const label=document.createElement("small");label.textContent=role==="user"?"Kamu":"ARYANZZ AI";
+function addMessage(role,text){
+ const wrap=document.createElement("article");
+ wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
+ const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ ARYANZZ AI";
  const body=document.createElement("div");body.className="ary-ai-bubble";body.textContent=asText(text);
- wrap.append(label,body);messages.append(wrap);
- messages.scrollTop=messages.scrollHeight;
+ wrap.append(name,body);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ return wrap;
 }
-function renderImage(src,text){
- const card=document.createElement("article");card.className="ary-ai-message is-assistant";
- const label=document.createElement("small");label.textContent="ARYANZZ AI · Gambar";
- const bubble=document.createElement("div");bubble.className="ary-ai-bubble";
- const image=document.createElement("img");image.src=src;image.alt="Gambar AI: "+asText(text).slice(0,140);image.loading="lazy";
+function addSources(card,sources){
+ if(!Array.isArray(sources)||!sources.length)return;
+ const row=document.createElement("div");row.className="ary-ai-sources";
+ for(const [i,s] of sources.entries()){
+  let url;try{url=new URL(s.url);if(!["https:","http:"].includes(url.protocol))continue;}catch{continue;}
+  const a=document.createElement("a");a.href=url.href;a.target="_blank";a.rel="noopener noreferrer";
+  a.textContent=(i+1)+". "+asText(s.title).slice(0,35);row.append(a);
+ }
+ if(row.children.length)card.append(row);
+}
+function addImage(src,text){
+ const card=addMessage("assistant","");
+ const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
+ const img=document.createElement("img");img.src=src;img.alt="Gambar AI: "+text.slice(0,120);
  const cap=document.createElement("p");cap.textContent=text;
- const link=document.createElement("a");link.href=src;link.download="aryanzz-ai-"+Date.now()+".jpg";link.className="ary-ai-file-action";link.textContent="Unduh gambar JPG";
- bubble.append(image,cap,link);card.append(label,bubble);messages.append(card);
- messages.scrollTop=messages.scrollHeight;
+ const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+ a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
+ bubble.append(img,cap,a);messages.scrollTop=messages.scrollHeight;
 }
 async function listThreads(){
- const data=await api("threads");
- threadList.replaceChildren();
+ const data=await api("threads");threadList.replaceChildren();
  for(const row of data.threads||[]){
-  const button=document.createElement("button");button.type="button";
-  button.textContent=asText(row.title).slice(0,75);
-  button.dataset.id=row.id;button.title=row.title;
-  button.className=threadId===row.id?"active":"";
-  button.addEventListener("click",()=>openThread(row.id));
-  threadList.append(button);
+  const b=document.createElement("button");b.type="button";b.title=row.title;
+  b.textContent=asText(row.title).slice(0,75);b.classList.toggle("active",threadId===row.id);
+  b.addEventListener("click",()=>openThread(row.id));threadList.append(b);
  }
- if(!data.threads?.length){
-  const msg=document.createElement("span");msg.className="ary-ai-thread-empty";msg.textContent="Belum ada percakapan tersimpan.";
-  threadList.append(msg);
- }
+ if(!threadList.children.length){const x=document.createElement("span");x.className="ary-ai-thread-empty";x.textContent="Belum ada riwayat percakapan.";threadList.append(x);}
 }
 async function openThread(id){
  if(busy)return;
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
   threadId=data.thread.id;messages.replaceChildren();lastAnswer="";lastImage="";
-  for(const item of data.messages||[]){
-   renderMessage(item.role,item.content);
-   if(item.role==="assistant")lastAnswer=item.content;
-  }
-  if(!(data.messages||[]).length)emptyThread();
-  note("Percakapan tersimpan di Cloudflare D1. Jawaban baru menggunakan konteks chat sebelumnya.");
-  await listThreads();
- }catch(error){note(error.message,true);}
+  for(const msg of data.messages||[]){addMessage(msg.role,msg.content);if(msg.role==="assistant")lastAnswer=msg.content;}
+  if(!data.messages?.length)showEmpty();
+  toggleHistory(false);await listThreads();note("Percakapan sebelumnya tersambung.");
+ }catch(e){note(e.message,true);}
 }
-function fresh(){
+function newChat(){
  if(busy)return;
- threadId=null;lastAnswer="";lastImage="";prompt.value="";emptyThread();
- Array.from(threadList.querySelectorAll("button")).forEach(b=>b.classList.remove("active"));
- note("Percakapan baru siap. Riwayat yang lama tidak terhapus.");
- prompt.focus();
+ threadId=null;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
+ threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
+ note("Percakapan baru.");prompt.focus();
 }
 async function send(){
- const text=prompt.value.trim();
- if(busy||!text)return;
- if(text.length>4500){note("Pesan terlalu panjang (maksimal 4.500 karakter).",true);return;}
- setBusy(true);note(mode.value==="image"?"Membuat gambar di Cloudflare…":"ARYANZZ AI sedang berpikir…");
- const empty=messages.querySelector(".ary-ai-empty");if(empty)empty.remove();
- renderMessage("user",text);
+ const text=prompt.value.trim();if(busy||!text)return;
+ if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
+ const image=mode.value==="image";setBusy(true);
+ note(image?"Menghasilkan gambar…":web.checked?"Mencari referensi dan menyusun jawaban…":"Menyusun jawaban…");
+ messages.querySelector(".ary-ai-empty")?.remove();
+ const pending=addMessage("user",text);
  try{
-  if(mode.value==="image"){
-   const data=await post("image",{prompt:text});
-   lastImage=data.image;renderImage(data.image,text);
-   note("Gambar selesai. Unduh sekarang; gambar tidak tersimpan permanen di server.");
+  if(image){
+   const data=await post("image",{prompt:text});lastImage=data.image;addImage(data.image,text);
+   updateCredits(data.credits);note("Gambar selesai. Simpan ke perangkat untuk menyimpannya.");
   }else{
-   const data=await post("chat",{threadId,message:text});
-   threadId=data.threadId;lastAnswer=data.message.content;
-   renderMessage("assistant",lastAnswer);
-   note("Jawaban disimpan. Kamu bisa lanjut bertanya atau mengekspornya menjadi file.");
+   const data=await post("chat",{threadId,message:text,web:web.checked});
+   threadId=data.threadId;lastAnswer=data.message.content;const response=addMessage("assistant",lastAnswer);
+   addSources(response,data.sources);updateCredits(data.credits);
+   note(web.checked&&data.sources?.length?"Jawaban dengan sumber internet selesai.":"Percakapan tersimpan.");
    await listThreads();
   }
   prompt.value="";
  }catch(error){
-  note(error.message,true);
-  // Keep the failed prompt in the editor so it can be retried.
-  prompt.value=text;
- }finally{setBusy(false);}
+  pending.remove();prompt.value=text;note(error.message,true);void wallet();
+ }finally{setBusy(false);prompt.focus();}
 }
-function saveFile(){
- const type=$("aryAiFileFormat").value;
- const content=lastAnswer;
- if(!content){note("Belum ada jawaban teks AI untuk diekspor.",true);return;}
- const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
- const typeData={
-  txt:{mime:"text/plain",ext:"txt"},
-  md:{mime:"text/markdown",ext:"md"},
-  csv:{mime:"text/csv",ext:"csv"},
-  json:{mime:"application/json",ext:"json"},
-  html:{mime:"text/html",ext:"html"}
- }[type];
- if(!typeData)return;
- let text=content;
- if(type==="html")text='<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><body><pre style="white-space:pre-wrap;font:16px/1.6 system-ui">'+escapeHtml(content)+"</pre></body></html>";
- if(type==="json"){try{JSON.parse(content)}catch{note("Jawaban bukan JSON valid. Minta AI membuat JSON valid atau pilih TXT.",true);return;}}
- const blob=new Blob(["\ufeff",text],{type:typeData.mime+";charset=utf-8"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");a.href=url;a.download="aryanzz-ai-"+Date.now()+"."+typeData.ext;
- document.body.append(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),30000);
- note("File "+typeData.ext.toUpperCase()+" disiapkan untuk diunduh.");
+const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function exportFile(){
+ if(!lastAnswer){note("Belum ada jawaban teks untuk dijadikan file.",true);return;}
+ const kind=$("aryAiFileFormat").value;
+ const format={txt:"text/plain",md:"text/markdown",csv:"text/csv",json:"application/json",html:"text/html"}[kind];
+ if(!format)return;
+ let body=lastAnswer;
+ if(kind==="json"){try{JSON.parse(body);}catch{note("Jawaban belum valid sebagai JSON. Pilih TXT atau minta JSON valid.",true);return;}}
+ if(kind==="html")body='<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><body><pre>'+escapeHtml(body)+'</pre></body></html>';
+ const objectUrl=URL.createObjectURL(new Blob(["\ufeff",body],{type:format+";charset=utf-8"}));
+ const a=document.createElement("a");a.href=objectUrl;a.download="aryanzz-ai-"+Date.now()+"."+kind;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);note("File disiapkan untuk diunduh.");
 }
 function printPDF(){
- if(!lastAnswer){note("Belum ada jawaban AI yang bisa dicetak sebagai PDF.",true);return;}
- const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
- const win=window.open("","_blank");
- if(!win){note("Izinkan pop-up untuk mencetak atau menyimpan PDF.",true);return;}
- win.document.open();win.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><style>body{font:15px/1.6 system-ui;margin:48px;color:#172033}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}h1{font-size:20px}@media print{body{margin:18mm}}</style><h1>ARYANZZ AI</h1><pre>'+escapeHtml(lastAnswer)+"</pre></html>");
+ if(!lastAnswer){note("Belum ada jawaban untuk dicetak.",true);return;}
+ const win=window.open("","_blank");if(!win){note("Izinkan pop-up untuk menyimpan sebagai PDF.",true);return;}
+ win.document.open();win.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><style>body{font:15px/1.6 system-ui;margin:40px}pre{white-space:pre-wrap;font:inherit}</style><h1>ARYANZZ AI</h1><pre>'+escapeHtml(lastAnswer)+"</pre></html>");
  win.document.close();win.focus();win.print();
 }
 async function remove(){
  if(!threadId||busy)return;
- if(!window.confirm("Hapus percakapan ini beserta seluruh pesannya secara permanen?"))return;
- try{await post("delete",{threadId});fresh();await listThreads();note("Percakapan dihapus dari database.");}
- catch(error){note(error.message,true);}
+ if(!confirm("Hapus seluruh pesan dalam percakapan ini?"))return;
+ try{await post("delete",{threadId});newChat();await listThreads();note("Percakapan berhasil dihapus.");}
+ catch(e){note(e.message,true);}
+}
+async function showProfile(){
+ try{
+  const data=await api("profile");
+  $("aryAiProfileNickname").value=data.persona?.displayName||"";
+  $("aryAiProfileStyle").value=data.persona?.style||"adaptive";
+  updateCredits(data.balance);
+ }catch(e){note(e.message,true);}
+ $("aryAiProfileDialog").hidden=false;toggleHistory(false);
+}
+async function saveProfile(){
+ try{
+  await post("profile",{displayName:$("aryAiProfileNickname").value,style:$("aryAiProfileStyle").value});
+  $("aryAiProfileDialog").hidden=true;note("Preferensi gaya AI disimpan di akun.");
+ }catch(e){note(e.message,true);}
 }
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
-prompt.addEventListener("keydown",event=>{
- if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}
-});
-mode.addEventListener("change",()=>{
- $("aryAiSend").textContent=mode.value==="image"?"Buat gambar":"Kirim pesan";
- prompt.placeholder=mode.value==="image"?"Deskripsikan gambar yang kamu inginkan…":"Tanyakan apa saja atau minta dibuatkan file…";
- note(mode.value==="image"?"Mode gambar: hasil JPG dapat diunduh, tidak disimpan permanen.":"Mode percakapan: riwayat chat disimpan di akun D1.");
-});
-$("aryAiNew").addEventListener("click",fresh);
+prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
+prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";});
+mode.addEventListener("change",()=>{updateCost();note(mode.value==="image"?"Mode gambar AI aktif.":"Mode percakapan aktif.");});
+web.addEventListener("change",updateCost);
+$("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classList.contains("ai-history-open")));
+$("aryAiShade").addEventListener("click",()=>toggleHistory(false));
+$("aryAiNew").addEventListener("click",newChat);$("aryAiNewTop").addEventListener("click",newChat);
 $("aryAiDelete").addEventListener("click",()=>void remove());
-$("aryAiExport").addEventListener("click",saveFile);
-$("aryAiPrint").addEventListener("click",printPDF);
+$("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
+$("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
+$("aryAiProfileSave").addEventListener("click",()=>void saveProfile());
+$("aryAiExport").addEventListener("click",exportFile);$("aryAiPrint").addEventListener("click",printPDF);
 document.addEventListener("aryanzz:panel-opened",event=>{
- if(event.detail?.panelId==="aiStudio")void listThreads().catch(e=>note(e.message,true));
+ if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet();}
+ else{toggleHistory(false);$("aryAiProfileDialog").hidden=true;}
 });
 async function init(){
- emptyThread();
+ showEmpty();updateCost();
  try{
-  // Existing guest identity issues an HttpOnly account session cookie.
   await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
-  const info=await api("status");
-  if(!info.ready){note("Workers AI belum aktif di Cloudflare. Pengelola perlu mengaktifkan binding AI dan kuota.",true);return;}
-  await listThreads();note("ARYANZZ AI siap. Percakapan tersambung dan tersimpan per akun.");
- }catch(error){note(error.message,true);}
+  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
+  await Promise.all([listThreads(),wallet()]);note("Siap membantu.");
+ }catch(e){note(e.message,true);}
 }
 void init();
 })();

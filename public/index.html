@@ -891,36 +891,50 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <p class="editor-disclaimer">Editor mendukung multi-clip berurutan, trim, split, susun ulang, musik latar, volume, teks, filter, transisi fade-to-black, undo/redo, dan ekspor lokal. Proyek menyimpan susunan dan pengaturan, bukan file video sumber. Format ekspor bergantung pada dukungan browser; file tidak diunggah ke server.</p>
 </div>
 <section class="panel card ary-ai-studio-panel" id="aiStudio" aria-labelledby="aryAiTitle" hidden>
- <header class="ary-ai-header">
-  <div><span class="ary-ai-kicker">ARYANZZ / ARTIFICIAL INTELLIGENCE</span>
-   <h2 id="aryAiTitle">ARYANZZ AI Studio</h2>
-   <p>Asisten AI buatan ARYANZZ yang memakai Cloudflare Workers AI. Chat tersimpan per akun di D1.</p></div>
+<div class="ary-ai-app">
+ <header class="ary-ai-topbar">
+  <button class="ary-ai-icon-btn" id="aryAiHistoryToggle" type="button" title="Riwayat percakapan" aria-label="Buka riwayat percakapan">☰</button>
+  <button class="ary-ai-identity" id="aryAiProfileOpen" type="button" aria-label="Buka profil ARYANZZ AI"><span class="ary-ai-mark">✦</span><span><strong id="aryAiTitle">ARYANZZ AI</strong><small>Asisten digital · Profil AI</small></span></button>
+  <div class="ary-ai-credit-pill" title="Kredit uji coba ARYANZZ">✦ <strong id="aryAiBalance">—</strong><small>Credits</small></div>
+  <button class="ary-ai-icon-btn" id="aryAiNewTop" type="button" title="Percakapan baru">＋</button>
  </header>
- <div class="ary-ai-layout">
-  <aside class="ary-ai-sidebar" aria-label="Riwayat percakapan">
-   <button type="button" id="aryAiNew">+ Percakapan baru</button>
-   <h3>Riwayat percakapan</h3><div class="ary-ai-threads" id="aryAiThreads"><span>Memuat riwayat…</span></div>
-   <button type="button" id="aryAiDelete">Hapus percakapan ini</button>
+ <div class="ary-ai-workspace">
+  <div class="ary-ai-mobile-shade" id="aryAiShade"></div>
+  <aside class="ary-ai-sidebar" id="aryAiSidebar" aria-label="Riwayat AI">
+   <button id="aryAiNew" type="button">＋ Percakapan baru</button><h3>RIWAYAT PERCAKAPAN</h3>
+   <div class="ary-ai-threads" id="aryAiThreads"></div>
+   <button id="aryAiDelete" type="button">Hapus percakapan</button>
   </aside>
   <div class="ary-ai-main">
-   <div class="ary-ai-toolbar"><b>✦ ARYANZZ AI</b>
-    <label for="aryAiMode">Mode <select id="aryAiMode"><option value="chat">Ngobrol &amp; membuat file</option><option value="image">Generate gambar AI</option></select></label></div>
+   <div class="ary-ai-toolbar"><label class="ary-ai-mode-label" for="aryAiMode">Mode</label>
+    <select id="aryAiMode"><option value="chat">💬 Chat AI</option><option value="image">🎨 Buat gambar</option></select>
+    <label class="ary-ai-web-option"><input id="aryAiWeb" type="checkbox"> <span>🌐 Cari internet (+2)</span></label>
+   </div>
    <div class="ary-ai-messages" id="aryAiMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
-   <form id="aryAiForm" class="ary-ai-compose">
-    <label for="aryAiPrompt" class="ary-ai-kicker">TULIS PERMINTAAN</label>
-    <textarea id="aryAiPrompt" rows="3" maxlength="4500" placeholder="Tanyakan apa saja atau minta dibuatkan file…"></textarea>
-    <div class="ary-ai-actions">
-     <div class="ary-ai-file-controls"><label for="aryAiFileFormat">Ekspor jawaban</label>
+   <div class="ary-ai-bottom">
+    <details class="ary-ai-export-menu"><summary>▤ Ekspor jawaban atau simpan PDF</summary>
+     <div class="ary-ai-file-controls"><label for="aryAiFileFormat">Format</label>
       <select id="aryAiFileFormat"><option value="txt">TXT</option><option value="md">Markdown</option><option value="html">HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select>
-      <button type="button" id="aryAiExport">Unduh file</button><button type="button" id="aryAiPrint">Cetak / PDF</button>
+      <button id="aryAiExport" type="button">Unduh file</button><button id="aryAiPrint" type="button">Cetak / PDF</button>
      </div>
-     <button type="submit" id="aryAiSend">Kirim pesan</button>
-    </div>
-   </form>
+    </details>
+    <form class="ary-ai-compose" id="aryAiForm"><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
+     <button type="submit" id="aryAiSend" aria-label="Kirim pesan">➤</button></form>
+    <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan AI…</p><span id="aryAiCost">1 Credits / pesan</span></div>
+   </div>
   </div>
  </div>
- <p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan Cloudflare Workers AI…</p>
- <p class="ary-ai-note">Gambar hanya tersimpan di perangkat ketika kamu mengunduhnya. File diekspor dari jawaban teks. Penyedia model bisa mengenakan biaya sesuai pemakaian. Batasi informasi pribadi yang kamu kirim.</p>
+ <div class="ary-ai-profile-dialog" id="aryAiProfileDialog" role="dialog" aria-modal="true" aria-label="Profil ARYANZZ AI" hidden>
+  <button class="ary-ai-profile-close" id="aryAiProfileClose" type="button">✕ Tutup</button>
+  <div class="ary-ai-profile-head"><span class="ary-ai-mark">✦</span><div><h3>ARYANZZ AI</h3><small>Asisten AI digital resmi ARYANZZ</small></div></div>
+  <p>Asisten digital dengan identitas dan preferensi percakapan sendiri, bukan manusia. Mendukung percakapan yang nyambung, ide, pembuatan teks dan file, gambar AI serta pencarian web opsional.</p>
+  <p>**Kredit uji coba:** <strong id="aryAiProfileBalance">—</strong> ARYANZZ Credits. Biaya: 1 kredit/chat, 5 kredit/gambar, tambahan 2 kredit jika mencari internet. Kredit belum dapat dibeli.</p>
+  <label for="aryAiProfileNickname">Nama panggilan pengguna (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
+  <label for="aryAiProfileStyle">Gaya bicara AI<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · mengikuti gaya percakapan</option><option value="friendly">Ramah dan santai</option><option value="concise">Singkat dan langsung</option><option value="detailed">Mendetail dan analitis</option><option value="professional">Profesional dan formal</option></select></label>
+  <button id="aryAiProfileSave" type="button">Simpan preferensi</button>
+  <p>AI membaca bahasa dan gaya penulisan dari percakapan secara kontekstual; AI tidak dapat membaca pikiran atau memastikan emosi/kepribadian seseorang. Riwayat chat disimpan per akun di Cloudflare D1.</p>
+ </div>
+</div>
 </section>
 <div class="panel card ary-avatar-studio" id="avatarStudio">
   <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / CREATIVE LAB</span><h2>Avatar Studio</h2><p>Rancang avatar orisinal di perangkatmu. Mode anime, voxel 3D-look ala game blok, pixel, komik, cyber, robot, dan abstrak. Ini generator ilustrasi lokal, bukan model AI cloud.</p></header>
