@@ -7,7 +7,9 @@ const explicitSeconds=text=>{
  const value=String(text||"");
  const minutes=value.match(/(?:^|\D)(\d{1,3})(?:[\s-]*)(?:menit|minutes|minute|min)(?!\w)/i);
  if(minutes)return Number(minutes[1])*60;
- const clock=value.match(/\b(\d{1,2}):(\d{2})\b/);
+ const clocks=[...value.matchAll(/\b(\d{1,2}):(\d{2})\b/g)];
+ // 9:16 is a portrait aspect ratio, not nine minutes sixteen seconds.
+ const clock=clocks.find(hit=>hit[0]!=="9:16"&&hit[0]!=="16:9");
  if(clock)return Number(clock[1])*60+Number(clock[2]);
  const seconds=value.match(/(?:^|\D)(\d{1,3})\s*(?:detik|seconds|secs|second)(?!\w)/i);
  return seconds?Number(seconds[1]):null;
