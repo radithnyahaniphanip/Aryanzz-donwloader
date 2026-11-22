@@ -91,7 +91,7 @@ const qaTime=Date.parse("2026-11-24T00:02:00+07:00");
 assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,880);
 assert.ok(await reserveQaAiCredits(qaDb,QA_AI_ACCOUNT_ID,8,"chat",qaTime));
 for(const {sql,args} of qaStatements){
- const day=sql.startsWith("UPDATE ai_daily_usage SET used=used+")?args[2]:args[1];
+ const day=sql.startsWith("UPDATE ai_daily_usage SET used=used+?1")?args[2]:args[1];
  assert.equal(day,"2026-11-24","Both balance and debit must use the WIB calendar day");
 }
 assert.equal(await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,QA_AI_END),null,
