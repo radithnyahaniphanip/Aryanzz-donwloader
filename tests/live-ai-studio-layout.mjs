@@ -56,6 +56,69 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await expanded.locator("#result").textContent(),"OK - dimainkan","Expanded APK preview must execute JavaScript");
    await page.locator("#aryApkClosePreview").click();
    console.log("PASS HTML game inline and expanded previews actually run in browser");
+
+   // Simulate a completed AI coding answer without spending guest credits or
+   // sending model requests. Exercise the real AI -> parser -> iframe -> APK
+   // editor path, including button handling and JavaScript from separate blocks.
+   await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
+   await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:10000});
+   await page.locator("#aryAiSend").waitFor({state:"visible",timeout:10000});
+   const fence=String.fromCharCode(96).repeat(3);
+   const generated=[
+    "Berikut satu game web HTML yang bisa dimainkan.",
+    fence+"html",
+    '<!doctype html><html lang="id"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h1>Game AI</h1><button id="aryAiDemoTap">Tambah skor</button><output id="aryAiDemoScore">0</output></body></html>',
+    fence,
+    fence+"css",
+    'body{background:#172038;color:#fff}button{padding:15px;font-size:16px}',
+    fence,
+    fence+"javascript",
+    'document.getElementById("aryAiDemoTap").addEventListener("click",()=>{const out=document.getElementById("aryAiDemoScore");out.textContent=String(Number(out.textContent)+1);});',
+    fence
+   ].join("\n");
+   const uuid=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+   await page.route("**/api/ai/chat",async route=>{
+    await new Promise(resolve=>setTimeout(resolve,1400));
+    await route.fulfill({status:200,contentType:"application/json",
+     body:JSON.stringify({ok:true,threadId:uuid(101),userMessageId:uuid(102),
+      message:{id:uuid(103),role:"assistant",content:generated,createdAt:Date.now()},
+      credits:0,sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false})});
+   });
+   await page.locator("#aryAiMode").selectOption("chat");
+   await page.locator("#aryAiPrompt").fill("Buat game HTML satu halaman yang berfungsi");
+   await page.locator("#aryAiSend").click();
+   await page.locator("#aryAiMessages .ary-ai-thinking").waitFor({state:"visible",timeout:7000});
+   assert.match(await page.locator("#aryAiMessages .ary-ai-thinking").innerText(),/Mencari jawaban/);
+   const reply=page.locator("#aryAiMessages .ary-ai-message.is-assistant:not(.ary-ai-thinking)").last();
+   await reply.locator(".ary-ai-message-actions button", {hasText:"Preview"}).waitFor({state:"visible",timeout:15000});
+   await reply.locator(".ary-ai-message-actions button",{hasText:"Preview"}).click();
+   const aiPreview=page.frameLocator("#aryAiPreviewFrame");
+   await aiPreview.locator("#aryAiDemoTap").waitFor({state:"visible",timeout:10000});
+   await aiPreview.locator("#aryAiDemoTap").click();
+   assert.equal(await aiPreview.locator("#aryAiDemoScore").textContent(),"1","AI full-screen preview must run combined HTML + JS");
+   assert.equal(await aiPreview.locator("#aryPreviewRuntimeWarning").count(),0,"Generated AI game should not show runtime errors");
+   await page.locator("#aryAiPreviewClose").click();
+   await reply.locator(".ary-ai-message-actions button",{hasText:"Code to APK"}).click();
+   await page.locator("#codeToApk.active").waitFor({state:"visible",timeout:10000});
+   assert.ok((await page.locator("#aryApkSource").inputValue()).includes("aryAiDemoTap"),
+    "AI-to-APK transfer lost generated code");
+   await page.locator("#aryApkPreviewBtn").click();
+   const apkPreview=page.frameLocator("#aryApkPreview");
+   await apkPreview.locator("#aryAiDemoTap").waitFor({state:"visible",timeout:10000});
+   await apkPreview.locator("#aryAiDemoTap").click();
+   assert.equal(await apkPreview.locator("#aryAiDemoScore").textContent(),"1","Imported APK preview must run generated AI JavaScript");
+   await page.locator("#aryApkExpand").click();
+   const apkFull=page.frameLocator("#aryApkPreviewFull");
+   await apkFull.locator("#aryAiDemoTap").waitFor({state:"visible",timeout:10000});
+   await apkFull.locator("#aryAiDemoTap").click();
+   assert.equal(await apkFull.locator("#aryAiDemoScore").textContent(),"1","Imported full-screen APK preview must run generated AI JavaScript");
+   await page.locator("#aryApkClosePreview").click();
+   await page.locator("#aryApkSource").fill("<!doctype html><html><body><script>bad(");
+   await page.waitForFunction(()=>document.querySelector("#aryApkPreviewBtn")?.disabled===true,null,{timeout:7000});
+   assert.match(await page.locator("#aryApkDetected").innerText(),/belum lengkap|tidak seimbang/i,
+    "Incomplete code must show clear validation rather than a blank preview");
+   console.log("PASS mocked AI answer -> preview -> Code to APK inline/full-screen playable game; broken code rejected");
+
   }
   console.log("PASS AI responsive "+label+" viewport "+width+"x"+height+
    " composerBottom="+Math.round(dims.composer.bottom)+" navTop="+Math.round(dims.nav.y));
