@@ -104,7 +104,7 @@ assert.deepEqual(AI_PROFILES.map(p=>p.id),[
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.equal(profileOf("topus")?.id,"topux");
 assert.equal(profileOf("opus-extreme")?.id,"astrarail");
-assert.deepEqual(AI_EFFORTS.map(e=>e.id),["low","medium","high","extreme","hard-extreme"]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.id),["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
 for(const profile of AI_PROFILES){
  let previousChat=0,previousImage=0;
  for(const effort of AI_EFFORTS){
