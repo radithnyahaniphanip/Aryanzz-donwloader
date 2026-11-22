@@ -941,8 +941,46 @@
       navigator.serviceWorker.addEventListener("controllerchange",changed,{once:true});
     });
   }
-  async function downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality){
-    const filename=safeFilename((info.outputName||info.title||"aryanzz-youtube").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+"."+selected.ext);
+  // MP3 output from an actual available audio-only media stream.
+  // Spotify embeds do not provide downloadable audio bytes.
+  async function convertYoutubeAudioStreamToMp3(bytes,sourceExt,info,bar,progressText,progressMeta,bitrate=192){
+    const allowed=new Set(["m4a","aac","mp3","webm","opus","ogg","wav","flac"]);
+    const ext=String(sourceExt||"").toLowerCase();
+    if(!allowed.has(ext)||!bytes?.byteLength)throw new Error("Stream audio tidak valid untuk konversi MP3.");
+    const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
+    const maxInput=lowMemory?24*1024*1024:80*1024*1024;
+    if(bytes.byteLength>maxInput)throw new Error("Audio terlalu besar untuk konversi MP3 di HP ini. Pilih format audio asli.");
+    const rate=[128,192,256,320].includes(Number(bitrate))?Number(bitrate):192;
+    const engine=await loadBrowserFfmpeg(progressText,progressMeta,bar,"Mengonversi audio asli "+formatDownloadSize(bytes.byteLength)+" menjadi MP3.");
+    if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+    const input="aryanzz-input-audio."+ext,output="aryanzz-output-audio.mp3";
+    try{
+      progressText.textContent="Mengubah stream audio menjadi MP3…";
+      progressMeta.textContent="Audio asli sudah diunduh. Menggunakan encoder MP3 pada perangkat, tanpa mengambil video.";
+      await engine.writeFile(input,bytes);
+      const code=await engine.exec(["-hide_banner","-loglevel","error","-i",input,"-map","0:a:0","-vn","-c:a","libmp3lame","-b:a",rate+"k","-ar","44100","-id3v2_version","3","-y",output],300000);
+      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+      if(code!==0)throw new Error("Encoder MP3 gagal (kode "+code+").");
+      const encoded=await engine.readFile(output);
+      if(!encoded?.byteLength||!(encoded[0]===73&&encoded[1]===68&&encoded[2]===51)&&!(encoded[0]===255&&(encoded[1]&224)===224))
+        throw new Error("Hasil konversi tidak memiliki header MP3 yang benar.");
+      const blob=new Blob([encoded],{type:"audio/mpeg"});
+      const filename=safeFilename((info.outputName||info.title||"aryanzz-audio").replace(/\.(?:mp4|mp3|m4a|webm|mov|aac|opus|ogg)$/i,"")+".mp3");
+      await saveBrowserBlob(blob,filename,progressText.parentElement,"⬇ Simpan MP3");
+      bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
+      progressText.textContent="MP3 selesai · "+formatDownloadSize(blob.size)+" ✓";
+      progressMeta.textContent="MP3 asli dari hasil konversi audio · "+rate+" kbps · unduhan dikirim ke Chrome.";
+      return filename;
+    }catch(error){
+      if(error&&typeof error==="object"&&!error.code)error.code="AUDIO_MP3_CONVERSION_FAILED";
+      throw error;
+    }finally{
+      for(const name of [input,output])try{await engine.deleteFile(name);}catch{}
+    }
+  }
+  async function downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,outputAudioFormat="m4a",audioBitrate=192){
+    const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3"&&String(selected.ext||"").toLowerCase()!=="mp3";
+    const filename=safeFilename((info.outputName||info.title||"aryanzz-youtube").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+"."+(convertToMp3?"mp3":selected.ext));
     const instance=selected.instance||info.instance;
     const direct=browserHybridMediaUrl(selected.url,instance);
     if(!direct)throw new Error("Alamat stream tidak lolos pemeriksaan keamanan.");
@@ -988,14 +1026,21 @@
       remember(url,filename,mode,actualQuality||quality);
       return filename;
     }
-    const maxClientBytes=Math.min(180*1024*1024,youtubeMuxMemoryBudget().maxTrack);
+    const maxClientBytes=convertToMp3?Math.min((Number(navigator.deviceMemory)||4)<=2?24*1024*1024:80*1024*1024,youtubeMuxMemoryBudget().maxTrack):Math.min(180*1024*1024,youtubeMuxMemoryBudget().maxTrack);
+    if(convertToMp3&&actualBytes>maxClientBytes)throw new Error("Audio terlalu besar untuk konversi MP3 di perangkat ini. Pilih format sumber seperti M4A.");
     const sizeLabel=actualBytes?(actualSizeExact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(actualBytes):"Ukuran total belum diberikan provider";
     if(!browserStream&&actualBytes>0&&actualBytes<=maxClientBytes){
       const transferStartedAt=Date.now();
       try{
         progressText.textContent="Mengunduh "+(mode==="video"?"MP4":"audio")+(actualQuality?" "+actualQuality+"p":"")+"…";
         progressMeta.textContent=sizeLabel+" · mengukur kecepatan transfer langsung.";
-        const bytes=await fetchYoutubeTrack(selected,{...info,url},maxClientBytes,bar,progressText,progressMeta,"Mengunduh "+(mode==="video"?"MP4":"audio"),0,96,Number(document.getElementById("aryDownloadSpeed")?.value)||3,probeResult);
+        const bytes=await fetchYoutubeTrack(selected,{...info,url},maxClientBytes,bar,progressText,progressMeta,"Mengunduh "+(mode==="video"?"MP4":"audio"),0,convertToMp3?65:96,Number(document.getElementById("aryDownloadSpeed")?.value)||3,probeResult);
+        if(convertToMp3){
+          const resultName=await convertYoutubeAudioStreamToMp3(bytes,selected.ext,{...info,url},bar,progressText,progressMeta,audioBitrate);
+          await clearDownloadChunks(downloadResumePrefix(url,selected));
+          remember(url,resultName,"audio",0);
+          return resultName;
+        }
         const finalMime=selected.ext==="webm"?"video/webm":mode==="audio"?(selected.ext==="mp3"?"audio/mpeg":"audio/mp4"):"video/mp4";
         const blob=new Blob([bytes],{type:finalMime});
         if(mode==="video"&&selected.ext==="mp4"){
@@ -1012,7 +1057,7 @@
         return filename;
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        if(error.code==="MEDIA_VALIDATION_FAILED")throw error;
+        if(error.code==="MEDIA_VALIDATION_FAILED"||error.code==="AUDIO_MP3_CONVERSION_FAILED"||error.code==="FFMPEG_LOAD_FAILED"||convertToMp3)throw error;
         // A 403/404/429/5xx response is not a download. Passing the same
         // failing Worker URL to Chrome and reporting success hid the error.
         // Bubble it up so other genuine same-quality sources can be tried.
@@ -1022,6 +1067,7 @@
         remember(url,filename,mode,actualQuality||quality);return filename;
       }
     }
+    if(convertToMp3)throw new Error("Sumber tidak mengizinkan konversi MP3 dalam browser. Pilih format audio sumber atau coba video lain.");
     const reason=browserStream?"Provider mengharuskan jalur browser langsung.":actualBytes>maxClientBytes?"File besar dialihkan ke Chrome agar RAM HP tidak penuh.":"Provider tidak memberikan ukuran yang cukup untuk transfer dalam halaman.";
     handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{size:actualBytes,exact:actualSizeExact,reason});
     remember(url,filename,mode,actualQuality||quality);
@@ -1056,7 +1102,7 @@
     }
     return selected;
   }
-  async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]}){
+  async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
     if(info.providerName!=="Hybrid"||!info.providerReady)throw new Error("Tidak ada stream gratis yang tersedia dari instance komunitas saat ini.");
     const attempted=new Set(Array.isArray(retryState.attempted)?retryState.attempted:[]);
     let ffmpegUnavailable=!!retryState.ffmpegUnavailable;
@@ -1097,7 +1143,7 @@
         // engine. Video-only streams are not complete downloadable MP4s.
         if(mode==="video"&&(selected.videoOnly||!["mp4"].includes(String(selected.ext||"").toLowerCase())))
           throw new Error("Provider tidak mengirim satu MP4 lengkap pada kualitas ini.");
-        return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality);
+        return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
         if(error?.code==="FFMPEG_LOAD_FAILED"||error?.code==="FFMPEG_SKIPPED_LOW_MEMORY"){ffmpegUnavailable=true;retryState.ffmpegUnavailable=true;const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");if(engineStatus)engineStatus.textContent=error.code==="FFMPEG_SKIPPED_LOW_MEMORY"?"RAM perangkat terbatas; mencari MP4 langsung yang lebih ringan.":"Mesin MP4 tidak berhasil dimuat; mencoba MP4 langsung yang tersedia."}
@@ -1117,7 +1163,7 @@
         const refreshed=await refreshYoutubeProviderInfo(url,info);
         if(refreshed){
           const hasNew=(refreshed.formats||[]).some(item=>item.mode===mode&&item.url&&!attempted.has(candidateKey(item)));
-          if(hasNew)return await downloadYouTube(url,mode,quality,bar,progressText,progressMeta,refreshed,audioFormat,speed,{refreshed:true,attempted:[...attempted],ffmpegUnavailable});
+          if(hasNew)return await downloadYouTube(url,mode,quality,bar,progressText,progressMeta,refreshed,audioFormat,speed,{refreshed:true,attempted:[...attempted],ffmpegUnavailable},audioBitrate);
         }
       }catch(error){failures.push("Pembaruan provider: "+String(error.message||error).slice(0,140));}
     }
@@ -1184,7 +1230,7 @@
           if(!audioItem)throw new Error("Komponen media tidak lengkap pada provider ini.");
           return await muxYoutubeMp4(selected,audioItem,{...info,url},bar,progressText,progressMeta,speed);
         }
-        return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality);
+        return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
         const reason=String(error.message||error).slice(0,180);
@@ -2918,7 +2964,8 @@ function socialNetworkPlan(selected=0){
       const progressMeta = make("small","download-progress-meta","Siap diunduh.");
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
-      const audioChoices=(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>item.ext))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
+      const sourceAudioChoices=(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
+      const audioChoices=isYouTube&&sourceAudioChoices.length?[["mp3","MP3 · Konversi audio langsung"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]:sourceAudioChoices;
       audioChoices.forEach(([value,label])=>{const option=make("option","",label);option.value=value;audioFormat.append(option)});
       audioFormat.hidden=true;
       const audioLabel=make("label","label","FORMAT AUDIO");
@@ -2927,7 +2974,7 @@ function socialNetworkPlan(selected=0){
       bitrateLabel.style.marginTop="12px";bitrateLabel.hidden=true;
       const audioBitrate=make("select","field");
       audioBitrate.id="aryAudioBitrate";
-      [["128","128 kbps"],["256","256 kbps"],["320","320 kbps"]].forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value==="320")option.selected=true;audioBitrate.append(option)});
+      [["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]].forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value==="192")option.selected=true;audioBitrate.append(option)});
       audioBitrate.hidden=true;
       box.append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
       const actions = make("div", "feature-row");
@@ -2990,14 +3037,15 @@ function socialNetworkPlan(selected=0){
         qualityLabel.style.opacity = mode.value === "audio" ? ".45" : "1";
         audioFormat.hidden=mode.value!=="audio"||directMedia||audioChoices.length===0;
         audioLabel.hidden=audioFormat.hidden;
-        audioBitrate.hidden=true;
-        bitrateLabel.hidden=true;
-        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?"Unduh Audio":"⬇ Unduh MP4 langsung";
+        audioBitrate.hidden=mode.value!=="audio"||!isYouTube||audioFormat.value!=="mp3";
+        bitrateLabel.hidden=audioBitrate.hidden;
+        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):"⬇ Unduh MP4 langsung";
         speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
         updateQualityHint();
         progressMeta.textContent=mode.value==="audio"?"Target: 1 file audio · ukuran tergantung sumber.":isYouTube?"MP4 asli satu file langsung ke Chrome. Tidak menggunakan mesin penggabungan FFmpeg.":"Target: 1 file MP4 · ukuran tergantung sumber.";
       });
       quality.addEventListener("change",updateQualityHint);
+      audioFormat.addEventListener("change",()=>mode.dispatchEvent(new Event("change")));
       mode.dispatchEvent(new Event("change"));
       start.addEventListener("click", async () => {
         box.querySelector(".v851-complete-panel")?.remove();
@@ -3023,7 +3071,7 @@ function socialNetworkPlan(selected=0){
           :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · Chrome mengelola kecepatan unduhan.";
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
-          const filename = isYouTube&&downloadInfo.providerName!=="Public API" ? await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3) : await downloadFile(url.href, mode.value, Number(quality.value) || 0, bar, progressText, downloadInfo, audioFormat.value,progressMeta);
+          const filename = isYouTube&&downloadInfo.providerName!=="Public API" ? await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3,undefined,Number(audioBitrate.value)||192) : await downloadFile(url.href, mode.value, Number(quality.value) || 0, bar, progressText, downloadInfo, audioFormat.value,progressMeta);
           start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "Unduhan dikirim ke Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="Unduhan dimulai otomatis di Chrome. Kamu bisa mengubah format atau kualitas dan mengunduh lagi dari tautan yang sama.";progressMeta.textContent="Nama file: "+filename+" · periksa notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
