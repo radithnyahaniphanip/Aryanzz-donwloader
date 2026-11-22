@@ -78,7 +78,7 @@ async function pcmFromFile(input,start,seconds=11){
  const video=/^video\//.test(input.type)||/\.(mp4|mov|webm|m4v)$/i.test(input.name);
  const media=document.createElement(video?"video":"audio"),url=URL.createObjectURL(input);
  let ctx,source,processor,silent;
- media.playsInline=true;media.muted=true;media.src=url;media.preload="auto";
+ media.playsInline=true;media.muted=false;media.volume=1;media.src=url;media.preload="auto";
  media.style.cssText="position:fixed;left:-10000px;width:1px;height:1px";
  document.body.append(media);
  try{
@@ -157,7 +157,8 @@ async function analyze(){
   const words=String(await transcribe(pcm)).trim().replace(/\s+/g," ");
   if(words.split(" ").length<3)throw Error("Lirik belum terdeteksi. Pilih bagian chorus yang terdengar jelas.");
   $("musicLyricsInput").value=words.slice(0,280);
-  status("Vokal menjadi teks. Periksa/koreksi kata lalu tekan Cari lagu dari lirik.");
+  status("Vokal menjadi teks. Mencari kandidat lagu secara otomatis…");
+  busySet(false);await find();
  }catch(error){status(String(error.message||error),true)}
  finally{busySet(false)}
 }
