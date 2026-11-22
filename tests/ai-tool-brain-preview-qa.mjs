@@ -75,7 +75,12 @@ assert.ok(code.includes("MAX_AI_OUTPUT=60000"),"Server answer cap must exceed le
 assert.ok(code.includes("reserveAiRequest(db,user,membership,cost"),"QA requests must use account-scoped capped reservation");
 assert.ok(ui.includes("thinkingIndicator()")&&ui.includes("Mencari jawaban"),"UI needs honest elapsed time during inference");
 assert.ok(ui.includes("websiteTools=[...document.querySelectorAll"),"AI tools menu should integrate actual website tools");
+assert.ok(ui.includes('if(open)syncWebsiteTools()'),"AI must refresh late-loading website tools when opened");
+assert.ok(ui.includes('seen.has(panel)'),"AI tools list must not duplicate the same website panel");
 assert.ok(ui.includes("tidyProse"),"UI should not show raw markdown emphasis on normal text");
+assert.ok(read("public/index.html").includes('value="gaul"'),"AI must offer persistent Bahasa Gaul style");
+assert.ok(read("src/ai-enhancements.js").includes('gaul:"Gunakan bahasa Indonesia gaul'),"Server prompt must honor selected Bahasa Gaul style");
+assert.ok(ui.includes('$1 $2'),"Removing repeated asterisks must preserve word spacing");
 assert.ok(apk.includes("ARYANZZPreviewRuntime"),"APK preview must report runtime errors");
 assert.ok(read("public/index.html").includes("/ai-preview-runtime.js"),"Live HTML must load preview inspector");
 console.log("PASS: MAX QA single-account limits, unclipped code, diagnostics, tool brain, five-second chat status");

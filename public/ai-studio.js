@@ -182,7 +182,8 @@ function tidyProse(value){
  return asText(value)
   .replace(/\*\*([^*\n]+)\*\*/g,"$1")
   .replace(/(^|\n)#{1,5}\s+/g,"$1")
-  .replace(/\*{4,}/g,"")
+  .replace(/([^\s])\*{4,}([^\s])/g,"$1 $2")
+  .replace(/\*{4,}/g," ")
   .replace(/\n{4,}/g,"\n\n\n");
 }
 function thinkingIndicator(){
@@ -369,22 +370,44 @@ function initTools(){
   });
   list.append(b);
  }
+ syncWebsiteTools();
+}
+function syncWebsiteTools(){
+ const list=$("aryAiToolsList");
+ // All tools can be inserted dynamically after initial page load.
+ // Refresh when the user opens this panel, without creating duplicate cards.
+ for(const card of list.querySelectorAll(".ary-ai-site-tool,.ary-ai-unified-tools-heading"))card.remove();
+ const seen=new Set();
  const websiteTools=[...document.querySelectorAll("#allTools .tool[data-panel]")]
-  .filter(el=>el.dataset.panel&&el.dataset.panel!=="aiStudio");
- if(websiteTools.length){
-  const heading=document.createElement("div");heading.className="ary-ai-unified-tools-heading";
-  heading.textContent="Semua alat website ("+websiteTools.length+" menu) · dibuka sesuai membership";
-  list.append(heading);
-  for(const original of websiteTools){
-   const item=document.createElement("button");item.type="button";item.className="ary-ai-site-tool";
-   const strong=document.createElement("strong");strong.textContent=original.querySelector(".ico")?.textContent?.trim()+" "+(original.querySelector("b")?.textContent||"Alat");
-   const desc=document.createElement("small");desc.textContent=original.querySelector("small")?.textContent||"Buka alat ARYANZZ";
-   item.append(strong,desc);item.addEventListener("click",()=>{toggleTools(false);original.click();});
-   list.append(item);
-  }
+  .filter(el=>{
+   const panel=String(el.dataset.panel||"");
+   if(!panel||panel==="aiStudio"||seen.has(panel))return false;
+   seen.add(panel);return true;
+  });
+ if(!websiteTools.length)return;
+ const heading=document.createElement("div");heading.className="ary-ai-unified-tools-heading";
+ heading.textContent="Semua alat website ("+websiteTools.length+" menu) · dibuka sesuai membership";
+ list.append(heading);
+ for(const original of websiteTools){
+  const panel=original.dataset.panel;
+  const item=document.createElement("button");item.type="button";item.className="ary-ai-site-tool";
+  const strong=document.createElement("strong");
+  strong.textContent=(original.querySelector(".ico")?.textContent?.trim()||"✦")+" "+(original.querySelector("b")?.textContent||"Alat");
+  const desc=document.createElement("small");desc.textContent=original.querySelector("small")?.textContent||"Buka alat ARYANZZ";
+  item.append(strong,desc);
+  item.addEventListener("click",()=>{
+   toggleTools(false);
+   // Resolve the current tool element; original tiles may have been rebuilt.
+   const current=[...document.querySelectorAll("#allTools .tool[data-panel]")]
+    .find(el=>el.dataset.panel===panel);
+   if(current)current.click();
+   else window.aryanzzShowPanel?.(panel);
+  });
+  list.append(item);
  }
 }
 function toggleTools(open){
+ if(open)syncWebsiteTools();
  $("aryAiPlugins").hidden=!open;$("aryAiToolsToggle").setAttribute("aria-expanded",String(!!open));
  if(open)$("aryAiAdvanced").open=false;
 }

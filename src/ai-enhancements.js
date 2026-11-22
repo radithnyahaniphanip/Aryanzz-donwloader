@@ -7,7 +7,7 @@ const ddl=[
  "CREATE INDEX IF NOT EXISTS ai_credit_ledger_user ON ai_credit_ledger(user_id,created_at DESC)",
  "CREATE TABLE IF NOT EXISTS ai_persona_settings (user_id TEXT PRIMARY KEY,display_name TEXT NOT NULL DEFAULT '',style TEXT NOT NULL DEFAULT 'adaptive',updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)"
 ];
-const allowedStyles=new Set(["adaptive","friendly","concise","detailed","professional"]);
+const allowedStyles=new Set(["adaptive","friendly","gaul","concise","detailed","professional"]);
 export async function ensureCreditSchema(db){
  const count=await db.prepare("SELECT count(*) AS c FROM sqlite_master WHERE type='table' AND name IN ('ai_credit_wallet','ai_credit_ledger','ai_persona_settings')").first();
  if(Number(count?.c)===3)return;
@@ -64,6 +64,7 @@ export async function savePersona(db,userId,body){
 export const personaInstruction=persona=>{
  const map={adaptive:"Sesuaikan tingkat formalitas, panjang jawaban, dan nada bicara dengan cara pengguna menulis tanpa mengasumsikan identitas, kondisi kesehatan, atau kepribadiannya.",
  friendly:"Gunakan bahasa yang santai, hangat, dan tidak menggurui.",
+ gaul:"Gunakan bahasa Indonesia gaul yang alami dan konsisten sepanjang percakapan ini, tidak kaku atau birokratis. Ikuti pilihan sapaan pengguna (aku/kamu atau gue/lo), jangan memaksakan slang dan jangan mengorbankan ketepatan fakta atau kode.",
  concise:"Jawab singkat, jelas, langsung ke tindakan yang berguna.",
  detailed:"Jawab terstruktur dengan analisis, contoh, dan penjelasan ketika membantu.",
  professional:"Gunakan bahasa profesional dan tepat, tetap manusiawi."};
