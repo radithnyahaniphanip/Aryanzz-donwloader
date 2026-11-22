@@ -36,21 +36,50 @@ function cleanSubject(subject){
     .replace(/https?:\/\/\S+/g,"[tautan]").replace(/\s+/g," ").trim().slice(0,145);
 }
 function summaryInIndonesian(subject,section,type){
- if(/full.length|inline|playback|player|preview/i.test(subject)&&/audio|mp3|stream/i.test(subject))
-   return "Pemutar MP3 diperbaiki agar audio dapat diputar utuh dan tombol unduh tetap menyimpan file.";
- if(/stale|cache|expired/i.test(subject)&&/audio|mp3|stream/i.test(subject))
-   return "Tautan audio yang kedaluwarsa tidak lagi ditampilkan sebagai file unduhan siap.";
- if(/audio|mp3|spotify|bandcamp|soundcloud|platform|source/i.test(subject))
-   return "Pencarian, sumber, dan unduhan audio diperbaiki agar identitas platform tetap sesuai.";
- if(/lang|translat|rtl|locale/i.test(subject))
-   return "Sistem penerjemahan antarmuka dan tata letak berbagai bahasa diperbaiki.";
- if(/notification|release.note|bell/i.test(subject))
-   return "Pusat notifikasi dan informasi pembaruan website diperbaiki.";
- if(/apk|gradle|android|code.to/i.test(subject))
-   return "Fitur pembuatan APK dan pengolahan kode diperbaiki.";
- if(/membership|payment|checkout|member/i.test(subject))
-   return "Fitur membership dan pembayaran diperbarui.";
- return (type==="feature"?"Fitur baru":type==="fix"?"Perbaikan":"Pembaruan")+" pada "+section+" telah diterbitkan.";
+ const s=String(subject||"").toLowerCase();
+ // Every release is derived from its actual commit subject, instead of
+ // assigning the same generic summary to all updates in a category.
+ const topics=[
+  [/receipt|bukti|invoice|qris|paid/, "bukti pembayaran dan konfirmasi transaksi"],
+  [/expir|renew|duration|week|month|year|membership/, "masa aktif dan hak akses Membership"],
+  [/notification|notif|release.note|changelog|bell/, "isi notifikasi dan catatan pembaruan"],
+  [/desktop|responsive|layout|viewport|footer|mobile/, "tampilan responsif HP dan desktop"],
+  [/language|translat|locale|rtl|arabic/, "penerjemahan dan arah teks berbagai bahasa"],
+  [/stale|cache|offline/, "penyimpanan sementara dan data kedaluwarsa"],
+  [/mp3|audio|player|playback|preview|stream/, "pemutar serta aliran audio asli"],
+  [/search|title|keyword|lyrics|music.finder/, "pencarian judul dan pencocokan lagu"],
+  [/platform|source|spotify|bandcamp|soundcloud|youtube/, "identitas platform dan sumber media"],
+  [/download|save|file|storage/, "validasi file dan unduhan"],
+  [/apk|android|gradle|webview|code/, "pembuatan aplikasi Android"],
+  [/profile|login|auth|account|captcha/, "akun, autentikasi, dan profil"],
+  [/security|privacy|permission/, "perlindungan keamanan dan privasi"],
+  [/image|photo|gallery|thumbnail/, "foto, galeri, dan gambar"],
+  [/video|tiktok|instagram|reels|mp4/, "video dan pemeriksaan format MP4"],
+  [/queue|retry|fallback|timeout|limit/, "antrean, percobaan ulang, dan batas waktu"]
+ ];
+ const matched=topics.filter(([test])=>test.test(s)).map(([,label])=>label);
+ const what=matched.slice(0,3);
+ const verb=/^\s*(?:add|enable|introduce|implement|create|support)/i.test(subject)
+  ?"penambahan":/^(?:fix|repair|correct|prevent|guard|harden|avoid|reject|remove|resolve)/i.test(subject)
+  ?"perbaikan":"penyesuaian";
+ const terms=what.length?what.join("; "):section.toLowerCase();
+ const action=type==="feature"?"Fitur baru":type==="fix"?"Perbaikan":"Pembaruan";
+ return action+" pada "+section+": "+verb+" terkait "+terms+".";
+}
+function headlineInIndonesian(subject,section,type,shortHash){
+ const s=String(subject||"").toLowerCase();
+ const focus=/receipt|invoice|qris|payment/.test(s)?"Bukti transaksi"
+  :/expir|renew|duration|week|month|year|membership/.test(s)?"Masa aktif membership"
+  :/notification|notif|release.note|changelog|bell/.test(s)?"Pusat notifikasi"
+  :/desktop|layout|viewport|footer|responsive|mobile/.test(s)?"Layout responsif"
+  :/language|translate|locale|rtl|arabic/.test(s)?"Bahasa website"
+  :/stale|cache|offline/.test(s)?"Cache dan data lama"
+  :/mp3|audio|playback|player|stream/.test(s)?"Pemutar audio"
+  :/search|title|lyrics/.test(s)?"Pencarian judul"
+  :/download|file/.test(s)?"File unduhan"
+  :/apk|android|code/.test(s)?"Code to APK"
+  :section;
+ return CATEGORY_PREFIX[type]+" · "+focus+" · "+shortHash.slice(0,6);
 }
 function recentCodeCommits(){
   try{
@@ -72,10 +101,10 @@ function recentCodeCommits(){
       notes.push({
         id:"v2-auto-"+hash.slice(0,16),
         type,
-        title:CATEGORY_PREFIX[type]+" · "+section,
+        title:headlineInIndonesian(subject,section,type,hash),
         body:summaryInIndonesian(subject,section,type),
         date:date.toISOString().slice(0,10),
-        details:["Perubahan kode produk telah diterbitkan.","Referensi perubahan: "+hash.slice(0,10)],
+        details:[summaryInIndonesian(subject,section,type),"Referensi perubahan: "+hash.slice(0,10)],
         commit:hash.slice(0,10),
         automatic:true
       });
