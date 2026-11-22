@@ -177,6 +177,29 @@ async function removeChatMessage(card){
   note("Pesan terhapus dari riwayat akun.");
  }catch(error){note(error.message,true);}
 }
+function tidyProse(value){
+ return asText(value)
+  .replace(/\\*\\*([^*\\n]+)\\*\\*/g,"$1")
+  .replace(/(^|\\n)#{1,5}\\s+/g,"$1")
+  .replace(/\\*{4,}/g,"")
+  .replace(/\\n{4,}/g,"\\n\\n\\n");
+}
+function thinkingIndicator(){
+ const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
+ const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
+ const bubble=document.createElement("div");bubble.className="ary-ai-bubble";
+ bubble.setAttribute("role","status");
+ wrap.append(label,bubble);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ const started=Date.now();
+ const tick=()=>{
+  const elapsed=Math.floor((Date.now()-started)/1000);
+  const countdown=5-(elapsed%5);
+  bubble.textContent="Mencari jawaban… "+elapsed+" dtk berlalu · pembaruan "+countdown+" dtk lagi";
+ };
+ tick();
+ const ticker=window.setInterval(tick,1000);
+ return ()=>{window.clearInterval(ticker);wrap.remove();};
+}
 function addMessage(role,text,messageId="",ownerThreadId=threadId){
  const content=asText(text),wrap=document.createElement("article");
  wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
@@ -191,7 +214,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   let last=0,count=0;
   for(const m of content.matchAll(matcher)){
    count++;
-   if(m.index>last)body.append(document.createTextNode(content.slice(last,m.index)));
+   if(m.index>last)body.append(document.createTextNode(tidyProse(content.slice(last,m.index))));
    const section=document.createElement("div");section.className="ary-ai-codeblock";
    const header=document.createElement("div");header.className="ary-ai-codeblock-header";
    const lang=document.createElement("small");lang.textContent=m[1]||"kode";
@@ -202,8 +225,8 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
    pre.append(code);section.append(header,pre);body.append(section);
    last=m.index+m[0].length;
   }
-  if(!count)body.textContent=content;
-  else if(last<content.length)body.append(document.createTextNode(content.slice(last)));
+  if(!count)body.textContent=tidyProse(content);
+  else if(last<content.length)body.append(document.createTextNode(tidyProse(content.slice(last))));
  }
  wrap.append(name,body);
  if(content){
@@ -424,6 +447,7 @@ async function send(){
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text,"",requestedThread);
+ const stopThinking=thinkingIndicator();
  prompt.value="";
  try{
   if(image){
@@ -459,7 +483,7 @@ async function send(){
    pending.remove();if(!prompt.value)prompt.value=text;note(error.message,true);
   }else note("Permintaan sebelumnya gagal: "+error.message,true);
   void wallet();
- }finally{setBusy(false);if(requestedView===viewVersion)prompt.focus();}
+ }finally{stopThinking();setBusy(false);if(requestedView===viewVersion)prompt.focus();}
 }
 const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function exportFile(){
