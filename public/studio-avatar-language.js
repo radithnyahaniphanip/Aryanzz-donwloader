@@ -398,7 +398,8 @@
     }
   }
   function restore(){
-    const refs=collectNodes();
+    // Reset hidden tabs too, otherwise Arabic/English remains after switching to Indonesian.
+    const refs=collectNodes(true);
     for(const rows of refs.values())for(const ref of rows)commit(ref,ref.original);
   }
   async function translateBatch(lang,texts){
