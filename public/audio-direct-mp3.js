@@ -73,7 +73,20 @@ async function download(raw,button,status,bitrate=192){
     if(button)button.textContent="⬇ Unduh MP3 lagi";
     return true;
   }catch(error){
-    if(status){status.textContent="MP3 belum berhasil: "+String(error?.message||error).slice(0,200);status.classList.add("warning");}
+    if(status){
+      const detail=String(error?.message||error);
+      const blocked=/client challenge|impersonat|captcha|bot protection|cloudflare challenge/i.test(detail);
+      const privateSource=/sign in|login required|private|subscription|access denied/i.test(detail);
+      const busy=/antrean|busy|terlalu banyak|429/i.test(detail);
+      status.textContent=blocked
+        ?"Sumber membatasi akses otomatis. Gunakan pencarian audio alternatif atau unduh dari sumber resminya."
+        :privateSource
+          ?"Audio ini dibatasi login atau akses privat. Pilih sumber publik lain."
+          :busy
+            ?"Mesin MP3 sedang sibuk. Permintaan lain sedang diproses."
+            :"MP3 belum tersedia dari sumber ini. "+detail.replace(/https?:\\/\\/\\S+/g,"").slice(0,105);
+      status.classList.add("warning");
+    }
     if(button)button.textContent=label;
     return false;
   }finally{
