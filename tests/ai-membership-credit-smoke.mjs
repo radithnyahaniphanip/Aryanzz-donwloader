@@ -5,7 +5,7 @@ import {AI_PROFILES,AI_EFFORTS,priceForAI,publicAiCatalog,profileOf,effortOf} fr
 import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
 
 class FakeD1 {
- constructor(){this.users=new Set(["account-A"]);this.wallet=new Map();this.grants=new Map();this.ledger=new Map();this.access=new Map();this.free=new Map();}
+ constructor(){this.users=new Set(["account-A"]);this.wallet=new Map();this.grants=new Map();this.ledger=new Map();this.access=new Map();this.free=new Map();this.failNextRefund=false;}
  prepare(sql){
   const db=this;
   return {params:[],bind(...args){this.params=args;return this;},
@@ -26,6 +26,7 @@ class FakeD1 {
     }else if(sql.startsWith("INSERT OR IGNORE INTO ai_membership_grants")){
      if(!db.grants.has(a[0])){db.grants.set(a[0],{userId:a[1],credits:a[4],applied:null});changes=1;}
     }else if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
+     if(db.failNextRefund&&a[0]>0){db.failNextRefund=false;throw Error("FAKE_TRANSIENT_D1_FAILURE");}
      const g=db.grants.get(a[3]);
      if(a.length===4 && typeof a[3]==="string"){
       if(g && g.userId===a[2] && g.applied===null){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
@@ -93,6 +94,14 @@ assert.ok(debit);
 assert.equal(await creditBalance(fake,"account-A"),180);
 await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380);
 await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380,"Refund must be one-time");
+const retries=await reserveCredits(fake,"account-A",10,"test_transient_refund");
+assert.equal(await creditBalance(fake,"account-A"),370);
+fake.failNextRefund=true;
+await assert.rejects(retries.refund(),/FAKE_TRANSIENT_D1_FAILURE/);
+assert.equal(await creditBalance(fake,"account-A"),370,"Failed D1 refund must not be reported as completed");
+assert.equal(await retries.refund(),true,"Retry should confirm the credit restoration");
+assert.equal(await creditBalance(fake,"account-A"),380);
+await retries.refund();assert.equal(await creditBalance(fake,"account-A"),380,"Repeated refund must never double-credit");
 for(const [period,tier,expectedCount] of [
  ["free","free",1],["weekly","starter",4],["monthly","starter",8],["yearly","starter",12],
  ["monthly","max",8],["yearly","max",12]]){
