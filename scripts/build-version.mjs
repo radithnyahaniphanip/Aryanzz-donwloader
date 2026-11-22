@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {buildReleaseNotes} from "./build-release-notes.mjs";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 
@@ -20,6 +21,8 @@ const allowLocalBuild = process.env.ARYANZZ_ALLOW_LOCAL_BUILD === "1";
 if (!isGitHubActionsBuild && !allowLocalBuild) {
   throw new Error("Refusing to create a production release without a verified GitHub Actions build. Use GitHub Actions for production deployment; set ARYANZZ_ALLOW_LOCAL_BUILD=1 only for an intentional local deployment.");
 }
+// Prepare the changelog using only actual committed product changes.
+buildReleaseNotes();
 const buildNumber = isGitHubActionsBuild ? runNumber : patch + 1;
 const version = major + "." + minor + "." + buildNumber;
 packageJson.version = version;
