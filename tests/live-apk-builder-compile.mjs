@@ -11,6 +11,12 @@ const cases = [
     appName: "ARYANZZ HTML Runtime QA",
     packageName: "app.aryanzz.qaruntime",
     source: '<!doctype html><html lang="id"><body><h1>Runtime Check</h1></body></html>'
+  },
+  {
+    language: "python",
+    appName: "ARYANZZ Python Runtime QA",
+    packageName: "app.aryanzz.qapython",
+    source: 'def main():\n    print("ARYANZZ QA Python")\n    print("Berhasil")\n\nif __name__ == "__main__":\n    main()\n'
   }
 ];
 
@@ -82,4 +88,4 @@ for (const item of cases) {
   assert.ok(bytes.includes(Buffer.from("resources.arsc")), "Missing compiled Android resources");
   console.log("SUCCESS: "+item.language+" APK signed debug artifact retrieved, bytes="+bytes.length);
 }
-console.log("PASS: end-to-end Python 3.11 Chaquopy APK compilation and download through production ARYANZZ Cloudflare Worker.");
+console.log("PASS: end-to-end HTML and Python Chaquopy APK compilation and download from production ARYANZZ.");
