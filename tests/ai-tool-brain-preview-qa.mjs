@@ -17,6 +17,12 @@ assert.ok(parsed.source.includes("background: black"));
 assert.ok(parsed.source.includes("addEventListener"));
 assert.ok(globalThis.ARYANZZPreviewRuntime.prepare(parsed.source).includes("aryPreviewRuntimeWarning"),
  "Preview must include actionable in-frame runtime diagnostics");
+const previewHTML=globalThis.ARYANZZPreviewRuntime.prepare(parsed.source);
+const executable=[...previewHTML.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map(match=>match[1]);
+assert.ok(executable.length>=2,"Preview must include both diagnostics and compiled game script");
+for(const source of executable)assert.doesNotThrow(()=>new Function(source),
+ "Injected diagnostic runtime and user-game JavaScript must parse after HTML compilation");
+
 const broken=parser([fence+"html","<html><body><script>bad()",fence].join("\n"));
 assert.ok(broken.errors.some(x=>/belum lengkap|tidak seimbang/i.test(x)),"Truncated HTML cannot be silently imported into APK preview");
 assert.ok(FIRST_PARTY_TOOL_DIRECTORY.length>=18);
