@@ -197,31 +197,52 @@ function addImage(src,text){
  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
  bubble.append(img,cap,a);messages.scrollTop=messages.scrollHeight;
 }
-function codeArtifact(){
- const fence=lastAnswer.match(/\x60{3}\s*(html|javascript|js|typescript|ts|python|py|java|css|json|sql|xml|bash|sh)\s*\r?\n([\s\S]*?)\x60{3}/i);
- const format=(fence?.[1]||"").toLowerCase();
- let code=(fence?.[2]||"").trim();
- if(!code&&/^\s*<!doctype html|^\s*<html[\s>]/i.test(lastAnswer))code=lastAnswer.trim();
- if(!code)return null;
- const ext=({javascript:"js",typescript:"ts",python:"py",bash:"sh"})[format]||format||"html";
- return {code,ext,mime:ext==="html"?"text/html":"text/plain"};
+function codeArtifactFrom(answer){
+ const raw=String(answer||"").trim();
+ if(!raw)return null;
+ const parsed=window.ARYANZZParseApkSource?.parse?.(raw);
+ if(parsed&&!parsed.errors.length&&parsed.source){
+  const ext=parsed.language==="java"?"java":parsed.language==="python"?"py":"html";
+  return {code:parsed.source,source:raw,ext,language:parsed.language,
+   mime:ext==="html"?"text/html":"text/plain"};
+ }
+ return null;
 }
-function downloadCode(){
- const artifact=codeArtifact();
- if(!artifact){note("Belum ada blok kode. Minta AI menulis kode lengkap dalam blok HTML, JS, Python, atau Java.",true);return;}
+function codeArtifact(){return codeArtifactFrom(lastAnswer);}
+function downloadCode(answer=lastAnswer){
+ const artifact=codeArtifactFrom(answer);
+ if(!artifact){note("Belum ada kode valid. Minta AI menulis blok HTML, CSS, JavaScript, Python, atau Java yang lengkap.",true);return;}
  const uri=URL.createObjectURL(new Blob([artifact.code],{type:artifact.mime+";charset=utf-8"}));
  const link=document.createElement("a");link.href=uri;link.download="aryanzz-code-"+Date.now()+"."+artifact.ext;
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(uri),30000);
- note("Berkas kode "+artifact.ext.toUpperCase()+" siap diunduh.");
+ note("Kode "+artifact.ext.toUpperCase()+" lengkap siap diunduh.");
 }
-function previewCode(){
- const artifact=codeArtifact();
- if(!artifact||artifact.ext!=="html"){note("Preview hanya tersedia untuk kode HTML yang lengkap. Minta AI membuat game/website satu file HTML.",true);return;}
- const frame=$("aryAiPreviewFrame");frame.setAttribute("sandbox","allow-scripts");frame.srcdoc=artifact.code.slice(0,85000);
- $("aryAiCodePreview").hidden=false;
- note("Preview HTML berjalan dalam sandbox terpisah.");
+function previewCode(answer=lastAnswer){
+ const artifact=codeArtifactFrom(answer);
+ if(!artifact||artifact.ext!=="html"){note("Preview hanya untuk HTML/CSS/JavaScript. Kode Java dan Python perlu runtime APK.",true);return;}
+ const dialog=$("aryAiCodePreview"),frame=$("aryAiPreviewFrame");
+ // Move above the SPA layout so a game uses the whole available screen.
+ if(dialog.parentElement!==document.body)document.body.append(dialog);
+ frame.setAttribute("sandbox","allow-scripts allow-pointer-lock");
+ frame.setAttribute("allow","autoplay; gamepad; fullscreen");
+ frame.srcdoc=artifact.code;
+ dialog.hidden=false;
+ document.documentElement.classList.add("ary-ai-preview-open");
+ note("Preview HTML/game interaktif aktif. Gunakan Tutup untuk kembali ke chat.");
 }
-function closeCodePreview(){$("aryAiCodePreview").hidden=true;$("aryAiPreviewFrame").srcdoc="";}
+function closeCodePreview(){
+ $("aryAiCodePreview").hidden=true;$("aryAiPreviewFrame").srcdoc="";
+ document.documentElement.classList.remove("ary-ai-preview-open");
+}
+function toCodeToApk(answer=lastAnswer){
+ const artifact=codeArtifactFrom(answer),editor=window.ARYANZZCodeToAPK;
+ if(!artifact){note("Kode belum dikenali. Minta AI menggunakan blok kode yang lengkap.",true);return;}
+ if(!editor?.importSource){note("Editor Code to APK belum siap. Muat ulang website.",true);return;}
+ if(!editor.importSource(artifact.code))return;
+ closeCodePreview();
+ const opened=window.aryanzzShowPanel?.("codeToApk");
+ if(opened!=="codeToApk"){note("Kode diimpor, tetapi panel Code to APK belum terbuka.",true);return;}
+}
 function initTools(){
  const list=$("aryAiToolsList");
  for(const item of window.ARYANZZ_AI_TOOLS||[]){
