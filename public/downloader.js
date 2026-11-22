@@ -2264,7 +2264,7 @@ function socialNetworkPlan(selected=0){
         // never mislabel a different recording as the Spotify original.
         if(!document.getElementById("aryAudioResultCss")){
           const sheet=make("link");sheet.id="aryAudioResultCss";sheet.rel="stylesheet";
-          sheet.href="/audio-result-clean.css?v=2.5";document.head.append(sheet);
+          sheet.href="/audio-result-clean.css?v=2.6";document.head.append(sheet);
         }
         box.replaceChildren();
         const card=make("section","ary-audio-v2");
@@ -2291,18 +2291,28 @@ function socialNetworkPlan(selected=0){
         play.href=info.externalUrl||url.href;
         play.target="_blank";play.rel="noopener noreferrer";
         const isCollection=["playlist","album","show"].includes(info.spotifyType);
+        play.textContent="▶ Putar";play.setAttribute("aria-label","Putar di Spotify");
         if(isCollection){
-          const browse=make("button","tag ary-audio-v2-list","♫ Lihat daftar lagu");
+          const browse=make("button","tag ary-audio-v2-list","♫ Pilih lagu");
           browse.type="button";
           browse.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
           actions.append(play,browse);
         }else{
-          actions.append(play);
+          const download=make("button","tag ary-audio-v2-find","⬇ Download MP3");
+          download.type="button";
+          const status=make("small","ary-audio-v2-status","");
+          status.hidden=true;status.setAttribute("role","status");
+          download.addEventListener("click",async()=>{
+            status.hidden=false;
+            const ok=await window.ARYANZZAudioMP3?.downloadSmart?.({
+              url:url.href,title:info.title,artist:info.artist,platform:"spotify"
+            },download,status,192);
+            if(ok!==true)status.textContent="MP3 belum tersedia dari tautan Spotify.";
+          });
+          actions.append(play,download);
+          card.append(head,actions,status);
         }
-        const notice=make("p","ary-audio-v2-notice",
-          "Spotify tidak menyediakan file MP3 melalui tautan ini. Putar lagu lengkap di Spotify dengan akun yang memenuhi syarat.");
-        notice.setAttribute("role","status");
-        card.append(head,actions,notice);
+        if(isCollection)card.append(head,actions);
         box.append(card);
         return;
       }
