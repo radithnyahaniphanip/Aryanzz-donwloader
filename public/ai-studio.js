@@ -4,6 +4,8 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
+const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
+let providers={aryanzz:true,openai:false,anthropic:false},ownerGatewayAccess=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
@@ -78,6 +80,7 @@ async function wallet(){
   const data=await api("wallet");
   membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
   updateCredits(data.balance);
+  refreshProviderOptions();
   $("aryAiSend").disabled=busy||!!moderation.blocked;
   const warningPanel=$("aryAiModerationStatus");
   if(warningPanel)warningPanel.textContent=moderation.blocked?
@@ -98,15 +101,19 @@ async function restoreAiSettings(){
   if(canUse)modelChoice.value=settings.model;
   if(settings.effort&&Array.from(effortChoice.options).some(o=>o.value===settings.effort&&!o.disabled))
    effortChoice.value=settings.effort;
+  providers=settings.providers||providers;
+  refreshProviderOptions();
+  if(settings.provider&&providerChoice.querySelector('option[value="'+settings.provider+'"]')?.disabled===false)
+   providerChoice.value=settings.provider;
   preferencesLoaded=true;updateCost();
  }catch(error){note("Pilihan model belum tersinkron: "+error.message,true);}
 }
 async function saveAiSettings(){
  try{
   if(mode.value==="video"&&!membership.active)return;
-  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value});
+  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value,provider:providerChoice.value});
   if(!saved.ok)return;
-  note("Pengaturan "+modelChoice.selectedOptions[0]?.textContent+" · "+effortChoice.selectedOptions[0]?.textContent+" disimpan.");
+  note("Pengaturan "+providerChoice.selectedOptions[0]?.textContent+" · "+modelChoice.selectedOptions[0]?.textContent+" disimpan.");
  }catch(error){note(error.message,true);void wallet();}
 }
 function priceForChoice(){
@@ -123,7 +130,7 @@ function updateCost(){
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
-  image?(listed?.image??COST.image):(listed?.chat??COST.chat);
+  image?(listed?.image??COST.image):providerChoice.value!=="aryanzz"?12:(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -621,7 +628,11 @@ async function send(){
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
- const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
+ const automatic=mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=automatic?.kind||mode.value;
+ const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
+ const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
+ if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
  if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
  if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(voiceScript.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
  if(video&&isLongVideoRequest(text)){note("Permintaan video panjang melebihi batas satu klip (20 detik). Untuk 9 menit, buat storyboard dan beberapa klip lalu gabungkan di Video Editor. Kredit tidak dipotong.",true);return;}
@@ -652,14 +663,15 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value});
+   const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value,provider:providerChoice.value});
    if(requestedView===viewVersion){
     threadId=data.threadId;lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(data.freeMode&&data.free)free=data.free;
-    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
+    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+(data.provider==="openai"?"OpenAI · ChatGPT API":"Anthropic · Claude API")+" · "+data.engine+".":
+   data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
      data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
@@ -716,13 +728,81 @@ async function saveProfile(){
   $("aryAiProfileDialog").hidden=true;note("Preferensi gaya AI disimpan di akun.");
  }catch(e){note(e.message,true);}
 }
+function refreshProviderOptions(){
+ const permitted=!!membership.active||ownerGatewayAccess;
+ for(const opt of providerChoice.options){
+  const enabled=providers[opt.value]===true&&(opt.value==="aryanzz"||permitted);
+  opt.disabled=!enabled;
+  opt.textContent=opt.value==="aryanzz"?"ARYANZZ AI · Cloudflare":
+   opt.value==="openai"?"ChatGPT · OpenAI API"+(enabled?"":" · belum aktif"):
+   "Claude · Anthropic API"+(enabled?"":" · belum aktif");
+ }
+ if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value="aryanzz";
+ const noteEl=$("aryAiProviderNote");
+ if(noteEl)noteEl.textContent="Pilihan OpenAI/Claude berlaku untuk percakapan saja, memakai API resmi berbayar di server (12 kredit/pesan). Fitur gambar, video dan MP3 tetap menggunakan generator ARYANZZ. Akun ChatGPT/Claude biasa bukan API key.";
+}
+const gatewayStatus=(text,error=false)=>{
+ const el=$("aryAiGatewaySettingsStatus");el.textContent=String(text||"");el.dataset.error=error?"true":"false";
+};
+function closeGatewaySettings(){
+ settingsDialog.hidden=true;
+ $("aryAiKeyReveal").value="";$("aryAiKeyRevealWrap").hidden=true;
+}
+async function refreshGatewayKeys(){
+ const data=await api("gateway/keys");
+ ownerGatewayAccess=true;providers=data.providers||providers;refreshProviderOptions();
+ $("aryAiKeyOwnerArea").hidden=false;
+ const list=$("aryAiKeyList");list.replaceChildren();
+ for(const item of data.keys||[]){
+  const row=document.createElement("div");row.className="ary-ai-key-row";
+  const desc=document.createElement("span");
+  desc.textContent=item.name+" · "+item.prefix+"… · "+(item.revoked?"Dicabut":item.dailyUsed+"/"+item.dailyLimit+" permintaan hari ini");
+  row.append(desc);
+  if(!item.revoked){
+   const revoke=document.createElement("button");revoke.type="button";revoke.textContent="Cabut";
+   revoke.addEventListener("click",async()=>{
+    revoke.disabled=true;
+    try{await api("gateway/keys",{method:"DELETE",body:JSON.stringify({id:item.id})});
+     gatewayStatus("API key dicabut.");await refreshGatewayKeys();}
+    catch(error){gatewayStatus(error.message,true);revoke.disabled=false;}
+   });row.append(revoke);
+  }
+  list.append(row);
+ }
+ if(!(data.keys||[]).length)list.textContent="Belum ada API key ARYANZZ.";
+}
+async function openGatewaySettings(){
+ settingsDialog.hidden=false;gatewayStatus("");
+ refreshProviderOptions();
+ try{await refreshGatewayKeys();}catch(error){
+  // Member biasa hanya boleh memilih penyedia, tidak melihat kunci pemilik.
+  $("aryAiKeyOwnerArea").hidden=true;
+ }
+}
+async function createGatewayKey(){
+ const button=$("aryAiKeyCreate");button.disabled=true;
+ try{
+  const data=await api("gateway/keys",{method:"POST",body:JSON.stringify({name:$("aryAiKeyName").value||"Aplikasi ARYANZZ"})});
+  $("aryAiKeyReveal").value=data.key;$("aryAiKeyRevealWrap").hidden=false;
+  gatewayStatus("Kunci berhasil dibuat. Salin sekali lalu simpan di secret manager aplikasi, bukan JavaScript publik.");
+  await refreshGatewayKeys();
+ }catch(error){gatewayStatus(error.message,true);}finally{button.disabled=false;}
+}
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
-prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";if(["voice","video"].includes(mode.value))updateCost();});
+prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
 modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
+providerChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
+$("aryAiProviderSave").addEventListener("click",()=>void saveAiSettings());
+$("aryAiSettingsOpen").addEventListener("click",()=>void openGatewaySettings());
+$("aryAiSettingsClose").addEventListener("click",closeGatewaySettings);
+$("aryAiKeyCreate").addEventListener("click",()=>void createGatewayKey());
+$("aryAiKeyCopy").addEventListener("click",()=>{const value=$("aryAiKeyReveal").value;
+ if(value&&navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>gatewayStatus("Kunci disalin."),()=>gatewayStatus("Salin manual dari kotak kunci.",true));});
+
 effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});
 // A long-open tab must not keep displaying an expired temporary MAX entitlement.
@@ -755,13 +835,15 @@ $("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
 $("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});
 document.addEventListener("aryanzz:panel-opened",event=>{
  if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet();}
- else{toggleHistory(false);toggleTools(false);$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;}
+ else{toggleHistory(false);toggleTools(false);$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;closeGatewaySettings();}
 });
 async function init(){
  initTools();showEmpty();updateCost();
  try{
   await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
-  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
+  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
+  providers=info.providers||providers;refreshProviderOptions();
+  videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
   await Promise.all([listThreads(),wallet()]);
   note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);
  }catch(e){note(e.message,true);}
