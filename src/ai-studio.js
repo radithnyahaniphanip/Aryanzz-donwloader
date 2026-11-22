@@ -159,7 +159,7 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false}=
  const options=modelRunOptions(profile,effort,system,messages);
  if(codeTask)options.max_tokens=Math.min(8100,codeTokens);
  if(codeTask)options.messages[0].content+=" Permintaan kode: berikan berkas yang benar-benar lengkap tanpa placeholder, elipsis atau TODO. Untuk web/game gunakan satu blok HTML utuh (termasuk CSS dan JavaScript); untuk Python satu blok python lengkap. Tutup setiap tag, blok dan pagar kode. Jangan memotong di tengah fungsi. Bila tugas terlalu besar, kerjakan versi minimal yang berfungsi penuh terlebih dahulu.";
- if(!faster&&(profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id))){
+ if(!faster&&(profile.twoPass&&codeTask||["hard-extreme","ultra-extreme","astra-max"].includes(effort.id)&&codeTask)){
   const planner=profile.twoPass?"@cf/openai/gpt-oss-20b":profile.engine;
   const outline=await runChatInference(env,planner,{
    messages:[{role:"system",content:"Buat kerangka tugas singkat dalam bahasa pengguna. Maksimal 130 kata. Tanpa penalaran pribadi."},...messages.slice(-5)],
@@ -197,7 +197,7 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false}=
   }catch(error){console.warn("[ARYANZZ_AI] code_continuation_failed",String(error?.name||"error").slice(0,35));}
   throw Object.assign(new Error("AI_INCOMPLETE_CODE"),{category:"INFERENCE"});
  }
- if(faster||(!profile.review && !["hard-extreme","ultra-extreme","astra-max"].includes(effort.id)))return draft;
+ if(faster||!["ultra-extreme","astra-max"].includes(effort.id))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
  // Failure to review does not discard an otherwise valid first response.
  try{
@@ -375,9 +375,10 @@ export async function handleAIStudio(request,env){
    }
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages;
    const tools=toolBrainFor(text);
-   const messages=[...conversationContext(prior,effort.id==="low"?16000:34000),{role:"user",content:text+context}];
+   const messages=[...conversationContext(prior,effort.id==="low"?10000:24000),{role:"user",content:text+context}];
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
-   const model=await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)});
+   const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
+   const model=await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+latestDirective+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)});
    const answer=model.text;
    if(isIncompleteAnswer(answer,model.finishReason)||(isCodingTask(text)&&hasIncompleteCode(answer)))
     throw Object.assign(new Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
