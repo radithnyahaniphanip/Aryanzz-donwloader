@@ -283,6 +283,7 @@ body{background-color:var(--ary-app-bg)}
 <link rel="stylesheet" href="/emote-studio.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/auth-reset-v1.css?v=2" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/text-protection.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/code-to-apk.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/workspace-tools.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/toolbox-100.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/brand-polish.css?v=__ARYANZZ_VERSION__">
@@ -593,6 +594,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <button class="tool" data-panel="emoteStudio" data-membership-min="max" data-category="creative"><div class="ico">✧</div><b>Emote Studio</b><small>Edit stiker secara manual, ekspor PNG dan WebP, buat GIF, serta tambahkan stiker ke video MP4.</small><span class="v674-tool-category">CREATIVE · AI + LOCAL</span></button>
 <button class="tool" data-panel="imageTools" data-membership-min="max" data-category="image"><div class="ico">▧</div><b>Image Studio</b><small>Unduh, edit, atur rasio, resolusi, dan ekspor gambar.</small><span class="v674-tool-category">CREATIVE</span></button>
 <button class="tool" data-panel="pdfTools" data-category="file"><div class="ico">▤</div><b>PDF & Text Tools</b><small>Alat dokumen dan pengolah teks.</small><span class="v674-tool-category">CREATIVE</span></button>
+<button class="tool" type="button" data-panel="codeToApk" data-category="utility"><div class="ico">⌘</div><b>Code to APK</b><small>Editor kode, ikon, versi aplikasi, dan ekspor proyek Android.</small><span class="v674-tool-category">DEVELOPER · ANDROID</span></button>
 <button class="tool" data-panel="qrTools" data-category="utility"><div class="ico">▦</div><b>QR Generator</b><small>Buat dan unduh kode QR.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="securityTools" data-category="utility"><div class="ico">⌘</div><b>Password Generator</b><small>Buat password acak secara lokal.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="gradientStudio" data-membership-min="starter" data-category="creative"><div class="ico">◈</div><b>Gradient Studio</b><small>Buat gradasi warna, salin CSS, dan ekspor PNG.</small><span class="v674-tool-category">CREATIVE</span></button>
@@ -616,6 +618,44 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <button class="tool" type="button" data-panel="v1LightTools" data-v1lt-open="dev-regex" data-category="utility"><div class="ico">.*</div><b>Regex Playground</b><small>Uji regex dalam Web Worker dengan batas waktu.</small><span class="v674-tool-category">DEVELOPER · LOCAL</span></button>
 </div>
 <p class="v674-no-tools" id="toolEmpty" hidden>Tools tidak ditemukan. Coba kata kunci lain.</p></div>
+
+<div class="panel card ary-apk-panel" id="codeToApk" hidden>
+  <div class="ary-apk-header"><div><span class="ary-apk-kicker">ARYANZZ · DEVELOPER STUDIO</span><h2>Code to APK</h2><p>Siapkan proyek aplikasi Android dari kode milikmu.</p></div><span class="ary-apk-brandicon" aria-hidden="true">⌘</span></div>
+  <div class="ary-apk-layout">
+    <section class="ary-apk-card">
+      <div class="ary-apk-section-title"><h3>01 / Kode sumber</h3><span>EDITOR</span></div>
+      <div class="ary-apk-language" role="group" aria-label="Bahasa kode">
+        <button type="button" class="active" data-apk-language="html" aria-pressed="true">HTML</button>
+        <button type="button" data-apk-language="javascript" aria-pressed="false">JavaScript</button>
+        <button type="button" data-apk-language="css" aria-pressed="false">CSS</button>
+        <button type="button" data-apk-language="java" aria-pressed="false">Java</button>
+        <button type="button" data-apk-language="python" aria-pressed="false">Python</button>
+      </div>
+      <label for="aryApkSource" class="ary-apk-label">Kode aplikasi</label>
+      <textarea id="aryApkSource" class="ary-apk-source" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor source code"></textarea>
+      <div class="ary-apk-uploadrow"><label class="ary-apk-upload" for="aryApkUpload">＋ Upload source (.html / .js / .css / .java / .py)</label><input id="aryApkUpload" type="file" accept=".html,.htm,.js,.css,.java,.py,.txt" hidden><span id="aryApkFileName">Belum ada file</span></div>
+      <div class="ary-apk-preview"><div class="ary-apk-section-title"><h3>Preview aplikasi</h3><button type="button" id="aryApkPreviewBtn" class="ary-apk-secondary">Jalankan preview</button></div><iframe id="aryApkPreview" title="Preview kode HTML" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy"></iframe><p id="aryApkPreviewNote">Preview tersedia untuk HTML, CSS, dan JavaScript.</p></div>
+    </section>
+    <section class="ary-apk-card">
+      <div class="ary-apk-section-title"><h3>02 / Identitas APK</h3><span>SETUP</span></div>
+      <div class="ary-apk-iconline"><div id="aryApkIconPreview" class="ary-apk-icon" aria-label="Pratinjau ikon aplikasi">A</div><div><label class="ary-apk-upload" for="aryApkIconInput">Pilih logo APK</label><input id="aryApkIconInput" type="file" accept="image/png,image/jpeg,image/webp" hidden><small>PNG/JPG/WebP · maksimal 2 MB</small></div></div>
+      <div class="ary-apk-fields">
+        <label>Nama aplikasi<input id="aryApkName" type="text" maxlength="40" value="Aplikasi ARYANZZ" required></label>
+        <label>Package name<input id="aryApkPackage" type="text" maxlength="120" value="app.aryanzz.myapp" spellcheck="false" required></label>
+        <label>Versi aplikasi<input id="aryApkVersionName" type="text" maxlength="30" value="1.0.0" required></label>
+        <label>Version code<input id="aryApkVersionCode" type="number" min="1" max="2100000000" value="1" required></label>
+        <label>Minimum Android<select id="aryApkMinSdk"><option value="26">Android 8.0 (API 26)</option><option value="28">Android 9 (API 28)</option><option value="30">Android 11 (API 30)</option><option value="33">Android 13 (API 33)</option></select></label>
+      </div>
+      <label class="ary-apk-check"><input id="aryApkInternet" type="checkbox" checked> Aplikasi membutuhkan koneksi internet</label>
+      <div class="ary-apk-requirements"><strong>Persyaratan sebelum build</strong><div id="aryApkRequirements" role="list"></div></div>
+      <div class="ary-apk-progress" role="status" aria-live="polite"><div><span id="aryApkProgressText">Belum ada proses build</span><strong id="aryApkProgressNumber">0%</strong></div><div class="ary-apk-progress-track"><span id="aryApkProgressFill"></span></div></div>
+      <div class="ary-apk-actions"><button type="button" id="aryApkExport" class="ary-apk-primary">Unduh proyek Android (.zip)</button><button type="button" id="aryApkBuild" class="ary-apk-secondary" disabled>Build APK</button><a id="aryApkInstall" class="ary-apk-primary" hidden download>Unduh / Install APK</a></div>
+      <p id="aryApkStatus" class="ary-apk-status" role="status" aria-live="polite"></p>
+      <p class="ary-apk-disclaimer">APK instalasi membutuhkan Android SDK dan server build. Tombol build aktif hanya saat mesin build tersedia. Kode Java wajib berupa Activity Android; Python memerlukan runtime Android khusus.</p>
+    </section>
+  </div>
+  <footer class="ary-apk-footer"><span>© Base ARYANZZ APK</span><button class="ary-apk-secondary" type="button" data-panel="allTools">Kembali ke Pusat Alat</button></footer>
+</div>
 <div class="panel card v1lt-panel" id="v1LightTools"><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2</span><h3>Menyiapkan Tools Studio…</h3><p>Modul alat sedang dimuat.</p></div></div>
 <div class="panel card emote-panel" id="emoteStudio" data-membership-min="max" hidden><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2 · CREATIVE LAB</span><h3>Menyiapkan Emote Studio…</h3><p>Modul kreatif sedang dimuat.</p></div></div>
 <div class="panel card ary-apify-panel" id="apifyCatalog" hidden>
@@ -1594,6 +1634,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/toolbox-100.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-library.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-tools.js?v=__ARYANZZ_VERSION__"></script>
+<script src="/code-to-apk.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/wa-quote-generator.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-navigation.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/membership-ui.js?v=__ARYANZZ_VERSION__" defer></script>
@@ -1764,7 +1805,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <div id="aryAuthGate" class="ary-auth-gate" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
  <div class="ary-auth-shell">
   <div class="ary-auth-brand"><span class="ary-auth-logo" aria-hidden="true"><svg class="ary-brand-symbol" width="38" height="38" viewBox="0 0 64 64" role="img" aria-label="ARYANZZ"><defs><linearGradient id="aryanzzAuthMark" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#43dfd2"/><stop offset=".52" stop-color="#4eabc8"/><stop offset="1" stop-color="#d8f3e9"/></linearGradient></defs><path d="M10 48 24.6 14.5c1.7-3.9 3.8-5.9 7.4-5.9s5.7 2 7.4 5.9L54 48H42.7L32 22.4 21.3 48z" fill="url(#aryanzzHeaderMark)"/><path d="M23.5 38.2h17L37 29.5H27z" fill="#fff"/><path d="M7 34.5c1.4 10.8 9.9 18.9 20.7 20.1" fill="none" stroke="#7de6ee" stroke-width="2.2" stroke-linecap="round" opacity=".8"/><path d="m49 6 3.2 9.8L62 19l-9.8 3.2L49 32l-3.2-9.8L36 19l9.8-3.2z" fill="#fff"/></svg></span><div><b>ARYANZZ</b><small>RUANG KREATIF</small></div><span class="ary-auth-free">V2 · ACCOUNT</span><button id="aryAuthClose" class="ary-auth-close" type="button" aria-label="Tutup jendela akun">×</button></div>
-  <div class="ary-auth-intro"><span>AKUN ARYANZZ</span><h1 id="aryAuthTitle">Masuk atau daftar ARYANZZ</h1><p>Buat akun untuk menyimpan identitasmu dan menggunakan layanan yang memerlukan akun.</p></div>
+  <div class="ary-auth-intro"><span>AKUN ARYANZZ</span><h1 id="aryAuthTitle">Masuk atau daftar ARYANZZ</h1></div>
   <div class="ary-auth-tabs" id="aryAuthTabs"><button type="button" data-auth-mode="register">Daftar akun</button><button type="button" class="active" data-auth-mode="login">Masuk</button></div>
   <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
    <label>Nama lengkap<input id="aryRegName" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Nama lengkap kamu" required></label>
@@ -1772,15 +1813,12 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
    <label>Password<div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div></label>
    <label>Konfirmasi password<div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryStrengthBar"></i></div><b id="aryStrengthLabel">Kekuatan password: belum diisi</b></div>
-   <div class="ary-local-captcha"><div class="ary-local-captcha-label" id="aryRegCaptchaQuestion">Verifikasi manusia</div><input id="aryRegCaptchaAnswer" type="number" inputmode="numeric" placeholder="Jawaban" required></div>
-   <div id="aryAuthRegistrationNotice" class="ary-auth-registration-notice" hidden role="status"><b>Pendaftaran online belum tersedia.</b><span>Server sedang menunggu layanan pengiriman kode verifikasi email. Kamu boleh membuat akun lokal di browser ini, tetapi akun lokal belum bisa digunakan untuk sinkronisasi lintas HP, reset melalui email, atau aktivasi Membership online.</span></div>
-   <small class="ary-auth-hint">Gunakan huruf besar, huruf kecil, angka, dan simbol. ID perangkat adalah identitas browser acak, bukan IMEI atau nomor seri.</small>
+   <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun lokal · tersimpan di perangkat ini saja</small>
    <button class="ary-auth-submit" type="submit" id="aryRegisterSubmit">Buat akun ARYANZZ</button>
   </form>
   <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
    <label>Email atau ID ARYANZZ<input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="nama@gmail.com atau ARY-XXXXXXXXXX" required></label>
    <label>Password<div class="ary-auth-password"><input id="aryLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Password akun" required><button type="button" id="aryLoginEye" aria-label="Lihat password">◉</button></div></label>
-   <div class="ary-local-captcha"><div class="ary-local-captcha-label" id="aryLoginCaptchaQuestion">Verifikasi manusia</div><input id="aryLoginCaptchaAnswer" type="number" inputmode="numeric" placeholder="Jawaban" required></div>
    <button class="ary-auth-submit" type="submit" id="aryLoginSubmit">Masuk ke ARYANZZ</button>
    <button class="ary-auth-secondary" type="button" id="aryLegacyMigrate" hidden>Kirim kode migrasi akun lama</button>
    <div class="ary-auth-inline-actions"><button class="ary-auth-link" type="button" id="aryForgotPassword">Lupa password?</button></div>
@@ -1822,20 +1860,8 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryLegacyResetStrengthBar"></i></div><b id="aryLegacyResetStrengthLabel">Kekuatan password: belum diisi</b></div>
    <button class="ary-auth-submit" type="submit" id="aryResetVerifySubmit">Simpan password baru</button>
   </form>
-  <div class="ary-captcha-section">
-    <div id="aryAuthCaptcha" class="ary-auth-captcha" hidden aria-label="Verifikasi CAPTCHA Cloudflare Turnstile"></div>
-     <div id="aryAuthCaptchaActions" class="ary-auth-captcha-actions" hidden>
-      <span id="aryAuthCaptchaHelp" role="status" aria-live="polite">Verifikasi Cloudflare diperlukan sebelum melanjutkan.</span>
-      <button id="aryAuthCaptchaRetryAlways" type="button" class="ary-auth-captcha-retry">Muat ulang CAPTCHA</button>
-     </div>
-    <div id="aryAuthCaptchaRecovery" class="ary-auth-captcha-recovery" role="status" hidden>
-      <span id="aryAuthCaptchaRecoveryText">Verifikasi keamanan belum tersedia.</span>
-      <button id="aryAuthCaptchaRetry" type="button">Muat ulang CAPTCHA</button>
-      <small>Jika masih gagal, periksa internet atau DNS pribadi, dan izin domain di pengaturan Turnstile website.</small>
-    </div>
-  </div>
   <p id="aryAuthMessage" class="ary-auth-message" role="status" aria-live="polite"></p>
-  <p id="aryAuthFoot" class="ary-auth-foot">Memeriksa layanan akun online…</p>
+  <p id="aryAuthFoot" class="ary-auth-foot" hidden></p>
  </div>
 </div>
 
