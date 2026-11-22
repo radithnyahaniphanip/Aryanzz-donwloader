@@ -2225,6 +2225,14 @@ function socialNetworkPlan(selected=0){
         else throw error;
       }
       if(runId!==analysisRunId)return;
+      // Cached audio metadata is not a current, verified download source. Media
+      // saved as real offline files remains accessible through Pustaka separately.
+      const cachedAudioInfo=info?._aryanzzCached===true&&
+        !!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
+      if(cachedAudioInfo){
+        info={...info,formats:[],providerReady:false,offlineMetadataOnly:true};
+        intro.textContent="Info audio tersimpan di perangkat · aktifkan Online untuk memeriksa file MP3.";
+      }
       // Mode Cepat is adaptive: if a provider returns only metadata, an embed-only
       // response, or no usable stream, automatically escalate to the full cascade.
       // This applies to all public social providers, not only TikTok.
@@ -2301,13 +2309,19 @@ function socialNetworkPlan(selected=0){
           const download=make("button","tag ary-audio-v2-find","⬇ Download MP3");
           download.type="button";
           const status=make("small","ary-audio-v2-status","");
-          status.hidden=true;status.setAttribute("role","status");
+          status.hidden=true;status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+          if(info.offlineMetadataOnly||window.ARYANZZ_NETWORK_MODE==="offline"){
+            status.hidden=false;
+            status.textContent="Info tersimpan · MP3 baru memerlukan Online.";
+          }
           download.addEventListener("click",async()=>{
             status.hidden=false;
-            const ok=await window.ARYANZZAudioMP3?.downloadSmart?.({
+            if(!window.ARYANZZAudioMP3?.downloadSmart){
+              status.textContent="Mesin MP3 belum dimuat. Muat ulang halaman.";return;
+            }
+            await window.ARYANZZAudioMP3.downloadSmart({
               url:url.href,title:info.title,artist:info.artist,platform:"spotify"
             },download,status,192);
-            if(ok!==true)status.textContent="MP3 belum tersedia dari tautan Spotify.";
           });
           actions.append(play,download);
           card.append(head,actions,status);
@@ -2580,6 +2594,8 @@ function socialNetworkPlan(selected=0){
           downloadButton.type="button";
           const feedback=make("div","ary-audio-one-tap-state muted","");
           feedback.setAttribute("aria-live","polite");
+          if(info.offlineMetadataOnly||window.ARYANZZ_NETWORK_MODE==="offline")
+            feedback.textContent="Info tersimpan · gunakan Online untuk unduh MP3.";
           downloadButton.addEventListener("click",()=>audioEngine?.downloadSmart?.({
             url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
           },downloadButton,feedback,192));
