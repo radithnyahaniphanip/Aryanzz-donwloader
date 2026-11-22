@@ -119,6 +119,40 @@ async function check(browser,label,width,height,mobile){
     "Incomplete code must show clear validation rather than a blank preview");
    console.log("PASS mocked AI answer -> preview -> Code to APK inline/full-screen playable game; broken code rejected");
 
+   // Exercise the private MAX QA center with mocked read-only wallet and one
+   // failed media request. This spends ZERO provider credits in CI.
+   await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
+   await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:10000});
+   await page.route("**/api/ai/wallet",async route=>route.fulfill({
+    status:200,contentType:"application/json",
+    body:JSON.stringify({ok:true,qaTestAvailable:true,
+      qaBalance:{remaining:900,max:900,expiresAt:Date.now()+86400000},
+      balance:900,membership:{active:true,tier:"max",period:"yearly",testOnly:true},
+      catalog:{models:[{id:"topux",name:"ARYANZZ 2.4 Topux",unlocked:true}],efforts:[{id:"low",label:"Rendah"}],costs:[]},
+      free:{max:10,remaining:10}})
+   }));
+   await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
+   await page.waitForFunction(()=>document.querySelector("#aryAiQaToggle")?.hidden===false,null,{timeout:12000});
+   await page.locator("#aryAiAdvanced summary").click();
+   await page.locator("#aryAiQaToggle").click();
+   await page.locator("#aryAiQaPanel").waitFor({state:"visible",timeout:6000});
+   await page.locator('[data-ary-ai-qa="config"]').click();
+   await page.locator("#aryAiQaResults .ary-ai-qa-result").first().waitFor({state:"visible",timeout:8000});
+   assert.match(await page.locator("#aryAiQaResults").innerText(),/Konfigurasi server/);
+   await page.route("**/api/ai/voice",async route=>route.fulfill({
+    status:502,contentType:"application/json",
+    body:JSON.stringify({ok:false,code:"AI_VOICE_UNAVAILABLE",creditsRefunded:true,refundPending:false,
+      error:"Model audio gagal, kredit uji dikembalikan."})
+   }));
+   page.once("dialog",dialog=>dialog.accept());
+   await page.locator('[data-ary-ai-qa="voice"]').click();
+   await page.waitForFunction(()=>document.querySelector("#aryAiQaResults")?.textContent?.includes("Kredit berhasil dikembalikan"),null,{timeout:10000});
+   assert.match(await page.locator("#aryAiQaResults").innerText(),/AI_VOICE_UNAVAILABLE/);
+   await page.locator("#aryAiQaClose").click();
+   await page.locator("#aryAiQaPanel").waitFor({state:"hidden",timeout:4000});
+   console.log("PASS MAX QA session panel, 0-credit configuration test and confirmed-refund error report in Android browser");
+
+
   }
   console.log("PASS AI responsive "+label+" viewport "+width+"x"+height+
    " composerBottom="+Math.round(dims.composer.bottom)+" navTop="+Math.round(dims.nav.y));

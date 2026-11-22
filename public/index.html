@@ -486,6 +486,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <link rel="stylesheet" href="/desktop-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/ai-qa-selftest.css?v=__ARYANZZ_VERSION__">
 
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div class="app-shell wrap">
@@ -924,6 +925,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       </select>
       <p class="ary-ai-auto-internet" aria-label="Pencarian internet otomatis">🌐 Internet otomatis saat dibutuhkan · Tanpa tombol tambahan</p>
       <p>Semakin tinggi model dan kemampuan, semakin besar pemakaian kredit. Pembaca URL publik tersedia langsung lewat chat.</p>
+      <button type="button" id="aryAiQaToggle" class="ary-ai-qa-launch" hidden>🧪 Uji semua kemampuan AI MAX</button>
      </div>
     </details>
    </div>
@@ -931,6 +933,32 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     <header><div><strong>Alat ARYANZZ AI</strong><small>Alat bawaan yang mengirim tugas ke model AI</small></div><button type="button" id="aryAiToolsClose" aria-label="Tutup pilihan alat">✕</button></header>
     <div id="aryAiToolsList" class="ary-ai-tools-list"></div>
     <p>Integrasi eksternal seperti Gmail, Drive, dan generator video memerlukan izin serta API penyedia. Tidak ada koneksi pihak ketiga yang aktif tanpa persetujuanmu.</p>
+   </section>
+   <section id="aryAiQaPanel" class="ary-ai-tools-panel ary-ai-qa-panel" aria-label="Pusat Pengujian AI MAX" hidden>
+    <header class="ary-ai-qa-head"><div><strong>🧪 Pusat Uji ARYANZZ AI MAX</strong><small>Untuk akun QA khusus · Hasil nyata, bukan simulasi</small></div><button id="aryAiQaClose" type="button" aria-label="Tutup pengujian">✕</button></header>
+    <div class="ary-ai-qa-content">
+      <p id="aryAiQaAccess" class="ary-ai-qa-access" role="status">Memeriksa akun uji...</p>
+      <p>Pengujian ini memanggil model sungguhan. Chat uji sementara dihapus sesudah diperiksa. Video, voice-over, musik, dan gambar memerlukan kuota QA dan dapat menimbulkan biaya penyedia pada akun Cloudflare pemilik. Pilih tombol untuk mengizinkan tes. Hasilnya bisa gagal jika penyedia menolak permintaan.</p>
+      <div class="ary-ai-qa-actions">
+        <button type="button" data-ary-ai-qa="config">Periksa konfigurasi · gratis</button>
+        <button type="button" data-ary-ai-qa="tools">Cek alat & plugin · gratis</button>
+        <button type="button" data-ary-ai-qa="models">Uji 12 model · 12 pesan</button>
+        <button type="button" data-ary-ai-qa="efforts">Uji 7 kemampuan · 7 pesan</button>
+        <button type="button" data-ary-ai-qa="web">Uji baca website · 1 Credits</button>
+        <button type="button" data-ary-ai-qa="gaul">Uji bahasa gaul · 1 Credits</button>
+        <button type="button" data-ary-ai-qa="code">Uji kode AI · 1 pesan</button>
+        <button type="button" data-ary-ai-qa="image">Uji gambar AI · 5 Credits</button>
+        <button type="button" data-ary-ai-qa="voice">Uji voice MP3 · 8 Credits</button>
+        <button type="button" data-ary-ai-qa="music">Uji musik MP3 · 60 Credits</button>
+        <button type="button" data-ary-ai-qa="video">Uji video 720p · 28 Credits</button>
+        <button type="button" data-ary-ai-qa="all" class="ary-ai-qa-primary">Jalankan seluruh tes</button>
+        <button type="button" id="aryAiQaStop" disabled>Hentikan setelah tes saat ini</button>
+        <button type="button" id="aryAiQaCopy">Salin laporan tes</button>
+      </div>
+      <p id="aryAiQaProgress" role="status" aria-live="polite">Belum ada tes dijalankan. Pilih Periksa konfigurasi terlebih dahulu.</p>
+      <div id="aryAiQaResults" class="ary-ai-qa-results" role="log" aria-live="polite"></div>
+      <div id="aryAiQaMedia" class="ary-ai-qa-media"></div>
+    </div>
    </section>
    <div class="ary-ai-messages" id="aryAiMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
    <div class="ary-ai-bottom">
@@ -1778,6 +1806,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/workspace-navigation.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/ai-tools-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-qa-selftest.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/membership-ui.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/workspace-guides.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/emote-studio.js?v=__ARYANZZ_VERSION__"></script>

@@ -17,7 +17,7 @@ export const QA_AI_ACCOUNT_ID="ARY-CHGMF8JNUF";
 export const QA_AI_START=Date.parse("2026-11-23T00:00:00+07:00");
 export const QA_AI_END=Date.parse("2026-11-25T23:59:00+07:00");
 export const QA_AI_DAILY_CREDITS=900;
-export const QA_AI_LIMITS=Object.freeze({chat:16,image:2,video:1,voice:2,music:1});
+export const QA_AI_LIMITS=Object.freeze({chat:24,image:2,video:1,voice:2,music:1});
 export const qaAiEligible=(userId,now=Date.now())=>userId===QA_AI_ACCOUNT_ID&&now>=QA_AI_START&&now<QA_AI_END;
 /* Owner-scoped QA entitlement. No AirPay receipt or transferable credit grant. */
 export async function qaAiBalance(db,userId,now=Date.now()){

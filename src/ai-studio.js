@@ -4,7 +4,7 @@ import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website
 import {verifyGeneratedMedia} from "./ai-media-probe.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
-import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,AI_RANK} from "./ai-membership.js";
+import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
@@ -108,6 +108,15 @@ async function visibleAiCredits(db,user,membership){
  if(membership?.testOnly)return (await qaAiBalance(db,user.id))?.remaining??0;
  return creditBalance(db,user.id);
 }
+async function memberForMode(db,user,body){
+ const normal=await memberEntitlement(db,user.id);
+ if(body?.qaTest!==true)return normal;
+ if(!qaAiEligible(user.id))return null;
+ // QA test entitlement is based on authenticated server-side user.id, never on a browser-supplied account ID.
+ // Keep paid wallet untouched even when the QA account already has a real membership.
+ return {tier:"max",period:"yearly",active:true,testOnly:true,expiresAt:QA_AI_END,sourceOrderId:null};
+}
+const qaDenied=()=>reply({ok:false,code:"QA_ACCOUNT_ONLY",error:"Pengujian MAX hanya diizinkan untuk akun QA yang diverifikasi server."},403);
 async function reserveAiRequest(db,user,membership,cost,kind,reason){
  return membership?.testOnly
   ?reserveQaAiCredits(db,user.id,cost,kind)
@@ -215,7 +224,8 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/wallet"&&request.method==="GET"){
   const [membership,free]=await Promise.all([memberEntitlement(db,user.id),freeWindow(db,user.id)]);
   const balance=await visibleAiCredits(db,user,membership);
-  return reply({ok:true,balance,trial:!!membership.testOnly,purchasesEnabled:false,costs:CREDIT_COSTS,
+  const qaAvailable=qaAiEligible(user.id),qaBalance=qaAvailable?await qaAiBalance(db,user.id):null;
+  return reply({ok:true,balance,trial:!!membership.testOnly,qaTestAvailable:qaAvailable,qaBalance,purchasesEnabled:false,costs:CREDIT_COSTS,
    membership,free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
    note:membership.testOnly?"MAX QA sementara; jatah pengujian terpisah dari saldo berbayar, otomatis berakhir saat masa uji selesai.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
  }
@@ -282,7 +292,8 @@ export async function handleAIStudio(request,env){
   let thread=null;
   if(rawId){if(!isId(rawId))return reply({ok:false,error:"ID percakapan tidak valid."},400);
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
-  const membership=await memberEntitlement(db,user.id);
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
   const {profile,effort}=selection;
@@ -357,7 +368,7 @@ export async function handleAIStudio(request,env){
     credits:await visibleAiCredits(db,user,membership),spent:membership.active?cost:0,
     free:!membership.active?await freeWindow(db,user.id):null});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    const category=error?.category||aiErrorCategory(error);
    console.error("[ARYANZZ_AI] chat_failed",category);
    const detail=category==="QUOTA"?"Kuota atau tagihan Workers AI Cloudflare sedang membatasi pemrosesan.":
@@ -365,15 +376,16 @@ export async function handleAIStudio(request,env){
      category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
      category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
      "Model AI tidak menghasilkan jawaban. Coba lagi atau ganti model.";
-   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,
-     error:detail+" Jatah atau kredit telah dikembalikan."},category==="QUOTA"?429:502);
+   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+     error:detail+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
-  const membership=await memberEntitlement(db,user.id);
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
   if(!membership.active)return reply({ok:false,code:"AI_IMAGE_MEMBER_ONLY",error:"Generator gambar menggunakan kredit dari membership aktif. Pengguna Free mendapat 10 pertanyaan chat setiap 5 jam."},403);
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
@@ -402,9 +414,9 @@ export async function handleAIStudio(request,env){
     engine:IMAGE_MODEL,effort:effort.id,steps:renderSteps,permanent:false,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] image_inference_failed",error instanceof Error?error.name:"unknown");
-   return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",error:"Pembuatan gambar belum tersedia. Periksa kuota atau izin model FLUX di Cloudflare."},502);
+   return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,error:"Pembuatan gambar belum tersedia. "+failedCreditsText(creditsRefunded)},502);
   }
  }
  if(path==="/api/ai/music"&&request.method==="POST"){
@@ -415,7 +427,8 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1800)return reply({ok:false,error:"Deskripsi musik harus 1–1.800 karakter."},400);
-  const membership=await memberEntitlement(db,user.id);
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
   if(!membership.active)return reply({ok:false,code:"AI_MUSIC_MEMBER_ONLY",
    error:"Generator musik original MP3 membutuhkan membership aktif."},403);
   const cost=60;
@@ -454,7 +467,8 @@ export async function handleAIStudio(request,env){
   if(!["id","en","auto","ar-SA","ja","ko","zh","es-ES","fr","de"].includes(lang))
    return reply({ok:false,error:"Bahasa voice over tidak tersedia."},400);
   if(!["eve","ara","rex","sal","leo"].includes(voice))return reply({ok:false,error:"Jenis suara tidak valid."},400);
-  const membership=await memberEntitlement(db,user.id);
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
   if(!membership.active)return reply({ok:false,code:"AI_VOICE_MEMBER_ONLY",
    error:"Voice over MP3 membutuhkan membership aktif."},403);
   const cost=Math.ceil(text.length/200)*8;
@@ -488,7 +502,8 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi video harus 1–1.200 karakter."},400);
-  const membership=await memberEntitlement(db,user.id);
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
   if(!membership.active||rankOf(membership.tier)<rankOf("ultra"))return reply({ok:false,code:"AI_VIDEO_MEMBER_ONLY",
    error:"Video AI membutuhkan Membership Ultra atau Max aktif."},403);
   const selection=chooseModel(body,membership);if(!selection.ok)return reply(selection,403);

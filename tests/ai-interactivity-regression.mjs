@@ -60,6 +60,6 @@ for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSI
  assert.ok(read("wrangler.toml").includes(flag+' = "true"'),"Owner-authorized media flag missing: "+flag);
  assert.ok(api.includes(flag+'!=="true"'),"Media service must remain admin-configurable: "+flag);
 }
-assert.ok(api.includes("await Promise.allSettled([charged.refund(),reserved.refund()])"),
- "Failed premium media requests must refund charged credits");
+assert.ok(api.includes("const creditsRefunded=await refundFailedAi(charged,reserved)")&&api.includes("refundPending:!creditsRefunded"),
+ "Failed premium media requests must retry and confirm credit restoration before claiming success");
 console.log("PASS: AI chat selection, per-message actions, safe thread switching, combined game preview, APK bridge, tiered effort, and gated media generation");
