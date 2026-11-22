@@ -1,24 +1,46 @@
 /* Account-bound ARYANZZ Credits and AI personality. No public top-up endpoint:
    credits are a non-monetary beta allowance, not a payment ledger. */
-export const CREDIT_COSTS=Object.freeze({chat:1,image:5,webExtra:0,welcome:0});
+// Launch credit is available once to IDs created after this offer began, never as
+// an invoice or an upgrade to a paid membership.
+export const WELCOME_BONUS_CREDITS=1000;
+export const WELCOME_BONUS_START=Date.parse("2026-11-23T00:00:00+07:00");
+export const CREDIT_COSTS=Object.freeze({chat:1,image:5,webExtra:0,welcome:WELCOME_BONUS_CREDITS});
 const ddl=[
  "CREATE TABLE IF NOT EXISTS ai_credit_wallet (user_id TEXT PRIMARY KEY,balance INTEGER NOT NULL CHECK(balance>=0),updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
  "CREATE TABLE IF NOT EXISTS ai_credit_ledger (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,amount INTEGER NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
  "CREATE INDEX IF NOT EXISTS ai_credit_ledger_user ON ai_credit_ledger(user_id,created_at DESC)",
+ "CREATE TABLE IF NOT EXISTS ai_welcome_grants (user_id TEXT PRIMARY KEY,amount INTEGER NOT NULL CHECK(amount=1000),created_at INTEGER NOT NULL,applied_at INTEGER,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
  "CREATE TABLE IF NOT EXISTS ai_persona_settings (user_id TEXT PRIMARY KEY,display_name TEXT NOT NULL DEFAULT '',style TEXT NOT NULL DEFAULT 'adaptive',updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)"
 ];
 const allowedStyles=new Set(["adaptive","friendly","gaul","concise","detailed","professional"]);
 export async function ensureCreditSchema(db){
- const count=await db.prepare("SELECT count(*) AS c FROM sqlite_master WHERE type='table' AND name IN ('ai_credit_wallet','ai_credit_ledger','ai_persona_settings')").first();
- if(Number(count?.c)===3)return;
+ const count=await db.prepare("SELECT count(*) AS c FROM sqlite_master WHERE type='table' AND name IN ('ai_credit_wallet','ai_credit_ledger','ai_persona_settings','ai_welcome_grants')").first();
+ if(Number(count?.c)===4)return;
  for(const sql of ddl)await db.prepare(sql).run();
 }
 export async function creditBalance(db,userId){
  await ensureCreditSchema(db);
  const now=Date.now();
- const inserted=await db.prepare("INSERT OR IGNORE INTO ai_credit_wallet(user_id,balance,updated_at) VALUES(?1,?2,?3)").bind(userId,CREDIT_COSTS.welcome,now).run();
- if(Number(inserted?.meta?.changes||0)>0&&CREDIT_COSTS.welcome>0){
-  await db.prepare("INSERT INTO ai_credit_ledger(id,user_id,amount,reason,created_at) VALUES(?1,?2,?3,'welcome_once',?4)").bind(crypto.randomUUID(),userId,CREDIT_COSTS.welcome,now).run();
+ // Keep existing wallets unchanged. Legacy users never receive a bonus just
+ // because they opened AI Studio for the first time after this deployment.
+ await db.prepare("INSERT OR IGNORE INTO ai_credit_wallet(user_id,balance,updated_at) VALUES(?1,0,?2)").bind(userId,now).run();
+ const owner=await db.prepare("SELECT created_at AS createdAt,role FROM auth_users WHERE id=?1").bind(userId).first();
+ // Only fully registered, new account IDs receive this substantial bonus.
+ // Creating disposable anonymous guest IDs must not mint 1,000 credits.
+ if(owner?.role==="member"&&Number(owner.createdAt||0)>=WELCOME_BONUS_START){
+  // The grant record and balance update are committed in the same D1 transaction.
+  // A partially failed database call is safe to retry; applied_at is the guard.
+  await db.prepare("INSERT OR IGNORE INTO ai_welcome_grants(user_id,amount,created_at,applied_at) VALUES(?1,?2,?3,NULL)")
+   .bind(userId,WELCOME_BONUS_CREDITS,now).run();
+  const statements=[
+   db.prepare("UPDATE ai_credit_wallet SET balance=balance+?1,updated_at=?2 WHERE user_id=?3 AND EXISTS (SELECT 1 FROM ai_welcome_grants WHERE user_id=?3 AND applied_at IS NULL)")
+    .bind(WELCOME_BONUS_CREDITS,now,userId),
+   db.prepare("UPDATE ai_welcome_grants SET applied_at=?1 WHERE user_id=?2 AND applied_at IS NULL").bind(now,userId),
+   db.prepare("INSERT OR IGNORE INTO ai_credit_ledger(id,user_id,amount,reason,created_at) SELECT 'welcome:'||user_id,user_id,amount,'welcome_once',?1 FROM ai_welcome_grants WHERE user_id=?2 AND applied_at IS NOT NULL")
+    .bind(now,userId)
+  ];
+  if(typeof db.batch!=="function")throw Error("AI_WELCOME_REQUIRES_ATOMIC_D1");
+  await db.batch(statements);
  }
  const record=await db.prepare("SELECT balance FROM ai_credit_wallet WHERE user_id=?1").bind(userId).first();
  return Math.max(0,Number(record?.balance||0));

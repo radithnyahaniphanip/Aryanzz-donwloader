@@ -158,6 +158,37 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiQaPanel").waitFor({state:"hidden",timeout:4000});
    console.log("PASS MAX QA session panel, 0-credit configuration test and confirmed-refund error report in Android browser");
 
+   // Mock the public AI wallet as a freshly registered free-tier account with
+   // 1,000 real promo Credits. Verify all 7 video efforts and a no-charge
+   // rejection for a 9-minute clip without making any paid provider request.
+   let generatedVideos=0;
+   await page.route("**/api/ai/wallet",async route=>route.fulfill({
+    status:200,contentType:"application/json",
+    body:JSON.stringify({ok:true,balance:1000,membership:{tier:"free",active:false,period:null},
+      qaTestAvailable:false,free:{remaining:10,max:10,resetsAt:Date.now()+5*3600000,active:true},
+      catalog:{models:[{id:"topux",name:"ARYANZZ 2.4 Topux",minPeriod:"free",unlocked:true}],
+      efforts:[{id:"low"},{id:"medium"},{id:"high"},{id:"extreme"},{id:"hard-extreme"},{id:"ultra-extreme"},{id:"astra-max"}],costs:[]}})
+   }));
+   await page.route("**/api/ai/video",async route=>{generatedVideos++;await route.fulfill({
+    status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
+   await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
+   await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000",null,{timeout:10000});
+   await page.locator("#aryAiMode").selectOption("video");
+   await page.locator("#aryAiAdvanced summary").click();
+   const options=await page.locator("#aryAiEffort option").evaluateAll(nodes=>nodes.map(x=>({value:x.value,disabled:x.disabled})));
+   assert.equal(options.length,7);assert.ok(options.every(x=>!x.disabled),"Free registered 1000-credit account must see all seven video abilities");
+   await page.locator("#aryAiEffort").selectOption("astra-max");
+   assert.match(await page.locator("#aryAiCost").textContent(),/60 Credits \/ video 5 dtk/);
+   await page.locator("#aryAiVideoDuration").selectOption("20");
+   assert.match(await page.locator("#aryAiCost").textContent(),/240 Credits \/ video 20 dtk/);
+   await page.locator("#aryAiAdvanced summary").click();
+   await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
+   await page.locator("#aryAiSend").click();
+   await page.waitForFunction(()=>/20 detik|9 menit/.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
+   assert.equal(generatedVideos,0,"Over-20-second video must be rejected before provider/credit request");
+   console.log("PASS new-user 1000-credit video UI: 7 effort levels, correct 5/20-second cost, 9-minute safe rejection");
+
+
 
   }
   console.log("PASS AI responsive "+label+" viewport "+width+"x"+height+

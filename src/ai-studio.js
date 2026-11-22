@@ -2,6 +2,7 @@ import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,persona
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMedia} from "./ai-media-probe.js";
+import {requestedVideoSettings} from "./ai-video-options.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -134,6 +135,15 @@ async function refundFailedAi(charged,reserved){
 }
 const failedCreditsText=returned=>returned?"Kredit telah dikembalikan ke saldo akun.":"Pengembalian kredit belum dapat dikonfirmasi. Jangan ulangi pembayaran; hubungi admin dan sertakan ID akun untuk pemeriksaan saldo.";
 
+function chooseVideoModel(input,entitlement){
+ const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
+ if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Model atau tingkat kemampuan video tidak dikenal."};
+ // Video effort changes rendering quality, not access to the chat reasoning tier.
+ // Keep actual model-profile membership limits; accept all 7 video efforts.
+ if(!canUseProfile(profile,entitlement))
+  return {ok:false,code:"AI_MODEL_LOCKED",error:"Model ARYANZZ ini memerlukan paket yang sesuai. Coba 2.4 Topux atau aktifkan membership."};
+ return {ok:true,profile,effort};
+}
 function chooseModel(input,entitlement){
  const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Pilihan model atau tingkat kemampuan AI tidak dikenal."};
@@ -296,19 +306,28 @@ export async function handleAIStudio(request,env){
   if(!membership)return qaDenied();
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
-  const {profile,effort}=selection;
-  const cost=priceForAI(profile,effort,"chat");
+  let {profile,effort}=selection;
+  let cost=priceForAI(profile,effort,"chat"),freeMode=false;
   const charged=await charge(db,user,request,env,"chat");
   if(!charged.ok)return reply(charged,429);
   let reserved;
-  try{reserved=membership.active
-    ?await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id)
-    :await reserveFreeMessage(db,user.id);}
-  catch(error){await charged.refund();throw error;}
+  try{
+   // Welcome/paid credits are spendable even by a Free registered account.
+   // Once insufficient, automatically switch only chat to Topux Low and the
+   // existing 10 questions / rolling five-hour window, never paid media.
+   const spendable=await visibleAiCredits(db,user,membership);
+   if(spendable>=cost)reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
+   if(!reserved&&!body?.qaTest){
+    freeMode=true;profile=profileOf("topux");effort=effortOf("low");cost=0;
+    reserved=await reserveFreeMessage(db,user.id);
+   }
+  }catch(error){await charged.refund();throw error;}
   if(!reserved){
    await charged.refund();
-   return reply({ok:false,code:membership.active?"AI_CREDITS_EMPTY":"AI_FREE_QUOTA_EXHAUSTED",
-    error:membership.active?"Saldo ARYANZZ Credits tidak cukup untuk konfigurasi model ini.":"10 pertanyaan gratis sudah digunakan. Jatah akan pulih dalam 5 jam setelah jendela dimulai."},429);
+   const window=await freeWindow(db,user.id);
+   return reply({ok:false,code:"AI_FREE_QUOTA_EXHAUSTED",
+    resetsAt:window.resetsAt,
+    error:"Saldo kredit atau jatah percobaan tidak mencukupi. 10 pertanyaan gratis per 5 jam telah digunakan; coba setelah reset."},429);
   }
   try{
    const prior=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
@@ -365,8 +384,8 @@ export async function handleAIStudio(request,env){
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
     engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
-    credits:await visibleAiCredits(db,user,membership),spent:membership.active?cost:0,
-    free:!membership.active?await freeWindow(db,user.id):null});
+    credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,
+    free:freeMode?await freeWindow(db,user.id):null});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
    const category=error?.category||aiErrorCategory(error);
@@ -429,8 +448,9 @@ export async function handleAIStudio(request,env){
   if(!prompt||prompt.length>1800)return reply({ok:false,error:"Deskripsi musik harus 1–1.800 karakter."},400);
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  if(!membership.active)return reply({ok:false,code:"AI_MUSIC_MEMBER_ONLY",
-   error:"Generator musik original MP3 membutuhkan membership aktif."},403);
+  // Registered welcome credits are valid for original music without a paid membership.
+  if(!membership.active&&await creditBalance(db,user.id)<60)return reply({ok:false,code:"AI_CREDITS_EMPTY",
+   error:"Musik original membutuhkan 60 kredit. Kredit bonus atau membership boleh dipakai."},402);
   const cost=60;
   const charged=await charge(db,user,request,env,"music");
   if(!charged.ok)return reply(charged,429);
@@ -469,8 +489,7 @@ export async function handleAIStudio(request,env){
   if(!["eve","ara","rex","sal","leo"].includes(voice))return reply({ok:false,error:"Jenis suara tidak valid."},400);
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  if(!membership.active)return reply({ok:false,code:"AI_VOICE_MEMBER_ONLY",
-   error:"Voice over MP3 membutuhkan membership aktif."},403);
+  // MP3 generation may also use a new registered user's one-time welcome credits.
   const cost=Math.ceil(text.length/200)*8;
   const charged=await charge(db,user,request,env,"voice");
   if(!charged.ok)return reply(charged,429);
@@ -504,10 +523,13 @@ export async function handleAIStudio(request,env){
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi video harus 1–1.200 karakter."},400);
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  if(!membership.active||rankOf(membership.tier)<rankOf("ultra"))return reply({ok:false,code:"AI_VIDEO_MEMBER_ONLY",
-   error:"Video AI membutuhkan Membership Ultra atau Max aktif."},403);
-  const selection=chooseModel(body,membership);if(!selection.ok)return reply(selection,403);
-  const {profile,effort}=selection,cost=videoCostForEffort(effort);
+  // All membership tiers (and registered Free users with welcome credits) can
+  // buy a clip. The seven video abilities are not locked to Ultra/Max.
+  const selection=chooseVideoModel(body,membership);if(!selection.ok)return reply(selection,403);
+  const {profile,effort}=selection;
+  const videoSettings=requestedVideoSettings({...body,effort});
+  if(!videoSettings.ok)return reply(videoSettings,400);
+  const {duration,ratio,credits:cost}=videoSettings;
   const charged=await charge(db,user,request,env,"video");if(!charged.ok)return reply(charged,429);
   let reserved;
   try{reserved=await reserveAiRequest(db,user,membership,cost,"video","video_"+profile.id+"_"+effort.id);}
@@ -518,13 +540,13 @@ export async function handleAIStudio(request,env){
    const draft=effort.id==="low"||effort.id==="medium";
    const resolution=["extreme","hard-extreme"].includes(effort.id)?"1080p":"720p";
    const output=await env.AI.run("pruna/p-video",{
-    prompt,duration:5,resolution,aspect_ratio:"16:9",draft,disable_safety_filter:false,save_audio:true
+    prompt,duration,resolution,aspect_ratio:ratio,draft,disable_safety_filter:false,save_audio:true
    });
    const uri=String(output?.result?.video||output?.video||"");
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    await verifyGeneratedMedia(video.href,"video");
-   return reply({ok:true,video:video.href,format:"mp4",prompt,model:"pruna/p-video",duration:5,
+   return reply({ok:true,video:video.href,format:"mp4",prompt,model:"pruna/p-video",duration,aspectRatio:ratio,
     resolution,draft,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);

@@ -4,6 +4,20 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
+const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
+const hasCredits=()=>credits>0;
+const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
+function videoRequestedDuration(text){
+ const t=String(text||"");
+ const minutes=t.match(/(?:^|\D)(\d{1,3})\s*(?:menit|minutes?|min)(?!\w)/i);
+ if(minutes)return Number(minutes[1])*60;
+ const clocks=[...t.matchAll(/\b(\d{1,2}):(\d{2})\b/g)].filter(x=>!["9:16","16:9"].includes(x[0]));
+ if(clocks.length)return Number(clocks[0][1])*60+Number(clocks[0][2]);
+ const seconds=t.match(/(?:^|\D)(\d{1,3})\s*(?:detik|seconds?|secs?)(?!\w)/i);
+ return seconds?Number(seconds[1]):Number(videoDuration?.value||5);
+}
+const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
+const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5};
@@ -19,11 +33,11 @@ async function api(path,options={}){
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
 function updateCredits(value){
  if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiProfileBalance").textContent=credits;}
- $("aryAiBalance").textContent=membership.active?credits:String(free.remaining??10)+"/"+String(free.max??10);
- $("aryAiCreditLabel").textContent=membership.active?"Credits":"Gratis";
+ $("aryAiBalance").textContent=hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
+ $("aryAiCreditLabel").textContent=hasCredits()?"Credits":"Gratis";
 }
 function resetLabel(){
- if(membership.active)return "Saldo "+credits+" kredit, dapat digabung dari membership lain.";
+ if(hasCredits())return "Saldo "+credits+" Credits. Saat habis, chat otomatis memakai jatah gratis 10 pesan / 5 jam.";
  const delta=Math.max(0,Number(free.resetsAt||Date.now())-Date.now());
  const hours=Math.floor(delta/3600000),minutes=Math.ceil((delta%3600000)/60000);
  return "Gratis: "+(free.remaining??10)+"/10 pertanyaan · Reset "+hours+"j "+minutes+"m";
@@ -39,8 +53,10 @@ function buildChoices(){
  const chosen=(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
- for(const option of effortChoice.options)option.disabled=!membership.active&&option.value!=="low";
- if(!membership.active)effortChoice.value="low";
+ const video=mode.value==="video";
+ for(const option of effortChoice.options)option.disabled=!membership.active&&!video&&option.value!=="low";
+ if(!membership.active&&!video)effortChoice.value="low";
+ if(videoControls)videoControls.hidden=!video;
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent=membership.active?"🎨 Buat gambar":"🎨 Buat gambar · Member";}
  const videoOpt=mode.querySelector('option[value="video"]');
@@ -63,7 +79,7 @@ async function wallet(){
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "MAX QA sementara · "+credits+" kredit uji tersisa hari ini · batas pemakaian media · otomatis berakhir "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
-   resetLabel()+". Model premium dan generator gambar memerlukan membership.";
+   hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
  }catch(error){note(error.message,true);}
 }
 async function restoreAiSettings(){
@@ -79,6 +95,7 @@ async function restoreAiSettings(){
 }
 async function saveAiSettings(){
  try{
+  if(mode.value==="video"&&!membership.active)return;
   const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value});
   if(!saved.ok)return;
   note("Pengaturan "+modelChoice.selectedOptions[0]?.textContent+" · "+effortChoice.selectedOptions[0]?.textContent+" disimpan.");
@@ -91,10 +108,10 @@ function priceForChoice(){
 function updateCost(){
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- const videoCosts={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
- const cost=video?(listed?.video??videoCosts[effortChoice.value]??20):music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
- $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):resetLabel();
- $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
+ const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
+ $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
+  video||music||voice?cost+" Credits diperlukan":resetLabel();
+ $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -463,9 +480,10 @@ async function send(){
  const text=prompt.value.trim();if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
- if(music&&(!musicEnabled||!membership.active)){note(musicEnabled?"Musik MP3 memerlukan membership aktif.":"Generator musik MP3 belum diaktifkan oleh pemilik.",true);return;}
- if(voice&&(!voiceEnabled||!membership.active)){note(voiceEnabled?"Voice over MP3 membutuhkan membership aktif.":"Provider voice over MP3 belum diaktifkan oleh pemilik.",true);return;}
- if(video&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){note(videoEnabled?"Video memerlukan Ultra atau Max.":"Provider video belum diaktifkan di Cloudflare.",true);return;}
+ if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
+ if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(text.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
+ if(video&&isLongVideoRequest(text)){note("Permintaan video panjang melebihi batas satu klip (20 detik). Untuk 9 menit, buat storyboard dan beberapa klip lalu gabungkan di Video Editor. Kredit tidak dipotong.",true);return;}
+ if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoRequestedDuration(text)+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
  const requestedView=viewVersion,requestedThread=threadId;
  setBusy(true);
@@ -488,9 +506,10 @@ async function send(){
    addVoice(data.audio,text);updateCredits(data.credits);
    note("Voice over MP3 dibuat. Simpan dari tautan sebelum kedaluwarsa.");
   }else if(video){
-   const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
+   const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
+   const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
    addVideo(data.video,text);updateCredits(data.credits);
-   note("Video MP4 5 detik berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
+   note("Video MP4 "+data.duration+" detik · "+data.aspectRatio+" berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
   }else{
    const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value});
    if(requestedView===viewVersion){
@@ -498,7 +517,8 @@ async function send(){
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
-    note(data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
+    if(data.freeMode&&data.free)free=data.free;
+    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
@@ -552,8 +572,10 @@ async function saveProfile(){
 }
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
-prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";if(mode.value==="voice")updateCost();});
-mode.addEventListener("change",()=>{updateCost();note(mode.value==="image"?"Mode gambar AI aktif.":"Mode percakapan aktif.");});
+prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";if(["voice","video"].includes(mode.value))updateCost();});
+mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
+videoDuration?.addEventListener("change",updateCost);
+videoRatio?.addEventListener("change",updateCost);
 modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});

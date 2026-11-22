@@ -11,8 +11,8 @@ class FakeD1 {
   return {params:[],bind(...args){this.params=args;return this;},
    async first(){
     const a=this.params;
-    if(sql.includes("sqlite_master"))return {c:3,n:3};
-    if(sql.includes("FROM auth_users"))return db.users.has(a[0])?{id:a[0]}:null;
+    if(sql.includes("sqlite_master"))return {c:4,n:3};
+    if(sql.includes("FROM auth_users"))return db.users.has(a[0])?{id:a[0],role:"member",createdAt:Date.parse("2026-01-01T00:00:00Z")}:null;
     if(sql.includes("FROM ai_credit_wallet"))return db.wallet.has(a[0])?{balance:db.wallet.get(a[0])}:null;
     if(sql.includes("FROM ai_free_windows")){const x=db.free.get(a[0]);return x?{startedAt:x.start,used:x.used}:null;}
     if(sql.includes("FROM ai_membership_access"))return db.access.get(a[0])||null;
@@ -22,7 +22,7 @@ class FakeD1 {
     const a=this.params;
     let changes=0;
     if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_wallet")){
-     if(!db.wallet.has(a[0])){db.wallet.set(a[0],a[1]);changes=1;}
+     if(!db.wallet.has(a[0])){db.wallet.set(a[0],0);changes=1;}
     }else if(sql.startsWith("INSERT OR IGNORE INTO ai_membership_grants")){
      if(!db.grants.has(a[0])){db.grants.set(a[0],{userId:a[1],credits:a[4],applied:null});changes=1;}
     }else if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
