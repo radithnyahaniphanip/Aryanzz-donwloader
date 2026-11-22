@@ -58,6 +58,20 @@ async function charge(db,user,request,env,action){
   await Promise.allSettled([releaseQuota(db,person,action),releaseQuota(db,ipSubject,action)]);
  }};
 }
+async function ensureAiModelSettings(db){
+ const row=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ai_model_preferences'").first();
+ if(!row)await db.prepare("CREATE TABLE IF NOT EXISTS ai_model_preferences(user_id TEXT PRIMARY KEY,model_id TEXT NOT NULL DEFAULT 'topus',effort_id TEXT NOT NULL DEFAULT 'low',updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+}
+async function getAiModelSettings(db,userId){
+ await ensureAiModelSettings(db);
+ const row=await db.prepare("SELECT model_id AS model,effort_id AS effort FROM ai_model_preferences WHERE user_id=?1").bind(userId).first();
+ return {model:profileOf(row?.model)?.id||"topus",effort:effortOf(row?.effort)?.id||"low"};
+}
+async function putAiModelSettings(db,userId,model,effort){
+ await ensureAiModelSettings(db);
+ await db.prepare("INSERT INTO ai_model_preferences(user_id,model_id,effort_id,updated_at) VALUES(?1,?2,?3,?4) ON CONFLICT(user_id) DO UPDATE SET model_id=excluded.model_id,effort_id=excluded.effort_id,updated_at=excluded.updated_at")
+ .bind(userId,model,effort,Date.now()).run();
+}
 async function ownerThread(db,user,id){
  return db.prepare("SELECT id,user_id,title,created_at,updated_at FROM ai_threads WHERE id=?1 AND user_id=?2").bind(id,user.id).first();
 }
@@ -131,6 +145,21 @@ export async function handleAIStudio(request,env){
   const saved=await savePersona(db,user.id,await bodyOf(request));
   if(!saved)return reply({ok:false,error:"Gaya percakapan tidak dikenal."},400);
   return reply({ok:true,persona:saved});
+ }
+ if(path==="/api/ai/settings"&&request.method==="GET"){
+  const membership=await memberEntitlement(db,user.id);
+  const saved=await getAiModelSettings(db,user.id);
+  const selected=chooseModel(saved,membership);
+  return reply({ok:true,model:selected.ok?saved.model:"topus",effort:selected.ok?saved.effort:"low",
+   membership:membership.tier,savedModel:saved.model,savedEffort:saved.effort,
+   notice:selected.ok?null:"Pengaturan sebelumnya terkunci karena masa membership berakhir."});
+ }
+ if(path==="/api/ai/settings"&&request.method==="POST"){
+  const body=await bodyOf(request),membership=await memberEntitlement(db,user.id);
+  const selected=chooseModel(body,membership);
+  if(!selected.ok)return reply(selected,403);
+  await putAiModelSettings(db,user.id,selected.profile.id,selected.effort.id);
+  return reply({ok:true,model:selected.profile.id,effort:selected.effort.id});
  }
  if(path==="/api/ai/threads"&&request.method==="GET"){
   const list=await db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM ai_threads WHERE user_id=?1 ORDER BY updated_at DESC LIMIT 80").bind(user.id).all();
