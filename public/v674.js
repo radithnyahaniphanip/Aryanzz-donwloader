@@ -678,7 +678,7 @@ if(kind==="audio"){
  mediaItems=mediaItems.filter(item=>{
    const host=String(item.platform||selected).toLowerCase();
    const title=String(item.title||"").normalize("NFKC").toLowerCase()
-     .replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+     .replace(/[^\p{L}\p{N}]+/gu," ").trim();
    if(!title)return false;
    const identity=host+"|"+title;
    if(found.has(identity))return false;
