@@ -50,7 +50,9 @@ function buildChoices(){
   option.textContent=model.name+(model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
   option.disabled=!model.unlocked;modelChoice.append(option);
  }
- const chosen=(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
+ const preferred=catalog.access?.featuredModelId||"topux";
+ const chosen=preferencesLoaded&&(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
+  (catalog.models||[]).some(p=>p.id===preferred&&p.unlocked)?preferred:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
  const video=mode.value==="video";
@@ -502,7 +504,9 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
   bubble.prepend(img,a);
  }
- note("Hasil "+kind+" berhasil dibuat dan aktivitasnya tersimpan di riwayat. File penyedia bisa kedaluwarsa; unduh sekarang.");
+ const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
+ const engine=data.engine?" · Mesin media: "+data.engine:"";
+ note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
 }
 async function listThreads(){
@@ -563,10 +567,10 @@ async function send(){
    lastImage=data.image;showMediaOutput(data,"image",text,data.image,pending,requestedView);
    updateCredits(data.credits);
   }else if(music){
-   const data=await post("music",{prompt:text,threadId:requestedThread});
+   const data=await post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
    showMediaOutput(data,"music",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(voice){
-   const data=await post("voice",{text,threadId:requestedThread,language:"id",voice:"ara"});
+   const data=await post("voice",{text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"});
    showMediaOutput(data,"voice",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
