@@ -1053,8 +1053,11 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       <label class="music-file-drop" for="musicFile"><span class="music-file-icon">＋</span><b>Pilih video atau audio</b><small>MP4 · WEBM · MP3 · M4A · WAV yang didukung Chrome</small></label>
       <input id="musicFile" type="file" accept="audio/*,video/*" hidden>
       <div class="music-file-name" id="musicFileName">Belum ada file dipilih</div>
-      <label class="label" for="musicFileOffset">Mulai dengarkan dari detik</label>
-      <input class="field" id="musicFileOffset" type="number" min="0" max="10800" value="0" inputmode="numeric">
+      <div class="music-selected-media"><video id="musicVideoPreview" controls playsinline preload="metadata" hidden></video><audio id="musicAudioPreview" controls preload="metadata" hidden></audio></div>
+      <label class="label" for="musicFileOffset">Bagian video yang ingin diperiksa</label>
+      <input class="field" id="musicFileOffset" type="text" maxlength="20" value="00:00" inputmode="text" placeholder="00:30 atau 0-50" aria-describedby="musicTimeHelp musicTimeStatus">
+      <small class="music-help" id="musicTimeHelp">Isi <b>00:30</b> untuk mulai pada detik ke-30, atau <b>0-50</b> untuk memilih rentang 0 sampai 50 detik. AI memeriksa sampel sekitar 11 detik dari rentang tersebut.</small>
+      <div id="musicTimeStatus" class="music-time-status" role="status" aria-live="polite">Belum ada file dianalisis.</div>
       <button class="primary music-action" id="musicLocalAnalyze" type="button" disabled>✦ Kenali vokal dari file (AI lokal)</button>
       <small class="music-help">Audio diproses di perangkat. Saat pertama kali dipakai, model AI membutuhkan unduhan besar dan waktu pemrosesan; kamu akan diminta setuju lebih dahulu. Cocok untuk bagian lagu dengan vokal yang jelas.</small>
     </section>
@@ -1797,7 +1800,8 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 },{once:true});
 
 </script><script src="/link-bypass.js?v=94.0" defer></script><script src="/audio-studio.js?v=92.5" defer></script><script src="/media-studio.js?v=92.0" defer></script>
-<script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.4" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.4" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/music-time-utils.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>
 <div id="aryAuthGate" class="ary-auth-gate" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
  <div class="ary-auth-shell">
