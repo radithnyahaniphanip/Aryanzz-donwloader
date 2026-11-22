@@ -47,12 +47,12 @@ async function releaseQuota(db,subject,action){
 }
 async function charge(db,user,request,env,action){
  const isGuest=user.role==="guest";
- const perUser=action==="image"?50:400;
+ const perUser=action==="video"?8:action==="image"?50:400;
  const ip=String(request.headers.get("cf-connecting-ip")||"unknown").slice(0,100);
  const ipSubject="ip:"+await sha(String(env.AUTH_SESSION_SECRET||"aryanzz")+"|ai|"+ip);
  const person="user:"+user.id;
  if(!await quota(db,person,action,perUser))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai. Coba kembali besok."};
- if(!await quota(db,ipSubject,action,action==="image"?150:700)){
+ if(!await quota(db,ipSubject,action,action==="video"?30:action==="image"?150:700)){
   await releaseQuota(db,person,action);
   return {ok:false,code:"AI_NETWORK_LIMIT",error:"Batas permintaan AI jaringan sementara tercapai."};
  }
@@ -110,7 +110,7 @@ export async function handleAIStudio(request,env){
  if(!path.startsWith("/api/ai/"))return reply({ok:false,error:"Endpoint AI tidak ditemukan."},404);
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET")
-  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,
+  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
@@ -274,6 +274,41 @@ export async function handleAIStudio(request,env){
    await Promise.allSettled([charged.refund(),reserved.refund()]);
    console.error("[ARYANZZ_AI] image_inference_failed",error instanceof Error?error.name:"unknown");
    return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",error:"Pembuatan gambar belum tersedia. Periksa kuota atau izin model FLUX di Cloudflare."},502);
+  }
+ }
+ if(path==="/api/ai/video"&&request.method==="POST"){
+  // Video provider charges the Cloudflare account: explicit owner activation.
+  if(env.ARYANZZ_VIDEO_ENABLED!=="true")return reply({ok:false,code:"AI_VIDEO_DISABLED",
+   error:"Generator MP4 belum diaktifkan. Perlu izin model Pruna AI dan anggaran Cloudflare."},503);
+  if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
+  const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
+  if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi video harus 1–1.200 karakter."},400);
+  const membership=await memberEntitlement(db,user.id);
+  if(!membership.active||rankOf(membership.tier)<rankOf("ultra"))return reply({ok:false,code:"AI_VIDEO_MEMBER_ONLY",
+   error:"Video AI membutuhkan Membership Ultra atau Max aktif."},403);
+  const selection=chooseModel(body,membership);if(!selection.ok)return reply(selection,403);
+  const {profile,effort}=selection,cost=25*effort.factor;
+  const charged=await charge(db,user,request,env,"video");if(!charged.ok)return reply(charged,429);
+  let reserved;
+  try{reserved=await reserveCredits(db,user.id,cost,"video_"+profile.id+"_"+effort.id);}
+  catch(error){await charged.refund();throw error;}
+  if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",
+   error:"Kredit video tidak cukup ("+cost+" ARYANZZ Credits untuk konfigurasi ini)."},402);}
+  try{
+   const draft=effort.id==="low"||effort.id==="medium";
+   const resolution=["extreme","hard-extreme"].includes(effort.id)?"1080p":"720p";
+   const output=await env.AI.run("pruna/p-video",{
+    prompt,duration:5,resolution,aspect_ratio:"16:9",draft,disable_safety_filter:false,save_audio:true
+   });
+   const uri=String(output?.result?.video||output?.video||"");
+   let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
+   if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
+   return reply({ok:true,video:video.href,format:"mp4",prompt,model:"pruna/p-video",duration:5,
+    resolution,draft,credits:await creditBalance(db,user.id),spent:cost,permanent:false});
+  }catch(error){
+   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   console.error("[ARYANZZ_AI] video_failed",aiErrorCategory(error));
+   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",error:"Provider video belum dapat membuat MP4. Kredit dikembalikan; periksa izin dan tagihan penyedia di Cloudflare."},502);
   }
  }
  return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);
