@@ -1700,7 +1700,17 @@ function socialNetworkPlan(selected=0){
     else if(/429|batas pencarian|rate limit/i.test(message))guidance="Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar sebelum mencoba lagi.";
     else if(/format|kualitas|file melebihi/i.test(message))guidance="Periksa format sumber dan batas ukuran file. Tidak semua platform menyediakan semua kualitas.";
     if(guidance)out.append(make("p","muted",guidance));
-    if(url)window.ARYANZZAudioMP3?.addFallback?.(out,url,"⬇ Coba unduh MP3 · server audio");
+    if(url){
+      let entry=null;
+      try{entry=platformEntryForUrl(new URL(url));}catch{}
+      const audioOnly=!!entry?.mediaModes?.includes("audio")&&!entry?.mediaModes?.includes("video");
+      const canServer=!!window.ARYANZZAudioMP3?.canDownload?.(url);
+      if(canServer)window.ARYANZZAudioMP3.addFallback(out,url,"⬇ Unduh MP3 · server audio");
+      if(audioOnly){
+        if(!canServer)note.textContent="Tautan audio terdeteksi, tetapi platform ini belum menyediakan file MP3 publik melalui penyedia yang tersedia.";
+        addAudioDiscovery(out,"");
+      }
+    }
     if (url) {
       const link = make("a", "tag", "Buka sumber ↗");
       link.href = url;
@@ -2221,7 +2231,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl||item?.previewUrl)
       );
-      const shouldEscalateFast=fast&&!isYouTube&&!isDirectMediaUrl&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
+      const shouldEscalateFast=fast&&!isYouTube&&!isDirectMediaUrl&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
         intro.textContent=detectedPlatform+" belum memberikan stream siap pada jalur cepat. ARYANZZ otomatis mencoba pemeriksaan lengkap…";
         try{
