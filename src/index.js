@@ -451,7 +451,33 @@ async function platformMediaInfo(request,env){
   const expectedEntry=PLATFORM_CATALOG_BY_ID.get(expected);
   if(key==="aio"){
     if(!expectedEntry||expectedEntry.id!==platformEntry.id)return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
-    return genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+    const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+    // Bandcamp may block the generic page extractor; check the two existing
+    // Scrapr audio providers, but surface only actual audio bytes.
+    if(platformEntry.id!=="bandcamp")return original;
+    const first=await original.clone().json().catch(()=>({}));
+    if(original.ok&&Array.isArray(first.formats)&&first.formats.some(item=>item.mode==="audio"&&item.downloadUrl))return original;
+    try{
+      const scraped=await resolveScraprMediaFallback(parsed.href,env,"bandcamp",body?.fast===true?6500:12000);
+      if(scraped?.downloads?.length){
+        const candidates=freeProviderMediaInfo({normalized:{
+          title:scraped.title,thumbnail:scraped.thumbnail,
+          media:scraped.downloads.map(item=>({type:"audio",label:item.quality||"Audio asli",url:item.url}))
+        }},parsed.href,request.url);
+        for(const candidate of (candidates?.formats||[]).filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3)){
+          const probe=new URL(candidate.downloadUrl);probe.searchParams.set("probe","1");
+          const response=await socialMediaFile(new Request(probe.href));
+          const proof=await response.json().catch(()=>({}));
+          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
+            return json({...candidates,providerName:"Bandcamp verified Scrapr fallback",
+              provider:"@coflyn/scrapr · "+scraped.method,fallbackUsed:true,
+              formats:[{...candidate,ext:proof.extension||candidate.ext,mimeType:proof.mimeType,verified:true}],
+              directDownloadAvailable:true});
+          }
+        }
+      }
+    }catch{}
+    return original;
   }
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
@@ -460,7 +486,7 @@ async function platformMediaInfo(request,env){
   // Only rescue failed PUBLIC posts. Never override a valid native result,
   // login/private/DRM errors, or live-stream status.
   const withScraprRescue=async original=>{
-    if(!["tiktok","instagram","threads"].includes(key))return original;
+    if(!["tiktok","instagram","threads","soundcloud"].includes(key))return original;
     const originalData=await original.clone().json().catch(()=>({}));
     if(original.status===401||original.status===403||originalData?.errorType==="login_required"
       ||originalData?.isLive||originalData?.isUpcoming
@@ -476,6 +502,22 @@ async function platformMediaInfo(request,env){
       title:scraped.title,thumbnail:scraped.thumbnail,media
     }},parsed.href,request.url);
     if(!mapped?.formats?.length)return original;
+    if(key==="soundcloud"){
+      const candidates=mapped.formats.filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3);
+      let validated=null;
+      for(const item of candidates){
+        try{
+          const probe=new URL(item.downloadUrl);probe.searchParams.set("probe","1");
+          const response=await socialMediaFile(new Request(probe.href));
+          const proof=await response.json().catch(()=>({}));
+          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
+            validated={...item,ext:proof.extension||item.ext,mimeType:proof.mimeType,verified:true};break;
+          }
+        }catch{}
+      }
+      if(!validated)return original;
+      mapped.formats=[validated];
+    }
     return json({...mapped,ok:true,providerName:"Scrapr automatic fallback",
       provider:scraped.provider,fallbackUsed:true,scraprMethod:scraped.method,
       primaryProviderError:String(originalData.error||"Provider utama belum menghasilkan stream.").slice(0,220)});
