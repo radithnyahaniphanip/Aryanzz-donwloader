@@ -177,11 +177,117 @@
     $("ownerUnbanSubmit")?.addEventListener("click",()=>moderate("unban"));
     draw();
   }
+  function initMembersDashboard(){
+    const panel=$("members"),admin=$("aryMembersAdmin"),rows=$("aryMembersRows");
+    if(!panel||!admin||!rows)return;
+    const state=$("aryVisitorConsentState"),status=$("aryMembersStatus"),filter=$("aryMembersFilter");
+    const nextButton=$("aryMembersNext"),notice=$("aryMembersAccessNotice");
+    const storageKey="aryanzz.visitor-device-consent.v1";
+    let loaded=[],nextOffset=0,pending=false;
+    const getConsent=()=>{try{return localStorage.getItem(storageKey)||"";}catch{return "";}};
+    const saveConsent=value=>{try{localStorage.setItem(storageKey,value);}catch{}};
+    const showConsent=()=>{
+      const choice=getConsent();
+      if(state)state.textContent=choice==="allow"?"Kamu mengizinkan statistik perangkat. Data ini dapat dicabut kapan saja.":
+       choice==="revoke"?"Statistik perangkat tidak diizinkan. Bila pernah memberi izin, catatan perangkat akan diminta dihapus.":"Belum memberi izin. Statistik perangkat tidak dikirim.";
+    };
+    async function sendConsent(consent,manual=false){
+      if(manual){saveConsent(consent?"allow":"revoke");showConsent();}
+      let deviceModel="";
+      if(consent&&navigator.userAgentData?.getHighEntropyValues){
+        try{const hints=await navigator.userAgentData.getHighEntropyValues(["model"]);deviceModel=String(hints?.model||"").slice(0,50);}catch{}
+      }
+      const perform=()=>fetch("/api/auth/visitor-device",{
+        method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
+        body:JSON.stringify({consent,deviceModel})});
+      try{
+        let result=await perform();
+        if(result.status===401&&consent){
+          await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
+          result=await perform();
+        }
+        const data=await result.json().catch(()=>({}));
+        if(!result.ok||!data.ok)throw Error(data.error||"Pencatatan belum tersinkron.");
+        if(state)state.textContent=consent?"Izin aktif. Statistik perangkat tersimpan tanpa IP mentah atau User-Agent lengkap.":"Izin dicabut; catatan perangkat ini telah diminta dihapus dari server.";
+      }catch(error){
+        if(state)state.textContent=consent?
+          "Izin dipilih, tetapi server belum berhasil menyimpan ringkasan perangkat: "+error.message:
+          "Perangkat tidak akan dilacak lagi. Penghapusan catatan server belum terverifikasi: "+error.message;
+      }
+    }
+    const shortDate=value=>{
+      const n=Number(value||0);return n>0?new Date(n).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Belum ada kunjungan";
+    };
+    function renderRows(){
+      rows.replaceChildren();
+      const term=String(filter?.value||"").trim().toLowerCase();
+      const selected=loaded.filter(v=>[v.id,v.name,v.role,v.plan,v.deviceType,v.operatingSystem,v.browser,v.model]
+        .some(field=>String(field||"").toLowerCase().includes(term)));
+      if(!selected.length){
+        const tr=document.createElement("tr"),td=document.createElement("td");
+        td.colSpan=6;td.textContent=term?"Tidak ada hasil pada akun yang telah dimuat.":"Belum ada akun yang tercatat.";tr.append(td);rows.append(tr);return;
+      }
+      for(const visitor of selected){
+        const row=document.createElement("tr");
+        const device=[visitor.deviceType,visitor.operatingSystem,visitor.model].filter(Boolean).join(" · ");
+        const cells=[
+          visitor.id+(visitor.role!=="guest"&&visitor.name?" · "+visitor.name:""),
+          visitor.role==="guest"?"Pengunjung":"Anggota",
+          visitor.plan||"free",device||"Belum tersedia",visitor.browser||"Tidak diketahui",shortDate(visitor.lastSeen)
+        ];
+        cells.forEach((text,index)=>{const cell=document.createElement("td");cell.textContent=text;
+          if(index===0)cell.className="ary-members-visitor-id";row.append(cell);});
+        rows.append(row);
+      }
+    }
+    async function loadAdmin(reset=false){
+      if(pending)return;
+      const offset=reset?0:nextOffset;
+      if(offset===null)return;
+      pending=true;const reload=$("aryMembersRefresh");
+      if(reload)reload.disabled=true;
+      try{
+        const response=await fetch("/api/auth/admin/visitors?offset="+encodeURIComponent(offset),{credentials:"same-origin",cache:"no-store",headers:{accept:"application/json"}});
+        const data=await response.json().catch(()=>({}));
+        if(response.status===401||response.status===403){admin.hidden=true;if(notice)notice.hidden=false;return;}
+        if(!response.ok||!data.ok)throw Error(data.error||"Statistik belum tersedia.");
+        admin.hidden=false;if(notice)notice.hidden=true;
+        const security=$("securityCenter");if(security)security.hidden=false;
+        const summary=data.counts||{};
+        for(const [id,key] of [["aryMembersTotal","total"],["aryMembersGuests","guests"],["aryMembersAccounts","members"],["aryMembersActive24","active24"],["aryMembersActive7","active7"],["aryMembersDevices","trackedDevices"]]){
+          const node=$(id);if(node)node.textContent=Number(summary[key]||0).toLocaleString("id-ID");
+        }
+        const breakdown=$("aryMembersDeviceBreakdown");
+        if(breakdown)breakdown.textContent=(data.byDevice||[]).length?
+          data.byDevice.map(v=>v.name+": "+Number(v.devices||0).toLocaleString("id-ID")).join(" · "):
+          "Belum ada perangkat yang memberikan izin.";
+        loaded=reset?data.visitors||[]:[...loaded,...(data.visitors||[])];
+        nextOffset=data.nextOffset??null;
+        if(nextButton)nextButton.hidden=nextOffset===null;
+        renderRows();
+        if(status)status.textContent="Memuat "+loaded.length+" akun terbaru dari "+Number(summary.total||0).toLocaleString("id-ID")+" ID. Hanya Admin yang dapat membaca daftar ini.";
+      }catch(error){if(status)status.textContent="Dashboard gagal dimuat: "+error.message;}
+      finally{pending=false;if(reload)reload.disabled=false;}
+    }
+    $("aryVisitorConsentAllow")?.addEventListener("click",()=>void sendConsent(true,true));
+    $("aryVisitorConsentRevoke")?.addEventListener("click",()=>void sendConsent(false,true));
+    $("aryMembersRefresh")?.addEventListener("click",()=>void loadAdmin(true));
+    nextButton?.addEventListener("click",()=>void loadAdmin(false));
+    filter?.addEventListener("input",renderRows);
+    document.addEventListener("click",event=>{
+      if(event.target?.closest?.('[data-panel="members"]'))void loadAdmin(true);
+    });
+    showConsent();
+    if(getConsent()==="allow")void sendConsent(true,false);
+    else if(getConsent()==="revoke")void sendConsent(false,false);
+    void loadAdmin(true);
+  }
   function init() {
     if (!$("owner")) return;
     renderOwnerProfile();
     renderLinks();
     initSecurityCenter();
+    initMembersDashboard();
     $("ownerLinksSave")?.addEventListener("click", saveLinks);
     document.querySelectorAll("#owner .ary-owner2-social-card").forEach(card=>{
       card.addEventListener("click",()=>{

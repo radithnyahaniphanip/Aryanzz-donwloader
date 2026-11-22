@@ -90,8 +90,9 @@ function priceForChoice(){
 }
 function updateCost(){
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
- const factor=({low:1,medium:2,high:3,extreme:5,"hard-extreme":8,"ultra-extreme":10,"astra-max":12})[effortChoice.value]||1;
- const cost=video?25*factor:music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
+ const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
+ const videoCosts={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
+ const cost=video?(listed?.video??videoCosts[effortChoice.value]??20):music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
  $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):resetLabel();
  $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";

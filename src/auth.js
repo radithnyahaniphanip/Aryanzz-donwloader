@@ -1,4 +1,5 @@
 import { ensureAuthD1Schema } from "./auth-d1-bootstrap.js";
+import {recordVisitorDevice,visitorAnalytics} from "./visitor-analytics.js";
 const COOKIE = "aryanzz_session";
 const ITERATIONS = 250000;
 const OTP_TTL = 10 * 60 * 1000;
@@ -256,6 +257,44 @@ async function adminModerate(request, env, action) {
   return reply({ok:true,message:"ID pengguna telah di-banned. Semua sesi dicabut dan perangkat yang tercatat diblokir."});
 }
 
+async function adminVisitorReport(request,env){
+ const token=tokenFrom(request);
+ if(!/^[a-f0-9]{64}$/i.test(token))return reply({ok:false,error:"Sesi administrator diperlukan."},401);
+ const origin=request.headers.get("origin");
+ if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,error:"Akses lintas situs ditolak."},403);
+ const admin=await env.AUTH_DB.prepare("SELECT u.id,u.role FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id LEFT JOIN auth_user_bans b ON b.user_id=u.id WHERE s.token_hash=?1 AND s.expires_at>?2 AND b.user_id IS NULL LIMIT 1").bind(await digest(token),Date.now()).first();
+ if(!admin||(admin.id!=="ARY-ZFTLQPEX92"&&!["owner","admin","developer"].includes(String(admin.role||"").toLowerCase())))
+  return reply({ok:false,error:"Dashboard hanya untuk administrator."},403);
+ try{
+  const offset=Math.min(5000,Math.max(0,Number(new URL(request.url).searchParams.get("offset")||0)||0));
+  const report=await visitorAnalytics(env.AUTH_DB,{offset});
+  return reply({ok:true,...report});
+ }catch(error){
+  console.error("[ARYANZZ_ADMIN] visitors_unavailable",error instanceof Error?error.name:"unknown");
+  return reply({ok:false,error:"Statistik pengunjung belum dapat dibaca. Periksa migrasi D1."},503);
+ }
+}
+async function visitorDeviceConsent(request,env){
+ if(!ready(env))return reply({ok:false,error:"Database akun belum siap."},503);
+ const origin=request.headers.get("origin");
+ if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,error:"Permintaan lintas situs ditolak."},403);
+ const token=tokenFrom(request),lockToken=deviceLockTokenFrom(request);
+ if(!/^[a-f0-9]{64}$/i.test(token)||!lockToken)return reply({ok:false,error:"Sesi ID pengunjung belum aktif."},401);
+ const lockHash=await digest(lockToken.toLowerCase());
+ const sessionHash=await digest(token);
+ const user=await env.AUTH_DB.prepare("SELECT u.id FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id LEFT JOIN auth_user_bans b ON b.user_id=u.id WHERE s.token_hash=?1 AND s.expires_at>?2 AND b.user_id IS NULL LIMIT 1").bind(sessionHash,Date.now()).first();
+ if(!user)return reply({ok:false,error:"Sesi tidak valid. Muat ulang halaman lalu coba lagi."},401);
+ const payload=await bodyOf(request);
+ if(typeof payload?.consent!=="boolean")return reply({ok:false,error:"Pilih izin atau cabut izin analitik perangkat."},400);
+ if(!payload.consent){
+  try{await env.AUTH_DB.prepare("DELETE FROM auth_visitor_devices WHERE user_id=?1 AND device_hash=?2").bind(user.id,lockHash).run();}
+  catch(error){return reply({ok:false,error:"Penghapusan ringkasan perangkat belum berhasil."},503);}
+  return reply({ok:true,consent:false,deleted:true});
+ }
+ try{await recordVisitorDevice(env.AUTH_DB,user.id,lockHash,request,Date.now(),String(payload.deviceModel||""));}
+ catch(error){console.error("[ARYANZZ_VISIT] consented_record_failed",error instanceof Error?error.name:"unknown");return reply({ok:false,error:"Izin tercatat di browser, tetapi server belum dapat menyimpan statistik perangkat."},503);}
+ return reply({ok:true,consent:true});
+}
 async function guestBootstrap(request,env){
   if(limited(request,"guest-bootstrap",60,60000))return reply({ok:false,code:"GUEST_RATE_LIMITED",error:"Terlalu banyak permintaan ID baru dari jaringan ini. Tunggu sebentar lalu muat ulang."},429);
   if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function"||String(env.AUTH_SESSION_SECRET||"").length<32)
@@ -620,7 +659,9 @@ export async function handleAuthRequest(request, env) {
   const moderationReady=!!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&String(env.AUTH_SESSION_SECRET||"").length>=32;
   if(path==="/api/auth/admin/ban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"ban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
   if(path==="/api/auth/admin/unban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"unban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
+  if(path==="/api/auth/admin/visitors"&&request.method==="GET")return moderationReady?adminVisitorReport(request,env):reply({ok:false,code:"ADMIN_STATS_UNAVAILABLE",error:"Dashboard Admin membutuhkan sesi dan database D1."},503);
   if(path==="/api/auth/guest/bootstrap"&&request.method==="GET")return guestBootstrap(request,env);
+  if(path==="/api/auth/visitor-device"&&request.method==="POST")return visitorDeviceConsent(request,env);
   if (!ready(env)) return reply({ ok: false, code: "AUTH_NOT_CONFIGURED", error: "Layanan akun online belum dikonfigurasi. Login akun lokal dinonaktifkan sampai perlindungan akun server siap." }, 503);
   try {
     if (path === "/api/auth/me" && request.method === "GET") return me(request, env);

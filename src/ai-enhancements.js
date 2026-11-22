@@ -42,10 +42,18 @@ async function modifyCredits(db,userId,amount,reason){
 export async function reserveCredits(db,userId,cost,reason){
  await creditBalance(db,userId);
  if(!await modifyCredits(db,userId,-cost,reason))return null;
- let refunded=false;
+ let refunded=false,inFlight=null;
  return {refund:async()=>{
-  if(refunded)return;refunded=true;
-  await modifyCredits(db,userId,cost,"refund_"+reason);
+  if(refunded)return true;
+  if(inFlight)return inFlight;
+  // Do not mark the refund complete before D1 confirms the wallet write.
+  // If D1 temporarily fails, the caller can retry this same reservation.
+  inFlight=(async()=>{
+   const ok=await modifyCredits(db,userId,cost,"refund_"+reason);
+   if(!ok)throw Error("AI_REFUND_WALLET_WRITE_FAILED");
+   refunded=true;return true;
+  })().finally(()=>{inFlight=null;});
+  return inFlight;
  }};
 }
 export async function personaFor(db,userId){

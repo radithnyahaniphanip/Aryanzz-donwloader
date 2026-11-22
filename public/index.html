@@ -1377,10 +1377,35 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <button class="ary-membership-back" type="button" data-panel="allTools">← Kembali ke Pusat Alat</button>
 </div>
 <div class="panel card ary-members-panel" id="members">
-  <div class="v674-tools-head"><div><span class="section-kicker">KOMUNITAS ARYANZZ</span><h2>Anggota & Pengunjung</h2><p>Ringkasan pengunjung aktif pada website kamu.</p></div><div class="v674-tools-orb">♙</div></div>
-  <div class="ary-members-status"><b>Penyiapan diperlukan</b><p>Daftar pengunjung lintas perangkat belum aktif. Agar data online tersinkron untuk semua pengunjung, ARYANZZ memerlukan binding Cloudflare D1.</p></div>
-  <div class="ary-member-privacy"><b>Privasi pengunjung</b><p>Mode anggota akan menggunakan ID sesi acak, jenis perangkat/browser, dan perkiraan kota dari data jaringan Cloudflare. Lokasi GPS presisi tidak dikumpulkan. Pengunjung akan diberi pemberitahuan dan pilihan untuk ikut serta.</p></div>
-  <div class="ary-members-empty">Belum ada data anggota online. Tidak ada data pengunjung yang ditampilkan sebelum penyimpanan dan pemberitahuan privasi diaktifkan.</div>
+  <div class="v674-tools-head"><div><span class="section-kicker">KOMUNITAS ARYANZZ</span><h2>Anggota &amp; Pengunjung</h2><p>Statistik akun dan perangkat situs, dengan akses khusus administrator.</p></div><div class="v674-tools-orb">♙</div></div>
+  <section class="ary-members-status" aria-labelledby="aryMembersAbout">
+    <b id="aryMembersAbout">Bagaimana statistik dihitung?</b>
+    <p>Jumlah pengunjung adalah jumlah ID akun unik yang digunakan website, bukan pengukuran pasti jumlah orang. Hanya Admin yang dapat melihat daftar ID. Aktivitas perangkat bersifat sukarela.</p>
+  </section>
+  <section class="ary-member-privacy" aria-labelledby="aryMembersPrivacyTitle">
+    <b id="aryMembersPrivacyTitle">Privasi dan izin perangkat kamu</b>
+    <p>Kalau kamu setuju, ARYANZZ menyimpan kategori HP/komputer, sistem operasi, browser, dan model perangkat apabila dilaporkan browser, disertai ID akun serta waktu kunjungan. Tidak menyimpan IP mentah, User-Agent lengkap, atau GPS untuk statistik ini. Ringkasan perangkat yang berusia lebih dari 30 hari dihapus saat pembersihan statistik berikutnya.</p>
+    <div class="ary-members-consent-actions"><button id="aryVisitorConsentAllow" type="button">Izinkan statistik perangkat</button><button id="aryVisitorConsentRevoke" type="button">Jangan izinkan / cabut izin</button></div>
+    <p id="aryVisitorConsentState" role="status" aria-live="polite">Izin belum dipilih. Statistik perangkat tidak dikirim.</p>
+  </section>
+  <section class="ary-members-admin" id="aryMembersAdmin" hidden aria-label="Statistik Admin anggota dan pengunjung">
+    <div class="ary-members-admin-head"><div><small>ADMIN ONLY · CLOUDFLARE D1</small><h3>Dashboard Anggota &amp; Pengunjung</h3><p>Ringkasan terkini akun dan perangkat yang dilaporkan secara sukarela.</p></div><button id="aryMembersRefresh" type="button">↻ Perbarui</button></div>
+    <div class="ary-members-dashboard-stats">
+      <div><b id="aryMembersTotal">—</b><small>Total ID</small></div>
+      <div><b id="aryMembersGuests">—</b><small>Pengunjung</small></div>
+      <div><b id="aryMembersAccounts">—</b><small>Anggota</small></div>
+      <div><b id="aryMembersActive24">—</b><small>Aktif 24 jam*</small></div>
+      <div><b id="aryMembersActive7">—</b><small>Aktif 7 hari*</small></div>
+      <div><b id="aryMembersDevices">—</b><small>Perangkat ikut serta</small></div>
+    </div>
+    <div class="ary-members-device-types"><b>Sistem operasi perangkat</b><p id="aryMembersDeviceBreakdown">Belum ada perangkat yang ikut serta.</p></div>
+    <div class="ary-members-table-head"><label for="aryMembersFilter">Cari ID, nama, HP, atau browser (di halaman yang sedang dimuat)</label><input id="aryMembersFilter" type="search" placeholder="Cari di 50 data terbaru..." autocomplete="off"></div>
+    <div class="ary-members-table-scroll ary-copy-allowed"><table><thead><tr><th>ID / akun</th><th>Jenis</th><th>Paket</th><th>Perangkat / HP</th><th>Browser</th><th>Terakhir tercatat</th></tr></thead><tbody id="aryMembersRows"><tr><td colspan="6">Memuat data Admin...</td></tr></tbody></table></div>
+    <button id="aryMembersNext" type="button" hidden>Muat 50 akun berikutnya</button>
+    <p id="aryMembersStatus" role="status" aria-live="polite">Ringkasan data terbatas pada akun Admin yang sah.</p>
+    <p class="ary-members-footnote">*Aktivitas 24 jam dan 7 hari hanya mencakup perangkat yang mengizinkan statistik sejak fitur ini aktif. Model HP bisa tidak tersedia karena pembatasan privasi browser.</p>
+  </section>
+  <p id="aryMembersAccessNotice" class="ary-members-empty">Dashboard daftar ID dan perangkat hanya ditampilkan untuk Admin. Kamu tetap bisa mengatur izin data perangkat sendiri di atas.</p>
 </div>
 <div class="panel card ary-library-panel" id="history">
   <div class="ary-library-hero"><div><span class="section-kicker">KOLEKSI PRIBADI</span><h2>Pustaka</h2><p>Riwayat dan favoritmu.</p></div><div class="ary-library-mark">▤</div></div>

@@ -59,6 +59,8 @@ export function canUseProfile(profile,entitlement={}){
  if(profile?.minPeriod==="free")return true;
  return active&&rankOf(entitlement.tier)>0&&periodRankOf(entitlement.period)>=periodRankOf(profile.minPeriod);
 }
+export const VIDEO_AI_CREDITS=Object.freeze({low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60});
+export const videoCostForEffort=effort=>VIDEO_AI_CREDITS[typeof effort==="string"?effort:effort?.id]??null;
 export function priceForAI(profile,effort,kind){
  if(!profile||!effort)return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
@@ -71,7 +73,7 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
    unlocked:canUseProfile(profileOf(p.id),state),
    pipeline:review?"Perencanaan + pemeriksaan hasil":twoPass?"Dua tahap":"Satu tahap"})),
   efforts:AI_EFFORTS,costs:AI_PROFILES.flatMap(p=>AI_EFFORTS.map(e=>({model:p.id,effort:e.id,
-   chat:priceForAI(p,e,"chat"),image:priceForAI(p,e,"image")}))),
+   chat:priceForAI(p,e,"chat"),image:priceForAI(p,e,"image"),video:videoCostForEffort(e)}))),
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
    weekly:4,monthly:8,yearly:12,cumulative:true}};
 }

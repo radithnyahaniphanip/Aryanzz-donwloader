@@ -1,0 +1,41 @@
+/* Verify paid AI media is actually reachable before finalizing ARYANZZ Credits.
+   Fetch only public HTTPS destinations; never download the full MP3/MP4 on the Worker. */
+import {validatePublicUrl} from "./ai-website-reader.js";
+
+const mediaError=code=>Object.assign(new Error(code),{code,category:"MEDIA"});
+const badType=type=>/\b(text\/html|application\/json|text\/plain|application\/xml)\b/i.test(type||"");
+export async function verifyGeneratedMedia(rawUrl,kind,{fetcher=fetch,timeoutMs=5000}={}){
+ const accepted=kind==="video"?/^(video\/|application\/octet-stream)/i:/^(audio\/|application\/octet-stream)/i;
+ let current=validatePublicUrl(rawUrl);
+ if(!current||current.protocol!=="https:")throw mediaError("AI_MEDIA_URL_INVALID");
+ for(const method of ["HEAD","GET"]){
+  let url=current;
+  for(let hop=0;hop<3;hop++){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),Math.max(1000,Math.min(8000,timeoutMs)));
+   let response;
+   try{
+    response=await fetcher(url.href,{method,redirect:"manual",signal:controller.signal,
+     ...(method==="GET"?{headers:{"range":"bytes=0-0"}}:{})});
+   }catch(error){
+    if(method==="HEAD")break;
+    throw mediaError("AI_MEDIA_LINK_UNREACHABLE");
+   }finally{clearTimeout(timer);}
+   if(response.status>=300&&response.status<400){
+    const destination=response.headers.get("location");
+    const next=destination?validatePublicUrl(new URL(destination,url).href):null;
+    await response.body?.cancel?.().catch(()=>{});
+    if(!next||next.protocol!=="https:")throw mediaError("AI_MEDIA_REDIRECT_UNSAFE");
+    url=next;continue;
+   }
+   const type=(response.headers.get("content-type")||"").toLowerCase().split(";")[0].trim();
+   const length=Number(response.headers.get("content-length")||"1");
+   const ok=response.ok&&!badType(type)&&length!==0&&(!type||accepted.test(type));
+   await response.body?.cancel?.().catch(()=>{});
+   if(ok)return {ok:true,kind,contentType:type||"unknown"};
+   if(method==="HEAD")break;
+   throw mediaError("AI_MEDIA_LINK_NOT_PLAYABLE");
+  }
+ }
+ throw mediaError("AI_MEDIA_LINK_UNVERIFIED");
+}

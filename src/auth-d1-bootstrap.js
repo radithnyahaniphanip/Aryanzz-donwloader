@@ -1,7 +1,7 @@
 /* Generated from migrations/0001–0008; only fixed idempotent CREATE statements.
  * Used by the production Worker D1 binding when the Cloudflare deploy token
  * cannot run remote migrations. No arbitrary SQL or external input accepted. */
-export const AUTH_D1_TABLES = Object.freeze(["auth_users","auth_verifications","auth_sessions","auth_trusted_devices","auth_user_bans","auth_banned_devices","membership_orders","user_memberships","auth_device_accounts","redeem_codes","redeem_redemptions","user_cosmetics","poketo_webhook_events","auth_moderation_events","auth_device_lock_accounts"]);
+export const AUTH_D1_TABLES = Object.freeze(["auth_users","auth_verifications","auth_sessions","auth_trusted_devices","auth_user_bans","auth_banned_devices","membership_orders","user_memberships","auth_device_accounts","redeem_codes","redeem_redemptions","user_cosmetics","poketo_webhook_events","auth_moderation_events","auth_device_lock_accounts","auth_visitor_devices"]);
 const AUTH_D1_DDL = Object.freeze([
   "CREATE TABLE IF NOT EXISTS auth_users (\n  id TEXT PRIMARY KEY,\n  email TEXT NOT NULL COLLATE NOCASE UNIQUE,\n  full_name TEXT NOT NULL,\n  password_salt TEXT NOT NULL,\n  password_hash TEXT NOT NULL,\n  password_iterations INTEGER NOT NULL DEFAULT 250000,\n  role TEXT NOT NULL DEFAULT 'member',\n  redeem_code TEXT NOT NULL DEFAULT '',\n  created_at INTEGER NOT NULL,\n  updated_at INTEGER NOT NULL\n)",
   "CREATE TABLE IF NOT EXISTS auth_verifications (\n  email TEXT NOT NULL COLLATE NOCASE,\n  purpose TEXT NOT NULL,\n  code_hash TEXT NOT NULL,\n  payload_json TEXT,\n  created_at INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  attempts INTEGER NOT NULL DEFAULT 0,\n  last_sent_at INTEGER NOT NULL,\n  PRIMARY KEY (email, purpose)\n)",
@@ -32,7 +32,10 @@ const AUTH_D1_DDL = Object.freeze([
   "CREATE TABLE IF NOT EXISTS auth_moderation_events (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  user_id TEXT NOT NULL,\n  action TEXT NOT NULL CHECK(action IN ('ban','unban')),\n  reason TEXT NOT NULL,\n  actor_id TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE CASCADE\n)",
   "CREATE INDEX IF NOT EXISTS idx_auth_moderation_events_user\n  ON auth_moderation_events(user_id,created_at DESC)",
   "CREATE TABLE IF NOT EXISTS auth_device_lock_accounts (\n  lock_hash TEXT PRIMARY KEY,\n  user_id TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  last_seen_at INTEGER NOT NULL,\n  FOREIGN KEY (user_id) REFERENCES auth_users(id) ON DELETE CASCADE\n)",
-  "CREATE INDEX IF NOT EXISTS idx_auth_device_lock_accounts_user\n  ON auth_device_lock_accounts(user_id,last_seen_at DESC)"
+  "CREATE INDEX IF NOT EXISTS idx_auth_device_lock_accounts_user\n  ON auth_device_lock_accounts(user_id,last_seen_at DESC)",
+  "CREATE TABLE IF NOT EXISTS auth_visitor_devices (user_id TEXT NOT NULL,device_hash TEXT NOT NULL,device_type TEXT NOT NULL,operating_system TEXT NOT NULL,browser TEXT NOT NULL,device_model TEXT NOT NULL DEFAULT '',first_seen_at INTEGER NOT NULL,last_seen_at INTEGER NOT NULL,PRIMARY KEY(user_id,device_hash),FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
+  "CREATE INDEX IF NOT EXISTS idx_auth_visitor_devices_latest ON auth_visitor_devices(last_seen_at DESC)",
+  "CREATE INDEX IF NOT EXISTS idx_auth_visitor_devices_user ON auth_visitor_devices(user_id,last_seen_at DESC)"
 ]);
 export async function authD1TableNames(db){
   if(!db||typeof db.prepare!=="function")return [];
