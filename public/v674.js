@@ -524,7 +524,7 @@ async function saveVerifiedSearchMp3(item,button,feedback){
    throw Error(check.error||"File MP3 belum terverifikasi dan mungkin sudah kedaluwarsa.");
   const link=document.createElement("a");
   link.href=file.href;
-  link.download=(String(item.title||"aryanzz-audio").replace(/[^\\p{L}\\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
+  link.download=(String(item.title||"aryanzz-audio").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
   document.body.append(link);link.click();link.remove();
   feedback.textContent="File MP3 asli terverifikasi. Unduhan diteruskan ke browser.";
  }catch(error){
