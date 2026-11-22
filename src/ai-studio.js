@@ -1,5 +1,5 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
-import {providerOf,providerStatus,canUseExternal,externalCreditCost,callExternalChat} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,canUseExternal,callExternalChat} from "./aryanzz-provider-router.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
@@ -401,8 +401,9 @@ export async function handleAIStudio(request,env){
   return reply({ok:true,deleted:true,messageId});
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
-  if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   const body=await bodyOf(request),text=String(body?.message||"").trim(),rawId=body?.threadId;
+  if((body?.provider||"aryanzz")==="aryanzz"&&!env.AI?.run)
+   return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   if(!text||text.length>MAX_MESSAGE)return reply({ok:false,error:"Pesan harus 1–4.500 karakter."},400);
   const moderationError=await enforceContent(text);
   if(moderationError)return moderationError;
@@ -435,6 +436,7 @@ export async function handleAIStudio(request,env){
   }catch(error){await charged.refund();throw error;}
   if(!reserved){
    await charged.refund();
+   if(provider!=="aryanzz")return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Kredit ARYANZZ tidak cukup untuk OpenAI/Claude API. Dibutuhkan 12 kredit per pesan."},402);
    const window=await freeWindow(db,user.id);
    return reply({ok:false,code:"AI_FREE_QUOTA_EXHAUSTED",
     resetsAt:window.resetsAt,
