@@ -367,9 +367,7 @@
       modelRow.append(make("small","","MODEL AI UNGGULAN"),make("strong","",flagship));
       aiBenefits.append(creditRow,modelRow);
       card.append(aiBenefits);
-      card.append(make("small","ary-membership-ai-benefits-note","Kredit ditambahkan setelah pembayaran lunas dan terverifikasi; model lain yang lebih rendah tetap tersedia."));
-      list.append(make("li","","Akses model AI: "+flagship+" dan model di bawahnya"));
-      list.append(make("li","","7 tingkat kemampuan AI: Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme, Astra Max"));
+      card.append(make("small","ary-membership-ai-benefits-note","Kredit paket masuk setelah pembayaran lunas dan terverifikasi."));
 
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
       const slots = Number(plan.queueSlots?.[state.period] || 0);
