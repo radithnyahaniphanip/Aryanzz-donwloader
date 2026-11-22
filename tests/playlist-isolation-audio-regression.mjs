@@ -19,9 +19,11 @@ assert.ok(down.includes('requestedMediaMode==="audio"'),"Audio mode must have it
 assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-only error for audio");
 assert.ok(down.includes('make("button","primary ary-audio-v2-play","▶ Putar di sini")'),"Offer on-demand official Spotify playback");
 assert.ok(down.includes('src.hostname!=="open.spotify.com"'),"Do not render arbitrary iframe hosts");
-assert.ok(down.includes('Spotify tidak menyediakan file MP3 langsung') &&
+assert.ok(down.includes('MP3 dicari dari sumber publik yang cocok') &&
+  down.includes('⬇ Download MP3') &&
+  down.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
   !down.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify does not pretend metadata is an MP3 file");
+ "Spotify displays one-tap independent-source MP3 search without mislabeling original Spotify metadata");
 assert.ok(style.includes('.ary-spotify-inline-frame')&&style.includes('#downloadResult[hidden]'));
 assert.ok(html.includes('id="downloadPlaylistMode"')&&html.includes('id="downloadResult"'));
 console.log("Playlist tab isolation, link redirect, honest audio inspection and on-demand Spotify playback passed");
