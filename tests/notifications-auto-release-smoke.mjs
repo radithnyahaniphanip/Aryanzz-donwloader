@@ -24,6 +24,10 @@ try{
  assert.equal(result.notes[0].type,"fix");
  assert.equal(result.notes[1].type,"feature");
  assert.equal(result.notes[2].title,"Catatan resmi");
+ assert.match(result.notes[0].details[0],/^Bagian yang diperbarui: /);
+ assert.match(result.notes[1].details[0],/^Bagian yang diperbarui: /);
+ assert.notEqual(result.notes[0].details[0],result.notes[1].details[0],
+   "Different changed modules must produce different release details");
  assert.match(result.notes[0].body,/^(Perbaikan|Pembaruan|Pencarian|Pemutar|Tautan)/);
  assert.equal(result.notes.filter(note=>note.automatic).length,2,
    "Only real changes to product files are included, not test-only commits");
@@ -38,6 +42,9 @@ try{
 }
 const notifications=readFileSync(new URL("../public/notifications.js",import.meta.url),"utf8");
 assert.ok(notifications.includes("note.date||data.date"),"Release card shows correct change date");
+assert.ok(notifications.includes("NOTIFICATION_TTL_MS=20*60*1000"),"Messages expire after twenty minutes");
+assert.ok(notifications.includes("countdownText("),"Messages display a live countdown");
+assert.ok(notifications.includes("pruneExpired()"),"Expired local messages are deleted");
 assert.ok(notifications.includes('window.addEventListener("focus"'),"Open browser tabs refresh release updates");
 assert.ok(notifications.includes('10*60*1000'),"Long-lived tabs check for published changes");
 assert.ok(notifications.includes('badge.hidden=!enabled()||!n'),"Unread count respects notification privacy toggle");

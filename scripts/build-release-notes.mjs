@@ -81,6 +81,28 @@ function headlineInIndonesian(subject,section,type,shortHash){
   :section;
  return CATEGORY_PREFIX[type]+" · "+focus+" · "+shortHash.slice(0,6);
 }
+function changedComponents(hash){
+ try{
+   const raw=execFileSync("git",["diff-tree","--root","--no-commit-id","--name-only","-r",hash],{
+     cwd:ROOT,encoding:"utf8",timeout:3000,maxBuffer:200000
+   });
+   const fileToLabel=(file)=>{
+     if(/membership-store\.js$/.test(file))return "masa aktif dan verifikasi membership";
+     if(/membership-ui\.js$|membership\.css$/.test(file))return "halaman dan bukti membership";
+     if(/notifications\.js$|release-notes/.test(file))return "pusat notifikasi";
+     if(/privacy-controls/.test(file))return "pengaturan privasi";
+     if(/desktop-workspace|workspace-navigation/.test(file))return "tampilan desktop dan navigasi";
+     if(/studio-avatar-language|i18n-translate/.test(file))return "pilihan dan terjemahan bahasa";
+     if(/audio|scrapr|mp3/.test(file))return "pemutar dan pengunduh audio";
+     if(/v674\.js|downloader\.js/.test(file))return "pencarian dan unduhan media";
+     if(/index\.html/.test(file))return "halaman utama";
+     return file.replace(/^(?:public|src|integrations)\//,"").replace(/\.(?:js|css|mjs|cjs)$/,"");
+   };
+   return [...new Set(raw.split("\n").map(x=>x.trim())
+     .filter(x=>/^(?:public|src|integrations)\//.test(x)&&!/(?:secret|credential|\.env)/i.test(x))
+     .map(fileToLabel))].slice(0,4);
+ }catch{return [];}
+}
 function recentCodeCommits(){
   try{
     // Only changes to the actual app code count; exclude test/CI-only commits.
@@ -98,13 +120,14 @@ function recentCodeCommits(){
       const date=new Date(at);
       if(!Number.isFinite(date.getTime()))continue;
       const type=category(subject),section=area(subject);
+      const components=changedComponents(hash);
       notes.push({
         id:"v2-auto-"+hash.slice(0,16),
         type,
         title:headlineInIndonesian(subject,section,type,hash),
         body:summaryInIndonesian(subject,section,type),
         date:date.toISOString().slice(0,10),
-        details:[summaryInIndonesian(subject,section,type),"Referensi perubahan: "+hash.slice(0,10)],
+        details:["Bagian yang diperbarui: "+(components.length?components.join("; "):section),"Referensi perubahan: "+hash.slice(0,10)],
         commit:hash.slice(0,10),
         automatic:true
       });

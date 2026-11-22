@@ -91,4 +91,37 @@ const limited = await store.fetch(rq("/api/membership/orders", "POST"));
 assert.equal(limited.status, 429, "Repeated live invoice attempts must back off without contacting AirPay");
 assert.equal((await limited.json()).code, "AIRPAY_RATE_LIMITED");
 
-console.log("ARYANZZ V2 Membership history, quotas, network hints and UI smoke test passed.");
+// Each genuine weekly invoice contributes seven days, while a second paid
+// renewal continues after the first instead of silently erasing paid access.
+const durationStorage=new Storage();
+const durationStore=new MembershipStore({storage:durationStorage},{
+ AIRPAY_API_KEY:"ak_test_duration_regression",ARYANZZ_PAYMENT_MODE:"sandbox"
+});
+const weeklyOne={
+ id:"ARYM-WEEKLY-ONE",userId:"duration-test-user",planId:"starter",
+ billingPeriod:"weekly",amount:2000,status:"pending"
+};
+await durationStore.activateMembership(weeklyOne,{transaction_id:"test-1"});
+assert.equal(weeklyOne.durationDays,7,"Weekly invoice contributes exactly seven days");
+assert.equal(weeklyOne.accessEndsAt-weeklyOne.accessStartsAt,7*86400000);
+const firstExpiry=weeklyOne.accessEndsAt;
+const weeklyTwo={...weeklyOne,id:"ARYM-WEEKLY-TWO",status:"pending"};
+await durationStore.activateMembership(weeklyTwo,{transaction_id:"test-2"});
+assert.equal(weeklyTwo.accessStartsAt,firstExpiry,"Renewal begins after previously paid time");
+assert.equal(weeklyTwo.accessEndsAt-firstExpiry,7*86400000);
+const renewed=await durationStore.membershipFor("duration-test-user");
+assert.equal(renewed.expiresAt,weeklyTwo.accessEndsAt);
+assert.equal(renewed.durationDays,7,"Current purchase duration remains visible");
+await durationStorage.put("membership:duration-test-user",{...renewed,expiresAt:Date.now()-1000});
+const expiredMembership=await durationStore.membershipFor("duration-test-user");
+assert.equal(expiredMembership.status,"expired");
+assert.equal(expiredMembership.tier,"free","Expired membership cannot grant premium features");
+const memberUi=read("public/membership-ui.js");
+assert.ok(memberUi.includes("RECEIPT_DISPLAY_MS=40000"),"Paid confirmation must disappear after 40 seconds");
+assert.ok(memberUi.includes("time+RECEIPT_DISPLAY_MS-Date.now()"),"Receipt lifetime is measured from paid time");
+assert.ok(memberUi.includes("membershipActive()"),"Premium access checks actual expiration");
+assert.ok(memberUi.includes("armMembershipExpiry()"),"Expiry schedule runs independently of navigation");
+assert.ok(memberUi.includes("Mulai akses transaksi ini"),"Receipts disclose each purchase window");
+assert.ok(!html.includes("Memuat katalog membership…"),"Unwanted catalog placeholder removed");
+
+console.log("ARYANZZ V2 Membership history, exact weekly duration, expiry locks and receipt UI tests passed.");

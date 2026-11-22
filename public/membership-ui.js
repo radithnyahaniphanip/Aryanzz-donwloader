@@ -780,6 +780,8 @@
     const rows=[
       ["ID Pesanan",order.id],["Paket",order.planName||order.planId||"Membership"],
       ["Periode",periodLabel(order.billingPeriod)+" · "+periodDuration(order.billingPeriod)],
+      ...(Number(order.accessStartsAt)>0?[["Mulai akses transaksi ini",formatDate(order.accessStartsAt)]]:[]),
+      ...(Number(order.accessEndsAt)>0?[["Akhir akses transaksi ini",formatDate(order.accessEndsAt)]]:[]),
       ["Harga paket",money(order.amount)],["Biaya layanan",money(order.feeAmount||0)],
       ["Total lunas",money(order.totalAmount||order.amount)],
       ["Aplikasi dipilih",({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod]||"QRIS"],
@@ -967,6 +969,8 @@
       copy.append(make("strong", "", (order.planName || order.planId || "Membership") + " · " +
         periodLabel(order.billingPeriod)));
       copy.append(make("small", "", money(order.totalAmount || order.amount) + " · " + formatDate(order.createdAt)));
+      if(order.status==="paid"&&Number(order.accessStartsAt)>0&&Number(order.accessEndsAt)>0)
+        copy.append(make("small","","Akses "+periodDuration(order.billingPeriod)+": "+formatDate(order.accessStartsAt)+" — "+formatDate(order.accessEndsAt)));
       if (order.transactionId) copy.append(make("small", "", "ID transaksi: " + order.transactionId));
       row.append(copy);
       const rawStatus = String(order.status || "pending").toLowerCase();
