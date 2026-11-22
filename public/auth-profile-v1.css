@@ -830,3 +830,52 @@ body #profile.ary-profile-v2 .ary-profile2-identity-copy p {
   }
   body #profile.ary-profile-v2 .ary-profile2-identity-copy{padding-top:0!important}
 }
+
+/* ARYANZZ V2 — profile statistics: truly centered on Android and desktop.
+   Override the older V3 flex-start rule and the nested wrapper default. */
+body #profile.ary-profile-v2 .ary-profile2-stats > .ary-profile2-stat{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  text-align:center!important;
+  gap:6px!important;
+}
+body #profile.ary-profile-v2 .ary-profile2-stat > .ary-profile2-stat-icon{
+  display:grid!important;
+  place-items:center!important;
+  flex-shrink:0!important;
+  margin:0 auto 2px!important;
+}
+body #profile.ary-profile-v2 .ary-profile2-stat > div{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0 auto!important;
+  text-align:center!important;
+}
+body #profile.ary-profile-v2 .ary-profile2-stat > div > b,
+body #profile.ary-profile-v2 .ary-profile2-stat > div > small{
+  display:block!important;
+  width:100%!important;
+  margin-inline:auto!important;
+  text-align:center!important;
+  overflow-wrap:break-word!important;
+}
+body #profile.ary-profile-v2 .ary-profile2-stat > div > small{
+  font-size:clamp(10px,2.5vw,12px)!important;
+  line-height:1.35!important;
+  white-space:normal!important;
+}
+@media(max-width:420px){
+ body #profile.ary-profile-v2 .ary-profile2-stat{
+   padding:12px 5px!important;
+   min-height:104px!important;
+ }
+ body #profile.ary-profile-v2 .ary-profile2-stat > div > b{
+   font-size:clamp(15px,4vw,19px)!important;
+ }
+}
