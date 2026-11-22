@@ -28,8 +28,10 @@ const html=read("public/index.html"),chat=read("public/ai-studio.js"),apk=read("
 const css=read("public/ai-studio.css"),textGuard=read("public/text-protection.js"),api=read("src/ai-studio.js");
 assert.ok(textGuard.includes("#aiStudio"),"AI chat must opt in to native long-press selection");
 assert.ok(textGuard.includes("withinAllowed(selection?.anchorNode)"),"selectionchange must keep chat selection");
+assert.ok(textGuard.includes("withinAllowed(selection.anchorNode)")&&textGuard.includes('["copy","cut","keydown","contextmenu"]'),"Copy from document/body must honor the current AI text selection");
 assert.ok(css.includes("#aiStudio .ary-ai-message-actions"),"Message controls need responsive styling");
 assert.ok(css.includes("#aryAiCodePreview")&&css.includes("100dvh"),"Game preview must occupy the device screen");
+assert.ok(html.includes('sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms"'),"Game preview must support sample alerts and user form actions");
 for(const word of ["Salin","Edit & kirim ulang","Hapus","⇢ Code to APK"]){
  assert.ok(chat.includes(word),"Message actions missing: "+word);
 }
@@ -39,6 +41,7 @@ assert.ok(api.includes('ownerThread(db,user,id)'),"Message deletion must check o
 assert.ok(api.includes("userMessageId"),"Chat must return the saved user-message ID");
 assert.ok(chat.includes("requestedView===viewVersion"),"Pending response cannot switch the current chat");
 assert.ok(chat.includes("requestedThread"),"Pending request must keep its original thread");
+assert.ok(chat.includes("if(openingThread)")&&chat.includes("openingThread=false"),"Sending must wait for in-flight thread navigation to settle");
 assert.ok(chat.includes("addMessage(msg.role,msg.content,msg.id,threadId)"),"Historical messages need IDs");
 assert.ok(chat.includes("window.ARYANZZParseApkSource?.parse"),"Code preview must use the shared parser");
 assert.ok(apk.includes("importSource(source)"),"Code to APK needs a public validated import");
@@ -51,7 +54,8 @@ assert.deepEqual(AI_EFFORTS.map(e=>e.id),
 for(const id of ["ultra-extreme","astra-max"])assert.ok(html.includes('value="'+id+'"'));
 assert.ok(priceForAI(profileOf("astrarail"),AI_EFFORTS.at(-1),"image")<=500);
 const engine=read("src/ai-inference.js");
-assert.ok(engine.includes("requested<=1000"),"Low effort must have a smaller generation budget");
+assert.ok(engine.includes("const outputLimit=fast?"),"Only explicit fast chat should use the shorter generation budget");
+assert.ok(api.includes('fast:effort.id==="low"'),"Planner and reviewer must retain full token budget");
 for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED"]){
  assert.ok(read("wrangler.toml").includes(flag+' = "true"'),"Owner-authorized media flag missing: "+flag);
  assert.ok(api.includes(flag+'!=="true"'),"Media service must remain admin-configurable: "+flag);

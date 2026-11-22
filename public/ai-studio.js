@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
-let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0;
+let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5};
 const asText=v=>String(v??"");
@@ -278,7 +278,7 @@ function previewCode(answer=lastAnswer){
  const dialog=$("aryAiCodePreview"),frame=$("aryAiPreviewFrame");
  // Move above the SPA layout so a game uses the whole available screen.
  if(dialog.parentElement!==document.body)document.body.append(dialog);
- frame.setAttribute("sandbox","allow-scripts allow-pointer-lock");
+ frame.setAttribute("sandbox","allow-scripts allow-pointer-lock allow-modals allow-forms");
  frame.setAttribute("allow","autoplay; gamepad; fullscreen");
  frame.srcdoc=artifact.code;
  dialog.hidden=false;
@@ -358,7 +358,7 @@ async function listThreads(){
 }
 async function openThread(id){
  if(busy&&mode.value!=="chat")return;
- const requestedView=++viewVersion;
+ const requestedView=++viewVersion;openingThread=true;
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
   if(requestedView!==viewVersion)return;
@@ -371,15 +371,17 @@ async function openThread(id){
   toggleHistory(false);await listThreads();
   note(busy?"Riwayat terbuka. Jawaban sebelumnya masih diproses.":"Percakapan sebelumnya tersambung.");
  }catch(e){if(requestedView===viewVersion)note(e.message,true);}
+ finally{if(requestedView===viewVersion)openingThread=false;}
 }
 function newChat(){
  if(busy&&mode.value!=="chat")return;
- viewVersion++;
+ viewVersion++;openingThread=false;
  threadId=null;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
  note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");prompt.focus();
 }
 async function send(){
+ if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const text=prompt.value.trim();if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";

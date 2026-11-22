@@ -26,10 +26,10 @@ export function aiErrorCategory(error){
  return "INFERENCE";
 }
 const RETRYABLE=new Set(["CAPACITY","MODEL","INFERENCE"]);
-export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it"}={}){
+export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false}={}){
  if(!env?.AI?.run)throw Object.assign(new Error("AI_BINDING_MISSING"),{code:"AI_BINDING_MISSING"});
  const requested=Math.max(200,Number(options?.max_completion_tokens||options?.max_tokens||700));
- const outputLimit=requested<=1000?Math.max(1100,requested+400):Math.max(1700,requested+700);
+ const outputLimit=fast?Math.max(1100,requested+400):Math.max(1700,requested+950);
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
