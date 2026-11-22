@@ -33,3 +33,12 @@
 .ary-notif-detail-list{max-width:100%;padding-left:19px}
 .ary-notif-detail-list li{overflow-wrap:anywhere}
 @media(max-width:600px){.ary-notifications-panel{left:10px;right:10px;width:auto;max-height:min(80dvh,720px)}.ary-notif-item{padding:12px}.ary-notif-head h2{font-size:17px}}
+
+/* Release notes are short-lived, accessible activity notifications. */
+.ary-notif-item .ary-notif-countdown{display:inline-flex;align-items:center;min-height:25px;margin:8px 0 0;padding:4px 8px;border:1px solid rgba(112,184,213,.32);border-radius:8px;background:rgba(9,28,46,.65);color:#9ce2e4;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;opacity:1}
+.ary-notifications-panel{box-sizing:border-box;overflow-x:hidden;overscroll-behavior:contain;max-width:calc(100vw - 20px);max-height:calc(100dvh - 92px)}
+.ary-notif-list,.ary-notif-item,.ary-notif-actions{min-width:0;max-width:100%}
+.ary-notif-item{overflow-wrap:anywhere}
+@media(max-width:899px){
+ .ary-notifications-panel{top:max(64px,env(safe-area-inset-top));bottom:calc(86px + env(safe-area-inset-bottom));max-height:none;overflow:auto}
+}
