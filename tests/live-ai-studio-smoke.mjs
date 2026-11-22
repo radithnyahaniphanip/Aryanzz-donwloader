@@ -36,6 +36,19 @@ assert.equal(profileResponse.status,200,"AI profile should be account-scoped and
 assert.equal(profile.name,"ARYANZZ AI");
 assert.ok(["adaptive","concise","detailed","friendly","professional"].includes(profile.persona?.style));
 console.log("PASS AI production: D1 Credits and profile preferences present, no paid topups.");
+const settingsResponse=await fetch(root+"/api/ai/settings",{headers:{cookie:cookies,accept:"application/json"},cache:"no-store"});
+const settings=await settingsResponse.json();
+assert.equal(settingsResponse.status,200,"D1 AI model preferences must be readable: "+JSON.stringify(settings));
+assert.ok(["topus","ox","throls","astrail","opus-extreme"].includes(settings.model));
+assert.ok(["low","medium","high","extreme","hard-extreme"].includes(settings.effort));
+const saveFree=await fetch(root+"/api/ai/settings",{method:"POST",headers:{cookie:cookies,"content-type":"application/json"},
+  body:JSON.stringify({model:"topus",effort:"low"})});
+assert.equal(saveFree.status,200,"Free user should save low-effort Topus AI settings");
+const denyHigher=await fetch(root+"/api/ai/settings",{method:"POST",headers:{cookie:cookies,"content-type":"application/json"},
+  body:JSON.stringify({model:"opus-extreme",effort:"hard-extreme"})});
+assert.equal(denyHigher.status,403,"Free user must not persist a locked model");
+console.log("PASS AI production: model preferences persist in D1; locked premium models reject free access.");
+
 
 const blocked=await fetch(root+"/api/ai/chat",{method:"POST",headers:{"content-type":"application/json"},
  body:JSON.stringify({message:"Unauthorized test"})});

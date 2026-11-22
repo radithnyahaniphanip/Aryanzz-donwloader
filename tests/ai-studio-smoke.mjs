@@ -25,6 +25,11 @@ const aiServer=read("src/ai-studio.js");
 assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path==="/api/ai/profile"'),
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
+assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API must be account-owned");
+assert.ok(aiServer.includes("chooseModel(body,membership)"),"Premium model settings must check active membership");
+assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_preferences"),"Settings D1 table must be migrated");
+assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
+
 assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");
 
 const db={prepare(sql){return {bind(){return this},async first(){return null},async all(){return {results:[]}},async run(){return {meta:{changes:1}}}};}};
