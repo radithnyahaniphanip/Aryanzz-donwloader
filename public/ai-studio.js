@@ -19,7 +19,7 @@ function videoRequestedDuration(text){
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
+let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 const COST={chat:1,image:5};
 const asText=v=>String(v??"");
 function note(message,bad=false){status.textContent=message;status.dataset.error=bad?"true":"false";}
@@ -74,10 +74,10 @@ async function wallet(){
   // verifies invoices and grants the reward idempotently in Cloudflare D1.
   await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
   const data=await api("wallet");
-  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;
+  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
   updateCredits(data.balance);buildChoices();await restoreAiSettings();
   $("aryAiMemberStatus").textContent=membership.testOnly?
-   "MAX QA sementara · "+credits+" kredit uji tersisa hari ini · batas pemakaian media · otomatis berakhir "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
+   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
  }catch(error){note(error.message,true);}
@@ -368,14 +368,14 @@ function initTools(){
    if(item.open&&["/download-video","/download-mp3"].includes(item.open)){
     toggleTools(false);window.location.assign(item.open);return;
    }
-   if(item.mode==="video"&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){
-    toggleTools(false);note(videoEnabled?"Video AI butuh membership Ultra atau Max.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
+   if(item.mode==="video"&&(!videoEnabled||!hasCredits())){
+    toggleTools(false);note(videoEnabled?"Saldo Credits video tidak cukup.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
    }
-   if(item.mode==="music"&&(!musicEnabled||!membership.active)){
-    toggleTools(false);note(musicEnabled?"Musik original membutuhkan membership aktif.":"Google Lyria 3 belum diaktifkan di Cloudflare.",true);return;
+   if(item.mode==="music"&&(!musicEnabled||credits<60)){
+    toggleTools(false);note(musicEnabled?"Musik original membutuhkan 60 Credits.":"Google Lyria 3 belum diaktifkan di Cloudflare.",true);return;
    }
-   if(item.mode==="voice"&&(!voiceEnabled||!membership.active)){
-    toggleTools(false);note(voiceEnabled?"Voice over MP3 memerlukan membership aktif.":"Voice over MP3 belum diaktifkan oleh pemilik melalui provider Cloudflare.",true);return;
+   if(item.mode==="voice"&&(!voiceEnabled||!hasCredits())){
+    toggleTools(false);note(voiceEnabled?"Voice over MP3 memerlukan Credits yang cukup.":"Voice over MP3 belum diaktifkan oleh pemilik melalui provider Cloudflare.",true);return;
    }
    if(item.mode==="image"&&!membership.active){
     $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
