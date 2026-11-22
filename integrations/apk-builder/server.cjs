@@ -233,7 +233,7 @@ async function compile(job){
     await writeProject(job.directory,job.data);
     job.percent=22;job.message="Memulai Gradle dan Android SDK…";
     await new Promise((resolve,reject)=>{
-      const p=spawn("/opt/gradle/bin/gradle",["--no-daemon","--offline","--max-workers=1","--console=plain",":app:assembleDebug"],{
+      const p=spawn("/opt/gradle/bin/gradle",["--no-daemon","--offline","--max-workers=1","--console=plain","--stacktrace",":app:assembleDebug"],{
         cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_TOOL_OPTIONS:"-Dfile.encoding=UTF-8"},stdio:["ignore","pipe","pipe"]
       });
       let tail="",expired=false;
@@ -245,7 +245,13 @@ async function compile(job){
       };
       p.stdout.on("data",ingest);p.stderr.on("data",ingest);
       p.on("error",e=>{clearTimeout(watchdog);reject(e)});
-      p.on("close",code=>{clearTimeout(watchdog);if(code===0)return resolve();reject(Error(expired?"Build melebihi batas 10 menit.":"Gradle gagal: "+tail.slice(-600)))});
+      p.on("close",code=>{
+        clearTimeout(watchdog);
+        if(code===0)return resolve();
+        const causes=tail.match(/(?:Caused by:|java\.io\.IOException:|error=\d+)[^\r\n]*/g)||[];
+        const diagnostic=causes.length?causes.slice(-3).join(" | "):tail.slice(-600);
+        reject(Error(expired?"Build melebihi batas 10 menit.":"Gradle gagal (exit "+code+"): "+diagnostic.slice(0,600)));
+      });
     });
     const apk=path.join(job.directory,"app/build/outputs/apk/debug/app-debug.apk");
     const stats=await fsp.stat(apk);
