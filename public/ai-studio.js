@@ -7,14 +7,17 @@ const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
-const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*Number(videoDuration?.value||5)/5);
-function isLongVideoRequest(text){
+function videoRequestedDuration(text){
  const t=String(text||"");
  const minutes=t.match(/(?:^|\D)(\d{1,3})\s*(?:menit|minutes?|min)(?!\w)/i);
- if(minutes&&Number(minutes[1])>0)return Number(minutes[1])*60>20;
+ if(minutes)return Number(minutes[1])*60;
  const clocks=[...t.matchAll(/\b(\d{1,2}):(\d{2})\b/g)].filter(x=>!["9:16","16:9"].includes(x[0]));
- return clocks.some(x=>Number(x[1])*60+Number(x[2])>20);
+ if(clocks.length)return Number(clocks[0][1])*60+Number(clocks[0][2]);
+ const seconds=t.match(/(?:^|\D)(\d{1,3})\s*(?:detik|seconds?|secs?)(?!\w)/i);
+ return seconds?Number(seconds[1]):Number(videoDuration?.value||5);
 }
+const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
+const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5};
@@ -479,8 +482,8 @@ async function send(){
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
  if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
  if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(text.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
- if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoDuration.value+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
  if(video&&isLongVideoRequest(text)){note("Permintaan video panjang melebihi batas satu klip (20 detik). Untuk 9 menit, buat storyboard dan beberapa klip lalu gabungkan di Video Editor. Kredit tidak dipotong.",true);return;}
+ if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoRequestedDuration(text)+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
  const requestedView=viewVersion,requestedThread=threadId;
  setBusy(true);
@@ -503,7 +506,7 @@ async function send(){
    addVoice(data.audio,text);updateCredits(data.credits);
    note("Voice over MP3 dibuat. Simpan dari tautan sebelum kedaluwarsa.");
   }else if(video){
-   const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":videoRatio.value;
+   const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
    const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
    addVideo(data.video,text);updateCredits(data.credits);
    note("Video MP4 "+data.duration+" detik · "+data.aspectRatio+" berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
@@ -569,7 +572,7 @@ async function saveProfile(){
 }
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
-prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";if(mode.value==="voice")updateCost();});
+prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";if(["voice","video"].includes(mode.value))updateCost();});
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
