@@ -203,7 +203,7 @@ async function writeProject(dir,data){
   const files=[
     ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='AryanzzGeneratedApp'\ninclude ':app'\n"],
     ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false"+(data.language==="python"?"\n id 'com.chaquo.python' version '17.2.0' apply false":"")+" }\n"],
-    ["gradle.properties","org.gradle.jvmargs=-Xmx1300m -Dfile.encoding=UTF-8\norg.gradle.workers.max=2\nandroid.useAndroidX=true\n"],
+    ["gradle.properties","org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -Dfile.encoding=UTF-8\norg.gradle.workers.max=1\norg.gradle.parallel=false\nandroid.useAndroidX=true\n"],
     ["app/build.gradle","plugins { id 'com.android.application'"+(data.language==="python"?"\n id 'com.chaquo.python'":"")+" }\nandroid { namespace '"+data.packageName+"'; compileSdk 35; defaultConfig { applicationId '"+data.packageName+"'; minSdk "+data.minSdk+"; targetSdk 35; versionCode "+data.versionCode+"; versionName '"+data.versionName+"' "+(data.language==="python"?"ndk { abiFilters 'arm64-v8a','armeabi-v7a' }":"")+" } }\n"+(data.language==="python"?"chaquopy { defaultConfig { version = '3.11' } }\n":"")],
     [main+"AndroidManifest.xml",manifest],
     [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:data.language==="python"?pythonJavaFor(data.packageName):javaFor(data.packageName)],
@@ -233,7 +233,7 @@ async function compile(job){
     await writeProject(job.directory,job.data);
     job.percent=22;job.message="Memulai Gradle dan Android SDK…";
     await new Promise((resolve,reject)=>{
-      const p=spawn("/opt/gradle/bin/gradle",["--no-daemon","--offline","--console=plain",":app:assembleDebug"],{
+      const p=spawn("/opt/gradle/bin/gradle",["--no-daemon","--offline","--max-workers=1","--console=plain",":app:assembleDebug"],{
         cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_TOOL_OPTIONS:"-Dfile.encoding=UTF-8"},stdio:["ignore","pipe","pipe"]
       });
       let tail="",expired=false;
