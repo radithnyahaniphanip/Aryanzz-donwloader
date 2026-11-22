@@ -16,6 +16,7 @@ function target(env){
 function route(request){
   const {pathname}=new URL(request.url);
   if(pathname==="/api/apk-builder/config" && request.method==="GET")return "/config";
+  if(pathname==="/api/apk-builder/branding" && request.method==="GET")return "/branding";
   if(pathname==="/api/apk-builder/build" && request.method==="POST")return "/build";
   const job=pathname.match(/^\/api\/apk-builder\/build\/([0-9a-f-]{36})$/);
   if(job&&request.method==="GET")return "/build/"+job[1];
@@ -23,9 +24,30 @@ function route(request){
   if(dl&&request.method==="GET")return "/download/"+dl[1];
   return null;
 }
+// The server verifies paid access using the existing device/account membership session.
+async function hasBrandingRemoval(request,env){
+ try{
+  const namespace=env.MEMBERSHIP_STORE;
+  if(!namespace||typeof namespace.idFromName!=="function")return false;
+  const stub=namespace.get(namespace.idFromName("aryanzz-membership-global-v1"));
+  const url=new URL("/api/membership/me",request.url);
+  const response=await stub.fetch(new Request(url.toString(),{
+   method:"GET",headers:{"cookie":request.headers.get("cookie")||""}
+  }));
+  if(!response.ok)return false;
+  const value=await response.json();
+  const member=value&&value.membership;
+  if(!member||member.status!=="active"||(member.expiresAt&&Number(member.expiresAt)<=Date.now()))return false;
+  const tier=String(member.tier||"").toLowerCase(),period=String(member.billingPeriod||"").toLowerCase();
+  return (tier==="starter"&&period==="monthly")||
+   (tier==="pro"&&period==="monthly")||
+   (tier==="max"&&(period==="weekly"||period==="yearly"));
+ }catch{return false;}
+}
 export async function handleApkBuilderRequest(request,env){
   const path=route(request);
   if(!path)return result({ok:false,error:"Endpoint APK tidak ditemukan."},404);
+  if(path==="/branding")return result({ok:true,brandingRemoved:await hasBrandingRemoval(request,env)});
   const upstream=target(env);
   const token=String(env.ARYANZZ_APK_BUILD_TOKEN||"");
   if(!upstream || token.length<32){
@@ -39,9 +61,17 @@ export async function handleApkBuilderRequest(request,env){
     const size=Number(request.headers.get("content-length")||"0");
     if(size>720000)return result({ok:false,error:"Kode atau ikon melebihi batas unggah."},413);
   }
-  const body=request.method==="POST"?await request.text():undefined;
+  let body=request.method==="POST"?await request.text():undefined;
   if(body && new TextEncoder().encode(body).length>720000)
     return result({ok:false,error:"Ukuran proyek melebihi batas."},413);
+  if(path==="/build"){
+    let input;
+    try{input=JSON.parse(body||"{}");if(!input||typeof input!=="object"||Array.isArray(input))throw Error("Invalid input");}
+    catch{return result({ok:false,error:"Data build APK tidak valid."},400);}
+    // Never trust brandingRemoved supplied by the browser.
+    input.brandingRemoved=await hasBrandingRemoval(request,env);
+    body=JSON.stringify(input);
+  }
   const headers={
     "x-aryanzz-apk-token":token,
     "x-aryanzz-client-ip":String(request.headers.get("cf-connecting-ip")||"unknown").slice(0,100),

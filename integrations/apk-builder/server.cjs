@@ -109,14 +109,20 @@ function safe(data){
   const icon=Buffer.from(String(data.iconBase64||""),"base64");
   if(icon.length<20||icon.length>200000||!icon.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")))
     throw Error("Ikon APK harus PNG yang valid dan berukuran maksimal 200 KB.");
-  return {language,appName,packageName,versionName,source,versionCode,minSdk,internet:!!data.internet,icon};
+  return {language,appName,packageName,versionName,source,versionCode,minSdk,internet:!!data.internet,icon,brandingRemoved:data.brandingRemoved===true};
 }
 const xml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
+function stripBuilderBranding(markup){
+  return markup.replace(/<style[^>]*>\s*\.aryanzz-credit\s*\{[^}]*\}\s*<\/style>/gi,"")
+    .replace(/<small\b[^>]*class=["'][^"']*\baryanzz-credit\b[^"']*["'][^>]*>[\s\S]*?<\/small>/gi,"")
+    .replace(/(?:©\s*)?Base\s+ARYANZZ\s+APK\s*(?:[•·]\s*)?/gi,"");
+}
 function page(data){
   const credit='<style>.aryanzz-credit{position:fixed;left:8px;bottom:8px;z-index:2147483647;font:10px sans-serif;background:#071629cf;color:#b6e6fb;padding:4px 7px;border-radius:5px;pointer-events:none}</style><small class="aryanzz-credit">Base ARYANZZ APK</small>';
   let html=data.source;
   if(data.language==="javascript")html='<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><body><script>'+html.replace(/<\/script/gi,"<\\/script")+'</script></body></html>';
   if(data.language==="css")html='<!doctype html><html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+html.replace(/<\/style/gi,"<\\/style")+'</style><body><h1>ARYANZZ APP</h1></body></html>';
+  if(data.brandingRemoved)return stripBuilderBranding(html);
   return /<\/body\s*>/i.test(html)?html.replace(/<\/body\s*>/i,credit+"</body>"):html+credit;
 }
 function javaFor(pkg){
@@ -129,7 +135,7 @@ function javaFor(pkg){
     " setContentView(view);view.loadUrl(\"file:///android_asset/index.html\"); }\n}\n";
 }
 
-function pythonJavaFor(pkg){
+function pythonJavaFor(pkg,unbranded=false){
   return [
     "package "+pkg+";",
     "import android.app.Activity;",
@@ -154,12 +160,14 @@ function pythonJavaFor(pkg){
     "    ScrollView scroll = new ScrollView(this);",
     "    scroll.addView(output);",
     "    column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));",
+    ...(unbranded?[]:[
     "    TextView footer = new TextView(this);",
     "    footer.setText(\"© Base ARYANZZ APK\");",
     "    footer.setTextSize(11);",
     "    footer.setPadding(14,6,14,6);",
     "    footer.setTextColor(0xffa2c8e0);",
-    "    column.addView(footer,new LinearLayout.LayoutParams(-1,-2));",
+    "    column.addView(footer,new LinearLayout.LayoutParams(-1,-2));"
+    ]),
     "    setContentView(column);",
     "    new Thread(() -> {",
     "      try {",
@@ -201,13 +209,13 @@ async function writeProject(dir,data){
     '<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>';
   const main="app/src/main/";
   const files=[
-    ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='AryanzzGeneratedApp'\ninclude ':app'\n"],
+    ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='GeneratedApp'\ninclude ':app'\n"],
     ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false"+(data.language==="python"?"\n id 'com.chaquo.python' version '17.2.0' apply false":"")+" }\n"],
     ["gradle.properties","org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m\norg.gradle.workers.max=1\norg.gradle.parallel=false\nandroid.useAndroidX=true\n"],
     ["app/build.gradle","plugins { id 'com.android.application'"+(data.language==="python"?"\n id 'com.chaquo.python'":"")+" }\nandroid { namespace '"+data.packageName+"'; compileSdk 35; defaultConfig { applicationId '"+data.packageName+"'; minSdk "+data.minSdk+"; targetSdk 35; versionCode "+data.versionCode+"; versionName '"+data.versionName+"' "+(data.language==="python"?"ndk { abiFilters 'arm64-v8a','armeabi-v7a' }":"")+" } }\n"+(data.language==="python"?"chaquopy { defaultConfig { version = '3.11' } }\n":"")],
     [main+"AndroidManifest.xml",manifest],
-    [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:data.language==="python"?pythonJavaFor(data.packageName):javaFor(data.packageName)],
-    ["ATTRIBUTION.txt","Base ARYANZZ APK. Hak atas kode yang diunggah tetap milik pembuat.\n"]
+    [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:data.language==="python"?pythonJavaFor(data.packageName,data.brandingRemoved):javaFor(data.packageName)],
+    ...(data.brandingRemoved?[]:[["ATTRIBUTION.txt","Base ARYANZZ APK. Hak atas kode yang diunggah tetap milik pembuat.\n"]])
   ];
   if(data.language!=="java"&&data.language!=="python")files.push([main+"assets/index.html",page(data)]);
   if(data.language==="python")files.push([main+"python/aryanzz_runner.py",pythonRunner(data.source)]);

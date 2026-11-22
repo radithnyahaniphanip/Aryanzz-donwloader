@@ -6,6 +6,7 @@ const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PLANS = [
   {
     id: "starter",
+    apkWithoutBrandingPeriods: ["monthly"],
     name: "Starter",
     badge: "STARTER",
     monthlyPrice: 10000,
@@ -24,6 +25,7 @@ const PLANS = [
   },
   {
     id: "pro",
+    apkWithoutBrandingPeriods: ["monthly"],
     name: "Pro",
     badge: "PRO",
     monthlyPrice: 66000,
@@ -60,6 +62,7 @@ const PLANS = [
   },
   {
     id: "max",
+    apkWithoutBrandingPeriods: ["weekly","yearly"],
     name: "Max",
     badge: "MAX",
     monthlyPrice: 600000,
