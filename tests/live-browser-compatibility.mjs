@@ -263,6 +263,59 @@ async function openHome(context, label) {
   return page;
 }
 
+async function testDesktopSitePanels(browser,label,hasTouch){
+ const context=await browser.newContext({
+  viewport:{width:980,height:800},
+  isMobile:hasTouch,hasTouch,
+  deviceScaleFactor:hasTouch?2:1,
+  serviceWorkers:"block",
+  userAgent:hasTouch
+   ?"Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+   :undefined
+ });
+ try{
+  const page=await context.newPage();
+  await page.goto(WORKER_URL+"/",{waitUntil:"domcontentloaded",timeout:90000});
+  await page.locator("#url").waitFor({state:"visible",timeout:90000});
+  const build=await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content");
+  assert.equal(build,EXPECTED_BUILD_VERSION,label+" stale build");
+  const views=[
+   ["home",""],["allTools","allTools"],["history","history"],
+   ["owner","owner"],["profile","profile"],["membership","membership"],
+   ["privacy","privacy"]
+  ];
+  for(const [navKey,panelId] of views){
+   await page.locator('nav.nav button[data-nav="'+navKey+'"]').click();
+   if(panelId)await page.locator("#"+panelId).waitFor({state:"visible",timeout:30000});
+   const geometry=await page.evaluate(panelId=>{
+    const rect=el=>{const r=el.getBoundingClientRect();
+      return {left:r.left,right:r.right,width:r.width,top:r.top,bottom:r.bottom}};
+    const nav=rect(document.querySelector("nav.nav"));
+    const shell=rect(document.querySelector(".app-shell.wrap"));
+    const target=document.querySelector(panelId?"#"+panelId:"#home");
+    const panel=rect(target);
+    const headings=[...target.querySelectorAll("h1,h2")].filter(el=>el.getClientRects().length)
+      .slice(0,3).map(el=>({text:(el.innerText||"").slice(0,45),...rect(el)}));
+    return {nav,shell,panel,headings,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth};
+   },panelId);
+   const minLeft=geometry.nav.right+5;
+   assert.ok(geometry.nav.right<geometry.shell.left,
+     label+" "+navKey+" sidebar overlaps app shell: "+JSON.stringify(geometry));
+   assert.ok(geometry.panel.left>=minLeft&&geometry.panel.right<=geometry.viewport+2,
+     label+" "+navKey+" panel is clipped/hidden behind sidebar: "+JSON.stringify(geometry));
+   assert.ok(geometry.panel.width>500,
+     label+" "+navKey+" content collapsed too narrow: "+JSON.stringify(geometry));
+   assert.ok(geometry.headings.every(h=>h.left>=minLeft-2&&h.right<=geometry.viewport+2),
+     label+" "+navKey+" headings are hidden or clipped: "+JSON.stringify(geometry));
+   assert.ok(geometry.documentWidth<=geometry.viewport+3,
+     label+" "+navKey+" document has horizontal overflow: "+JSON.stringify(geometry));
+   console.log("PASS "+label+" "+navKey+" shell="+Math.round(geometry.shell.left)+
+    " navRight="+Math.round(geometry.nav.right)+
+    " panel="+Math.round(geometry.panel.left)+"-"+Math.round(geometry.panel.right));
+  }
+ }finally{await context.close();}
+}
+
 async function readServiceWorkerVersion(page) {
   return page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return "unsupported";
@@ -412,6 +465,11 @@ try {
   await testDownload(mobilePage, tests[0], "Android-like");
   await testDownload(mobilePage, tests[3], "Android-like");
   await mobile.close();
+
+  // Chrome "Desktop site" on portrait Android uses ~980 CSS px. Test both
+  // touch and fine-pointer modes: pointer:coarse is not a reliable trigger.
+  await testDesktopSitePanels(browser,"Android Desktop Site 980px",true);
+  await testDesktopSitePanels(browser,"Desktop Browser 980px",false);
 
   // Additional narrow-screen QA for Android WebView sizes like the screenshot.
   const narrowMobile = await browser.newContext({
