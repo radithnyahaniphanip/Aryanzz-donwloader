@@ -17,10 +17,11 @@ assert.ok(playlist.includes("window.aryanzzAutoSelectPlatform"),"Use platform AP
 assert.ok(down.includes("const requestedMediaMode=pendingIntent?.url===url.href"),"Bind audio mode to the exact clicked video, not a stale global");
 assert.ok(down.includes('requestedMediaMode==="audio"'),"Audio mode must have its own empty state");
 assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-only error for audio");
-assert.ok(down.includes('make("button","tag","▶ Putar audio di sini")'),"Offer on-demand official Spotify playback");
+assert.ok(down.includes('make("button","primary ary-audio-v2-play","▶ Putar di sini")'),"Offer on-demand official Spotify playback");
 assert.ok(down.includes('src.hostname!=="open.spotify.com"'),"Do not render arbitrary iframe hosts");
-assert.ok(down.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "No fake Spotify MP3 download");
+assert.ok(down.includes('Spotify tidak menyediakan file MP3 langsung') &&
+  !down.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
+ "Spotify does not pretend metadata is an MP3 file");
 assert.ok(style.includes('.ary-spotify-inline-frame')&&style.includes('#downloadResult[hidden]'));
 assert.ok(html.includes('id="downloadPlaylistMode"')&&html.includes('id="downloadResult"'));
 console.log("Playlist tab isolation, link redirect, honest audio inspection and on-demand Spotify playback passed");
