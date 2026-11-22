@@ -18,17 +18,21 @@ export const QA_AI_START=Date.parse("2026-11-23T00:00:00+07:00");
 export const QA_AI_END=Date.parse("2026-11-25T23:59:00+07:00");
 export const QA_AI_DAILY_CREDITS=900;
 export const QA_AI_LIMITS=Object.freeze({chat:24,image:2,video:1,voice:2,music:1});
+// Trial credits reset at 00:00 WIB, matching the +07:00 start/end of the owner test period.
+// Indonesian Western Time is a fixed UTC+07:00 offset (no daylight-saving changes).
+const WIB_OFFSET_MS=7*60*60*1000;
+export const qaAiDayKey=(now=Date.now())=>new Date(now+WIB_OFFSET_MS).toISOString().slice(0,10);
 export const qaAiEligible=(userId,now=Date.now())=>userId===QA_AI_ACCOUNT_ID&&now>=QA_AI_START&&now<QA_AI_END;
 /* Owner-scoped QA entitlement. No AirPay receipt or transferable credit grant. */
 export async function qaAiBalance(db,userId,now=Date.now()){
  if(!qaAiEligible(userId,now))return null;
- const day=new Date(now).toISOString().slice(0,10);
+ const day=qaAiDayKey(now);
  const row=await db.prepare("SELECT used FROM ai_daily_usage WHERE subject=?1 AND day=?2 AND action='qa_budget' LIMIT 1").bind("qa:"+userId,day).first();
  return {remaining:Math.max(0,QA_AI_DAILY_CREDITS-Number(row?.used||0)),max:QA_AI_DAILY_CREDITS,expiresAt:QA_AI_END,testOnly:true};
 }
 export async function reserveQaAiCredits(db,userId,cost,action,now=Date.now()){
  if(!qaAiEligible(userId,now)||!Number.isSafeInteger(cost)||cost<=0||!QA_AI_LIMITS[action])return null;
- const day=new Date(now).toISOString().slice(0,10),subject="qa:"+userId;
+ const day=qaAiDayKey(now),subject="qa:"+userId;
  const seed=name=>db.prepare("INSERT OR IGNORE INTO ai_daily_usage(subject,day,action,used) VALUES(?1,?2,?3,0)").bind(subject,day,name).run();
  await Promise.all([seed("qa_budget"),seed("qa_"+action)]);
  const budget=await db.prepare("UPDATE ai_daily_usage SET used=used+?1 WHERE subject=?2 AND day=?3 AND action='qa_budget' AND used<=?4").bind(cost,subject,day,QA_AI_DAILY_CREDITS-cost).run();
