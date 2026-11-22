@@ -13,7 +13,14 @@ const events=[
 const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
 const fakeFetch=async(path,options={})=>{
  requests.push({path,body:options.body?JSON.parse(options.body):null});
- if(path==="/api/search")return reply({ok:true,results:events});
+ if(path==="/api/search"||path==="/api/social/search"){
+  const query=options.body?JSON.parse(options.body).query:"";
+  if(query==="TWO COPIES SONG")return reply({ok:true,results:[
+    {title:"TWO COPIES SONG",channel:"Uploader One",url:"https://youtube.com/watch?v="+goodId},
+    {title:"TWO COPIES SONG",channel:"Uploader Two",url:"https://youtube.com/watch?v="+altId}
+  ]});
+  return reply({ok:true,results:events});
+ }
  if(path==="/api/scrapr/youtube/audio/jobs")return reply({ok:true,id:"00000000-0000-0000-0000-000000000001"},202);
  if(path==="/api/scrapr/youtube/audio/jobs/00000000-0000-0000-0000-000000000001")
   return reply({ok:true,status:"ready",fileReady:true,progress:100,title:"DJ TABOLA BALE",bytes:123456});
@@ -24,7 +31,13 @@ const context=vm.createContext({
  setTimeout:callback=>{queueMicrotask(callback);return 1},
  document:{
   createElement(tag){
-   const el={tag,style:{},textContent:"",href:"",download:"",append(){},addEventListener(){},classList:{add(){}},click(){downloads.push({href:this.href,download:this.download})}};
+   const el={
+    tag,style:{},textContent:"",href:"",download:"",children:[],handlers:{},
+    append(...children){this.children.push(...children)},
+    addEventListener(type,handler){this.handlers[type]=handler},
+    classList:{add(){}},
+    click(){if(this.tag==="a")downloads.push({href:this.href,download:this.download});else return this.handlers.click?.();}
+   };
    return el;
   },
   createTextNode(text){return {text}}
@@ -65,10 +78,30 @@ assert.equal(job.body.bitrate,192);
 assert.equal(downloads.length,1,"Ready MP3 file must trigger Chrome's audio download");
 assert.ok(downloads[0].href.endsWith("/file")&&downloads[0].download.endsWith(".mp3"));
 assert.equal(button.disabled,false);
+const multi=ctrl.selectMatchingTrack(twoCopies,"DJ TABOLA BALE","");
+assert.equal(multi.candidates.length,2,"Ambiguous source result should expose two song choices");
+const statusAmbiguous={
+ textContent:"",inner:[],classList:{add(){}},
+ replaceChildren(...children){this.inner=children;this.textContent="";},
+ append(...children){this.inner.push(...children);}
+};
+const ambiguousButton={textContent:"⬇ Download MP3",disabled:false};
+const ambiguous=await ctrl.downloadMatchingTrack(
+ {title:"TWO COPIES SONG",artist:"",platform:"spotify"},ambiguousButton,statusAmbiguous,192);
+assert.equal(ambiguous,false,"Ambiguous uploads require a user choice");
+const choiceList=statusAmbiguous.inner.find(x=>x?.className==="ary-audio-inline-choices");
+assert.ok(choiceList,"Show matching audio choices within the existing result card");
+const option=choiceList.children.find(child=>child.tag==="button");
+assert.ok(option?.handlers.click,"Candidate choice should be an actionable MP3 download button");
+option.click();
+await new Promise(resolve=>setTimeout(resolve,25));
+assert.equal(downloads.length,2,"Selecting a song in the same card must create an MP3 download");
+assert.ok(requests.filter(req=>req.path==="/api/scrapr/youtube/audio/jobs").length>=2);
+assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),"Audio choices must fit phone screens");
 assert.ok(page.includes('const find=make("button","tag ary-audio-v2-find","⬇ Download MP3")'));
 assert.ok(page.includes('await window.ARYANZZAudioMP3?.downloadSmart?.('));
 assert.ok(page.includes('window.ARYANZZAudioMP3?.downloadSmart?.({'));
 assert.ok(page.includes('downloadState.hidden=false;'));
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
-console.log("ARYANZZ Spotify one-tap MP3: song identity, remix rejection, no wrong artist, server job, MP3 browser handoff PASS");
+console.log("ARYANZZ Spotify one-tap MP3: song identity, remix rejection, no wrong artist, server job, in-card ambiguous-song selection, MP3 browser handoff PASS");
