@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {handleAIStudio} from "../src/ai-studio.js";
+import {runChatInference,aiErrorCategory} from "../src/ai-inference.js";
+import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PREMIUM_MODEL} from "../src/ai-image-providers.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js"),css=read("public/ai-studio.css"),api=read("src/index.js");
 const wrangler=read("wrangler.toml"),mig=read("migrations/0009_ai_studio.sql");
@@ -83,4 +85,66 @@ for(const route of ["chat","image"]){
  assert.equal(res.status,401,route+" must require secure account session");
 }
 assert.equal(calls,0);
+// Live composer previously crashed on every keystroke: updateCost referenced
+// an undeclared 'text' variable. Catch this without requiring a browser.
+const costBlock=client.slice(client.indexOf("function updateCost(){"),client.indexOf("function toggleHistory("));
+assert.ok(costBlock.includes('const text=prompt.value.trim();'),"Cost preview must define its own composer text");
+assert.ok(costBlock.includes('image?(listed?.image??COST.image)'),
+ "An image request typed into chat must display the image price, not the chat price");
+assert.ok(!costBlock.includes('if(voice&&!voiceScript){note('),
+ "An unfinished voice command must not crash or block the UI during typing");
+assert.ok(client.includes("data.usingFallback")&&client.includes("data.engine"),
+ "When an engine falls back, disclose which provider served the answer");
+assert.ok(client.includes("offerDeviceSpeech(voiceScript)")&&client.includes("bukan file MP3"),
+ "Failed online TTS should offer honest local phone playback, not fake an MP3");
+const jpeg=Buffer.concat([Buffer.from("ffd8ffe000104a464946","hex"),Buffer.alloc(220)]).toString("base64");
+const png=Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(220)]).toString("base64");
+const apiOptions={messages:[{role:"user",content:"Halo"}],max_completion_tokens:1900,temperature:0.4};
+let engineCalls=[],lastInput;
+const premiumText={AI:{run:async(model,input)=>{
+ engineCalls.push(model);lastInput=input;
+ if(engineCalls.length===1)throw Object.assign(new Error("Deprecated model (410 Gone)"),{code:410});
+ return {response:"Halo dari mesin cadangan."};
+}}};
+const premiumResult=await runChatInference(premiumText,"@cf/zai-org/glm-5.3",apiOptions,
+ {fallback:"@cf/google/gemma-4-26b-a4b-it"});
+assert.equal(premiumResult.fallback,true);
+assert.equal(premiumResult.fallbackReason,"MODEL");
+assert.equal(premiumResult.text,"Halo dari mesin cadangan.");
+assert.equal(lastInput.max_completion_tokens<=6000,true,"Oversized premium output requests must be capped");
+assert.deepEqual(engineCalls,["@cf/zai-org/glm-5.3","@cf/google/gemma-4-26b-a4b-it"]);
+let quotaCalls=0;
+await assert.rejects(runChatInference({AI:{run:async()=>{quotaCalls++;
+ throw Object.assign(new Error("Too many requests"),{status:429});}}},
+ "@cf/zai-org/glm-5.3",apiOptions,{fallback:"@cf/google/gemma-4-26b-a4b-it"}),
+ error=>error.category==="QUOTA");
+assert.equal(quotaCalls,1,"Do not retry billing or provider-wide quota failures");
+assert.equal(aiErrorCategory({code:410}),"MODEL");
+let imageCalls=[];
+const premiumImage=await generateImageWithFallback({run:async(model,input)=>{
+ imageCalls.push(model);
+ if(imageCalls.length===1){assert.ok(input.multipart?.body,"Klein 9B needs multipart");throw Error("Provider capacity unavailable");}
+ return {image:jpeg};
+}},"Kucing oranye di halaman",{premium:true,steps:8});
+assert.equal(premiumImage.engine,FAST_IMAGE_MODEL);
+assert.equal(premiumImage.usingFallback,true);
+assert.equal(premiumImage.format,"jpeg");
+assert.deepEqual(imageCalls,[IMAGE_PREMIUM_MODEL,FAST_IMAGE_MODEL]);
+imageCalls=[];
+const basicImage=await generateImageWithFallback({run:async(model,input)=>{
+ imageCalls.push(model);
+ if(imageCalls.length===1)throw Error("Temporary provider failure");
+ assert.ok(input.multipart?.body,"FLUX.2 fallback must send multipart form stream");
+ assert.ok(input.multipart.contentType.includes("boundary="),"Multipart requires boundary");
+ return {result:{image:png}};
+}},"Ilustrasi pemandangan laut",{premium:false});
+assert.equal(basicImage.engine,IMAGE_FALLBACK_MODEL);
+assert.equal(basicImage.format,"png");
+assert.deepEqual(imageCalls,[FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL]);
+let imageQuotaCalls=0;
+await assert.rejects(generateImageWithFallback({run:async()=>{
+ imageQuotaCalls++;throw Object.assign(new Error("Quota exhausted"),{status:429});
+}},"Kucing",{premium:true}),error=>error.category==="QUOTA");
+assert.equal(imageQuotaCalls,1);
+
 console.log("ARYANZZ AI Studio secure D1 integration and menu smoke PASS");
