@@ -1,3 +1,4 @@
+import {creditBalance,ensureCreditSchema} from "./ai-enhancements.js";
 /*
  * ARYANZZ Membership -> AI credits.
  * Only invoked by the AirPay-verifying MembershipStore Durable Object.
@@ -68,9 +69,6 @@ export async function grantVerifiedMembershipCredits(env,order,membership){
  if(userId.startsWith("device-"))return {ok:false,deferred:true,reason:"ACCOUNT_NOT_LINKED"};
  const exists=await db.prepare("SELECT id FROM auth_users WHERE id=?1 LIMIT 1").bind(userId).first();
  if(!exists)return {ok:false,deferred:true,reason:"USER_NOT_IN_D1"};
- const [{creditBalance},{ensureCreditSchema}]=await Promise.all([
-  import("./ai-enhancements.js"),import("./ai-enhancements.js")
- ]);
  await ensureCreditSchema(db);
  await ensureMemberTables(db);
  await creditBalance(db,userId);
