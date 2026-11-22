@@ -11,6 +11,27 @@ const VALID_ID=/^[A-Za-z0-9_-]{11}$/;
 const RATES=new Set([128,192,256]);
 const MAX_DURATION=15*60,MAX_BYTES=65*1024*1024,TTL=10*60*1000;
 function audioValidId(id){return VALID_ID.test(String(id||""))}
+
+const PUBLIC_AUDIO_HOSTS=[
+  "soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
+  "audiomack.com","mixcloud.com","spreaker.com","podbean.com",
+  "buzzsprout.com","acast.com","simplecast.com","transistor.fm",
+  "captivate.fm","substack.com"
+];
+function validatedPublicAudioUrl(value){
+  if(typeof value!=="string"||value.length>850)return null;
+  let url;try{url=new URL(value.trim())}catch{return null}
+  if(url.protocol!=="https:"||url.username||url.password||url.port||url.hash)return null;
+  const host=url.hostname.toLowerCase().replace(/\.$/,"");
+  // Only recognized media services; never an arbitrary network-address proxy.
+  if(!PUBLIC_AUDIO_HOSTS.some(domain=>host===domain||host.endsWith("."+domain)))return null;
+  if(url.pathname==="/"||url.pathname.length<3||/\/(?:login|signin|oauth|account|settings)\b/i.test(url.pathname))return null;
+  // Drop tracking parameters; yt-dlp will resolve only the selected public media page.
+  for(const key of [...url.searchParams.keys()])
+    if(!["si","id","v","t","utm_source"].includes(key))url.searchParams.delete(key);
+  return url.href;
+}
+
 function mp3HeaderValid(bytes){
   return bytes?.length>=3&&((bytes[0]===0x49&&bytes[1]===0x44&&bytes[2]===0x33)||
     (bytes[0]===0xff&&(bytes[1]&0xe0)===0xe0));
@@ -58,13 +79,14 @@ function createYoutubeAudioService(options={}){
     try{
       fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
       job.dir=fs.mkdtempSync(path.join(ROOT,"track-"));
-      const url="https://www.youtube.com/watch?v="+job.videoId;
+      const url=job.sourceUrl||("https://www.youtube.com/watch?v="+job.videoId);
       const output=path.join(job.dir,job.id+".%(ext)s");
-      await execute(["--no-playlist","--no-warnings","--no-part","--no-overwrites",
+      const detectedTitle=await execute(["--no-playlist","--no-warnings","--no-part","--no-overwrites",
         "--socket-timeout","12","--retries","1","--fragment-retries","1",
         "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
         "-f","bestaudio[ext=m4a]/bestaudio","--extract-audio","--audio-format","mp3",
-        "--audio-quality",job.bitrate+"K","--newline","-o",output,url],150000,percent=>{job.progress=percent});
+        "--audio-quality",job.bitrate+"K","--newline","--print","after_move:%(title)s","-o",output,url],150000,percent=>{job.progress=percent});
+      if(detectedTitle.trim())job.title=titleSafe(detectedTitle.trim().split("\n").at(-1));
       const target=path.join(job.dir,job.id+".mp3");
       if(!fs.existsSync(target))throw Error("Provider tidak menghasilkan file MP3.");
       const stat=fs.statSync(target);
@@ -81,18 +103,21 @@ function createYoutubeAudioService(options={}){
   async function handle(req,res,url){
     const pathname=url.pathname;
     if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
-    if(pathname==="/youtube/audio/jobs"&&req.method==="POST"){
+    if((pathname==="/youtube/audio/jobs"||pathname==="/public/audio/jobs")&&req.method==="POST"){
       if(!limited(req,true))return fail(res,429,"Terlalu banyak permintaan MP3.");
       let body;try{body=await readBody(req)}catch{return fail(res,400,"Data MP3 tidak valid.")}
-      if(!audioValidId(body.videoId)||!RATES.has(Number(body.bitrate)))return fail(res,400,"ID YouTube atau bitrate MP3 tidak valid.");
+      const publicSource=pathname==="/public/audio/jobs"?validatedPublicAudioUrl(body.sourceUrl):null;
+      if((pathname==="/public/audio/jobs"?!publicSource:!audioValidId(body.videoId))||!RATES.has(Number(body.bitrate)))
+        return fail(res,400,"Tautan audio publik atau bitrate MP3 tidak valid. Sumber streaming terlindungi tidak dapat diproses.");
       if(active>=1)return fail(res,429,"Mesin MP3 sedang memproses file lain.");
       cleanup();
-      const job={id:randomUUID(),videoId:body.videoId,bitrate:Number(body.bitrate),title:"ARYANZZ Audio",status:"queued",progress:0,createdAt:now(),bytes:0,error:null,file:null,dir:null};
+      const publicTitle=publicSource?decodeURIComponent(new URL(publicSource).pathname.split("/").filter(Boolean).at(-1)||"ARYANZZ Audio").replace(/[-_]+/g," ").slice(0,74):"ARYANZZ Audio";
+      const job={id:randomUUID(),videoId:publicSource?null:body.videoId,sourceUrl:publicSource,bitrate:Number(body.bitrate),title:titleSafe(publicTitle),status:"queued",progress:0,createdAt:now(),bytes:0,error:null,file:null,dir:null};
       jobs.set(job.id,job);job.status="processing";active++;
       void Promise.resolve().then(()=>{active--;return process(job)}).catch(error=>{job.status="failed";job.error=String(error?.message||error)});
       return send(res,202,publicJob(job));
     }
-    const match=pathname.match(/^\/youtube\/audio\/jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
+    const match=pathname.match(/^\/(?:youtube|public)\/audio\/jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
     if(!match||req.method!=="GET")return false;
     if(!limited(req))return fail(res,429,"Terlalu banyak pemeriksaan unduhan.");
     const job=jobs.get(match[1]);
@@ -120,4 +145,4 @@ function createYoutubeAudioService(options={}){
   }
   return {handle,close:()=>clearInterval(timer)};
 }
-module.exports={createYoutubeAudioService,audioValidId,mp3HeaderValid};
+module.exports={createYoutubeAudioService,audioValidId,mp3HeaderValid,validatedPublicAudioUrl,PUBLIC_AUDIO_HOSTS};
