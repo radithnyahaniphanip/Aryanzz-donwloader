@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
-COPY server.cjs youtube-mp4.cjs THIRD_PARTY_LICENSE.md ./
+COPY server.cjs youtube-mp4.cjs youtube-audio.cjs THIRD_PARTY_LICENSE.md ./
 ENV NODE_ENV=production
 ENV PORT=8789
 EXPOSE 8789
