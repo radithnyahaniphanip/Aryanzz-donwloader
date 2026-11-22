@@ -901,7 +901,14 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 </div>
 <div class="panel card ary-language-studio" id="languageStudio">
   <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / LANGUAGE</span><h2>Language Studio</h2><p>Ubah bahasa menu yang sedang digunakan. Terjemahan disimpan otomatis di perangkat agar lebih cepat dan hemat kuota.</p></header>
-  <label class="ary-language-label" for="aryLanguageSearch">Cari bahasa<input id="aryLanguageSearch" type="search" class="field" placeholder="Contoh: English, Melayu, Japanese, Arabic..."></label>
+  <div class="ary-language-popular"><span>Pilihan cepat</span><div id="aryLanguageQuick" class="ary-language-quick" role="group" aria-label="Pilih bahasa populer">
+    <button type="button" data-language-code="id" translate="no">Indonesia</button>
+    <button type="button" data-language-code="en" translate="no">English</button>
+    <button type="button" data-language-code="ms" translate="no">Melayu</button>
+    <button type="button" data-language-code="ja" translate="no">日本語</button>
+    <button type="button" data-language-code="ar" translate="no">العربية</button>
+  </div></div>
+  <label class="ary-language-label" for="aryLanguageSearch">Cari bahasa<input id="aryLanguageSearch" type="search" class="field" placeholder="Cari bahasa, misalnya English, Melayu, 日本語..."></label>
   <label class="ary-language-label" for="aryLanguageSelect">Bahasa pilihan<select id="aryLanguageSelect" class="field" size="1" aria-describedby="aryLanguageStatus"></select></label>
   <div class="ary-studio-action-row"><button type="button" class="primary" id="aryLanguageApply">Terapkan bahasa</button><button type="button" id="aryLanguageReset">Bahasa Indonesia</button></div>
   <p id="aryLanguageStatus" role="status" aria-live="polite">Memuat daftar bahasa.</p>

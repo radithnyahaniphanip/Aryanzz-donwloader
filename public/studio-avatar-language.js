@@ -191,6 +191,14 @@
   const apply=$("aryLanguageApply");
   const reset=$("aryLanguageReset");
   if(!lselect||!search||!info||!apply||!reset)return;
+  const quick=[...document.querySelectorAll("#aryLanguageQuick [data-language-code]")];
+  function updateQuick(lang){
+    for(const button of quick){
+      const active=button.dataset.languageCode===lang;
+      button.classList.toggle("active",active);
+      button.setAttribute("aria-pressed",String(active));
+    }
+  }
   const STORAGE_KEY="aryanzz.ui.language.v3";
   const previousKey="aryanzz.ui.language.v2";
   const originals=new WeakMap(),lastOutput=new WeakMap();
@@ -371,6 +379,7 @@
     generation++;
     const token=generation;
     selected=lang;
+    updateQuick(lang);
     if(save){
       try{
         localStorage.setItem(STORAGE_KEY,lang);
@@ -452,6 +461,7 @@
       lselect.size=1;
       const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
+      updateQuick(lselect.value);
       t(availableLanguages.length+" bahasa tersedia. Terjemahan gratis diproses bertahap untuk menu yang sedang terbuka dan disimpan di perangkat. Jika layanan sedang membatasi akses, terjemahan sebelumnya tetap tampil.");
        if(saved!=="id"&&serviceReady)await setLanguage(saved,{save:false});
       observer=new MutationObserver(onExternalMutation);
@@ -464,6 +474,11 @@
     }
   }
   search.addEventListener("input",()=>renderOptions(search.value));
+  lselect.addEventListener("change",()=>updateQuick(lselect.value));
+  for(const button of quick)button.addEventListener("click",()=>{
+    const code=button.dataset.languageCode;
+    search.value="";renderOptions();lselect.value=code;void setLanguage(code);
+  });
   apply.addEventListener("click",()=>setLanguage(lselect.value));
   reset.addEventListener("click",()=>{
     search.value="";renderOptions();lselect.value="id";setLanguage("id");

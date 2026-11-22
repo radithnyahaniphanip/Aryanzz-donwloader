@@ -41,3 +41,16 @@
  .ary-avatar-layout{grid-template-columns:minmax(0,1fr)}
  .ary-avatar-preview canvas{width:min(100%,320px)}
 }
+
+/* Language Studio V3: quick choices, clear status, mobile-friendly. */
+.ary-language-studio{min-width:0}
+.ary-language-studio .ary-language-popular{margin:6px 0 18px;padding:12px 13px;border:1px solid #355a7a;border-radius:16px;background:linear-gradient(130deg,#10263e,#0b1a2f)}
+.ary-language-popular>span{display:block;font-size:11px;color:#93d9e1;letter-spacing:.07em;font-weight:800;margin-bottom:10px}
+.ary-language-quick{display:flex;flex-wrap:wrap;gap:7px}
+.ary-language-quick button{cursor:pointer;border:1px solid #4b6689;background:#162c47;border-radius:100px;color:#e6f4ff;padding:10px 13px;min-height:40px;font-size:12px;font-weight:800;flex:0 1 auto}
+.ary-language-quick button.active,.ary-language-quick button[aria-pressed=true]{background:linear-gradient(125deg,#2c70b6,#268fc9);border-color:#91c8f3;color:#fff}
+.ary-language-quick button:focus-visible{outline:2px solid #80e6ec;outline-offset:2px}
+.ary-language-studio .ary-language-label{max-width:none}
+.ary-language-studio #aryLanguageStatus{padding:15px;border-color:#406585;background:#11283d;line-height:1.65}
+.ary-language-studio .ary-studio-note{max-width:670px;color:#a3b9d0}
+@media(max-width:480px){.ary-language-quick button{flex:1 1 calc(33.333% - 7px);padding:9px}.ary-language-studio .ary-studio-action-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ary-language-studio .ary-studio-action-row button{min-width:0;overflow-wrap:anywhere;font-size:12px}}
