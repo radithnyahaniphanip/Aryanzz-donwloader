@@ -41,7 +41,8 @@ function buildChoices(){
  modelChoice.value=chosen;
  for(const option of effortChoice.options)option.disabled=!membership.active&&option.value!=="low";
  if(!membership.active)effortChoice.value="low";
- const imageOpt=mode.querySelector('option[value="image"]');if(imageOpt)imageOpt.disabled=!membership.active;
+ const imageOpt=mode.querySelector('option[value="image"]');
+ if(imageOpt){imageOpt.disabled=false;imageOpt.textContent=membership.active?"🎨 Buat gambar":"🎨 Buat gambar · Member";}
  if(!membership.active&&mode.value==="image")mode.value="chat";
  web.disabled=!membership.active||mode.value==="image";if(!membership.active)web.checked=false;
  updateCost();
@@ -115,7 +116,27 @@ function addMessage(role,text){
  const wrap=document.createElement("article");
  wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
  const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ ARYANZZ AI";
- const body=document.createElement("div");body.className="ary-ai-bubble";body.textContent=asText(text);
+ const body=document.createElement("div");body.className="ary-ai-bubble";
+ if(role==="user")body.textContent=asText(text);
+ else{
+  const content=asText(text),matcher=/\x60{3}\s*([a-zA-Z0-9+#._-]*)\s*\r?\n([\s\S]*?)\x60{3}/g;
+  let last=0,count=0;
+  for(const m of content.matchAll(matcher)){
+   count++;
+   if(m.index>last)body.append(document.createTextNode(content.slice(last,m.index)));
+   const section=document.createElement("div");section.className="ary-ai-codeblock";
+   const header=document.createElement("div");header.className="ary-ai-codeblock-header";
+   const lang=document.createElement("small");lang.textContent=m[1]||"kode";
+   const copy=document.createElement("button");copy.type="button";copy.textContent="Salin kode";
+   copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(m[2]);copy.textContent="Tersalin ✓";}catch{note("Clipboard tidak tersedia.",true);}});
+   header.append(lang,copy);
+   const pre=document.createElement("pre"),code=document.createElement("code");code.textContent=m[2];
+   pre.append(code);section.append(header,pre);body.append(section);
+   last=m.index+m[0].length;
+  }
+  if(!count)body.textContent=content;
+  else if(last<content.length)body.append(document.createTextNode(content.slice(last)));
+ }
  wrap.append(name,body);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
  return wrap;
 }
@@ -215,7 +236,9 @@ function newChat(){
 async function send(){
  const text=prompt.value.trim();if(busy||!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
- const image=mode.value==="image";setBusy(true);
+ const image=mode.value==="image";
+ if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
+ setBusy(true);
  note(image?"Menghasilkan gambar…":web.checked?"Mencari referensi dan menyusun jawaban…":"Menyusun jawaban…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text);
