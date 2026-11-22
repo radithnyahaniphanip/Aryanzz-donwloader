@@ -88,6 +88,33 @@ const PLANS = [
 
 const TIER_RANK = { free: 0, starter: 1, pro: 2, ultra: 3, max: 4 };
 
+/*
+ * Owner-requested, single-account QA entitlement.
+ * Strictly bound to a real D1-linked account ID, never a guest/device alias.
+ * Does NOT write membership storage, mint invoices, mark orders paid, or
+ * provide a reusable trial code. Automatically expires 25 Nov 2026 WIB.
+ */
+const QA_ACCESS_ACCOUNT_ID = "ARY-QDXFE4EH3Z";
+const QA_ACCESS_START = Date.parse("2026-11-22T16:45:00+07:00");
+const QA_ACCESS_UNTIL = Date.parse("2026-11-25T23:59:00+07:00");
+function temporaryQaMembership(session,stored,now=Date.now()){
+  if(!session||session.deviceBound!==false||session.id!==QA_ACCESS_ACCOUNT_ID
+    ||now<QA_ACCESS_START||now>=QA_ACCESS_UNTIL)return stored;
+  if(stored?.status==="active"&&(TIER_RANK[stored.tier]||0)>=TIER_RANK.max)return stored;
+  return {
+    tier:"max",
+    planName:"MAX · Uji Coba (Tidak Ditagih)",
+    status:"active",
+    startedAt:QA_ACCESS_START,
+    expiresAt:QA_ACCESS_UNTIL,
+    billingPeriod:"weekly",
+    testOnly:true,
+    source:"owner-requested-qa",
+    sourceOrderId:null
+  };
+}
+
+
 function json(data, status = 200, headers = {}) {
   const h = new Headers(headers);
   h.set("content-type", "application/json; charset=utf-8");
@@ -441,7 +468,7 @@ export class MembershipStore {
     if (path === "/api/membership/me" && method === "GET") {
       const session = await this.session(request);
       if (!session) return json({ ok: false, error: "ID ARYANZZ belum siap. Muat ulang halaman dan tunggu sinkronisasi identitas selesai." }, 401);
-      const membership = await this.membershipFor(session.id);
+      const membership = temporaryQaMembership(session,await this.membershipFor(session.id));
       const orders = await this.ctx.storage.get("orders:" + session.id) || [];
       return json({
         ok: true,
@@ -919,7 +946,7 @@ export class MembershipStore {
     return json({
       ok: true,
       order: publicOrder(updated),
-      membership: await this.membershipFor(session.id),
+      membership: temporaryQaMembership(session,await this.membershipFor(session.id)),
       checkError: checkError || updated.lastCheckError || null
     });
   }
