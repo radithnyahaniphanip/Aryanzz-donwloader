@@ -3,6 +3,7 @@ import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMedia} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
+import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -474,6 +475,7 @@ export async function handleAIStudio(request,env){
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
+  if(needsImageReference(prompt))return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Untuk membuat wajah atau foto dirimu yang sesuai, dibutuhkan foto referensi. Generator ini belum mendukung unggah foto referensi. Tidak ada kredit dipotong; gunakan deskripsi subjek fiktif jika ingin gambar baru."},422);
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
@@ -489,18 +491,9 @@ export async function handleAIStudio(request,env){
   catch(error){await charged.refund();throw error;}
   if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Kredit tidak cukup untuk model gambar ini. Pilih tingkat yang lebih rendah."},402);}
   try{
-   let imagePrompt=prompt;
-   if(profile.twoPass||profile.review||["extreme","hard-extreme"].includes(effort.id)){
-    // The selected premium reasoning engine prepares the image prompt;
-    // the image pixels are rendered separately by IMAGE_MODEL.
-    try{
-     const enhancer=await runChatInference(env,profile.engine,{
-       messages:[{role:"system",content:"Create an original visual prompt with subject, composition, lighting and texture. Respect the user's request, avoid adding unrelated subjects. Output the final prompt only, max 500 characters."},{role:"user",content:prompt}],
-       max_completion_tokens:650,temperature:0.4
-     },{fallback:null});
-     imagePrompt=enhancer.text.slice(0,750)||prompt;
-    }catch(error){console.warn("[ARYANZZ_AI] image_prompt_refinement_skipped",aiErrorCategory(error));}
-   }
+   // Subject-lock: never paraphrase or hallucinate a different person/scene
+   // via a higher-tier reasoning model. Rendering receives the user's text.
+   const imagePrompt=prepareImagePrompt(prompt);
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
    const result=await env.AI.run(IMAGE_MODEL,{prompt:imagePrompt,steps:renderSteps});
    const base64=String(result?.image||"");

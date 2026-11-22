@@ -4,6 +4,7 @@ import {MEMBERSHIP_AI_CREDITS,FREE_MESSAGES,FREE_WINDOW_MS,creditsForPlan,
  grantVerifiedMembershipCredits,freeWindow,reserveFreeMessage,memberEntitlement} from "../src/ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,featuredAiProfile,canUseProfile,priceForAI,publicAiCatalog,profileOf,effortOf} from "../src/ai-models.js";
 import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
+import {prepareImagePrompt,needsImageReference} from "../src/ai-image-intent.js";
 
 class FakeD1 {
  constructor(){this.users=new Set(["account-A"]);this.wallet=new Map();this.grants=new Map();this.ledger=new Map();this.access=new Map();this.free=new Map();this.failNextRefund=false;}
@@ -168,8 +169,28 @@ for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
  "Throls Pro 3.7","Astrail 4.0","Ultra 4.4","HX Ultra 4.9",
  "Astra Rail","Zoux Ultra","Throx Folr","Hour Fix"])
  assert.ok(membershipBrowser.includes(name),"Membership flagship text missing: "+name);
-assert.ok(!membershipBrowser.includes('ary-membership-ai-credits"'),
- "Remove the duplicated ARYANZZ Credits badge from every membership card");
+assert.ok(membershipBrowser.includes('plan.aiCredits?.[state.period]')&&
+ membershipBrowser.includes('KREDIT PAKET')&&membershipBrowser.includes('MODEL AI UNGGULAN'),
+ "Every membership card must visibly show the exact credits and featured model");
+assert.ok(membershipBrowser.includes('aiCreditCount.toLocaleString("id-ID")'),
+ "Credit number should use Indonesian thousands separators");
+const cardCss=read("public/membership.css");
+assert.ok(cardCss.includes(".ary-membership-ai-benefits")&&cardCss.includes(".ary-membership-ai-benefit strong"),
+ "AI credit/model card benefits must be legible at phone widths");
+const userImageRequest="Buatkan gambar rumah kayu minimalis di muara Sembilangan tanpa orang, hujan, warna hijau gelap";
+assert.equal(prepareImagePrompt(userImageRequest),userImageRequest,
+ "Model image generation must receive exactly the user's subject, scene and exclusions");
+assert.equal(needsImageReference(userImageRequest),false);
+assert.equal(needsImageReference("Buat foto wajahku dengan jas hitam"),true);
+assert.equal(needsImageReference("Create a portrait of my face"),true);
+assert.equal(needsImageReference("Buat ilustrasi wajah tokoh fiksi"),false);
+const imageEndpoint=aiServer.slice(aiServer.indexOf('if(path==="/api/ai/image"'),aiServer.indexOf('if(path==="/api/ai/music"'));
+assert.ok(imageEndpoint.includes('const imagePrompt=prepareImagePrompt(prompt)'),
+ "Image endpoint must use user prompt directly, not rewritten premium reasoning output");
+assert.ok(imageEndpoint.includes('if(needsImageReference(prompt))return reply('),
+ "Unreferenced own-face requests must fail before any credits are charged");
+assert.ok(!imageEndpoint.includes('imagePrompt=enhancer.text'),
+ "Higher AI tiers must never replace image subject based on an invented text rewrite");
 assert.ok(!membershipStore.includes("ARYANZZ Credits AI: "),
  "API must not append duplicate credit-benefit rows");
 console.log("ARYANZZ Membership AI credit stacking, idempotent verified receipts, model entitlements, effort costs and free five-hour quota PASS");
