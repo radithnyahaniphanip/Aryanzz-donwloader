@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {conversationContext} from "../src/ai-enhancements.js";
+import {classifyAiInput,verifyAiInput,aiModerationState,AI_COOLDOWNS} from "../src/ai-content-moderation.js";
+import {qaAiEligible,QA_AI_END} from "../src/ai-membership.js";
+const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const latestFirst=[
+ {role:"user",content:"Berapa ibu kota Jepang?"},
+ {role:"assistant",content:"2+3=5."},
+ {role:"user",content:"Berapa 2+3?"}
+];
+assert.deepEqual(conversationContext(latestFirst).map(m=>m.content),
+ ["Berapa 2+3?","2+3=5.","Berapa ibu kota Jepang?"],"DB DESC messages must become chronological once, not twice");
+assert.equal(classifyAiInput("Apa arti kata 'anjing' dalam bahasa Indonesia?"),null,"Quoted language-study request is benign");
+assert.equal(classifyAiInput("Tolong blokir https://pornhub.com/ untuk keamanan"),null,"Abuse report is benign");
+assert.equal(classifyAiInput("buat analisis ekonomi dan sejarah"),null);
+assert.equal(classifyAiInput("lihat https://pornhub.com/video")?.category,"EXPLICIT_ADULT_URL");
+assert.equal(classifyAiInput("dasar bangsat lo")?.category,"ABUSIVE_LANGUAGE");
+assert.deepEqual(AI_COOLDOWNS.map(n=>Math.round(n/86400000)),[3,7,370,2190]);
+class FakeDB {
+ constructor(){this.people=new Map();}
+ prepare(sql){
+  const db=this;return {sql,args:[],bind(...args){this.args=args;return this;},
+   async first(){
+    if(sql.includes("sqlite_master"))return {name:"ai_content_warnings"};
+    if(sql.includes("SELECT warning_count AS warnings")){const x=db.people.get(this.args[0]);return x?{
+      warnings:x.warnings,strikes:x.strikes,disabledUntil:x.disabledUntil}:null;}
+    throw Error("Unmocked moderation read: "+sql);
+   },
+   async run(){
+    const a=this.args;
+    if(sql.startsWith("INSERT OR IGNORE INTO ai_content_warnings")){
+     if(!db.people.has(a[0]))db.people.set(a[0],{warnings:0,strikes:0,disabledUntil:0});
+     return {meta:{changes:1}};
+    }
+    if(sql.startsWith("UPDATE ai_content_warnings SET warning_count=CASE")){
+     const x=db.people.get(a[0]);
+     if(x.disabledUntil>a[2])return {meta:{changes:0}};
+     if(x.warnings>=4){x.warnings=0;x.strikes++;x.disabledUntil=a[1];}
+     else{x.warnings++;x.disabledUntil=0;}
+     return {meta:{changes:1}};
+    }
+    throw Error("Unmocked moderation update: "+sql);
+   }
+  };
+ }
+}
+const db=new FakeDB(),now=Date.parse("2026-11-23T02:00:00+07:00");
+for(let n=1;n<=4;n++){
+ const result=await verifyAiInput(db,"ARY-TESTUSER","dasar bangsat lo",now+n);
+ assert.equal(result.ok,false);assert.equal(result.code,"AI_CONTENT_WARNING");
+ assert.equal(result.warnings,n);assert.equal(result.maxWarnings,5);
+}
+let fifth=await verifyAiInput(db,"ARY-TESTUSER","lihat https://pornhub.com/video",now+10);
+assert.equal(fifth.code,"AI_CHAT_COOLDOWN");
+assert.ok(fifth.disabledUntil>=now+AI_COOLDOWNS[0],"First suspension lasts 3 days");
+assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo",now+100)).code,"AI_CHAT_COOLDOWN","Block applies to harmless prompts too during cooldown");
+assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo",fifth.disabledUntil+1)).ok,true,"Unlock after cooldown");
+for(const [i,days] of [[1,7],[2,370],[3,2190]]){
+ const step=fifth.disabledUntil+5;
+ for(let n=1;n<=4;n++)await verifyAiInput(db,"ARY-TESTUSER","dasar bangsat lo",step+n);
+ fifth=await verifyAiInput(db,"ARY-TESTUSER","dasar bangsat lo",step+10);
+ assert.equal(fifth.code,"AI_CHAT_COOLDOWN");
+ assert.ok(fifth.disabledUntil>=step+days*86400000);
+}
+const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html");
+assert.equal(server.split("const denied=await enforceContent(").length-1,4,"Moderation before every media type");
+assert.ok(server.includes("const moderationError=await enforceContent(text)"),"Chat messages moderated before model spend");
+assert.ok(server.includes("validateMediaThread(db,user,body)"),"Saved media thread ownership must be enforced");
+for(const kind of ["image","music","voice","video"])assert.ok(server.includes('savedMediaSafe(db,user,body,"'+kind+'"'),kind+" results must save account history");
+assert.ok(ui.includes("parseSavedMedia(content)")&&ui.includes("showMediaOutput(data"),"Browser must render saved media history");
+assert.ok(!html.includes("aryAiQaPanel")&&!html.includes("aryAiQaToggle"),"Remove QA testing UI entirely");
+assert.ok(!html.includes("/ai-qa-selftest.js")&&!html.includes("/ai-qa-selftest.css"));
+assert.ok(server.includes("paid+temporary"),"Trial and ordinary credits should both be shown without wallet mutation");
+assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T04:00:00+07:00")));
+assert.ok(!qaAiEligible("ARY-CHGMF8JNUF",QA_AI_END));
+console.log("PASS chronological AI chat history, 5-warning moderation and escalating cooldown, saved media, no QA test panel, expiring trial credits");
