@@ -117,7 +117,7 @@ function createApp({library,token="",now=Date.now}){
   const methods=catalogue(library),allowed=new Set(methods.map(x=>x.method));
   const buckets=new Map();let active=0;
   const youtubeMp4=createYoutubeMp4Service();
-  const youtubeAudio=createYoutubeAudioService();
+  const youtubeAudio=createYoutubeAudioService({trustedProxy:!!token});
   const send=(res,code,data)=>{
     res.writeHead(code,{"content-type":"application/json; charset=utf-8",
       "cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
