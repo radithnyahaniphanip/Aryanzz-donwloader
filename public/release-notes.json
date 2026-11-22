@@ -3,6 +3,19 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-apk-preview-complete-layout-fullscreen",
+      "type": "fix",
+      "title": "Code to APK: preview game utuh dan mode Perbesar lebih bersih",
+      "body": "Area preview mini game sekarang menyesuaikan tinggi isi dan lebar HP, sedangkan mode Perbesar tidak lagi tertutup navigasi bawah ataupun teks tambahan dari editor.",
+      "details": [
+        "Preview kecil memakai viewport virtual 390 piksel saat layar sempit supaya susunan skor, nyawa, tombol, dan modal game tidak terpotong.",
+        "Tinggi preview mengikuti panjang halaman game secara otomatis; jika konten sangat panjang, iframe tetap dapat digulir.",
+        "Mode Perbesar ditempatkan di lapisan teratas dan navigasi website disembunyikan selama game dibuka.",
+        "Teks petunjuk di bawah overlay Perbesar dan watermark tambahan dari editor tidak lagi disisipkan ke preview.",
+        "Isi kode sumber pengguna serta aturan watermark APK hasil build berdasarkan membership tetap dipertahankan."
+      ]
+    },
+    {
       "id": "v2-20261122-update-free-progressive-20min-23h",
       "type": "feature",
       "title": "Pengingat update Free bertahap: 20 menit sampai 23 jam",

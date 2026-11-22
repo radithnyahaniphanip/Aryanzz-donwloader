@@ -5,6 +5,68 @@ const root = $("codeToApk"); if (!root) return;
 const codeBox=$("aryApkSource"),frame=$("aryApkPreview"),fullFrame=$("aryApkPreviewFull"),previewOverlay=$("aryApkPreviewOverlay");
 const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
 let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null,previewTimer=null,previewSource="",brandingRemoved=false;
+const previewStage=$("aryApkPreviewStage");
+const PREVIEW_VIRTUAL_WIDTH=390,PREVIEW_INITIAL_HEIGHT=920,PREVIEW_MAX_HEIGHT=3200;
+const PREVIEW_HEIGHT_REPORTER=`<script>
+(()=>{"use strict";
+ let previous=0,timer=0;
+ const measure=()=>{
+  const body=document.body,doc=document.documentElement;
+  if(!body||!doc)return;
+  const content=Math.ceil(Math.max(body.scrollHeight,body.offsetHeight,doc.scrollHeight,doc.offsetHeight,body.getBoundingClientRect().height));
+  if(content>0&&Math.abs(content-previous)>3){
+   previous=content;
+   window.parent.postMessage({type:"ARYANZZ_APK_PREVIEW_HEIGHT",height:content},"*");
+  }
+ };
+ const schedule=()=>{if(timer)return;timer=window.setTimeout(()=>{timer=0;measure()},90)};
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",schedule,{once:true});
+ window.addEventListener("load",schedule);
+ window.addEventListener("resize",schedule);
+ if("ResizeObserver" in window){
+  const ro=new ResizeObserver(schedule);
+  if(document.documentElement)ro.observe(document.documentElement);
+  if(document.body)ro.observe(document.body);
+ }
+ if("MutationObserver" in window&&document.body)
+  new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true});
+ schedule();
+})();
+</script>`;
+function previewDocument(source,{resize=false}={}){
+ const text=String(source||"");
+ if(!resize)return text;
+ return /<\/body\s*>/i.test(text)
+  ?text.replace(/<\/body\s*>/i,PREVIEW_HEIGHT_REPORTER+"</body>")
+  :text+PREVIEW_HEIGHT_REPORTER;
+}
+function setPreviewStageSize(height){
+ const dimension=Math.min(PREVIEW_MAX_HEIGHT,Math.max(440,Math.ceil(Number(height)||PREVIEW_INITIAL_HEIGHT)));
+ frame.dataset.documentHeight=String(dimension);
+ const stageWidth=Math.max(1,Math.ceil(previewStage.getBoundingClientRect().width||previewStage.clientWidth||PREVIEW_VIRTUAL_WIDTH));
+ const virtualWidth=Math.max(stageWidth,PREVIEW_VIRTUAL_WIDTH);
+ const scale=Math.min(1,stageWidth/virtualWidth);
+ frame.style.width=virtualWidth+"px";
+ frame.style.height=dimension+"px";
+ frame.style.transform=scale<0.999?"scale("+scale+")":"none";
+ frame.style.transformOrigin="left top";
+ previewStage.style.height=Math.ceil(dimension*scale)+"px";
+}
+window.addEventListener("message",event=>{
+ if(event.source!==frame.contentWindow||event.data?.type!=="ARYANZZ_APK_PREVIEW_HEIGHT")return;
+ const height=Number(event.data.height);
+ if(!Number.isFinite(height)||height<=0)return;
+ if(Math.abs(height-(Number(frame.dataset.documentHeight)||0))<4)return;
+ setPreviewStageSize(height);
+});
+if("ResizeObserver" in window){
+ let previousWidth=0;
+ new ResizeObserver(()=>{
+  const width=previewStage.clientWidth;
+  if(width>0&&Math.abs(width-previousWidth)>1){previousWidth=width;setPreviewStageSize(frame.dataset.documentHeight)}
+ }).observe(previewStage);
+}
+setPreviewStageSize(PREVIEW_INITIAL_HEIGHT);
 const DRAFT_KEY="aryanzz.apk.sourceDraft.v2";
 const readDraft=()=>{try{return localStorage.getItem(DRAFT_KEY)}catch{return null}};
 const storeDraft=()=>{try{localStorage.setItem(DRAFT_KEY,codeBox.value)}catch{}};
@@ -22,9 +84,10 @@ function schedulePreview(immediate=false){
    frame.srcdoc=EMPTY_PREVIEW;
    return;
   }
-  const next=html(info.source,brandingRemoved);
+  const next=previewDocument(info.source,{resize:true});
   if(previewSource===next)return;
   previewSource=next;
+  setPreviewStageSize(PREVIEW_INITIAL_HEIGHT);
   frame.srcdoc=next;
  },immediate?0:650);
 }
@@ -34,15 +97,19 @@ function isLargeInteractiveApp(source){
 function closePreview(){
  if(previewOverlay.hidden)return;
  previewOverlay.hidden=true;
+ document.documentElement.classList.remove("ary-apk-preview-open");
  document.body.classList.remove("ary-apk-preview-open");
  fullFrame.srcdoc="";
  $("aryApkExpand").focus({preventScroll:true});
 }
 function openPreview(info){
  if(!info||info.errors.length||info.language!=="html")return status("Preview hanya untuk HTML/CSS/JavaScript yang valid.",true);
+ // Escape transformed SPA stacking contexts and keep the fixed bottom menu behind the game.
+ if(previewOverlay.parentElement!==document.body)document.body.appendChild(previewOverlay);
  previewOverlay.hidden=false;
+ document.documentElement.classList.add("ary-apk-preview-open");
  document.body.classList.add("ary-apk-preview-open");
- fullFrame.srcdoc=html(info.source,brandingRemoved);
+ fullFrame.srcdoc=previewDocument(info.source);
  $("aryApkClosePreview").focus({preventScroll:true});
  status("Preview layar besar aktif. Ketuk Tutup untuk kembali ke editor.");
 }
@@ -97,9 +164,10 @@ function preview(){
  const info=sourceInfo();
  if(info.errors.length||info.language!=="html")return status(info.errors.join(" ")||"Preview hanya untuk HTML, CSS atau JavaScript.",true);
  const interactive=isLargeInteractiveApp(info.source);
- const updated=html(info.source,brandingRemoved);
+ const updated=previewDocument(info.source,{resize:true});
  previewSource=updated;
- frame.srcdoc=html(info.source,brandingRemoved);
+ setPreviewStageSize(PREVIEW_INITIAL_HEIGHT);
+ frame.srcdoc=updated;
  status(interactive?"Preview game aktif dan bisa dimainkan. Gunakan Perbesar untuk layar penuh.":"Preview aplikasi aktif dan mengikuti kode.");
 }
 function requirements(info){
@@ -259,7 +327,6 @@ async function refreshBranding(){
   const data=await response.json();
   brandingRemoved=response.ok&&data.ok===true&&data.brandingRemoved===true;
  }catch{brandingRemoved=false;}
- schedulePreview();
  const note=$("aryApkBrandingStatus");
  if(note)note.textContent=brandingRemoved
   ?"✓ APK tanpa watermark ARYANZZ — membership aktif."
@@ -333,7 +400,7 @@ $("aryApkClear").addEventListener("click",()=>{
  lastClearedSource=codeBox.value;
  codeBox.value="";codeBox.dispatchEvent(new Event("input",{bubbles:true}));
  storeDraft();$("aryApkUndoClear").hidden=false;
- previewSource="";frame.srcdoc=EMPTY_PREVIEW;closePreview();
+ previewSource="";setPreviewStageSize(PREVIEW_INITIAL_HEIGHT);frame.srcdoc=EMPTY_PREVIEW;closePreview();
  status("Kode dihapus. Gunakan Batalkan Hapus untuk memulihkan.");
 });
 $("aryApkUndoClear").addEventListener("click",()=>{

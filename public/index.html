@@ -635,7 +635,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       <div class="ary-apk-uploadrow"><label class="ary-apk-upload" for="aryApkUpload">＋ Upload source (.html / .js / .css / .java / .py)</label><input id="aryApkUpload" type="file" accept=".html,.htm,.js,.css,.java,.py,.txt" hidden><span id="aryApkFileName">Belum ada file</span></div>
       <div class="ary-apk-preview">
         <div class="ary-apk-section-title"><h3>Preview aplikasi</h3><div class="ary-apk-preview-buttons"><button type="button" id="aryApkPreviewBtn" class="ary-apk-secondary">Jalankan preview</button><button type="button" id="aryApkExpand" class="ary-apk-secondary">Perbesar ↗</button></div></div>
-        <iframe id="aryApkPreview" title="Preview interaktif kode aplikasi" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; gamepad" referrerpolicy="no-referrer" loading="eager"></iframe>
+        <div id="aryApkPreviewStage" class="ary-apk-preview-stage" aria-label="Area preview aplikasi otomatis"><iframe id="aryApkPreview" title="Preview interaktif kode aplikasi" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; gamepad" referrerpolicy="no-referrer" loading="eager" scrolling="auto"></iframe></div>
         <p id="aryApkPreviewNote">Preview mengikuti HTML, CSS, JavaScript, dan interaksi aplikasi dalam sandbox terpisah.</p>
       </div>
     </section>
@@ -664,7 +664,6 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <div id="aryApkPreviewOverlay" class="ary-apk-preview-overlay" hidden role="dialog" aria-modal="true" aria-label="Preview aplikasi layar besar">
   <div class="ary-apk-preview-overlay-head"><span>ARYANZZ · PREVIEW INTERAKTIF</span><button type="button" id="aryApkClosePreview" class="ary-apk-secondary" aria-label="Tutup preview layar besar">✕ Tutup</button></div>
   <iframe id="aryApkPreviewFull" title="Preview aplikasi interaktif layar besar" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; gamepad" referrerpolicy="no-referrer" loading="eager"></iframe>
-  <div class="ary-apk-preview-overlay-foot">Sentuh, geser, atau mainkan game seperti aplikasi biasa. Tekan Tutup untuk kembali mengedit.</div>
 </div>
 <div class="panel card v1lt-panel" id="v1LightTools"><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2</span><h3>Menyiapkan Tools Studio…</h3><p>Modul alat sedang dimuat.</p></div></div>
 <div class="panel card emote-panel" id="emoteStudio" data-membership-min="max" hidden><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2 · CREATIVE LAB</span><h3>Menyiapkan Emote Studio…</h3><p>Modul kreatif sedang dimuat.</p></div></div>

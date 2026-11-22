@@ -209,3 +209,62 @@ body.ary-apk-preview-open{overflow:hidden!important}
 /* Show the user source immediately; never leave an empty white iframe on mobile. */
 #codeToApk .ary-apk-preview iframe{background:#081327!important;color-scheme:dark}
 @media(max-width:810px){#codeToApk .ary-apk-preview iframe{height:min(68dvh,720px);min-height:360px}}
+
+
+/* Responsive native-width, auto-height preview. The source app is rendered at
+   a 390px phone viewport on narrow screens and scaled proportionally instead
+   of clipping its score, modal, play button, and footer. */
+#codeToApk .ary-apk-preview-stage{
+ position:relative;
+ width:100%;
+ min-width:0;
+ overflow:hidden;
+ border:1px solid #415875;
+ border-radius:15px;
+ background:#081327;
+ contain:layout;
+}
+#codeToApk .ary-apk-preview-stage #aryApkPreview{
+ display:block;
+ width:390px;
+ height:920px;
+ min-height:0!important;
+ max-height:none!important;
+ border:0!important;
+ border-radius:0!important;
+ margin:0!important;
+ padding:0!important;
+ background:#081327!important;
+ transform-origin:left top;
+ overflow:auto;
+}
+/* The overlay is moved to document.body before opening so global nav and
+   animated/transformed parent layers cannot cover the interactive game. */
+html.ary-apk-preview-open,
+body.ary-apk-preview-open{overflow:hidden!important;overscroll-behavior:none!important}
+body.ary-apk-preview-open .nav,
+body.ary-apk-preview-open nav.nav,
+body.ary-apk-preview-open .ary-desktop-notif-trigger,
+body.ary-apk-preview-open .ary-notif-bell{display:none!important}
+body > .ary-apk-preview-overlay{
+ position:fixed!important;
+ inset:0!important;
+ z-index:2147483647!important;
+ height:100dvh!important;
+ width:100vw!important;
+ margin:0!important;
+ padding:0!important;
+ transform:none!important;
+}
+body > .ary-apk-preview-overlay iframe{
+ flex:1 1 auto!important;
+ width:100%!important;
+ min-height:0!important;
+ height:auto!important;
+ border:0!important;
+}
+.ary-apk-preview-overlay .ary-apk-preview-overlay-foot{display:none!important}
+@media(max-width:480px){
+ body > .ary-apk-preview-overlay .ary-apk-preview-overlay-head{min-height:50px;padding:8px 12px}
+ body > .ary-apk-preview-overlay .ary-apk-preview-overlay-head span{font-size:10px;letter-spacing:.04em}
+}
