@@ -204,7 +204,7 @@ async function exportProject(){
 }
 const sleep=n=>new Promise(resolve=>setTimeout(resolve,n));
 async function build(){
- if(!buildAvailable||busy||!validate()||!supportedLanguages.includes(lang))return;
+ if(!buildAvailable||busy||!validate()||!supportedLanguages.includes(sourceInfo().language))return status("Build tidak dapat dimulai. Periksa persyaratan dan status mesin APK.",true);
  busy=true;validate();$("aryApkInstall").hidden=true;progress(0,"Mengirim proyek ke mesin build…");
  try{
  const png=await icon(),base64=btoa(Array.from(png,n=>String.fromCharCode(n)).join(""));
