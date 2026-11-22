@@ -1,6 +1,7 @@
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate } from "./auth.js";
+import { handleAIStudio } from "./ai-studio.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
@@ -4487,6 +4488,13 @@ const workerHandler = {async fetch(request,env){
       return membershipNamespace.get(membershipId).fetch(request);
     }
     if(url.pathname.startsWith("/api/cosmetics/")||url.pathname.startsWith("/api/redeem/"))return json({ok:false,error:"Fitur ini belum tersedia."},410);
+  if(url.pathname.startsWith("/api/ai/")){
+     try{return await handleAIStudio(request,env);}
+     catch(error){
+       console.error("[ARYANZZ_AI] request_failed",error instanceof Error?error.name:"unknown");
+       return json({ok:false,code:"AI_STUDIO_UNAVAILABLE",error:"AI Studio belum tersedia. Periksa binding AI, database D1 dan migrasi."},503);
+     }
+   }
   if(url.pathname.startsWith("/api/auth/")){
     try{return await handleAuthRequest(request,env);}
     catch(error){

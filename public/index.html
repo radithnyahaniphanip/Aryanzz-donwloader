@@ -484,6 +484,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <link rel="stylesheet" href="/privacy-controls.css?v=__ARYANZZ_VERSION__">
 <!-- Authoritative desktop geometry loaded last to avoid cross-theme overrides. -->
 <link rel="stylesheet" href="/desktop-workspace.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
 
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div class="app-shell wrap">
@@ -576,6 +577,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <div class="all-tools-grid v674-tool-grid" id="toolGrid">
 <button class="tool ary-guide-hub-card" type="button" data-guide-open="all" data-category="guide"><div class="ico">✦</div><b>Pusat Panduan Interaktif</b><small>Pelajari 21 fitur, cari tutorial, dan tandai progres belajarmu.</small><span class="v674-tool-category">PANDUAN · 21 FITUR</span></button>
 <button class="tool" data-panel="avatarStudio" data-category="creative"><div class="ico">◕</div><b>Avatar Studio</b><small>Buat avatar anime, voxel, pixel, komik, robot, dan lainnya. Ekspor PNG lokal.</small><span class="v674-tool-category">KREATIF · GRATIS</span></button>
+<button class="tool" type="button" data-panel="aiStudio" data-category="creative"><div class="ico">✦</div><b>ARYANZZ AI</b><small>Chat cerdas, sambung percakapan, buat gambar AI, dan ekspor jawaban jadi file.</small><span class="v674-tool-category">AI · CHAT · GAMBAR · FILE</span></button>
 <button class="tool" data-panel="languageStudio" data-category="utility"><div class="ico">🌐</div><b>Language Studio</b><small>Pilih bahasa resmi dan terjemahkan tampilan seluruh website melalui layanan penerjemah.</small><span class="v674-tool-category">BAHASA · MULTILINGUAL</span></button>
 <button class="tool" type="button" data-panel="privacy" data-category="personal"><div class="ico">♧</div><b>Privasi & Notifikasi</b><small>Matikan seluruh notifikasi, periksa keamanan, dan kelola data lokal.</small><span class="v674-tool-category">PRIVASI · PENGATURAN</span></button>
 <button class="tool" data-panel="speed" data-category="utility"><div class="ico">ϟ</div><b>Internet Speed Test</b><small>Ukur kecepatan jaringan dan latensi.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -888,6 +890,38 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   </div>
   <p class="editor-disclaimer">Editor mendukung multi-clip berurutan, trim, split, susun ulang, musik latar, volume, teks, filter, transisi fade-to-black, undo/redo, dan ekspor lokal. Proyek menyimpan susunan dan pengaturan, bukan file video sumber. Format ekspor bergantung pada dukungan browser; file tidak diunggah ke server.</p>
 </div>
+<section class="panel card ary-ai-studio-panel" id="aiStudio" aria-labelledby="aryAiTitle" hidden>
+ <header class="ary-ai-header">
+  <div><span class="ary-ai-kicker">ARYANZZ / ARTIFICIAL INTELLIGENCE</span>
+   <h2 id="aryAiTitle">ARYANZZ AI Studio</h2>
+   <p>Asisten AI buatan ARYANZZ yang memakai Cloudflare Workers AI. Chat tersimpan per akun di D1.</p></div>
+ </header>
+ <div class="ary-ai-layout">
+  <aside class="ary-ai-sidebar" aria-label="Riwayat percakapan">
+   <button type="button" id="aryAiNew">+ Percakapan baru</button>
+   <h3>Riwayat percakapan</h3><div class="ary-ai-threads" id="aryAiThreads"><span>Memuat riwayat…</span></div>
+   <button type="button" id="aryAiDelete">Hapus percakapan ini</button>
+  </aside>
+  <div class="ary-ai-main">
+   <div class="ary-ai-toolbar"><b>✦ ARYANZZ AI</b>
+    <label for="aryAiMode">Mode <select id="aryAiMode"><option value="chat">Ngobrol &amp; membuat file</option><option value="image">Generate gambar AI</option></select></label></div>
+   <div class="ary-ai-messages" id="aryAiMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
+   <form id="aryAiForm" class="ary-ai-compose">
+    <label for="aryAiPrompt" class="ary-ai-kicker">TULIS PERMINTAAN</label>
+    <textarea id="aryAiPrompt" rows="3" maxlength="4500" placeholder="Tanyakan apa saja atau minta dibuatkan file…"></textarea>
+    <div class="ary-ai-actions">
+     <div class="ary-ai-file-controls"><label for="aryAiFileFormat">Ekspor jawaban</label>
+      <select id="aryAiFileFormat"><option value="txt">TXT</option><option value="md">Markdown</option><option value="html">HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select>
+      <button type="button" id="aryAiExport">Unduh file</button><button type="button" id="aryAiPrint">Cetak / PDF</button>
+     </div>
+     <button type="submit" id="aryAiSend">Kirim pesan</button>
+    </div>
+   </form>
+  </div>
+ </div>
+ <p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan Cloudflare Workers AI…</p>
+ <p class="ary-ai-note">Gambar hanya tersimpan di perangkat ketika kamu mengunduhnya. File diekspor dari jawaban teks. Penyedia model bisa mengenakan biaya sesuai pemakaian. Batasi informasi pribadi yang kamu kirim.</p>
+</section>
 <div class="panel card ary-avatar-studio" id="avatarStudio">
   <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / CREATIVE LAB</span><h2>Avatar Studio</h2><p>Rancang avatar orisinal di perangkatmu. Mode anime, voxel 3D-look ala game blok, pixel, komik, cyber, robot, dan abstrak. Ini generator ilustrasi lokal, bukan model AI cloud.</p></header>
   <div class="ary-avatar-layout">
@@ -1673,6 +1707,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/code-to-apk.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/wa-quote-generator.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-navigation.js?v=__ARYANZZ_VERSION__"></script>
+<script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/membership-ui.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/workspace-guides.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/emote-studio.js?v=__ARYANZZ_VERSION__"></script>

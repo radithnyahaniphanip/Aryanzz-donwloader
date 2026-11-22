@@ -49,3 +49,7 @@ AUTH_TURNSTILE_SITE_KEY = "0x4AAAAAAF3YBaqlVpejw9CO"
 # Explicitly restore fixed, idempotent schema via the already-bound D1 Worker.
 # Remote Wrangler migrations remain recommended after a D1 Edit token is granted.
 ARYANZZ_D1_SCHEMA_BOOTSTRAP = "enabled"
+
+# AI inference stays in Cloudflare Worker; no provider token is exposed to browsers.
+[ai]
+binding = "AI"
