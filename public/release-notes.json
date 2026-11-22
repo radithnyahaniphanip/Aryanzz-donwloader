@@ -3,6 +3,19 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-axis-xl-captcha-mobile-library",
+      "type": "fix",
+      "title": "Login CAPTCHA diperbaiki dan ukuran Pustaka disesuaikan untuk HP",
+      "body": "Verifikasi login lebih tahan terhadap koneksi lambat dan panel Pustaka mengikuti lebar layar Android tanpa memotong filter.",
+      "details": [
+        "Turnstile hanya dirender ketika formulir login/reset sedang terlihat, bukan saat jendela login masih tersembunyi.",
+        "Jika skrip CAPTCHA gagal atau widget kosong, tampil pesan pemulihan dan tombol Muat ulang CAPTCHA; proses tidak dianggap berhasil tanpa token resmi.",
+        "Kotak CAPTCHA memakai lebar fleksibel serta petunjuk jika koneksi DNS atau jaringan seluler bermasalah.",
+        "Panel Pustaka, kolom filter dan pencarian diselaraskan pada layar sempit dan diberi ruang gulir di atas navigasi bawah.",
+        "Alamat cadangan ARYANZZ tersedia untuk pengujian koneksi XL/AXIS, tetapi login online pada cadangan belum siap; akses operator tetap harus diuji pada SIM nyata."
+      ]
+    },
+    {
       "id": "v2-20261122-site-ads-removed-completely",
       "type": "fix",
       "title": "Sistem iklan dihapus dari seluruh ARYANZZ V2",
