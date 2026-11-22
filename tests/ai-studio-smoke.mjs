@@ -21,7 +21,9 @@ assert.ok(creditMigration.includes("ai_persona_settings"),"AI profile must persi
 assert.ok(extras.includes("balance>=?4"),"Credits are debited atomically without negative balances");
 assert.ok(extras.includes("refund_"),"Failed AI requests must refund credits");
 assert.ok(extras.includes("gatewayId:\"default\""),"Internet search runs through Cloudflare AI Gateway");
-assert.ok(api.includes('path==="/api/ai/wallet"')&&api.includes('path==="/api/ai/profile"'));
+const aiServer=read("src/ai-studio.js");
+assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path==="/api/ai/profile"'),
+ "Account AI profile and wallet routes belong to the AI module");
 assert.ok(api.includes("conversationContext(prior)"),"AI should use preceding turns, not just the latest message");
 assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");
 

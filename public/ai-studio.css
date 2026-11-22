@@ -1,5 +1,5 @@
 /* ARYANZZ AI — responsive chat workspace, isolated from global navigation. */
-#aiStudio{--ai-bg:#091324;--ai-surface:#10233a;--ai-border:#2b4566;--ai-fg:#edf5ff;--ai-soft:#91aaca;color:var(--ai-fg);overflow:hidden!important}
+#aiStudio{position:relative;--ai-bg:#091324;--ai-surface:#10233a;--ai-border:#2b4566;--ai-fg:#edf5ff;--ai-soft:#91aaca;color:var(--ai-fg);overflow:hidden!important}
 #aiStudio .ary-ai-app{height:min(820px,calc(100dvh - 140px));min-height:490px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--ai-border);border-radius:19px;background:var(--ai-bg);min-width:0}
 #aiStudio button,#aiStudio select,#aiStudio textarea,#aiStudio input{font:inherit}
 #aiStudio button{cursor:pointer;color:inherit}
