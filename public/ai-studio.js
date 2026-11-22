@@ -3,7 +3,9 @@ const root=document.getElementById("aiStudio");if(!root)return;
 const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode"),web=$("aryAiWeb");
-let threadId=null,busy=false,lastAnswer="",credits=null,lastImage="";
+const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
+let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="";
+let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5,webExtra:2};
 const asText=v=>String(v??"");
 function note(message,bad=false){status.textContent=message;status.dataset.error=bad?"true":"false";}
@@ -15,18 +17,64 @@ async function api(path,options={}){
  return data;
 }
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
-function updateCredits(value){if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiBalance").textContent=credits;$("aryAiProfileBalance").textContent=credits;}}
-async function wallet(){try{const data=await api("wallet");updateCredits(data.balance);}catch(error){note(error.message,true);}}
+function updateCredits(value){
+ if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiProfileBalance").textContent=credits;}
+ $("aryAiBalance").textContent=membership.active?credits:String(free.remaining??10)+"/"+String(free.max??10);
+ $("aryAiCreditLabel").textContent=membership.active?"Credits":"Gratis";
+}
+function resetLabel(){
+ if(membership.active)return "Saldo "+credits+" kredit, dapat digabung dari membership lain.";
+ const delta=Math.max(0,Number(free.resetsAt||Date.now())-Date.now());
+ const hours=Math.floor(delta/3600000),minutes=Math.ceil((delta%3600000)/60000);
+ return "Gratis: "+(free.remaining??10)+"/10 pertanyaan · Reset "+hours+"j "+minutes+"m";
+}
+function buildChoices(){
+ const previous=modelChoice.value||"topus";
+ modelChoice.replaceChildren();
+ for(const model of catalog.models||[]){
+  const option=document.createElement("option");option.value=model.id;
+  option.textContent=model.name+(model.unlocked?"":" 🔒 "+model.minTier.toUpperCase());
+  option.disabled=!model.unlocked;modelChoice.append(option);
+ }
+ const chosen=(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
+  (catalog.models||[]).find(p=>p.unlocked)?.id||"topus";
+ modelChoice.value=chosen;
+ for(const option of effortChoice.options)option.disabled=!membership.active&&option.value!=="low";
+ if(!membership.active)effortChoice.value="low";
+ const imageOpt=mode.querySelector('option[value="image"]');if(imageOpt)imageOpt.disabled=!membership.active;
+ if(!membership.active&&mode.value==="image")mode.value="chat";
+ web.disabled=!membership.active||mode.value==="image";if(!membership.active)web.checked=false;
+ updateCost();
+}
+async function wallet(){
+ try{
+  // Read-only account reconciliation: the MembershipStore, never the browser,
+  // verifies invoices and grants the reward idempotently in Cloudflare D1.
+  await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
+  const data=await api("wallet");
+  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;
+  updateCredits(data.balance);buildChoices();
+  $("aryAiMemberStatus").textContent=membership.active?
+   "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
+   resetLabel()+". Model premium dan generator gambar memerlukan membership.";
+ }catch(error){note(error.message,true);}
+}
+function priceForChoice(){
+ const match=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
+ return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
+}
 function updateCost(){
- const image=mode.value==="image",cost=image?COST.image:COST.chat+(web.checked?COST.webExtra:0);
- $("aryAiCost").textContent=cost+" Credits / "+(image?"gambar":"pesan");
- $("aryAiSend").title=image?"Buat gambar ("+cost+" Credits)":"Kirim ("+cost+" Credits)";
- web.disabled=image;web.closest("label").hidden=image;
+ const image=mode.value==="image";
+ const cost=priceForChoice()+(image?0:web.checked?COST.webExtra:0);
+ $("aryAiCost").textContent=membership.active?cost+" Credits / "+(image?"gambar":"pesan"):resetLabel();
+ $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
+ web.disabled=!membership.active||image;web.closest("label").hidden=!membership.active||image;
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
  busy=value;$("aryAiSend").disabled=value;$("aryAiNew").disabled=value;
  $("aryAiNewTop").disabled=value;$("aryAiDelete").disabled=value;mode.disabled=value;prompt.disabled=value;
+ modelChoice.disabled=value;effortChoice.disabled=value;web.disabled=value||!membership.active;
  $("aryAiSend").textContent=value?"…":"➤";
 }
 function showEmpty(){
@@ -103,16 +151,17 @@ async function send(){
  const pending=addMessage("user",text);
  try{
   if(image){
-   const data=await post("image",{prompt:text});lastImage=data.image;addImage(data.image,text);
+   const data=await post("image",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
+   lastImage=data.image;addImage(data.image,text);
    updateCredits(data.credits);note("Gambar selesai. Simpan ke perangkat untuk menyimpannya.");
   }else{
-   const data=await post("chat",{threadId,message:text,web:web.checked});
+   const data=await post("chat",{threadId,message:text,web:web.checked,model:modelChoice.value,effort:effortChoice.value});
    threadId=data.threadId;lastAnswer=data.message.content;const response=addMessage("assistant",lastAnswer);
    addSources(response,data.sources);updateCredits(data.credits);
    note(web.checked&&data.sources?.length?"Jawaban dengan sumber internet selesai.":"Percakapan tersimpan.");
    await listThreads();
   }
-  prompt.value="";
+  prompt.value="";if(!membership.active&&typeof data==="undefined")void wallet();
  }catch(error){
   pending.remove();prompt.value=text;note(error.message,true);void wallet();
  }finally{setBusy(false);prompt.focus();}
@@ -147,7 +196,7 @@ async function showProfile(){
   const data=await api("profile");
   $("aryAiProfileNickname").value=data.persona?.displayName||"";
   $("aryAiProfileStyle").value=data.persona?.style||"adaptive";
-  updateCredits(data.balance);
+  membership=data.membership||membership;updateCredits(data.balance);
  }catch(e){note(e.message,true);}
  $("aryAiProfileDialog").hidden=false;toggleHistory(false);
 }
@@ -161,7 +210,11 @@ form.addEventListener("submit",event=>{event.preventDefault();void send();});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";});
 mode.addEventListener("change",()=>{updateCost();note(mode.value==="image"?"Mode gambar AI aktif.":"Mode percakapan aktif.");});
+modelChoice.addEventListener("change",updateCost);
+effortChoice.addEventListener("change",updateCost);
 web.addEventListener("change",updateCost);
+window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});
+setInterval(()=>{if(!busy&&root.classList.contains("active")&&!membership.active)updateCost();},60000);
 $("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classList.contains("ai-history-open")));
 $("aryAiShade").addEventListener("click",()=>toggleHistory(false));
 $("aryAiNew").addEventListener("click",newChat);$("aryAiNewTop").addEventListener("click",newChat);

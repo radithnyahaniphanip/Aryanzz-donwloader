@@ -100,3 +100,20 @@
  #aiStudio .ary-ai-toolbar select{max-width:160px}
 }
 @media(prefers-reduced-motion:reduce){#aiStudio *{animation:none!important;transition:none!important}}
+
+/* Membership benefits and cost selectors: compact for handheld chat viewport. */
+#aiStudio .ary-ai-toolbar #aryAiModel{max-width:220px;flex:1 1 125px}
+#aiStudio .ary-ai-toolbar #aryAiEffort{max-width:152px;flex:0 1 145px}
+#aiStudio .ary-ai-toolbar option:disabled{color:#73879f}
+#aiStudio .ary-ai-credit-pill{max-width:148px}
+#aiStudio .ary-ai-credit-pill strong{overflow:hidden;text-overflow:ellipsis}
+.ary-membership-ai-credits{margin:10px 0;padding:11px;border:1px solid rgba(119,223,222,.35);border-radius:12px;background:linear-gradient(110deg,rgba(53,119,131,.3),rgba(121,79,185,.2));font-weight:850;color:#bafbf1;font-size:12px}
+@media(max-width:899px){
+ #aiStudio .ary-ai-toolbar{gap:5px 7px;padding:6px 9px}
+ #aiStudio .ary-ai-toolbar label.ary-ai-mode-label{font-size:10px}
+ #aiStudio .ary-ai-toolbar #aryAiModel{max-width:none;flex:1 1 140px}
+ #aiStudio .ary-ai-toolbar #aryAiEffort{max-width:118px;flex:1 1 105px}
+ #aiStudio .ary-ai-toolbar select{padding:6px 8px;font-size:11px}
+ #aiStudio .ary-ai-web-option{margin-left:0;flex:1 1 100%}
+ #aiStudio .ary-ai-bottom-hint #aryAiCost{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:78%;text-align:right}
+}
