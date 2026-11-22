@@ -354,11 +354,20 @@ async function claimGuestAccount(request, env) {
   const origin=request.headers.get("origin");
   if(origin && origin!==new URL(request.url).origin)
     return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan tidak berasal dari website ARYANZZ."},403);
-  if(limited(request,"claim-guest",4,600000))
-    return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Terlalu banyak percobaan. Coba lagi nanti."},429);
+  // Do not share the signup limit between every household on the same carrier
+  // NAT/IP. The guest ID already comes from a signed, HttpOnly device lock.
+  // Keep an IP flood cap, and scope normal retry limits to the device lock.
+  if(limited(request,"claim-guest-flood",100,600000))
+    return reply({ok:false,code:"REGISTER_RATE_LIMITED",error:"Jaringan mengirim terlalu banyak pendaftaran. Coba kembali nanti."},429);
   const lockToken=deviceLockTokenFrom(request),sessionToken=tokenFrom(request);
   if(!lockToken||!/^[a-f0-9]{64}$/i.test(sessionToken))
     return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Muat ulang ARYANZZ agar ID pengunjung dan sesi perangkat tersimpan dahulu."},401);
+  const limitKey="claim-guest-device:"+await digest(lockToken.toLowerCase());
+  const nowLimit=Date.now(),previous=buckets.get(limitKey);
+  const attempt=previous&&nowLimit-previous.start<600000?previous:{start:nowLimit,count:0};
+  attempt.count+=1;buckets.set(limitKey,attempt);
+  if(attempt.count>12)return reply({ok:false,code:"REGISTER_RATE_LIMITED",retryAfterSeconds:Math.ceil((attempt.start+600000-nowLimit)/1000),
+   error:"Batas aktivasi ID pada perangkat ini tercapai. Coba kembali setelah penghitung berakhir."},429);
   const b=await bodyOf(request);
   const fullName=String(b?.fullName||"").trim().replace(/\s+/g," ").slice(0,80);
   const password=String(b?.password||""),confirm=String(b?.passwordConfirm||"");
@@ -394,6 +403,7 @@ async function claimGuestAccount(request, env) {
   await rememberTrustedDevice(row.id,deviceHash,env);
   await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(row.id).run();
   const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(row.id).first();
+  buckets.delete(limitKey);
   return createSession(user,env,{message:"ID ARYANZZ berhasil diaktifkan dengan password. Simpan ID dan password untuk masuk di perangkat lain."},request);
 }
 
