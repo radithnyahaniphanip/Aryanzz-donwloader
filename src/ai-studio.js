@@ -105,7 +105,7 @@ async function runSmartText(env,profile,effort,messages,system){
  }
  const draft=await runChatInference(env,profile.engine,options,{
   // A paying member is never silently billed for a premium profile when a lower-cost model answered.
-  fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null
+  fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null,fast:effort.id==="low"
  });
  if(!profile.review && !["hard-extreme","ultra-extreme","astra-max"].includes(effort.id))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
