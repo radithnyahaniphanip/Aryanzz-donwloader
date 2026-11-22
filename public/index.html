@@ -594,7 +594,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <button class="tool" data-panel="emoteStudio" data-membership-min="max" data-category="creative"><div class="ico">✧</div><b>Emote Studio</b><small>Edit stiker secara manual, ekspor PNG dan WebP, buat GIF, serta tambahkan stiker ke video MP4.</small><span class="v674-tool-category">CREATIVE · AI + LOCAL</span></button>
 <button class="tool" data-panel="imageTools" data-membership-min="max" data-category="image"><div class="ico">▧</div><b>Image Studio</b><small>Unduh, edit, atur rasio, resolusi, dan ekspor gambar.</small><span class="v674-tool-category">CREATIVE</span></button>
 <button class="tool" data-panel="pdfTools" data-category="file"><div class="ico">▤</div><b>PDF & Text Tools</b><small>Alat dokumen dan pengolah teks.</small><span class="v674-tool-category">CREATIVE</span></button>
-<button class="tool" type="button" data-panel="codeToApk" data-category="utility"><div class="ico">⌘</div><b>Code to APK</b><small>Editor kode, ikon, versi aplikasi, dan ekspor proyek Android.</small><span class="v674-tool-category">DEVELOPER · ANDROID</span></button>
+<button class="tool" type="button" data-panel="codeToApk" data-category="utility"><div class="ico">⌘</div><b>Code to APK</b><small>Satu editor kode otomatis, preview, build APK, ikon, dan versi aplikasi.</small><span class="v674-tool-category">DEVELOPER · ANDROID</span></button>
 <button class="tool" data-panel="qrTools" data-category="utility"><div class="ico">▦</div><b>QR Generator</b><small>Buat dan unduh kode QR.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="securityTools" data-category="utility"><div class="ico">⌘</div><b>Password Generator</b><small>Buat password acak secara lokal.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="gradientStudio" data-membership-min="starter" data-category="creative"><div class="ico">◈</div><b>Gradient Studio</b><small>Buat gradasi warna, salin CSS, dan ekspor PNG.</small><span class="v674-tool-category">CREATIVE</span></button>
@@ -624,13 +624,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <div class="ary-apk-layout">
     <section class="ary-apk-card">
       <div class="ary-apk-section-title"><h3>01 / Kode sumber</h3><span>EDITOR</span></div>
-      <div class="ary-apk-language" role="group" aria-label="Bahasa kode">
-        <button type="button" class="active" data-apk-language="html" aria-pressed="true">HTML</button>
-        <button type="button" data-apk-language="javascript" aria-pressed="false">JavaScript</button>
-        <button type="button" data-apk-language="css" aria-pressed="false">CSS</button>
-        <button type="button" data-apk-language="java" aria-pressed="false">Java</button>
-        <button type="button" data-apk-language="python" aria-pressed="false">Python</button>
-      </div>
+      <div class="ary-apk-unified"><strong>Satu editor untuk semua kode</strong><span>HTML · CSS · JavaScript · Java · Python — tempel kode langsung dari Claude, termasuk beberapa blok kode sekaligus.</span></div>
+      <p id="aryApkDetected" class="ary-apk-detected" role="status" aria-live="polite">Tempel kode dari Claude atau file milikmu.</p>
       <label for="aryApkSource" class="ary-apk-label">Kode aplikasi</label>
       <textarea id="aryApkSource" class="ary-apk-source" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor source code"></textarea>
       <div class="ary-apk-uploadrow"><label class="ary-apk-upload" for="aryApkUpload">＋ Upload source (.html / .js / .css / .java / .py)</label><input id="aryApkUpload" type="file" accept=".html,.htm,.js,.css,.java,.py,.txt" hidden><span id="aryApkFileName">Belum ada file</span></div>
@@ -652,7 +647,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       <div id="aryApkLastBuild" class="ary-apk-last-version" role="status" aria-live="polite">Belum ada versi APK berhasil dibuat.</div>
       <div class="ary-apk-actions"><button type="button" id="aryApkExport" class="ary-apk-primary">Unduh proyek Android (.zip)</button><button type="button" id="aryApkBuild" class="ary-apk-secondary" disabled>Build APK</button><a id="aryApkInstall" class="ary-apk-primary" hidden download>Unduh / Install APK</a></div>
       <p id="aryApkStatus" class="ary-apk-status" role="status" aria-live="polite"></p>
-      <p class="ary-apk-disclaimer">Build APK menggunakan Android SDK sungguhan. Java wajib berupa Activity Android. Python memakai interpreter 3.11 melalui Chaquopy; library khusus PC atau paket pip eksternal belum otomatis didukung. APK debug dapat dipasang di Android, bukan paket rilis Play Store.</p>
+      <p class="ary-apk-disclaimer">HTML, CSS, dan JavaScript dapat digabung otomatis dari beberapa blok kode. Java native atau Python diproses sebagai runtime tersendiri; campuran lintas runtime memerlukan proyek Android khusus. Build memakai Android SDK sungguhan dan menghasilkan APK debug, bukan paket rilis Play Store.</p>
     </section>
   </div>
   <footer class="ary-apk-footer"><span>© Base ARYANZZ APK</span><button class="ary-apk-secondary" type="button" data-panel="allTools">Kembali ke Pusat Alat</button></footer>
@@ -1635,6 +1630,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/toolbox-100.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-library.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-tools.js?v=__ARYANZZ_VERSION__"></script>
+<script src="/apk-source-parser.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/code-to-apk.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/wa-quote-generator.js?v=__ARYANZZ_VERSION__"></script>
 <script src="/workspace-navigation.js?v=__ARYANZZ_VERSION__"></script>
