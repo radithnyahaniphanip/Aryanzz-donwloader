@@ -99,11 +99,11 @@ const TIER_RANK = { free: 0, starter: 1, pro: 2, ultra: 3, max: 4 };
  * Does NOT write membership storage, mint invoices, mark orders paid, or
  * provide a reusable trial code. Automatically expires 25 Nov 2026 WIB.
  */
-const QA_ACCESS_ACCOUNT_ID = "ARY-QDXFE4EH3Z";
+const QA_ACCESS_ACCOUNT_IDS = Object.freeze({"ARY-QDXFE4EH3Z":"weekly","ARY-CHGMF8JNUF":"yearly"});
 const QA_ACCESS_START = Date.parse("2026-11-22T16:45:00+07:00");
 const QA_ACCESS_UNTIL = Date.parse("2026-11-25T23:59:00+07:00");
 function temporaryQaMembership(session,stored,now=Date.now()){
-  if(!session||session.deviceBound!==false||session.id!==QA_ACCESS_ACCOUNT_ID
+  if(!session||session.deviceBound!==false||!Object.hasOwn(QA_ACCESS_ACCOUNT_IDS,session.id)
     ||now<QA_ACCESS_START||now>=QA_ACCESS_UNTIL)return stored;
   if(stored?.status==="active"&&(TIER_RANK[stored.tier]||0)>=TIER_RANK.max)return stored;
   return {
@@ -112,7 +112,7 @@ function temporaryQaMembership(session,stored,now=Date.now()){
     status:"active",
     startedAt:QA_ACCESS_START,
     expiresAt:QA_ACCESS_UNTIL,
-    billingPeriod:"weekly",
+    billingPeriod:QA_ACCESS_ACCOUNT_IDS[session.id],
     testOnly:true,
     source:"owner-requested-qa",
     sourceOrderId:null

@@ -175,3 +175,38 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  #aiStudio .ary-ai-message-actions button{font-size:10px;padding:6px 8px}
  #aryAiCodePreview{padding-inline:7px}
 }
+
+/* Unified AI skills and site tools, with accessible response indicator. */
+#aiStudio .ary-ai-unified-tools-heading{
+ grid-column:1/-1;color:#c9f2fa;
+ font-size:12px;font-weight:800;padding:12px 8px 5px;
+ border-top:1px solid #42618a;
+}
+#aiStudio .ary-ai-tools-list .ary-ai-site-tool{
+ border-color:#4e698c;background:#142943;
+}
+#aiStudio .ary-ai-tool-recommendations{
+ display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center;
+}
+#aiStudio .ary-ai-tool-recommendations small{
+ flex-basis:100%;color:#9fc5dc;font-size:10px;
+}
+#aiStudio .ary-ai-tool-recommendations button{
+ background:#1f4461;border:1px solid #4c7b92;
+ color:#f0fcff;border-radius:9px;padding:8px 11px;
+ font-size:11px;cursor:pointer;
+}
+#aiStudio .ary-ai-thinking .ary-ai-bubble{
+ border-style:dashed;color:#bfe7ff;background:#142a43;
+ min-height:22px;position:relative;padding-left:28px;
+}
+#aiStudio .ary-ai-thinking .ary-ai-bubble::before{
+ content:"";position:absolute;left:10px;top:50%;
+ width:9px;height:9px;border-radius:50%;background:#83e0ff;
+ transform:translateY(-50%);
+ animation:aryAiPulse1 1.2s ease-in-out infinite;
+}
+@keyframes aryAiPulse1{50%{opacity:.25;transform:translateY(-50%) scale(.6)}}
+@media(prefers-reduced-motion:reduce){
+ #aiStudio .ary-ai-thinking .ary-ai-bubble::before{animation:none}
+}
