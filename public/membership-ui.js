@@ -36,7 +36,15 @@
   const priceForPeriod = (plan, period) => period === "yearly" ? plan.yearlyPrice : period === "weekly" ? (plan.weeklyPrice || Math.max(1000, Math.round(plan.monthlyPrice * 7 / 3000) * 1000)) : plan.monthlyPrice;
   const periodLabel = period => period === "yearly" ? "Tahunan" : period === "weekly" ? "Mingguan" : "Bulanan";
   const periodUnit = period => period === "yearly" ? "tahun" : period === "weekly" ? "minggu" : "bulan";
-  const periodDuration = period => period === "yearly" ? "365 hari" : period === "weekly" ? "7 hari" : "30 hari";
+  // Durations are tier-specific; old paid invoices keep their recorded days.
+  const planDurationDays=(period,planId)=>{
+    const plan=(state.catalog?.plans||[]).find(p=>p.id===planId);
+    if(period==="yearly")return Number(plan?.yearlyDurationDays||365);
+    const index={starter:0,pro:1,ultra:2,max:3}[planId]??0;
+    if(period==="weekly")return Number(plan?.weeklyDurationDays||[7,14,21,28][index]);
+    return Number(plan?.durationDays||[30,60,90,120][index]);
+  };
+  const periodDuration=(period,planId,recordedDays)=>String(Number(recordedDays)||planDurationDays(period,planId))+" hari";
   const RECEIPT_DISPLAY_MS=40000;
   const paidTimestamp=value=>typeof value==="number"?value:(Date.parse(String(value||""))||0);
   function membershipActive(){
@@ -309,7 +317,7 @@
     const extended=active&&paid&&Number(membership.expiresAt)>paid+(days+0.1)*86400000;
     byId("membershipAccountExpiry").textContent = active
       ? "Aktif sampai " + formatDate(membership.expiresAt) +
-        (extended?" · Termasuk perpanjangan sebelumnya; setiap pembelian "+periodDuration(membership.billingPeriod)+".":"")
+        (extended?" · Termasuk perpanjangan sebelumnya; setiap pembelian "+periodDuration(membership.billingPeriod,membership.tier,membership.durationDays||recent?.durationDays)+".":"")
       : "Pilih paket untuk membuka fasilitas member.";
     renderFeatureLocks();
   }
@@ -346,9 +354,9 @@
       top.append(make("span", "ary-membership-plan-label", plan.badge || plan.name.toUpperCase()));
       card.append(top);
       card.append(make("div", "ary-membership-plan-price", money(price)));
-      card.append(make("div", "ary-membership-plan-period", "per " + periodUnit(state.period)));
+      card.append(make("div", "ary-membership-plan-period", "per paket · "+periodDuration(state.period,plan.id)));
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
-      card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period)));
+      card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period,plan.id)));
       const list = make("ul", "");
       const aiModelsByPeriod={
         weekly:{starter:"Topux 2.4",pro:"Arzrall 2.7",ultra:"OX 3.0",max:"Tirl 3.6"},
@@ -433,7 +441,7 @@
     const row = make("div", "ary-membership-cart-item");
     const copy = make("div", "ary-membership-cart-item-copy");
     copy.append(make("strong", "", plan.name + " · " + periodLabel(state.cart.period)));
-    copy.append(make("small", "", "Masa aktif " + periodDuration(state.cart.period)));
+    copy.append(make("small", "", "Masa aktif " + periodDuration(state.cart.period,plan.id)));
     row.append(copy, make("b", "ary-membership-cart-item-price", money(price)));
     const remove = make("button", "ary-membership-cart-remove", "Hapus");
     remove.type = "button";
@@ -524,7 +532,7 @@
     const price = priceForPeriod(plan, state.period);
     byId("membershipCheckoutTitle").textContent = "Checkout " + plan.name;
     byId("membershipCheckoutSummary").textContent =
-      money(price) + " untuk " + periodDuration(state.period) + ".";
+      money(price) + " untuk " + periodDuration(state.period,plan.id) + ".";
     byId("membershipCart").hidden = true;
     byId("membershipCartToggle").setAttribute("aria-expanded", "false");
     byId("membershipCheckout").hidden = false;
@@ -798,7 +806,7 @@
     details.replaceChildren();
     const rows=[
       ["ID Pesanan",order.id],["Paket",order.planName||order.planId||"Membership"],
-      ["Periode",periodLabel(order.billingPeriod)+" · "+periodDuration(order.billingPeriod)],
+      ["Periode",periodLabel(order.billingPeriod)+" · "+periodDuration(order.billingPeriod,order.planId,order.durationDays)],
       ...(Number(order.accessStartsAt)>0?[["Mulai akses transaksi ini",formatDate(order.accessStartsAt)]]:[]),
       ...(Number(order.accessEndsAt)>0?[["Akhir akses transaksi ini",formatDate(order.accessEndsAt)]]:[]),
       ["Harga paket",money(order.amount)],["Biaya layanan",money(order.feeAmount||0)],
@@ -954,7 +962,7 @@
     <main class="receipt"><div class="brand">ARYANZZ MEMBERSHIP</div><h1 class="title">Bukti Transaksi</h1><div>Dokumen pembayaran digital</div><div class="status">PEMBAYARAN BERHASIL</div>
     <div class="line"><span>ID Pesanan</span><b>${escapeHtml(order.id)}</b></div>
     <div class="line"><span>Paket</span><b>${escapeHtml(order.planName || order.planId || "Membership")}</b></div>
-    <div class="line"><span>Periode</span><b>${periodLabel(order.billingPeriod)} · ${periodDuration(order.billingPeriod)}</b></div>
+    <div class="line"><span>Periode</span><b>${periodLabel(order.billingPeriod)} · ${periodDuration(order.billingPeriod,order.planId,order.durationDays)}</b></div>
     <div class="line"><span>Harga paket</span><b>${escapeHtml(money(order.amount))}</b></div>
     <div class="line"><span>Biaya transaksi</span><b>${escapeHtml(money(order.feeAmount || 0))}</b></div>
     <div class="line total"><span>Total dibayar</span><b>${escapeHtml(money(order.totalAmount || order.amount))}</b></div>
@@ -989,7 +997,7 @@
         periodLabel(order.billingPeriod)));
       copy.append(make("small", "", money(order.totalAmount || order.amount) + " · " + formatDate(order.createdAt)));
       if(order.status==="paid"&&Number(order.accessStartsAt)>0&&Number(order.accessEndsAt)>0)
-        copy.append(make("small","","Akses "+periodDuration(order.billingPeriod)+": "+formatDate(order.accessStartsAt)+" — "+formatDate(order.accessEndsAt)));
+        copy.append(make("small","","Akses "+periodDuration(order.billingPeriod,order.planId,order.durationDays)+": "+formatDate(order.accessStartsAt)+" — "+formatDate(order.accessEndsAt)));
       if (order.transactionId) copy.append(make("small", "", "ID transaksi: " + order.transactionId));
       row.append(copy);
       const rawStatus = String(order.status || "pending").toLowerCase();
@@ -1145,7 +1153,7 @@
       const plan = state.selectedPlan;
       const price = priceForPeriod(plan, period);
       byId("membershipCheckoutSummary").textContent =
-        money(price) + " untuk " + periodDuration(period) + ".";
+        money(price) + " untuk " + periodDuration(period,plan.id) + ".";
     }
     renderPlans();
     byId("membershipPlans").scrollLeft = 0;
