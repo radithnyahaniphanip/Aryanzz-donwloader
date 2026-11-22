@@ -234,7 +234,7 @@ async function compile(job){
     job.percent=22;job.message="Memulai Gradle dan Android SDK…";
     await new Promise((resolve,reject)=>{
       const p=spawn("/opt/gradle/bin/gradle",["--no-daemon","--offline","--max-workers=1","--console=plain","--stacktrace",":app:assembleDebug"],{
-        cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_TOOL_OPTIONS:"-Dfile.encoding=UTF-8"},stdio:["ignore","pipe","pipe"]
+        cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_OPTS:"-Xmx512m -XX:MaxMetaspaceSize=256m -Dfile.encoding=UTF-8",GRADLE_OPTS:"",JAVA_TOOL_OPTIONS:""},stdio:["ignore","pipe","pipe"]
       });
       let tail="",expired=false;
       const watchdog=setTimeout(()=>{expired=true;p.kill("SIGKILL");},600000);
