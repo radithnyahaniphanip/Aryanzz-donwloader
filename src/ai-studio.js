@@ -510,7 +510,7 @@ export async function handleAIStudio(request,env){
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
    // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
    // remains available if an individual image engine is unreachable.
-   const premium=profile.review||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id);
+   const premium=!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id);
    const render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
    const history=await savedMediaSafe(db,user,body,"image",prompt);
    return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
