@@ -352,8 +352,8 @@
       card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period)));
       if(aiAmount)card.append(make("div","ary-membership-ai-credits","✦ "+aiAmount.toLocaleString("id-ID")+" ARYANZZ Credits · Ditambahkan setelah pembayaran lunas"));
       const list = make("ul", "");
-      const access={starter:"Topus 2.4 + OX 2.9",pro:"Topus, OX + Throls 3.4",ultra:"Topus, OX, Throls + Astrail 4.0",max:"Semua modul hingga Opus Extreme"};
-      list.append(make("li","","Modul ARYANZZ AI: "+(access[plan.id]||"Topus 2.4")));
+      const aiModelsByPeriod={weekly:"4 model: Topux 2.4, Arzrall 2.7, OX 3.0, Tirl 3.6",monthly:"8 model termasuk Throls Pro 3.7, Astrail 4.0, Ultra 4.4 dan HX Ultra 4.9",yearly:"12 model termasuk Astra Rail, Zoux Ultra, Throx Folr dan Hour Fix"};
+      list.append(make("li","","Modul ARYANZZ AI: "+aiModelsByPeriod[state.period]+" (akses kumulatif selama periode aktif)"));
       list.append(make("li","","5 tingkat kemampuan AI: Rendah, Medium, High, Extreme, Hard Extreme; setiap tingkat memiliki biaya kredit berbeda"));
       list.append(make("li","","Kredit dari pembelian membership bisa digabung ke saldo lama"));
 
