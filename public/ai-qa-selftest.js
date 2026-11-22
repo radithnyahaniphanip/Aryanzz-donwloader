@@ -94,9 +94,9 @@ async function testConfig(){
  row("Konfigurasi server",failures.length?"fail":"pass",detail,elapsed(start));
 }
 async function testChat(model,effort,title,promptText,codeTest=false){
- const start=Date.now();let answer=null;
+ const start=Date.now();let answer=null,response=null;
  try{
-  const response=await post("chat",{qaTest:true,model,effort,message:promptText});
+  response=await post("chat",{qaTest:true,model,effort,message:promptText});
   answer=String(response.message?.content||"");
   const valid=response.model===model&&answer.trim().length>0;
   if(!valid)throw Object.assign(new Error("Model tidak mengembalikan jawaban sesuai permintaan."),{code:"AI_REPLY_INVALID"});
@@ -115,15 +115,18 @@ async function testChat(model,effort,title,promptText,codeTest=false){
    mediaBox.append(b);
   }else{
    const pass=/\b5\b/.test(answer)||/\blima\b/i.test(answer);
-   row(title,pass?"pass":"fail",pass?"Jawaban benar dari "+response.engine+" · "+answer.slice(0,120):
-    "Jawaban ada tetapi hasil hitung tidak cocok: "+answer.slice(0,155),elapsed(start));
-  }
-  if(response.threadId){
-   try{await post("delete",{threadId:response.threadId});}
-   catch(error){row(title+" · pembersihan","fail","Chat uji tidak terhapus otomatis: "+error.message);}
+   const direct=pass&&!response.usingFallback;
+   row(title,direct?"pass":"fail",direct?"Jawaban benar dari model utama "+response.engine+" · "+answer.slice(0,120):
+    response.usingFallback?"Model utama gagal; respons berasal dari fallback "+response.engine+".":"Jawaban ada tetapi hasil hitung tidak cocok: "+answer.slice(0,155),elapsed(start));
   }
  }catch(error){
   recordFailure(title,error,start);
+ }finally{
+  // A failed syntax check must not leave its successful AI response in history.
+  if(response?.threadId){
+   try{await post("delete",{threadId:response.threadId});}
+   catch(error){row(title+" · pembersihan","fail","Chat uji tidak terhapus otomatis: "+error.message);}
+  }
  }
 }
 async function testImage(){
