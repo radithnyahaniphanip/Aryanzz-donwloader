@@ -59,6 +59,7 @@ const AUTO_MEDIA_METHODS={
   pinterest:["pinterest.direct","pinterest.pindown"],
   reddit:["reddit.rapidsave"],
   soundcloud:["soundcloud.klickaud"],
+  bandcamp:["bandcamp.direct","bandcamp.bandcampdownloader"],
   bilibili:["bilibili.direct"]
 };
 export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11000){
@@ -68,17 +69,18 @@ export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11
   if(source.protocol!=="https:"||source.username||source.password||source.port||input.length>2048)return null;
   const timeout=Math.max(3000,Math.min(14000,Number(timeoutMs)||11000));
   const jobs=methods.map(async method=>{
-    const response=await upstream(config,"/resolve","POST",{method,input:source.href,format:"mp4"}, {},timeout);
+    const audioProvider=platform==="soundcloud"||platform==="bandcamp";
+    const response=await upstream(config,"/resolve","POST",{method,input:source.href,format:audioProvider?"mp3":"mp4",quality:"320"}, {},timeout);
     const body=response.data;
     if(response.status!==200||body?.ok!==true||!Array.isArray(body.downloads))throw Error("Provider tidak menyediakan media");
     const downloads=body.downloads.filter(item=>{
       try{
         const url=new URL(item?.url);
         return url.protocol==="https:"&&!url.username&&!url.password&&!url.port
-          &&/video|audio|mp4|mp3|m4a|webm/i.test(String(item?.type||"")+" "+String(item?.quality||""));
+          &&(audioProvider||/video|audio|mp4|mp3|m4a|webm/i.test(String(item?.type||"")+" "+String(item?.quality||"")));
       }catch{return false}
     }).slice(0,12).map(item=>({
-      url:item.url,type:String(item.type||"video").slice(0,30),
+      url:item.url,type:audioProvider?"audio":String(item.type||"video").slice(0,30),
       quality:String(item.quality||"Sumber").slice(0,60)
     }));
     if(!downloads.length)throw Error("Tidak ada tautan media");
