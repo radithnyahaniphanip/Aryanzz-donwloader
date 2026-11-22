@@ -12,7 +12,8 @@ function publicAudioUrl(raw){
   u.hash="";
   const host=u.hostname.toLowerCase();
   if(!PUBLIC_AUDIO_HOSTS.some(domain=>host===domain||host.endsWith("."+domain))||
-    u.pathname==="/"||u.pathname.length<3)return null;
+    u.pathname==="/"||u.pathname.length<3||
+    /\/(?:login|signin|oauth|account|settings)\b/i.test(u.pathname))return null;
   return u.href;
 }
 function canDownload(raw){return !!(videoId(raw)||publicAudioUrl(raw))}
@@ -34,6 +35,41 @@ async function jsonRequest(path,options={}){
   if(!response.ok||data.ok===false)throw Error(String(data.error||"Server MP3 HTTP "+response.status).slice(0,240));
   return data;
 }
+function requireOnline(status,retry){
+  const online=typeof navigator==="undefined"||navigator.onLine!==false;
+  const mode=window.ARYANZZ_NETWORK_MODE||"online";
+  if(online&&mode!=="offline")return true;
+  if(status){
+    status.replaceChildren?.();
+    status.textContent=online
+      ?"Mode Offline aktif. Aktifkan Online untuk memeriksa dan mengunduh MP3 baru."
+      :"Koneksi internet tidak tersedia. MP3 baru hanya bisa diunduh saat Online.";
+    status.classList?.remove?.("is-ready");
+    if(online&&typeof window.ARYANZZOfflineMedia?.setMode==="function"&&typeof document!=="undefined"){
+      const activate=document.createElement("button");
+      activate.type="button";activate.className="tag ary-mp3-enable-online";
+      activate.textContent="Aktifkan Online";
+      activate.style.cssText="display:block;min-height:38px;margin-top:9px;padding:7px 12px;border-radius:9px";
+      activate.addEventListener("click",async()=>{
+        activate.disabled=true;
+        try{
+          await window.ARYANZZOfflineMedia.setMode("online");
+          status.textContent="Online aktif. Memeriksa sumber audio…";
+          void Promise.resolve(retry?.()).catch(error=>{
+            status.textContent="Pemeriksaan gagal: "+String(error?.message||error).slice(0,110);
+          });
+        }catch{
+          activate.disabled=false;
+          status.textContent="Gagal mengaktifkan Online. Coba tombol Online pada menu Jaringan.";
+          status.append(activate);
+        }
+      });
+      status.append(activate);
+    }
+  }
+  return false;
+}
+
 function showLink(status,href,title){
   const a=document.createElement("a");
   a.className="primary ary-direct-mp3-save";
@@ -44,6 +80,7 @@ function showLink(status,href,title){
 }
 const running=new Set();
 async function download(raw,button,status,bitrate=192){
+  if(!requireOnline(status,()=>download(raw,button,status,bitrate)))return false;
   const id=videoId(raw),publicSource=id?null:publicAudioUrl(raw);
   if(!id&&!publicSource){if(status)status.textContent="Sumber ini tidak menyediakan jalur MP3 publik. Gunakan Cari audio alternatif.";return false}
   const key=id||publicSource;
@@ -191,6 +228,7 @@ async function searchMatchingSource(title,artist,status){
 }
 const autoRunning=new Set();
 async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
+  if(!requireOnline(status,()=>downloadMatchingTrack(metadata,button,status,bitrate)))return false;
   // Never re-label a YouTube recording as a Spotify, Deezer, or other platform track.
   if(metadata.platform!=="youtube"){
     if(status)status.textContent="Pencarian MP3 lintas platform dimatikan. Gunakan file audio dari platform asal.";
@@ -254,12 +292,13 @@ async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
   }
 }
 async function downloadSmart(metadata={},button,status,bitrate=192){
+  if(!requireOnline(status,()=>downloadSmart(metadata,button,status,bitrate)))return false;
   const raw=String(metadata.url||"");
   if(canDownload(raw))return download(raw,button,status,bitrate);
   // Respect the source identity: a Spotify share URL must never silently turn
   // into a YouTube/TikTok remix just because its title resembles another song.
   const name=String(metadata.platform||"platform asal").replace(/[^a-z0-9 -]/gi,"").slice(0,40)||"platform asal";
-  if(status)status.textContent="File MP3 asli belum tersedia dari tautan "+name+". Tidak mengambil lagu dari platform lain.";
+  if(status)status.textContent="MP3 belum tersedia dari "+name+". Sumber lain tidak akan menggantikan lagunya.";
   return false;
 }
 function clock(seconds){
