@@ -174,6 +174,12 @@ assert.ok(membershipBrowser.includes('plan.aiCredits?.[state.period]')&&
  "Every membership card must visibly show the exact credits and featured model");
 assert.ok(membershipBrowser.includes('aiCreditCount.toLocaleString("id-ID")'),
  "Credit number should use Indonesian thousands separators");
+for(const redundant of ["Akses model AI:", "7 tingkat kemampuan AI:", "model lain yang lebih rendah tetap tersedia"]){
+ assert.ok(!membershipBrowser.includes(redundant),
+  "Remove redundant AI-access copy from membership cards for every period: "+redundant);
+}
+assert.ok(membershipBrowser.includes('MODEL AI UNGGULAN')&&membershipBrowser.includes('KREDIT PAKET'),
+ "Model name and allocated credits must remain prominently visible");
 const cardCss=read("public/membership.css");
 assert.ok(cardCss.includes(".ary-membership-ai-benefits")&&cardCss.includes(".ary-membership-ai-benefit strong"),
  "AI credit/model card benefits must be legible at phone widths");
