@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+const require=createRequire(import.meta.url);
+const direct=require("../integrations/apk-builder/direct-webview.cjs");
+const directManifest=direct.androidManifest({packageName:"app.aryanzz.tester",versionCode:1,versionName:"1.0.0",minSdk:23,appName:"Uji Mini Game",internet:false});
+assert.match(directManifest, /app\.aryanzz\.warmup\.MainActivity/);
+assert.match(directManifest, /app\.aryanzz\.tester/);
+assert.ok(!directManifest.includes("android.permission.INTERNET"));
+assert.equal(direct.available(),false,"CI runner lacks the Android image SDK and compiled WebView DEX");
 const port=39143;
 const child=spawn(process.execPath,["integrations/apk-builder/server.cjs"],{
   cwd:process.cwd(),
