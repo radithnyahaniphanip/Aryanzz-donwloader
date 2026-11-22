@@ -1675,6 +1675,7 @@ function socialNetworkPlan(selected=0){
     else if(/429|batas pencarian|rate limit/i.test(message))guidance="Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar sebelum mencoba lagi.";
     else if(/format|kualitas|file melebihi/i.test(message))guidance="Periksa format sumber dan batas ukuran file. Tidak semua platform menyediakan semua kualitas.";
     if(guidance)out.append(make("p","muted",guidance));
+    if(url)window.ARYANZZAudioMP3?.addFallback?.(out,url,"⬇ Coba unduh MP3 · server audio");
     if (url) {
       const link = make("a", "tag", "Buka sumber ↗");
       link.href = url;
@@ -2274,10 +2275,15 @@ function socialNetworkPlan(selected=0){
           play.textContent="✕ Tutup pemutar";play.setAttribute("aria-expanded","true");
         });
         find.addEventListener("click",()=>{
+          const songQuery=[info.title,info.artist].filter(Boolean).join(" ").slice(0,140);
+          if(typeof window.aryanzzFindAudioByTitle==="function"){
+            window.aryanzzFindAudioByTitle(songQuery);
+            return;
+          }
           const mode=$("downloadTitleMode");
           const platform=document.querySelector('#platformPicker button[data-platform="youtube"]');
           const query=$("titleSearch");
-          mode?.click();platform?.click();
+          mode?.click();window.aryanzzAutoSelectPlatform?.("youtube");platform?.click();
           if(query){
             query.value=[info.title,info.artist].filter(Boolean).join(" ").slice(0,140);
             query.dispatchEvent(new Event("input",{bubbles:true}));
@@ -2552,6 +2558,7 @@ function socialNetworkPlan(selected=0){
           );
           const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
           original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
+          if(audioRequested)window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Buat MP3 dari audio · server");
           return;
         }
         box.replaceChildren(make("b","youtube-title",requestedMediaMode==="audio"?"Audio belum tersedia dari penyedia":"Media belum dapat diambil"),make("p","warning",info.error||"Penyedia tidak mengembalikan URL file audio/video yang dapat diunduh."));
