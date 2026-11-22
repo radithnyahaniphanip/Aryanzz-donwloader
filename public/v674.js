@@ -240,7 +240,7 @@ const platformPageSize=20;
 function renderPlatformPage(nextPage){
  if(!picker||!platformCatalog.length)return;
  const query=String(platformSearch?.value||"").normalize("NFKC").trim().toLocaleLowerCase("id-ID");
- const mode=searchType?.value==="image"?"image":"video";
+ const mode=searchType?.value==="image"?"image":searchType?.value==="audio"?"audio":"video";
  const catalogForMode=activeMode==="link"?platformCatalog:platformCatalog.filter(platform=>Array.isArray(platform.searchModes)&&platform.searchModes.includes(mode));
  let matches=catalogForMode;
  if(query){
@@ -509,32 +509,62 @@ const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageI
 if(!mediaCount&&!images.length)showFallback(target,q);
 (items||[]).forEach(item=>{
 if(searchType?.value==="audio"){
-const card=document.createElement("article");card.className="v674-audio-inline-result";
-const main=document.createElement("div");main.className="v674-audio-inline-main";
-const title=document.createElement("b");title.textContent=item.title||"Audio tanpa judul";
-const meta=document.createElement("small");meta.textContent=[platformDisplayName(item.platform)||target.name,duration(item.duration),item.verified?"Audio terverifikasi":"Sumber video"].filter(Boolean).join(" · ");
-main.append(title,meta);
-const action=document.createElement("button");action.type="button";action.className="v674-audio-inline-action";action.textContent=window.ARYANZZAudioMP3?.videoId?.(item.url)?"⬇ Unduh MP3":item.verified&&String(item.extension||"").toLowerCase()==="mp3"?"⬇ Unduh MP3":"♫ Periksa audio";
-action.addEventListener("click",()=>{
-if(window.ARYANZZAudioMP3?.videoId?.(item.url)){
- const feedback=document.createElement("div");feedback.className="v674-audio-feedback muted";feedback.style.cssText="grid-column:1/-1;font-size:12px;line-height:1.5;min-width:0;overflow-wrap:anywhere";
- card.append(feedback);
- window.ARYANZZAudioMP3.download(item.url,action,feedback);return;
-}
-if(item.verified&&String(item.extension||"").toLowerCase()==="mp3"&&item.downloadUrl){
-const link=document.createElement("a");link.href=item.downloadUrl;link.download=(item.title||"aryanzz-audio").replace(/[^a-z0-9 _-]/gi,"").trim().slice(0,70)+".mp3";document.body.append(link);link.click();link.remove();return;
-}
-const input=$("url");if(!input||!item.url)return;
-try{
- const target=new URL(item.url,location.origin);if(target.protocol!=="https:")return;
- const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
- if(platforms[source])setPlatform(source);
- window.ARYANZZMediaIntent={url:target.href,mode:"audio"};
- input.value=target.href;setMode("link");$("analyze")?.click();
- $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
-}catch{};
-});
-card.append(main,action);results.append(card);return;
+ // Audio title search NEVER changes the source platform. A Spotify link is
+ // still a Spotify link; no YouTube, TikTok or similarly titled remix is offered.
+ if(selected!=="all"&&!searchResultBelongsTo(item,selected))return;
+ const card=document.createElement("article");card.className="v674-audio-inline-result";
+ const imageUrl=searchThumbnailUrl(item);
+ if(imageUrl){
+  const art=document.createElement("img");art.src=imageUrl;
+  art.loading="lazy";art.alt="Sampul audio";art.className="v674-audio-inline-art";
+  art.onerror=()=>art.remove();card.append(art);
+ }else{
+  const art=document.createElement("span");art.className="v674-audio-inline-art";
+  art.textContent="♫";card.append(art);
+ }
+ const main=document.createElement("div");main.className="v674-audio-inline-main";
+ const title=document.createElement("b");title.textContent=String(item.title||"Audio").slice(0,115);
+ const meta=document.createElement("small");meta.textContent=[
+  platformDisplayName(item.platform)||target.name,
+  Number(item.duration)>0?duration(item.duration):""
+ ].filter(Boolean).join(" · ");
+ main.append(title,meta);card.append(main);
+ const actions=document.createElement("div");actions.className="v674-audio-inline-actions";
+ const action=document.createElement("button");action.type="button";
+ action.className="v674-audio-inline-action";action.textContent="⬇ Download MP3";
+ const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
+ feedback.setAttribute("aria-live","polite");
+ action.addEventListener("click",()=>{
+  if(item.verified&&String(item.extension||"").toLowerCase()==="mp3"&&item.downloadUrl){
+   const file=document.createElement("a");file.href=item.downloadUrl;
+   file.download=(item.title||"aryanzz-audio").replace(/[^a-z0-9 _-]/gi,"").trim().slice(0,70)+".mp3";
+   document.body.append(file);file.click();file.remove();return;
+  }
+  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
+  void window.ARYANZZAudioMP3?.downloadSmart?.({
+   url:item.url,title:item.title,platform:targetPlatform
+  },action,feedback,192);
+ });
+ actions.append(action);
+ const siteLink=document.createElement("a");siteLink.className="v674-audio-inline-source";
+ siteLink.textContent="▶ Putar di "+(platformDisplayName(item.platform)||target.name);
+ try{
+  const external=new URL(item.url);
+  if(external.protocol==="https:"){siteLink.href=external.href;siteLink.target="_blank";siteLink.rel="noopener noreferrer";actions.append(siteLink)}
+ }catch{}
+ card.append(actions,feedback);
+ if(item.verified===true&&item.previewUrl){
+  try{
+   const media=new URL(item.previewUrl,location.origin);
+   if(media.origin===location.origin&&media.pathname==="/api/social-file"){
+    window.ARYANZZAudioMP3?.mountPlayer?.(card,media.href,{
+     title:item.title,thumbnail:item.thumbnail,
+     platform:platformDisplayName(item.platform)||target.name
+    });
+   }
+  }catch{}
+ }
+ results.append(card);return;
 }
 const card=document.createElement("article");card.className="v674-search-result v737-media-result";
 const thumbnail=searchThumbnailUrl(item);if(thumbnail){const img=document.createElement("img");img.src=thumbnail;img.alt="Pratinjau "+(item.title||"media");img.loading="lazy";img.decoding="async";img.onerror=()=>{img.remove()};card.append(img)}
@@ -590,7 +620,7 @@ if(grid.childElementCount){section.append(head,grid);results.append(section)}
 const sourceNames=[...new Set((items||[]).map(item=>platformDisplayName(item.platform)).filter(Boolean))];
 const youtubeFallbackOnly=mediaCount>0&&selected!=="all"&&selected!=="youtube"&&(items||[]).every(item=>item.platform==="youtube");
 const parts=[];if(mediaCount)parts.push(mediaCount+" video/audio dari "+(youtubeFallbackOnly?"YouTube (cadangan)":sourceNames.length===1?sourceNames[0]:sourceNames.length>1?sourceNames.length+" platform":target.name));if(images.length)parts.push(images.length+" gambar dari "+target.name);
-if(help)help.textContent=youtubeFallbackOnly?(mediaCount+" hasil YouTube ditemukan sebagai sumber cadangan karena pencarian "+target.name+" belum memberikan hasil terverifikasi. Pilih hasil untuk memeriksa dan mengunduh.") : searchType?.value==="audio"?(mediaCount+" pilihan audio dari "+target.name+" · pilih Buat MP3 untuk memeriksa sumber dan format yang tersedia.") : parts.length?parts.join(" · ")+(Number(unavailableCount)>0?" · "+Number(unavailableCount)+" tautan media dilewati":"")+" · pilih hasil untuk melihat atau mengunduh.":"Tidak ada hasil publik yang cocok. Coba kata kunci lain.";
+if(help)help.textContent=youtubeFallbackOnly?(mediaCount+" hasil YouTube ditemukan sebagai sumber cadangan karena pencarian "+target.name+" belum memberikan hasil terverifikasi. Pilih hasil untuk memeriksa dan mengunduh.") : searchType?.value==="audio"?(mediaCount+" hasil dari "+target.name+" · tanpa campuran platform lain.") : parts.length?parts.join(" · ")+(Number(unavailableCount)>0?" · "+Number(unavailableCount)+" tautan media dilewati":"")+" · pilih hasil untuk melihat atau mengunduh.":"Tidak ada hasil publik yang cocok. Coba kata kunci lain.";
 }
 // Setiap pencarian selalu mengambil hasil terbaru; request lama tidak boleh menimpa hasil baru.
 const go=async()=>{
@@ -613,12 +643,12 @@ if(/^https?:\/\/\S+$/i.test(q)){
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;
 // TikTok and all-platform discovery fan out across independent public indexes.
 // Give them time to finish, while keeping normal source searches bounded.
-const searchTimeoutMs=["tiktok","tiktoklite","all"].includes(selected)?60000:34000;
+const searchTimeoutMs=searchType?.value==="audio"?10000:["tiktok","tiktoklite","all"].includes(selected)?60000:34000;
 const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},searchTimeoutMs);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
-const target=selected==="all"?{name:"Semua "+supportedCount+" platform "+(kind==="image"?"gambar":"video"),url:q=>"https://www.google.com/search?q="+encodeURIComponent(q)}:(platforms[selected]||{name:platformDisplayName(selected),url:q=>{const domains=searchDomainsForPlatform(selected);const site=domains.map(domain=>"site:"+domain).join(" OR ");return "https://www.google.com/search?q="+encodeURIComponent((site?site+" ":"")+q)}});
+const target=selected==="all"?{name:"Semua "+supportedCount+" platform "+(kind==="image"?"gambar":kind==="audio"?"audio":"video"),url:q=>"https://www.google.com/search?q="+encodeURIComponent(q)}:(platforms[selected]||{name:platformDisplayName(selected),url:q=>{const domains=searchDomainsForPlatform(selected);const site=domains.map(domain=>"site:"+domain).join(" OR ");return "https://www.google.com/search?q="+encodeURIComponent((site?site+" ":"")+q)}});
 const loading=document.createElement("div");loading.className="v674-search-loading";loading.textContent=kind==="image"?"Mencari gambar dari "+target.name+"…":kind==="audio"?"Mencari musik dan video sumber untuk dibuat MP3 dari "+target.name+"…":selected==="all"?"Mencari judul satu per satu di semua platform video yang didukung…":"Mencari judul dari "+target.name+"…";results.append(loading);
 const btn=$("titleSearchBtn");if(btn){btn.disabled=true;btn.textContent="Mencari…"}
 if(help)help.textContent=selected==="all"?(kind==="image"?"Pencarian judul memeriksa provider gambar yang didukung.":"Pencarian judul mencari hasil pada seluruh domain platform yang terdaftar; YouTube hanya tambahan dalam mode Semua Platform."):kind==="image"?"Mode gambar: hasil gambar publik dari "+target.name+" akan diperiksa sebelum ditampilkan.":kind==="audio"?"Mode audio: hasil audio publik dari "+target.name+" akan diperiksa sebelum dibuat MP3.":"Mode video: hasil judul hanya berasal dari "+target.name+". Tautan diperiksa saat dipilih.";
@@ -643,6 +673,18 @@ imageItems=(data.results||[]).flatMap(group=>(Array.isArray(group?.images)?group
 if(!imageItems.length)throw new Error("Belum ada gambar yang cocok dari "+target.name+". Tidak ada hasil dari platform lain yang akan ditampilkan.");
 }else{
 mediaItems=(Array.isArray(data.results)?data.results:[]).filter(item=>searchResultBelongsTo(item,selected));
+if(kind==="audio"){
+ const found=new Set();
+ mediaItems=mediaItems.filter(item=>{
+   const host=String(item.platform||selected).toLowerCase();
+   const title=String(item.title||"").normalize("NFKC").toLowerCase()
+     .replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+   if(!title)return false;
+   const identity=host+"|"+title;
+   if(found.has(identity))return false;
+   found.add(identity);return true;
+ }).slice(0,12);
+}
 const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
 const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
 if(shouldTryYoutube){
