@@ -5,10 +5,18 @@ const KEY="aryanzz-notifications-v2",ENABLED_KEY="aryanzz.privacy.notifications.
 const enabled=()=>{try{return localStorage.getItem(ENABLED_KEY)!=="0"}catch{return true}};
 const getJSON=(key,fallback)=>{try{const v=JSON.parse(localStorage.getItem(key)||"null");return v??fallback}catch{return fallback}};
 let items=getJSON(KEY,[]);if(!Array.isArray(items))items=[];
-items=items.filter(x=>x&&typeof x.title==="string").slice(0,80);
+// Remove obsolete local release notifications about ad plans. Preserve all
+// genuine download, account, security, and other release notifications.
+const RETIRED_AD_NOTES=new Set([
+ "v2-20261122-progressive-ad-display-2-to-180",
+ "v2-20261122-ads-three-hours-permanent-membership",
+ "v2-20261122-support-promo"
+]);
+items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)).slice(0,80);
 let seenRelease=getJSON(SEEN_KEY,[]);if(!Array.isArray(seenRelease))seenRelease=[];
 const safeWrite=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
 const store=()=>safeWrite(KEY,items.slice(0,80));
+store(); // Persist removal of retired advertising-release notifications.
 const node=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e};
 const unread=()=>items.filter(x=>!x.read).length;
 const updateBadge=()=>{const n=unread();badge.hidden=!enabled()||!n;badge.textContent=n>99?"99+":String(n)};
