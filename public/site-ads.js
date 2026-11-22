@@ -1,14 +1,25 @@
 (()=>{"use strict";
 // Google Auto ads: only use the actual publisher integration after a verified
 // server-side membership check. A demo card is never an advertisement.
-const HOURS=3,COOLDOWN=HOURS*60*60*1000,KEY="aryanzz.site.ads.v1";
+const HOURS=3,COOLDOWN=HOURS*60*60*1000,MINUTE=60*1000,KEY="aryanzz.site.ads.v1";
+// Gaps between eligible ad-script loads on separate user-initiated page visits.
+// A user browsing the same open page will never auto-refresh an AdSense ad.
+// First eligible page view is immediate. After successful loads, the next
+// visit must be >=2m, >=4m, >=7m, ... apart, capped at 3 hours.
+const INTERVALS_MINUTES=Object.freeze([2,4,7,12,20,30,45,60,90,120,180]);
 let injected=false,busy=false;
 const now=()=>Date.now();
 const state=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"{}");return v&&typeof v==="object"?v:{}}catch{return {}}};
 const save=v=>{try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}};
+function nextIntervalMs(record){
+ const previousLoads=Math.max(1,Math.floor(Number(record.successfulLoads)||1));
+ const index=Math.min(previousLoads-1,INTERVALS_MINUTES.length-1);
+ return INTERVALS_MINUTES[index]*MINUTE;
+}
 function shouldSuppress(){
  const s=state(),t=now();
- return Number(s.dismissUntil)>t||Number(s.lastLoadedAt)>t-COOLDOWN;
+ const previous=Number(s.lastLoadedAt)||0;
+ return Number(s.dismissUntil)>t||(previous>0&&previous+nextIntervalMs(s)>t);
 }
 function dismiss(){
  const s=state();
@@ -56,7 +67,15 @@ async function load(){
   script.async=true;script.crossOrigin="anonymous";
   script.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client="+encodeURIComponent(publisher);
   script.addEventListener("load",()=>{
-   const s=state();s.lastLoadedAt=now();save(s);
+   const s=state();
+   // Successful script loads are the only events that advance the schedule;
+   // attempts rejected by AdSense, network errors, or absent publisher IDs
+   // must not advance or manufacture ad impressions.
+   const previous=Number(s.lastLoadedAt)>0;
+   const completed=previous?Math.max(1,Math.floor(Number(s.successfulLoads)||1)):0;
+   s.successfulLoads=Math.min(INTERVALS_MINUTES.length,completed+1);
+   s.lastLoadedAt=now();
+   save(s);
    showDismissControl();
   },{once:true});
   script.addEventListener("error",()=>{injected=false},{once:true});

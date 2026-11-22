@@ -19,7 +19,8 @@ Worker menggunakan `keep_vars = true` agar variabel dashboard tetap dipertahanka
 
 ## Frekuensi dan penolakan iklan
 
-- Auto ads dimuat paling sering sekali setiap **3 jam** per browser (setelah skrip penyedia berhasil dimuat), bukan setiap halaman baru.
+- Iklan pertama boleh dimuat **segera** saat pengguna membuka halaman, jika penayang disetujui, izin iklan aktif, dan hak Membership tidak bebas iklan. Setelah pemuatan skrip berhasil, kesempatan penayangan pada kunjungan pengguna berikutnya memakai jeda bertahap **2 → 4 → 7 → 12 → 20 → 30 → 45 → 60 → 90 → 120 → 180 menit**, lalu tetap **180 menit (3 jam)**. Jeda dihitung antar pemuatan skrip yang berhasil, disimpan pada browser yang sama, dan **bukan jaminan iklan tayang/impresi**.
+- Tidak ada auto-refresh, pemuatan ulang iklan, atau refresh halaman terjadwal. Peluang berikutnya hanya terjadi ketika pengunjung **membuka/memuat ulang halaman dengan tindakannya sendiri** setelah masa jeda berlalu. Ini sesuai larangan auto-refresh iklan AdSense.
 - **Jangan tampilkan ini** atau **Privacy → Jangan tampilkan ini · 3 jam** mengatur penyembunyian iklan selama 3 jam pada browser tersebut dan menavigasi ulang halaman agar skrip iklan tidak lagi dimuat.
 - Browser lain, mode penyamaran, atau penghapusan data situs punya preferensi terpisah. Jaringan periklanan dapat memilih beberapa penempatan atau tidak menayangkan iklan sama sekali; ini bukan janji maksimum jumlah impresi.
 - Tidak ada banner beranda palsu, redirect paksa, atau tombol ke marketplace.
