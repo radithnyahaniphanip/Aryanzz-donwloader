@@ -1,7 +1,7 @@
 /* ARYANZZ V1 — selective text protection.
    Protect decorative/UI copy, but allow normal selection, copy, cut and clearing in media inputs. */
 (()=>{"use strict";
- const allowedSelector="#platformSearch,#url,#aryOutputName,.ary-copy-allowed,[data-copy-allowed='true']";
+ const allowedSelector="#platformSearch,#url,#aryOutputName,#aiStudio,.ary-copy-allowed,[data-copy-allowed='true']";
  const isAllowed=e=>!!(e?.target?.closest?.(allowedSelector));
  const stop=e=>{if(isAllowed(e))return;e.preventDefault();e.stopPropagation();};
  document.addEventListener("contextmenu",stop,true);
@@ -16,8 +16,9 @@
  document.addEventListener("selectionchange",()=>{
    try{
      const field=document.activeElement;
-     if(field&&field.matches?.(allowedSelector))return;
+     if(field?.matches?.(allowedSelector)||field?.closest?.(allowedSelector))return;
      const selection=window.getSelection();
+     if(selection?.anchorNode?.parentElement?.closest?.(allowedSelector)||selection?.focusNode?.parentElement?.closest?.(allowedSelector))return;
      if(selection&&!selection.isCollapsed)selection.removeAllRanges();
      if(field&&/^(INPUT|TEXTAREA)$/.test(field.tagName)&&typeof field.selectionStart==="number"&&field.selectionStart!==field.selectionEnd){
        const caret=field.selectionEnd;field.setSelectionRange(caret,caret);
