@@ -1,0 +1,17 @@
+name: ARYANZZ — One-time real Android APK compiler QA
+on:
+  push:
+    branches: [qa/live-android-apk-compile-20261122]
+permissions:
+  contents: read
+jobs:
+  live-android-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate real production APK build for HTML and Java
+        run: node tests/live-apk-builder-compile.mjs
