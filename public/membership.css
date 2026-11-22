@@ -334,3 +334,10 @@ body .nav button span:last-child{font-size:9px}
   text-decoration:underline;
   text-underline-offset:3px;
 }
+
+/* Member access to the shared bell changelog without crowding the mobile nav. */
+.ary-membership-hero-actions{flex-wrap:wrap}
+.ary-membership-release-trigger{min-height:39px;padding:8px 10px;border:1px solid #4679a0;border-radius:11px;background:#142b45;color:#d2efff;font-size:11px;font-weight:850;cursor:pointer}
+.ary-membership-release-trigger:hover{border-color:#78b8d8;background:#1a3d5f}
+.ary-membership-release-trigger:focus-visible{outline:2px solid #80e6ed;outline-offset:2px}
+@media(max-width:600px){.ary-membership-hero-actions{width:100%;justify-content:flex-start;gap:7px}.ary-membership-release-trigger{flex:0 0 auto}}

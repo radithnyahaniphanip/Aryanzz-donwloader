@@ -1162,6 +1162,9 @@
     byId("membershipPlans").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
+  byId("membershipReleaseNotes")?.addEventListener("click", () => {
+    document.getElementById("aryNotifBell")?.click();
+  });
   document.addEventListener("click", event => {
     const target = event.target instanceof Element ? event.target : null;
     if (target && (target.closest('[data-panel="membership"]') || target.closest('[data-nav="membership"]'))) {

@@ -90,7 +90,7 @@ window.addEventListener("aryanzz:download-failed",e=>{
  add("download","Unduhan gagal",sanitize(d.error||"File belum dapat diproses.")+" · Kamu dapat mencoba tautan atau kualitas lain.");
 });
 function close(){panel.hidden=true;bell.setAttribute("aria-expanded","false")}
-bell.addEventListener("click",()=>{panel.hidden=!panel.hidden;bell.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden)render()});
+bell.addEventListener("click",()=>{panel.hidden=!panel.hidden;bell.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden){render();void loadReleaseNotes()}});
 $("aryNotifClose")?.addEventListener("click",close);
 $("aryNotifReadAll")?.addEventListener("click",()=>{items.forEach(n=>n.read=true);store();render()});
 panel.querySelectorAll("[data-notif-filter]").forEach(button=>button.addEventListener("click",()=>{
