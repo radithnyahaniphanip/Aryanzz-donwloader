@@ -2286,7 +2286,7 @@ function socialNetworkPlan(selected=0){
         const actions=make("div","ary-audio-v2-actions");
         const play=make("button","primary ary-audio-v2-play","▶ Putar di sini");
         play.type="button";play.setAttribute("aria-expanded","false");
-        const find=make("button","tag ary-audio-v2-find","⬇ Unduh MP3");
+        const find=make("button","tag ary-audio-v2-find","⬇ Download MP3");
         find.type="button";
         const player=make("div","ary-audio-v2-player");player.hidden=true;
         const note=make("small","ary-audio-v2-note","MP3 dicari dari sumber publik yang cocok, bukan dari stream Spotify.");
@@ -2589,7 +2589,7 @@ function socialNetworkPlan(selected=0){
           const direct=!!audioEngine?.canDownload?.(url.href);
           const recognizedTitle=!!audioEngine?.usefulTrackTitle?.(info.title||"");
           if(direct||recognizedTitle){
-            const downloadButton=make("button","primary ary-audio-one-tap","⬇ Unduh MP3");
+            const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3");
             downloadButton.type="button";downloadButton.style.cssText="min-height:44px;max-width:100%;width:100%;border-radius:12px";
             const feedback=make("div","ary-audio-one-tap-state muted","");
             feedback.setAttribute("aria-live","polite");feedback.style.cssText="font-size:12px;line-height:1.5;overflow-wrap:anywhere";
