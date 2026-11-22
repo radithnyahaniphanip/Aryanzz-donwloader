@@ -2,9 +2,32 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const root = $("codeToApk"); if (!root) return;
-const codeBox = $("aryApkSource"),frame=$("aryApkPreview");
+const codeBox=$("aryApkSource"),frame=$("aryApkPreview"),fullFrame=$("aryApkPreviewFull"),previewOverlay=$("aryApkPreviewOverlay");
 const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><p>Base ARYANZZ APK</p><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
-let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[];
+let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null;
+const DRAFT_KEY="aryanzz.apk.sourceDraft.v2";
+const readDraft=()=>{try{return localStorage.getItem(DRAFT_KEY)}catch{return null}};
+const storeDraft=()=>{try{localStorage.setItem(DRAFT_KEY,codeBox.value)}catch{}};
+function markDraftChanged(){clearTimeout(draftTimer);draftTimer=setTimeout(storeDraft,250);validate()}
+function isLargeInteractiveApp(source){
+ return /<canvas\b|requestAnimationFrame\s*\(|\bgame[-_ ]?area\b|addEventListener\s*\(\s*["'](?:pointerdown|touchstart|touchmove|keydown)|\bphaser\b|\bthree\s*\.\s*(?:WebGLRenderer|Scene)\b/i.test(source);
+}
+function closePreview(){
+ if(previewOverlay.hidden)return;
+ previewOverlay.hidden=true;
+ document.body.classList.remove("ary-apk-preview-open");
+ fullFrame.srcdoc="";
+ $("aryApkExpand").focus({preventScroll:true});
+}
+function openPreview(info){
+ if(!info||info.errors.length||info.language!=="html")return status("Preview hanya untuk HTML/CSS/JavaScript yang valid.",true);
+ previewOverlay.hidden=false;
+ document.body.classList.add("ary-apk-preview-open");
+ fullFrame.srcdoc=info.source;
+ $("aryApkClosePreview").focus({preventScroll:true});
+ status("Preview layar besar aktif. Ketuk Tutup untuk kembali ke editor.");
+}
+
 function sourceInfo(){return window.ARYANZZParseApkSource.parse(codeBox.value)}
 function showSourceInfo(data){
  const label=$("aryApkDetected");
@@ -50,9 +73,14 @@ function html(source){
 }
 function preview(){
  const info=sourceInfo();
- if(info.errors.length||info.language!=="html")return status(info.errors.join(" ")||"Preview hanya untuk HTML, CSS, atau JavaScript.",true);
- frame.srcdoc=html(info.source);
- status("Preview kode gabungan dijalankan dalam iframe terisolasi.");
+ if(info.errors.length||info.language!=="html")return status(info.errors.join(" ")||"Preview hanya untuk HTML, CSS atau JavaScript.",true);
+ if(isLargeInteractiveApp(info.source)&&window.matchMedia("(max-width: 810px)").matches){
+  frame.srcdoc="";
+  openPreview(info);
+ }else{
+  frame.srcdoc=info.source;
+  status("Preview asli berjalan. Ketuk Perbesar untuk tampilan layar besar.");
+ }
 }
 function requirements(info){
  const appNameOk=name().length>=2&&name().length<=40,pkgOk=/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(pkg());
@@ -74,7 +102,14 @@ function validate(){
  for(const [label,ok] of items){const row=document.createElement("div");row.className="ary-apk-req";row.dataset.ok=String(ok);row.setAttribute("role","listitem");row.textContent=(ok?"✓ ":"○ ")+label;list.append(row)}
  const okay=items.every(([,ok])=>ok);
  $("aryApkExport").disabled=!okay||busy;
- $("aryApkBuild").disabled=!okay||busy||!buildAvailable||!supportedLanguages.includes(info.language);
+ const canBuild=okay&&!busy&&buildAvailable&&supportedLanguages.includes(info.language);
+ const btn=$("aryApkBuild");btn.disabled=!canBuild;
+ const reason=busy?"Build sedang berjalan; pantau progres di bawah."
+  :!okay?"Lengkapi persyaratan yang belum bertanda centang."
+  :!buildAvailable?"Mesin APK belum aktif. Lihat status server di bawah."
+  :!supportedLanguages.includes(info.language)?"Runtime kode ini tidak didukung mesin APK."
+  :"Semua persyaratan terpenuhi. Build APK siap digunakan.";
+ $("aryApkBuildHelp").textContent=reason;btn.title=reason;
  return okay;
 }
 function b16(n){return Uint8Array.of(n&255,(n>>>8)&255)}function b32(n){return Uint8Array.of(n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255)}
@@ -204,35 +239,45 @@ async function exportProject(){
 }
 const sleep=n=>new Promise(resolve=>setTimeout(resolve,n));
 async function build(){
- if(!buildAvailable||busy||!validate()||!supportedLanguages.includes(sourceInfo().language))return status("Build tidak dapat dimulai. Periksa persyaratan dan status mesin APK.",true);
- busy=true;validate();$("aryApkInstall").hidden=true;progress(0,"Mengirim proyek ke mesin build…");
- try{
- const png=await icon(),base64=btoa(Array.from(png,n=>String.fromCharCode(n)).join(""));
  const info=sourceInfo();
- const payload={language:info.language,source:info.source,appName:name(),packageName:pkg(),versionName:$("aryApkVersionName").value.trim(),versionCode:Number($("aryApkVersionCode").value),minSdk:Number($("aryApkMinSdk").value),internet:$("aryApkInternet").checked,iconBase64:base64};
- const response=await fetch("/api/apk-builder/build",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}),result=await response.json().catch(()=>({}));
- if(!response.ok||!result.jobId)throw Error(result.error||"Mesin build belum menerima pekerjaan.");
- for(let n=0;n<180;n++){
-  await sleep(3000);
-  const r=await fetch("/api/apk-builder/build/"+encodeURIComponent(result.jobId),{cache:"no-store",credentials:"same-origin"}),out=await r.json().catch(()=>({}));
-  if(!r.ok||out.state==="failed")throw Error(out.error||"Build gagal.");
-  if(out.state==="completed"){
-   const url=new URL(out.downloadUrl,location.origin);
-   if(url.origin!==location.origin||!url.pathname.startsWith("/api/apk-builder/download/"))throw Error("Tautan APK tidak valid.");
-   const a=$("aryApkInstall");a.href=url.pathname+url.search;a.download=name().replace(/[^a-z0-9_-]/gi,"-")+".apk";a.hidden=false;
-   progress(100,"APK berhasil dikompilasi");saveLastApkVersion();status("APK siap diunduh. Instalasi harus disetujui pengguna Android.");return;
+ if(busy)return status("Build sedang berjalan; lihat progresnya.",true);
+ if(!validate())return status("Lengkapi semua persyaratan kode dan identitas APK.",true);
+ if(!buildAvailable)return status("Mesin Build APK belum aktif. Coba periksa status server.",true);
+ if(!supportedLanguages.includes(info.language))return status("Runtime kode belum didukung: "+info.language,true);
+ busy=true;validate();$("aryApkInstall").hidden=true;
+ progress(3,"Mengirim proyek ke mesin Android…");
+ status("Mengirim "+info.language.toUpperCase()+" ke mesin kompilasi APK…");
+ try{
+  const png=await icon(),base64=btoa(Array.from(png,n=>String.fromCharCode(n)).join(""));
+  const payload={language:info.language,source:info.source,appName:name(),packageName:pkg(),versionName:$("aryApkVersionName").value.trim(),versionCode:Number($("aryApkVersionCode").value),minSdk:Number($("aryApkMinSdk").value),internet:$("aryApkInternet").checked,iconBase64:base64};
+  const response=await fetch("/api/apk-builder/build",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.jobId)throw Error(result.error||"Mesin menolak proyek (HTTP "+response.status+").");
+  status("Build diterima, ID "+result.jobId.slice(0,8)+". Memantau kompilasi…");
+  for(let n=0;n<180;n++){
+   await sleep(3000);
+   const r=await fetch("/api/apk-builder/build/"+encodeURIComponent(result.jobId),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(18000)});
+   const out=await r.json().catch(()=>({}));
+   if(!r.ok||out.state==="failed")throw Error(out.error||"Build gagal (HTTP "+r.status+").");
+   if(out.state==="completed"){
+    const url=new URL(out.downloadUrl,location.origin);
+    if(url.origin!==location.origin||!url.pathname.startsWith("/api/apk-builder/download/"))throw Error("Tautan APK tidak valid.");
+    const a=$("aryApkInstall");a.href=url.pathname+url.search;a.download=name().replace(/[^a-z0-9_-]/gi,"-")+".apk";a.hidden=false;
+    progress(100,"APK berhasil dikompilasi");saveLastApkVersion();
+    status("APK asli berhasil dibuat. Unduh APK untuk menginstal di Android.");return;
+   }
+   progress(Math.min(99,Number(out.percent)||0),out.message||"Kompilasi berlangsung…");
+   if(n%5===0)status((out.message||"Mesin sedang bekerja")+" ("+Math.min(99,Number(out.percent)||0)+"%).");
   }
-  progress(Math.min(99,Number(out.percent)||0),out.message||"Kompilasi Android berlangsung…");
- }
- throw Error("Build melebihi batas waktu.");
- }catch(e){progress(0,"Build belum berhasil");status("Build gagal: "+e.message,true)}
+  throw Error("Build melebihi batas waktu. Coba lagi atau lihat status mesin.");
+ }catch(e){progress(0,"Build belum berhasil");status("Build APK gagal: "+String(e.message||e),true)}
  finally{busy=false;validate()}
 }
 async function availability(){
  if(busy)return;
  let message="Ekspor ZIP tersedia. Mesin APK belum siap atau kunci server belum dipasang.";
  try{
-  const r=await fetch("/api/apk-builder/config",{cache:"no-store",credentials:"same-origin"}),j=r.ok?await r.json():{};
+  const r=await fetch("/api/apk-builder/config",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(15000)}),j=r.ok?await r.json():{};
   buildAvailable=j.enabled===true&&j.platform==="android-sdk";
   supportedLanguages=buildAvailable&&Array.isArray(j.languages)?j.languages.filter(x=>["html","javascript","css","java","python"].includes(x)):[];
   if(!buildAvailable&&j.message)message=j.message;
@@ -241,8 +286,31 @@ async function availability(){
  if(buildAvailable)status("Mesin Android aktif: "+supportedLanguages.map(x=>x.toUpperCase()).join(", ")+". Build APK mengompilasi hasil nyata.");
  else status(message);
 }
-codeBox.value=sample;
-codeBox.addEventListener("input",validate);
+const savedDraft=readDraft();
+codeBox.value=savedDraft===null?sample:savedDraft;
+codeBox.addEventListener("input",markDraftChanged);
+$("aryApkSelectAll").addEventListener("click",()=>{
+ codeBox.focus();codeBox.setSelectionRange(0,codeBox.value.length);
+ status("Semua kode dipilih. Gunakan potong, salin, atau hapus dari keyboard.");
+});
+$("aryApkClear").addEventListener("click",()=>{
+ if(!codeBox.value)return status("Editor sudah kosong.");
+ lastClearedSource=codeBox.value;
+ codeBox.value="";codeBox.dispatchEvent(new Event("input",{bubbles:true}));
+ storeDraft();$("aryApkUndoClear").hidden=false;
+ frame.srcdoc="";closePreview();
+ status("Seluruh kode dihapus. Ketuk Batalkan Hapus untuk mengembalikannya.");
+});
+$("aryApkUndoClear").addEventListener("click",()=>{
+ if(lastClearedSource===null)return;
+ codeBox.value=lastClearedSource;lastClearedSource=null;
+ codeBox.dispatchEvent(new Event("input",{bubbles:true}));storeDraft();
+ $("aryApkUndoClear").hidden=true;
+ status("Kode yang dihapus berhasil dikembalikan.");
+});
+$("aryApkExpand").addEventListener("click",()=>openPreview(sourceInfo()));
+$("aryApkClosePreview").addEventListener("click",closePreview);
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!previewOverlay.hidden)closePreview()});
 ["aryApkName","aryApkPackage","aryApkVersionName","aryApkVersionCode","aryApkMinSdk","aryApkInternet"].forEach(id=>$(id).addEventListener("input",validate));
 $("aryApkUpload").addEventListener("change",async event=>{
  const file=event.target.files?.[0];if(!file)return;
@@ -255,7 +323,7 @@ $("aryApkUpload").addEventListener("change",async event=>{
  if(hint&&!sourceInfo().language&&!sourceInfo().hasFences){
   codeBox.value=String.fromCharCode(96,96,96)+hint+"\n"+importedText+"\n"+String.fromCharCode(96,96,96);
  }
- $("aryApkFileName").textContent=file.name;validate();
+ $("aryApkFileName").textContent=file.name;codeBox.dispatchEvent(new Event("input",{bubbles:true}));
  status("Kode dari "+file.name+" siap diperiksa.");
 });
 $("aryApkIconInput").addEventListener("change",async event=>{
@@ -266,7 +334,7 @@ $("aryApkIconInput").addEventListener("change",async event=>{
 $("aryApkPreviewBtn").addEventListener("click",preview);
 $("aryApkExport").addEventListener("click",exportProject);
 $("aryApkBuild").addEventListener("click",build);
-renderLastApkVersion();validate();preview();availability();
+renderLastApkVersion();validate();availability();
 // SPA navigation can open this tool after the Android compiler finishes booting.
 // Recheck the real backend on every visit, not only on the first page load.
 document.addEventListener("click",event=>{
