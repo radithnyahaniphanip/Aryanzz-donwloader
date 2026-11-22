@@ -367,6 +367,11 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-ai-studio-smoke.mjs
+      - name: Probe one real ARYANZZ Topus chat response (diagnostic)
+        continue-on-error: true
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-ai-inference-probe.mjs
       - name: Install Playwright for live desktop and Android-emulation QA
         timeout-minutes: 5
         run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
