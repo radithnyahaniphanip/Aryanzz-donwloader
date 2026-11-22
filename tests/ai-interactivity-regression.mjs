@@ -28,6 +28,7 @@ const html=read("public/index.html"),chat=read("public/ai-studio.js"),apk=read("
 const css=read("public/ai-studio.css"),textGuard=read("public/text-protection.js"),api=read("src/ai-studio.js");
 assert.ok(textGuard.includes("#aiStudio"),"AI chat must opt in to native long-press selection");
 assert.ok(textGuard.includes("withinAllowed(selection?.anchorNode)"),"selectionchange must keep chat selection");
+assert.ok(textGuard.includes("withinAllowed(selection.anchorNode)")&&textGuard.includes('["copy","cut","keydown","contextmenu"]'),"Copy from document/body must honor the current AI text selection");
 assert.ok(css.includes("#aiStudio .ary-ai-message-actions"),"Message controls need responsive styling");
 assert.ok(css.includes("#aryAiCodePreview")&&css.includes("100dvh"),"Game preview must occupy the device screen");
 for(const word of ["Salin","Edit & kirim ulang","Hapus","⇢ Code to APK"]){
