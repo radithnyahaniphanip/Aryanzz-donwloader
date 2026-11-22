@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const script=read("public/audio-direct-mp3.js"),page=read("public/downloader.js");
+const stylesheet=read("public/audio-result-clean.css");
+const requests=[],downloads=[];
+const goodId="YE7VzlLtp-4",altId="dQw4w9WgXcQ";
+const events=[
+ {title:"DJ TABOLA BALE - Official Audio",channel:"Verified artist",url:"https://www.youtube.com/watch?v="+goodId},
+ {title:"DJ TABOLA BALE Slowed + Reverb",channel:"Uploader",url:"https://www.youtube.com/watch?v="+altId}
+];
+const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
+const fakeFetch=async(path,options={})=>{
+ requests.push({path,body:options.body?JSON.parse(options.body):null});
+ if(path==="/api/search")return reply({ok:true,results:events});
+ if(path==="/api/scrapr/youtube/audio/jobs")return reply({ok:true,id:"00000000-0000-0000-0000-000000000001"},202);
+ if(path==="/api/scrapr/youtube/audio/jobs/00000000-0000-0000-0000-000000000001")
+  return reply({ok:true,status:"ready",fileReady:true,progress:100,title:"DJ TABOLA BALE",bytes:123456});
+ throw Error("Unexpected mock request "+path);
+};
+const context=vm.createContext({
+ window:{},URL,AbortSignal,fetch:fakeFetch,console,
+ setTimeout:callback=>{queueMicrotask(callback);return 1},
+ document:{
+  createElement(tag){
+   const el={tag,style:{},textContent:"",href:"",download:"",append(){},addEventListener(){},classList:{add(){}},click(){downloads.push({href:this.href,download:this.download})}};
+   return el;
+  },
+  createTextNode(text){return {text}}
+ }
+});
+vm.runInContext(script,context,{filename:"audio-direct-mp3.js"});
+const ctrl=context.window.ARYANZZAudioMP3;
+assert.equal(typeof ctrl.downloadMatchingTrack,"function");
+assert.equal(ctrl.usefulTrackTitle("DJ TABOLA BALE"),true);
+assert.equal(ctrl.usefulTrackTitle("Track Spotify"),false);
+const selected=ctrl.selectMatchingTrack(events,"DJ TABOLA BALE","");
+assert.equal(selected.url,events[0].url,"Official audio with exact song name wins");
+assert.equal(ctrl.selectMatchingTrack(events,"Different Song","").reason,"no_match");
+const twoCopies=[
+ {title:"DJ TABOLA BALE",url:"https://youtube.com/watch?v="+goodId,channel:"Uploader A"},
+ {title:"DJ TABOLA BALE",url:"https://youtube.com/watch?v="+altId,channel:"Uploader B"}
+];
+assert.equal(ctrl.selectMatchingTrack(twoCopies,"DJ TABOLA BALE","").reason,"ambiguous",
+ "Do not randomly download the wrong recording if identical titles have no artist metadata");
+assert.equal(ctrl.selectMatchingTrack([
+ {title:"Tabola Bale",url:events[0].url,channel:"Unknown"}
+],"Tabola Bale","Original Artist").reason,"no_match","Artist mismatch must block MP3");
+assert.equal(ctrl.selectMatchingTrack([
+ {title:"Tabola Bale",url:events[0].url,channel:"Original Artist Official"}
+],"Tabola Bale","Original Artist").url,events[0].url);
+const status={
+ textContent:"",inner:[],classList:{add(){}},
+ replaceChildren(...els){this.inner=els;this.textContent="";},
+ append(...els){this.inner.push(...els);}
+};
+const button={textContent:"⬇ Download MP3",disabled:false};
+const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"spotify"},button,status,192);
+assert.equal(ok,true);
+assert.ok(requests.some(r=>r.path==="/api/search"&&r.body.query==="DJ TABOLA BALE"));
+const job=requests.find(r=>r.path==="/api/scrapr/youtube/audio/jobs");
+assert.equal(job.body.videoId,goodId,"Selected candidate ID must reach the actual MP3 job backend");
+assert.equal(job.body.bitrate,192);
+assert.equal(downloads.length,1,"Ready MP3 file must trigger Chrome's audio download");
+assert.ok(downloads[0].href.endsWith("/file")&&downloads[0].download.endsWith(".mp3"));
+assert.equal(button.disabled,false);
+assert.ok(page.includes('const find=make("button","tag ary-audio-v2-find","⬇ Download MP3")'));
+assert.ok(page.includes('await window.ARYANZZAudioMP3?.downloadSmart?.('));
+assert.ok(page.includes('window.ARYANZZAudioMP3?.downloadSmart?.({'));
+assert.ok(page.includes('downloadState.hidden=false;'));
+assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
+assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
+console.log("ARYANZZ Spotify one-tap MP3: song identity, remix rejection, no wrong artist, server job, MP3 browser handoff PASS");
