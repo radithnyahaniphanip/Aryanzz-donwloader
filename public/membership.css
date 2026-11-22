@@ -335,3 +335,13 @@ body .nav button span:last-child{font-size:9px}
   text-underline-offset:3px;
 }
 
+
+/* Payment confirmation auto-dismisses visually; paid audit remains in history. */
+#membership #membershipReceipt[hidden],#membership #membershipPayment[hidden]{display:none!important}
+#membership #membershipStatus:empty{display:none!important}
+#membership .ary-auto-receipt-row{min-width:0;flex-wrap:wrap;align-items:baseline}
+#membership .ary-auto-receipt-row>strong{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:640px){
+ #membership .ary-membership-receipt{max-width:100%}
+ #membership .ary-auto-receipt-row{gap:5px}
+}
