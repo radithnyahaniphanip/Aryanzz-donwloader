@@ -138,11 +138,16 @@ function selectMatchingTrack(items,title,artist){
   const candidates=(Array.isArray(items)?items:[]).map(item=>candidateMatch(item,title,artist))
     .filter(Boolean).sort((a,b)=>b.score-a.score||Number(b.exact)-Number(a.exact));
   const best=candidates[0];
-  if(!best)return {reason:"no_match"};
-  const second=candidates.find(item=>item.id!==best.id);
-  // With no artist information, two similarly scored uploads may be different recordings.
-  if(second&&!best.artistKnown&&best.score-second.score<8)return {reason:"ambiguous"};
-  return {url:best.item.url,title:best.item.title,channel:best.item.channel||best.item.uploader||"",score:best.score};
+  if(!best)return {reason:"no_match",candidates:[]};
+  const unique=[...new Map(candidates.map(candidate=>[candidate.id,candidate])).values()];
+  const options=unique.slice(0,4).map(candidate=>({
+    url:candidate.item.url,title:candidate.item.title,
+    channel:candidate.item.channel||candidate.item.uploader||"",score:candidate.score
+  }));
+  const second=unique[1];
+  // Never guess between similarly scored recordings when the artist is unknown.
+  if(second&&!best.artistKnown&&best.score-second.score<8)return {reason:"ambiguous",candidates:options};
+  return {...options[0],candidates:options};
 }
 async function searchMatchingSource(title,artist,status){
   const q=[title,String(artist||"").trim()].filter(Boolean).join(" ").slice(0,160);
@@ -150,7 +155,7 @@ async function searchMatchingSource(title,artist,status){
     ["/api/search",{query:q}],
     ["/api/social/search",{query:q,platform:"youtube",mediaType:"audio"}]
   ];
-  let uncertain=false;
+  let uncertain=false,alternativeMatches=[];
   for(const [endpoint,body] of endpoints){
     if(status)status.textContent="Mencari rekaman audio yang cocok…";
     try{
@@ -158,10 +163,24 @@ async function searchMatchingSource(title,artist,status){
         body:JSON.stringify(body),signal:AbortSignal.timeout(24000)});
       const selected=selectMatchingTrack(result.results,title,artist);
       if(selected.url)return selected;
-      if(selected.reason==="ambiguous")uncertain=true;
+      if(selected.reason==="ambiguous"){
+        uncertain=true;
+        alternativeMatches.push(...(selected.candidates||[]));
+      }
     }catch(error){if(status)status.textContent="Mencoba penyedia pencarian cadangan…";}
   }
-  return {reason:uncertain?"ambiguous":"no_match"};
+  if(uncertain){
+    const selected=selectMatchingTrack(alternativeMatches,title,artist);
+    if(selected.url)return selected;
+    const candidates=(selected.candidates||alternativeMatches)
+      .filter(item=>videoId(item.url));
+    const seen=new Set();
+    return {reason:"ambiguous",candidates:candidates.filter(item=>{
+      const id=videoId(item.url);if(!id||seen.has(id))return false;
+      seen.add(id);return true;
+    }).slice(0,4)};
+  }
+  return {reason:"no_match",candidates:[]};
 }
 const autoRunning=new Set();
 async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
@@ -182,10 +201,32 @@ async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
         status.textContent=chosen.reason==="ambiguous"
           ?"Ada beberapa rekaman dengan judul serupa. Pilih yang tepat agar tidak mengunduh lagu yang salah."
           :"Belum ada rekaman audio publik yang cocok dan dapat dipilih otomatis.";
-        const see=document.createElement("button");see.type="button";see.className="tag";
-        see.textContent="Lihat pilihan audio";see.style.cssText="margin-top:8px;min-height:38px";
-        see.addEventListener("click",()=>window.aryanzzFindAudioByTitle?.([title,artist].filter(Boolean).join(" ")));
-        status.append(document.createTextNode(" "),see);
+        const choices=Array.isArray(chosen.candidates)?chosen.candidates:[];
+        if(chosen.reason==="ambiguous"&&choices.length){
+          const list=document.createElement("div");
+          list.className="ary-audio-inline-choices";
+          const prompt=document.createElement("small");
+          prompt.textContent="Pilih rekaman yang sesuai untuk membuat MP3:";
+          list.append(prompt);
+          for(const candidate of choices){
+            const option=document.createElement("button");
+            option.type="button";option.className="tag ary-audio-candidate";
+            option.textContent=String(candidate.title||"Audio").slice(0,95)+
+              (candidate.channel?" · "+String(candidate.channel).slice(0,55):"");
+            option.addEventListener("click",()=>{
+              status.replaceChildren();
+              status.textContent="Rekaman dipilih. Membuat MP3 dari sumber audio publik…";
+              void download(candidate.url,option,status,bitrate);
+            });
+            list.append(option);
+          }
+          status.append(list);
+        }else{
+          const see=document.createElement("button");see.type="button";see.className="tag";
+          see.textContent="Cari manual";see.style.cssText="margin-top:8px;min-height:38px";
+          see.addEventListener("click",()=>window.aryanzzFindAudioByTitle?.([title,artist].filter(Boolean).join(" ")));
+          status.append(document.createTextNode(" "),see);
+        }
       }
       return false;
     }
