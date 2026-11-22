@@ -109,7 +109,7 @@ function updateCost(){
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
- $("aryAiCost").textContent=hasCredits()?cost+" Credits / "+(video?"video "+(videoDuration?.value||5)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
+ $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
