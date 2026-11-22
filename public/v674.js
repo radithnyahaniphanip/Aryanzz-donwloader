@@ -5,9 +5,7 @@ function initSearch(){
 const a=$("downloadLinkMode"),b=$("downloadTitleMode"),x=$("linkModePanel"),y=$("titleModePanel"),picker=$("platformPicker");
 const results=$("titleSearchResults"),help=$("titleSearchHelp"),searchInput=$("titleSearch"),searchType=$("titleSearchType"),platformSearch=$("platformSearch");
 const linkInput=$("url"),linkLabel=$("linkModePanel")?.querySelector("label");
-// Hanya sediakan pencarian Video dan Gambar; konversi MP4 ke MP3 berada di Pusat Alat.
-// All-platform mode searches the complete supported platform list.
-searchType?.querySelectorAll('option[value="audio"]').forEach(node=>node.remove());
+// Audio is a first-class search type; do not silently remove it at runtime.
 const platforms={
  youtube:{name:"YouTube",url:q=>"https://www.youtube.com/results?search_query="+encodeURIComponent(q)},
  tiktok:{name:"TikTok",url:q=>"https://www.tiktok.com/search?q="+encodeURIComponent(q)},
@@ -42,7 +40,7 @@ let platformPageTitle=Math.max(1,Math.min(50,Number(restoredPlatformSession?.pla
 let platformCatalog=[],platformPage=activeMode==="title"?platformPageTitle:platformPageLink;
 if(platformSearch&&typeof restoredPlatformSession?.platformQuery==="string")platformSearch.value=restoredPlatformSession.platformQuery;
 if(searchInput&&typeof restoredPlatformSession?.titleValue==="string")searchInput.value=restoredPlatformSession.titleValue;
-if(searchType&&["video","image"].includes(restoredPlatformSession?.searchType))searchType.value=restoredPlatformSession.searchType;
+if(searchType&&["video","audio","image"].includes(restoredPlatformSession?.searchType))searchType.value=restoredPlatformSession.searchType;
 const persistPlatformSession=()=>{
  try{sessionStorage.setItem(PLATFORM_SESSION_KEY,JSON.stringify({
   selected,activeMode,platformPage,platformPageLink,platformPageTitle,
@@ -98,7 +96,7 @@ const setMode=v=>{
  const modes=entry?.inputModes||["link","search"];
  const canLink=selected==="all"||modes.includes("link");
  const canSearch=selected==="all"||modes.includes("search");
- const searchKind=searchType?.value==="image"?"image":"video";
+ const searchKind=searchType?.value==="image"?"image":searchType?.value==="audio"?"audio":"video";
  const canSearchKind=selected==="all"
   ?(!platformCatalog.length||platformCatalog.some(platform=>(platform.searchModes||[]).includes(searchKind)&&!platform.aliasOf))
   :canSearch&&(entry?.searchModes||[]).includes(searchKind);
@@ -155,7 +153,7 @@ const setPlatform=(id,options={})=>{
   btn.classList.toggle("active",active);btn.setAttribute("aria-pressed",String(active));
  });
  const modes=entry?.mediaModes||[];
- const searchMode=searchType?.value==="image"?"image":"video";
+ const searchMode=searchType?.value==="image"?"image":searchType?.value==="audio"?"audio":"video";
  const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(searchMode)&&!platform.aliasOf).length;
  const name=selected==="all"?"Semua "+supportedCount+" platform "+(searchMode==="image"?"gambar":"video"):(platforms[selected]?.name||entry?.name||selected);
  const guide=PLATFORM_GUIDES[selected]||{};
@@ -208,7 +206,7 @@ linkInput?.addEventListener("paste",()=>setTimeout(detectPlatformFromPastedLink,
 setMode(activeMode);
 const updateSearchHelp=()=>{
  if(!help)return;
- const mode=searchType?.value==="image"?"image":"video";
+ const mode=searchType?.value==="image"?"image":searchType?.value==="audio"?"audio":"video";
  const count=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(mode)&&!platform.aliasOf).length;
  const name=selected==="all"?"semua "+count+" platform "+(mode==="image"?"gambar":"video"):(platforms[selected]?.name||selected);
  const guide=PLATFORM_GUIDES[selected]||{};
@@ -516,8 +514,13 @@ const main=document.createElement("div");main.className="v674-audio-inline-main"
 const title=document.createElement("b");title.textContent=item.title||"Audio tanpa judul";
 const meta=document.createElement("small");meta.textContent=[platformDisplayName(item.platform)||target.name,duration(item.duration),item.verified?"Audio terverifikasi":"Sumber video"].filter(Boolean).join(" · ");
 main.append(title,meta);
-const action=document.createElement("button");action.type="button";action.className="v674-audio-inline-action";action.textContent=item.verified&&String(item.extension||"").toLowerCase()==="mp3"?"↓ Unduh MP3":"♫ Buat MP3";
+const action=document.createElement("button");action.type="button";action.className="v674-audio-inline-action";action.textContent=window.ARYANZZAudioMP3?.videoId?.(item.url)?"⬇ Unduh MP3":item.verified&&String(item.extension||"").toLowerCase()==="mp3"?"⬇ Unduh MP3":"♫ Periksa audio";
 action.addEventListener("click",()=>{
+if(window.ARYANZZAudioMP3?.videoId?.(item.url)){
+ const feedback=document.createElement("div");feedback.className="v674-audio-feedback muted";feedback.style.cssText="grid-column:1/-1;font-size:12px;line-height:1.5;min-width:0;overflow-wrap:anywhere";
+ card.append(feedback);
+ window.ARYANZZAudioMP3.download(item.url,action,feedback);return;
+}
 if(item.verified&&String(item.extension||"").toLowerCase()==="mp3"&&item.downloadUrl){
 const link=document.createElement("a");link.href=item.downloadUrl;link.download=(item.title||"aryanzz-audio").replace(/[^a-z0-9 _-]/gi,"").trim().slice(0,70)+".mp3";document.body.append(link);link.click();link.remove();return;
 }
@@ -653,6 +656,21 @@ if(shouldTryYoutube){
   }
  }
 }
+// YouTube-specific audio searches get a second independent search engine.
+// Discovery is not a claim that a source file can be downloaded.
+if(kind==="audio"&&(selected==="youtube"||selected==="all")&&!mediaItems.some(item=>window.ARYANZZAudioMP3?.videoId?.(item.url))){
+ try{
+  const alternate=await fetch("/api/search",{method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({query:q}),signal,cache:"no-store"});
+  const alternateData=await alternate.json().catch(()=>({}));
+  if(alternate.ok&&Array.isArray(alternateData.results)){
+   const alternateItems=alternateData.results.filter(item=>window.ARYANZZAudioMP3?.videoId?.(item.url))
+    .map(item=>({...item,platform:"youtube",mediaMode:"audio",verified:false,
+      downloadable:false,searchOnly:true,channel:item.channel||"YouTube · kandidat audio"}));
+   mediaItems=[...mediaItems,...alternateItems.filter(item=>!mediaItems.some(existing=>existing.url===item.url))];
+  }
+ }catch{}
+}
 if(requestId!==searchRequestId)return;
 if(!mediaItems.length)throw searchFailure||new Error(
  selected==="tiktok"||selected==="tiktoklite"
@@ -681,6 +699,13 @@ const note=document.createElement("p");note.className="v674-title-help";note.tex
 showFallback(target,q,kind);
 if(help)help.textContent=kind==="image"?"Pencarian gambar belum menemukan hasil publik yang dapat diperiksa.":selected==="all"?"Sumber indeks publik sedang membatasi pencarian atau tidak menemukan hasil yang dapat diperiksa.":selected==="tiktok"||selected==="tiktoklite"?"Hasil kosong bukan berarti video tidak ada di TikTok. Buka TikTok asli lalu tempel tautannya untuk diperiksa.":"Pencarian "+target.name+" belum mengembalikan hasil publik. Periksa sumber aslinya atau gunakan tautan video.";
 }finally{clearTimeout(timeoutId);if(requestId===searchRequestId&&btn){btn.disabled=false;btn.textContent="Cari ⌕"}}
+};
+window.aryanzzFindAudioByTitle=query=>{
+ const title=String(query||"").trim().slice(0,140);if(!title)return;
+ setMode("title");setPlatform("youtube",{preserveLink:true,preserveOutput:true});
+ if(searchType)searchType.value="audio";
+ if(searchInput)searchInput.value=title;
+ updateSearchHelp();go();
 };
 $("titleSearchBtn")?.addEventListener("click",go);searchInput?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}});
 }
