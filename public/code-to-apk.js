@@ -76,8 +76,72 @@ function makeJava(p){
  return "package "+p+";\nimport android.app.Activity;\nimport android.os.Bundle;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\npublic class MainActivity extends Activity {\n"+
  "@Override public void onCreate(Bundle state) {\n super.onCreate(state);\n WebView browser = new WebView(this);\n browser.getSettings().setJavaScriptEnabled(true);\n browser.getSettings().setDomStorageEnabled(true);\n browser.setWebViewClient(new WebViewClient());\n setContentView(browser);\n browser.loadUrl(\"file:///android_asset/index.html\");\n }\n}\n";
 }
+
+function pythonProject(p, iconData) {
+ const ver=$("aryApkVersionName").value.trim(),vc=Number($("aryApkVersionCode").value),min=Number($("aryApkMinSdk").value);
+ const enc=btoa(Array.from(new TextEncoder().encode(codeBox.value),b=>String.fromCharCode(b)).join(""));
+ const py=[
+ "import base64, contextlib, io, traceback",
+ 'USER_SOURCE=base64.b64decode("'+enc+'").decode("utf-8")',
+ "def run():",
+ "    output=io.StringIO()",
+ "    try:",
+ "        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):",
+ '            exec(compile(USER_SOURCE, "<aryanzz-user-code>", "exec"), {"__name__":"__main__"})',
+ "    except BaseException:",
+ "        traceback.print_exc(file=output)",
+ '    return output.getvalue() or "Program selesai tanpa output."'
+ ].join("\n");
+ const java=[
+ "package "+p+";",
+ "import android.app.Activity;",
+ "import android.os.Bundle;",
+ "import android.widget.*;",
+ "import com.chaquo.python.Python;",
+ "public class MainActivity extends Activity {",
+ "  @Override public void onCreate(Bundle state) {",
+ "    super.onCreate(state);",
+ "    TextView output=new TextView(this);",
+ '    output.setText("Menjalankan Python…");',
+ "    output.setBackgroundColor(0xff08182c); output.setTextColor(0xffeef6ff);",
+ "    output.setTextSize(16); output.setPadding(24,48,24,24);",
+ "    LinearLayout column=new LinearLayout(this);",
+ "    column.setOrientation(LinearLayout.VERTICAL); column.setBackgroundColor(0xff08182c);",
+ "    ScrollView scroll=new ScrollView(this); scroll.addView(output);",
+ "    column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));",
+ "    TextView footer=new TextView(this);",
+ '    footer.setText("© Base ARYANZZ APK");',
+ "    footer.setTextColor(0xffa2c8e0); footer.setTextSize(11); footer.setPadding(14,6,14,6);",
+ "    column.addView(footer,new LinearLayout.LayoutParams(-1,-2));",
+ "    setContentView(column);",
+ "    new Thread(() -> {",
+ "      try {",
+ '        String result=Python.getInstance().getModule("aryanzz_runner").callAttr("run").toString();',
+ "        runOnUiThread(() -> output.setText(result));",
+ "      } catch(Throwable error){",
+ '        runOnUiThread(() -> output.setText("Python gagal: "+error.getMessage()));',
+ "      }",
+ "    }).start();",
+ "  }",
+ "}"
+ ].join("\n");
+ const manifest='<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'+($("aryApkInternet").checked?'<uses-permission android:name="android.permission.INTERNET"/>\n':"")+
+ '<application android:name="com.chaquo.python.android.PyApplication" android:label="'+escapeXml(name())+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>';
+ const files=[
+ ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='ARYANZZPythonApp'\ninclude ':app'\n"],
+ ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false; id 'com.chaquo.python' version '17.2.0' apply false }\n"],
+ ["app/build.gradle","plugins { id 'com.android.application'; id 'com.chaquo.python' }\nandroid { namespace '"+p+"'; compileSdk 35; defaultConfig { applicationId '"+p+"'; minSdk "+min+"; targetSdk 35; versionCode "+vc+"; versionName '"+ver+"'; ndk { abiFilters 'arm64-v8a','armeabi-v7a' } } }\nchaquopy { defaultConfig { version = '3.11' } }\n"],
+ ["gradle.properties","org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n"],
+ ["app/src/main/AndroidManifest.xml",manifest],
+ ["app/src/main/java/"+p.replace(/\./g,"/")+"/MainActivity.java",java],
+ ["app/src/main/python/aryanzz_runner.py",py],
+ ["README.md","# "+name()+"\n\nAndroid Studio project with Chaquopy 17.2, Python 3.11. Build > Build APK(s). External Python packages are not automatically installed. © Base ARYANZZ APK.\n"]
+ ];
+ for(const d of ["mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"])files.push(["app/src/main/res/mipmap-"+d+"/ic_launcher.png",iconData]);
+ return files;
+}
 function project(iconData){
- if(lang==="python")return [["README.md","# Source Python\n\nArsip ini **bukan APK**. Gunakan Kivy/python-for-android/Chaquopy untuk membangun aplikasi Python di Android.\n"],["main.py",codeBox.value],["ATTRIBUTION.txt","Base ARYANZZ APK — template source.\n"]];
+ if(lang==="python")return pythonProject(pkg(),iconData);
  const p=pkg(),ver=$("aryApkVersionName").value.trim(),vc=Number($("aryApkVersionCode").value),min=Number($("aryApkMinSdk").value);
  const manifest='<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'+($("aryApkInternet").checked?'<uses-permission android:name="android.permission.INTERNET" />\n':"")+
  '<application android:label="'+escapeXml(name())+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">'+
@@ -103,7 +167,7 @@ function project(iconData){
 function download(blob,filename){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),20000)}
 async function exportProject(){
  if(!validate())return status("Lengkapi persyaratan dulu.",true);
- try{status("Mempersiapkan berkas proyek…");download(zip(project(await icon())),name().replace(/[^a-z0-9_-]/gi,"-")+(lang==="python"?"-python-source.zip":"-android-project.zip"));progress(0,"APK belum dibuild");status(lang==="python"?"Arsip Python sudah diunduh. Belum berbentuk APK.":"Proyek Android Studio sudah diunduh. Untuk APK, buka proyek di Android Studio.");}
+ try{status("Mempersiapkan berkas proyek…");download(zip(project(await icon())),name().replace(/[^a-z0-9_-]/gi,"-")+"-android-project.zip");progress(0,"APK belum dibuild");status("Proyek Android Studio berhasil diunduh. Untuk APK instalasi gunakan tombol Build APK.");}
  catch(e){status("Ekspor gagal: "+e.message,true)}
 }
 const sleep=n=>new Promise(resolve=>setTimeout(resolve,n));
