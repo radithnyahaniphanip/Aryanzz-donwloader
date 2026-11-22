@@ -56,8 +56,13 @@ function add(type,title,body,extra={}){
   body:String(body||"").slice(0,420),details,date:extra.date||new Date().toLocaleString("id-ID"),read:false};
  items.unshift(item);items=items.slice(0,80);store();render();
 }
+let releaseLoading=null,lastReleaseCheck=0;
 async function loadReleaseNotes(){
  if(!enabled())return;
+ if(releaseLoading)return releaseLoading;
+ if(Date.now()-lastReleaseCheck<90000)return;
+ lastReleaseCheck=Date.now();
+ releaseLoading=(async()=>{
  try{
   const response=await fetch("/release-notes.json",{cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout(8000)});
   if(!response.ok)return;
@@ -69,10 +74,12 @@ async function loadReleaseNotes(){
    if(!["update","fix","feature"].includes(note.type))continue;
    seenRelease.push(id);seenRelease=seenRelease.slice(-120);
    safeWrite(SEEN_KEY,seenRelease);
-   add(note.type,note.title,note.body,{id,date:String(data.date||"").slice(0,20),
+   add(note.type,note.title,note.body,{id,date:String(note.date||data.date||"").slice(0,20),
     details:Array.isArray(note.details)?note.details:[]});
   }
  }catch{}
+ })().finally(()=>{releaseLoading=null});
+ return releaseLoading;
 }
 const sanitize=text=>String(text||"").replace(/https?:\/\/\S+/gi,"[tautan sumber]").slice(0,230);
 function bytesLabel(value){const n=Number(value);return Number.isFinite(n)&&n>0?(n>=1048576?(n/1048576).toFixed(1)+" MB":Math.round(n/1024)+" KB"):""}
@@ -116,5 +123,13 @@ window.addEventListener("aryanzz:update-activity",event=>{
  add(note.type,note.title,note.body,{id:note.id,date:note.date,details:note.details});
 });
 window.ARYANZZNotifications=Object.freeze({add,clear:()=>{items=[];store();render()},reloadReleaseNotes:loadReleaseNotes});
+// Keep the bell current in long-lived Android tabs without reloading the page.
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible")void loadReleaseNotes();
+});
+window.addEventListener("focus",()=>{void loadReleaseNotes()});
+setInterval(()=>{
+ if(document.visibilityState==="visible")void loadReleaseNotes();
+},10*60*1000);
 render();void loadReleaseNotes();
 })();
