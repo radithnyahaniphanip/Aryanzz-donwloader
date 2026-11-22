@@ -103,7 +103,10 @@ async function runSmartText(env,profile,effort,messages,system){
   const plan=outline.text.slice(0,1500);
   options.messages[0].content+=" Gunakan rencana berikut sebagai catatan tugas, verifikasi sendiri asumsi dan jangan menyalinnya mentah: "+plan;
  }
- const draft=await runChatInference(env,profile.engine,options);
+ const draft=await runChatInference(env,profile.engine,options,{
+  // A paying member is never silently billed for a premium profile when a lower-cost model answered.
+  fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null
+ });
  if(!profile.review && effort.id!=="hard-extreme")return draft;
  // A second pass checks the finished answer instead of inventing a capability.
  // Failure to review does not discard an otherwise valid first response.
@@ -120,7 +123,7 @@ async function runSmartText(env,profile,effort,messages,system){
     {role:"assistant",content:draft.text.slice(0,7000)},
     {role:"user",content:"Perbaiki jawaban sebelumnya menggunakan catatan audit berikut. Tampilkan hanya jawaban akhir yang lebih tepat dan lengkap, tanpa menyebut audit internal:\n"+check.text.slice(0,1700)}],
    max_completion_tokens:Math.max(1700,effort.output),temperature:0.35
-  });
+  },{fallback:null});
   return revised.text?revised:draft;
  }catch(error){
   console.warn("[ARYANZZ_AI] review_skipped",String(error?.name||"ReviewError").slice(0,40));
