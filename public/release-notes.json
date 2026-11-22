@@ -3,6 +3,20 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-progressive-ad-display-2-to-180",
+      "type": "update",
+      "title": "Jeda iklan bertahap: mulai langsung, kemudian 2 menit hingga 3 jam",
+      "body": "Kunjungan pertama memenuhi syarat dapat memuat iklan segera. Kunjungan berikutnya memakai jeda meningkat, bukan langsung 3 jam.",
+      "details": [
+        "Jeda setelah pemuatan pertama: 2 menit; lalu 4 menit, 7 menit, 12 menit, 20 menit, 30 menit, 45 menit, 1 jam, 1,5 jam, 2 jam, hingga 3 jam.",
+        "Setelah mencapai 3 jam, jeda tidak akan bertambah lagi.",
+        "Ini adalah kesempatan memuat skrip iklan pada kunjungan pengguna berikutnya, bukan janji impresi; tidak ada auto-refresh iklan.",
+        "Tombol Jangan tampilkan ini tetap menahan iklan selama 3 jam pada browser yang sama.",
+        "Membership dengan status bebas iklan selamanya tidak memuat skrip iklan.",
+        "Iklan baru dapat muncul jika akun jaringan iklan disetujui dan dikonfigurasi."
+      ]
+    },
+    {
       "id": "v2-20261122-remove-automatic-tool-video-buttons",
       "type": "fix",
       "title": "Tombol Tonton cara pakai dihapus dari seluruh halaman",
