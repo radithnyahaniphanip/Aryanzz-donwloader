@@ -3,7 +3,7 @@ import {memberEntitlement,freeWindow,reserveFreeMessage,AI_RANK} from "./ai-memb
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,publicAiCatalog,rankOf,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
-const TEXT_MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL="@cf/black-forest-labs/flux-1-schnell";
 const MAX_MESSAGE=4500;
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
@@ -226,7 +226,7 @@ export async function handleAIStudio(request,env){
   try{
    let imagePrompt=prompt;
    if(["throls","astrail","opus-extreme"].includes(profile.id)||["extreme","hard-extreme"].includes(effort.id)){
-    const enhancer=await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast",{
+    const enhancer=await env.AI.run("@cf/zai-org/glm-4.7-flash",{
       messages:[{role:"system",content:"Ubah deskripsi pengguna menjadi satu prompt gambar bahasa Inggris yang konkret, fokus pada komposisi, subjek, pencahayaan dan tekstur. Pertahankan maksud pengguna. Kembalikan prompt saja, maksimal 500 karakter."},{role:"user",content:prompt}],
       max_tokens:220,temperature:0.45
     });

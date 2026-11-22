@@ -8,9 +8,9 @@ export const AI_EFFORTS=Object.freeze([
  {id:"hard-extreme",label:"Hard Extreme",factor:8,output:3200,steps:8,detail:"Pemrosesan paling intensif"}
 ]);
 export const AI_PROFILES=Object.freeze([
- {id:"topus",name:"ARYANZZ 2.4 Topus",minTier:"free",chatBase:1,imageBase:5,engine:"@cf/meta/llama-3.1-8b-instruct-fp8",
+ {id:"topus",name:"ARYANZZ 2.4 Topus",minTier:"free",chatBase:1,imageBase:5,engine:"@cf/zai-org/glm-4.7-flash",
   description:"Ringan: pertanyaan sehari-hari, ide, dan ilustrasi cepat"},
- {id:"ox",name:"ARYANZZ 2.9 OX",minTier:"starter",chatBase:2,imageBase:8,engine:"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+ {id:"ox",name:"ARYANZZ 2.9 OX",minTier:"starter",chatBase:2,imageBase:8,engine:"@cf/google/gemma-4-26b-a4b-it",
   description:"Percakapan lebih panjang dan penyusunan jawaban yang rinci"},
  {id:"throls",name:"ARYANZZ 3.4 Throls",minTier:"pro",chatBase:3,imageBase:12,engine:"@cf/openai/gpt-oss-20b",
   description:"Pemrosesan bernalar, coding dan penjelasan langkah demi langkah"},
