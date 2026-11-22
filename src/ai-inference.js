@@ -16,6 +16,11 @@ export function aiResponseText(data){
   .flatMap(x=>Array.isArray(x.content)?x.content:[])
   .filter(x=>x?.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
 }
+export function aiFinishReason(data){
+ const values=[data?.choices?.[0]?.finish_reason,data?.result?.choices?.[0]?.finish_reason,
+  data?.finish_reason,data?.result?.finish_reason];
+ return values.find(v=>typeof v==="string"&&v.trim())||null;
+}
 export function aiErrorCategory(error){
  const code=String(error?.code||error?.status||"");
  const message=String(error?.message||"").toLowerCase();
@@ -33,11 +38,12 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
+ if(fast&&first==="@cf/zai-org/glm-4.7-flash")input.chat_template_kwargs={...input.chat_template_kwargs,enable_thinking:false};
  let firstErr=null;
  try{
   const raw=await env.AI.run(first,input);
   const text=aiResponseText(raw);
-  if(text)return {text,model:first,fallback:false};
+  if(text)return {text,model:first,fallback:false,finishReason:aiFinishReason(raw)};
   firstErr=new Error("MODEL_EMPTY_OUTPUT");
  }catch(e){firstErr=e;}
  const reason=aiErrorCategory(firstErr);
@@ -45,11 +51,12 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
   const error=new Error("AI_PRIMARY_"+reason);error.category=reason;throw error;
  }
  try{
+  const {chat_template_kwargs:_reasoningSetting,...fallbackInput}=input;
   const alternative=await env.AI.run(fallback,{
-   ...input,max_completion_tokens:Math.max(1900,outputLimit),temperature:0.45
+   ...fallbackInput,max_completion_tokens:Math.max(1900,outputLimit),temperature:0.45
   });
   const text=aiResponseText(alternative);
-  if(text)return {text,model:fallback,fallback:true};
+  if(text)return {text,model:fallback,fallback:true,finishReason:aiFinishReason(alternative)};
   const err=new Error("AI_EMPTY_AFTER_FALLBACK");err.category="INFERENCE";throw err;
  }catch(e){
   const err=new Error("AI_FALLBACK_"+aiErrorCategory(e));err.category=aiErrorCategory(e);
