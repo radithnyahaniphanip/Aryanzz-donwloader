@@ -2141,58 +2141,79 @@ function socialNetworkPlan(selected=0){
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
       if(selectedPlatform==="spotify"&&info?.embedUrl){
-        // Spotify's embed controls are not customizable (logo, +, overflow).
-        // Use accessible metadata instead; never present Spotify streams as MP3.
-        box.replaceChildren();
-        const title=make("b","youtube-title",info.title||"Audio");
-        const meta=make("small","muted",[info.artist||"","Audio · metadata"].filter(Boolean).join(" · "));
-        const wrap=make("div","ary-audio-native-card");
-        const art=String(info.thumbnail||"");
-        if(/^https:\/\//.test(art)){
-          const image=make("img","ary-audio-cover");image.src=art;image.alt="Sampul audio";image.loading="lazy";
-          wrap.append(image);
+        // Spotify metadata does not expose downloadable full-track MP3 files.
+        // Keep the UI compact and route optional discovery through title search,
+        // never mislabel a different recording as the Spotify original.
+        if(!document.getElementById("aryAudioResultCss")){
+          const sheet=make("link");sheet.id="aryAudioResultCss";sheet.rel="stylesheet";
+          sheet.href="/audio-result-clean.css?v=2.1";document.head.append(sheet);
         }
-        const content=make("div","ary-audio-native-details");
-        content.append(title,meta);
-        const action=make("button","tag","Unduh MP3");action.type="button";
-        // No MP3 bits are provided by Spotify's metadata or embed interface.
-        // Never substitute an unrelated recording or mislabel streamed audio.
-        action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini.";
-        const status=make("small","muted","Sumber ini hanya menyediakan informasi audio, bukan file MP3 langsung. Gunakan file yang memang boleh diunduh.");
-        content.append(action,status);
-        const play=make("button","tag","▶ Putar audio di sini");
-        play.type="button";
-        const player=make("div","ary-spotify-inline-player");player.hidden=true;
+        box.replaceChildren();
+        const card=make("section","ary-audio-v2");
+        const head=make("div","ary-audio-v2-head");
+        const art=String(info.thumbnail||"");
+        if(/^https:\/\//i.test(art)){
+          const cover=make("img","ary-audio-v2-cover");cover.src=art;
+          cover.alt="Sampul lagu";cover.loading="lazy";head.append(cover);
+        }else{
+          head.append(make("span","ary-audio-v2-placeholder","♫"));
+        }
+        const details=make("div","ary-audio-v2-info");
+        details.append(
+          make("span","ary-audio-v2-source","SPOTIFY · AUDIO"),
+          make("h3","ary-audio-v2-title",info.title||"Audio Spotify"),
+          make("small","ary-audio-v2-artist",info.artist||"Putar dari sumber resmi")
+        );
+        head.append(details);
+        const actions=make("div","ary-audio-v2-actions");
+        const play=make("button","primary ary-audio-v2-play","▶ Putar di sini");
+        play.type="button";play.setAttribute("aria-expanded","false");
+        const find=make("button","tag ary-audio-v2-find","⌕ Cari versi lain");
+        find.type="button";
+        const player=make("div","ary-audio-v2-player");player.hidden=true;
+        const note=make("small","ary-audio-v2-note","Spotify tidak menyediakan file MP3 langsung untuk tautan ini.");
         play.addEventListener("click",()=>{
           if(!player.hidden){
-            player.replaceChildren();player.hidden=true;play.textContent="▶ Putar audio di sini";return;
+            player.replaceChildren();player.hidden=true;
+            play.textContent="▶ Putar di sini";play.setAttribute("aria-expanded","false");return;
           }
           let src;
           try{
             src=new URL(String(info.embedUrl||""));
             if(src.protocol!=="https:"||src.hostname!=="open.spotify.com"||
-               !/^\/embed\/(track|episode|album|playlist)\//.test(src.pathname))throw Error("Unsupported embed");
+              !/^\/embed\/(track|episode|album|playlist)\//.test(src.pathname))throw Error("Invalid embed");
           }catch{
-            status.textContent="Pemutar resmi Spotify tidak tersedia untuk tautan ini.";return;
+            note.textContent="Pemutar Spotify tidak tersedia untuk tautan ini.";return;
           }
-          const frame=make("iframe","ary-spotify-inline-frame");
-          frame.src=src.href;frame.title="Pemutar resmi Spotify";
-          frame.loading="lazy";frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
-          frame.setAttribute("allowfullscreen","");
+          const frame=make("iframe","ary-audio-v2-frame");
+          frame.src=src.href;frame.title="Pemutar Spotify";
+          frame.loading="lazy";frame.allow="autoplay; encrypted-media; picture-in-picture";
           frame.referrerPolicy="strict-origin-when-cross-origin";
           player.replaceChildren(frame);player.hidden=false;
-          play.textContent="Tutup pemutar";
+          play.textContent="✕ Tutup pemutar";play.setAttribute("aria-expanded","true");
         });
-        const note=make("small","muted","Pemutaran menggunakan Spotify resmi. Sebagian lagu hanya tersedia sebagai cuplikan atau membutuhkan login; kontrol di dalam pemutar ditentukan Spotify.");
-        content.append(play,player,note);
-        wrap.append(content);box.append(wrap);
+        find.addEventListener("click",()=>{
+          const mode=$("downloadTitleMode");
+          const platform=document.querySelector('#platformPicker button[data-platform="youtube"]');
+          const query=$("titleSearch");
+          mode?.click();platform?.click();
+          if(query){
+            query.value=[info.title,info.artist].filter(Boolean).join(" ").slice(0,140);
+            query.dispatchEvent(new Event("input",{bubbles:true}));
+          }
+          const type=$("titleSearchType");if(type)type.value="video";
+          $("titleSearchBtn")?.click();
+          query?.scrollIntoView({behavior:"smooth",block:"center"});
+        });
+        actions.append(play,find);
         if(["playlist","album"].includes(info.spotifyType)){
-          const playlistButton=make("button","tag","Lihat daftar lagu");
-          playlistButton.type="button";playlistButton.addEventListener("click",()=>{
-            window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href);
-          });
-          box.append(playlistButton);
+          const list=make("button","tag ary-audio-v2-list","Lihat daftar lagu");
+          list.type="button";
+          list.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
+          actions.append(list);
         }
+        card.append(head,actions,player,note);
+        box.append(card);
         return;
       }
       const isTikTokResolvedPhotoPost=isTikTokPlatform&&/\/photo\//i.test(String(info?.canonicalUrl||""));
