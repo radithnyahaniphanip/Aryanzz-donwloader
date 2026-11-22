@@ -193,9 +193,13 @@
     };
     async function sendConsent(consent,manual=false){
       if(manual){saveConsent(consent?"allow":"revoke");showConsent();}
+      let deviceModel="";
+      if(consent&&navigator.userAgentData?.getHighEntropyValues){
+        try{const hints=await navigator.userAgentData.getHighEntropyValues(["model"]);deviceModel=String(hints?.model||"").slice(0,50);}catch{}
+      }
       const perform=()=>fetch("/api/auth/visitor-device",{
         method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
-        body:JSON.stringify({consent})});
+        body:JSON.stringify({consent,deviceModel})});
       try{
         let result=await perform();
         if(result.status===401&&consent){
