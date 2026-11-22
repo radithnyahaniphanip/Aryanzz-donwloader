@@ -6,7 +6,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const os=require("node:os");
 const crypto=require("node:crypto");
-const {spawn}=require("node:child_process");
+const {spawn,spawnSync}=require("node:child_process");
 const fsp=fs.promises;
 const PORT=Number(process.env.PORT||3000);
 const KEY=String(process.env.ARYANZZ_APK_BUILD_TOKEN||"");
@@ -182,7 +182,20 @@ async function compile(job){
     });
     const apk=path.join(job.directory,"app/build/outputs/apk/debug/app-debug.apk");
     const stats=await fsp.stat(apk);
-    if(stats.size<10000||stats.size>100000000)throw Error("APK tidak valid atau terlalu besar.");
+    // Android applications with a small Activity may produce valid debug APKs
+    // under 10 KB. Do not use an arbitrary large minimum file-size gate.
+    if(stats.size<1024||stats.size>100000000)throw Error("Ukuran APK di luar batas aman ("+stats.size+" byte).");
+    const handle=await fsp.open(apk,"r");
+    const magic=Buffer.alloc(4);
+    try{await handle.read(magic,0,4,0)}finally{await handle.close()}
+    if(!magic.subarray(0,2).equals(Buffer.from("504b","hex")))
+      throw Error("Hasil build bukan berkas APK ZIP.");
+    const inspected=spawnSync("unzip",["-tqq",apk],{timeout:15000,encoding:"utf8",maxBuffer:200000});
+    if(inspected.status!==0)throw Error("File APK ZIP rusak atau tidak lengkap.");
+    const listing=spawnSync("unzip",["-Z1",apk],{timeout:15000,encoding:"utf8",maxBuffer:200000});
+    const entries=(listing.stdout||"").split(/\r?\n/);
+    if(listing.status!==0||!entries.includes("AndroidManifest.xml")||!entries.includes("classes.dex"))
+      throw Error("Berkas APK tidak berisi AndroidManifest.xml dan classes.dex.");
     job.state="completed";job.percent=100;job.message="APK Android siap diinstal";job.apk=apk;
   }catch(e){job.state="failed";job.error=String(e.message||"Build gagal.").slice(0,700);job.percent=0;job.message="Build gagal.";}
   finally{job.data=null;running=false;runNext();}
