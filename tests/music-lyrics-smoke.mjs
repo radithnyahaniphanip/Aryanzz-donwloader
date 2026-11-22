@@ -58,12 +58,19 @@ const records=[
 const matches=rankLyricCandidates("aku masih menunggu kamu kembali di sini",records);
 assert.equal(matches[0].title,"Waktu Kita");
 assert.ok(matches[0].score>=65);
-assert.equal(matches[0].confidence,"Potongan lirik cocok");
+assert.equal(matches[0].confidence,"Kemiripan lirik · belum verifikasi audio");
 const metadata=rankLyricCandidates("Waktu Kita",records,{mode:"title"});
 assert.equal(metadata[0].title,"Waktu Kita");
 assert.equal(metadata[0].confidence,"Judul/artis terkait");
 const unrelated=rankLyricCandidates("lirik palsu tidak ada",records);
 assert.equal(unrelated.length,0,"Do not show zero-score guesses as identified songs");
+const punctuated=rankLyricCandidates("aku masih menunggu kamu kembali di sini",[
+ {trackName:"Waktu Kita",artistName:"Senja",plainLyrics:"Kala malam tiba aku masih menunggu kamu kembali di sini bersama"},
+ {trackName:"Waktu Kita!",artistName:"Senja",plainLyrics:"Kala malam tiba aku masih menunggu kamu kembali di sini bersama"}]);
+assert.equal(punctuated.length,1,"Same song with punctuation variants must not repeat");
+const weak=rankLyricCandidates("aku masih menunggu besok sore",[
+ {trackName:"Lagu Berbeda",artistName:"Senja",plainLyrics:"Selamanya aku masih menunggu seseorang datang"}]);
+assert.equal(weak.length,0,"Three-word coincidences are not verified audio matches");
 const fake=async(url,opts)=>{
  assert.equal(new URL(url).hostname,"lrclib.net");
  assert.ok(!JSON.stringify(opts).includes("audio/"));

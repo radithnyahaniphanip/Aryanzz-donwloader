@@ -10,11 +10,11 @@ const normalize=value=>String(value||"").toLowerCase().normalize("NFKD")
 const tokenize=value=>normalize(value).split(" ").filter(Boolean);
 function lyricScore(input,track){
  const tokens=tokenize(input),lyrics=normalize(track.plainLyrics||track.syncedLyrics||"");
- if(tokens.length<3||!lyrics)return 0;
+ if(tokens.length<5||!lyrics)return 0;
  // Only a verified consecutive lyric phrase qualifies for lyric confidence.
- for(let count=Math.min(tokens.length,9);count>=3;count--){
+ for(let count=Math.min(tokens.length,12);count>=5;count--){
   for(let i=0;i+count<=tokens.length;i++){
-   if(lyrics.includes(tokens.slice(i,i+count).join(" ")))return count>=6?95:count>=4?80:64;
+   if(lyrics.includes(tokens.slice(i,i+count).join(" ")))return count>=9?90:count>=7?82:count>=6?72:62;
   }
  }
  return 0;
@@ -42,12 +42,12 @@ export function rankLyricCandidates(input,records,{mode="lyrics"}={}){
   const score=mode==="title"?titleScore(input,row):lyricScore(input,row);
   if(score<60)return null; // no unverified zero-score fake matches
   return {title,artist,album:String(row.albumName||"").slice(0,130),score,
-   confidence:mode==="title"?"Judul/artis terkait":"Potongan lirik cocok",
+   confidence:mode==="title"?"Judul/artis terkait":"Kemiripan lirik · belum verifikasi audio",
    instrumental:!!row.instrumental,provider:"LRCLIB"};
  }).filter(Boolean).sort((a,b)=>b.score-a.score).filter(row=>{
-  const key=(row.title+"|"+row.artist).toLowerCase();
+  const key=normalize(row.title)+"|"+normalize(row.artist);
   if(seen.has(key))return false;seen.add(key);return true;
- }).slice(0,8);
+ }).slice(0,4);
 }
 function respond(body,status=200){
  return new Response(JSON.stringify(body),{status,headers:{
@@ -88,7 +88,7 @@ export async function handleLyricSearch(request,{fetcher=fetch}={}){
  const message=mode==="title"
   ?matches.length?"Judul atau artis terkait ditemukan dalam katalog. Pilih versi yang benar."
     :"Belum ada judul/artis yang sesuai di katalog. Periksa ejaan atau coba tautan pencarian."
-  :matches.length?"Ada katalog lagu dengan potongan lirik yang cocok. Pastikan hasilnya benar."
+  :matches.length?"Ditemukan kemungkinan dari teks lirik, bukan verifikasi audio. Dengarkan video dan pastikan lagu yang sama."
     :"Belum ditemukan lewat katalog. Indeks LRCLIB menelusuri judul/artis/album, bukan seluruh lirik; coba cari judul atau gunakan tautan pencarian lirik di Google.";
  const result={matches,source:"LRCLIB",mode,message};
  cache.set(key,{result,when:Date.now()});
