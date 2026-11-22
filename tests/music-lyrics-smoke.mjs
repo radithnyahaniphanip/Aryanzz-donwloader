@@ -19,6 +19,7 @@ assert.equal(unreliableTranscript("Aku masih menunggu kamu kembali ke rumah di s
 const cache=readFileSync("public/sw.js","utf8");
 assert.match(html,/id="musicLyricsInput"/);
 assert.match(html,/id="musicLocalAnalyze"/);
+assert.match(html,/id="musicSearchMode"/);
 assert.match(html,/id="musicTimeStatus"/);
 assert.match(html,/id="musicVideoPreview"/);
 assert.match(html,/type="text" maxlength="20" value="00:00"/);
@@ -46,7 +47,12 @@ const records=[
 const matches=rankLyricCandidates("aku masih menunggu kamu kembali di sini",records);
 assert.equal(matches[0].title,"Waktu Kita");
 assert.ok(matches[0].score>=65);
-assert.equal(matches[0].confidence,"Lirik cocok");
+assert.equal(matches[0].confidence,"Potongan lirik cocok");
+const metadata=rankLyricCandidates("Waktu Kita",records,{mode:"title"});
+assert.equal(metadata[0].title,"Waktu Kita");
+assert.equal(metadata[0].confidence,"Judul/artis terkait");
+const unrelated=rankLyricCandidates("lirik palsu tidak ada",records);
+assert.equal(unrelated.length,0,"Do not show zero-score guesses as identified songs");
 const fake=async(url,opts)=>{
  assert.equal(new URL(url).hostname,"lrclib.net");
  assert.ok(!JSON.stringify(opts).includes("audio/"));

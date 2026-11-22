@@ -62,7 +62,7 @@ function render(text,data){
   card.append(body);root.append(card);
  }
  const note=document.createElement("p");note.className="music-result-note";
- note.textContent="Kandidat tidak menjamin versi DJ/remix yang sama. Instrumental tanpa vokal belum bisa dicari dengan lirik.";
+ note.textContent="Hasil hanya kandidat dari katalog publik. Remix, DJ instrumental, dan lirik yang tidak terindeks belum tentu dapat dikenali; tidak ada identifikasi fingerprint Shazam.";
  root.append(note,outbound(text));
  const first=data.matches?.[0];
  if(first)try{
@@ -82,11 +82,12 @@ function renderHistory(){
 async function find(){
  if(busy)return;
  const text=$("musicLyricsInput").value.trim();
- if(text.length<12){status("Isi minimal tiga kata lirik terlebih dahulu.",true);return}
- busySet(true);status("Mencocokkan lirik dengan katalog terbuka…");
+ const mode=$("musicSearchMode")?.value==="title"?"title":"lyrics";
+ if(text.length<(mode==="title"?4:12)){status(mode==="title"?"Masukkan judul/artis yang ingin dicari.":"Isi minimal tiga kata lirik terlebih dahulu.",true);return}
+ busySet(true);status(mode==="title"?"Mencari judul dan artis dalam katalog…":"Memeriksa kemungkinan lagu dari lirik…");
  try{
   const response=await fetch("/api/music/lyrics-search",{method:"POST",headers:{"content-type":"application/json"},
-   body:JSON.stringify({text:text.slice(0,280)}),credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)});
+   body:JSON.stringify({text:text.slice(0,280),mode}),credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw Error(result.error||"Katalog belum tersedia.");
   render(text,result);status(result.matches?.length?"Daftar kandidat tersedia. Periksa versi lagu.":"Belum ditemukan; gunakan tautan pencarian di bawah.");
@@ -191,6 +192,7 @@ async function analyze(){
   const words=String(await transcribe(pcm)).trim().replace(/\s+/g," ");
   if(words.split(" ").length<3)throw Error("Vokal tidak cukup jelas untuk mendapatkan lirik. Pilih rentang lain atau masukkan lirik manual.");
   $("musicLyricsInput").value=words.slice(0,280);
+  if($("musicSearchMode"))$("musicSearchMode").value="lyrics";
   if(timeTools.unreliableTranscript(words)){
    status("Hasil transkripsi mungkin keliru atau mengulang-ulang kata. Periksa/koreksi lirik sebelum mencari lagu agar tidak mendapat kandidat palsu.",true);
   }else{

@@ -1063,10 +1063,15 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </section>
     <section class="music-card">
       <div class="music-card-kicker">02 · KATA-KATA LAGU</div><h3>Cari judul berdasarkan lirik</h3>
-      <label class="label" for="musicLyricsInput">Lirik yang terdengar (boleh dikoreksi)</label>
+      <label class="label" for="musicSearchMode">Cara mencari lagu</label>
+      <select id="musicSearchMode" class="field" aria-label="Pilih pencarian lirik atau judul">
+        <option value="lyrics" selected>Potongan lirik / kata-kata dari video</option>
+        <option value="title">Judul lagu atau nama artis yang diketahui</option>
+      </select>
+      <label class="label" for="musicLyricsInput">Kata-kata lagu, judul atau nama artis</label>
       <textarea id="musicLyricsInput" class="field music-v3-lyrics" maxlength="280" rows="5" placeholder="Tulis beberapa kata dari bagian chorus lagu di sini…"></textarea>
       <button class="primary music-action" id="musicLyricSearch" type="button">⌕ Cari lagu dari lirik</button>
-      <small class="music-help">Tidak perlu mengunduh model jika lirik sudah diketahui. Hanya teks yang dicari di katalog publik; video/audio tidak diunggah. Hasil berupa kandidat, bukan jaminan identifikasi remix.</small>
+      <small class="music-help">Cari lirik memakai katalog terbuka, atau pindah ke mode Judul/artis jika sudah tahu namanya. Katalog tidak mengindeks seluruh lirik dunia; tombol pencarian web tetap tersedia sebagai alternatif.</small>
     </section>
   </div>
   <div class="music-result" id="musicResult" hidden></div>
