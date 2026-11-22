@@ -4,6 +4,17 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
+const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
+const hasCredits=()=>credits>0;
+const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
+const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*Number(videoDuration?.value||5)/5);
+function isLongVideoRequest(text){
+ const t=String(text||"");
+ const minutes=t.match(/(?:^|\D)(\d{1,3})\s*(?:menit|minutes?|min)(?!\w)/i);
+ if(minutes&&Number(minutes[1])>0)return Number(minutes[1])*60>20;
+ const clocks=[...t.matchAll(/\b(\d{1,2}):(\d{2})\b/g)].filter(x=>!["9:16","16:9"].includes(x[0]));
+ return clocks.some(x=>Number(x[1])*60+Number(x[2])>20);
+}
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5};
@@ -19,11 +30,11 @@ async function api(path,options={}){
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
 function updateCredits(value){
  if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiProfileBalance").textContent=credits;}
- $("aryAiBalance").textContent=membership.active?credits:String(free.remaining??10)+"/"+String(free.max??10);
- $("aryAiCreditLabel").textContent=membership.active?"Credits":"Gratis";
+ $("aryAiBalance").textContent=hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
+ $("aryAiCreditLabel").textContent=hasCredits()?"Credits":"Gratis";
 }
 function resetLabel(){
- if(membership.active)return "Saldo "+credits+" kredit, dapat digabung dari membership lain.";
+ if(hasCredits())return "Saldo "+credits+" Credits. Saat habis, chat otomatis memakai jatah gratis 10 pesan / 5 jam.";
  const delta=Math.max(0,Number(free.resetsAt||Date.now())-Date.now());
  const hours=Math.floor(delta/3600000),minutes=Math.ceil((delta%3600000)/60000);
  return "Gratis: "+(free.remaining??10)+"/10 pertanyaan · Reset "+hours+"j "+minutes+"m";
@@ -39,8 +50,10 @@ function buildChoices(){
  const chosen=(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
- for(const option of effortChoice.options)option.disabled=!membership.active&&option.value!=="low";
- if(!membership.active)effortChoice.value="low";
+ const video=mode.value==="video";
+ for(const option of effortChoice.options)option.disabled=!membership.active&&!video&&option.value!=="low";
+ if(!membership.active&&!video)effortChoice.value="low";
+ if(videoControls)videoControls.hidden=!video;
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent=membership.active?"🎨 Buat gambar":"🎨 Buat gambar · Member";}
  const videoOpt=mode.querySelector('option[value="video"]');
@@ -79,6 +92,7 @@ async function restoreAiSettings(){
 }
 async function saveAiSettings(){
  try{
+  if(mode.value==="video"&&!membership.active)return;
   const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value});
   if(!saved.ok)return;
   note("Pengaturan "+modelChoice.selectedOptions[0]?.textContent+" · "+effortChoice.selectedOptions[0]?.textContent+" disimpan.");
