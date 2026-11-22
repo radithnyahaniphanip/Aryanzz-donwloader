@@ -27,3 +27,9 @@
 .ary-notif-item:focus-visible{outline:2px solid #6bd5e0;outline-offset:2px}
 @media(max-width:600px){.ary-privacy-metrics{grid-template-columns:1fr}.ary-privacy-setting{padding:14px}.ary-notifications-panel{max-height:78dvh}}
 @media(prefers-reduced-motion:reduce){.ary-notif-bell{transition:none!important}}
+
+/* Keep long update descriptions and change lists readable on small phones. */
+.ary-notif-item{overflow-wrap:anywhere}
+.ary-notif-detail-list{max-width:100%;padding-left:19px}
+.ary-notif-detail-list li{overflow-wrap:anywhere}
+@media(max-width:600px){.ary-notifications-panel{left:10px;right:10px;width:auto;max-height:min(80dvh,720px)}.ary-notif-item{padding:12px}.ary-notif-head h2{font-size:17px}}

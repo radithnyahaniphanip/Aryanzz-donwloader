@@ -3,9 +3,11 @@
 const meta=document.querySelector('meta[name="aryanzz-build-id"]');
 const localVersion=String(meta?.content||"").trim();
 const dismissedKey="aryanzz:update-dismissed-build:v1";
-const snoozeKey="aryanzz:update-snooze-until:v2";
-const CHECK_EVERY_MS=6*60*60*1000;
-let lastVersionCheck=0,pendingSnoozeDays=0;
+const snoozeKey="aryanzz:update-snooze-until:v3";
+const FREE_STEP_KEY="aryanzz:update-free-snooze-step:v1";
+// Small health endpoint only; no file download until a visitor chooses to update.
+const CHECK_EVERY_MS=20*60*1000;
+let lastVersionCheck=0,pendingSnooze=null;
 let checking=false,updating=false,currentNotice=null,lastProgress=null;
 function readDismissedBuild(){
  try{return String(localStorage.getItem(dismissedKey)||"")}catch{}
@@ -20,23 +22,52 @@ function rememberDismissedBuild(version){
 function snoozedUntil(){
  try{return Math.max(0,Number(localStorage.getItem(snoozeKey)||0)||0)}catch{return 0}
 }
-function setSnooze(days){
- const end=Date.now()+Math.max(1,Number(days)||3)*86400000;
- try{localStorage.setItem(snoozeKey,String(end))}catch{}
+function freeStep(){
+ try{return Math.max(0,Math.min(68,Math.floor(Number(localStorage.getItem(FREE_STEP_KEY)||0)||0)))}catch{return 0}
 }
-async function notificationDays(){
- // Read the real Membership session; local settings cannot grant paid privileges.
+function saveFreeStep(step){
+ try{localStorage.setItem(FREE_STEP_KEY,String(Math.max(0,Math.min(68,step))))}catch{}
+}
+function freeSnoozeMinutes(step=freeStep()){return Math.min(23*60,20*(Math.max(0,step)+1))}
+function durationLabel(ms){
+ if(ms<60*60*1000)return Math.round(ms/60000)+" menit";
+ if(ms<24*60*60*1000){
+  const minutes=Math.round(ms/60000),hours=Math.floor(minutes/60),rest=minutes%60;
+  return rest?hours+" jam "+rest+" menit":hours+" jam";
+ }
+ return Math.round(ms/86400000)+" hari";
+}
+async function notificationPolicy(){
+ // Membership must be verified server-side before weekly privileges apply.
  try{
-  const res=await fetch("/api/membership/me",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)});
-  if(!res.ok)return 3;
-  const m=(await res.json()).membership||{};
-  if(m.status!=="active"||m.expiresAt&&Number(m.expiresAt)<=Date.now())return 3;
-  // The special intervals change notification preferences, not paid plan expiry.
-  if(m.billingPeriod==="weekly"){
-   return ({starter:2,pro:4,ultra:10,max:20})[String(m.tier||"").toLowerCase()]||3;
+  const response=await fetch("/api/membership/me",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)});
+  if(response.ok){
+   const m=(await response.json()).membership||{};
+   if(m.status==="active"&&(!m.expiresAt||Number(m.expiresAt)>Date.now())){
+    if(m.billingPeriod==="weekly"){
+     const days=({starter:2,pro:4,ultra:10,max:20})[String(m.tier||"").toLowerCase()];
+     if(days)return {ms:days*86400000,label:days+" hari",free:false};
+    }
+    // No change to the existing policy for monthly/yearly subscribers.
+    return {ms:3*86400000,label:"3 hari",free:false};
+   }
   }
  }catch{}
- return 3;
+ const minutes=freeSnoozeMinutes();
+ return {ms:minutes*60000,label:durationLabel(minutes*60000),free:true,step:freeStep()};
+}
+function setSnooze(policy){
+ if(!policy||!Number.isFinite(policy.ms)||policy.ms<=0)return;
+ const until=Date.now()+policy.ms;
+ try{localStorage.setItem(snoozeKey,String(until))}catch{}
+ if(policy.free)saveFreeStep((policy.step??freeStep())+1);
+}
+function notifyUpdate(type,title,body,id,details){
+ try{
+  const info={type,title,body,id,date:new Date().toLocaleString("id-ID"),details};
+  if(window.ARYANZZNotifications?.add)window.ARYANZZNotifications.add(type,title,body,info);
+  else window.dispatchEvent(new CustomEvent("aryanzz:update-activity",{detail:info}));
+ }catch{}
 }
 function formatMB(bytes){return (Math.max(0,Number(bytes)||0)/1048576).toFixed(2)}
 function setProgress(data){
@@ -64,8 +95,11 @@ function cleanUpdateParameters(){
  if(changed)history.replaceState(null,"",current.pathname+current.search+current.hash);
 }
 function refreshToVersion(version){
- if(pendingSnoozeDays>0)setSnooze(pendingSnoozeDays);
- pendingSnoozeDays=0;
+ if(pendingSnooze){
+  setSnooze(pendingSnooze);
+  notifyUpdate("update","Pembaruan dipasang dan pengingat dijeda","Versi "+version+" terpasang. Pengingat pembaruan berikutnya disembunyikan selama "+pendingSnooze.label+".","installed-"+version,["Pembaruan terpasang otomatis tanpa unduhan manual.","File yang tidak berubah digunakan ulang jika tersedia di cache lokal."]);
+ }
+ pendingSnooze=null;
  rememberDismissedBuild(version);
  const next=new URL(location.href);
  for(const key of ["aryanzz_update","aryanzz_attempt","aryanzz_refresh"])next.searchParams.delete(key);
@@ -124,7 +158,7 @@ function showNotice(version){
  button.textContent="Perbarui sekarang";
  const snoozeButton=document.createElement("button");
  snoozeButton.type="button";
- snoozeButton.textContent="Jangan tampilkan lagi (3 hari)";
+ snoozeButton.textContent="Jangan tampilkan lagi (20 menit)";
  snoozeButton.style.cssText="width:100%;border:1px solid #6783b3;border-radius:12px;padding:11px 14px;background:#15243f;color:#e5edff;font-weight:750";
  button.style.cssText="width:100%;border:0;border-radius:12px;padding:12px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850;letter-spacing:.1px";
  const progress=document.createElement("div");
@@ -156,17 +190,20 @@ function showNotice(version){
  progress.append(status,track,metaRow,files,file);
  bar.append(heading,message,button,snoozeButton,progress);
  document.body.append(bar);
- currentNotice={version,bar,button,snoozeButton,progress,status,track,fill,size,percent,files,file,message,days:3};
+ currentNotice={version,bar,button,snoozeButton,progress,status,track,fill,size,percent,files,file,message,policy:{ms:20*60000,label:"20 menit",free:true,step:freeStep()}};
  button.addEventListener("click",()=>startUpdate(currentNotice.version));
  snoozeButton.addEventListener("click",()=>{
   if(updating)return;
-  pendingSnoozeDays=currentNotice.days;
-  startUpdate(currentNotice.version);
+  pendingSnooze=currentNotice.policy;
+  // Hiding the notification also starts the real update immediately.
+  bar.hidden=true;
+  notifyUpdate("update","Pembaruan otomatis dimulai","Mengunduh dan memasang versi "+version+" setelah tombol Jangan tampilkan lagi ditekan.","installing-"+version,["Tidak perlu menekan tombol unduh lagi.","Pengingat baru dijeda setelah pemasangan berhasil."]);
+  void startUpdate(currentNotice.version);
  });
- notificationDays().then(days=>{
+ notificationPolicy().then(policy=>{
   if(currentNotice?.bar!==bar)return;
-  currentNotice.days=days;
-  snoozeButton.textContent="Jangan tampilkan lagi ("+days+" hari)";
+  currentNotice.policy=policy;
+  snoozeButton.textContent="Jangan tampilkan lagi ("+policy.label+")";
  });
  if(lastProgress?.buildId===version)setProgress(lastProgress);
 }
@@ -282,6 +319,9 @@ async function startUpdate(version){
   refreshWhenDownloadsFinish(version);
  }catch(error){
   updating=false;
+  pendingSnooze=null;
+  ui.bar.hidden=false;
+  notifyUpdate("fix","Pembaruan ARYANZZ gagal dipasang",String(error?.message||"Periksa koneksi dan coba lagi.").slice(0,350),"update-failed-"+version+"-"+Date.now());
   ui.button.disabled=false;
   if(ui.snoozeButton)ui.snoozeButton.disabled=false;
   ui.button.textContent="Coba lagi";
@@ -302,6 +342,7 @@ async function checkVersion(){
   const latest=String(data?.buildId||"").trim();
   if(!/^\d+\.\d+\.\d+$/.test(latest))return;
   if(latest===localVersion){cleanUpdateParameters();return;}
+  notifyUpdate("update","Versi ARYANZZ "+latest+" tersedia","Ada pembaruan website. Pilih Perbarui sekarang atau Jangan tampilkan lagi untuk memasang otomatis dan menjeda pengingat.","available-"+latest);
   if(currentNotice)currentNotice.version=latest;
   showNotice(latest);
  }catch{}finally{checking=false}
@@ -311,5 +352,8 @@ window.addEventListener("focus",checkVersion);
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="visible")checkVersion();
 });
+window.setInterval(checkVersion,CHECK_EVERY_MS);
+// Pembaruan hanya dicek berkala ketika halaman terlihat; tidak memasang paksa.
+// Pemasangan otomatis dimulai hanya setelah pilihan pengguna.
 // No 90-second polling or forced full-reinstall on page load.
 })();

@@ -110,6 +110,11 @@ window.addEventListener("storage",e=>{
  if(e.key===ENABLED_KEY){if(!enabled())close();render()}
  if(e.key===SEEN_KEY){const v=getJSON(SEEN_KEY,[]);seenRelease=Array.isArray(v)?v:[]}
 });
+window.addEventListener("aryanzz:update-activity",event=>{
+ const note=event.detail||{};
+ if(!["update","fix","feature"].includes(note.type))return;
+ add(note.type,note.title,note.body,{id:note.id,date:note.date,details:note.details});
+});
 window.ARYANZZNotifications=Object.freeze({add,clear:()=>{items=[];store();render()},reloadReleaseNotes:loadReleaseNotes});
 render();void loadReleaseNotes();
 })();

@@ -6,6 +6,7 @@ const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PLANS = [
   {
     id: "starter",
+    weeklyUpdateSnoozeDays: 2,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Starter",
     badge: "STARTER",
@@ -25,6 +26,7 @@ const PLANS = [
   },
   {
     id: "pro",
+    weeklyUpdateSnoozeDays: 4,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Pro",
     badge: "PRO",
@@ -44,6 +46,7 @@ const PLANS = [
   },
   {
     id: "ultra",
+    weeklyUpdateSnoozeDays: 10,
     name: "Ultra",
     badge: "ULTRA",
     monthlyPrice: 200000,
@@ -62,6 +65,7 @@ const PLANS = [
   },
   {
     id: "max",
+    weeklyUpdateSnoozeDays: 20,
     apkWithoutBrandingPeriods: ["weekly","yearly"],
     name: "Max",
     badge: "MAX",

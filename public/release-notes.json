@@ -3,6 +3,79 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-update-free-progressive-20min-23h",
+      "type": "feature",
+      "title": "Pengingat update Free bertahap: 20 menit sampai 23 jam",
+      "body": "Setiap kali pengguna Free memilih Jangan tampilkan lagi, lama jedanya bertambah 20 menit hingga maksimal 23 jam.",
+      "details": [
+        "Jeda berturut-turut: 20 menit, 40 menit, 60 menit dan seterusnya hingga 23 jam.",
+        "Pengingat hanya muncul jika ada versi baru; website tidak membuat notifikasi pembaruan palsu.",
+        "Pengecekan versi ringan dilakukan paling sering setiap 20 menit saat halaman aktif.",
+        "Batas jeda ini tidak mengubah harga atau masa aktif Membership."
+      ]
+    },
+    {
+      "id": "v2-20261122-weekly-notification-benefits-2-4-10-20",
+      "type": "feature",
+      "title": "Membership Mingguan: jeda pengingat 2, 4, 10, atau 20 hari",
+      "body": "Manfaat jeda notifikasi telah ditambahkan ke kartu Starter, Pro, Ultra dan Max Mingguan.",
+      "details": [
+        "Starter Mingguan: 2 hari.",
+        "Pro Mingguan: 4 hari.",
+        "Ultra Mingguan: 10 hari.",
+        "Max Mingguan: 20 hari.",
+        "Semua paket mingguan tetap aktif selama 7 hari; jeda pengingat bukan perpanjangan Membership."
+      ]
+    },
+    {
+      "id": "v2-20261122-one-tap-update-and-cache-reuse",
+      "type": "update",
+      "title": "Sembunyikan notifikasi sekaligus perbarui website otomatis",
+      "body": "Tekan Jangan tampilkan lagi untuk langsung mengunduh dan memasang versi terbaru tanpa tombol unduh kedua.",
+      "details": [
+        "Pembaruan berjalan setelah pengguna memilih; tidak ada unduhan penuh setiap kali halaman dibuka.",
+        "File yang sama pada versi sebelumnya digunakan ulang dari cache bila tersedia.",
+        "Pembaruan menunggu unduhan media aktif selesai sebelum menyegarkan halaman.",
+        "Status berhasil atau gagal disimpan di pusat notifikasi 🔔."
+      ]
+    },
+    {
+      "id": "v2-20261122-apk-minigame-compiler-direct",
+      "type": "fix",
+      "title": "Code to APK: perbaikan error Gradle saat membuat mini game",
+      "body": "Kode HTML, CSS, dan JavaScript kini dibungkus menjadi APK debug melalui Android SDK langsung untuk menghindari masalah Java Permission denied di Railway.",
+      "details": [
+        "Compiler HTML/mini game memakai AAPT2, ZIPALIGN, dan APKSIGNER; tidak memulai daemon Gradle saat pengguna membangun APK HTML.",
+        "Pengujian rilis berhasil mengunduh APK yang dibuat sungguhan.",
+        "Java native dan Python memakai jalur kompilasi terpisah yang tetap memiliki keterbatasan.",
+        "APK debug bukan paket rilis resmi Play Store."
+      ]
+    },
+    {
+      "id": "v2-20261122-preview-game-auto-no-white-screen",
+      "type": "fix",
+      "title": "Preview aplikasi otomatis tanpa layar putih kosong",
+      "body": "Setelah kode minigame ditempel, panel preview kecil menampilkan HTML/game tanpa perlu menekan Jalankan preview atau Perbesar.",
+      "details": [
+        "Preview akan mengikuti perubahan kode dengan jeda ringan agar perangkat tidak berat.",
+        "Game HTML interaktif kini tetap ditampilkan di panel kecil pada HP.",
+        "Tombol Perbesar tetap dapat membuka tampilan game lebih luas.",
+        "Preview tidak tersedia untuk kode Java/Python native."
+      ]
+    },
+    {
+      "id": "v2-20261122-apk-membership-branding-rules",
+      "type": "feature",
+      "title": "Branding APK mengikuti Membership terverifikasi",
+      "body": "Atribusi bawaan Base ARYANZZ APK dapat ditiadakan bagi paket yang memenuhi syarat setelah verifikasi server.",
+      "details": [
+        "Starter Bulanan dan Pro Bulanan mendapatkan ekspor tanpa watermark ARYANZZ.",
+        "Max Mingguan dan Max Tahunan juga mendapat manfaat bebas branding.",
+        "Hak cipta sah milik pihak ketiga tidak ikut dihapus.",
+        "APK sebelumnya tidak otomatis berubah; build ulang setelah paket aktif."
+      ]
+    },
+    {
       "id": "v2-20261122-axis-xl-captcha-mobile-library",
       "type": "fix",
       "title": "Login CAPTCHA diperbaiki dan ukuran Pustaka disesuaikan untuk HP",

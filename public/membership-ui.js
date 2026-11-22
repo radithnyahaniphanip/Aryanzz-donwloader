@@ -316,6 +316,9 @@
       const slots = Number(plan.queueSlots?.[state.period] || 0);
       if (slots) list.append(make("li", "", "Antrean lokal hingga " + slots + " tautan sekaligus"));
       if ((plan.apkWithoutBrandingPeriods || []).includes(state.period)) list.append(make("li", "", "APK dan proyek Android tanpa watermark Base ARYANZZ APK"));
+      if (state.period === "weekly" && Number(plan.weeklyUpdateSnoozeDays) > 0) {
+        list.append(make("li", "", "Jangan tampilkan lagi: jeda notifikasi pembaruan "+plan.weeklyUpdateSnoozeDays+" hari, sekaligus update otomatis"));
+      }
       card.append(list);
       const inCart = state.cart && state.cart.planId === plan.id && state.cart.period === state.period;
       const button = make("button", "ary-membership-select", inCart ? "✓ Di keranjang" : "＋ Tambah ke keranjang");
