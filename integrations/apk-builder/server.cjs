@@ -197,7 +197,7 @@ async function compile(job){
       check.stdout.on("data",x=>{output=(output+x.toString()).slice(0,250000);});
       check.stderr.on("data",x=>{error=(error+x.toString()).slice(-1000);});
       check.on("error",reject);
-      check.on("close",code=>code===0?resolve(new Set(output.split(/\\r?\\n/))):reject(Error("Struktur ZIP gagal diperiksa: "+error)));
+      check.on("close",code=>code===0?resolve(new Set(output.split(/\r?\n/))):reject(Error("Struktur ZIP gagal diperiksa: "+error)));
     });
     for(const mandatory of ["AndroidManifest.xml","classes.dex","resources.arsc"])
       if(!entries.has(mandatory))throw Error("APK kekurangan komponen Android "+mandatory);
