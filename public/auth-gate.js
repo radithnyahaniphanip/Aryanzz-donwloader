@@ -186,16 +186,47 @@
     if (!saveLocalSession(user)) { say("Sesi lokal tidak dapat disimpan. Aktifkan penyimpanan browser.", true); return; }
     setUser(user, true); say("Berhasil masuk ke akun ARYANZZ pada browser ini.");
   }
+  function syncRegistrationMode(){
+    const idOnly=config.ready&&!config.registrationReady;
+    const emailInput=$("aryRegEmail");
+    if(emailInput){
+      emailInput.required=!idOnly;
+      const wrapper=emailInput.closest("label");
+      if(wrapper){wrapper.hidden=idOnly;wrapper.style.display=idOnly?"none":"";}
+    }
+    const hint=$("aryAuthModeHint");
+    if(hint){
+      hint.textContent=idOnly
+        ?"Daftar tanpa email · ID ARYANZZ yang sudah ada akan mendapatkan password."
+        :"Akun lokal hanya tersedia di browser ini.";
+      hint.hidden=!!config.registrationReady;
+    }
+    const button=$("aryRegisterSubmit");
+    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
+  }
   async function register(event) {
     event.preventDefault();
     const fullName = $("aryRegName").value.trim(), email = normalizeEmail($("aryRegEmail").value), password = $("aryRegPassword").value, confirm = $("aryRegPasswordConfirm").value;
     if (fullName.length < 2 || fullName.length > 80) return say("Nama lengkap harus 2–80 karakter.", true);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
+    if (!(config.ready&&!config.registrationReady) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
     if (!validPassword(password)) return say("Password minimal 12 karakter, gunakan huruf besar, huruf kecil, angka, dan simbol.", true);
     if (password !== confirm) return say("Konfirmasi password harus sama persis dengan password utama.", true);
     const button = $("aryRegisterSubmit"); button.disabled = true; button.textContent = "Memproses pendaftaran…";
     try {
       const deviceHash = await currentDeviceHash();
+      if(config.ready&&!config.registrationReady){
+        if(window.ARYANZZGuestAccess?.restoreGuest){
+          try{await window.ARYANZZGuestAccess.restoreGuest()}catch{}
+        }
+        const result=await post("/api/auth/guest/claim",{
+          fullName,password,passwordConfirm:confirm,deviceHash
+        });
+        setUser(result.user,false);
+        $("aryRegPassword").value="";
+        $("aryRegPasswordConfirm").value="";
+        say(result.message||"ID ARYANZZ berhasil diaktifkan. Kamu sekarang dapat masuk dengan ID dan password.");
+        return;
+      }
       if (config.ready && config.registrationReady) {
         const result = await post("/api/auth/register/start", {
           fullName, email, password, passwordConfirm: confirm,
@@ -221,7 +252,7 @@
       saveLocalSession(user); setUser(user, true);
       say("Akun lokal berhasil dibuat pada browser ini. Untuk akun online lintas perangkat, aktifkan verifikasi email terlebih dahulu.");
     } catch (error) { say("Pendaftaran belum berhasil: " + error.message, true); }
-    finally { button.disabled = false; button.textContent = config.registrationReady ? "Kirim kode verifikasi email" : "Buat akun lokal di HP ini"; }
+    finally { button.disabled = false; syncRegistrationMode(); }
   }
   async function verifyRegister(event) {
     event.preventDefault(); const button = $("aryRegisterVerifySubmit"); button.disabled = true;
@@ -450,6 +481,7 @@
     } catch(error) {
       if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED"){showModerationBlock(error.message);return;}
     }
+    syncRegistrationMode();
     const registerTab = document.querySelector('[data-auth-mode="register"]'); if (registerTab) registerTab.hidden = false;
     const authTabs=$("aryAuthTabs");if(authTabs)authTabs.hidden=false;
     // /api/auth/config may resolve after a visitor has already selected
@@ -465,7 +497,7 @@
     if(config.ready){
       try{
         const current=await get("/api/auth/me");
-        if(current.user){setUser(current.user,false);return;}
+        if(current.user && current.user.role!=="guest"){setUser(current.user,false);return;}
       }catch(error){
         if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED"){showModerationBlock(error.message);return;}
       }
@@ -480,7 +512,7 @@
       if(localUser)say("Login lokal dinonaktifkan untuk pemulihan sesi otomatis. Data akun lama tetap tersedia untuk login dan migrasi ke akun server.");
     }
     if($("aryLoginSubmit"))$("aryLoginSubmit").disabled=false;
-    if($("aryRegisterSubmit")){$("aryRegisterSubmit").disabled=false;$("aryRegisterSubmit").textContent=config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal (perangkat ini)";}
+    if($("aryRegisterSubmit")){$("aryRegisterSubmit").disabled=false;syncRegistrationMode();}
     if ($("aryAuthFoot")) $("aryAuthFoot").textContent = "";
     say("");
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
