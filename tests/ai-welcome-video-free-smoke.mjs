@@ -97,6 +97,6 @@ assert.ok(server.includes("duration,resolution,aspect_ratio:ratio"),"Backend mus
 assert.ok(server.includes('["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p"'),
  "Ultra Extreme and Astra Max must not reduce resolution below Extreme");
 assert.ok(ui.includes("videoCostNow()")&&ui.includes("isLongVideoRequest(text)"),"Frontend must show correct clip costs and reject long video");
-assert.ok(ui.includes("videoDuration.value")&&ui.includes("videoRatio.value"),"Video UI must send selection to server");
+assert.ok(ui.includes("duration:videoRequestedDuration(text)")&&ui.includes("videoRatio.value")&&ui.includes("Number(videoDuration?.value||5)"),"Video UI must send both manually selected duration and natural-language override to the server");
 assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"'));
 console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; free chat fallback; video 1–20s all levels and 9:16");
