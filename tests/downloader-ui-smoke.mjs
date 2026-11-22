@@ -23,7 +23,22 @@ assert.ok(!downloader.includes("Mode otomatis membaca informasi jaringan HP"), "
 assert.ok(!downloader.includes("Hanya unduh konten milikmu atau yang diizinkan."), "extra disclaimer below filename is removed");
 assert.ok(downloader.includes('speedSelect.id="aryDownloadSpeed"'), "download speed selector remains functional");
 assert.ok(downloader.includes("const shouldEscalateFast=fast") && downloader.includes('expectedPlatform:selectedPlatform,fast:false') && downloader.includes("otomatis mencoba pemeriksaan lengkap"), "Quick Mode automatically escalates to the full provider cascade for any supported platform without a playable stream");
-assert.ok(downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') && downloader.includes("ary-audio-native-card") && !downloader.includes('Buka di Spotify ↗'), "Spotify share links use an ARYANZZ audio metadata card without Spotify embed controls or fake MP3");
+const audioResultCss = read("../public/audio-result-clean.css");
+assert.ok(
+  downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
+  downloader.includes("ary-audio-v2") &&
+  downloader.includes("ary-audio-v2-player") &&
+  downloader.includes("ary-audio-v2-find") &&
+  downloader.includes('Spotify tidak menyediakan file MP3 langsung') &&
+  !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
+  "Spotify share links show the new compact playback/search card, without fake MP3 buttons"
+);
+assert.ok(
+  audioResultCss.includes("@media(max-width:520px)") &&
+  audioResultCss.includes(".ary-audio-v2-head") &&
+  audioResultCss.includes(".ary-audio-v2-actions"),
+  "Audio inspection card has responsive mobile styling"
+);
 assert.ok(downloader.includes("preview.controls=true") && downloader.includes('preview.setAttribute("controls","")'), "media preview exposes native playback controls instead of an inert custom player");
 assert.ok(search.includes("const requestId=++searchRequestId") && search.includes("if(requestId!==searchRequestId)return;") && !search.includes("recentTitleSearch"), "repeated identical title searches always run a fresh request and stale requests cannot overwrite results");
 assert.ok(search.includes("searchResultBelongsTo(item,selected)") && search.includes('selected==="all"&&!hasYoutubeResult'), "title-search results stay on the selected platform; YouTube fallback is limited to Smart Search");
