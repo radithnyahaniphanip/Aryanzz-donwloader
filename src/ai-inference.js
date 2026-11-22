@@ -26,7 +26,7 @@ export function aiErrorCategory(error){
  const message=String(error?.message||"").toLowerCase();
  if(["401","403"].includes(code)||/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
  if(code==="429"||/rate.?limit|quota|exceed|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
- if(/deprecated|not found|unknown model|unsupported model|model not/.test(message))return "MODEL";
+ if(code==="410"||code==="5028"||/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
  if(code==="503"||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
  return "INFERENCE";
 }
