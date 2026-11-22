@@ -29,7 +29,7 @@ assert.ok(
   downloader.includes("ary-audio-v2") &&
   downloader.includes("ary-audio-v2-player") &&
   downloader.includes("ary-audio-v2-find") &&
-  downloader.includes('MP3 dicari dari sumber publik yang cocok') &&
+  downloader.includes('const find=make("button","tag ary-audio-v2-find","⬇ Download MP3")') &&
   downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
   downloader.includes('ary-audio-v2-status') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
