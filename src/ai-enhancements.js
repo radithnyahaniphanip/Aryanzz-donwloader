@@ -3,7 +3,7 @@
 // Launch credit is available once to IDs created after this offer began, never as
 // an invoice or an upgrade to a paid membership.
 export const WELCOME_BONUS_CREDITS=1000;
-export const WELCOME_BONUS_START=Date.parse("2026-11-23T04:00:00+07:00");
+export const WELCOME_BONUS_START=Date.parse("2026-11-23T00:00:00+07:00");
 export const CREDIT_COSTS=Object.freeze({chat:1,image:5,webExtra:0,welcome:WELCOME_BONUS_CREDITS});
 const ddl=[
  "CREATE TABLE IF NOT EXISTS ai_credit_wallet (user_id TEXT PRIMARY KEY,balance INTEGER NOT NULL CHECK(balance>=0),updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
