@@ -13,6 +13,32 @@ export const MEMBERSHIP_AI_CREDITS=Object.freeze({
 export const AI_RANK=Object.freeze({free:0,starter:1,pro:2,ultra:3,max:4});
 export const FREE_WINDOW_MS=5*60*60*1000;
 export const FREE_MESSAGES=10;
+export const QA_AI_ACCOUNT_ID="ARY-CHGMF8JNUF";
+export const QA_AI_START=Date.parse("2026-11-23T00:00:00+07:00");
+export const QA_AI_END=Date.parse("2026-11-25T23:59:00+07:00");
+export const QA_AI_DAILY_CREDITS=900;
+export const QA_AI_LIMITS=Object.freeze({chat:16,image:2,video:1,voice:2,music:1});
+export const qaAiEligible=(userId,now=Date.now())=>userId===QA_AI_ACCOUNT_ID&&now>=QA_AI_START&&now<QA_AI_END;
+/* Owner-scoped QA entitlement. No AirPay receipt or transferable credit grant. */
+export async function qaAiBalance(db,userId,now=Date.now()){
+ if(!qaAiEligible(userId,now))return null;
+ const day=new Date(now).toISOString().slice(0,10);
+ const row=await db.prepare("SELECT used FROM ai_daily_usage WHERE subject=?1 AND day=?2 AND action='qa_budget' LIMIT 1").bind("qa:"+userId,day).first();
+ return {remaining:Math.max(0,QA_AI_DAILY_CREDITS-Number(row?.used||0)),max:QA_AI_DAILY_CREDITS,expiresAt:QA_AI_END,testOnly:true};
+}
+export async function reserveQaAiCredits(db,userId,cost,action,now=Date.now()){
+ if(!qaAiEligible(userId,now)||!Number.isSafeInteger(cost)||cost<=0||!QA_AI_LIMITS[action])return null;
+ const day=new Date(now).toISOString().slice(0,10),subject="qa:"+userId;
+ const seed=name=>db.prepare("INSERT OR IGNORE INTO ai_daily_usage(subject,day,action,used) VALUES(?1,?2,?3,0)").bind(subject,day,name).run();
+ await Promise.all([seed("qa_budget"),seed("qa_"+action)]);
+ const budget=await db.prepare("UPDATE ai_daily_usage SET used=used+?1 WHERE subject=?2 AND day=?3 AND action='qa_budget' AND used<=?4").bind(cost,subject,day,QA_AI_DAILY_CREDITS-cost).run();
+ if(Number(budget?.meta?.changes||0)!==1)return null;
+ const limited=await db.prepare("UPDATE ai_daily_usage SET used=used+1 WHERE subject=?1 AND day=?2 AND action=?3 AND used<?4").bind(subject,day,"qa_"+action,QA_AI_LIMITS[action]).run();
+ const release=(name,n)=>db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(n,subject,day,name).run();
+ if(Number(limited?.meta?.changes||0)!==1){await release("qa_budget",cost);return null;}
+ let refunded=false;
+ return {qa:true,refund:async()=>{if(refunded)return;refunded=true;await Promise.allSettled([release("qa_budget",cost),release("qa_"+action,1)]);}};
+}
 const memberTables=[
  "CREATE TABLE IF NOT EXISTS ai_membership_grants (order_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,plan_id TEXT NOT NULL,period TEXT NOT NULL,credits INTEGER NOT NULL CHECK(credits>0),created_at INTEGER NOT NULL,applied_at INTEGER)",
  "CREATE INDEX IF NOT EXISTS ai_member_grants_user ON ai_membership_grants(user_id,created_at DESC)",
@@ -28,9 +54,11 @@ export function creditsForPlan(planId,period){return MEMBERSHIP_AI_CREDITS[planI
 export async function memberEntitlement(db,userId,now=Date.now()){
  await ensureMemberTables(db);
  const r=await db.prepare("SELECT tier,period,expires_at AS expiresAt,source_order_id AS sourceOrderId FROM ai_membership_access WHERE user_id=?1").bind(userId).first();
- return r&&Number(r.expiresAt)>now&&AI_RANK[r.tier]>0?
-  {tier:r.tier,period:r.period,expiresAt:Number(r.expiresAt),active:true,sourceOrderId:r.sourceOrderId}:
-  {tier:"free",period:null,expiresAt:null,active:false};
+ if(r&&Number(r.expiresAt)>now&&AI_RANK[r.tier]>0)
+  return {tier:r.tier,period:r.period,expiresAt:Number(r.expiresAt),active:true,sourceOrderId:r.sourceOrderId};
+ if(qaAiEligible(userId,now))
+  return {tier:"max",period:"yearly",expiresAt:QA_AI_END,active:true,testOnly:true,sourceOrderId:null};
+ return {tier:"free",period:null,expiresAt:null,active:false};
 }
 export async function freeWindow(db,userId,now=Date.now()){
  await ensureMemberTables(db);
