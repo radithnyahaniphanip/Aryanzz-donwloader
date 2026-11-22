@@ -76,3 +76,10 @@
  #aiStudio .ary-ai-compact-toolbar #aryAiToolsToggle{font-size:10px}
  #aiStudio .ary-ai-advanced summary{font-size:10px}
 }
+
+#aiStudio .ary-ai-codeblock{display:block;margin:12px 0;border:1px solid #3b506f;border-radius:12px;background:#071322;overflow:hidden;white-space:normal}
+#aiStudio .ary-ai-codeblock-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#14283d}
+#aiStudio .ary-ai-codeblock-header small{color:#becfe2;font-family:ui-monospace,monospace;font-size:10px}
+#aiStudio .ary-ai-codeblock-header button{background:#23435e;border:1px solid #476381;border-radius:8px;font-size:10px;padding:6px 9px}
+#aiStudio .ary-ai-codeblock pre{margin:0;padding:12px;overflow-x:auto;white-space:pre;max-height:430px;scrollbar-width:thin}
+#aiStudio .ary-ai-codeblock code{font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d4f2fd}
