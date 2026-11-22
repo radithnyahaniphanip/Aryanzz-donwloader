@@ -179,10 +179,10 @@ async function removeChatMessage(card){
 }
 function tidyProse(value){
  return asText(value)
-  .replace(/\\*\\*([^*\\n]+)\\*\\*/g,"$1")
-  .replace(/(^|\\n)#{1,5}\\s+/g,"$1")
-  .replace(/\\*{4,}/g,"")
-  .replace(/\\n{4,}/g,"\\n\\n\\n");
+  .replace(/\*\*([^*\n]+)\*\*/g,"$1")
+  .replace(/(^|\n)#{1,5}\s+/g,"$1")
+  .replace(/\*{4,}/g,"")
+  .replace(/\n{4,}/g,"\n\n\n");
 }
 function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
