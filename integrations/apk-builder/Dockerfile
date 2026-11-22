@@ -1,7 +1,7 @@
 FROM node:22-bookworm
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    openjdk-17-jdk-headless ca-certificates curl unzip python3 python3-pip \
+    openjdk-17-jdk-headless ca-certificates curl unzip zip python3 python3-pip \
   && rm -rf /var/lib/apt/lists/*
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 RUN chmod 755 /usr/lib/jvm/java-17-openjdk-amd64/bin/java /usr/lib/jvm/java-17-openjdk-amd64/lib/jspawnhelper
@@ -25,6 +25,14 @@ RUN yes | sdkmanager --sdk_root=/opt/android-sdk --licenses >/dev/null \
 # Runtime remains offline: users supply source, never arbitrary Gradle scripts.
 COPY integrations/apk-builder/warmup /opt/warmup
 RUN cd /opt/warmup && gradle --no-daemon --console=plain :app:assembleDebug
+# Reuse the compiled WebView Activity in live HTML/CSS/JS APK jobs.
+RUN mkdir -p /opt/aryanzz-runtime \
+ && unzip -p /opt/warmup/app/build/outputs/apk/debug/app-debug.apk classes.dex > /opt/aryanzz-runtime/webview-classes.dex \
+ && test -s /opt/aryanzz-runtime/webview-classes.dex \
+ && keytool -genkeypair -noprompt -keystore /opt/aryanzz-runtime/debug.keystore \
+   -storepass android -keypass android -alias androiddebugkey -keyalg RSA \
+   -keysize 2048 -validity 3650 -dname "CN=ARYANZZ Debug,O=ARYANZZ,C=ID" \
+ && chmod 644 /opt/aryanzz-runtime/webview-classes.dex /opt/aryanzz-runtime/debug.keystore
 # Chaquopy runtime is pre-built and cached so user-supplied Python is never
 # executed as part of the Docker image build or privileged Gradle script.
 COPY integrations/apk-builder/warmup-python /opt/warmup-python
@@ -34,6 +42,7 @@ RUN cd /opt/warmup-python && gradle --no-daemon --console=plain :app:assembleDeb
  && useradd --create-home --uid 10001 apk \
  && chown -R apk:apk /opt/aryanzz-gradle-cache /tmp/aryanzz-apk-jobs
 COPY integrations/apk-builder/server.cjs /app/server.cjs
+COPY integrations/apk-builder/direct-webview.cjs /app/direct-webview.cjs
 WORKDIR /app
 USER apk
 EXPOSE 3000

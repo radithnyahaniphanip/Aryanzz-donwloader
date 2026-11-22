@@ -7,6 +7,7 @@ const path=require("node:path");
 const os=require("node:os");
 const crypto=require("node:crypto");
 const {spawn,spawnSync}=require("node:child_process");
+const {compileDirectWebview,available:directAvailable}=require("./direct-webview.cjs");
 const fsp=fs.promises;
 const PORT=Number(process.env.PORT||3000);
 const KEY=String(process.env.ARYANZZ_APK_BUILD_TOKEN||"");
@@ -15,7 +16,7 @@ const jobs=new Map(),limits=new Map();
 let running=false;
 const queue=[];
 fs.mkdirSync(JOB_ROOT,{recursive:true});
-const ready=()=>KEY.length>=32&&fs.existsSync("/opt/android-sdk/platforms/android-35/android.jar")&&fs.existsSync("/opt/gradle/bin/gradle");
+const ready=()=>KEY.length>=32&&fs.existsSync("/opt/android-sdk/platforms/android-35/android.jar")&&fs.existsSync("/opt/gradle/bin/gradle")&&directAvailable();
 function json(res,status,data){
   const content=JSON.stringify(data);
   res.writeHead(status,{"Content-Type":"application/json;charset=utf-8","Content-Length":Buffer.byteLength(content),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
@@ -238,8 +239,14 @@ function reap(){
 async function compile(job){
   job.state="building";job.percent=10;job.message="Menyiapkan proyek Android…";
   try{
-    await writeProject(job.directory,job.data);
-    job.percent=22;job.message="Memulai Gradle dan Android SDK…";
+    if(["html","javascript","css"].includes(job.data.language)){
+      job.message="Mengompilasi APK WebView langsung…";
+      job.apk=await compileDirectWebview(job.directory,job.data,page(job.data),(percent,message)=>{
+        job.percent=percent;job.message=message;
+      });
+    }else{
+      await writeProject(job.directory,job.data);
+      job.percent=22;job.message="Memulai Gradle dan Android SDK…";
     await new Promise((resolve,reject)=>{
       // Match the client and requested Gradle JVM flags so --no-daemon can run
       // in this Java process rather than spawning an inaccessible single-use daemon.
@@ -269,7 +276,8 @@ async function compile(job){
         reject(Error(expired?"Build melebihi batas 10 menit.":"Gradle gagal (exit "+code+"): "+diagnostic.slice(0,600)));
       });
     });
-    const apk=path.join(job.directory,"app/build/outputs/apk/debug/app-debug.apk");
+    }
+    const apk=job.apk||path.join(job.directory,"app/build/outputs/apk/debug/app-debug.apk");
     const stats=await fsp.stat(apk);
     // Android applications with a small Activity may produce valid debug APKs
     // under 10 KB. Do not use an arbitrary large minimum file-size gate.
@@ -299,7 +307,7 @@ const server=http.createServer(async(req,res)=>{
   reap();
   const u=new URL(req.url||"/","http://localhost");
   if(req.method==="GET"&&(u.pathname==="/health"||u.pathname==="/config"))
-    return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java","python"]});
+    return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java","python"],htmlEngine:ready()?"direct-aapt2":"unavailable"});
   if(req.method==="GET"&&u.pathname==="/internal/github-actions/secret"){
     if(KEY.length<32)return json(res,503,{ok:false,error:"Secret mesin build belum terpasang."});
     if(throttlePair(req))return json(res,429,{ok:false,error:"Terlalu banyak permintaan sinkronisasi."});
