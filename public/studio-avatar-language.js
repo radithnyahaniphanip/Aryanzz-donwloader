@@ -322,7 +322,7 @@
     "[data-user-generated]","[data-private]"
   ].join(",");
   let availableLanguages=[],serviceReady=false,freeTier=false,selected="id",generation=0;
-  let running=false,observer=null,pendingTimer=null;
+  let running=false,observer=null,pendingTimer=null,precacheSerial=0;
   const clean=raw=>String(raw||"").trim();
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function t(msg){info.textContent=msg;}
@@ -337,21 +337,20 @@
     if(/^[0-9\s.,:/#+%()_*-]+$/.test(text))return false;
     return true;
   }
-  function excluded(node){
+  function excluded(node,includeHidden=false){
     const p=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
-    // Only translate what a visitor can currently see; large hidden tool
-    // panels previously generated hundreds of free Google requests at once.
-    if(!p||p.closest(excludedSelector)||p.closest("[hidden],[aria-hidden='true']"))return true;
-    return p.getClientRects().length===0;
+    if(!p||p.closest(excludedSelector))return true;
+    if(includeHidden)return false;
+    return !!(p.closest("[hidden],[aria-hidden='true']")||p.getClientRects().length===0);
   }
-  function collectNodes(){
+  function collectNodes(includeHidden=false){
     const refs=new Map(),roots=[document.body];
     for(const root of roots){
       if(!root)continue;
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       let node;
       while(node=walker.nextNode()){
-        if(excluded(node))continue;
+        if(excluded(node,includeHidden))continue;
         if(!originals.has(node))originals.set(node,node.nodeValue);
         const original=originals.get(node);
         if(!eligible(original))continue;
@@ -359,7 +358,7 @@
         refs.get(original).push({node,kind:"text",original});
       }
       for(const el of root.querySelectorAll("[placeholder],[title],[aria-label]")){
-        if(excluded(el))continue;
+        if(excluded(el,includeHidden))continue;
         let map=attrOriginals.get(el);
         if(!map){map={};attrOriginals.set(el,map);}
         for(const kind of ["placeholder","title","aria-label"]){
@@ -374,11 +373,26 @@
     }
     return refs;
   }
-  function commit(ref,value){
+  function setLeafDirection(node,rtl){
+    const el=node?.parentElement;
+    // Do not invert document, navigation, grids or flex containers.
+    if(!el||el.childElementCount||!["SPAN","P","SMALL","LABEL","H1","H2","H3","H4","B","STRONG","EM","LI","OUTPUT","BUTTON","A"].includes(el.tagName))return;
+    if(rtl){
+      if(!el.hasAttribute("data-ary-original-dir"))el.setAttribute("data-ary-original-dir",el.getAttribute("dir")??"");
+      el.setAttribute("dir","rtl");el.classList.add("ary-rtl-copy");
+    }else if(el.hasAttribute("data-ary-original-dir")){
+      const before=el.getAttribute("data-ary-original-dir");
+      if(before)el.setAttribute("dir",before);
+      else el.removeAttribute("dir");
+      el.removeAttribute("data-ary-original-dir");el.classList.remove("ary-rtl-copy");
+    }
+  }
+  function commit(ref,value,rtl=false){
     if(ref.kind==="text"){
       if(!ref.node.isConnected)return;
       ref.node.nodeValue=value;
       lastOutput.set(ref.node,value);
+      setLeafDirection(ref.node,rtl);
     }else if(ref.node.isConnected){
       ref.node.setAttribute(ref.kind,value);
     }
@@ -440,16 +454,47 @@
       for(const ref of rows){
         const leading=ref.original.match(/^\s*/)?.[0]||"";
         const trailing=ref.original.match(/\s*$/)?.[0]||"";
-        commit(ref,leading+String(translation).trim()+trailing);
+        commit(ref,leading+String(translation).trim()+trailing,availableLanguages.find(x=>x.code===lang)?.dir==="rtl");
       }
     }
     document.documentElement.lang=lang;
-    document.documentElement.dir=availableLanguages.find(x=>x.code===lang)?.dir||"ltr";
+    document.documentElement.dir="ltr"; // Keep the site layout LTR for Arabic and all languages.
     const partial=failed||applied<total;
     retryVisible(partial);
     t(partial
       ?"Terjemahan "+labelFor(lang)+" belum lengkap ("+applied+"/"+total+" teks terlihat). Tekan Lengkapi terjemahan untuk mencoba lagi."
       :"Terjemahan "+labelFor(lang)+" aktif. Menu lain ikut diterjemahkan saat dibuka.");
+  }
+  // Fill translations for unopened static tool pages gradually, without
+  // switching the active menu or changing any hidden content.
+  async function precacheSite(lang,serial){
+    await sleep(800);
+    if(lang==="id"||serial!==precacheSerial)return;
+    const refs=collectNodes(true),missing=[];
+    for(const original of refs.keys()){
+      const key=lang+"\u0000"+original;
+      const offline=OFFLINE_UI[lang]?.[original.trim()];
+      if(offline&&!textCache.has(key))textCache.set(key,offline);
+      if(!textCache.has(key))missing.push(original);
+    }
+    saveTranslationCache();
+    for(let pos=0;pos<missing.length;pos+=3){
+      if(serial!==precacheSerial||selected!==lang)return;
+      while(running&&selected===lang&&serial===precacheSerial)await sleep(450);
+      if(serial!==precacheSerial||selected!==lang)return;
+      await sleep(900); // Respect upstream rate limits, especially on mobile data.
+      try{
+        const batch=missing.slice(pos,pos+3);
+        const values=await translateBatch(lang,batch);
+        if(serial!==precacheSerial||selected!==lang)return;
+        values.forEach((v,i)=>{if(String(v||"").trim())textCache.set(lang+"\u0000"+batch[i],v)});
+        if(pos%24===0)saveTranslationCache();
+      }catch{
+        saveTranslationCache();
+        return; // Existing translations remain usable during upstream outages.
+      }
+    }
+    saveTranslationCache();
   }
   function labelFor(code){
     const row=availableLanguages.find(x=>x.code===code);
@@ -480,6 +525,7 @@
     }
     generation++;
     const token=generation;
+    const backgroundId=++precacheSerial;
     selected=lang;
     updateQuick(lang);
     if(save){
@@ -504,7 +550,10 @@
         t("Tidak bisa mengambil terjemahan baru: "+String(error?.message||error)+". Terjemahan tersimpan tetap digunakan.");
       }
     }finally{
-      if(token===generation){running=false;apply.disabled=false;}
+      if(token===generation){
+        running=false;apply.disabled=false;
+        if(lang!=="id")void precacheSite(lang,backgroundId);
+      }
     }
   }
   function onExternalMutation(records){

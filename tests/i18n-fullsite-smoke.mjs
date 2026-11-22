@@ -18,7 +18,9 @@ assert.match(readFileSync("public/workspace-navigation.js","utf8"),/aryanzz:pane
 assert.match(ui,/aryanzz:panel-opened/);
 assert.match(ui,/retryVisible\(partial\)/);
 assert.match(html,/id="aryLanguageRetry"/);
-assert.ok(ui.includes("document.documentElement.dir="),"RTL languages supported");
+assert.ok(ui.includes('document.documentElement.dir="ltr"; // Keep the site layout'),"RTL never inverts global website layout");
+assert.ok(ui.includes("setLeafDirection"),"RTL text is scoped to leaf elements");
+assert.ok(ui.includes("precacheSite(lang,backgroundId)"),"Unopened menus translate progressively");
 assert.ok(ui.includes("TRANSLATION_CACHE_KEY"),"Translations must be cached across page loads");
 assert.ok(ui.includes("const opt=new Option(label,row.code)"),"No raw language-code labels");
 assert.ok(html.includes('id="aryLanguageSelect" class="field" size="1"'),"Language picker stays usable on mobile");
