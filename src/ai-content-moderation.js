@@ -42,7 +42,7 @@ export async function verifyAiInput(db,userId,raw,now=Date.now()){
   error:"Akses semua fitur ARYANZZ AI sedang ditangguhkan sampai "+new Date(state.disabledUntil).toISOString()+" karena 5 peringatan. Hubungi admin jika perlu peninjauan."};
  const violation=classifyAiInput(raw);
  if(!violation)return {ok:true,state};
- const old=state.warnings,newWarnings=old+1;
+
  // Atomic conditional update ensures concurrent prompts cannot create a lost update.
  await db.prepare(
   "INSERT OR IGNORE INTO ai_content_warnings(user_id,warning_count,suspension_count,disabled_until,updated_at) VALUES(?1,0,0,0,?2)"
@@ -50,14 +50,16 @@ export async function verifyAiInput(db,userId,raw,now=Date.now()){
  const result=await db.prepare(
   "UPDATE ai_content_warnings SET warning_count=CASE WHEN warning_count>=4 THEN 0 ELSE warning_count+1 END,"+
   " suspension_count=CASE WHEN warning_count>=4 THEN suspension_count+1 ELSE suspension_count END,"+
-  " disabled_until=CASE WHEN warning_count>=4 THEN ?2 ELSE 0 END,updated_at=?3 WHERE user_id=?1 AND disabled_until<=?3"
- ).bind(userId,old===4?now+AI_COOLDOWNS[Math.min(state.strikes,AI_COOLDOWNS.length-1)]:0,now).run();
+  " disabled_until=CASE WHEN warning_count>=4 THEN ?2+CASE"+
+  " WHEN suspension_count=0 THEN ?3 WHEN suspension_count=1 THEN ?4 WHEN suspension_count=2 THEN ?5 ELSE ?6 END"+
+  " ELSE disabled_until END,updated_at=?2 WHERE user_id=?1 AND disabled_until<=?2"
+ ).bind(userId,now,...AI_COOLDOWNS).run();
  if(Number(result?.meta?.changes||0)!==1)return {ok:false,code:"AI_MODERATION_RETRY",error:"Status peringatan berubah. Muat ulang sebelum mengirim ulang."};
  // In the unlikely event of overlapping fifth requests, re-read the authoritative state.
  const current=await aiModerationState(db,userId,now);
  if(current.blocked)return {ok:false,code:"AI_CHAT_COOLDOWN",warnings:5,maxWarnings:5,category:violation.category,
   disabledUntil:current.disabledUntil,error:"Peringatan 5/5. Seluruh fitur AI ditangguhkan hingga "+new Date(current.disabledUntil).toLocaleString("id-ID")+". Kamu bisa meminta peninjauan admin."};
- const count=current.warnings||newWarnings;
+ const count=current.warnings;
  return {ok:false,code:"AI_CONTENT_WARNING",category:violation.category,warnings:count,maxWarnings:5,
   error:"Peringatan "+count+"/5. "+violation.reason+" Pesan tidak diproses dan kredit tidak dipotong."};
 }
