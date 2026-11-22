@@ -25,6 +25,10 @@ async function check(browser,label,width,height,mobile){
   assert.ok(dims.header.y>=-2&&dims.header.bottom<height*.24,label+" AI header invisible "+JSON.stringify(dims));
   if(mobile){
    await page.locator("#aryAiHistoryToggle").click();
+   // The drawer slides in over 220ms; wait for CSS transition to finish.
+   await page.waitForFunction(()=>{const el=document.querySelector("#aryAiSidebar");
+     const r=el?.getBoundingClientRect();return !!r&&r.x>=-5&&r.width<innerWidth*.94;
+   },null,{timeout:4000});
    const drawer=await page.locator("#aryAiSidebar").boundingBox();
    assert.ok(drawer&&drawer.x>=-5&&drawer.width<width*.94,label+" history drawer should be readable on phone");
    await page.locator("#aryAiShade").click({position:{x:width-20,y:80}});
