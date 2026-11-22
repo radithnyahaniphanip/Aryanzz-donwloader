@@ -87,6 +87,9 @@ function updateCost(){
  $("aryAiCost").textContent=membership.active?cost+" Credits / "+(image?"gambar":"pesan"):resetLabel();
  $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
  web.disabled=!membership.active||image;web.closest("label").hidden=!membership.active||image;
+ const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topus 2.4";
+ const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
+ $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
@@ -134,6 +137,55 @@ function addImage(src,text){
  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
  bubble.append(img,cap,a);messages.scrollTop=messages.scrollHeight;
+}
+function codeArtifact(){
+ const fence=lastAnswer.match(/\x60{3}\s*(html|javascript|js|typescript|ts|python|py|java|css|json|sql|xml|bash|sh)\s*\r?\n([\s\S]*?)\x60{3}/i);
+ const format=(fence?.[1]||"").toLowerCase();
+ let code=(fence?.[2]||"").trim();
+ if(!code&&/^\s*<!doctype html|^\s*<html[\s>]/i.test(lastAnswer))code=lastAnswer.trim();
+ if(!code)return null;
+ const ext=({javascript:"js",typescript:"ts",python:"py",bash:"sh"})[format]||format||"html";
+ return {code,ext,mime:ext==="html"?"text/html":"text/plain"};
+}
+function downloadCode(){
+ const artifact=codeArtifact();
+ if(!artifact){note("Belum ada blok kode. Minta AI menulis kode lengkap dalam blok HTML, JS, Python, atau Java.",true);return;}
+ const uri=URL.createObjectURL(new Blob([artifact.code],{type:artifact.mime+";charset=utf-8"}));
+ const link=document.createElement("a");link.href=uri;link.download="aryanzz-code-"+Date.now()+"."+artifact.ext;
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(uri),30000);
+ note("Berkas kode "+artifact.ext.toUpperCase()+" siap diunduh.");
+}
+function previewCode(){
+ const artifact=codeArtifact();
+ if(!artifact||artifact.ext!=="html"){note("Preview hanya tersedia untuk kode HTML yang lengkap. Minta AI membuat game/website satu file HTML.",true);return;}
+ const frame=$("aryAiPreviewFrame");frame.setAttribute("sandbox","allow-scripts");frame.srcdoc=artifact.code.slice(0,85000);
+ $("aryAiCodePreview").hidden=false;
+ note("Preview HTML berjalan dalam sandbox terpisah.");
+}
+function closeCodePreview(){$("aryAiCodePreview").hidden=true;$("aryAiPreviewFrame").srcdoc="";}
+function initTools(){
+ const list=$("aryAiToolsList");
+ for(const item of window.ARYANZZ_AI_TOOLS||[]){
+  const b=document.createElement("button");b.type="button";
+  const name=document.createElement("strong");name.textContent=item.icon+" "+item.name;
+  const description=document.createElement("small");description.textContent=item.description;
+  b.append(name,description);
+  b.addEventListener("click",()=>{
+   if(item.mode==="image"&&!membership.active){
+    $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
+    note("Generator gambar membutuhkan membership aktif. Buka Member untuk memilih paket.",true);return;
+   }
+   mode.value=item.mode||"chat";mode.dispatchEvent(new Event("change"));
+   prompt.value=item.prompt||"";prompt.focus();
+   $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
+   $("aryAiAdvanced").open=false;
+  });
+  list.append(b);
+ }
+}
+function toggleTools(open){
+ $("aryAiPlugins").hidden=!open;$("aryAiToolsToggle").setAttribute("aria-expanded",String(!!open));
+ if(open)$("aryAiAdvanced").open=false;
 }
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
@@ -244,12 +296,18 @@ $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
 $("aryAiProfileSave").addEventListener("click",()=>void saveProfile());
 $("aryAiExport").addEventListener("click",exportFile);$("aryAiPrint").addEventListener("click",printPDF);
+$("aryAiSaveCode").addEventListener("click",downloadCode);
+$("aryAiRunCode").addEventListener("click",previewCode);
+$("aryAiPreviewClose").addEventListener("click",closeCodePreview);
+$("aryAiToolsToggle").addEventListener("click",()=>toggleTools($("aryAiPlugins").hidden));
+$("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
+$("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});
 document.addEventListener("aryanzz:panel-opened",event=>{
  if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet();}
- else{toggleHistory(false);$("aryAiProfileDialog").hidden=true;}
+ else{toggleHistory(false);toggleTools(false);$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;}
 });
 async function init(){
- showEmpty();updateCost();
+ initTools();showEmpty();updateCost();
  try{
   await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
   const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
