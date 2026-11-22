@@ -34,7 +34,7 @@ const PREVIEW_HEIGHT_REPORTER=`<script>
 })();
 </script>`;
 function previewDocument(source,{resize=false}={}){
- const text=String(source||"");
+ const text=window.ARYANZZPreviewRuntime?.prepare?.(String(source||""))||String(source||"");
  if(!resize)return text;
  return /<\/body\s*>/i.test(text)
   ?text.replace(/<\/body\s*>/i,PREVIEW_HEIGHT_REPORTER+"</body>")
@@ -81,7 +81,9 @@ function schedulePreview(immediate=false){
   const info=sourceInfo();
   if(!info.source.trim()||info.errors.length||info.language!=="html"){
    previewSource="";
-   frame.srcdoc=EMPTY_PREVIEW;
+   frame.srcdoc=info.errors.length
+    ?'<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#15223a;color:#ffb5c1;font:14px/1.6 system-ui;padding:20px"><h3>Preview belum bisa dijalankan</h3><p>'+info.errors.join("; ").replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</p></body></html>'
+    :EMPTY_PREVIEW;
    return;
   }
   const next=previewDocument(info.source,{resize:true});
