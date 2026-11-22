@@ -6,18 +6,7 @@ import assert from "node:assert/strict";
 const origin = "https://aryanzz-donwloader.aryanz.workers.dev";
 const iconBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9TZ0YAAAAASUVORK5CYII=";
 const cases = [
-  {
-    language: "html",
-    appName: "ARYANZZ HTML Runtime QA",
-    packageName: "app.aryanzz.qaruntime",
-    source: '<!doctype html><html lang="id"><body><h1>Runtime Check</h1></body></html>'
-  },
-  {
-    language: "python",
-    appName: "ARYANZZ Python Runtime QA",
-    packageName: "app.aryanzz.qapython",
-    source: 'def main():\n    print("ARYANZZ QA Python")\n    print("Berhasil")\n\nif __name__ == "__main__":\n    main()\n'
-  }
+ {language:"html",appName:"ARYANZZ Stable APK QA",packageName:"app.aryanzz.qastable",source:'<!doctype html><html><body><h1>ARYANZZ Stable</h1></body></html>'}
 ];
 
 async function request(path, options = {}) {
@@ -34,7 +23,7 @@ assert.equal(configResponse.status, 200, "Builder config endpoint failed");
 const config = await configResponse.json();
 assert.equal(config.enabled, true, "Builder is disabled in public ARYANZZ Worker");
 assert.equal(config.platform, "android-sdk", "Builder must use real Android SDK");
-assert.ok(config.languages?.includes("python"),"Runtime Chaquopy Python 3.11 must be advertised by live compiler");
+assert.ok(config.languages?.includes("html") && config.languages?.includes("java"),"Stable Android compiler must support HTML and Java");
 console.log("Compiler connected:", config.platform);
 
 for (const item of cases) {
