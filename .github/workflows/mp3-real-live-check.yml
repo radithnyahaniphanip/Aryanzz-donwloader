@@ -59,3 +59,24 @@ jobs:
             process.exitCode=1;
           }
           NODE
+
+      - name: Diagnose DJ TABOLA BALE title search and YouTube audio candidates
+        continue-on-error: true
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          for(const [path,body] of [
+            ["/api/social/search",{query:"DJ TABOLA BALE",platform:"youtube",mediaType:"audio"}],
+            ["/api/search",{query:"DJ TABOLA BALE"}]
+          ]){
+            try{
+              const res=await fetch(base+path,{method:"POST",headers:{"content-type":"application/json"},
+                body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+              const data=await res.json().catch(()=>({}));
+              console.log("SEARCH_CHECK",path,res.status,"results",data.results?.length||0,
+                "samples",JSON.stringify((data.results||[]).slice(0,4).map(x=>({title:x.title,url:x.url}))),
+                "error",data.error||null);
+            }catch(e){console.log("SEARCH_CHECK",path,"NETWORK_ERROR",String(e.message||e))}
+          }
+          NODE
