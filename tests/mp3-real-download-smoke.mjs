@@ -16,7 +16,7 @@ assert.equal(audioValidId("https://127.0.0.1/private"),false);
 assert.equal(mp3HeaderValid(Buffer.from("ID3\u0004\u0000\u0000")) ,true);
 assert.ok(!ui.includes('searchType?.querySelectorAll(\'option[value="audio"]\').forEach(node=>node.remove())'),"Audio search must not be removed at runtime");
 assert.ok(ui.includes('window.aryanzzFindAudioByTitle=(query,platform=selected)')&&!ui.includes('setPlatform("youtube",{preserveLink:true,preserveOutput:true})'),"Audio search preserves the originally selected platform");
-assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?10000'),"Title search respects original platform and ten-second cap");
+assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)'),"Title search respects original platform and bounded audio timeout");
 assert.ok((downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')||downloader.includes('window.ARYANZZAudioMP3.downloadSmart('))&&downloader.includes('⬇ Download MP3')&&downloader.includes("ARYANZZAudioMP3?.addFallback"),"Link inspection offers the real MP3 controller and fallback");
 assert.ok(html.includes('src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__"')&&html.includes('<option value="audio">Audio / MP3</option>'),"Audio UI and script are loaded");
 assert.ok(mp3.includes('"/jobs"')&&mp3.includes('"/file"')&&mp3.includes('if(!complete)throw Error'),"MP3 downloads must wait until the server generated a real file");

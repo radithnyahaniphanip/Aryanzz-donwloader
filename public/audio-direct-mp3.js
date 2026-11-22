@@ -291,10 +291,35 @@ async function downloadMatchingTrack(metadata={},button,status,bitrate=192){
     if(button){button.disabled=false;button.textContent=label;}
   }
 }
+function sameAudioPlatform(raw,claimed){
+ const expected=String(claimed||"").toLowerCase();
+ if(!expected||expected==="all"||expected==="auto")return true;
+ if(videoId(raw))return expected==="youtube";
+ const source=publicAudioUrl(raw);
+ if(!source)return false;
+ const host=new URL(source).hostname.toLowerCase();
+ const map=[
+  ["soundcloud.com","soundcloud"],["bandcamp.com","bandcamp"],
+  ["archive.org","internetarchive"],["audiomack.com","audiomack"],
+  ["mixcloud.com","mixcloud"],["spreaker.com","spreaker"],
+  ["podbean.com","podbean"],["buzzsprout.com","buzzsprout"],
+  ["acast.com","acast"],["simplecast.com","simplecast"],
+  ["transistor.fm","transistor"],["captivate.fm","captivate"],
+  ["substack.com","substack"]
+ ];
+ const matched=map.find(([domain])=>host===domain||host.endsWith("."+domain));
+ return !!matched&&(expected===matched[1]||(expected==="archive"&&matched[1]==="internetarchive"));
+}
 async function downloadSmart(metadata={},button,status,bitrate=192){
   if(!requireOnline(status,()=>downloadSmart(metadata,button,status,bitrate)))return false;
   const raw=String(metadata.url||"");
-  if(canDownload(raw))return download(raw,button,status,bitrate);
+  if(canDownload(raw)){
+    if(!sameAudioPlatform(raw,metadata.platform)){
+      if(status)status.textContent="🚫 Tautan audio tidak sesuai platform yang dipilih. Lagu dari platform lain tidak akan menggantikannya.";
+      return false;
+    }
+    return download(raw,button,status,bitrate);
+  }
   // Respect the source identity: a Spotify share URL must never silently turn
   // into a YouTube/TikTok remix just because its title resembles another song.
   const name=String(metadata.platform||"platform asal").replace(/[^a-z0-9 -]/gi,"").slice(0,40)||"platform asal";
@@ -368,5 +393,5 @@ function mountPlayer(container,source,details={}){
   container.append(root);return true;
 }
 
-window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,addFallback,videoId,publicAudioUrl,canDownload,PUBLIC_AUDIO_HOSTS};
+window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
 })();

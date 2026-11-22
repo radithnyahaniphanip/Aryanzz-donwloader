@@ -74,6 +74,13 @@ const rejected=await ctrl.downloadSmart({
 },button,status,192);
 assert.equal(rejected,false,"Spotify link must not become a YouTube MP3");
 assert.equal(requests.length,0,"No other-provider search or extractor call for Spotify");
+const spoofed=await ctrl.downloadSmart({
+ url:"https://www.youtube.com/watch?v="+goodId,platform:"spotify",title:"DJ TABOLA BALE"
+},button,status,192);
+assert.equal(spoofed,false,"Spotify-labelled result must not download a YouTube stream");
+assert.equal(requests.length,0,"Mismatched platform must be rejected before creating a job");
+assert.equal(ctrl.sameAudioPlatform("https://soundcloud.com/artist/creative-commons-track","soundcloud"),true);
+assert.equal(ctrl.sameAudioPlatform("https://soundcloud.com/artist/creative-commons-track","spotify"),false);
 const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"youtube"},button,status,192);
 assert.equal(ok,true);
 assert.ok(requests.some(r=>r.path==="/api/search"&&r.body.query==="DJ TABOLA BALE"));

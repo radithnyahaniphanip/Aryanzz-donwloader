@@ -503,6 +503,41 @@ async function downloadSearchResultMp4(item,platform,button,status){
   if(requestNumber===searchRequestId){button.disabled=false;button.textContent=original;}
  }
 }
+async function saveVerifiedSearchMp3(item,button,feedback){
+ const previous=button.textContent;
+ button.disabled=true;button.textContent="Memvalidasi MP3…";
+ try{
+  const original=new URL(item.url);
+  const file=new URL(item.downloadUrl,location.origin);
+  if(original.protocol!=="https:"||file.origin!==location.origin||file.pathname!=="/api/social-file")
+   throw Error("Tautan file bukan berasal dari pemeriksa media ARYANZZ.");
+  const recorded=file.searchParams.get("source");
+  if(recorded&&new URL(recorded).hostname!==original.hostname)
+   throw Error("Identitas platform tidak sama dengan tautan sumber.");
+  const probe=new URL(file.href);
+  probe.searchParams.set("probe","1");
+  const result=await fetch(probe.href,{cache:"no-store",
+   headers:{accept:"application/json"},signal:AbortSignal.timeout(15000)});
+  const check=await result.json().catch(()=>({}));
+  if(!result.ok||check.valid!==true||String(check.extension||"").toLowerCase()!=="mp3"||
+   !String(check.mimeType||"").toLowerCase().startsWith("audio/mpeg"))
+   throw Error(check.error||"File MP3 belum terverifikasi dan mungkin sudah kedaluwarsa.");
+  const link=document.createElement("a");
+  link.href=file.href;
+  link.download=(String(item.title||"aryanzz-audio").replace(/[^\\p{L}\\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
+  document.body.append(link);link.click();link.remove();
+  feedback.textContent="File MP3 asli terverifikasi. Unduhan diteruskan ke browser.";
+ }catch(error){
+  feedback.textContent="Tautan MP3 lama tidak valid: "+String(error?.message||error).slice(0,120);
+  // Retry only the exact original provider, never a similarly titled remix.
+  if(window.ARYANZZAudioMP3?.canDownload?.(item.url)){
+   feedback.textContent="Mencoba mesin MP3 dari tautan asli…";
+   await window.ARYANZZAudioMP3.downloadSmart({
+    url:item.url,title:item.title,platform:SEARCH_PLATFORM_ALIASES[item.platform]||item.platform
+   },button,feedback,192);
+  }
+ }finally{button.disabled=false;button.textContent=previous;}
+}
 function render(items,target,q,unavailableCount=0,imageItems=[]){
 results.replaceChildren();
 const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageItems)?imageItems:[];
@@ -536,9 +571,7 @@ if(searchType?.value==="audio"){
  feedback.setAttribute("aria-live","polite");
  action.addEventListener("click",()=>{
   if(item.verified&&String(item.extension||"").toLowerCase()==="mp3"&&item.downloadUrl){
-   const file=document.createElement("a");file.href=item.downloadUrl;
-   file.download=(item.title||"aryanzz-audio").replace(/[^a-z0-9 _-]/gi,"").trim().slice(0,70)+".mp3";
-   document.body.append(file);file.click();file.remove();return;
+   void saveVerifiedSearchMp3(item,action,feedback);return;
   }
   const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
   void window.ARYANZZAudioMP3?.downloadSmart?.({
@@ -643,13 +676,13 @@ if(/^https?:\/\/\S+$/i.test(q)){
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;
 // TikTok and all-platform discovery fan out across independent public indexes.
 // Give them time to finish, while keeping normal source searches bounded.
-const searchTimeoutMs=searchType?.value==="audio"?10000:["tiktok","tiktoklite","all"].includes(selected)?60000:34000;
+const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000):["tiktok","tiktoklite","all"].includes(selected)?60000:34000;
 const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},searchTimeoutMs);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
 const target=selected==="all"?{name:"Semua "+supportedCount+" platform "+(kind==="image"?"gambar":kind==="audio"?"audio":"video"),url:q=>"https://www.google.com/search?q="+encodeURIComponent(q)}:(platforms[selected]||{name:platformDisplayName(selected),url:q=>{const domains=searchDomainsForPlatform(selected);const site=domains.map(domain=>"site:"+domain).join(" OR ");return "https://www.google.com/search?q="+encodeURIComponent((site?site+" ":"")+q)}});
-const loading=document.createElement("div");loading.className="v674-search-loading";loading.textContent=kind==="image"?"Mencari gambar dari "+target.name+"…":kind==="audio"?"Mencari musik dan video sumber untuk dibuat MP3 dari "+target.name+"…":selected==="all"?"Mencari judul satu per satu di semua platform video yang didukung…":"Mencari judul dari "+target.name+"…";results.append(loading);
+const loading=document.createElement("div");loading.className="v674-search-loading";loading.textContent=kind==="image"?"Mencari gambar dari "+target.name+"…":kind==="audio"?"Mencari hasil audio asli dari "+target.name+"…":selected==="all"?"Mencari judul satu per satu di semua platform video yang didukung…":"Mencari judul dari "+target.name+"…";results.append(loading);
 const btn=$("titleSearchBtn");if(btn){btn.disabled=true;btn.textContent="Mencari…"}
 if(help)help.textContent=selected==="all"?(kind==="image"?"Pencarian judul memeriksa provider gambar yang didukung.":"Pencarian judul mencari hasil pada seluruh domain platform yang terdaftar; YouTube hanya tambahan dalam mode Semua Platform."):kind==="image"?"Mode gambar: hasil gambar publik dari "+target.name+" akan diperiksa sebelum ditampilkan.":kind==="audio"?"Mode audio: hasil audio publik dari "+target.name+" akan diperiksa sebelum dibuat MP3.":"Mode video: hasil judul hanya berasal dari "+target.name+". Tautan diperiksa saat dipilih.";
 try{
