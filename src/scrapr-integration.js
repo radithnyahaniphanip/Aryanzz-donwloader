@@ -168,9 +168,68 @@ async function handleScraprYoutubeMp4(request,config){
   }
 }
 
+// MP3-only proxy. A bounded video ID is resolved server-side; no arbitrary URL proxy.
+const YOUTUBE_AUDIO_BUCKETS=new Map();
+async function handleScraprYoutubeAudio(request,config){
+  if(!config)return respond({ok:false,error:"Server audio MP3 belum terhubung."},503);
+  const u=new URL(request.url),prefix="/api/scrapr/youtube/audio/";
+  const suffix=u.pathname.slice(prefix.length),method=request.method;
+  let endpoint=null,body=null,stream=false,timeout=12000;
+  if(suffix==="health"&&method==="GET")endpoint="/youtube/audio/health";
+  else if(suffix==="jobs"&&method==="POST"){
+    let data;try{const raw=await request.text();if(raw.length>512)return respond({ok:false,error:"Permintaan MP3 terlalu besar."},413);data=JSON.parse(raw)}
+    catch{return respond({ok:false,error:"Permintaan MP3 tidak valid."},400)}
+    if(!/^[A-Za-z0-9_-]{11}$/.test(String(data.videoId||""))||![128,192,256].includes(Number(data.bitrate)))
+      return respond({ok:false,error:"ID video atau bitrate MP3 tidak valid."},400);
+    endpoint="/youtube/audio/jobs";timeout=20000;
+    body=JSON.stringify({videoId:String(data.videoId),bitrate:Number(data.bitrate)});
+  }else{
+    const match=suffix.match(/^jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
+    if(!match||method!=="GET")return respond({ok:false,error:"Endpoint audio tidak dikenal."},404);
+    endpoint="/youtube/audio/"+suffix;stream=match[2]==="file";
+  }
+  const ip=request.headers.get("cf-connecting-ip")||"unknown";
+  if(!stream){
+    const bucket=YOUTUBE_AUDIO_BUCKETS.get(ip)||{start:Date.now(),reads:0,writes:0};
+    if(Date.now()-bucket.start>60000){bucket.start=Date.now();bucket.reads=0;bucket.writes=0}
+    if(method==="POST")bucket.writes++;else bucket.reads++;
+    YOUTUBE_AUDIO_BUCKETS.set(ip,bucket);if(YOUTUBE_AUDIO_BUCKETS.size>1000)YOUTUBE_AUDIO_BUCKETS.clear();
+    if((method==="POST"&&bucket.writes>2)||(method==="GET"&&bucket.reads>60))
+      return respond({ok:false,error:"Batas mesin MP3 tercapai. Coba lagi setelah jeda."},429);
+  }
+  try{
+    const headers={"accept":stream?"audio/mpeg":"application/json",
+      ...(config.token?{"authorization":"Bearer "+config.token}:{}),
+      ...(body?{"content-type":"application/json"}:{})};
+    const range=request.headers.get("range");
+    if(stream&&range&&/^bytes=\d+-\d*$/.test(range))headers.range=range;
+    const response=await fetch(config.url+endpoint,{method,headers,body:body||undefined,
+      redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(timeout)});
+    if(stream&&response.ok&&response.body){
+      const h=new Headers({"content-type":"audio/mpeg","cache-control":"private, no-store",
+        "x-content-type-options":"nosniff","accept-ranges":"bytes"});
+      for(const name of ["content-disposition","content-length","content-range"]){
+        const value=response.headers.get(name);if(value)h.set(name,value);
+      }
+      return new Response(response.body,{status:response.status,headers:h});
+    }
+    const raw=(await response.text()).slice(0,12000);
+    let data=null;try{data=JSON.parse(raw)}catch{}
+    if(!data||typeof data!=="object"||Array.isArray(data)){
+      data={ok:false,code:"MP3_UPSTREAM_NON_JSON",upstreamStatus:response.status,
+        error:"Server MP3 gagal mengirim data (HTTP "+response.status+")."};
+    }
+    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502);
+  }catch(error){
+    return respond({ok:false,code:"MP3_BACKEND_UNAVAILABLE",
+      error:"Mesin MP3 belum merespons. Coba sumber lain.",diagnostic:safeConnectionError(error)},502);
+  }
+}
+
 export async function handleScraprApi(request,env){
   const u=new URL(request.url),path=u.pathname,config=bridgeConfig(env);
   if(path.startsWith("/api/scrapr/youtube/mp4/"))return handleScraprYoutubeMp4(request,config);
+  if(path.startsWith("/api/scrapr/youtube/audio/"))return handleScraprYoutubeAudio(request,config);
   if(path==="/api/scrapr/status"&&request.method==="GET"){
     if(!config)return respond({ok:true,connected:false,groups:GROUPS,
       message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
