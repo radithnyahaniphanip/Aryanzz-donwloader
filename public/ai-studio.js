@@ -280,7 +280,7 @@ function previewCode(answer=lastAnswer){
  if(dialog.parentElement!==document.body)document.body.append(dialog);
  frame.setAttribute("sandbox","allow-scripts allow-pointer-lock allow-modals allow-forms");
  frame.setAttribute("allow","autoplay; gamepad; fullscreen");
- frame.srcdoc=artifact.code;
+ frame.srcdoc=window.ARYANZZPreviewRuntime?.prepare?.(artifact.code)||artifact.code;
  dialog.hidden=false;
  document.documentElement.classList.add("ary-ai-preview-open");
  note("Preview HTML/game interaktif aktif. Gunakan Tutup untuk kembali ke chat.");
