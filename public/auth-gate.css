@@ -72,3 +72,36 @@
  #aryAuthGate .ary-auth-captcha-actions{align-items:stretch}
  #aryAuthGate .ary-auth-captcha-retry{width:100%}
 }
+
+
+/* Turnstile mobile resilience: visible loading guidance, no clipped iframe,
+   and a scrollable auth dialog that fits the phone's visual viewport. */
+#aryAuthGate .ary-auth-captcha{
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+  min-height:78px;overflow:hidden;align-items:center;
+}
+#aryAuthGate .ary-auth-captcha[aria-busy="true"]:empty::before{
+  content:"Menghubungkan CAPTCHA Cloudflare…";
+  display:block;max-width:100%;padding:14px 10px;
+  font-size:12px;line-height:1.55;color:#bed7f1;text-align:center;
+}
+#aryAuthGate .ary-auth-captcha iframe{display:block;max-width:100%!important;min-width:0}
+#aryAuthGate .ary-auth-captcha-recovery,
+#aryAuthGate .ary-auth-captcha-actions,
+#aryAuthGate .ary-auth-captcha-actions span{
+  max-width:100%;min-width:0;overflow-wrap:anywhere;box-sizing:border-box;
+}
+@media(max-width:767px){
+  #aryAuthGate.ary-auth-gate{
+    padding:clamp(7px,2.5vw,12px)!important;
+    align-items:center!important;overflow-y:auto;
+  }
+  #aryAuthGate .ary-auth-shell{
+    box-sizing:border-box;width:100%;max-width:min(460px,calc(100vw - 16px));
+    max-height:calc(100dvh - 16px);
+    padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+    overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+  }
+  #aryAuthGate .ary-auth-intro h1{font-size:clamp(23px,6.2vw,29px)}
+  #aryAuthGate .ary-auth-form input{max-width:100%}
+}

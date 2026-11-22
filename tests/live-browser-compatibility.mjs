@@ -25,6 +25,12 @@ async function openHome(context, label) {
   page.setDefaultTimeout(90000);
   await page.goto(WORKER_URL + "/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#url").waitFor({ state: "visible", timeout: 90000 });
+  // The previous site eagerly loaded Turnstile inside a hidden auth modal
+  // and Chrome Android later showed a permanently blank iframe container.
+  // Assert no invisible challenge is initialized at page startup.
+  assert.equal(await page.locator('script[data-aryanzz-turnstile]').count(),0,
+    label+" must not load CAPTCHA inside a hidden login dialog.");
+
   // No advertising scripts, overlays, or Privacy ad settings on any viewport.
   assert.equal(await page.locator('script[src*="googlesyndication.com"]').count(),0,
     label+" must not load a third-party advertising network.");
@@ -95,7 +101,7 @@ async function openHome(context, label) {
       const libraryGeometry=await page.evaluate(()=>{
         const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}};
         const root=document.querySelector("#history");
-        return {panel:box(root),hero:box(root.querySelector(".ary-library-hero")),stats:box(root.querySelector(".ary-library-stats")),filter:box(root.querySelector(".ary-library-filter-row")),title:root.querySelector(".ary-library-hero h2")?.textContent?.trim(),legacyHeader:!!root.querySelector(":scope > .v677-feature-hero")};
+        return {panel:box(root),hero:box(root.querySelector(".ary-library-hero")),stats:box(root.querySelector(".ary-library-stats")),filter:box(root.querySelector(".ary-library-filter-row")),search:box(root.querySelector(".ary-library-search")),switch:box(root.querySelector(".ary-library-switch")),list:box(root.querySelector(".ary-library-list")),viewport:document.documentElement.clientWidth,title:root.querySelector(".ary-library-hero h2")?.textContent?.trim(),legacyHeader:!!root.querySelector(":scope > .v677-feature-hero")};
       });
       assert.equal(libraryGeometry.title,"Pustaka",label+" Pustaka must not inherit duplicate 'Your Library • 05' header text");
       assert.equal(libraryGeometry.legacyHeader,false,label+" Pustaka must not have a second header injected by V67.7");
@@ -105,6 +111,19 @@ async function openHome(context, label) {
         label+" Pustaka hero overflows its container");
       assert.ok(libraryGeometry.filter.left>=libraryGeometry.panel.left-2&&libraryGeometry.filter.right<=libraryGeometry.panel.right+2,
         label+" Pustaka filters overflow their container");
+      // Pixel-perfect mobile panel sizing: no part of Pustaka should extend
+      // outside the actual visual viewport or require nested horizontal scroll.
+      assert.ok(libraryGeometry.panel.left>=0&&libraryGeometry.panel.right<=libraryGeometry.viewport+2,
+        label+" Pustaka outer panel must align with phone width: "+JSON.stringify(libraryGeometry));
+      for(const name of ["hero","stats","filter","search","switch","list"]){
+        const child=libraryGeometry[name];
+        assert.ok(child.left>=libraryGeometry.panel.left-2&&child.right<=libraryGeometry.panel.right+2,
+          label+" Pustaka "+name+" exceeds panel gutter: "+JSON.stringify(libraryGeometry));
+      }
+      assert.ok(Math.abs(libraryGeometry.search.left-libraryGeometry.filter.left)<4 &&
+                Math.abs(libraryGeometry.search.right-libraryGeometry.filter.right)<4,
+        label+" Pustaka search and filter borders are not aligned");
+
       await page.locator('nav.nav button[data-nav="profile"]').click();
       await page.locator('#profile').waitFor({state:"visible",timeout:15000});
       const profileGeometry=await page.evaluate(()=>{

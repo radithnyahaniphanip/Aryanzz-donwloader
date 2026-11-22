@@ -184,3 +184,54 @@
  #history .ary-library-item-actions{grid-column:2;justify-content:flex-end}
  #history .ary-library-item-action{width:32px!important}
 }
+
+
+/* Phone-width alignment: keep every Pustaka element inside exactly the same
+   viewport gutters as the other workspace panels. The bottom navigation must
+   never cover the end of the Library when the user scrolls. */
+@media(max-width:767px){
+  #toolsArea:has(> #history.active){min-width:0;max-width:100%;box-sizing:border-box;padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+  #toolsArea > #history.ary-library-panel.active{
+    display:block;width:100%!important;max-width:100%!important;min-width:0;
+    margin:0 auto 16px!important;padding:clamp(10px,3vw,14px)!important;
+    border-radius:18px!important;box-sizing:border-box!important;
+    overflow-x:clip!important;
+  }
+  #history .ary-library-hero,
+  #history .ary-library-stats,
+  #history .ary-library-switch,
+  #history .ary-library-toolbar,
+  #history .ary-library-search,
+  #history .ary-library-filter-row,
+  #history .ary-library-view,
+  #history .ary-library-list{
+    box-sizing:border-box;min-width:0;max-width:100%;width:100%;
+  }
+  #history .ary-library-hero{
+    display:flex;min-width:0;align-items:center;
+    padding:clamp(13px,3.4vw,17px)!important;
+    gap:10px!important;
+  }
+  #history .ary-library-hero>div:first-child{min-width:0;flex:1}
+  #history .ary-library-hero h2{font-size:clamp(22px,6.5vw,29px)!important;overflow-wrap:anywhere}
+  #history .ary-library-mark{flex-shrink:0!important}
+  #history .ary-library-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important}
+  #history .ary-library-stats>div{min-width:0;overflow:hidden;padding:10px 7px!important}
+  #history .ary-library-stats span{overflow-wrap:anywhere;letter-spacing:.3px!important}
+  #history .ary-library-switch button{width:100%;box-sizing:border-box;white-space:normal}
+  #history .ary-library-filter-row{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  #history .ary-library-filter-row label{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  #history .ary-library-filter-row select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+  #history .ary-library-clear-filter{grid-column:1/-1;width:100%;box-sizing:border-box}
+  #history .ary-library-list{max-height:none!important;overflow:visible!important}
+  #history .ary-library-item{max-width:100%;min-width:0;box-sizing:border-box}
+  #history .ary-library-item-actions{min-width:0;flex-wrap:wrap}
+  #history .ary-library-section-head{min-width:0}
+  #history .ary-library-section-head h3{overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+  #history .ary-library-hero{padding:12px!important}
+  #history .ary-library-stats span{font-size:7px!important}
+  #history .ary-library-stats b{font-size:15px!important}
+  #history .ary-library-filter-row{gap:6px!important}
+}
