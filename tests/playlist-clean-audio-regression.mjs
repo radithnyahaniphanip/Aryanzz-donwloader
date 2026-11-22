@@ -24,7 +24,7 @@ assert.ok(downloader.includes('const find=make("button","tag ary-audio-v2-find",
   downloader.includes('const find=make("button","tag ary-audio-v2-find","⬇ Download MP3")') &&
   downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify metadata can trigger automatic matching of independent audio sources; it never claims a direct Spotify MP3 file");
+ "Spotify MP3 action does not claim source bytes or cross-platform substitution");
 assert.ok(downloader.includes('n>=100&&n<=1440'));
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'));
 assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
