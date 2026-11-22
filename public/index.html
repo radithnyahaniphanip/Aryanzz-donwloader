@@ -907,24 +907,36 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
    <button id="aryAiDelete" type="button">Hapus percakapan</button>
   </aside>
   <div class="ary-ai-main">
-   <div class="ary-ai-toolbar"><label class="ary-ai-mode-label" for="aryAiMode">Mode</label>
-    <select id="aryAiMode"><option value="chat">💬 Chat AI</option><option value="image">🎨 Buat gambar</option></select>
-    <label for="aryAiModel" class="ary-ai-mode-label">Model</label>
-    <select id="aryAiModel" aria-label="Pilih model AI"><option value="topus">ARYANZZ 2.4 Topus</option></select>
-    <label for="aryAiEffort" class="ary-ai-mode-label">Kemampuan</label>
-    <select id="aryAiEffort" aria-label="Pilih kemampuan AI">
-      <option value="low">Rendah</option><option value="medium">Medium</option>
-      <option value="high">High</option><option value="extreme">Extreme</option>
-      <option value="hard-extreme">Hard Extreme</option>
-    </select>
-    <label class="ary-ai-web-option"><input id="aryAiWeb" type="checkbox"> <span>🌐 Cari internet (+2)</span></label>
+   <div class="ary-ai-toolbar ary-ai-compact-toolbar">
+    <select id="aryAiMode" aria-label="Pilih mode"><option value="chat">Percakapan</option><option value="image">Buat gambar</option></select>
+    <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">✦ Alat &amp; plugin</button>
+    <details id="aryAiAdvanced" class="ary-ai-advanced">
+     <summary id="aryAiAdvancedSummary">Topus 2.4 · Rendah <span aria-hidden="true">⌄</span></summary>
+     <div class="ary-ai-advanced-content">
+      <label for="aryAiModel">Model ARYANZZ</label>
+      <select id="aryAiModel" aria-label="Pilih model AI"><option value="topus">ARYANZZ 2.4 Topus</option></select>
+      <label for="aryAiEffort">Kemampuan AI</label>
+      <select id="aryAiEffort" aria-label="Pilih kemampuan AI">
+       <option value="low">Rendah</option><option value="medium">Medium</option>
+       <option value="high">High</option><option value="extreme">Extreme</option>
+       <option value="hard-extreme">Hard Extreme</option>
+      </select>
+      <label class="ary-ai-web-option"><input id="aryAiWeb" type="checkbox"> 🌐 Cari internet (tambahan 2 kredit)</label>
+      <p>Semakin tinggi model dan kemampuan, semakin besar pemakaian kredit. Pembaca URL publik tersedia langsung lewat chat.</p>
+     </div>
+    </details>
    </div>
+   <section id="aryAiPlugins" class="ary-ai-tools-panel" aria-label="Alat dan plugin ARYANZZ" hidden>
+    <header><div><strong>Alat ARYANZZ AI</strong><small>Alat bawaan yang mengirim tugas ke model AI</small></div><button type="button" id="aryAiToolsClose" aria-label="Tutup pilihan alat">✕</button></header>
+    <div id="aryAiToolsList" class="ary-ai-tools-list"></div>
+    <p>Integrasi eksternal seperti Gmail, Drive, dan generator video memerlukan izin serta API penyedia. Tidak ada koneksi pihak ketiga yang aktif tanpa persetujuanmu.</p>
+   </section>
    <div class="ary-ai-messages" id="aryAiMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
    <div class="ary-ai-bottom">
     <details class="ary-ai-export-menu"><summary>▤ Ekspor jawaban atau simpan PDF</summary>
      <div class="ary-ai-file-controls"><label for="aryAiFileFormat">Format</label>
       <select id="aryAiFileFormat"><option value="txt">TXT</option><option value="md">Markdown</option><option value="html">HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select>
-      <button id="aryAiExport" type="button">Unduh file</button><button id="aryAiPrint" type="button">Cetak / PDF</button>
+      <button id="aryAiExport" type="button">Unduh file</button><button id="aryAiSaveCode" type="button">Unduh kode</button><button id="aryAiRunCode" type="button">Preview HTML/game</button><button id="aryAiPrint" type="button">Cetak / PDF</button>
      </div>
     </details>
     <form class="ary-ai-compose" id="aryAiForm"><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
@@ -932,6 +944,11 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan AI…</p><span id="aryAiCost">1 Credits / pesan</span></div>
    </div>
   </div>
+ </div>
+ <div id="aryAiCodePreview" class="ary-ai-code-dialog" role="dialog" aria-label="Preview game atau halaman HTML" hidden>
+  <header><strong>Preview HTML / Game</strong><button type="button" id="aryAiPreviewClose">✕ Tutup</button></header>
+  <iframe id="aryAiPreviewFrame" title="Preview kode HTML sandbox" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+  <p>Game berjalan di sandbox terisolasi; jangan jalankan kode tidak tepercaya di perangkat lain tanpa memeriksanya.</p>
  </div>
  <div class="ary-ai-profile-dialog" id="aryAiProfileDialog" role="dialog" aria-modal="true" aria-label="Profil ARYANZZ AI" hidden>
   <button class="ary-ai-profile-close" id="aryAiProfileClose" type="button">✕ Tutup</button>
