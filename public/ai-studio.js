@@ -182,7 +182,8 @@ function tidyProse(value){
  return asText(value)
   .replace(/\*\*([^*\n]+)\*\*/g,"$1")
   .replace(/(^|\n)#{1,5}\s+/g,"$1")
-  .replace(/\*{4,}/g,"")
+  .replace(/([^\s])\*{4,}([^\s])/g,"$1 $2")
+  .replace(/\*{4,}/g," ")
   .replace(/\n{4,}/g,"\n\n\n");
 }
 function thinkingIndicator(){
