@@ -66,3 +66,14 @@
 .v674-audio-inline-result .v674-audio-feedback,.v674-audio-inline-result .ary-native-audio-player{grid-column:1/-1}
 .v674-audio-inline-result .v674-audio-feedback:empty{display:none}
 @media(max-width:360px){.ary-native-audio-controls{grid-template-columns:32px 36px minmax(0,1fr) 36px 53px;gap:4px}.ary-native-audio-controls select{width:53px}.v674-audio-inline-actions{grid-template-columns:1fr}}
+
+/* Compact Spotify result: two short actions and no large permanent error panel. */
+.ary-audio-v2{padding:12px!important;gap:10px!important;box-shadow:none!important;border-radius:14px!important}
+.ary-audio-v2-head{grid-template-columns:64px minmax(0,1fr)!important;gap:10px!important}
+.ary-audio-v2-cover,.ary-audio-v2-placeholder{width:64px!important;height:64px!important;border-radius:10px!important}
+.ary-audio-v2-title{font-size:14px!important;line-height:1.32!important;margin:0!important}
+.ary-audio-v2-actions{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important}
+.ary-audio-v2-actions .ary-audio-v2-play,.ary-audio-v2-actions .ary-audio-v2-find{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:40px!important;padding:8px 5px!important;border-radius:10px!important;font-size:11px!important;line-height:1.2!important;text-align:center!important;white-space:normal!important;overflow-wrap:normal!important}
+.ary-audio-v2-status{display:block!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#b5c5dd!important;font-size:11px!important;line-height:1.35!important}
+.ary-audio-v2-status[hidden],.ary-audio-v2-status:empty{display:none!important}
+@media(max-width:340px){.ary-audio-v2-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
