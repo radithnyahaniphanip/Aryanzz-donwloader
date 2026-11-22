@@ -31,6 +31,7 @@ assert.ok(textGuard.includes("withinAllowed(selection?.anchorNode)"),"selectionc
 assert.ok(textGuard.includes("withinAllowed(selection.anchorNode)")&&textGuard.includes('["copy","cut","keydown","contextmenu"]'),"Copy from document/body must honor the current AI text selection");
 assert.ok(css.includes("#aiStudio .ary-ai-message-actions"),"Message controls need responsive styling");
 assert.ok(css.includes("#aryAiCodePreview")&&css.includes("100dvh"),"Game preview must occupy the device screen");
+assert.ok(html.includes('sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms"'),"Game preview must support sample alerts and user form actions");
 for(const word of ["Salin","Edit & kirim ulang","Hapus","⇢ Code to APK"]){
  assert.ok(chat.includes(word),"Message actions missing: "+word);
 }
