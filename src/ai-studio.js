@@ -4,7 +4,7 @@ import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
@@ -450,7 +450,7 @@ export async function handleAIStudio(request,env){
   if(!membership.active||rankOf(membership.tier)<rankOf("ultra"))return reply({ok:false,code:"AI_VIDEO_MEMBER_ONLY",
    error:"Video AI membutuhkan Membership Ultra atau Max aktif."},403);
   const selection=chooseModel(body,membership);if(!selection.ok)return reply(selection,403);
-  const {profile,effort}=selection,cost=25*effort.factor;
+  const {profile,effort}=selection,cost=videoCostForEffort(effort);
   const charged=await charge(db,user,request,env,"video");if(!charged.ok)return reply(charged,429);
   let reserved;
   try{reserved=await reserveAiRequest(db,user,membership,cost,"video","video_"+profile.id+"_"+effort.id);}
