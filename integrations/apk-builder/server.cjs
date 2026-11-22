@@ -182,7 +182,25 @@ async function compile(job){
     });
     const apk=path.join(job.directory,"app/build/outputs/apk/debug/app-debug.apk");
     const stats=await fsp.stat(apk);
-    if(stats.size<10000||stats.size>100000000)throw Error("APK tidak valid atau terlalu besar.");
+    // Tiny apps can legitimately be under 10 KB: validate Android contents
+    // rather than rejecting a successfully compiled APK by arbitrary size.
+    if(stats.size<1024||stats.size>100000000)throw Error("APK tidak valid atau terlalu besar ("+stats.size+" bytes).");
+    const file=await fsp.open(apk,"r");
+    try{
+      const header=Buffer.alloc(4);
+      await file.read(header,0,4,0);
+      if(!header.equals(Buffer.from([0x50,0x4b,0x03,0x04])))throw Error("Hasil build bukan arsip APK ZIP.");
+    }finally{await file.close();}
+    const entries=await new Promise((resolve,reject)=>{
+      const check=spawn("/usr/bin/unzip",["-Z","-1",apk],{stdio:["ignore","pipe","pipe"]});
+      let output="",error="";
+      check.stdout.on("data",x=>{output=(output+x.toString()).slice(0,250000);});
+      check.stderr.on("data",x=>{error=(error+x.toString()).slice(-1000);});
+      check.on("error",reject);
+      check.on("close",code=>code===0?resolve(new Set(output.split(/\\r?\\n/))):reject(Error("Struktur ZIP gagal diperiksa: "+error)));
+    });
+    for(const mandatory of ["AndroidManifest.xml","classes.dex","resources.arsc"])
+      if(!entries.has(mandatory))throw Error("APK kekurangan komponen Android "+mandatory);
     job.state="completed";job.percent=100;job.message="APK Android siap diinstal";job.apk=apk;
   }catch(e){job.state="failed";job.error=String(e.message||"Build gagal.").slice(0,700);job.percent=0;job.message="Build gagal.";}
   finally{job.data=null;running=false;runNext();}
