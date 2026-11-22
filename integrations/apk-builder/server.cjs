@@ -1,5 +1,5 @@
 "use strict";
-// ARYANZZ APK compiler — isolated Java/HTML/CSS/JS-to-debug-APK worker.
+// ARYANZZ APK compiler — isolated Java/HTML/CSS/JS/Python-to-debug-APK worker.
 // Never accept user Gradle scripts, shell commands or archive paths.
 const http=require("node:http");
 const fs=require("node:fs");
@@ -95,7 +95,7 @@ function safe(data){
   const versionName=String(data.versionName||"").trim();
   const source=String(data.source||"");
   const versionCode=Number(data.versionCode),minSdk=Number(data.minSdk);
-  if(!["html","javascript","css","java"].includes(language))throw Error("Bahasa belum didukung mesin Android.");
+  if(!["html","javascript","css","java","python"].includes(language))throw Error("Bahasa belum didukung mesin Android.");
   if(appName.length<2||appName.length>40||/[<>&\x00-\x1f]/.test(appName))throw Error("Nama aplikasi tidak valid.");
   if(!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(packageName)||packageName.length>150)throw Error("Package name tidak valid.");
   if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(versionName))throw Error("Versi APK tidak valid.");
@@ -128,22 +128,78 @@ function javaFor(pkg){
     " view.getSettings().setDomStorageEnabled(true);view.setWebViewClient(new WebViewClient());"+
     " setContentView(view);view.loadUrl(\"file:///android_asset/index.html\"); }\n}\n";
 }
+
+function pythonJavaFor(pkg){
+  return [
+    "package "+pkg+";",
+    "import android.app.Activity;",
+    "import android.os.Bundle;",
+    "import android.view.View;",
+    "import android.widget.ScrollView;",
+    "import android.widget.TextView;",
+    "import com.chaquo.python.Python;",
+    "public class MainActivity extends Activity {",
+    "  @Override public void onCreate(Bundle saved) {",
+    "    super.onCreate(saved);",
+    "    TextView output = new TextView(this);",
+    "    output.setText(\"Memulai program Python…\");",
+    "    output.setTextColor(0xffeef6ff);",
+    "    output.setBackgroundColor(0xff08182c);",
+    "    output.setTextSize(16);",
+    "    output.setPadding(24,48,24,24);",
+    "    ScrollView scroll = new ScrollView(this);",
+    "    scroll.addView(output);",
+    "    setContentView(scroll);",
+    "    new Thread(() -> {",
+    "      try {",
+    "        String text = Python.getInstance().getModule(\"aryanzz_runner\").callAttr(\"run\").toString();",
+    "        runOnUiThread(() -> output.setText(text));",
+    "      } catch (Throwable error) {",
+    "        runOnUiThread(() -> output.setText(\"Python gagal dijalankan: \" + error.getMessage()));",
+    "      }",
+    "    }).start();",
+    "  }",
+    "}"
+  ].join("\n");
+}
+function pythonRunner(source){
+  const encoded=Buffer.from(source,"utf8").toString("base64");
+  return [
+    "import base64",
+    "import contextlib",
+    "import io",
+    "import traceback",
+    "",
+    'USER_SOURCE = base64.b64decode("'+encoded+'").decode("utf-8")',
+    "",
+    "def run():",
+    "    output = io.StringIO()",
+    "    try:",
+    "        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):",
+    '            exec(compile(USER_SOURCE, "<aryanzz-user-code>", "exec"), {"__name__": "__main__"})',
+    "    except BaseException:",
+    "        traceback.print_exc(file=output)",
+    '    return output.getvalue() or "Program selesai tanpa output."',
+    ""
+  ].join("\n");
+}
 async function writeProject(dir,data){
   const manifest='<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">'+
     (data.internet?'<uses-permission android:name="android.permission.INTERNET"/>':'')+
-    '<application android:label="'+xml(data.appName)+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">'+
+    '<application '+(data.language==="python"?'android:name="com.chaquo.python.android.PyApplication" ':'')+'android:label="'+xml(data.appName)+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">'+
     '<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>';
   const main="app/src/main/";
   const files=[
     ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='AryanzzGeneratedApp'\ninclude ':app'\n"],
-    ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false }\n"],
+    ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false"+(data.language==="python"?"\n id 'com.chaquo.python' version '17.2.0' apply false":"")+" }\n"],
     ["gradle.properties","org.gradle.jvmargs=-Xmx1300m -Dfile.encoding=UTF-8\norg.gradle.workers.max=2\nandroid.useAndroidX=true\n"],
-    ["app/build.gradle","plugins { id 'com.android.application' }\nandroid { namespace '"+data.packageName+"'; compileSdk 35; defaultConfig { applicationId '"+data.packageName+"'; minSdk "+data.minSdk+"; targetSdk 35; versionCode "+data.versionCode+"; versionName '"+data.versionName+"' } }\n"],
+    ["app/build.gradle","plugins { id 'com.android.application'"+(data.language==="python"?"\n id 'com.chaquo.python'":"")+" }\nandroid { namespace '"+data.packageName+"'; compileSdk 35; defaultConfig { applicationId '"+data.packageName+"'; minSdk "+data.minSdk+"; targetSdk 35; versionCode "+data.versionCode+"; versionName '"+data.versionName+"' "+(data.language==="python"?"ndk { abiFilters 'arm64-v8a','armeabi-v7a' }":"")+" } }\n"+(data.language==="python"?"chaquopy { defaultConfig { version = '3.11' } }\n":"")],
     [main+"AndroidManifest.xml",manifest],
-    [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:javaFor(data.packageName)],
+    [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:data.language==="python"?pythonJavaFor(data.packageName):javaFor(data.packageName)],
     ["ATTRIBUTION.txt","Base ARYANZZ APK. Hak atas kode yang diunggah tetap milik pembuat.\n"]
   ];
-  if(data.language!=="java")files.push([main+"assets/index.html",page(data)]);
+  if(data.language!=="java"&&data.language!=="python")files.push([main+"assets/index.html",page(data)]);
+  if(data.language==="python")files.push([main+"python/aryanzz_runner.py",pythonRunner(data.source)]);
   for(const folder of ["mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"])
     files.push([main+"res/mipmap-"+folder+"/ic_launcher.png",data.icon]);
   for(const [relative,content] of files){
@@ -210,7 +266,7 @@ const server=http.createServer(async(req,res)=>{
   reap();
   const u=new URL(req.url||"/","http://localhost");
   if(req.method==="GET"&&(u.pathname==="/health"||u.pathname==="/config"))
-    return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java"]});
+    return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java","python"]});
   if(req.method==="GET"&&u.pathname==="/internal/github-actions/secret"){
     if(KEY.length<32)return json(res,503,{ok:false,error:"Secret mesin build belum terpasang."});
     if(throttlePair(req))return json(res,429,{ok:false,error:"Terlalu banyak permintaan sinkronisasi."});
