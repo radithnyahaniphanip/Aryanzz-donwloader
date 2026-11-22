@@ -920,7 +920,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       <select id="aryAiEffort" aria-label="Pilih kemampuan AI">
        <option value="low">Rendah</option><option value="medium">Medium</option>
        <option value="high">High</option><option value="extreme">Extreme</option>
-       <option value="hard-extreme">Hard Extreme</option>
+       <option value="hard-extreme">Hard Extreme</option><option value="ultra-extreme">Ultra Extreme</option><option value="astra-max">Astra Max</option>
       </select>
       <p class="ary-ai-auto-internet" aria-label="Pencarian internet otomatis">🌐 Internet otomatis saat dibutuhkan · Tanpa tombol tambahan</p>
       <p>Semakin tinggi model dan kemampuan, semakin besar pemakaian kredit. Pembaca URL publik tersedia langsung lewat chat.</p>
@@ -937,7 +937,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     <details class="ary-ai-export-menu"><summary>▤ Ekspor jawaban atau simpan PDF</summary>
      <div class="ary-ai-file-controls"><label for="aryAiFileFormat">Format</label>
       <select id="aryAiFileFormat"><option value="txt">TXT</option><option value="md">Markdown</option><option value="html">HTML</option><option value="csv">CSV</option><option value="json">JSON</option></select>
-      <button id="aryAiExport" type="button">Unduh file</button><button id="aryAiSaveCode" type="button">Unduh kode</button><button id="aryAiRunCode" type="button">Preview HTML/game</button><button id="aryAiPrint" type="button">Cetak / PDF</button>
+      <button id="aryAiExport" type="button">Unduh file</button><button id="aryAiSaveCode" type="button">Unduh kode</button><button id="aryAiRunCode" type="button">Preview HTML/game</button><button id="aryAiToApk" type="button">⇢ Code to APK</button><button id="aryAiPrint" type="button">Cetak / PDF</button>
      </div>
     </details>
     <form class="ary-ai-compose" id="aryAiForm"><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
@@ -948,8 +948,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
  </div>
  <div id="aryAiCodePreview" class="ary-ai-code-dialog" role="dialog" aria-label="Preview game atau halaman HTML" hidden>
   <header><strong>Preview HTML / Game</strong><button type="button" id="aryAiPreviewClose">✕ Tutup</button></header>
-  <iframe id="aryAiPreviewFrame" title="Preview kode HTML sandbox" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
-  <p>Game berjalan di sandbox terisolasi; jangan jalankan kode tidak tepercaya di perangkat lain tanpa memeriksanya.</p>
+  <iframe id="aryAiPreviewFrame" title="Preview kode HTML sandbox" sandbox="allow-scripts allow-pointer-lock" allow="autoplay; gamepad; fullscreen" referrerpolicy="no-referrer"></iframe>
+  <p>Preview memakai layar tersedia dan mengikuti ukuran game. Jika game memerlukan file eksternal, sertakan sumbernya dalam kode sebelum menguji. Kode berjalan dalam sandbox terisolasi.</p>
  </div>
  <div class="ary-ai-profile-dialog" id="aryAiProfileDialog" role="dialog" aria-modal="true" aria-label="Profil ARYANZZ AI" hidden>
   <button class="ary-ai-profile-close" id="aryAiProfileClose" type="button">✕ Tutup</button>

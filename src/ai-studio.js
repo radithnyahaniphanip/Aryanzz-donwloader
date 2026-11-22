@@ -94,7 +94,7 @@ function chooseModel(input,entitlement){
 }
 async function runSmartText(env,profile,effort,messages,system){
  const options=modelRunOptions(profile,effort,system,messages);
- if(profile.twoPass||effort.id==="extreme"||effort.id==="hard-extreme"){
+ if(profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)){
   const planner=profile.twoPass?"@cf/openai/gpt-oss-20b":profile.engine;
   const outline=await runChatInference(env,planner,{
    messages:[{role:"system",content:"Buat kerangka tugas singkat dalam bahasa pengguna. Maksimal 130 kata. Tanpa penalaran pribadi."},...messages.slice(-5)],
@@ -107,7 +107,7 @@ async function runSmartText(env,profile,effort,messages,system){
   // A paying member is never silently billed for a premium profile when a lower-cost model answered.
   fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null
  });
- if(!profile.review && effort.id!=="hard-extreme")return draft;
+ if(!profile.review && !["hard-extreme","ultra-extreme","astra-max"].includes(effort.id))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
  // Failure to review does not discard an otherwise valid first response.
  try{
@@ -194,6 +194,15 @@ export async function handleAIStudio(request,env){
   await db.prepare("DELETE FROM ai_threads WHERE id=?1 AND user_id=?2").bind(id,user.id).run();
   return reply({ok:true,deleted:true});
  }
+ if(path==="/api/ai/delete-message"&&request.method==="POST"){
+  const body=await bodyOf(request),id=body?.threadId,messageId=body?.messageId;
+  if(!isId(id)||!isId(messageId))return reply({ok:false,error:"ID pesan atau percakapan tidak valid."},400);
+  const thread=await ownerThread(db,user,id);
+  if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);
+  const removed=await db.prepare("DELETE FROM ai_messages WHERE id=?1 AND thread_id=?2").bind(messageId,id).run();
+  if(Number(removed?.meta?.changes||0)!==1)return reply({ok:false,error:"Pesan tidak ditemukan."},404);
+  return reply({ok:true,deleted:true,messageId});
+ }
  if(path==="/api/ai/chat"&&request.method==="POST"){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   const body=await bodyOf(request),text=String(body?.message||"").trim(),rawId=body?.threadId;
@@ -238,7 +247,7 @@ export async function handleAIStudio(request,env){
    // Search snippets are not the full page. Read at most two public HTML
    // pages when available; social sites requiring login may only provide snippets.
    let researchedPages="";
-   if(lookup.searched&&sources.length){
+   if(lookup.searched&&sources.length&&effort.id!=="low"){
     const candidates=sources.slice(0,2).filter(item=>item?.url&&item.url!==suppliedUrl);
     const pages=await Promise.allSettled(candidates.map(item=>readPublicWebsite(env,item.url)));
     researchedPages=pages.flatMap((p,i)=>p.status==="fulfilled"?
@@ -260,7 +269,7 @@ export async function handleAIStudio(request,env){
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
-   return reply({ok:true,threadId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
+   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
     engine:model.model,usingFallback:model.fallback,effort:effort.id,sources,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await creditBalance(db,user.id),spent:membership.active?cost:0,
     free:!membership.active?await freeWindow(db,user.id):null});

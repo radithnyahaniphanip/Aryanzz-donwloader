@@ -34,7 +34,8 @@ for(const [period,s] of Object.entries(scenario)){
 assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,1,"Expiry must lock premium models");
 assert.equal(profileOf("topus").id,"topux");
 assert.equal(profileOf("opus-extreme").id,"astrarail");
-assert.ok(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image")<=500,"Largest request fits debit cap");
+assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"image")<=500,"Largest request fits debit cap");
+assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"chat")>priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"chat"));
 const client=read("public/ai-studio.js"),html=read("public/index.html"),api=read("src/ai-studio.js");
 assert.ok(!html.includes('id="aryAiWeb"'),"Web search checkbox must be removed");
 assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidden client-side search toggle allowed");
@@ -50,7 +51,10 @@ assert.ok(api.includes('"xai/grok-tts"')&&api.includes('ARYANZZ_VOICE_ENABLED!==
 assert.ok(api.includes('ARYANZZ_VIDEO_ENABLED!=="true"'),"MP4 provider must stay owner-configurable");
 assert.ok(api.includes('ARYANZZ_MUSIC_ENABLED!=="true"')&&api.includes('google/lyria-3'),"Music generation requires paid provider opt-in");
 assert.ok(client.includes('post("music"')&&html.includes('value="music"'),"Original music must be connected end to end");
-assert.ok(read("wrangler.toml").includes('ARYANZZ_MUSIC_ENABLED = "false"'),"Music remains disabled until owner authorization");
+for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED"]){
+ assert.ok(read("wrangler.toml").includes(flag+' = "true"'),flag+" owner opt-in must be enabled");
+}
+assert.ok(api.includes("if(!membership.active)")&&api.includes("reserved.refund()"),"Media routes need membership and failed-credit refunds");
 assert.ok(api.includes("const renderSteps=Math.min(8,"),"FLUX image steps must never exceed 8");
 const tools=read("public/ai-tools-catalog.js");
 for(const id of ["voice-over","social","music","downloads","security","game"]){

@@ -120,3 +120,58 @@
 
 #aiStudio .ary-ai-sidebar #aryAiBuyCredits{border-color:#6887c5;background:linear-gradient(120deg,#422c7a,#185878);color:#eafaff}
 #aiStudio #aryAiProfileTopUp{background:linear-gradient(120deg,#7355bb,#2384a4);color:white;margin-top:6px}
+
+/* Selectable and actionable AI conversations. Native long-press selection works on Android. */
+#aiStudio .ary-ai-bubble,#aiStudio .ary-ai-bubble *{
+ -webkit-user-select:text!important;user-select:text!important;
+ -webkit-touch-callout:default!important;
+}
+#aiStudio .ary-ai-message-actions{
+ display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+ max-width:100%;margin-top:3px;
+}
+#aiStudio .ary-ai-message-actions button{
+ border:1px solid #416288;border-radius:9px;
+ background:#142a45;color:#dcefff;font-size:10px;
+ line-height:1.25;min-height:32px;padding:7px 10px;
+ -webkit-user-select:none!important;user-select:none!important;
+}
+#aiStudio .ary-ai-message-actions button:focus-visible{
+ outline:2px solid #8cceff;outline-offset:2px;
+}
+#aiStudio .is-user .ary-ai-message-actions{justify-content:flex-end}
+#aiStudio .ary-ai-message-actions button:disabled{opacity:.4}
+#aiStudio .ary-ai-codeblock pre,#aiStudio .ary-ai-codeblock code{
+ -webkit-user-select:text!important;user-select:text!important;
+}
+html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important}
+#aryAiCodePreview[hidden]{display:none!important}
+#aryAiCodePreview{
+ position:fixed;inset:0;z-index:2147483645;
+ display:flex;flex-direction:column;min-width:0;
+ width:100vw;height:100vh;height:100dvh;
+ padding:calc(10px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));
+ background:#091426;color:#f2f8ff;box-sizing:border-box;
+ isolation:isolate;overflow:hidden;
+}
+#aryAiCodePreview header{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ flex:0 0 auto;min-height:45px;font:700 14px system-ui;margin-bottom:9px;
+}
+#aryAiCodePreview header button{
+ border:1px solid #6b83a6;border-radius:10px;background:#203d60;
+ color:#fff;min-height:38px;padding:8px 14px;font:700 12px system-ui;cursor:pointer;
+}
+#aryAiCodePreview iframe{
+ flex:1 1 auto;display:block;min-height:0;width:100%;height:100%;
+ border:1px solid #426389;border-radius:10px;background:#fff;touch-action:auto;
+}
+#aryAiCodePreview p{
+ flex:0 0 auto;margin:8px 0 0;font:11px/1.5 system-ui;color:#b2c5db;
+}
+@media(max-width:500px){
+ #aiStudio .ary-ai-message{max-width:96%}
+ #aiStudio .ary-ai-message-actions{gap:4px}
+ #aiStudio .ary-ai-message-actions button{font-size:10px;padding:6px 8px}
+ #aryAiCodePreview{padding-inline:7px}
+}
