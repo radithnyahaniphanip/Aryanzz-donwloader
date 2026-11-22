@@ -31,7 +31,7 @@ assert.ok(
   downloader.includes('play.href=info.externalUrl||url.href') &&
   downloader.includes("ary-audio-v2-find") &&
   downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
+  downloader.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
   downloader.includes('ary-audio-v2-status') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
   "Spotify share links use official playback without fake full-track iframe"
