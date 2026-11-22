@@ -24,9 +24,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12.1'
-      - uses: android-actions/setup-android@v3
+      # GitHub's Ubuntu runner already provides Android cmdline-tools.
+      # setup-android@v3 currently requests the removed SDK 'tools' package.
       - name: Install Android SDK resources
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        run: |
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Precompile the real WebView activity used by generated apps
         run: |
           gradle -p integrations/apk-builder/warmup --no-daemon --console=plain :app:assembleDebug
