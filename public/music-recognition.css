@@ -55,3 +55,14 @@
 .music-finder-v3 .music-result-note{line-height:1.55}
 .music-finder-v3 .music-disclaimer{line-height:1.7}
 @media(max-width:760px){.music-finder-v3 .music-v3-grid{grid-template-columns:minmax(0,1fr)}.music-finder-v3 .music-head{align-items:flex-start}.music-finder-v3 .music-head h2{font-size:23px}}
+
+/* Local video previews and audio segment diagnostics. */
+.music-finder-v3 .music-selected-media{display:flex;justify-content:center;max-width:100%;overflow:hidden}
+.music-finder-v3 .music-selected-media video{display:block;width:100%;max-width:400px;max-height:260px;border-radius:12px;background:#091324;margin:4px 0 12px;object-fit:contain}
+.music-finder-v3 .music-selected-media audio{display:block;width:100%;max-width:400px;margin:4px 0 12px}
+.music-finder-v3 .music-selected-media [hidden]{display:none!important}
+.music-finder-v3 .music-time-status{margin:6px 0 12px;border:1px solid #336f82;border-radius:12px;background:#103246;color:#a8edeb;padding:10px 12px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.music-finder-v3 .music-time-status.is-error{background:#34221f;border-color:#ad7563;color:#ffcebc}
+.music-finder-v3 #musicTimeHelp{text-align:left;font-size:11px;margin:0 0 8px}
+.music-finder-v3 .music-file-drop:focus-within{outline:2px solid #8bd5ff;outline-offset:3px}
+.music-finder-v3 .music-result-note{overflow-wrap:anywhere}
