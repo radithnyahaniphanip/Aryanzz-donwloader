@@ -201,3 +201,7 @@ body.ary-apk-preview-open{overflow:hidden!important}
   .ary-apk-preview-overlay-head span{font-size:10px}
   .ary-apk-preview-overlay .ary-apk-preview-overlay-foot{font-size:10px}
 }
+
+/* Show an unobtrusive membership branding state; remove empty footer spacing. */
+.ary-apk-footer{justify-content:flex-end}
+.ary-apk-branding-status{font-size:12px;line-height:1.5;color:#a9d6e8;margin:10px 0 14px}

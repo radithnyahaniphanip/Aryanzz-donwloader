@@ -624,8 +624,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <div class="ary-apk-layout">
     <section class="ary-apk-card">
       <div class="ary-apk-section-title"><h3>01 / Kode sumber</h3><span>EDITOR</span></div>
-      <div class="ary-apk-unified"><strong>Satu editor untuk semua kode</strong><span>HTML · CSS · JavaScript · Java · Python — tempel kode langsung dari Claude, termasuk beberapa blok kode sekaligus.</span></div>
-      <p id="aryApkDetected" class="ary-apk-detected" role="status" aria-live="polite">Tempel kode dari Claude atau file milikmu.</p>
+      <p id="aryApkDetected" class="ary-apk-detected" role="status" aria-live="polite">Kode siap diperiksa.</p>
       <label for="aryApkSource" class="ary-apk-label">Kode aplikasi</label>
       <textarea id="aryApkSource" class="ary-apk-source ary-copy-allowed" data-copy-allowed="true" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Editor source code; bisa pilih semua, salin, dan hapus" placeholder="Tempel kode lengkap HTML, CSS, JavaScript, Java, atau Python di sini..."></textarea>
       <div class="ary-apk-editor-actions" role="group" aria-label="Alat editor kode">
@@ -652,15 +651,15 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       </div>
       <label class="ary-apk-check"><input id="aryApkInternet" type="checkbox" checked> Aplikasi membutuhkan koneksi internet</label>
       <div class="ary-apk-requirements"><strong>Persyaratan sebelum build</strong><div id="aryApkRequirements" role="list"></div></div>
+      <p id="aryApkBrandingStatus" class="ary-apk-branding-status" role="status" aria-live="polite">Memeriksa manfaat membership…</p>
       <div class="ary-apk-progress" role="status" aria-live="polite"><div><span id="aryApkProgressText">Belum ada proses build</span><strong id="aryApkProgressNumber">0%</strong></div><div class="ary-apk-progress-track"><span id="aryApkProgressFill"></span></div></div>
       <div id="aryApkLastBuild" class="ary-apk-last-version" role="status" aria-live="polite">Belum ada versi APK berhasil dibuat.</div>
       <div class="ary-apk-actions"><button type="button" id="aryApkExport" class="ary-apk-primary">Unduh proyek Android (.zip)</button><button type="button" id="aryApkBuild" class="ary-apk-secondary" disabled>Build APK</button><a id="aryApkInstall" class="ary-apk-primary" hidden download>Unduh / Install APK</a></div>
       <p id="aryApkBuildHelp" class="ary-apk-build-help" role="status" aria-live="polite"></p>
       <p id="aryApkStatus" class="ary-apk-status" role="status" aria-live="polite"></p>
-      <p class="ary-apk-disclaimer">HTML, CSS, dan JavaScript dapat digabung otomatis dari beberapa blok kode. Java native atau Python diproses sebagai runtime tersendiri; campuran lintas runtime memerlukan proyek Android khusus. Build memakai Android SDK sungguhan dan menghasilkan APK debug, bukan paket rilis Play Store.</p>
-    </section>
+      </section>
   </div>
-  <footer class="ary-apk-footer"><span>© Base ARYANZZ APK</span><button class="ary-apk-secondary" type="button" data-panel="allTools">Kembali ke Pusat Alat</button></footer>
+  <footer class="ary-apk-footer"><button class="ary-apk-secondary" type="button" data-panel="allTools">Kembali ke Pusat Alat</button></footer>
 </div>
 <div id="aryApkPreviewOverlay" class="ary-apk-preview-overlay" hidden role="dialog" aria-modal="true" aria-label="Preview aplikasi layar besar">
   <div class="ary-apk-preview-overlay-head"><span>ARYANZZ · PREVIEW INTERAKTIF</span><button type="button" id="aryApkClosePreview" class="ary-apk-secondary" aria-label="Tutup preview layar besar">✕ Tutup</button></div>

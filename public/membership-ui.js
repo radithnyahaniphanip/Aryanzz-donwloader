@@ -315,6 +315,7 @@
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
       const slots = Number(plan.queueSlots?.[state.period] || 0);
       if (slots) list.append(make("li", "", "Antrean lokal hingga " + slots + " tautan sekaligus"));
+      if ((plan.apkWithoutBrandingPeriods || []).includes(state.period)) list.append(make("li", "", "APK dan proyek Android tanpa watermark Base ARYANZZ APK"));
       card.append(list);
       const inCart = state.cart && state.cart.planId === plan.id && state.cart.period === state.period;
       const button = make("button", "ary-membership-select", inCart ? "✓ Di keranjang" : "＋ Tambah ke keranjang");

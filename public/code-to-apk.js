@@ -3,8 +3,8 @@
 const $ = id => document.getElementById(id);
 const root = $("codeToApk"); if (!root) return;
 const codeBox=$("aryApkSource"),frame=$("aryApkPreview"),fullFrame=$("aryApkPreviewFull"),previewOverlay=$("aryApkPreviewOverlay");
-const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><p>Base ARYANZZ APK</p><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
-let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null;
+const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
+let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null,brandingRemoved=false;
 const DRAFT_KEY="aryanzz.apk.sourceDraft.v2";
 const readDraft=()=>{try{return localStorage.getItem(DRAFT_KEY)}catch{return null}};
 const storeDraft=()=>{try{localStorage.setItem(DRAFT_KEY,codeBox.value)}catch{}};
@@ -23,7 +23,7 @@ function openPreview(info){
  if(!info||info.errors.length||info.language!=="html")return status("Preview hanya untuk HTML/CSS/JavaScript yang valid.",true);
  previewOverlay.hidden=false;
  document.body.classList.add("ary-apk-preview-open");
- fullFrame.srcdoc=info.source;
+ fullFrame.srcdoc=html(info.source,brandingRemoved);
  $("aryApkClosePreview").focus({preventScroll:true});
  status("Preview layar besar aktif. Ketuk Tutup untuk kembali ke editor.");
 }
@@ -33,7 +33,7 @@ function showSourceInfo(data){
  const label=$("aryApkDetected");
  if(label){
   const kinds=data.detected.map(t=>({html:"HTML",css:"CSS",javascript:"JavaScript",java:"Java",python:"Python"}[t])).join(" + ");
-  label.textContent=data.errors.length ? "Periksa kode: "+data.errors.join(" ") : (kinds ? "Terdeteksi: "+kinds+" · Siap diproses." : "Tempel kode dari Claude atau file milikmu.");
+  label.textContent=data.errors.length ? "Periksa kode: "+data.errors.join(" ") : (kinds ? "Terdeteksi: "+kinds+" · Siap diproses." : "Kode belum dimasukkan.");
   label.dataset.error=String(data.errors.length>0);
  }
  $("aryApkPreviewBtn").disabled=data.language!=="html"||data.errors.length>0;
@@ -67,8 +67,11 @@ function saveLastApkVersion(){
 function pkg(){return $("aryApkPackage").value.trim()}
 function escapeXml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))}
 const watermark='<style>.aryanzz-credit{position:fixed;bottom:8px;left:8px;background:#081628cc;color:#a5cce7;padding:4px 7px;border-radius:5px;font:10px system-ui;pointer-events:none;z-index:99999}</style><small class="aryanzz-credit">Base ARYANZZ APK</small>';
-function html(source){
+function html(source,unbranded=false){
  const text=String(source||"");
+ if(unbranded)return text.replace(/<style[^>]*>\s*\.aryanzz-credit\s*\{[^}]*\}\s*<\/style>/gi,"")
+  .replace(/<small\b[^>]*class=["'][^"']*\baryanzz-credit\b[^"']*["'][^>]*>[\s\S]*?<\/small>/gi,"")
+  .replace(/(?:©\s*)?Base\s+ARYANZZ\s+APK\s*(?:[•·]\s*)?/gi,"");
  return /<\/body\s*>/i.test(text)?text.replace(/<\/body\s*>/i,watermark+"</body>"):text+watermark;
 }
 function preview(){
@@ -78,7 +81,7 @@ function preview(){
   frame.srcdoc="";
   openPreview(info);
  }else{
-  frame.srcdoc=info.source;
+  frame.srcdoc=html(info.source,brandingRemoved);
   status("Preview asli berjalan. Ketuk Perbesar untuk tampilan layar besar.");
  }
 }
@@ -144,7 +147,7 @@ function makeJava(p){
  "@Override public void onCreate(Bundle state) {\n super.onCreate(state);\n WebView browser = new WebView(this);\n browser.getSettings().setJavaScriptEnabled(true);\n browser.getSettings().setDomStorageEnabled(true);\n browser.setWebViewClient(new WebViewClient());\n setContentView(browser);\n browser.loadUrl(\"file:///android_asset/index.html\");\n }\n}\n";
 }
 
-function pythonProject(p, iconData, source) {
+function pythonProject(p, iconData, source, unbranded=false) {
  const ver=$("aryApkVersionName").value.trim(),vc=Number($("aryApkVersionCode").value),min=Number($("aryApkMinSdk").value);
  const enc=btoa(Array.from(new TextEncoder().encode(source),b=>String.fromCharCode(b)).join(""));
  const py=[
@@ -176,10 +179,12 @@ function pythonProject(p, iconData, source) {
  "    column.setOrientation(LinearLayout.VERTICAL); column.setBackgroundColor(0xff08182c);",
  "    ScrollView scroll=new ScrollView(this); scroll.addView(output);",
  "    column.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));",
+ ...(unbranded?[]:[
  "    TextView footer=new TextView(this);",
  '    footer.setText("© Base ARYANZZ APK");',
  "    footer.setTextColor(0xffa2c8e0); footer.setTextSize(11); footer.setPadding(14,6,14,6);",
- "    column.addView(footer,new LinearLayout.LayoutParams(-1,-2));",
+ "    column.addView(footer,new LinearLayout.LayoutParams(-1,-2));"
+ ]),
  "    setContentView(column);",
  "    new Thread(() -> {",
  "      try {",
@@ -202,13 +207,13 @@ function pythonProject(p, iconData, source) {
  ["app/src/main/AndroidManifest.xml",manifest],
  ["app/src/main/java/"+p.replace(/\./g,"/")+"/MainActivity.java",java],
  ["app/src/main/python/aryanzz_runner.py",py],
- ["README.md","# "+name()+"\n\nAndroid Studio project with Chaquopy 17.2, Python 3.11. Build > Build APK(s). External Python packages are not automatically installed. © Base ARYANZZ APK.\n"]
+ ["README.md","# "+name()+"\n\nAndroid Studio project with Chaquopy 17.2, Python 3.11. Build > Build APK(s). External Python packages are not automatically installed."+(unbranded?"":" © Base ARYANZZ APK.")+"\n"]
  ];
  for(const d of ["mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"])files.push(["app/src/main/res/mipmap-"+d+"/ic_launcher.png",iconData]);
  return files;
 }
-function project(iconData, info){
- if(info.language==="python")return pythonProject(pkg(),iconData,info.source);
+function project(iconData, info, unbranded=false){
+ if(info.language==="python")return pythonProject(pkg(),iconData,info.source,unbranded);
  const p=pkg(),ver=$("aryApkVersionName").value.trim(),vc=Number($("aryApkVersionCode").value),min=Number($("aryApkMinSdk").value);
  const manifest='<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'+($("aryApkInternet").checked?'<uses-permission android:name="android.permission.INTERNET" />\n':"")+
  '<application android:label="'+escapeXml(name())+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">'+
@@ -225,16 +230,28 @@ function project(iconData, info){
  ["app/src/main/res/mipmap-xhdpi/ic_launcher.png",iconData],
  ["app/src/main/res/mipmap-xxhdpi/ic_launcher.png",iconData],
  ["app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",iconData],
- ["LICENSE-ARYANZZ.txt","Base ARYANZZ APK\n\nTemplate builder dan atribusi milik ARYANZZ. Hak cipta kode pengguna tetap milik penulis kode.\n"],
- ["README.md","# "+name()+"\n\nProyek Android Studio, bukan APK terkompilasi.\nBuka folder di Android Studio (JDK 17, SDK 35), lalu Build > Build APK(s).\nHasil debug: app/build/outputs/apk/debug/app-debug.apk.\nTandatangani APK rilis dengan keystore milik sendiri.\n\nBase ARYANZZ APK.\n"]
+ ...(unbranded?[]:[["LICENSE-ARYANZZ.txt","Base ARYANZZ APK\n\nTemplate builder dan atribusi milik ARYANZZ. Hak cipta kode pengguna tetap milik penulis kode.\n"]]),
+ ["README.md","# "+name()+"\n\nProyek Android Studio, bukan APK terkompilasi.\nBuka folder di Android Studio (JDK 17, SDK 35), lalu Build > Build APK(s).\nHasil debug: app/build/outputs/apk/debug/app-debug.apk.\nTandatangani APK rilis dengan keystore milik sendiri.\n\n"+(unbranded?"":"Base ARYANZZ APK.\n")]
  ];
- if(info.language!=="java")files.push(["app/src/main/assets/index.html",html(info.source)]);
+ if(info.language!=="java")files.push(["app/src/main/assets/index.html",html(info.source,unbranded)]);
  return files;
+}
+async function refreshBranding(){
+ try{
+  const response=await fetch("/api/apk-builder/branding",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(12000)});
+  const data=await response.json();
+  brandingRemoved=response.ok&&data.ok===true&&data.brandingRemoved===true;
+ }catch{brandingRemoved=false;}
+ const note=$("aryApkBrandingStatus");
+ if(note)note.textContent=brandingRemoved
+  ?"✓ APK tanpa watermark ARYANZZ — membership aktif."
+  :"Watermark Base ARYANZZ APK berlaku untuk paket ini.";
+ return brandingRemoved;
 }
 function download(blob,filename){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),20000)}
 async function exportProject(){
  if(!validate())return status("Lengkapi persyaratan dulu.",true);
- try{status("Mempersiapkan berkas proyek…");download(zip(project(await icon(),sourceInfo())),name().replace(/[^a-z0-9_-]/gi,"-")+"-android-project.zip");progress(0,"APK belum dibuild");status("Proyek Android Studio berhasil diunduh. Untuk APK instalasi gunakan tombol Build APK.");}
+ try{await refreshBranding();status("Mempersiapkan berkas proyek…");download(zip(project(await icon(),sourceInfo(),brandingRemoved)),name().replace(/[^a-z0-9_-]/gi,"-")+"-android-project.zip");progress(0,"APK belum dibuild");status("Proyek Android Studio berhasil diunduh. Untuk APK instalasi gunakan tombol Build APK.");}
  catch(e){status("Ekspor gagal: "+e.message,true)}
 }
 const sleep=n=>new Promise(resolve=>setTimeout(resolve,n));
@@ -282,7 +299,7 @@ async function availability(){
   supportedLanguages=buildAvailable&&Array.isArray(j.languages)?j.languages.filter(x=>["html","javascript","css","java","python"].includes(x)):[];
   if(!buildAvailable&&j.message)message=j.message;
  }catch{buildAvailable=false;supportedLanguages=[]}
- validate();
+ validate();await refreshBranding();
  if(buildAvailable)status("Mesin Android aktif: "+supportedLanguages.map(x=>x.toUpperCase()).join(", ")+". Build APK mengompilasi hasil nyata.");
  else status(message);
 }
@@ -299,7 +316,7 @@ $("aryApkClear").addEventListener("click",()=>{
  codeBox.value="";codeBox.dispatchEvent(new Event("input",{bubbles:true}));
  storeDraft();$("aryApkUndoClear").hidden=false;
  frame.srcdoc="";closePreview();
- status("Seluruh kode dihapus. Ketuk Batalkan Hapus untuk mengembalikannya.");
+ status("Kode dihapus. Gunakan Batalkan Hapus untuk memulihkan.");
 });
 $("aryApkUndoClear").addEventListener("click",()=>{
  if(lastClearedSource===null)return;
@@ -342,5 +359,6 @@ document.addEventListener("click",event=>{
  if(target)setTimeout(availability,60);
 });
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!root.hidden&&root.classList.contains("active"))availability()});
-window.ARYANZZCodeToAPK=Object.freeze({validate,checkServer:availability});
+window.addEventListener("aryanzz:membership-updated",refreshBranding);
+window.ARYANZZCodeToAPK=Object.freeze({validate,checkServer:availability,refreshBranding});
 })();
