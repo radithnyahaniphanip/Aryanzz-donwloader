@@ -23,6 +23,7 @@ assert.ok(ui.includes('document.documentElement.dir="ltr"; // Keep the site layo
 assert.ok(ui.includes("setLeafDirection"),"RTL text is scoped to leaf elements");
 assert.ok(ui.includes("precacheSite(lang,backgroundId)"),"Unopened menus translate progressively");
 assert.ok(ui.includes("dirtyWhileRunning"),"Text added during translation is reprocessed");
+assert.ok(ui.includes("LANGUAGE_CACHE_KEY"),"Previously verified language choices work during provider outages");
 assert.ok(ui.includes("paintCached()"),"Saved translations appear immediately");
 assert.ok(ui.includes("TRANSLATION_CACHE_KEY"),"Translations must be cached across page loads");
 assert.ok(ui.includes("const opt=new Option(label,row.code)"),"No raw language-code labels");

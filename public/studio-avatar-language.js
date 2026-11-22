@@ -300,6 +300,7 @@
   };
 
    const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v4";
+   const LANGUAGE_CACHE_KEY="aryanzz.ui.language-catalog.v1";
    try {
      const rows=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"[]");
      if(Array.isArray(rows))for(const entry of rows.slice(-2600))
@@ -445,6 +446,7 @@
     let done=0,failed=false;
     for(let pos=0;pos<missing.length;pos+=BATCH){
       if(token!==generation)return;
+      if(!serviceReady){failed=true;break;}
       const slice=missing.slice(pos,pos+BATCH);
       try{
         const result=await translateBatch(lang,slice);
@@ -536,7 +538,7 @@
       return;
     }
     if(running && lang===selected)return;
-    if(lang!=="id"&&!serviceReady){
+    if(lang!=="id"&&!serviceReady&&![...textCache.keys()].some(key=>key.startsWith(lang+"\u0000"))){
       t("Layanan terjemahan gratis sedang tidak tersedia. Coba kembali saat koneksi pulih.");
       return;
     }
@@ -569,17 +571,17 @@
     }finally{
       if(token===generation){
         running=false;apply.disabled=false;
-        if(lang!=="id")void precacheSite(lang,backgroundId);
+        if(lang!=="id"&&serviceReady)void precacheSite(lang,backgroundId);
         if(dirtyWhileRunning){dirtyWhileRunning=false;refreshDynamic();}
       }
     }
   }
   function refreshDynamic(){
-    if(selected==="id"||!serviceReady)return;
+    if(selected==="id")return;
     if(pendingTimer)clearTimeout(pendingTimer);
     pendingTimer=setTimeout(async()=>{
       pendingTimer=null;
-      if(selected==="id"||!serviceReady)return;
+      if(selected==="id")return;
       if(running){dirtyWhileRunning=true;return;}
       const token=++generation;running=true;
       try{await translatePage(selected,token);}
@@ -615,6 +617,7 @@
       // The provider decides language availability; no fake/unsupported
       // ISO code options such as nah, br, co or raw abbreviations.
       const all=data.languages.filter(x=>x&&typeof x.code==="string"&&x.name&&x.nativeName);
+      try{localStorage.setItem(LANGUAGE_CACHE_KEY,JSON.stringify(all));}catch{}
       const priority=["id","en","ms","ar","ja","ko","zh","es","fr","de"];
       availableLanguages=all.sort((a,b)=>{
         const x=priority.indexOf(a.code),y=priority.indexOf(b.code);
@@ -634,10 +637,23 @@
       observer=new MutationObserver(onExternalMutation);
       observer.observe(document.body,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:["hidden","aria-hidden"]});
     }catch(error){
-      availableLanguages=[{code:"id",name:"Indonesian",nativeName:"Bahasa Indonesia",dir:"ltr"}];
+      // The remote language directory may be unavailable while cached UI
+      // translations still work. Keep previously verified locale choices.
+      let cached=[];
+      try{cached=JSON.parse(localStorage.getItem(LANGUAGE_CACHE_KEY)||"[]");}catch{}
+      availableLanguages=Array.isArray(cached)?cached.filter(x=>x&&typeof x.code==="string"&&x.name&&x.nativeName):[];
+      if(!availableLanguages.some(x=>x.code==="id"))
+        availableLanguages.unshift({code:"id",name:"Indonesian",nativeName:"Bahasa Indonesia",dir:"ltr"});
       renderOptions();
       lselect.size=1;
-      t("Daftar bahasa resmi gagal dimuat. Hanya Bahasa Indonesia ditampilkan; coba lagi saat koneksi tersedia.");
+      const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
+      if(availableLanguages.some(x=>x.code===saved)){
+        lselect.value=saved;updateQuick(saved);
+        if(saved!=="id")await setLanguage(saved,{save:false});
+      }
+      observer=new MutationObserver(onExternalMutation);
+      observer.observe(document.body,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:["hidden","aria-hidden"]});
+      t("Daftar bahasa online belum tersedia. Pilihan bahasa dan terjemahan yang pernah tersimpan tetap dapat digunakan tanpa koneksi.");
     }
   }
   search.addEventListener("input",()=>renderOptions(search.value));
