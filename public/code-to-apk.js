@@ -3,14 +3,21 @@
 const $ = id => document.getElementById(id);
 const root = $("codeToApk"); if (!root) return;
 const codeBox = $("aryApkSource"),frame=$("aryApkPreview");
-const samples = {
-html:'<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><p>Base ARYANZZ APK</p><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>',
-javascript:'document.body.innerHTML="<h1 style=\\"text-align:center\\">Halo dari JavaScript!</h1>";',
-css:'body { background: #0b1932; color: #fff; text-align: center; font-family: system-ui; padding: 50px; }\nh1 { color: #81e0f3; }',
-java:'package app.aryanzz.myapp;\nimport android.app.Activity;\nimport android.os.Bundle;\nimport android.widget.TextView;\npublic class MainActivity extends Activity {\n  @Override public void onCreate(Bundle state) {\n    super.onCreate(state);\n    TextView text = new TextView(this);\n    text.setText("Halo ARYANZZ Android!");\n    text.setTextSize(24);\n    setContentView(text);\n  }\n}',
-python:'def main():\n    print("Halo dari ARYANZZ")\n\nif __name__ == "__main__":\n    main()\n'
-};
-const drafts={...samples};let lang="html",logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[];
+const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><p>Base ARYANZZ APK</p><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
+let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[];
+function sourceInfo(){return window.ARYANZZParseApkSource.parse(codeBox.value)}
+function showSourceInfo(data){
+ const label=$("aryApkDetected");
+ if(label){
+  const kinds=data.detected.map(t=>({html:"HTML",css:"CSS",javascript:"JavaScript",java:"Java",python:"Python"}[t])).join(" + ");
+  label.textContent=data.errors.length ? "Periksa kode: "+data.errors.join(" ") : (kinds ? "Terdeteksi: "+kinds+" · Siap diproses." : "Tempel kode dari Claude atau file milikmu.");
+  label.dataset.error=String(data.errors.length>0);
+ }
+ $("aryApkPreviewBtn").disabled=data.language!=="html"||data.errors.length>0;
+ $("aryApkPreviewNote").textContent=data.language==="java"?"Java native: preview browser tidak tersedia."
+  :data.language==="python"?"Python: APK menggunakan runtime Chaquopy. Preview browser tidak tersedia."
+  :"Preview HTML, CSS, dan JavaScript melalui iframe terisolasi.";
+}
 function status(message,error=false){$("aryApkStatus").textContent=message;$("aryApkStatus").dataset.error=String(error)}
 function progress(percent,message){percent=Math.max(0,Math.min(100,Number(percent)||0));$("aryApkProgressFill").style.width=percent+"%";$("aryApkProgressNumber").textContent=Math.round(percent)+"%";$("aryApkProgressText").textContent=message}
 function name(){return $("aryApkName").value.trim()}
@@ -28,41 +35,46 @@ function saveLastApkVersion(){
  try{
   localStorage.setItem(LAST_APK_VERSION_KEY,JSON.stringify({
    name:name(),version:$("aryApkVersionName").value.trim(),
-   code:Number($("aryApkVersionCode").value),language:lang,timestamp:Date.now()
+   code:Number($("aryApkVersionCode").value),language:sourceInfo().language,timestamp:Date.now()
   }));
  }catch{}
  renderLastApkVersion();
 }
 
 function pkg(){return $("aryApkPackage").value.trim()}
-function setLanguage(value){
- if(!Object.hasOwn(drafts,value))return;drafts[lang]=codeBox.value;lang=value;codeBox.value=drafts[value];
- root.querySelectorAll("[data-apk-language]").forEach(button=>{const current=button.dataset.apkLanguage===value;button.classList.toggle("active",current);button.setAttribute("aria-pressed",String(current))});
- $("aryApkPreviewBtn").disabled=!["html","javascript","css"].includes(lang);
- $("aryApkPreviewNote").textContent=lang==="java"?"Java: gunakan Activity Android lengkap, tidak dapat dipreview di browser.":lang==="python"?"Python 3.11 memakai runtime Chaquopy. Kode standar didukung; library khusus PC belum tentu kompatibel.":"Preview terisolasi dalam iframe sandbox.";
- validate();
-}
 function escapeXml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))}
 const watermark='<style>.aryanzz-credit{position:fixed;bottom:8px;left:8px;background:#081628cc;color:#a5cce7;padding:4px 7px;border-radius:5px;font:10px system-ui;pointer-events:none;z-index:99999}</style><small class="aryanzz-credit">Base ARYANZZ APK</small>';
-function html(){
- let text=codeBox.value;
- if(lang==="javascript")text='<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body><script>'+text.replace(/<\/script/gi,"<\\/script")+'<\/script></body></html>';
- if(lang==="css")text='<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+text.replace(/<\/style/gi,"<\\/style")+'</style><body><h1>ARYANZZ APP</h1><p>Pratinjau CSS kamu.</p></body></html>';
+function html(source){
+ const text=String(source||"");
  return /<\/body\s*>/i.test(text)?text.replace(/<\/body\s*>/i,watermark+"</body>"):text+watermark;
 }
-function preview(){if(!["html","javascript","css"].includes(lang))return;frame.srcdoc=html();status("Preview dijalankan secara terisolasi.")}
-function requirements(){
- const nameOk=name().length>=2&&name().length<=40,pkgOk=/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(pkg());
- const version=$("aryApkVersionName").value.trim(),code=Number($("aryApkVersionCode").value),text=codeBox.value;
- const values=[["Nama aplikasi 2–40 karakter",nameOk],["Package name Android valid",pkgOk],["Versi dan version code valid",/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(version)&&Number.isSafeInteger(code)&&code>0&&code<=2100000000],["Kode tersedia, maksimal 250 KB",!!text.trim()&&new TextEncoder().encode(text).length<=250000]];
- if(lang==="java")values.push(["Class MainActivity dan package harus cocok",text.includes("public class MainActivity")&&text.includes("package "+pkg()+";")]);
+function preview(){
+ const info=sourceInfo();
+ if(info.errors.length||info.language!=="html")return status(info.errors.join(" ")||"Preview hanya untuk HTML, CSS, atau JavaScript.",true);
+ frame.srcdoc=html(info.source);
+ status("Preview kode gabungan dijalankan dalam iframe terisolasi.");
+}
+function requirements(info){
+ const appNameOk=name().length>=2&&name().length<=40,pkgOk=/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(pkg());
+ const version=$("aryApkVersionName").value.trim(),code=Number($("aryApkVersionCode").value);
+ const bytes=new TextEncoder();
+ const values=[
+  ["Nama aplikasi 2–40 karakter",appNameOk],
+  ["Package name Android valid",pkgOk],
+  ["Versi dan version code valid",/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(version)&&Number.isSafeInteger(code)&&code>0&&code<=2100000000],
+  ["Kode terdeteksi dan formatnya didukung",!info.errors.length&&!!info.language],
+  ["Kode tersedia, maksimal 250 KB",!!info.source.trim()&&bytes.encode(codeBox.value).length<=250000&&bytes.encode(info.source).length<=250000]
+ ];
+ if(info.language==="java")values.push(["Class MainActivity dan package harus cocok",/public\s+class\s+MainActivity\b/.test(info.source)&&info.source.includes("package "+pkg()+";")]);
  return values;
 }
 function validate(){
- const items=requirements(),list=$("aryApkRequirements");list.replaceChildren();
+ const info=sourceInfo();showSourceInfo(info);
+ const items=requirements(info),list=$("aryApkRequirements");list.replaceChildren();
  for(const [label,ok] of items){const row=document.createElement("div");row.className="ary-apk-req";row.dataset.ok=String(ok);row.setAttribute("role","listitem");row.textContent=(ok?"✓ ":"○ ")+label;list.append(row)}
  const okay=items.every(([,ok])=>ok);
- $("aryApkExport").disabled=!okay||busy;$("aryApkBuild").disabled=!okay||busy||!buildAvailable||!supportedLanguages.includes(lang);
+ $("aryApkExport").disabled=!okay||busy;
+ $("aryApkBuild").disabled=!okay||busy||!buildAvailable||!supportedLanguages.includes(info.language);
  return okay;
 }
 function b16(n){return Uint8Array.of(n&255,(n>>>8)&255)}function b32(n){return Uint8Array.of(n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255)}
@@ -97,9 +109,9 @@ function makeJava(p){
  "@Override public void onCreate(Bundle state) {\n super.onCreate(state);\n WebView browser = new WebView(this);\n browser.getSettings().setJavaScriptEnabled(true);\n browser.getSettings().setDomStorageEnabled(true);\n browser.setWebViewClient(new WebViewClient());\n setContentView(browser);\n browser.loadUrl(\"file:///android_asset/index.html\");\n }\n}\n";
 }
 
-function pythonProject(p, iconData) {
+function pythonProject(p, iconData, source) {
  const ver=$("aryApkVersionName").value.trim(),vc=Number($("aryApkVersionCode").value),min=Number($("aryApkMinSdk").value);
- const enc=btoa(Array.from(new TextEncoder().encode(codeBox.value),b=>String.fromCharCode(b)).join(""));
+ const enc=btoa(Array.from(new TextEncoder().encode(source),b=>String.fromCharCode(b)).join(""));
  const py=[
  "import base64, contextlib, io, traceback",
  'USER_SOURCE=base64.b64decode("'+enc+'").decode("utf-8")',
@@ -160,8 +172,8 @@ function pythonProject(p, iconData) {
  for(const d of ["mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"])files.push(["app/src/main/res/mipmap-"+d+"/ic_launcher.png",iconData]);
  return files;
 }
-function project(iconData){
- if(lang==="python")return pythonProject(pkg(),iconData);
+function project(iconData, info){
+ if(info.language==="python")return pythonProject(pkg(),iconData,info.source);
  const p=pkg(),ver=$("aryApkVersionName").value.trim(),vc=Number($("aryApkVersionCode").value),min=Number($("aryApkMinSdk").value);
  const manifest='<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n'+($("aryApkInternet").checked?'<uses-permission android:name="android.permission.INTERNET" />\n':"")+
  '<application android:label="'+escapeXml(name())+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">'+
@@ -172,7 +184,7 @@ function project(iconData){
  ["gradle.properties","org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\n"],
  ["app/build.gradle","plugins { id 'com.android.application' }\nandroid { namespace '"+p+"'; compileSdk 35; defaultConfig { applicationId '"+p+"'; minSdk "+min+"; targetSdk 35; versionCode "+vc+"; versionName '"+ver+"' } }\n"],
  ["app/src/main/AndroidManifest.xml",manifest],
- ["app/src/main/java/"+p.replace(/\./g,"/")+"/MainActivity.java",lang==="java"?codeBox.value:makeJava(p)],
+ ["app/src/main/java/"+p.replace(/\./g,"/")+"/MainActivity.java",info.language==="java"?info.source:makeJava(p)],
  ["app/src/main/res/mipmap-mdpi/ic_launcher.png",iconData],
  ["app/src/main/res/mipmap-hdpi/ic_launcher.png",iconData],
  ["app/src/main/res/mipmap-xhdpi/ic_launcher.png",iconData],
@@ -181,13 +193,13 @@ function project(iconData){
  ["LICENSE-ARYANZZ.txt","Base ARYANZZ APK\n\nTemplate builder dan atribusi milik ARYANZZ. Hak cipta kode pengguna tetap milik penulis kode.\n"],
  ["README.md","# "+name()+"\n\nProyek Android Studio, bukan APK terkompilasi.\nBuka folder di Android Studio (JDK 17, SDK 35), lalu Build > Build APK(s).\nHasil debug: app/build/outputs/apk/debug/app-debug.apk.\nTandatangani APK rilis dengan keystore milik sendiri.\n\nBase ARYANZZ APK.\n"]
  ];
- if(lang!=="java")files.push(["app/src/main/assets/index.html",html()]);
+ if(info.language!=="java")files.push(["app/src/main/assets/index.html",html(info.source)]);
  return files;
 }
 function download(blob,filename){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),20000)}
 async function exportProject(){
  if(!validate())return status("Lengkapi persyaratan dulu.",true);
- try{status("Mempersiapkan berkas proyek…");download(zip(project(await icon())),name().replace(/[^a-z0-9_-]/gi,"-")+"-android-project.zip");progress(0,"APK belum dibuild");status("Proyek Android Studio berhasil diunduh. Untuk APK instalasi gunakan tombol Build APK.");}
+ try{status("Mempersiapkan berkas proyek…");download(zip(project(await icon(),sourceInfo())),name().replace(/[^a-z0-9_-]/gi,"-")+"-android-project.zip");progress(0,"APK belum dibuild");status("Proyek Android Studio berhasil diunduh. Untuk APK instalasi gunakan tombol Build APK.");}
  catch(e){status("Ekspor gagal: "+e.message,true)}
 }
 const sleep=n=>new Promise(resolve=>setTimeout(resolve,n));
@@ -196,7 +208,8 @@ async function build(){
  busy=true;validate();$("aryApkInstall").hidden=true;progress(0,"Mengirim proyek ke mesin build…");
  try{
  const png=await icon(),base64=btoa(Array.from(png,n=>String.fromCharCode(n)).join(""));
- const payload={language:lang,source:codeBox.value,appName:name(),packageName:pkg(),versionName:$("aryApkVersionName").value.trim(),versionCode:Number($("aryApkVersionCode").value),minSdk:Number($("aryApkMinSdk").value),internet:$("aryApkInternet").checked,iconBase64:base64};
+ const info=sourceInfo();
+ const payload={language:info.language,source:info.source,appName:name(),packageName:pkg(),versionName:$("aryApkVersionName").value.trim(),versionCode:Number($("aryApkVersionCode").value),minSdk:Number($("aryApkMinSdk").value),internet:$("aryApkInternet").checked,iconBase64:base64};
  const response=await fetch("/api/apk-builder/build",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}),result=await response.json().catch(()=>({}));
  if(!response.ok||!result.jobId)throw Error(result.error||"Mesin build belum menerima pekerjaan.");
  for(let n=0;n<180;n++){
@@ -221,23 +234,29 @@ async function availability(){
  try{
   const r=await fetch("/api/apk-builder/config",{cache:"no-store",credentials:"same-origin"}),j=r.ok?await r.json():{};
   buildAvailable=j.enabled===true&&j.platform==="android-sdk";
-  supportedLanguages=buildAvailable&&Array.isArray(j.languages)?j.languages.filter(x=>Object.hasOwn(drafts,x)):[];
+  supportedLanguages=buildAvailable&&Array.isArray(j.languages)?j.languages.filter(x=>["html","javascript","css","java","python"].includes(x)):[];
   if(!buildAvailable&&j.message)message=j.message;
  }catch{buildAvailable=false;supportedLanguages=[]}
  validate();
  if(buildAvailable)status("Mesin Android aktif: "+supportedLanguages.map(x=>x.toUpperCase()).join(", ")+". Build APK mengompilasi hasil nyata.");
  else status(message);
 }
-root.querySelectorAll("[data-apk-language]").forEach(button=>button.addEventListener("click",()=>setLanguage(button.dataset.apkLanguage)));
-codeBox.value=samples.html;
+codeBox.value=sample;
 codeBox.addEventListener("input",validate);
 ["aryApkName","aryApkPackage","aryApkVersionName","aryApkVersionCode","aryApkMinSdk","aryApkInternet"].forEach(id=>$(id).addEventListener("input",validate));
 $("aryApkUpload").addEventListener("change",async event=>{
  const file=event.target.files?.[0];if(!file)return;
  if(file.size>250000)return status("Ukuran kode maksimal 250 KB.",true);
- const ext=file.name.split(".").pop().toLowerCase(),newLang=({html:"html",htm:"html",js:"javascript",css:"css",java:"java",py:"python"})[ext];
- if(!newLang)return status("Format kode tidak didukung.",true);
- const importedText=await file.text();setLanguage(newLang);codeBox.value=importedText;drafts[newLang]=importedText;validate();$("aryApkFileName").textContent=file.name;status("Source berhasil dimuat.");
+ const ext=file.name.split(".").pop().toLowerCase();
+ const hint=({html:"html",htm:"html",js:"javascript",css:"css",java:"java",py:"python",txt:null})[ext];
+ if(!["html","htm","js","css","java","py","txt"].includes(ext))return status("Format kode tidak didukung.",true);
+ const importedText=await file.text();
+ codeBox.value=importedText;
+ if(hint&&!sourceInfo().language&&!sourceInfo().hasFences){
+  codeBox.value=String.fromCharCode(96,96,96)+hint+"\n"+importedText+"\n"+String.fromCharCode(96,96,96);
+ }
+ $("aryApkFileName").textContent=file.name;validate();
+ status("Kode dari "+file.name+" siap diperiksa.");
 });
 $("aryApkIconInput").addEventListener("change",async event=>{
  const file=event.target.files?.[0];if(!file)return;
@@ -247,7 +266,7 @@ $("aryApkIconInput").addEventListener("change",async event=>{
 $("aryApkPreviewBtn").addEventListener("click",preview);
 $("aryApkExport").addEventListener("click",exportProject);
 $("aryApkBuild").addEventListener("click",build);
-setLanguage("html");renderLastApkVersion();preview();availability();
+renderLastApkVersion();validate();preview();availability();
 // SPA navigation can open this tool after the Android compiler finishes booting.
 // Recheck the real backend on every visit, not only on the first page load.
 document.addEventListener("click",event=>{
