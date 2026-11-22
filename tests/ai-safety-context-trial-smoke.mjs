@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {conversationContext} from "../src/ai-enhancements.js";
 import {classifyAiInput,verifyAiInput,aiModerationState,AI_COOLDOWNS} from "../src/ai-content-moderation.js";
-import {qaAiEligible,QA_AI_END} from "../src/ai-membership.js";
+import {qaAiEligible,qaAiDayKey,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END} from "../src/ai-membership.js";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const latestFirst=[
  {role:"user",content:"Berapa ibu kota Jepang?"},
@@ -76,4 +76,24 @@ assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes(
  "Suspension must be appealable by authenticated admin with an audit record");
 assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T04:00:00+07:00")));
 assert.ok(!qaAiEligible("ARY-CHGMF8JNUF",QA_AI_END));
+// The short-term owner trial uses WIB (UTC+7); UTC midnight is 07:00 WIB.
+// The next 900 virtual credits must become available precisely at 00:00 WIB.
+assert.equal(qaAiDayKey(Date.parse("2026-11-23T23:59:59+07:00")),"2026-11-23");
+assert.equal(qaAiDayKey(Date.parse("2026-11-24T00:00:00+07:00")),"2026-11-24");
+assert.equal(qaAiDayKey(Date.parse("2026-11-24T07:00:00+07:00")),"2026-11-24");
+const qaStatements=[];
+const qaDb={prepare(sql){return {
+ bind(...args){qaStatements.push({sql,args});return this;},
+ async first(){return {used:20};},
+ async run(){return {meta:{changes:1}};}
+};}};
+const qaTime=Date.parse("2026-11-24T00:02:00+07:00");
+assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,880);
+assert.ok(await reserveQaAiCredits(qaDb,QA_AI_ACCOUNT_ID,8,"chat",qaTime));
+for(const {sql,args} of qaStatements){
+ const day=sql.startsWith("UPDATE ai_daily_usage SET used=used+")?args[2]:args[1];
+ assert.equal(day,"2026-11-24","Both balance and debit must use the WIB calendar day");
+}
+assert.equal(await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,QA_AI_END),null,
+ "Temporary credit must disappear immediately when the owner trial expires");
 console.log("PASS chronological AI chat history, 5-warning moderation and escalating cooldown, saved media, no QA test panel, expiring trial credits");
