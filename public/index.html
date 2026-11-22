@@ -914,6 +914,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <button class="ary-ai-icon-btn" id="aryAiHistoryToggle" type="button" title="Riwayat percakapan" aria-label="Buka riwayat percakapan">☰</button>
   <button class="ary-ai-identity" id="aryAiProfileOpen" type="button" aria-label="Buka profil ARYANZZ AI"><span class="ary-ai-mark">✦</span><span><strong id="aryAiTitle">ARYANZZ AI</strong><small>Asisten digital · Profil AI</small></span></button>
   <div class="ary-ai-credit-pill" title="Saldo ARYANZZ Credits atau jatah pertanyaan gratis">✦ <strong id="aryAiBalance">—</strong><small id="aryAiCreditLabel">Credits</small></div>
+  <button class="ary-ai-icon-btn" id="aryAiSettingsOpen" type="button" title="Pengaturan AI dan API key" aria-label="Buka pengaturan AI">⚙</button>
   <button class="ary-ai-icon-btn" id="aryAiNewTop" type="button" title="Percakapan baru">＋</button>
  </header>
  <div class="ary-ai-workspace">
@@ -974,6 +975,35 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <header><strong>Preview HTML / Game</strong><button type="button" id="aryAiPreviewClose">✕ Tutup</button></header>
   <iframe id="aryAiPreviewFrame" title="Preview kode HTML sandbox" sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms" allow="autoplay; gamepad; fullscreen" referrerpolicy="no-referrer"></iframe>
   <p>Preview memakai layar tersedia dan mengikuti ukuran game. Jika game memerlukan file eksternal, sertakan sumbernya dalam kode sebelum menguji. Kode berjalan dalam sandbox terisolasi.</p>
+ </div>
+ <div class="ary-ai-gateway-settings" id="aryAiSettingsDialog" role="dialog" aria-modal="true" aria-label="Pengaturan ARYANZZ AI" hidden>
+  <div class="ary-ai-gateway-settings-body">
+   <header><h3>⚙ Pengaturan ARYANZZ AI</h3><button id="aryAiSettingsClose" type="button" aria-label="Tutup pengaturan">✕</button></header>
+   <label for="aryAiProvider">Penyedia percakapan</label>
+   <select id="aryAiProvider" aria-label="Penyedia model percakapan">
+    <option value="aryanzz">ARYANZZ AI · Cloudflare</option>
+    <option value="openai" disabled>ChatGPT · OpenAI API (belum terhubung)</option>
+    <option value="anthropic" disabled>Claude · Anthropic API (belum terhubung)</option>
+   </select>
+   <small id="aryAiProviderNote">Koneksi API OpenAI dan Claude harus diaktifkan pemilik pada server. Akun ChatGPT atau Claude pribadi tidak otomatis menjadi API key.</small>
+   <button id="aryAiProviderSave" type="button">Simpan penyedia</button>
+   <hr>
+   <section id="aryAiKeyOwnerArea" hidden aria-label="Kunci API ARYANZZ milik pemilik">
+    <h4>API Key ARYANZZ · pemilik</h4>
+    <p>API key ARYANZZ dipakai aplikasi lain untuk meminta jawaban melalui gateway. Kunci upstream OpenAI/Claude tetap rahasia di Cloudflare.</p>
+    <label for="aryAiKeyName">Nama aplikasi</label>
+    <input id="aryAiKeyName" maxlength="60" placeholder="Contoh: Bot Telegram ARYANZZ" autocomplete="off">
+    <button id="aryAiKeyCreate" type="button">Buat API key ARYANZZ</button>
+    <div id="aryAiKeyRevealWrap" hidden>
+     <p><strong>Salin sekarang.</strong> Kunci ini hanya ditampilkan satu kali.</p>
+     <textarea id="aryAiKeyReveal" rows="3" readonly spellcheck="false" autocomplete="off"></textarea>
+     <button id="aryAiKeyCopy" type="button">Salin kunci</button>
+    </div>
+    <div id="aryAiKeyList" aria-live="polite"></div>
+    <p>Endpoint server-to-server: <code>POST /api/aryanzz/v1/chat/completions</code>, header <code>Authorization: Bearer YOUR_ARYANZZ_KEY</code>. Pilihan <code>model</code>: <code>aryanzz</code>, <code>openai</code>, atau <code>anthropic</code>. Maksimal 30 permintaan per hari per kunci.</p>
+   </section>
+   <p id="aryAiGatewaySettingsStatus" role="status" aria-live="polite"></p>
+  </div>
  </div>
  <div class="ary-ai-profile-dialog" id="aryAiProfileDialog" role="dialog" aria-modal="true" aria-label="Profil ARYANZZ AI" hidden>
   <button class="ary-ai-profile-close" id="aryAiProfileClose" type="button">✕ Tutup</button>
