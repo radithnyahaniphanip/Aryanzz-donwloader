@@ -1,0 +1,123 @@
+"use strict";
+// ARYANZZ audio-only MP3 jobs: bounded yt-dlp/FFmpeg service.
+// Never accepts arbitrary URLs, playlists, private streams or Spotify DRM.
+const fs=require("node:fs");
+const os=require("node:os");
+const path=require("node:path");
+const {spawn}=require("node:child_process");
+const {randomUUID}=require("node:crypto");
+const ROOT=path.join(os.tmpdir(),"aryanzz-audio-mp3");
+const VALID_ID=/^[A-Za-z0-9_-]{11}$/;
+const RATES=new Set([128,192,256]);
+const MAX_DURATION=15*60,MAX_BYTES=65*1024*1024,TTL=10*60*1000;
+function audioValidId(id){return VALID_ID.test(String(id||""))}
+function mp3HeaderValid(bytes){
+  return bytes?.length>=3&&((bytes[0]===0x49&&bytes[1]===0x44&&bytes[2]===0x33)||
+    (bytes[0]===0xff&&(bytes[1]&0xe0)===0xe0));
+}
+function titleSafe(value){return String(value||"ARYANZZ Audio").replace(/[\u0000-\u001f\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,74)||"ARYANZZ Audio"}
+function createYoutubeAudioService(options={}){
+  const run=options.spawn||spawn,now=options.now||Date.now;
+  const jobs=new Map(),rate=new Map();let active=0;
+  const send=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end(JSON.stringify(data))};
+  const fail=(res,status,error)=>send(res,status,{ok:false,error});
+  const publicJob=job=>({ok:true,id:job.id,status:job.status,progress:job.progress,bitrate:job.bitrate,title:job.title,bytes:job.status==="ready"?job.bytes:0,fileReady:job.status==="ready",error:job.status==="failed"?job.error:null});
+  const cleanup=()=>{for(const [id,job] of jobs)if(now()-job.createdAt>TTL&&job.status!=="processing"){try{if(job.dir)fs.rmSync(job.dir,{recursive:true,force:true})}catch{}jobs.delete(id)};for(const [ip,b] of rate)if(now()-b.start>60000)rate.delete(ip)};
+  const timer=setInterval(cleanup,60000);timer.unref?.();
+  function limited(req,write=false){
+    const ip=String(req.socket?.remoteAddress||"unknown");
+    const bucket=rate.get(ip)||{start:now(),reads:0,writes:0};
+    if(now()-bucket.start>60000){bucket.start=now();bucket.reads=0;bucket.writes=0}
+    if(write)bucket.writes++;else bucket.reads++;
+    rate.set(ip,bucket);if(rate.size>500)rate.clear();
+    return write?bucket.writes<=2:bucket.reads<=55;
+  }
+  async function readBody(req){
+    let raw="",length=0;
+    for await(const chunk of req){length+=chunk.length;if(length>512)throw Error("Permintaan terlalu besar");raw+=chunk.toString("utf8")}
+    return JSON.parse(raw);
+  }
+  function execute(args,timeoutMs,onProgress){
+    return new Promise((resolve,reject)=>{
+      const child=run("yt-dlp",args,{stdio:["ignore","pipe","pipe"]});
+      let stdout="",stderr="",done=false;
+      const finish=error=>{if(done)return;done=true;clearTimeout(timeout);if(error)reject(error);else resolve(stdout)};
+      const timeout=setTimeout(()=>{try{child.kill("SIGKILL")}catch{}finish(Error("Batas waktu konversi audio terlampaui."))},timeoutMs);
+      child.stdout?.on("data",chunk=>{stdout=(stdout+String(chunk)).slice(-5000)});
+      child.stderr?.on("data",chunk=>{
+        stderr=(stderr+String(chunk)).slice(-3500);
+        const perc=[...String(chunk).matchAll(/(\d{1,3}(?:\.\d+)?)%/g)];
+        if(onProgress&&perc.length)onProgress(Math.min(95,Math.max(0,Number(perc[perc.length-1][1]))));
+      });
+      child.on("error",()=>finish(Error("Mesin yt-dlp tidak tersedia.")));
+      child.on("close",code=>finish(code===0?null:Error(stderr.split("\n").slice(-3).join(" ").trim().slice(0,250)||"Sumber audio tidak dapat diakses.")));
+    });
+  }
+  async function process(job){
+    active++;job.status="processing";job.progress=2;
+    try{
+      fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
+      job.dir=fs.mkdtempSync(path.join(ROOT,"track-"));
+      const url="https://www.youtube.com/watch?v="+job.videoId;
+      const output=path.join(job.dir,job.id+".%(ext)s");
+      await execute(["--no-playlist","--no-warnings","--no-part","--no-overwrites",
+        "--socket-timeout","12","--retries","1","--fragment-retries","1",
+        "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
+        "-f","bestaudio[ext=m4a]/bestaudio","--extract-audio","--audio-format","mp3",
+        "--audio-quality",job.bitrate+"K","--newline","-o",output,url],150000,percent=>{job.progress=percent});
+      const target=path.join(job.dir,job.id+".mp3");
+      if(!fs.existsSync(target))throw Error("Provider tidak menghasilkan file MP3.");
+      const stat=fs.statSync(target);
+      if(!stat.isFile()||stat.size<512||stat.size>MAX_BYTES)throw Error("Ukuran MP3 tidak valid atau melewati batas 65 MB.");
+      const fd=fs.openSync(target,"r"),header=Buffer.alloc(8);
+      try{fs.readSync(fd,header,0,8,0)}finally{fs.closeSync(fd)}
+      if(!mp3HeaderValid(header))throw Error("Hasil tidak memiliki tanda tangan MP3.");
+      job.file=target;job.bytes=stat.size;job.progress=100;job.status="ready";
+    }catch(error){
+      job.error=String(error?.message||"Sumber audio tidak tersedia.").slice(0,220);
+      job.status="failed";try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true})}catch{}
+    }finally{active--}
+  }
+  async function handle(req,res,url){
+    const pathname=url.pathname;
+    if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
+    if(pathname==="/youtube/audio/jobs"&&req.method==="POST"){
+      if(!limited(req,true))return fail(res,429,"Terlalu banyak permintaan MP3.");
+      let body;try{body=await readBody(req)}catch{return fail(res,400,"Data MP3 tidak valid.")}
+      if(!audioValidId(body.videoId)||!RATES.has(Number(body.bitrate)))return fail(res,400,"ID YouTube atau bitrate MP3 tidak valid.");
+      if(active>=1)return fail(res,429,"Mesin MP3 sedang memproses file lain.");
+      cleanup();
+      const job={id:randomUUID(),videoId:body.videoId,bitrate:Number(body.bitrate),title:"ARYANZZ Audio",status:"queued",progress:0,createdAt:now(),bytes:0,error:null,file:null,dir:null};
+      jobs.set(job.id,job);job.status="processing";active++;
+      void Promise.resolve().then(()=>{active--;return process(job)}).catch(error=>{job.status="failed";job.error=String(error?.message||error)});
+      return send(res,202,publicJob(job));
+    }
+    const match=pathname.match(/^\/youtube\/audio\/jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
+    if(!match||req.method!=="GET")return false;
+    if(!limited(req))return fail(res,429,"Terlalu banyak pemeriksaan unduhan.");
+    const job=jobs.get(match[1]);
+    if(!job||now()-job.createdAt>TTL)return fail(res,404,"File MP3 sudah kedaluwarsa.");
+    if(!match[2])return send(res,200,publicJob(job));
+    if(job.status!=="ready"||!job.file)return fail(res,409,"MP3 belum selesai diproses.");
+    try{
+      const size=job.bytes;
+      let start=0,end=size-1,status=200;
+      const range=String(req.headers.range||"");
+      if(range){
+        const m=/^bytes=(\d+)-(\d*)$/.exec(range);
+        if(!m)return fail(res,416,"Rentang data tidak valid.");
+        start=Number(m[1]);end=m[2]?Number(m[2]):end;
+        if(start<0||end<start||end>=size)return fail(res,416,"Rentang data di luar file.");
+        status=206;
+      }
+      const headers={"content-type":"audio/mpeg","content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(titleSafe(job.title)+".mp3"),
+        "accept-ranges":"bytes","content-length":String(end-start+1),"cache-control":"private, no-store","x-content-type-options":"nosniff"};
+      if(status===206)headers["content-range"]="bytes "+start+"-"+end+"/"+size;
+      res.writeHead(status,headers);
+      fs.createReadStream(job.file,{start,end}).on("error",()=>res.destroy()).pipe(res);
+      return true;
+    }catch{return fail(res,410,"File MP3 tidak dapat dibaca lagi.")}
+  }
+  return {handle,close:()=>clearInterval(timer)};
+}
+module.exports={createYoutubeAudioService,audioValidId,mp3HeaderValid};
