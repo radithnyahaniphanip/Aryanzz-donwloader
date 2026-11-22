@@ -4,7 +4,7 @@ const root=byId("aiStudio"),launcher=byId("aryAiQaToggle"),panel=byId("aryAiQaPa
 if(!root||!launcher||!panel)return;
 const access=byId("aryAiQaAccess"),progress=byId("aryAiQaProgress"),results=byId("aryAiQaResults");
 const mediaBox=byId("aryAiQaMedia"),stopButton=byId("aryAiQaStop");
-let permission=false,available=false,running=false,stopRequested=false,account=null,records=[];
+let permission=false,available=false,running=false,stopRequested=false,account=null,records=[],accessGeneration=0;
 const labels={models:"12 model",efforts:"7 tingkat kemampuan",tools:"Alat website",web:"Baca website",gaul:"Bahasa gaul",code:"Kode HTML/game",image:"Gambar AI",voice:"Voice-over MP3",music:"Musik original MP3",video:"Video MP4",config:"Konfigurasi"};
 const costText={models:"91",efforts:"41",tools:"0",web:"1",gaul:"1",code:"13",image:"5",voice:"8",music:"60",video:"28",all:"248"};
 const taskOrder=["config","tools","models","efforts","web","gaul","code","image","voice","music","video"];
@@ -70,8 +70,11 @@ function attachMedia(kind,url,title){
  card.append(player,a,state);mediaBox.append(card);
 }
 async function checkAccess(){
+ const generation=++accessGeneration;
  try{
-  const data=await request("wallet");available=data.qaTestAvailable===true;
+  const data=await request("wallet");
+  if(generation!==accessGeneration)return;
+  available=data.qaTestAvailable===true;
   account=data;
   launcher.hidden=!available;
   if(!available){permission=false;access.textContent="Pengujian hanya untuk ID QA MAX yang disetujui server. Masuk dengan akun uji terlebih dahulu.";if(!panel.hidden)panel.hidden=true;return;}
@@ -80,6 +83,7 @@ async function checkAccess(){
    " kredit uji hari ini · berakhir "+new Date(qa.expiresAt||Date.now()).toLocaleString("id-ID")+
    ". Saldo membership berbayar tidak digunakan oleh tombol tes.";
  }catch(error){
+  if(generation!==accessGeneration)return;
   available=false;permission=false;launcher.hidden=true;
   access.textContent="Tidak dapat memeriksa akses QA: "+error.message;
  }
@@ -264,7 +268,7 @@ for(const button of panel.querySelectorAll("[data-ary-ai-qa]")){
 }
 document.addEventListener("aryanzz:panel-opened",event=>{
  if(event.detail?.panelId==="aiStudio")void checkAccess();
- else panel.hidden=true;
+ else if(event.detail?.panelId&&!root.classList.contains("active"))panel.hidden=true;
 });
 window.addEventListener("aryanzz:membership-updated",()=>void checkAccess());
 void checkAccess();
