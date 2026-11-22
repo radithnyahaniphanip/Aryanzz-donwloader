@@ -2290,31 +2290,19 @@ function socialNetworkPlan(selected=0){
         const play=make("a","primary ary-audio-v2-play","▶ Putar di Spotify");
         play.href=info.externalUrl||url.href;
         play.target="_blank";play.rel="noopener noreferrer";
-        const find=make("button","tag ary-audio-v2-find","⬇ Download MP3");
-        find.type="button";
-        const downloadState=make("div","ary-audio-v2-status");
-        downloadState.hidden=true;downloadState.setAttribute("aria-live","polite");
-        find.addEventListener("click",async()=>{
-          if(["playlist","album","show"].includes(info.spotifyType)){
-            window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href);
-            return;
-          }
-          downloadState.hidden=false;
-          await window.ARYANZZAudioMP3?.downloadSmart?.({
-            url:url.href,title:info.title,artist:info.artist,platform:"spotify"
-          },find,downloadState,192);
-        });
-        if(["playlist","album","show"].includes(info.spotifyType)){
-          find.textContent="♫ Pilih lagu";
+        const isCollection=["playlist","album","show"].includes(info.spotifyType);
+        if(isCollection){
+          const browse=make("button","tag ary-audio-v2-list","♫ Lihat daftar lagu");
+          browse.type="button";
+          browse.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
+          actions.append(play,browse);
+        }else{
+          actions.append(play);
         }
-        actions.append(play,find);
-        if(["playlist","album"].includes(info.spotifyType)){
-          const list=make("button","tag ary-audio-v2-list","Lihat daftar lagu");
-          list.type="button";
-          list.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
-          actions.append(list);
-        }
-        card.append(head,actions,downloadState);
+        const notice=make("p","ary-audio-v2-notice",
+          "Spotify tidak menyediakan file MP3 melalui tautan ini. Putar lagu lengkap di Spotify dengan akun yang memenuhi syarat.");
+        notice.setAttribute("role","status");
+        card.append(head,actions,notice);
         box.append(card);
         return;
       }
