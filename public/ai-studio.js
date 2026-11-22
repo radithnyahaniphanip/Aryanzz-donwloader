@@ -220,15 +220,49 @@ function thinkingIndicator(){
  const ticker=window.setInterval(tick,1000);
  return ()=>{window.clearInterval(ticker);wrap.remove();};
 }
+const MEDIA_MARKER="ARYANZZ_MEDIA_V1:";
+function parseSavedMedia(content){
+ if(!String(content||"").startsWith(MEDIA_MARKER))return null;
+ try{
+  const value=JSON.parse(content.slice(MEDIA_MARKER.length));
+  if(!["image","video","voice","music"].includes(value.kind))return null;
+  const url=String(value.url||"");
+  if(url){const parsed=new URL(url);if(parsed.protocol!=="https:")return null;}
+  return {kind:value.kind,url,prompt:String(value.prompt||"").slice(0,1800),permanent:false};
+ }catch{return null;}
+}
+function renderSavedMedia(bubble,media){
+ bubble.replaceChildren();
+ const name=document.createElement("p");
+ name.textContent=({image:"Gambar AI",video:"Video MP4",voice:"Voice over MP3",music:"Musik original MP3"})[media.kind]+" · "+media.prompt;
+ bubble.append(name);
+ if(media.url){
+  const player=document.createElement(media.kind==="video"?"video":"audio");
+  player.src=media.url;player.controls=true;player.preload="metadata";
+  player.style.maxWidth="100%";if(media.kind==="video")player.playsInline=true;
+  const link=document.createElement("a");link.href=media.url;link.target="_blank";link.rel="noopener noreferrer";
+  link.className="ary-ai-download-link";link.textContent="↓ Buka / simpan "+(media.kind==="video"?"MP4":"MP3");
+  bubble.append(player,link);
+ }else{
+  const description=document.createElement("small");
+  description.textContent="Riwayat pembuatan tersimpan, tetapi gambar penuh tidak diarsipkan. Simpan gambar ke HP saat dihasilkan.";
+  bubble.append(description);
+ }
+ const notice=document.createElement("small");notice.textContent="Tautan penyedia bisa kedaluwarsa. Simpan file ke perangkat agar tidak hilang.";
+ bubble.append(notice);
+}
 function addMessage(role,text,messageId="",ownerThreadId=threadId){
- const content=asText(text),wrap=document.createElement("article");
+ const content=asText(text),media=role==="assistant"?parseSavedMedia(content):null;
+ const textToCopy=media?media.prompt+(media.url?"\n"+media.url:""):content;
+ const wrap=document.createElement("article");
  wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
- wrap._rawText=content;
+ wrap._rawText=textToCopy;
  if(messageId)wrap.dataset.messageId=messageId;
  if(ownerThreadId)wrap.dataset.threadId=ownerThreadId;
  const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ ARYANZZ AI";
  const body=document.createElement("div");body.className="ary-ai-bubble";
- if(role==="user")body.textContent=content;
+ if(media)renderSavedMedia(body,media);
+ else if(role==="user")body.textContent=content;
  else{
   const matcher=/\x60{3}\s*([a-zA-Z0-9+#._-]*)\s*\r?\n([\s\S]*?)\x60{3}/g;
   let last=0,count=0;
@@ -255,11 +289,11 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
    const b=document.createElement("button");b.type="button";b.textContent=label;
    b.addEventListener("click",handler);actions.append(b);return b;
   };
-  action("Salin",()=>void copyChatText(content));
+  action("Salin",()=>void copyChatText(textToCopy));
   if(role==="user")action("Edit & kirim ulang",()=>{
    prompt.value=content;prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
   });
-  const artifact=role==="assistant"?codeArtifactFrom(content):null;
+  const artifact=role==="assistant"&&!media?codeArtifactFrom(content):null;
   if(artifact){
    if(artifact.ext==="html")action("▶ Preview",()=>previewCode(content));
    action("↓ Kode",()=>downloadCode(content));
