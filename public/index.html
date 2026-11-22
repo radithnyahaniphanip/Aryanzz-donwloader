@@ -908,6 +908,14 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <div class="ary-ai-main">
    <div class="ary-ai-toolbar"><label class="ary-ai-mode-label" for="aryAiMode">Mode</label>
     <select id="aryAiMode"><option value="chat">💬 Chat AI</option><option value="image">🎨 Buat gambar</option></select>
+    <label for="aryAiModel" class="ary-ai-mode-label">Model</label>
+    <select id="aryAiModel" aria-label="Pilih model AI"><option value="topus">ARYANZZ 2.4 Topus</option></select>
+    <label for="aryAiEffort" class="ary-ai-mode-label">Kemampuan</label>
+    <select id="aryAiEffort" aria-label="Pilih kemampuan AI">
+      <option value="low">Rendah</option><option value="medium">Medium</option>
+      <option value="high">High</option><option value="extreme">Extreme</option>
+      <option value="hard-extreme">Hard Extreme</option>
+    </select>
     <label class="ary-ai-web-option"><input id="aryAiWeb" type="checkbox"> <span>🌐 Cari internet (+2)</span></label>
    </div>
    <div class="ary-ai-messages" id="aryAiMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -928,7 +936,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <button class="ary-ai-profile-close" id="aryAiProfileClose" type="button">✕ Tutup</button>
   <div class="ary-ai-profile-head"><span class="ary-ai-mark">✦</span><div><h3>ARYANZZ AI</h3><small>Asisten AI digital resmi ARYANZZ</small></div></div>
   <p>Asisten digital dengan identitas dan preferensi percakapan sendiri, bukan manusia. Mendukung percakapan yang nyambung, ide, pembuatan teks dan file, gambar AI serta pencarian web opsional.</p>
-  <p><strong>Kredit uji coba:</strong> <strong id="aryAiProfileBalance">—</strong> ARYANZZ Credits. Biaya: 1 kredit/chat, 5 kredit/gambar, tambahan 2 kredit jika mencari internet. Kredit belum dapat dibeli.</p>
+  <p><strong>ARYANZZ Credits:</strong> <strong id="aryAiProfileBalance">—</strong>. Kredit membership bertambah setelah pembayaran QRIS terverifikasi dan bisa digabung dengan kredit sebelumnya. Pengguna Free mendapat 10 pertanyaan tiap 5 jam tanpa mengurangi kredit berbayar. Biaya bergantung pada model dan tingkat kemampuan yang dipilih.</p>
+  <p id="aryAiMemberStatus">Memeriksa paket AI…</p>
   <label for="aryAiProfileNickname">Nama panggilan pengguna (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
   <label for="aryAiProfileStyle">Gaya bicara AI<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · mengikuti gaya percakapan</option><option value="friendly">Ramah dan santai</option><option value="concise">Singkat dan langsung</option><option value="detailed">Mendetail dan analitis</option><option value="professional">Profesional dan formal</option></select></label>
   <button id="aryAiProfileSave" type="button">Simpan preferensi</button>

@@ -340,6 +340,7 @@
     const plans = state.catalog && Array.isArray(state.catalog.plans) ? state.catalog.plans : [];
     plans.forEach(plan => {
       const price = priceForPeriod(plan, state.period);
+      const aiAmount=Number(plan.aiCredits?.[state.period]||0);
       const card = make("article", "ary-membership-plan" + (plan.id === "pro" ? " is-popular" : ""));
       const top = make("div", "ary-membership-plan-top");
       top.append(make("h3", "", plan.name + " · " + periodLabel(state.period)));
@@ -349,7 +350,13 @@
       card.append(make("div", "ary-membership-plan-period", "per " + periodUnit(state.period)));
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
       card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period)));
+      if(aiAmount)card.append(make("div","ary-membership-ai-credits","✦ "+aiAmount.toLocaleString("id-ID")+" ARYANZZ Credits · Ditambahkan setelah pembayaran lunas"));
       const list = make("ul", "");
+      const access={starter:"Topus 2.4 + OX 2.9",pro:"Topus, OX + Throls 3.4",ultra:"Topus, OX, Throls + Astrail 4.0",max:"Semua modul hingga Opus Extreme"};
+      list.append(make("li","","Modul ARYANZZ AI: "+(access[plan.id]||"Topus 2.4")));
+      list.append(make("li","","5 tingkat kemampuan AI: Rendah, Medium, High, Extreme, Hard Extreme; setiap tingkat memiliki biaya kredit berbeda"));
+      list.append(make("li","","Kredit dari pembelian membership bisa digabung ke saldo lama"));
+
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
       const slots = Number(plan.queueSlots?.[state.period] || 0);
       if (slots) list.append(make("li", "", "Antrean lokal hingga " + slots + " tautan sekaligus"));
