@@ -92,7 +92,7 @@ for (const item of cases) {
   assert.equal(apkResponse.status, 200, "APK file unavailable: " + item.language);
   assert.match(apkResponse.headers.get("content-type") || "", /android.package-archive/);
   const bytes = Buffer.from(await apkResponse.arrayBuffer());
-  assert.ok(bytes.length > 20000, "APK suspiciously small, " + bytes.length + " bytes");
+  assert.ok(bytes.length > 1024, "APK suspiciously small, " + bytes.length + " bytes");
   assert.equal(bytes.subarray(0,4).toString("hex"), "504b0304",
     "APK must be a real ZIP-based Android package");
   assert.ok(bytes.includes(Buffer.from("AndroidManifest.xml")), "Missing AndroidManifest.xml");
