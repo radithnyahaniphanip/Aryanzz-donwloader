@@ -30,11 +30,15 @@ export function aiErrorCategory(error){
  if(code==="503"||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
  return "INFERENCE";
 }
-const RETRYABLE=new Set(["CAPACITY","MODEL","INFERENCE"]);
+// A specific model may be disabled even when other Cloudflare Workers AI
+// models on the same account remain available. Do not retry account-wide quota.
+const RETRYABLE=new Set(["CAPACITY","MODEL","INFERENCE","AUTH"]);
 export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false}={}){
- if(!env?.AI?.run)throw Object.assign(new Error("AI_BINDING_MISSING"),{code:"AI_BINDING_MISSING"});
+ if(!env?.AI?.run)throw Object.assign(new Error("AI_BINDING_MISSING"),{code:"AI_BINDING_MISSING",category:"AUTH"});
  const requested=Math.max(200,Number(options?.max_completion_tokens||options?.max_tokens||700));
- const outputLimit=fast?Math.max(1100,requested+400):Math.max(1700,requested+950);
+ // Avoid unnecessarily huge output reservations that some supported engines
+ // reject; original high effort was asking for 8,550 tokens on every response.
+ const outputLimit=Math.max(1000,Math.min(fast?3200:6000,requested+(fast?180:350)));
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
@@ -45,21 +49,24 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
   const text=aiResponseText(raw);
   if(text)return {text,model:first,fallback:false,finishReason:aiFinishReason(raw)};
   firstErr=new Error("MODEL_EMPTY_OUTPUT");
- }catch(e){firstErr=e;}
+ }catch(error){firstErr=error;}
  const reason=aiErrorCategory(firstErr);
- if(first===fallback||!fallback||!RETRYABLE.has(reason)){
+ if(!fallback||first===fallback||!RETRYABLE.has(reason)){
   const error=new Error("AI_PRIMARY_"+reason);error.category=reason;throw error;
  }
+ // Fail over once to the explicitly authorized, documented Workers AI text
+ // model. Never scrape a website, fake premium output, or retry account quota.
  try{
   const {chat_template_kwargs:_reasoningSetting,...fallbackInput}=input;
   const alternative=await env.AI.run(fallback,{
-   ...fallbackInput,max_completion_tokens:Math.max(1900,outputLimit),temperature:0.45
+   ...fallbackInput,max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
   });
   const text=aiResponseText(alternative);
-  if(text)return {text,model:fallback,fallback:true,finishReason:aiFinishReason(alternative)};
+  if(text)return {text,model:fallback,fallback:true,fallbackReason:reason,finishReason:aiFinishReason(alternative)};
   const err=new Error("AI_EMPTY_AFTER_FALLBACK");err.category="INFERENCE";throw err;
- }catch(e){
-  const err=new Error("AI_FALLBACK_"+aiErrorCategory(e));err.category=aiErrorCategory(e);
+ }catch(error){
+  const err=new Error("AI_FALLBACK_"+aiErrorCategory(error));
+  err.category=aiErrorCategory(error);
   throw err;
  }
 }
