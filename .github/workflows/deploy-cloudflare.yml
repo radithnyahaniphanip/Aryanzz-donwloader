@@ -31,6 +31,10 @@ jobs:
       - name: Check every loaded JavaScript asset
         run: |
           node --check src/index.js
+          node --check src/apk-builder-proxy.js
+          node --check integrations/apk-builder/server.cjs
+          node --check tests/apk-builder-security-smoke.mjs
+          node tests/apk-builder-security-smoke.mjs
           node --check src/auth.js
           node --check public/guest-access.js
           node --check tests/guest-access-smoke.mjs
