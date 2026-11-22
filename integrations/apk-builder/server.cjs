@@ -1,0 +1,185 @@
+"use strict";
+// ARYANZZ APK compiler — isolated Java/HTML/CSS/JS-to-debug-APK worker.
+// Never accept user Gradle scripts, shell commands or archive paths.
+const http=require("node:http");
+const fs=require("node:fs");
+const path=require("node:path");
+const os=require("node:os");
+const crypto=require("node:crypto");
+const {spawn}=require("node:child_process");
+const fsp=fs.promises;
+const PORT=Number(process.env.PORT||3000);
+const KEY=String(process.env.ARYANZZ_APK_BUILD_TOKEN||"");
+const JOB_ROOT=path.join(os.tmpdir(),"aryanzz-apk-jobs");
+const jobs=new Map(),limits=new Map();
+let running=false;
+const queue=[];
+fs.mkdirSync(JOB_ROOT,{recursive:true});
+const ready=()=>KEY.length>=32&&fs.existsSync("/opt/android-sdk/platforms/android-35/android.jar")&&fs.existsSync("/opt/gradle/bin/gradle");
+function json(res,status,data){
+  const content=JSON.stringify(data);
+  res.writeHead(status,{"Content-Type":"application/json;charset=utf-8","Content-Length":Buffer.byteLength(content),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
+  res.end(content);
+}
+function authorized(req){
+  const given=String(req.headers["x-aryanzz-apk-token"]||"");
+  if(KEY.length<32||given.length!==KEY.length)return false;
+  return crypto.timingSafeEqual(Buffer.from(given),Buffer.from(KEY));
+}
+function throttle(req){
+  const ip=String(req.headers["x-aryanzz-client-ip"]||req.socket.remoteAddress||"unknown").slice(0,100);
+  const now=Date.now(),s=limits.get(ip);
+  const next=!s||now-s.start>3600000?{start:now,count:1}:{start:s.start,count:s.count+1};
+  limits.set(ip,next);
+  if(limits.size>2000)for(const [key,item] of limits)if(now-item.start>3600000)limits.delete(key);
+  return next.count>4;
+}
+async function readJson(req){
+  let size=0,parts=[];
+  for await(const part of req){
+    size+=part.length;if(size>720000)throw Error("Kode atau ikon terlalu besar.");
+    parts.push(part);
+  }
+  return JSON.parse(Buffer.concat(parts).toString("utf8"));
+}
+function safe(data){
+  const language=String(data.language||"").toLowerCase();
+  const appName=String(data.appName||"").trim();
+  const packageName=String(data.packageName||"").trim();
+  const versionName=String(data.versionName||"").trim();
+  const source=String(data.source||"");
+  const versionCode=Number(data.versionCode),minSdk=Number(data.minSdk);
+  if(!["html","javascript","css","java"].includes(language))throw Error("Bahasa belum didukung mesin Android.");
+  if(appName.length<2||appName.length>40||/[<>&\x00-\x1f]/.test(appName))throw Error("Nama aplikasi tidak valid.");
+  if(!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(packageName)||packageName.length>150)throw Error("Package name tidak valid.");
+  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(versionName))throw Error("Versi APK tidak valid.");
+  if(!Number.isInteger(versionCode)||versionCode<1||versionCode>2100000000)throw Error("Version code tidak valid.");
+  if(!Number.isInteger(minSdk)||minSdk<23||minSdk>35)throw Error("Minimum Android SDK tidak valid.");
+  if(!source.trim()||Buffer.byteLength(source)>250000)throw Error("Kode harus tersedia dan maksimal 250 KB.");
+  if(language==="java"){
+    if(!source.includes("package "+packageName+";")||!/public\s+class\s+MainActivity\b/.test(source))
+      throw Error("Java wajib memiliki package sesuai pengaturan dan public class MainActivity.");
+  }
+  const icon=Buffer.from(String(data.iconBase64||""),"base64");
+  if(icon.length<20||icon.length>200000||!icon.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")))
+    throw Error("Ikon APK harus PNG yang valid dan berukuran maksimal 200 KB.");
+  return {language,appName,packageName,versionName,source,versionCode,minSdk,internet:!!data.internet,icon};
+}
+const xml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
+function page(data){
+  const credit='<style>.aryanzz-credit{position:fixed;left:8px;bottom:8px;z-index:2147483647;font:10px sans-serif;background:#071629cf;color:#b6e6fb;padding:4px 7px;border-radius:5px;pointer-events:none}</style><small class="aryanzz-credit">Base ARYANZZ APK</small>';
+  let html=data.source;
+  if(data.language==="javascript")html='<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><body><script>'+html.replace(/<\/script/gi,"<\\/script")+'</script></body></html>';
+  if(data.language==="css")html='<!doctype html><html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+html.replace(/<\/style/gi,"<\\/style")+'</style><body><h1>ARYANZZ APP</h1></body></html>';
+  return /<\/body\s*>/i.test(html)?html.replace(/<\/body\s*>/i,credit+"</body>"):html+credit;
+}
+function javaFor(pkg){
+  return "package "+pkg+";\n"+
+    "import android.app.Activity;\nimport android.os.Bundle;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\n"+
+    "public class MainActivity extends Activity {\n"+
+    " @Override public void onCreate(Bundle saved) { super.onCreate(saved);"+
+    " WebView view=new WebView(this);view.getSettings().setJavaScriptEnabled(true);"+
+    " view.getSettings().setDomStorageEnabled(true);view.setWebViewClient(new WebViewClient());"+
+    " setContentView(view);view.loadUrl(\"file:///android_asset/index.html\"); }\n}\n";
+}
+async function writeProject(dir,data){
+  const manifest='<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">'+
+    (data.internet?'<uses-permission android:name="android.permission.INTERNET"/>':'')+
+    '<application android:label="'+xml(data.appName)+'" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">'+
+    '<activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>';
+  const main="app/src/main/";
+  const files=[
+    ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='AryanzzGeneratedApp'\ninclude ':app'\n"],
+    ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false }\n"],
+    ["gradle.properties","org.gradle.jvmargs=-Xmx1300m -Dfile.encoding=UTF-8\norg.gradle.workers.max=2\nandroid.useAndroidX=true\n"],
+    ["app/build.gradle","plugins { id 'com.android.application' }\nandroid { namespace '"+data.packageName+"'; compileSdk 35; defaultConfig { applicationId '"+data.packageName+"'; minSdk "+data.minSdk+"; targetSdk 35; versionCode "+data.versionCode+"; versionName '"+data.versionName+"' } }\n"],
+    [main+"AndroidManifest.xml",manifest],
+    [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:javaFor(data.packageName)],
+    ["ATTRIBUTION.txt","Base ARYANZZ APK. Hak atas kode yang diunggah tetap milik pembuat.\n"]
+  ];
+  if(data.language!=="java")files.push([main+"assets/index.html",page(data)]);
+  for(const folder of ["mdpi","hdpi","xhdpi","xxhdpi","xxxhdpi"])
+    files.push([main+"res/mipmap-"+folder+"/ic_launcher.png",data.icon]);
+  for(const [relative,content] of files){
+    const full=path.join(dir,relative);
+    await fsp.mkdir(path.dirname(full),{recursive:true});
+    await fsp.writeFile(full,content);
+  }
+}
+function reap(){
+  const now=Date.now();
+  for(const [id,job] of jobs){
+    if(now-job.createdAt>30*60*1000&&job.state!=="building"&&job.state!=="queued"){
+      jobs.delete(id);fsp.rm(job.directory,{recursive:true,force:true}).catch(()=>{});
+    }
+  }
+}
+async function compile(job){
+  job.state="building";job.percent=10;job.message="Menyiapkan proyek Android…";
+  try{
+    await writeProject(job.directory,job.data);
+    job.percent=22;job.message="Memulai Gradle dan Android SDK…";
+    await new Promise((resolve,reject)=>{
+      const p=spawn("/opt/gradle/bin/gradle",["--no-daemon","--offline","--console=plain",":app:assembleDebug"],{
+        cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_TOOL_OPTIONS:"-Dfile.encoding=UTF-8"},stdio:["ignore","pipe","pipe"]
+      });
+      let tail="",expired=false;
+      const watchdog=setTimeout(()=>{expired=true;p.kill("SIGKILL");},600000);
+      const ingest=chunk=>{
+        tail=(tail+chunk.toString("utf8")).slice(-8000);
+        if(/compileDebugJavaWithJavac/.test(tail)){job.percent=Math.max(job.percent,70);job.message="Kompilasi kode Java…";}
+        if(/packageDebug|mergeDebugResources/.test(tail)){job.percent=Math.max(job.percent,85);job.message="Membentuk paket APK…";}
+      };
+      p.stdout.on("data",ingest);p.stderr.on("data",ingest);
+      p.on("error",e=>{clearTimeout(watchdog);reject(e)});
+      p.on("close",code=>{clearTimeout(watchdog);if(code===0)return resolve();reject(Error(expired?"Build melebihi batas 10 menit.":"Gradle gagal: "+tail.slice(-600)))});
+    });
+    const apk=path.join(job.directory,"app/build/outputs/apk/debug/app-debug.apk");
+    const stats=await fsp.stat(apk);
+    if(stats.size<10000||stats.size>100000000)throw Error("APK tidak valid atau terlalu besar.");
+    job.state="completed";job.percent=100;job.message="APK Android siap diinstal";job.apk=apk;
+  }catch(e){job.state="failed";job.error=String(e.message||"Build gagal.").slice(0,700);job.percent=0;job.message="Build gagal.";}
+  finally{job.data=null;running=false;runNext();}
+}
+function runNext(){
+  if(running)return;
+  const item=queue.shift();
+  if(!item)return;
+  running=true;compile(item);
+}
+const server=http.createServer(async(req,res)=>{
+  reap();
+  const u=new URL(req.url||"/","http://localhost");
+  if(req.method==="GET"&&(u.pathname==="/health"||u.pathname==="/config"))
+    return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java"]});
+  if(!authorized(req))return json(res,403,{ok:false,error:"Layanan build membutuhkan autentikasi server."});
+  if(req.method==="POST"&&u.pathname==="/build"){
+    if(!ready())return json(res,503,{ok:false,error:"Mesin Android SDK belum siap."});
+    if(throttle(req))return json(res,429,{ok:false,error:"Batas 4 build per jam untuk perangkat ini."});
+    if(queue.length>=3)return json(res,429,{ok:false,error:"Antrean build penuh. Coba lagi nanti."});
+    let data;
+    try{data=safe(await readJson(req));}catch(e){return json(res,400,{ok:false,error:String(e.message||"Input tidak valid.")});}
+    const id=crypto.randomUUID(),directory=path.join(JOB_ROOT,id);
+    const job={id,createdAt:Date.now(),directory,data,state:"queued",percent:3,message:"Menunggu giliran mesin Android…"};
+    jobs.set(id,job);queue.push(job);runNext();
+    return json(res,202,{ok:true,jobId:id,state:job.state});
+  }
+  const match=u.pathname.match(/^\/build\/([a-f0-9-]{36})$/);
+  if(req.method==="GET"&&match){
+    const job=jobs.get(match[1]);
+    if(!job)return json(res,404,{ok:false,error:"Pekerjaan build tidak tersedia atau sudah kedaluwarsa."});
+    return json(res,200,{ok:true,state:job.state,percent:job.percent,message:job.message,error:job.error||null,downloadUrl:job.state==="completed"?"/api/apk-builder/download/"+job.id:null});
+  }
+  const dl=u.pathname.match(/^\/download\/([a-f0-9-]{36})$/);
+  if(req.method==="GET"&&dl){
+    const job=jobs.get(dl[1]);
+    if(!job||job.state!=="completed"||!job.apk)return json(res,404,{ok:false,error:"APK belum tersedia."});
+    try{
+      const stat=await fsp.stat(job.apk);
+      res.writeHead(200,{"Content-Type":"application/vnd.android.package-archive","Content-Length":stat.size,"Content-Disposition":"attachment; filename=\"aryanzz-app.apk\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});
+      return fs.createReadStream(job.apk).pipe(res);
+    }catch{return json(res,500,{ok:false,error:"File APK tidak dapat dibaca."});}
+  }
+  return json(res,404,{ok:false,error:"Endpoint tidak tersedia."});
+});
+server.listen(PORT,"0.0.0.0",()=>console.log("ARYANZZ APK Builder listening on "+PORT));
