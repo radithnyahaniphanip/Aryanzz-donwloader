@@ -28,7 +28,7 @@ async function openHome(context, label) {
   // The previous site eagerly loaded Turnstile inside a hidden auth modal
   // and Chrome Android later showed a permanently blank iframe container.
   // Assert no invisible challenge is initialized at page startup.
-  assert.equal(await page.locator('#aryAuthGate[hidden] script[data-aryanzz-turnstile]').count(),0,
+  assert.equal(await page.locator('script[data-aryanzz-turnstile]').count(),0,
     label+" must not load CAPTCHA inside a hidden login dialog.");
 
   // No advertising scripts, overlays, or Privacy ad settings on any viewport.
