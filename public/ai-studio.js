@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
-let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false;
+let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5};
 const asText=v=>String(v??"");
@@ -45,6 +45,8 @@ function buildChoices(){
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent=membership.active?"🎨 Buat gambar":"🎨 Buat gambar · Member";}
  const videoOpt=mode.querySelector('option[value="video"]');
  if(videoOpt){videoOpt.disabled=false;videoOpt.textContent=videoEnabled?"🎬 Buat video":"🎬 Video AI · perlu aktivasi";}
+ const voiceOpt=mode.querySelector('option[value="voice"]');
+ if(voiceOpt){voiceOpt.disabled=false;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ MP3 Voice · perlu aktivasi";}
  if(!membership.active&&mode.value==="image")mode.value="chat";
  updateCost();
 }
@@ -84,10 +86,10 @@ function priceForChoice(){
  return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
 function updateCost(){
- const image=mode.value==="image",video=mode.value==="video";
+ const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice";
  const factor=({low:1,medium:2,high:3,extreme:5,"hard-extreme":8})[effortChoice.value]||1;
- const cost=video?25*factor:priceForChoice();
- $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":image?"gambar":"pesan"):resetLabel();
+ const cost=video?25*factor:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
+ $("aryAiCost").textContent=membership.active?cost+" Credits / "+(video?"video":voice?"voice over MP3":image?"gambar":"pesan"):resetLabel();
  $("aryAiSend").title=membership.active?"Proses ("+cost+" Credits)":"Kirim pertanyaan gratis";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
@@ -112,6 +114,36 @@ function showEmpty(){
   ideas.append(b);
  }
  wrap.append(mark,heading,body,ideas);messages.append(wrap);
+}
+function officialMediaPlayer(value){
+ let url;try{url=new URL(String(value||""));}catch{return null;}
+ const host=url.hostname.toLowerCase();
+ let embed=null,label=null;
+ if(host==="youtu.be"||host==="youtube.com"||host==="www.youtube.com"||host==="m.youtube.com"){
+  const id=host==="youtu.be"?url.pathname.split("/")[1]:
+   url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/live/")?url.pathname.split("/")[2]:
+   url.searchParams.get("v");
+  if(!/^[A-Za-z0-9_-]{11}$/.test(String(id||"")))return null;
+  embed="https://www.youtube-nocookie.com/embed/"+id;label="YouTube · pemutar resmi";
+ }else if(host==="open.spotify.com"){
+  const match=url.pathname.match(/\/(track|album|playlist)\/([a-zA-Z0-9]{22})(?:\/|$)/);
+  if(!match)return null;embed="https://open.spotify.com/embed/"+match[1]+"/"+match[2];label="Spotify · pemutar resmi";
+ }else return null;
+ const card=document.createElement("div");card.className="ary-ai-official-media";
+ const title=document.createElement("small");title.textContent=label+" · Diputar sesuai izin dan ketersediaan platform";
+ const iframe=document.createElement("iframe");iframe.src=embed;iframe.loading="lazy";iframe.referrerPolicy="strict-origin-when-cross-origin";
+ iframe.allow="autoplay; encrypted-media; picture-in-picture";iframe.title=label;
+ iframe.setAttribute("allowfullscreen","");
+ const anchor=document.createElement("a");anchor.href=url.href;anchor.target="_blank";
+ anchor.rel="noopener noreferrer";anchor.textContent="Buka sumber resmi";
+ card.append(title,iframe,anchor);
+ return card;
+}
+function firstOfficialMediaFromText(text){
+ for(const link of String(text||"").match(/https?:\/\/[^\s<>"']+/ig)||[]){
+  const card=officialMediaPlayer(link.replace(/[),.;!?]+$/,""));
+  if(card)return card;
+ }return null;
 }
 function addMessage(role,text){
  const wrap=document.createElement("article");
@@ -138,7 +170,8 @@ function addMessage(role,text){
   if(!count)body.textContent=content;
   else if(last<content.length)body.append(document.createTextNode(content.slice(last)));
  }
- wrap.append(name,body);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ wrap.append(name,body);if(role==="user"){const media=firstOfficialMediaFromText(text);if(media)wrap.append(media);}
+ messages.append(wrap);messages.scrollTop=messages.scrollHeight;
  return wrap;
 }
 function addSources(card,sources){
@@ -150,6 +183,8 @@ function addSources(card,sources){
   a.textContent=(i+1)+". "+asText(s.title).slice(0,35);row.append(a);
  }
  if(row.children.length)card.append(row);
+ const official=sources.map(s=>officialMediaPlayer(s.url)).find(Boolean);
+ if(official&&!card.parentElement?.querySelector(".is-user .ary-ai-official-media"))card.append(official);
 }
 function addImage(src,text){
  const card=addMessage("assistant","");
@@ -196,6 +231,9 @@ function initTools(){
    if(item.mode==="video"&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){
     toggleTools(false);note(videoEnabled?"Video AI butuh membership Ultra atau Max.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
    }
+   if(item.mode==="voice"&&(!voiceEnabled||!membership.active)){
+    toggleTools(false);note(voiceEnabled?"Voice over MP3 memerlukan membership aktif.":"Voice over MP3 belum diaktifkan oleh pemilik melalui provider Cloudflare.",true);return;
+   }
    if(item.mode==="image"&&!membership.active){
     $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
     note("Generator gambar membutuhkan membership aktif. Buka Member untuk memilih paket.",true);return;
@@ -217,6 +255,13 @@ function addVideo(src,text){
  const media=document.createElement("video");media.src=src;media.controls=true;media.preload="metadata";media.playsInline=true;media.style.maxWidth="100%";
  const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.className="ary-ai-download-link";a.textContent="Buka / simpan MP4";
  const p=document.createElement("p");p.textContent=text;bubble.append(media,p,a);messages.scrollTop=messages.scrollHeight;
+}
+function addVoice(src,text){
+ const card=addMessage("assistant",""),bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
+ const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=src;player.style.width="100%";
+ const description=document.createElement("p");description.textContent="Voice over MP3 ("+text.length+" karakter, bahasa Indonesia).";
+ const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Buka / simpan MP3";a.className="ary-ai-download-link";
+ bubble.append(player,description,a);messages.scrollTop=messages.scrollHeight;
 }
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
@@ -246,11 +291,12 @@ function newChat(){
 async function send(){
  const text=prompt.value.trim();if(busy||!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
- const image=mode.value==="image",video=mode.value==="video";
+ const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice";
+ if(voice&&(!voiceEnabled||!membership.active)){note(voiceEnabled?"Voice over MP3 membutuhkan membership aktif.":"Provider voice over MP3 belum diaktifkan oleh pemilik.",true);return;}
  if(video&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){note(videoEnabled?"Video memerlukan Ultra atau Max.":"Provider video belum diaktifkan di Cloudflare.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
  setBusy(true);
- note(image?"Menghasilkan gambar…":video?"Membuat video…":"Menyiapkan jawaban · pencarian internet berjalan otomatis jika diperlukan…");
+ note(image?"Menghasilkan gambar…":video?"Membuat video…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text);
  try{
@@ -258,6 +304,10 @@ async function send(){
    const data=await post("image",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
    lastImage=data.image;addImage(data.image,text);
    updateCredits(data.credits);note("Gambar selesai. Simpan ke perangkat untuk menyimpannya.");
+  }else if(voice){
+   const data=await post("voice",{text,language:"id",voice:"ara"});
+   addVoice(data.audio,text);updateCredits(data.credits);
+   note("Voice over MP3 dibuat. Simpan dari tautan sebelum kedaluwarsa.");
   }else if(video){
    const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
    addVideo(data.video,text);updateCredits(data.credits);
@@ -316,7 +366,7 @@ async function saveProfile(){
 }
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
-prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";});
+prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";if(mode.value==="voice")updateCost();});
 mode.addEventListener("change",()=>{updateCost();note(mode.value==="image"?"Mode gambar AI aktif.":"Mode percakapan aktif.");});
 modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
@@ -347,7 +397,7 @@ async function init(){
  initTools();showEmpty();updateCost();
  try{
   await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
-  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}videoEnabled=info.videoEnabled===true;
+  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;
   await Promise.all([listThreads(),wallet()]);note("Siap membantu.");
  }catch(e){note(e.message,true);}
 }
