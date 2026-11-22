@@ -1,6 +1,6 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
-import {firstWebsiteLink,readPublicWebsite} from "./ai-website-reader.js";
+import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,publicAiCatalog,rankOf,canUseProfile,modelRunOptions} from "./ai-models.js";
@@ -48,12 +48,12 @@ async function releaseQuota(db,subject,action){
 }
 async function charge(db,user,request,env,action){
  const isGuest=user.role==="guest";
- const perUser=action==="video"?8:action==="voice"?40:action==="image"?50:400;
+ const perUser=action==="video"?8:action==="music"?8:action==="voice"?40:action==="image"?50:400;
  const ip=String(request.headers.get("cf-connecting-ip")||"unknown").slice(0,100);
  const ipSubject="ip:"+await sha(String(env.AUTH_SESSION_SECRET||"aryanzz")+"|ai|"+ip);
  const person="user:"+user.id;
  if(!await quota(db,person,action,perUser))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai. Coba kembali besok."};
- if(!await quota(db,ipSubject,action,action==="video"?30:action==="voice"?90:action==="image"?150:700)){
+ if(!await quota(db,ipSubject,action,action==="video"?30:action==="music"?20:action==="voice"?90:action==="image"?150:700)){
   await releaseQuota(db,person,action);
   return {ok:false,code:"AI_NETWORK_LIMIT",error:"Batas permintaan AI jaringan sementara tercapai."};
  }
@@ -136,7 +136,7 @@ export async function handleAIStudio(request,env){
  if(!path.startsWith("/api/ai/"))return reply({ok:false,error:"Endpoint AI tidak ditemukan."},404);
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET")
-  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,
+  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
@@ -295,23 +295,59 @@ export async function handleAIStudio(request,env){
   if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Kredit tidak cukup untuk model gambar ini. Pilih tingkat yang lebih rendah."},402);}
   try{
    let imagePrompt=prompt;
-   if(["throls","astrail","opus-extreme"].includes(profile.id)||["extreme","hard-extreme"].includes(effort.id)){
-    const enhancer=await env.AI.run("@cf/zai-org/glm-4.7-flash",{
-      messages:[{role:"system",content:"Ubah deskripsi pengguna menjadi satu prompt gambar bahasa Inggris yang konkret, fokus pada komposisi, subjek, pencahayaan dan tekstur. Pertahankan maksud pengguna. Kembalikan prompt saja, maksimal 500 karakter."},{role:"user",content:prompt}],
-      max_tokens:220,temperature:0.45
+   if(profile.twoPass||profile.review||["extreme","hard-extreme"].includes(effort.id)){
+    const enhancer=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
+      messages:[{role:"system",content:"Create one detailed original visual prompt: subject, composition, lighting and textures. Preserve user intent. Respond with the final prompt only, max 500 characters."},{role:"user",content:prompt}],
+      max_completion_tokens:950,temperature:0.4
     });
-    imagePrompt=responseText(enhancer).slice(0,750)||prompt;
+    imagePrompt=enhancer.text.slice(0,750)||prompt;
    }
-   const result=await env.AI.run(IMAGE_MODEL,{prompt:imagePrompt,steps:effort.steps});
+   const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
+   const result=await env.AI.run(IMAGE_MODEL,{prompt:imagePrompt,steps:renderSteps});
    const base64=String(result?.image||"");
    if(!/^[a-zA-Z0-9+/=]+$/.test(base64)||base64.length<200)throw Error("EMPTY_IMAGE");
    return reply({ok:true,image:"data:image/jpeg;base64,"+base64,format:"jpeg",prompt,model:profile.id,
-    engine:IMAGE_MODEL,effort:effort.id,steps:effort.steps,permanent:false,
+    engine:IMAGE_MODEL,effort:effort.id,steps:renderSteps,permanent:false,
     credits:await creditBalance(db,user.id),spent:cost});
   }catch(error){
    await Promise.allSettled([charged.refund(),reserved.refund()]);
    console.error("[ARYANZZ_AI] image_inference_failed",error instanceof Error?error.name:"unknown");
    return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",error:"Pembuatan gambar belum tersedia. Periksa kuota atau izin model FLUX di Cloudflare."},502);
+  }
+ }
+ if(path==="/api/ai/music"&&request.method==="POST"){
+  // Generates an original MP3 composition, not a copy of an existing song.
+  // Real provider charges require explicit owner opt-in.
+  if(env.ARYANZZ_MUSIC_ENABLED!=="true")return reply({ok:false,code:"AI_MUSIC_DISABLED",
+   error:"Generator musik original MP3 belum diaktifkan. Diperlukan izin dan anggaran Google Lyria 3 melalui Cloudflare."},503);
+  if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
+  const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
+  if(!prompt||prompt.length>1800)return reply({ok:false,error:"Deskripsi musik harus 1–1.800 karakter."},400);
+  const membership=await memberEntitlement(db,user.id);
+  if(!membership.active)return reply({ok:false,code:"AI_MUSIC_MEMBER_ONLY",
+   error:"Generator musik original MP3 membutuhkan membership aktif."},403);
+  const cost=60;
+  const charged=await charge(db,user,request,env,"music");
+  if(!charged.ok)return reply(charged,429);
+  let reserved;
+  try{reserved=await reserveCredits(db,user.id,cost,"music_original_30sec");}
+  catch(error){await charged.refund();throw error;}
+  if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",
+   error:"Kredit kurang: diperlukan 60 ARYANZZ Credits untuk musik original 30 detik."},402);}
+  try{
+   const output=await env.AI.run("google/lyria-3",{
+    prompt:"Create an original 30-second music composition, not an imitation of an existing copyrighted recording or melody. Creative brief: "+prompt
+   });
+   const uri=String(output?.result?.audio||output?.audio||"");
+   const audio=validatePublicUrl(uri);
+   if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
+   return reply({ok:true,audio:audio.href,format:"mp3",model:"google/lyria-3",duration:30,
+    credits:await creditBalance(db,user.id),spent:cost,permanent:false,original:true});
+  }catch(error){
+   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   console.warn("[ARYANZZ_AI] music_failed",aiErrorCategory(error));
+   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",
+    error:"Pembuatan musik MP3 gagal. Kredit dikembalikan; periksa izin atau tagihan AI Gateway Cloudflare."},502);
   }
  }
  if(path==="/api/ai/voice"&&request.method==="POST"){
