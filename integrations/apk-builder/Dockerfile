@@ -1,0 +1,35 @@
+FROM node:22-bookworm
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk-headless ca-certificates curl unzip \
+  && rm -rf /var/lib/apt/lists/*
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+ENV GRADLE_USER_HOME=/opt/aryanzz-gradle-cache
+RUN mkdir -p /opt/android-sdk/cmdline-tools /opt/gradle-install /opt/aryanzz-gradle-cache \
+ && curl -fSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o /tmp/android-tools.zip \
+ && echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  /tmp/android-tools.zip" | sha256sum -c - \
+ && unzip -q /tmp/android-tools.zip -d /opt/android-sdk/cmdline-tools \
+ && mv /opt/android-sdk/cmdline-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
+ && rm /tmp/android-tools.zip \
+ && curl -fSL --retry 3 https://services.gradle.org/distributions/gradle-8.12.1-bin.zip -o /tmp/gradle.zip \
+ && unzip -q /tmp/gradle.zip -d /opt/gradle-install \
+ && ln -s /opt/gradle-install/gradle-8.12.1 /opt/gradle \
+ && rm /tmp/gradle.zip
+ENV PATH="/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/opt/gradle/bin:$PATH"
+RUN yes | sdkmanager --sdk_root=/opt/android-sdk --licenses >/dev/null \
+ && sdkmanager --sdk_root=/opt/android-sdk "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+# Cache Maven + Android Gradle Plugin dependencies during Docker build.
+# Runtime remains offline: users supply source, never arbitrary Gradle scripts.
+COPY integrations/apk-builder/warmup /opt/warmup
+RUN cd /opt/warmup && gradle --no-daemon --console=plain :app:assembleDebug \
+ && rm -rf /opt/warmup /opt/aryanzz-gradle-cache/daemon \
+ && mkdir -p /tmp/aryanzz-apk-jobs \
+ && useradd --create-home --uid 10001 apk \
+ && chown -R apk:apk /opt/aryanzz-gradle-cache /tmp/aryanzz-apk-jobs
+COPY integrations/apk-builder/server.cjs /app/server.cjs
+WORKDIR /app
+USER apk
+EXPOSE 3000
+CMD ["node","/app/server.cjs"]
