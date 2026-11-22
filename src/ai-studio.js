@@ -22,6 +22,13 @@ function hasIncompleteCode(text){
  if(/<style\b[^>]*>/i.test(value)&&!/<\/style\s*>/i.test(value))return true;
  return false;
 }
+function isIncompleteAnswer(text,finishReason){
+ const value=String(text||"").trim();
+ if(["length","max_tokens","max_completion_tokens"].includes(String(finishReason||"").toLowerCase()))return true;
+ if(value.length<80)return false;
+ // A response ending at a single letter after a sentence is an obvious truncated answer.
+ return /[.!?]\s+[A-Za-z]$/.test(value)||/\b(?:dan|dengan|untuk|serta|namun|karena|yaitu|seperti)\s*$/i.test(value);
+}
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
  "content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const hex=bytes=>[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
@@ -131,8 +138,20 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false}=
  }
  const draft=await runChatInference(env,profile.engine,options,{
   // A paying member is never silently billed for a premium profile when a lower-cost model answered.
-  fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null,fast:effort.id==="low"&&!codeTask
+  fallback:profile.id==="topux"?"@cf/google/gemma-4-26b-a4b-it":null,fast:effort.id==="low"
  });
+ if(!codeTask&&isIncompleteAnswer(draft.text,draft.finishReason)){
+  try{
+   const repaired=await runChatInference(env,profile.engine,{
+    messages:[...options.messages,
+     {role:"assistant",content:draft.text.slice(0,6000)},
+     {role:"user",content:"Jawaban tadi terpotong sebelum selesai. Berikan jawaban akhir LENGKAP, langsung dalam 2-4 paragraf tanpa terpotong dan tanpa mengulang kalimat terpotong."}],
+    max_completion_tokens:Math.max(2200,Math.min(4800,effort.output*2)),temperature:0.3
+   },{fallback:null,fast:effort.id==="low"});
+   if(repaired.text&&!isIncompleteAnswer(repaired.text,repaired.finishReason))return repaired;
+  }catch(error){console.warn("[ARYANZZ_AI] short_answer_repair_failed",String(error?.name||"error").slice(0,35));}
+  throw Object.assign(new Error("AI_INCOMPLETE_ANSWER"),{category:"INFERENCE"});
+ }
  if(codeTask&&hasIncompleteCode(draft.text)){
   try{
    const continuation=await runChatInference(env,profile.engine,{
@@ -142,8 +161,9 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false}=
    },{fallback:null});
    let suffix=continuation.text.replace(/^\s*`{3}(?:html|css|javascript|js|python|py|java)?\s*\n/i,"");
    const joined=draft.text.replace(/\s+$/,"")+"\n"+suffix;
-   if(joined.length<=MAX_AI_OUTPUT)return {...draft,text:joined};
+   if(joined.length<=MAX_AI_OUTPUT&&!hasIncompleteCode(joined))return {...draft,text:joined};
   }catch(error){console.warn("[ARYANZZ_AI] code_continuation_failed",String(error?.name||"error").slice(0,35));}
+  throw Object.assign(new Error("AI_INCOMPLETE_CODE"),{category:"INFERENCE"});
  }
  if(faster||(!profile.review && !["hard-extreme","ultra-extreme","astra-max"].includes(effort.id)))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
