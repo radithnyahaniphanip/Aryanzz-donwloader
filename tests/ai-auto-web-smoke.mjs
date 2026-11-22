@@ -34,7 +34,8 @@ for(const [period,s] of Object.entries(scenario)){
 assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,1,"Expiry must lock premium models");
 assert.equal(profileOf("topus").id,"topux");
 assert.equal(profileOf("opus-extreme").id,"astrarail");
-assert.ok(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image")<=500,"Largest request fits debit cap");
+assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"image")<=500,"Largest request fits debit cap");
+assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"chat")>priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"chat"));
 const client=read("public/ai-studio.js"),html=read("public/index.html"),api=read("src/ai-studio.js");
 assert.ok(!html.includes('id="aryAiWeb"'),"Web search checkbox must be removed");
 assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidden client-side search toggle allowed");
