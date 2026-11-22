@@ -75,14 +75,14 @@ try {
 
   const catalog = await store.fetch(request("/api/membership/catalog"));
   const catalogData = await catalog.json();
-  assert.equal(catalogData.plans.find(plan => plan.id === "starter").monthlyPrice, 10000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "starter").yearlyPrice, 40000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "pro").monthlyPrice, 66000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "pro").yearlyPrice, 127000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "ultra").monthlyPrice, 200000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "ultra").yearlyPrice, 370000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "max").monthlyPrice, 600000);
-  assert.equal(catalogData.plans.find(plan => plan.id === "max").yearlyPrice, 1600000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "starter").monthlyPrice, 170000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "starter").yearlyPrice, 700000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "pro").monthlyPrice, 288000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "pro").yearlyPrice, 856000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "ultra").monthlyPrice, 370000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "ultra").yearlyPrice, 890000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "max").monthlyPrice, 469000);
+  assert.equal(catalogData.plans.find(plan => plan.id === "max").yearlyPrice, 1700000);
 
   const config = await store.fetch(request("/api/membership/payment-config"));
   const configData = await config.json();
@@ -100,8 +100,8 @@ try {
   const created = await create.json();
   assert.equal(created.ok, true);
   assert.match(created.order.id, /^ARYM-/);
-  assert.equal(created.order.amount, 10000);
-  assert.equal(created.order.totalAmount, 10365, "the Starter invoice includes the published AirPay fee");
+  assert.equal(created.order.amount, 170000);
+  assert.equal(created.order.totalAmount, 171615, "the Starter invoice includes the published AirPay fee");
   assert.equal(created.order.checkoutExpired, false);
   assert.ok(created.order.checkoutExpiresAt - created.order.createdAt >= 14 * 60 * 1000,
     "QR must remain available for AirPay's full 15-minute validity, not ARYANZZ's previous 10-minute limit");
@@ -183,7 +183,7 @@ try {
       external_id: created.order.id,
       transaction_id: invoice.transaction_id,
       status: "Success",
-      base_amount: 10000,
+      base_amount: 170000,
       total_amount: invoice.total_amount
     }
   });
@@ -218,9 +218,9 @@ try {
   }));
   assert.equal(proYearly.status, 201);
   const proYearlyData = await proYearly.json();
-  assert.equal(proYearlyData.order.amount, 127000);
-  assert.equal(proYearlyData.order.feeAmount, 1184);
-  assert.equal(proYearlyData.order.totalAmount, 128184);
+  assert.equal(proYearlyData.order.amount, 856000);
+  assert.equal(proYearlyData.order.feeAmount, 8132);
+  assert.equal(proYearlyData.order.totalAmount, 864132);
 
   // Every UI option represents a QRIS scanner preference, not a separate
   // wallet direct-transfer API. Verify one authentic AirPay invoice is created
