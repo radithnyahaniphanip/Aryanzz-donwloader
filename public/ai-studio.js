@@ -641,7 +641,16 @@ videoRatio?.addEventListener("change",updateCost);
 modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});
-setInterval(()=>{if(!busy&&root.classList.contains("active")&&!membership.active)updateCost();},60000);
+// A long-open tab must not keep displaying an expired temporary MAX entitlement.
+const trialExpiredInView=()=>membership.testOnly&&Date.now()>=Number(membership.expiresAt||0);
+setInterval(()=>{
+ if(!root.classList.contains("active"))return;
+ if(trialExpiredInView()){void wallet();return;}
+ if(!busy&&!membership.active)updateCost();
+},30000);
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden&&root.classList.contains("active")&&trialExpiredInView())void wallet();
+});
 $("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classList.contains("ai-history-open")));
 $("aryAiShade").addEventListener("click",()=>toggleHistory(false));
 $("aryAiNew").addEventListener("click",newChat);$("aryAiNewTop").addEventListener("click",newChat);
