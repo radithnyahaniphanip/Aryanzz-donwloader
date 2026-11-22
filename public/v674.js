@@ -742,9 +742,11 @@ showFallback(target,q,kind);
 if(help)help.textContent=kind==="image"?"Pencarian gambar belum menemukan hasil publik yang dapat diperiksa.":selected==="all"?"Sumber indeks publik sedang membatasi pencarian atau tidak menemukan hasil yang dapat diperiksa.":selected==="tiktok"||selected==="tiktoklite"?"Hasil kosong bukan berarti video tidak ada di TikTok. Buka TikTok asli lalu tempel tautannya untuk diperiksa.":"Pencarian "+target.name+" belum mengembalikan hasil publik. Periksa sumber aslinya atau gunakan tautan video.";
 }finally{clearTimeout(timeoutId);if(requestId===searchRequestId&&btn){btn.disabled=false;btn.textContent="Cari ⌕"}}
 };
-window.aryanzzFindAudioByTitle=query=>{
+window.aryanzzFindAudioByTitle=(query,platform=selected)=>{
  const title=String(query||"").trim().slice(0,140);if(!title)return;
- setMode("title");setPlatform("youtube",{preserveLink:true,preserveOutput:true});
+ const source=String(platform||selected||"").toLowerCase();
+ setMode("title");
+ setPlatform(source==="all"?"all":source,{preserveLink:true,preserveOutput:true});
  if(searchType)searchType.value="audio";
  if(searchInput)searchInput.value=title;
  updateSearchHelp();go();
