@@ -23,6 +23,8 @@ window.ARYANZZ_AI_TOOLS=Object.freeze([
   prompt:"Tulis teks narasi yang ingin diubah menjadi voice over MP3 di sini. "},
  {id:"social",icon:"📱",name:"Jelajah media sosial",description:"Cari unggahan publik, bukan akun privat",mode:"chat",
   prompt:"Cari informasi publik dari media sosial berikut. Cantumkan tautan sumber dan bedakan bukti terverifikasi dari dugaan. Platform atau topik:\n"},
+ {id:"music-create",icon:"🎹",name:"Buat musik original · Beta",description:"Musik original MP3 30 detik via Google Lyria 3 (jika aktif)",mode:"music",
+  prompt:"Musik original 30 detik dengan instrumen dan suasana: "},
  {id:"music",icon:"🎵",name:"Cari & putar musik legal",description:"Gunakan pemutar resmi YouTube atau Spotify",mode:"chat",
   prompt:"Carikan lagu atau video musik berikut dari platform resmi dan tautan pemutar legal. Jangan menyediakan file bajakan:\n"},
  {id:"downloads",icon:"⬇️",name:"Unduh media berizin",description:"Buka downloader video ARYANZZ (konten berizin)",mode:"chat",open:"/download-video",

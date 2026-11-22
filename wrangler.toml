@@ -42,6 +42,8 @@ migrations_dir = "migrations"
 ARYANZZ_VIDEO_ENABLED = "false"
 # Language-aware Indonesian MP3 generation via xAI: enable only after paid-provider authorization.
 ARYANZZ_VOICE_ENABLED = "false"
+# Provider Google Lyria uses paid billing; explicit opt-in is required.
+ARYANZZ_MUSIC_ENABLED = "false"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Railway Node.js provider bridge is public-read with strict rate limits; no browser API token.

@@ -46,6 +46,10 @@ assert.ok(client.includes("https://open.spotify.com/embed/"),"Spotify playback u
 assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
 assert.ok(api.includes('"xai/grok-tts"')&&api.includes('ARYANZZ_VOICE_ENABLED!=="true"'),"Voice over requires authorized paid provider");
 assert.ok(api.includes('ARYANZZ_VIDEO_ENABLED!=="true"'),"MP4 provider must stay owner-configurable");
+assert.ok(api.includes('ARYANZZ_MUSIC_ENABLED!=="true"')&&api.includes('google/lyria-3'),"Music generation requires paid provider opt-in");
+assert.ok(client.includes('post("music"')&&html.includes('value="music"'),"Original music must be connected end to end");
+assert.ok(read("wrangler.toml").includes('ARYANZZ_MUSIC_ENABLED = "false"'),"Music remains disabled until owner authorization");
+assert.ok(api.includes("const renderSteps=Math.min(8,"),"FLUX image steps must never exceed 8");
 const tools=read("public/ai-tools-catalog.js");
 for(const id of ["voice-over","social","music","downloads","security","game"]){
  assert.ok(tools.includes('id:"'+id+'"'),"Tool missing: "+id);

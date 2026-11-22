@@ -11,7 +11,7 @@ export const AI_EFFORTS=Object.freeze([
  {id:"medium",label:"Medium",factor:2,output:1550,steps:6,detail:"Lebih lengkap dengan contoh"},
  {id:"high",label:"High",factor:3,output:2400,steps:7,detail:"Memeriksa solusi dan asumsi"},
  {id:"extreme",label:"Extreme",factor:5,output:3700,steps:8,detail:"Perencanaan dua tahap"},
- {id:"hard-extreme",label:"Hard Extreme",factor:8,output:5200,steps:9,detail:"Rancangan, kritik dan revisi jawaban"}
+ {id:"hard-extreme",label:"Hard Extreme",factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"}
 ]);
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:minPeriod==="free"?"free":"starter",chatBase,imageBase,engine,description,...opts});
