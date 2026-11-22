@@ -84,7 +84,14 @@ try{
  assert.equal(mp3.status,206);
  assert.match(mp3.headers.get("content-type"),/audio\/mpeg/);
  assert.equal(mp3HeaderValid(Buffer.from(await mp3.arrayBuffer())),true);
- assert.match(mp3.headers.get("content-disposition"),/\.mp3/);
+ assert.match(mp3.headers.get("content-disposition"),/^attachment;.*\.mp3/);
+ const playable=await fetch(root+"/public/audio/jobs/"+initial.id+"/file?inline=1",{headers:{range:"bytes=0-15"}});
+ assert.equal(playable.status,206,"Full-length player can seek an inline MP3");
+ assert.match(playable.headers.get("content-disposition"),/^inline;/);
+ assert.match(playable.headers.get("content-type"),/audio\/mpeg/);
+ assert.equal(mp3HeaderValid(Buffer.from(await playable.arrayBuffer())),true);
+ assert.ok(client.includes('href+"?inline=1"'),"Native player must use inline mode, not the Chrome save endpoint");
+ assert.ok(worker.includes('stream&&u.searchParams.get("inline")==="1"'),"Worker forwards only the sanitized inline playback flag");
 }finally{
  app.close();await new Promise(resolve=>serverHttp.close(resolve));
 }

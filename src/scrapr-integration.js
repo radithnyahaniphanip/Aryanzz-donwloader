@@ -202,7 +202,9 @@ async function handleScraprYoutubeAudio(request,config){
   }else{
     const match=suffix.match(/^jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
     if(!match||method!=="GET")return respond({ok:false,error:"Endpoint audio tidak dikenal."},404);
-    endpoint=(isPublic?"/public/audio/":"/youtube/audio/")+suffix;stream=match[2]==="file";
+    stream=match[2]==="file";
+    // Player may stream and seek without triggering an attachment download.
+    endpoint=(isPublic?"/public/audio/":"/youtube/audio/")+suffix+(stream&&u.searchParams.get("inline")==="1"?"?inline=1":"");
   }
   const ip=request.headers.get("cf-connecting-ip")||"unknown";
   if(!stream){

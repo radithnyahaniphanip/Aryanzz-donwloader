@@ -144,7 +144,7 @@ function createYoutubeAudioService(options={}){
         if(start<0||end<start||end>=size)return fail(res,416,"Rentang data di luar file.");
         status=206;
       }
-      const headers={"content-type":"audio/mpeg","content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(titleSafe(job.title)+".mp3"),
+      const headers={"content-type":"audio/mpeg","content-disposition":(url.searchParams.get("inline")==="1"?"inline":"attachment")+"; filename*=UTF-8''"+encodeURIComponent(titleSafe(job.title)+".mp3"),
         "accept-ranges":"bytes","content-length":String(end-start+1),"cache-control":"private, no-store","x-content-type-options":"nosniff"};
       if(status===206)headers["content-range"]="bytes "+start+"-"+end+"/"+size;
       res.writeHead(status,headers);

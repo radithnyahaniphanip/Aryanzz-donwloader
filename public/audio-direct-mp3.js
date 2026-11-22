@@ -112,7 +112,7 @@ async function download(raw,button,status,bitrate=192){
       // Display duration/seek/speed only at this stage, never on metadata-only links.
       if(status.nodeType===1){
         const provider=id?"YouTube":new URL(publicSource).hostname.replace(/^www\./,"");
-        mountPlayer(status,href,{title:complete.title||"Audio MP3",platform:provider});
+        mountPlayer(status,href+"?inline=1",{title:complete.title||"Audio MP3",platform:provider});
       }
     }
     showLink(status,href,complete.title||"aryanzz-audio");
