@@ -158,7 +158,8 @@ function showNotice(version){
  button.textContent="Perbarui sekarang";
  const snoozeButton=document.createElement("button");
  snoozeButton.type="button";
- snoozeButton.textContent="Jangan tampilkan lagi (20 menit)";
+ snoozeButton.textContent="Memeriksa manfaat membership…";
+ snoozeButton.disabled=true;
  snoozeButton.style.cssText="width:100%;border:1px solid #6783b3;border-radius:12px;padding:11px 14px;background:#15243f;color:#e5edff;font-weight:750";
  button.style.cssText="width:100%;border:0;border-radius:12px;padding:12px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850;letter-spacing:.1px";
  const progress=document.createElement("div");
@@ -205,6 +206,7 @@ function showNotice(version){
   if(currentNotice?.bar!==bar)return;
   currentNotice.policy=policy;
   snoozeButton.textContent="Jangan tampilkan lagi ("+policy.label+")";
+  snoozeButton.disabled=false;
  });
  if(lastProgress?.buildId===version)setProgress(lastProgress);
 }
