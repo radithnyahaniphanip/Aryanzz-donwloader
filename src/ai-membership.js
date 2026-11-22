@@ -1,0 +1,94 @@
+/*
+ * ARYANZZ Membership -> AI credits.
+ * Only invoked by the AirPay-verifying MembershipStore Durable Object.
+ * The browser never supplies an order ID or arbitrary credit amount here.
+ */
+export const MEMBERSHIP_AI_CREDITS=Object.freeze({
+ starter:Object.freeze({weekly:100,monthly:190,yearly:1800}),
+ pro:Object.freeze({weekly:120,monthly:280,yearly:2600}),
+ ultra:Object.freeze({weekly:140,monthly:400,yearly:4700}),
+ max:Object.freeze({weekly:170,monthly:789,yearly:6000})
+});
+export const AI_RANK=Object.freeze({free:0,starter:1,pro:2,ultra:3,max:4});
+export const FREE_WINDOW_MS=5*60*60*1000;
+export const FREE_MESSAGES=10;
+const memberTables=[
+ "CREATE TABLE IF NOT EXISTS ai_membership_grants (order_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,plan_id TEXT NOT NULL,period TEXT NOT NULL,credits INTEGER NOT NULL CHECK(credits>0),created_at INTEGER NOT NULL,applied_at INTEGER)",
+ "CREATE INDEX IF NOT EXISTS ai_member_grants_user ON ai_membership_grants(user_id,created_at DESC)",
+ "CREATE TABLE IF NOT EXISTS ai_membership_access (user_id TEXT PRIMARY KEY,tier TEXT NOT NULL,period TEXT NOT NULL,expires_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,source_order_id TEXT NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS ai_free_windows (user_id TEXT PRIMARY KEY,window_started_at INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0 CHECK(used>=0))"
+];
+async function ensureMemberTables(db){
+ const row=await db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('ai_membership_grants','ai_membership_access','ai_free_windows')").first();
+ if(Number(row?.n)===3)return;
+ for(const sql of memberTables)await db.prepare(sql).run();
+}
+export function creditsForPlan(planId,period){return MEMBERSHIP_AI_CREDITS[planId]?.[period]??0;}
+export async function memberEntitlement(db,userId,now=Date.now()){
+ await ensureMemberTables(db);
+ const r=await db.prepare("SELECT tier,period,expires_at AS expiresAt,source_order_id AS sourceOrderId FROM ai_membership_access WHERE user_id=?1").bind(userId).first();
+ return r&&Number(r.expiresAt)>now&&AI_RANK[r.tier]>0?
+  {tier:r.tier,period:r.period,expiresAt:Number(r.expiresAt),active:true,sourceOrderId:r.sourceOrderId}:
+  {tier:"free",period:null,expiresAt:null,active:false};
+}
+export async function freeWindow(db,userId,now=Date.now()){
+ await ensureMemberTables(db);
+ const row=await db.prepare("SELECT window_started_at AS startedAt,used FROM ai_free_windows WHERE user_id=?1").bind(userId).first();
+ const started=Number(row?.startedAt||0);
+ const expired=!started||now>=started+FREE_WINDOW_MS;
+ return {remaining:expired?FREE_MESSAGES:Math.max(0,FREE_MESSAGES-Number(row.used||0)),
+  resetsAt:expired?now+FREE_WINDOW_MS:started+FREE_WINDOW_MS,max:FREE_MESSAGES};
+}
+export async function reserveFreeMessage(db,userId,now=Date.now()){
+ await ensureMemberTables(db);
+ await db.prepare("INSERT OR IGNORE INTO ai_free_windows(user_id,window_started_at,used) VALUES(?1,?2,0)").bind(userId,now).run();
+ const resetBefore=now-FREE_WINDOW_MS;
+ const result=await db.prepare(
+  "UPDATE ai_free_windows SET used=CASE WHEN window_started_at<=?1 THEN 1 ELSE used+1 END,window_started_at=CASE WHEN window_started_at<=?1 THEN ?2 ELSE window_started_at END WHERE user_id=?3 AND (window_started_at<=?1 OR used<?4)"
+ ).bind(resetBefore,now,userId,FREE_MESSAGES).run();
+ if(Number(result?.meta?.changes||0)<1)return null;
+ const state=await freeWindow(db,userId,now);
+ let refunded=false;
+ return {...state,refund:async()=>{
+  if(refunded)return;refunded=true;
+  const started=state.resetsAt-FREE_WINDOW_MS;
+  await db.prepare("UPDATE ai_free_windows SET used=MAX(0,used-1) WHERE user_id=?1 AND window_started_at=?2").bind(userId,started).run();
+ }};
+}
+export async function grantVerifiedMembershipCredits(env,order,membership){
+ const db=env?.AUTH_DB;
+ if(!db?.prepare)return {ok:false,reason:"NO_D1"};
+ const userId=String(order?.userId||"");
+ const id=String(order?.id||"");
+ const plan=String(order?.planId||"");
+ const period=String(order?.billingPeriod||"");
+ const amount=creditsForPlan(plan,period);
+ if(order?.status!=="paid"||!id||!userId||!amount||!Number(order.paidAt)||
+  !Number(membership?.expiresAt))return {ok:false,reason:"NOT_A_VERIFIED_PAID_ORDER"};
+ if(userId.startsWith("device-"))return {ok:false,deferred:true,reason:"ACCOUNT_NOT_LINKED"};
+ const exists=await db.prepare("SELECT id FROM auth_users WHERE id=?1 LIMIT 1").bind(userId).first();
+ if(!exists)return {ok:false,deferred:true,reason:"USER_NOT_IN_D1"};
+ const [{creditBalance},{ensureCreditSchema}]=await Promise.all([
+  import("./ai-enhancements.js"),import("./ai-enhancements.js")
+ ]);
+ await ensureCreditSchema(db);
+ await ensureMemberTables(db);
+ await creditBalance(db,userId);
+ const now=Date.now(),expires=Math.floor(Number(membership.expiresAt));
+ // Unique receipt first: never credit a client-side invoice or an unverified payment.
+ await db.prepare("INSERT OR IGNORE INTO ai_membership_grants(order_id,user_id,plan_id,period,credits,created_at,applied_at) VALUES(?1,?2,?3,?4,?5,?6,NULL)")
+  .bind(id,userId,plan,period,amount,now).run();
+ // D1 batch is transactional: any failed step rolls back the credit and its receipt.
+ // Duplicate deliveries do not change the wallet once applied_at is set.
+ await db.batch([
+  db.prepare("UPDATE ai_credit_wallet SET balance=balance+?1,updated_at=?2 WHERE user_id=?3 AND EXISTS (SELECT 1 FROM ai_membership_grants WHERE order_id=?4 AND user_id=?3 AND applied_at IS NULL)")
+   .bind(amount,now,userId,id),
+  db.prepare("UPDATE ai_membership_grants SET applied_at=?1 WHERE order_id=?2 AND user_id=?3 AND applied_at IS NULL")
+   .bind(now,id,userId),
+  db.prepare("INSERT OR IGNORE INTO ai_credit_ledger(id,user_id,amount,reason,created_at) SELECT 'membership:'||order_id,user_id,credits,'verified_membership_'||plan_id||'_'||period,?1 FROM ai_membership_grants WHERE order_id=?2 AND user_id=?3 AND applied_at IS NOT NULL")
+   .bind(now,id,userId),
+  db.prepare("INSERT INTO ai_membership_access(user_id,tier,period,expires_at,updated_at,source_order_id) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(user_id) DO UPDATE SET tier=CASE WHEN excluded.expires_at>=ai_membership_access.expires_at THEN excluded.tier ELSE ai_membership_access.tier END,period=CASE WHEN excluded.expires_at>=ai_membership_access.expires_at THEN excluded.period ELSE ai_membership_access.period END,expires_at=MAX(ai_membership_access.expires_at,excluded.expires_at),updated_at=excluded.updated_at,source_order_id=CASE WHEN excluded.expires_at>=ai_membership_access.expires_at THEN excluded.source_order_id ELSE ai_membership_access.source_order_id END")
+   .bind(userId,String(membership.tier||plan),period,expires,now,id)
+ ]);
+ return {ok:true,amount,orderId:id};
+}
