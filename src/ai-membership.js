@@ -69,10 +69,14 @@ export function creditsForPlan(planId,period){return MEMBERSHIP_AI_CREDITS[planI
 export async function memberEntitlement(db,userId,now=Date.now()){
  await ensureMemberTables(db);
  const r=await db.prepare("SELECT tier,period,expires_at AS expiresAt,source_order_id AS sourceOrderId FROM ai_membership_access WHERE user_id=?1").bind(userId).first();
+ // QA is an explicitly time-limited Starter (Uji Coba) interface with
+ // temporary MAX feature access. Preserve real paid entitlements in D1 and
+ // restore them automatically when the trial expires.
+ if(qaAiEligible(userId,now))
+  return {tier:"max",displayTier:"starter",trialLabel:"Starter (Uji Coba)",period:"yearly",
+   expiresAt:QA_AI_END,active:true,testOnly:true,sourceOrderId:null};
  if(r&&Number(r.expiresAt)>now&&AI_RANK[r.tier]>0)
   return {tier:r.tier,period:r.period,expiresAt:Number(r.expiresAt),active:true,sourceOrderId:r.sourceOrderId};
- if(qaAiEligible(userId,now))
-  return {tier:"max",period:"yearly",expiresAt:QA_AI_END,active:true,testOnly:true,sourceOrderId:null};
  return {tier:"free",period:null,expiresAt:null,active:false};
 }
 export async function freeWindow(db,userId,now=Date.now()){
