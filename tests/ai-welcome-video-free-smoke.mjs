@@ -94,6 +94,8 @@ assert.ok(server.includes("chooseVideoModel(body,membership)")&&!server.includes
 assert.ok(server.includes('reserveFreeMessage(db,user.id)')&&server.includes('freeMode=true;profile=profileOf("topux")'),
  "Credit exhaustion must switch chat only to free Topux Low");
 assert.ok(server.includes("duration,resolution,aspect_ratio:ratio"),"Backend must pass duration and 9:16 ratio to Pruna");
+assert.ok(server.includes('["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p"'),
+ "Ultra Extreme and Astra Max must not reduce resolution below Extreme");
 assert.ok(ui.includes("videoCostNow()")&&ui.includes("isLongVideoRequest(text)"),"Frontend must show correct clip costs and reject long video");
 assert.ok(ui.includes("videoDuration.value")&&ui.includes("videoRatio.value"),"Video UI must send selection to server");
 assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"'));
