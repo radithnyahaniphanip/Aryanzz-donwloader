@@ -119,7 +119,8 @@ async function localSearch(body){
     }).sort((a,b)=>Number(b.savedAt||0)-Number(a.savedAt||0)).slice(0,50).map(row=>({
       title:row.title,url:row.sourceUrl,sourceUrl:row.sourceUrl,platform:row.platform,
       thumbnail:row.thumbnail||undefined,duration:row.duration||null,mediaMode:row.mediaMode||"video",
-      verified:true,searchOnly:false,snippet:"Ditemukan di cache perangkat · hasil pemeriksaan sebelumnya."
+      verified:false,downloadable:false,searchOnly:true,offline:true,cached:true,
+      snippet:"Metadata tersimpan di perangkat · file audio belum diverifikasi untuk unduhan baru."
     }));
     return results.length?{ok:true,results,unavailableCount:0,offline:true,source:"Pustaka lokal"}:{ok:false,error:"Tidak ada hasil tersimpan yang cocok dengan kata kunci ini. Pencarian konten baru memerlukan internet."};
   }catch{return {ok:false,error:"Pustaka offline belum tersedia. Periksa koneksi dan coba lagi."}}
