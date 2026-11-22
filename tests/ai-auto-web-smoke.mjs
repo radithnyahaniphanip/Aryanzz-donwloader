@@ -41,6 +41,8 @@ assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidd
 assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit web flag");
 assert.ok(api.includes("autoLookup(searchCurrentWeb,env,text,prior)"),"Web auto lookup must route into chat");
 assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
+assert.ok(!html.includes("pencarian web opsional"),"Web search is automatic, not an optional manual setting");
+assert.ok(html.includes('id="aryAiAdvancedSummary">2.4 Topux · Rendah'),"AI summary must use the Topux brand name");
 assert.ok(client.includes("www.youtube-nocookie.com/embed/"),"Official YouTube playback must be embedded, not extracted");
 assert.ok(client.includes("https://open.spotify.com/embed/"),"Spotify playback uses official embed");
 assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
