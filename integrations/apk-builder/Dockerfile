@@ -4,6 +4,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     openjdk-17-jdk-headless ca-certificates curl unzip python3 python3-pip \
   && rm -rf /var/lib/apt/lists/*
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+# Java subprocesses need an executable spawn helper under the non-root apk UID.
+RUN chmod 755 /usr/lib/jvm/java-17-openjdk-amd64/bin/java /usr/lib/jvm/java-17-openjdk-amd64/lib/jspawnhelper
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk
 ENV GRADLE_USER_HOME=/opt/aryanzz-gradle-cache
