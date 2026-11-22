@@ -1557,6 +1557,39 @@ function socialNetworkPlan(selected=0){
         const downloadUrl=new URL(ready.href);downloadUrl.searchParams.set("filename",filenameBase);
         if(size)downloadUrl.searchParams.set("expected",String(size));
         const container=bar.parentElement?.parentElement,reportedSize=Number(check.bytes)||0;
+        // Non-YouTube public providers can also offer audio-only M4A/AAC/etc.
+        // Convert the verified source bytes to a real MP3 instead of silently saving M4A.
+        if(mode==="audio"&&requestedAudioFormat==="mp3"&&String(check.extension||"").toLowerCase()!=="mp3"){
+          const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
+          const limit=lowMemory?24*1024*1024:80*1024*1024;
+          if(size>limit)throw new Error("Audio terlalu besar untuk dikonversi ke MP3 di HP ini. Pilih format sumber.");
+          const response=await fetch(downloadUrl.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(90000)});
+          if(!response.ok)throw new Error("File audio asli tidak bisa diambil (HTTP "+response.status+").");
+          const contentType=String(response.headers.get("content-type")||"").toLowerCase();
+          if(contentType.includes("text/html")||contentType.includes("application/json")||contentType.includes("text/plain"))
+            throw new Error("Sumber mengembalikan halaman atau respons JSON, bukan audio.");
+          const reader=response.body?.getReader();
+          if(!reader)throw new Error("Browser ini tidak mendukung transfer audio aman untuk konversi MP3.");
+          const chunks=[];let total=0;const startedAt=Date.now();
+          try{
+            while(true){
+              if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+              const part=await reader.read();
+              if(part.done)break;
+              total+=part.value.byteLength;
+              if(total>limit)throw new Error("Audio melewati batas memori untuk konversi MP3.");
+              chunks.push(part.value);
+              updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh audio asli",received:total,total:size,startedAt,base:0,span:65,target:"MP3"});
+            }
+          }catch(error){try{await reader.cancel();}catch{}throw error;}
+          if(size&&total!==size)throw new Error("Audio dari sumber terpotong.");
+          if(!total)throw new Error("Stream audio kosong.");
+          const input=new Uint8Array(total);let offset=0;
+          for(const chunk of chunks){input.set(chunk,offset);offset+=chunk.byteLength;}
+          const resultName=await convertYoutubeAudioStreamToMp3(input,check.extension,info,bar,progressText,progressMeta,192);
+          remember(url,resultName,"audio",0);
+          return resultName;
+        }
         const sizeExact=reportedSize>0;
         const nativeHandoff=reason=>{
           handoffDownloadToChrome(container,downloadUrl.href,filename,bar,progressText,progressMeta,{size,exact:sizeExact,reason});
