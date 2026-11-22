@@ -3,7 +3,7 @@ import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMedia} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
-import {verifyAiInput,aiModerationState} from "./ai-content-moderation.js";
+import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -276,6 +276,23 @@ export async function handleAIStudio(request,env){
  };
  if(path==="/api/ai/moderation"&&request.method==="GET")
   return reply({ok:true,...await aiModerationState(db,user.id)});
+ if(path==="/api/ai/moderation/reset"&&request.method==="POST"){
+  const origin=request.headers.get("origin");
+  if(origin&&origin!==url.origin)return reply({ok:false,error:"Permintaan lintas situs ditolak."},403);
+  if(!(user.id==="ARY-ZFTLQPEX92"||["owner","admin","developer"].includes(user.role)))
+   return reply({ok:false,code:"ADMIN_ONLY",error:"Reset peringatan hanya bisa dilakukan pemilik/admin."},403);
+  const body=await bodyOf(request),target=String(body?.userId||"").toUpperCase().trim();
+  if(!/^ARY-[A-Z0-9]{6,16}$/.test(target))return reply({ok:false,error:"ID pengguna tidak valid."},400);
+  const before=await aiModerationState(db,target);
+  await ensureAiModeration(db);
+  await db.prepare("CREATE TABLE IF NOT EXISTS ai_moderation_resets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,actor_id TEXT NOT NULL,previous_warnings INTEGER NOT NULL,previous_strikes INTEGER NOT NULL,previous_disabled_until INTEGER NOT NULL,created_at INTEGER NOT NULL)").run();
+  await db.batch([
+   db.prepare("DELETE FROM ai_content_warnings WHERE user_id=?1").bind(target),
+   db.prepare("INSERT INTO ai_moderation_resets(id,user_id,actor_id,previous_warnings,previous_strikes,previous_disabled_until,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)")
+    .bind(crypto.randomUUID(),target,user.id,before.warnings,before.strikes,before.disabledUntil,Date.now())
+  ]);
+  return reply({ok:true,userId:target,reviewed:true,status:"restored"});
+ }
  if(path==="/api/ai/wallet"&&request.method==="GET"){
   const [membership,free]=await Promise.all([memberEntitlement(db,user.id),freeWindow(db,user.id)]);
   const balance=await visibleAiCredits(db,user,membership);

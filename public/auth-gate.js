@@ -346,7 +346,7 @@
     event.preventDefault();
     const email = normalizeEmail($("aryResetEmail").value), button = $("aryResetStartSubmit");
     if (!resetVerifiedUserId) {
-      if (/^ARY-[A-Z0-9-]+$/i.test(email)) return say("Itu ID ARYANZZ, bukan email akun. Reset password hanya bisa memakai email yang sudah kamu daftarkan.", true);
+      if (/^ARY-[A-Z0-9-]+$/i.test(email)){mode("register");return say("ID ARYANZZ pengunjung belum memiliki password. Aktifkan melalui Daftar akun pada HP asal. Kalau sebelumnya sudah mendaftar memakai email, gunakan email tersebut untuk reset password.",true);}
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan alamat email terdaftar, misalnya nama@gmail.com, bukan ID ARYANZZ.", true);
       const users = config.ready ? null : readUsers();
       if (!config.ready && !Array.isArray(users)) return say("Data akun pada browser tidak dapat dibaca.", true);
