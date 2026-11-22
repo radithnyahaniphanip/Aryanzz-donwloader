@@ -89,3 +89,7 @@
 .music-spotify-inline{margin-top:17px;border-top:1px solid #2d4a67;padding-top:16px}
 .music-spotify-inline #musicSpotifyLink{width:100%;min-width:0;box-sizing:border-box}
 @media(max-width:520px){.music-video-result{flex-direction:column}.music-video-result img{width:100%;max-width:100%;aspect-ratio:16/9;height:auto}.music-inline-player iframe{min-height:180px}}
+
+.music-remix-switch{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;margin:9px 0 10px;background:#102840;border:1px solid #38607d;border-radius:11px;color:#d1e5f5;font-size:12px;line-height:1.5;cursor:pointer}
+.music-remix-switch input{accent-color:#53abda;flex:0 0 auto;width:18px;height:18px;margin:1px 0 0}
+.music-finder-v3 #musicSpeechQuality{display:block;width:100%;min-width:0;max-width:100%;font-size:12px}
