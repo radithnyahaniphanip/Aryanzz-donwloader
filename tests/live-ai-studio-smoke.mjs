@@ -28,7 +28,7 @@ assert.equal(wallet.ok,true);
 assert.ok(Number.isInteger(wallet.balance)&&wallet.balance>=0,"Account credits must be nonnegative");
 assert.equal(wallet.costs.chat,1);
 assert.equal(wallet.costs.image,5);
-assert.equal(wallet.costs.webExtra,2);
+assert.equal(wallet.costs.webExtra,0);
 assert.equal(wallet.purchasesEnabled,false,"Paid credit topups are not launched");
 const profileResponse=await fetch(root+"/api/ai/profile",{headers:{cookie:cookies,accept:"application/json"},cache:"no-store"});
 const profile=await profileResponse.json();
@@ -39,13 +39,13 @@ console.log("PASS AI production: D1 Credits and profile preferences present, no 
 const settingsResponse=await fetch(root+"/api/ai/settings",{headers:{cookie:cookies,accept:"application/json"},cache:"no-store"});
 const settings=await settingsResponse.json();
 assert.equal(settingsResponse.status,200,"D1 AI model preferences must be readable: "+JSON.stringify(settings));
-assert.ok(["topus","ox","throls","astrail","opus-extreme"].includes(settings.model));
+assert.ok(["topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49","astrarail","zouxultra","throxfolr","hourfix"].includes(settings.model));
 assert.ok(["low","medium","high","extreme","hard-extreme"].includes(settings.effort));
 const saveFree=await fetch(root+"/api/ai/settings",{method:"POST",headers:{cookie:cookies,"content-type":"application/json"},
-  body:JSON.stringify({model:"topus",effort:"low"})});
+  body:JSON.stringify({model:"topux",effort:"low"})});
 assert.equal(saveFree.status,200,"Free user should save low-effort Topus AI settings");
 const denyHigher=await fetch(root+"/api/ai/settings",{method:"POST",headers:{cookie:cookies,"content-type":"application/json"},
-  body:JSON.stringify({model:"opus-extreme",effort:"hard-extreme"})});
+  body:JSON.stringify({model:"astrarail",effort:"hard-extreme"})});
 assert.equal(denyHigher.status,403,"Free user must not persist a locked model");
 console.log("PASS AI production: model preferences persist in D1; locked premium models reject free access.");
 

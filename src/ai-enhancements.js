@@ -1,6 +1,6 @@
 /* Account-bound ARYANZZ Credits and AI personality. No public top-up endpoint:
    credits are a non-monetary beta allowance, not a payment ledger. */
-export const CREDIT_COSTS=Object.freeze({chat:1,image:5,webExtra:2,welcome:0});
+export const CREDIT_COSTS=Object.freeze({chat:1,image:5,webExtra:0,welcome:0});
 const ddl=[
  "CREATE TABLE IF NOT EXISTS ai_credit_wallet (user_id TEXT PRIMARY KEY,balance INTEGER NOT NULL CHECK(balance>=0),updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
  "CREATE TABLE IF NOT EXISTS ai_credit_ledger (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,amount INTEGER NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
@@ -24,7 +24,7 @@ export async function creditBalance(db,userId){
  return Math.max(0,Number(record?.balance||0));
 }
 async function modifyCredits(db,userId,amount,reason){
- if(!Number.isInteger(amount)||amount===0||Math.abs(amount)>200)throw Error("INVALID_AI_CREDITS_DELTA");
+ if(!Number.isInteger(amount)||amount===0||Math.abs(amount)>500)throw Error("INVALID_AI_CREDITS_DELTA");
  const now=Date.now();
  const stmt=amount<0?
   db.prepare("UPDATE ai_credit_wallet SET balance=balance+?1,updated_at=?2 WHERE user_id=?3 AND balance>=?4").bind(amount,now,userId,-amount):
@@ -83,7 +83,7 @@ export function conversationContext(rows,maxChars=34000){
 }
 export async function searchCurrentWeb(env,text,prior){
  if(typeof env.AI?.websearch!=="function")throw Error("CLOUDFLARE_WEBSEARCH_NOT_AVAILABLE");
- // Search only after explicit user consent via "Cari internet".
+ // Automatic, task-scoped search after a current-information request.
  const latestUser=prior.find(row=>row.role==="user");
  const query=((String(latestUser?.content||"").slice(0,100)+" "+String(text||"")).trim()).slice(0,400);
  if(!query)throw Error("EMPTY_WEB_QUERY");

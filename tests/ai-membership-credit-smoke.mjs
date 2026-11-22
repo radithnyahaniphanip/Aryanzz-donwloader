@@ -93,11 +93,17 @@ assert.ok(debit);
 assert.equal(await creditBalance(fake,"account-A"),180);
 await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380);
 await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380,"Refund must be one-time");
-for(const tier of ["free","starter","pro","ultra","max"]){
- const listed=publicAiCatalog(tier).models;
- assert.equal(listed.filter(p=>p.unlocked).length,["free","starter","pro","ultra","max"].indexOf(tier)+1);
+for(const [period,tier,expectedCount] of [
+ ["free","free",1],["weekly","starter",4],["monthly","starter",8],["yearly","starter",12],
+ ["monthly","max",8],["yearly","max",12]]){
+ const listed=publicAiCatalog({active:period!=="free",tier,period}).models;
+ assert.equal(listed.filter(p=>p.unlocked).length,expectedCount,period+" should have exactly "+expectedCount+" unlocked AI models");
 }
-assert.deepEqual(AI_PROFILES.map(p=>p.id),["topus","ox","throls","astrail","opus-extreme"]);
+assert.deepEqual(AI_PROFILES.map(p=>p.id),[
+ "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
+ "astrarail","zouxultra","throxfolr","hourfix"]);
+assert.equal(profileOf("topus")?.id,"topux");
+assert.equal(profileOf("opus-extreme")?.id,"astrarail");
 assert.deepEqual(AI_EFFORTS.map(e=>e.id),["low","medium","high","extreme","hard-extreme"]);
 for(const profile of AI_PROFILES){
  let previousChat=0,previousImage=0;
@@ -107,8 +113,8 @@ for(const profile of AI_PROFILES){
   previousChat=chat;previousImage=image;
  }
 }
-assert.equal(priceForAI(profileOf("topus"),effortOf("low"),"chat",true),3);
-assert.equal(priceForAI(profileOf("opus-extreme"),effortOf("hard-extreme"),"image"),200);
+assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
+assert.equal(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image"),272);
 
 const freeDb=new FakeD1(),who="account-A",now=Date.now();
 for(let i=0;i<FREE_MESSAGES;i++){assert.ok(await reserveFreeMessage(freeDb,who,now+1000));}
