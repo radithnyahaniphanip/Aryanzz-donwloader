@@ -282,7 +282,7 @@ async function visitorDeviceConsent(request,env){
  if(!/^[a-f0-9]{64}$/i.test(token)||!lockToken)return reply({ok:false,error:"Sesi ID pengunjung belum aktif."},401);
  const lockHash=await digest(lockToken.toLowerCase());
  const sessionHash=await digest(token);
- const user=await env.AUTH_DB.prepare("SELECT u.id FROM auth_device_lock_accounts d JOIN auth_sessions s ON s.user_id=d.user_id JOIN auth_users u ON u.id=d.user_id LEFT JOIN auth_user_bans b ON b.user_id=u.id WHERE d.lock_hash=?1 AND s.token_hash=?2 AND s.expires_at>?3 AND b.user_id IS NULL LIMIT 1").bind(lockHash,sessionHash,Date.now()).first();
+ const user=await env.AUTH_DB.prepare("SELECT u.id FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id LEFT JOIN auth_user_bans b ON b.user_id=u.id WHERE s.token_hash=?1 AND s.expires_at>?2 AND b.user_id IS NULL LIMIT 1").bind(sessionHash,Date.now()).first();
  if(!user)return reply({ok:false,error:"Sesi tidak valid. Muat ulang halaman lalu coba lagi."},401);
  const payload=await bodyOf(request);
  if(typeof payload?.consent!=="boolean")return reply({ok:false,error:"Pilih izin atau cabut izin analitik perangkat."},400);
