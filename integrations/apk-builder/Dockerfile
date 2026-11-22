@@ -1,7 +1,7 @@
 FROM node:22-bookworm
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    openjdk-17-jdk-headless ca-certificates curl unzip \
+    openjdk-17-jdk-headless ca-certificates curl unzip python3 python3-pip \
   && rm -rf /var/lib/apt/lists/*
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ENV ANDROID_HOME=/opt/android-sdk
@@ -23,8 +23,12 @@ RUN yes | sdkmanager --sdk_root=/opt/android-sdk --licenses >/dev/null \
 # Cache Maven + Android Gradle Plugin dependencies during Docker build.
 # Runtime remains offline: users supply source, never arbitrary Gradle scripts.
 COPY integrations/apk-builder/warmup /opt/warmup
-RUN cd /opt/warmup && gradle --no-daemon --console=plain :app:assembleDebug \
- && rm -rf /opt/warmup /opt/aryanzz-gradle-cache/daemon \
+RUN cd /opt/warmup && gradle --no-daemon --console=plain :app:assembleDebug
+# Chaquopy runtime is pre-built and cached so user-supplied Python is never
+# executed as part of the Docker image build or privileged Gradle script.
+COPY integrations/apk-builder/warmup-python /opt/warmup-python
+RUN cd /opt/warmup-python && gradle --no-daemon --console=plain :app:assembleDebug \
+ && rm -rf /opt/warmup /opt/warmup-python /opt/aryanzz-gradle-cache/daemon \
  && mkdir -p /tmp/aryanzz-apk-jobs \
  && useradd --create-home --uid 10001 apk \
  && chown -R apk:apk /opt/aryanzz-gradle-cache /tmp/aryanzz-apk-jobs
