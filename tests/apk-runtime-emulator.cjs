@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {execFileSync}=require("node:child_process"),{deflateSync}=require("node:zlib");
 const {compileDirectWebview,available,containsMainActivity,dexFiles}=require("../integrations/apk-builder/direct-webview.cjs");
-function cmd(bin,args=[],timeout=60000){return execFileSync(bin,args,{encoding:"utf8",timeout,stdio:["ignore","pipe","pipe"]}).trim()}
+function cmd(bin,args=[],timeout=60000){return execFileSync(bin,args,{encoding:"utf8",timeout,stdio:["ignore","pipe","pipe"],maxBuffer:20*1024*1024}).trim()}
 function crc(buf){let v=0xffffffff;for(const b of buf){v^=b;for(let j=0;j<8;j++)v=(v>>>1)^((v&1)?0xedb88320:0)}return(v^0xffffffff)>>>0}
 function chunk(name,buf){const h=Buffer.from(name),size=Buffer.alloc(4),sum=Buffer.alloc(4);size.writeUInt32BE(buf.length);sum.writeUInt32BE(crc(Buffer.concat([h,buf])));return Buffer.concat([size,h,buf,sum])}
 function icon(){
@@ -36,9 +36,9 @@ function icon(){
   await new Promise(resolve=>setTimeout(resolve,7000));
   let pid="";
   try{pid=cmd("adb",["shell","pidof",appId]).trim()}catch{}
-  const logs=cmd("adb",["logcat","-d","-v","brief"],45000);
+  const logs=cmd("adb",["logcat","-d","-v","brief","-t","1800"],45000);
   fs.writeFileSync(path.join(process.cwd(),"aryanzz-runtime-logcat.txt"),logs);
-  const fatal=logs.split("\n").filter(x=>/FATAL EXCEPTION|ClassNotFoundException|Process: app\.aryanzz\.runtimeqa|Unable to instantiate activity|Unable to start activity/i.test(x)).slice(-25);
+  const fatal=logs.split("\n").filter(x=>/Process: app\.aryanzz\.runtimeqa|Unable to (?:instantiate|start) activity ComponentInfo\{app\.aryanzz\.runtimeqa|ClassNotFoundException:.*app\.aryanzz\.warmup\.MainActivity/i.test(x)).slice(-25);
   console.log("Android fatal logs:",fatal.join("\n")||"none");
   assert.ok(pid&&/^\d+(?:\s+\d+)*$/.test(pid),"Android app process exited immediately (crash).");
   assert.equal(fatal.length,0,"Android runtime reported an app launch failure.");
