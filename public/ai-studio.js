@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode"),web=$("aryAiWeb");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
-let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="";
+let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
 const COST={chat:1,image:5,webExtra:2};
 const asText=v=>String(v??"");
@@ -53,11 +53,29 @@ async function wallet(){
   await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
   const data=await api("wallet");
   membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;
-  updateCredits(data.balance);buildChoices();
+  updateCredits(data.balance);buildChoices();await restoreAiSettings();
   $("aryAiMemberStatus").textContent=membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    resetLabel()+". Model premium dan generator gambar memerlukan membership.";
  }catch(error){note(error.message,true);}
+}
+async function restoreAiSettings(){
+ if(preferencesLoaded)return;
+ try{
+  const settings=await api("settings");
+  const canUse=(catalog.models||[]).some(m=>m.id===settings.model&&m.unlocked);
+  if(canUse)modelChoice.value=settings.model;
+  if(settings.effort&&Array.from(effortChoice.options).some(o=>o.value===settings.effort&&!o.disabled))
+   effortChoice.value=settings.effort;
+  preferencesLoaded=true;updateCost();
+ }catch(error){note("Pilihan model belum tersinkron: "+error.message,true);}
+}
+async function saveAiSettings(){
+ try{
+  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value});
+  if(!saved.ok)return;
+  note("Pengaturan "+modelChoice.selectedOptions[0]?.textContent+" · "+effortChoice.selectedOptions[0]?.textContent+" disimpan.");
+ }catch(error){note(error.message,true);void wallet();}
 }
 function priceForChoice(){
  const match=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -161,7 +179,7 @@ async function send(){
    note(web.checked&&data.sources?.length?"Jawaban dengan sumber internet selesai.":"Percakapan tersimpan.");
    await listThreads();
   }
-  prompt.value="";if(!membership.active&&typeof data==="undefined")void wallet();
+  prompt.value="";void wallet();
  }catch(error){
   pending.remove();prompt.value=text;note(error.message,true);void wallet();
  }finally{setBusy(false);prompt.focus();}
@@ -210,8 +228,8 @@ form.addEventListener("submit",event=>{event.preventDefault();void send();});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";});
 mode.addEventListener("change",()=>{updateCost();note(mode.value==="image"?"Mode gambar AI aktif.":"Mode percakapan aktif.");});
-modelChoice.addEventListener("change",updateCost);
-effortChoice.addEventListener("change",updateCost);
+modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
+effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 web.addEventListener("change",updateCost);
 window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});
 setInterval(()=>{if(!busy&&root.classList.contains("active")&&!membership.active)updateCost();},60000);
@@ -219,6 +237,9 @@ $("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classLi
 $("aryAiShade").addEventListener("click",()=>toggleHistory(false));
 $("aryAiNew").addEventListener("click",newChat);$("aryAiNewTop").addEventListener("click",newChat);
 $("aryAiDelete").addEventListener("click",()=>void remove());
+const openMembership=()=>{if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("membership");};
+$("aryAiBuyCredits").addEventListener("click",openMembership);
+$("aryAiProfileTopUp").addEventListener("click",openMembership);
 $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
 $("aryAiProfileSave").addEventListener("click",()=>void saveProfile());

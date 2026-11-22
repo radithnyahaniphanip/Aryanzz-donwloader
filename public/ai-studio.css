@@ -117,3 +117,6 @@
  #aiStudio .ary-ai-web-option{margin-left:0;flex:1 1 100%}
  #aiStudio .ary-ai-bottom-hint #aryAiCost{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:78%;text-align:right}
 }
+
+#aiStudio .ary-ai-sidebar #aryAiBuyCredits{border-color:#6887c5;background:linear-gradient(120deg,#422c7a,#185878);color:#eafaff}
+#aiStudio #aryAiProfileTopUp{background:linear-gradient(120deg,#7355bb,#2384a4);color:white;margin-top:6px}
