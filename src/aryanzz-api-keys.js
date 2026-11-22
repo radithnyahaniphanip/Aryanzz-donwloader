@@ -7,11 +7,10 @@ import {runChatInference} from "./ai-inference.js";
 import {reserveCredits} from "./ai-enhancements.js";
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{
  status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
-  "x-content-type-options":"nosniff","access-control-allow-origin":"null"}
+  "x-content-type-options":"nosniff"}
 });
 const toHash=async v=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)))]
  .map(x=>x.toString(16).padStart(2,"0")).join("");
-const active=record=>!record.revoked_at;
 export async function ensureAryanzzKeys(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS ai_gateway_keys(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,name TEXT NOT NULL,prefix TEXT NOT NULL,key_hash TEXT NOT NULL UNIQUE,daily_limit INTEGER NOT NULL DEFAULT 30,daily_used INTEGER NOT NULL DEFAULT 0,usage_day TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,last_used_at INTEGER,revoked_at INTEGER,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS ai_gateway_keys_owner ON ai_gateway_keys(user_id,created_at DESC)").run();
