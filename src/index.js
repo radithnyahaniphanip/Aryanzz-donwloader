@@ -2,6 +2,7 @@ const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate } from "./auth.js";
 import { handleAIStudio } from "./ai-studio.js";
+import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
@@ -4488,6 +4489,10 @@ const workerHandler = {async fetch(request,env){
       return membershipNamespace.get(membershipId).fetch(request);
     }
     if(url.pathname.startsWith("/api/cosmetics/")||url.pathname.startsWith("/api/redeem/"))return json({ok:false,error:"Fitur ini belum tersedia."},410);
+  if(url.pathname.startsWith("/api/aryanzz/v1/")){
+    try{return await handleAryanzzPublicAPI(request,env);}
+    catch(error){console.error("[ARYANZZ_GATEWAY] request_failed",error?.name||"error");return json({ok:false,error:"ARYANZZ API Gateway tidak tersedia."},503);}
+  }
   if(url.pathname.startsWith("/api/ai/")){
      try{return await handleAIStudio(request,env);}
      catch(error){
