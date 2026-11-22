@@ -21,7 +21,7 @@ assert.ok(down.includes('make("a","primary ary-audio-v2-play","▶ Putar di Spot
 assert.ok(down.includes('play.href=info.externalUrl||url.href')&&!down.includes('const frame=make("iframe","ary-audio-v2-frame")'),"Do not render iframe controls outside site ownership");
 assert.ok(down.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
   down.includes('⬇ Download MP3') &&
-  down.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
+  down.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
   !down.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
  "Spotify MP3 action checks the source without substituting other platforms");
 assert.ok(style.includes('.ary-spotify-inline-frame')&&style.includes('#downloadResult[hidden]'));
