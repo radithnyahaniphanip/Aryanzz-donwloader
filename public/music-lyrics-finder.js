@@ -1,0 +1,174 @@
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+if(!$("musicLyricsInput"))return;
+const HISTORY="aryanzz.music.lyricHistory.v2";
+let file=null,busy=false,modelWorker=null,serial=0;
+const status=(value,error=false)=>{const e=$("musicApiStatus");e.textContent=value;e.className="music-status "+(error?"is-warning":"is-ready")};
+function busySet(value){busy=value;$("musicLocalAnalyze").disabled=value||!file;$("musicLyricSearch").disabled=value}
+function outbound(text){
+ const q=encodeURIComponent(text),container=document.createElement("div");
+ container.className="music-result-links";
+ for(const [label,url] of [
+  ["Cari lirik di Google","https://www.google.com/search?q="+encodeURIComponent('"'+text.slice(0,90)+'" lyrics')],
+  ["YouTube","https://www.youtube.com/results?search_query="+q],
+  ["Spotify","https://open.spotify.com/search/"+q],
+  ["SoundCloud","https://soundcloud.com/search/sounds?q="+q],
+  ["Apple Music","https://music.apple.com/us/search?term="+q]
+ ]){
+  const a=document.createElement("a");a.href=url;a.rel="noopener noreferrer";a.target="_blank";
+  a.className="music-result-link";a.textContent=label+" ↗";container.append(a);
+ }return container;
+}
+function render(text,data){
+ const root=$("musicResult");root.replaceChildren();root.hidden=false;
+ const p=document.createElement("p");p.className="music-result-note";
+ p.textContent=data.message||"Hasil belum dapat dipastikan.";root.append(p);
+ for(const song of data.matches||[]){
+  const card=document.createElement("article");card.className="music-match music-lyrics-candidate";
+  const body=document.createElement("div");body.className="music-match-details";
+  const flag=document.createElement("span");flag.className="music-match-badge";flag.textContent=song.confidence+" · "+song.provider;
+  const title=document.createElement("h3");title.textContent=song.title;
+  const artist=document.createElement("p");artist.className="music-artist";artist.textContent=song.artist;
+  body.append(flag,title,artist,outbound(song.title+" "+song.artist));
+  card.append(body);root.append(card);
+ }
+ const note=document.createElement("p");note.className="music-result-note";
+ note.textContent="Kandidat tidak menjamin versi DJ/remix yang sama. Instrumental tanpa vokal belum bisa dicari dengan lirik.";
+ root.append(note,outbound(text));
+ const first=data.matches?.[0];
+ if(first)try{
+  const all=JSON.parse(localStorage.getItem(HISTORY)||"[]");
+  localStorage.setItem(HISTORY,JSON.stringify([{title:first.title,artist:first.artist},...all.filter(x=>x.title!==first.title||x.artist!==first.artist)].slice(0,15)));
+ }catch{}
+ renderHistory();
+}
+function renderHistory(){
+ const root=$("musicHistory");root.replaceChildren();
+ let rows=[];try{rows=JSON.parse(localStorage.getItem(HISTORY)||"[]")}catch{}
+ if(!Array.isArray(rows)||!rows.length){root.textContent="Belum ada hasil tersimpan.";return}
+ for(const row of rows){const item=document.createElement("div");item.className="music-history-row";
+ const label=document.createElement("b");label.textContent=row.title+" — "+row.artist;
+ item.append(label,outbound(row.title+" "+row.artist));root.append(item)}
+}
+async function find(){
+ if(busy)return;
+ const text=$("musicLyricsInput").value.trim();
+ if(text.length<12){status("Isi minimal tiga kata lirik terlebih dahulu.",true);return}
+ busySet(true);status("Mencocokkan lirik dengan katalog terbuka…");
+ try{
+  const response=await fetch("/api/music/lyrics-search",{method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({text:text.slice(0,280)}),credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok)throw Error(result.error||"Katalog belum tersedia.");
+  render(text,result);status(result.matches?.length?"Daftar kandidat tersedia. Periksa versi lagu.":"Belum ditemukan; gunakan tautan pencarian di bawah.");
+ }catch(error){render(text,{matches:[],message:String(error.message||error)});status(String(error.message||error),true)}
+ finally{busySet(false)}
+}
+function wait(target,event,timeout=20000){
+ return new Promise((resolve,reject)=>{
+  const t=setTimeout(()=>{clean();reject(Error("Gagal membaca file media."))},timeout);
+  function clean(){clearTimeout(t);target.removeEventListener(event,ok);target.removeEventListener("error",bad)}
+  function ok(){clean();resolve()}function bad(){clean();reject(Error("Format media belum didukung browser."))}
+  target.addEventListener(event,ok,{once:true});target.addEventListener("error",bad,{once:true});
+ });
+}
+async function pcmFromFile(input,start,seconds=11){
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)throw Error("Browser tidak mendukung analisis audio lokal.");
+ const video=/^video\//.test(input.type)||/\.(mp4|mov|webm|m4v)$/i.test(input.name);
+ const media=document.createElement(video?"video":"audio"),url=URL.createObjectURL(input);
+ let ctx,source,processor,silent;
+ media.playsInline=true;media.muted=true;media.src=url;media.preload="auto";
+ media.style.cssText="position:fixed;left:-10000px;width:1px;height:1px";
+ document.body.append(media);
+ try{
+  media.load();if(media.readyState<1)await wait(media,"loadedmetadata");
+  if(Number.isFinite(media.duration)&&start>=media.duration)throw Error("Detik mulai melebihi durasi file.");
+  if(start>.1){const seek=wait(media,"seeked",15000);media.currentTime=start;await seek}
+  ctx=new Audio();await ctx.resume();
+  source=ctx.createMediaElementSource(media);
+  processor=ctx.createScriptProcessor(4096,2,1);silent=ctx.createGain();silent.gain.value=0;
+  const chunks=[];let count=0;
+  processor.onaudioprocess=e=>{
+   const a=e.inputBuffer.getChannelData(0);
+   const b=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):null;
+   const n=Math.max(0,Math.min(a.length,Math.ceil(ctx.sampleRate*seconds-count)));
+   if(!n)return;
+   const c=new Float32Array(n);
+   for(let i=0;i<n;i++)c[i]=b?.5*(a[i]+b[i]):a[i];
+   chunks.push(c);count+=n;
+  };
+  source.connect(processor);processor.connect(silent);silent.connect(ctx.destination);
+  await media.play();let elapsed=0;
+  for(;elapsed<seconds+1&&count<ctx.sampleRate*seconds&&!media.ended;elapsed++){
+   status("Membaca audio video lokal… "+Math.min(seconds,elapsed+1)+"/"+seconds+" detik");
+   await new Promise(r=>setTimeout(r,1000));
+  }
+  if(count<ctx.sampleRate*2)throw Error("Tidak ada suara yang cukup. Coba video lain.");
+  const whole=new Float32Array(count);let pos=0;
+  for(const chunk of chunks){whole.set(chunk,pos);pos+=chunk.length}
+  const ratio=ctx.sampleRate/16000,len=Math.floor(count/ratio),output=new Float32Array(len);
+  for(let i=0;i<len;i++){const x=i*ratio,left=Math.floor(x),rest=x-left;output[i]=whole[left]*(1-rest)+(whole[Math.min(count-1,left+1)]||0)*rest}
+  return output;
+ }finally{
+  try{media.pause();source?.disconnect();processor?.disconnect();silent?.disconnect()}catch{}
+  try{await ctx?.close()}catch{}
+  media.remove();URL.revokeObjectURL(url);
+ }
+}
+function makeWorker(){
+ const code=[
+  'let transcriber=null;',
+  'self.onmessage=async event=>{const {id,audio}=event.data||{};try{',
+  'if(!transcriber){self.postMessage({id,type:"progress",text:"Mengunduh model AI gratis di browser…"});',
+  'const mod=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");',
+  'mod.env.allowLocalModels=false;',
+  'transcriber=await mod.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{device:"wasm",dtype:"q8",',
+  'progress_callback:p=>{if(p.status==="progress")self.postMessage({id,type:"progress",text:"Model AI "+Math.floor(p.progress||0)+"%"})}});}',
+  'self.postMessage({id,type:"progress",text:"Mengenali kata dari vokal…"});',
+  'const result=await transcriber(new Float32Array(audio),{task:"transcribe"});',
+  'self.postMessage({id,type:"result",text:String(result?.text||"")});',
+  '}catch(error){self.postMessage({id,type:"error",text:String(error?.message||error)})}}'
+ ].join("\n");
+ const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+ try{return new Worker(url,{type:"module"})}finally{setTimeout(()=>URL.revokeObjectURL(url),5000)}
+}
+function transcribe(pcm){
+ if(!modelWorker)modelWorker=makeWorker();
+ const id=++serial;
+ return new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>{modelWorker?.terminate();modelWorker=null;reject(Error("Model terlalu berat untuk perangkat ini. Gunakan lirik manual."))},210000);
+  const handler=e=>{
+   if(e.data?.id!==id)return;
+   if(e.data.type==="progress"){status(e.data.text);return}
+   clearTimeout(timeout);modelWorker.removeEventListener("message",handler);
+   if(e.data.type==="error")reject(Error(e.data.text));else resolve(e.data.text);
+  };
+  modelWorker.addEventListener("message",handler);
+  modelWorker.postMessage({id,audio:pcm.buffer},[pcm.buffer]);
+ });
+}
+async function analyze(){
+ if(busy||!file)return;
+ if(!confirm("AI vokal lokal tanpa kredit API akan mengunduh model puluhan hingga ratusan MB sekali saat pertama kali. Di HP lama prosesnya bisa lambat. Lanjutkan?"))return;
+ busySet(true);status("Menganalisis audio tanpa mengunggah file ke server…");
+ try{
+  const pcm=await pcmFromFile(file,Math.max(0,Number($("musicFileOffset").value)||0));
+  const words=String(await transcribe(pcm)).trim().replace(/\s+/g," ");
+  if(words.split(" ").length<3)throw Error("Lirik belum terdeteksi. Pilih bagian chorus yang terdengar jelas.");
+  $("musicLyricsInput").value=words.slice(0,280);
+  status("Vokal menjadi teks. Periksa/koreksi kata lalu tekan Cari lagu dari lirik.");
+ }catch(error){status(String(error.message||error),true)}
+ finally{busySet(false)}
+}
+$("musicFile").addEventListener("change",e=>{
+ file=e.target.files?.[0]||null;
+ $("musicFileName").textContent=file?file.name+" · "+(file.size/1048576).toFixed(1)+" MB":"Belum ada file dipilih";
+ busySet(false);
+});
+$("musicLocalAnalyze").addEventListener("click",analyze);
+$("musicLyricSearch").addEventListener("click",find);
+$("musicLyricsInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))find()});
+$("musicClearHistory").addEventListener("click",()=>{try{localStorage.removeItem(HISTORY)}catch{}renderHistory()});
+renderHistory();status("Siap. Analisis vokal lokal tanpa AudD/Shazam; pencarian katalog publik tanpa kredit API.");
+})();
