@@ -36,8 +36,23 @@ export async function reserveQaAiCredits(db,userId,cost,action,now=Date.now()){
  const limited=await db.prepare("UPDATE ai_daily_usage SET used=used+1 WHERE subject=?1 AND day=?2 AND action=?3 AND used<?4").bind(subject,day,"qa_"+action,QA_AI_LIMITS[action]).run();
  const release=(name,n)=>db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(n,subject,day,name).run();
  if(Number(limited?.meta?.changes||0)!==1){await release("qa_budget",cost);return null;}
- let refunded=false;
- return {qa:true,refund:async()=>{if(refunded)return;refunded=true;await Promise.allSettled([release("qa_budget",cost),release("qa_"+action,1)]);}};
+ let refunded=false,inFlight=null;
+ return {qa:true,refund:async()=>{
+  if(refunded)return true;
+  if(inFlight)return inFlight;
+  inFlight=(async()=>{
+   // Cloudflare D1 batch is transactional: debit budget and action quota
+   // must both be restored or both remain reserved for a later retry.
+   if(typeof db.batch==="function"){
+    await db.batch([
+     db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(cost,subject,day,"qa_budget"),
+     db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(1,subject,day,"qa_"+action)
+    ]);
+   }else await Promise.all([release("qa_budget",cost),release("qa_"+action,1)]);
+   refunded=true;return true;
+  })().finally(()=>{inFlight=null;});
+  return inFlight;
+ }};
 }
 const memberTables=[
  "CREATE TABLE IF NOT EXISTS ai_membership_grants (order_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,plan_id TEXT NOT NULL,period TEXT NOT NULL,credits INTEGER NOT NULL CHECK(credits>0),created_at INTEGER NOT NULL,applied_at INTEGER)",
