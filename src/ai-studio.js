@@ -3,6 +3,7 @@ import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMedia} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
+import {verifyAiInput,aiModerationState} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -231,12 +232,19 @@ export async function handleAIStudio(request,env){
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
  await ensureTables(env.AUTH_DB);
  const db=env.AUTH_DB;
+ const enforceContent=async value=>{
+  const assessment=await verifyAiInput(db,user.id,value);
+  return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
+ };
+ if(path==="/api/ai/moderation"&&request.method==="GET")
+  return reply({ok:true,...await aiModerationState(db,user.id)});
  if(path==="/api/ai/wallet"&&request.method==="GET"){
   const [membership,free]=await Promise.all([memberEntitlement(db,user.id),freeWindow(db,user.id)]);
   const balance=await visibleAiCredits(db,user,membership);
   const qaAvailable=qaAiEligible(user.id),qaBalance=qaAvailable?await qaAiBalance(db,user.id):null;
   return reply({ok:true,balance,trial:!!membership.testOnly,qaTestAvailable:qaAvailable,qaBalance,purchasesEnabled:false,costs:CREDIT_COSTS,
    membership,free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
+   moderation:await aiModerationState(db,user.id),
    note:membership.testOnly?"MAX QA sementara; jatah pengujian terpisah dari saldo berbayar, otomatis berakhir saat masa uji selesai.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
  }
  if(path==="/api/ai/profile"&&request.method==="GET"){
@@ -299,6 +307,8 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   const body=await bodyOf(request),text=String(body?.message||"").trim(),rawId=body?.threadId;
   if(!text||text.length>MAX_MESSAGE)return reply({ok:false,error:"Pesan harus 1–4.500 karakter."},400);
+  const moderationError=await enforceContent(text);
+  if(moderationError)return moderationError;
   let thread=null;
   if(rawId){if(!isId(rawId))return reply({ok:false,error:"ID percakapan tidak valid."},400);
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
@@ -403,6 +413,7 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
+  {const denied=await enforceContent(prompt);if(denied)return denied;}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   if(!membership.active)return reply({ok:false,code:"AI_IMAGE_MEMBER_ONLY",error:"Generator gambar menggunakan kredit dari membership aktif. Pengguna Free mendapat 10 pertanyaan chat setiap 5 jam."},403);
@@ -446,6 +457,7 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1800)return reply({ok:false,error:"Deskripsi musik harus 1–1.800 karakter."},400);
+  {const denied=await enforceContent(prompt);if(denied)return denied;}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   // Registered welcome credits are valid for original music without a paid membership.
@@ -484,6 +496,7 @@ export async function handleAIStudio(request,env){
   const body=await bodyOf(request),text=String(body?.text||"").trim(),
    lang=String(body?.language||"id"),voice=String(body?.voice||"ara");
   if(text.length<1||text.length>4500)return reply({ok:false,error:"Voice over memerlukan 1–4.500 karakter teks."},400);
+  {const denied=await enforceContent(text);if(denied)return denied;}
   if(!["id","en","auto","ar-SA","ja","ko","zh","es-ES","fr","de"].includes(lang))
    return reply({ok:false,error:"Bahasa voice over tidak tersedia."},400);
   if(!["eve","ara","rex","sal","leo"].includes(voice))return reply({ok:false,error:"Jenis suara tidak valid."},400);
@@ -521,6 +534,7 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi video harus 1–1.200 karakter."},400);
+  {const denied=await enforceContent(prompt);if(denied)return denied;}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   // All membership tiers (and registered Free users with welcome credits) can
