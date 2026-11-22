@@ -3,17 +3,15 @@
   "date": "2026-11-22",
   "notes": [
     {
-      "id": "v2-20261122-progressive-ad-display-2-to-180",
-      "type": "update",
-      "title": "Jeda iklan bertahap: mulai langsung, kemudian 2 menit hingga 3 jam",
-      "body": "Kunjungan pertama memenuhi syarat dapat memuat iklan segera. Kunjungan berikutnya memakai jeda meningkat, bukan langsung 3 jam.",
+      "id": "v2-20261122-site-ads-removed-completely",
+      "type": "fix",
+      "title": "Sistem iklan dihapus dari seluruh ARYANZZ V2",
+      "body": "Atas permintaan pengelola, website tidak lagi memuat atau menampilkan jaringan iklan maupun promosi marketplace.",
       "details": [
-        "Jeda setelah pemuatan pertama: 2 menit; lalu 4 menit, 7 menit, 12 menit, 20 menit, 30 menit, 45 menit, 1 jam, 1,5 jam, 2 jam, hingga 3 jam.",
-        "Setelah mencapai 3 jam, jeda tidak akan bertambah lagi.",
-        "Ini adalah kesempatan memuat skrip iklan pada kunjungan pengguna berikutnya, bukan janji impresi; tidak ada auto-refresh iklan.",
-        "Tombol Jangan tampilkan ini tetap menahan iklan selama 3 jam pada browser yang sama.",
-        "Membership dengan status bebas iklan selamanya tidak memuat skrip iklan.",
-        "Iklan baru dapat muncul jika akun jaringan iklan disetujui dan dikonfigurasi."
+        "Modul iklan, stylesheet, penjadwalan 2–180 menit, dan tombol Jangan tampilkan ini dihapus seluruhnya.",
+        "Pengaturan iklan di Privacy dan semua klaim bebas iklan khusus paket Membership dihapus.",
+        "Integrasi AdSense, endpoint konfigurasi iklan, dan deklarasi ads.txt tidak lagi digunakan.",
+        "Seluruh pengguna membuka website tanpa iklan; fungsi unduh, alat, notifikasi, keamanan, paket Membership, dan riwayat transaksi tetap ada."
       ]
     },
     {
@@ -30,29 +28,15 @@
       ]
     },
     {
-      "id": "v2-20261122-ads-three-hours-permanent-membership",
-      "type": "update",
-      "title": "Sistem iklan dan Membership diperbarui",
-      "body": "Kartu promosi marketplace telah dihapus. Iklan website disiapkan untuk jaringan resmi, dengan jeda 3 jam dan keuntungan permanen untuk paket tertentu.",
-      "details": [
-        "Kartu dukungan Beranda dan tombol Shopee/Lazada dihapus dari website.",
-        "Iklan sungguhan hanya tampil jika Google AdSense terhubung dan akun penerbit disetujui; ARYANZZ tidak membuat sponsor palsu.",
-        "Jangan tampilkan ini menyembunyikan iklan selama 3 jam di browser yang sama.",
-        "Semua varian Tahunan dan Max Bulanan menawarkan bebas iklan selamanya setelah pembayaran AirPay terverifikasi.",
-        "Hak bebas iklan disimpan di server serta tetap berlaku setelah periode Membership berakhir selama transaksi valid."
-      ]
-    },
-    {
       "id": "v2-20261122-release-overview",
       "type": "update",
       "title": "Pembaruan ARYANZZ V2 — keamanan dan pengalaman pengguna",
-      "body": "Pembaruan kali ini berfokus pada Privacy, notifikasi rinci, promosi dukungan yang jarang tampil, dan pemutar playlist resmi tanpa API key.",
+      "body": "Pembaruan keamanan, notifikasi rinci, dan pemutar playlist resmi tanpa API key.",
       "details": [
         "Privacy diganti menjadi pusat keamanan; pengaturan gelap/terang dihapus.",
         "Setiap update, perbaikan, dan fitur baru dapat dijelaskan satu per satu lewat catatan rilis.",
         "Notifikasi unduhan membedakan proses dimulai, selesai, dan gagal.",
-        "Pemutar playlist resmi tetap dapat dicoba meskipun metadata API tidak tersedia.",
-        "Promosi dukungan dapat disembunyikan selama 30 hari pada browser yang sama."
+        "Pemutar playlist resmi tetap dapat dicoba meskipun metadata API tidak tersedia."
       ]
     },
     {
@@ -76,17 +60,6 @@
         "Kategori Update, Perbaikan, Fitur, dan Unduhan dapat difilter.",
         "Unduhan berhasil hanya ditandai setelah aplikasi mengirim konfirmasi selesai.",
         "Daftar perubahan bersumber dari catatan rilis, bukan teks pemberitahuan otomatis yang tidak jelas."
-      ]
-    },
-    {
-      "id": "v2-20261122-support-promo",
-      "type": "feature",
-      "title": "Promosi dukungan yang tidak mengganggu",
-      "body": "Kartu promosi pada Beranda dilengkapi tombol Jangan tampilkan ini.",
-      "details": [
-        "Promosi memiliki jeda tayang minimal tujuh hari pada browser yang sama.",
-        "Jangan tampilkan ini menyembunyikan promosi selama 30 hari.",
-        "Tautan marketplace ditandai sebagai tautan eksternal, tanpa klaim sponsor atau komisi yang belum ada."
       ]
     }
   ]
