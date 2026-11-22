@@ -40,6 +40,7 @@ assert.ok(api.includes('ownerThread(db,user,id)'),"Message deletion must check o
 assert.ok(api.includes("userMessageId"),"Chat must return the saved user-message ID");
 assert.ok(chat.includes("requestedView===viewVersion"),"Pending response cannot switch the current chat");
 assert.ok(chat.includes("requestedThread"),"Pending request must keep its original thread");
+assert.ok(chat.includes("if(openingThread)")&&chat.includes("openingThread=false"),"Sending must wait for in-flight thread navigation to settle");
 assert.ok(chat.includes("addMessage(msg.role,msg.content,msg.id,threadId)"),"Historical messages need IDs");
 assert.ok(chat.includes("window.ARYANZZParseApkSource?.parse"),"Code preview must use the shared parser");
 assert.ok(apk.includes("importSource(source)"),"Code to APK needs a public validated import");
