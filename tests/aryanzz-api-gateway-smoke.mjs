@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {providerStatus,callExternalChat,canUseExternal} from "../src/aryanzz-provider-router.js";
+import {manageAryanzzKeys,handleAryanzzPublicAPI} from "../src/aryanzz-api-keys.js";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const html=read("public/index.html"),ui=read("public/ai-studio.js"),server=read("src/ai-studio.js"),entry=read("src/index.js");
+assert.ok(html.includes('id="aryAiSettingsOpen"')&&html.includes('id="aryAiProvider"')&&html.includes('id="aryAiKeyCreate"'));
+assert.ok(ui.includes('provider:providerChoice.value')&&ui.includes('closeGatewaySettings()'));
+assert.ok(server.includes('callExternalChat(env,provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'));
+assert.ok(!html.includes("OPENAI_API_KEY")&&!html.includes("ANTHROPIC_API_KEY"),"No upstream credential names should be used as browser inputs");
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{aryanzz:true,openai:false,anthropic:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{aryanzz:true,openai:true,anthropic:true});
+assert.equal(canUseExternal({role:"guest"},{active:false}),false);
+assert.equal(canUseExternal({role:"member"},{active:true}),true);
+assert.equal(canUseExternal({role:"owner"},{active:false}),true);
+const owner={id:"ARY-ZFTLQPEX92",role:"owner"};
+class FakeD1 {
+ constructor(){this.keys=[];this.wallet=new Map([[owner.id,100]]);}
+ prepare(sql){const db=this;return {
+  params:[],bind(...v){this.params=v;return this;},
+  async first(){const a=this.params;
+   if(sql.includes("FROM sqlite_master"))return {c:4};
+   if(sql.startsWith("SELECT COUNT(*) AS total FROM ai_gateway_keys"))
+    return {total:db.keys.filter(k=>k.user_id===a[0]&&!k.revoked_at).length};
+   if(sql.startsWith("SELECT k.*,u.role FROM ai_gateway_keys")){
+    const row=db.keys.find(k=>k.key_hash===a[0]&&!k.revoked_at);
+    return row?{...row,role:"owner"}:null;
+   }
+   if(sql.startsWith("SELECT created_at AS createdAt,role FROM auth_users"))
+    return {role:"owner",createdAt:1};
+   if(sql.startsWith("SELECT balance FROM ai_credit_wallet"))
+    return {balance:db.wallet.get(a[0])||0};
+   throw Error("Unmocked first: "+sql);
+  },
+  async all(){
+   if(sql.includes("FROM ai_gateway_keys WHERE user_id")){
+    return {results:db.keys.filter(k=>k.user_id===this.params[0])};
+   }
+   throw Error("Unmocked all: "+sql);
+  },
+  async run(){const a=this.params;
+   if(sql.startsWith("CREATE TABLE")||sql.startsWith("CREATE INDEX"))return {meta:{changes:0}};
+   if(sql.startsWith("INSERT INTO ai_gateway_keys(")){
+    db.keys.push({id:a[0],user_id:a[1],name:a[2],prefix:a[3],key_hash:a[4],
+     daily_limit:30,daily_used:0,usage_day:"",created_at:a[5],last_used_at:null,revoked_at:null});
+    return {meta:{changes:1}};
+   }
+   if(sql.startsWith("UPDATE ai_gateway_keys SET revoked_at")){
+    const key=db.keys.find(k=>k.id===a[1]&&k.user_id===a[2]&&!k.revoked_at);
+    if(!key)return {meta:{changes:0}};
+    key.revoked_at=a[0];return {meta:{changes:1}};
+   }
+   if(sql.startsWith("UPDATE ai_gateway_keys SET daily_used")){
+    const key=db.keys.find(k=>k.id===a[2]&&!k.revoked_at);
+    if(!key||key.usage_day===a[0]&&key.daily_used>=key.daily_limit)return {meta:{changes:0}};
+    key.daily_used=key.usage_day===a[0]?key.daily_used+1:1;
+    key.usage_day=a[0];key.last_used_at=a[1];return {meta:{changes:1}};
+   }
+   if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_wallet"))return {meta:{changes:0}};
+   if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
+    const previous=db.wallet.get(a[2])||0;
+    if(a.length===4&&previous<a[3])return {meta:{changes:0}};
+    db.wallet.set(a[2],previous+a[0]);return {meta:{changes:1}};
+   }
+   if(sql.startsWith("INSERT INTO ai_credit_ledger"))return {meta:{changes:1}};
+   throw Error("Unmocked run: "+sql);
+  }
+ }; }
+}
+const db=new FakeD1(),env={AUTH_DB:db,AI:{run:async()=>({response:"Jawaban ARYANZZ"})},
+ ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"unit_test_openai_secret",
+ ANTHROPIC_API_KEY:"unit_test_anthropic_secret",OPENAI_CHAT_MODEL:"gpt-4.1-mini",
+ ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6"};
+const req=(method="GET",body={},origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/gateway/keys",{
+ method,headers:method==="GET"?{}:{"content-type":"application/json",origin},body:method==="GET"?undefined:JSON.stringify(body)
+});
+let res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,{role:"member",id:"stranger"});
+assert.equal(res.status,403);
+res=await manageAryanzzKeys(req("POST",{name:"Testing key"},"https://evil.invalid"),env,owner);
+assert.equal(res.status,403);
+res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,owner);
+assert.equal(res.status,201);
+const created=await res.json();assert.match(created.key,/^arz_live_[0-9a-f]{64}$/);
+assert.ok(!JSON.stringify(db.keys).includes(created.key),"D1 must store the hash only");
+let listed=await (await manageAryanzzKeys(req(),env,owner)).json();
+assert.equal(listed.keys.length,1);assert.ok(!JSON.stringify(listed).includes(created.key));
+const initialFetch=globalThis.fetch;
+let calls=[];
+try{
+ globalThis.fetch=async (url,options)=>{
+  calls.push({url,options});
+  if(url.includes("api.openai.com"))return new Response(JSON.stringify({
+   model:"gpt-4.1-mini",output:[{type:"message",content:[{type:"output_text",text:"Jawaban GPT via ARYANZZ"}]}]
+  }),{status:200,headers:{"content-type":"application/json"}});
+  if(url.includes("api.anthropic.com"))return new Response(JSON.stringify({
+   model:"claude-sonnet-4-6",content:[{type:"text",text:"Jawaban Claude via ARYANZZ"}]
+  }),{status:200,headers:{"content-type":"application/json"}});
+  throw Error("Unexpected URL: "+url);
+ };
+ const messages=[{role:"user",content:"Halo!"}];
+ assert.equal((await callExternalChat(env,"openai",messages)).text,"Jawaban GPT via ARYANZZ");
+ assert.equal(calls[0].options.headers.authorization,"Bearer unit_test_openai_secret");
+ assert.equal(JSON.parse(calls[0].options.body).store,false);
+ assert.equal((await callExternalChat(env,"anthropic",messages)).text,"Jawaban Claude via ARYANZZ");
+ assert.equal(calls[1].options.headers.authorization,"Bearer unit_test_anthropic_secret");
+ assert.equal(calls[1].options.headers["anthropic-version"],"2023-06-01");
+ const clientRequest=(key,model,messages=messages)=>new Request("https://aryanzz.test/api/aryanzz/v1/chat/completions",{
+  method:"POST",headers:{"authorization":"Bearer "+key,"content-type":"application/json"},body:JSON.stringify({model,messages})
+ });
+ res=await handleAryanzzPublicAPI(clientRequest("arz_live_"+"0".repeat(64),"openai"),env);
+ assert.equal(res.status,401);
+ res=await handleAryanzzPublicAPI(clientRequest(created.key,"openai",[{role:"system",content:"bad"}]),env);
+ assert.equal(res.status,400,"API keys cannot introduce arbitrary system-role instructions");
+ res=await handleAryanzzPublicAPI(clientRequest(created.key,"openai"),env);
+ assert.equal(res.status,200);
+ const answer=await res.json();
+ assert.equal(answer.choices[0].message.content,"Jawaban GPT via ARYANZZ");
+ assert.equal(answer.usage.aryanzz_credits,12);
+ assert.equal(db.wallet.get(owner.id),88,"Valid API usage must debit owner credits");
+ assert.equal(db.keys[0].daily_used,1);
+ db.keys[0].daily_used=30;db.keys[0].usage_day=new Date().toISOString().slice(0,10);
+ res=await handleAryanzzPublicAPI(clientRequest(created.key,"openai"),env);
+ assert.equal(res.status,429,"30/day key quota enforced atomically");
+}finally{globalThis.fetch=initialFetch;}
+res=await manageAryanzzKeys(req("DELETE",{id:created.record.id}),env,owner);
+assert.equal(res.status,200);
+listed=await (await manageAryanzzKeys(req(),env,owner)).json();
+assert.equal(listed.keys[0].revoked,true);
+const invalidated=new Request("https://aryanzz.test/api/aryanzz/v1/chat/completions",{
+ method:"POST",headers:{"authorization":"Bearer "+created.key,"content-type":"application/json"},
+ body:JSON.stringify({model:"aryanzz",messages:[{role:"user",content:"Hi"}]})
+});
+res=await handleAryanzzPublicAPI(invalidated,env);
+assert.equal(res.status,401,"Revoked keys must stop working immediately");
+console.log("ARYANZZ multi-provider server gateway, owner key creation/revocation, secret hashes, quota and credit safety PASS");
