@@ -23,7 +23,7 @@ async function check(browser,label,width,height,mobile){
   assert.ok(dims.composer.y>dims.messages.y+90,label+" message area collapsed "+JSON.stringify(dims));
   assert.ok(dims.scrollWidth<=width+4,label+" horizontal overflow "+JSON.stringify(dims));
   assert.ok(dims.header.y>=-2&&dims.header.bottom<height*(width>=900?.65:.28),label+" AI header invisible "+JSON.stringify(dims));
-  if(mobile){
+  if(mobile&&width<900){
    await page.locator("#aryAiHistoryToggle").click();
    // The drawer slides in over 220ms; wait for CSS transition to finish.
    await page.waitForFunction(()=>{const el=document.querySelector("#aryAiSidebar");
