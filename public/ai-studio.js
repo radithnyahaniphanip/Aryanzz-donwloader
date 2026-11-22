@@ -114,15 +114,16 @@ function priceForChoice(){
  return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
 function updateCost(){
- // Chat is the primary entry: explicitly requested media routes to existing,
- // authenticated endpoints, with unchanged credit and moderation checks.
+ // Calculate from the current composer text, not an undefined global variable.
+ // The prompt may be incomplete while typing; validation belongs to send().
+ const text=prompt.value.trim();
  const automatic=mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
- const voiceScript=voice?(automatic?.voiceText|| (mode.value==="voice"?text:"")):"";
- if(voice&&!voiceScript){note("Tuliskan naskah yang ingin dibacakan setelah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
+ const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
+ const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
+  image?(listed?.image??COST.image):(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
