@@ -146,6 +146,17 @@ async function installReleaseAssets(){
  let totalBytes=Math.max(0,Number(manifest.totalBytes)||manifest.files.reduce((sum,file)=>sum+(Number(file.bytes)||0),0));
  let downloadedBytes=0;
  const cache=await caches.open(CACHE);
+ // Reuse unchanged assets already on the device instead of downloading all
+ // ~100 release files after every small website update.
+ const previousNames=(await caches.keys()).filter(name=>name.startsWith("aryanzz-build-")&&name!==CACHE);
+ const oldAssetCaches=await Promise.all(previousNames.map(name=>caches.open(name)));
+ const oldAssets=new Map();
+ for(const prior of oldAssetCaches){
+  for(const key of await prior.keys()){
+   const url=new URL(key.url);
+   if(!oldAssets.has(url.pathname))oldAssets.set(url.pathname,{cache:prior,request:key});
+  }
+ }
  await notifyUpdateProgress({phase:"start",downloadedBytes,totalBytes,totalFiles,fileIndex:0});
  // Version-scoped offline release remains atomic, but four bounded
  // downloads avoid serially waiting for every network round-trip.
@@ -156,6 +167,25 @@ async function installReleaseAssets(){
    const index=cursor++;
    if(index>=manifest.files.length)return;
    const file=manifest.files[index];
+   const prior=oldAssets.get(new URL(file.url,self.location.origin).pathname);
+   if(prior&&/^[a-f0-9]{64}$/.test(String(file.sha256||""))){
+    const cached=await prior.cache.match(prior.request);
+    if(cached){
+     let known=String(cached.headers.get("x-aryanzz-asset-hash")||"");
+     if(!known){
+      const digest=await crypto.subtle.digest("SHA-256",await cached.clone().arrayBuffer());
+      known=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+     }
+     if(known===file.sha256){
+      const h=new Headers(cached.headers);
+      h.set("x-aryanzz-asset-hash",known);
+      await cache.put(file.url,new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers:h}));
+      completedFiles++;
+      await notifyUpdateProgress({phase:"download",downloadedBytes,totalBytes,totalFiles,fileIndex:completedFiles,currentFile:"Cache lokal · "+(file.name||file.url)});
+      continue;
+     }
+    }
+   }
    const response=await fetch(file.url,{cache:"reload",credentials:"same-origin"});
    if(!response.ok)throw new Error("Asset "+file.url+" returned HTTP "+response.status);
    const chunks=[];
@@ -181,6 +211,7 @@ async function installReleaseAssets(){
    const headers=new Headers(response.headers);
    headers.delete("content-length");
    headers.delete("content-encoding");
+   if(/^[a-f0-9]{64}$/.test(String(file.sha256||"")))headers.set("x-aryanzz-asset-hash",file.sha256);
    await cache.put(file.url,new Response(new Blob(chunks),{status:response.status,statusText:response.statusText,headers}));
    downloadedBytes+=fileBytes;
    completedFiles++;

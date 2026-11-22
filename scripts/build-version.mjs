@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createHash } from "node:crypto";
 
 const root = process.cwd();
 const packagePath = resolve(root, "package.json");
@@ -89,7 +90,8 @@ const releaseFiles = shellUrls.map(url => {
   const relativePath = shellAliases.get(pathname) || pathname.replace(/^\/+/, "");
   const assetPath = resolve(root, "public", relativePath);
   if (!existsSync(assetPath)) throw new Error("Missing update asset: " + assetPath);
-  return { url, name: relativePath.split("/").pop() || "index.html", bytes: statSync(assetPath).size };
+  return { url, name: relativePath.split("/").pop() || "index.html", bytes: statSync(assetPath).size,
+    sha256: createHash("sha256").update(readFileSync(assetPath)).digest("hex") };
 });
 const totalBytes = releaseFiles.reduce((sum, file) => sum + file.bytes, 0);
 writeFileSync(resolve(root, "public/release-manifest.json"), JSON.stringify({
