@@ -42,6 +42,8 @@ ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Railway Node.js provider bridge is public-read with strict rate limits; no browser API token.
 SCRAPR_BRIDGE_URL = "https://scrapr-node-production.up.railway.app"
+# Isolated real APK compiler; API token is supplied only as a Worker secret.
+ARYANZZ_APK_BUILD_URL = "https://aryanzz-apk-builder-production.up.railway.app"
 # Cloudflare Turnstile widget Site Key is public (the Secret Key stays encrypted in Worker).
 AUTH_TURNSTILE_SITE_KEY = "0x4AAAAAAF3YBaqlVpejw9CO"
 # Explicitly restore fixed, idempotent schema via the already-bound D1 Worker.
