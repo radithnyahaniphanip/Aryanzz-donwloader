@@ -69,3 +69,21 @@ jobs:
             console.log("AUDIO_PROVIDER_REAL_MP3_PASS",provider,JSON.stringify({bytes:ready.bytes,status:download.status,type:download.headers.get("content-type"),title:ready.title}));
           }catch(error){console.error("AUDIO_PROVIDER_REAL_MP3_FAIL",provider,String(error.message||error));process.exitCode=1}
           NODE
+
+      - name: Check verified Bandcamp Scrapr fallback after site challenge
+        if: always() && matrix.provider == 'Bandcamp'
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint="https://aryanzz-donwloader.aryanz.workers.dev/api/platform/info";
+          const source="https://davsantmusic.bandcamp.com/track/time-for-it";
+          try{
+            const response=await fetch(endpoint,{method:"POST",headers:{"content-type":"application/json"},
+              body:JSON.stringify({url:source,expectedPlatform:"bandcamp",fast:false}),signal:AbortSignal.timeout(55000)});
+            const result=await response.json().catch(()=>({}));
+            const formats=(result.formats||[]).filter(x=>x.mode==="audio");
+            console.log("BANDCAMP_SCRAPR_STATUS",JSON.stringify({http:response.status,provider:result.providerName,
+              formats:formats.length,verifiedAudio:formats.filter(x=>x.verified===true).length,error:result.error||null}));
+            if(!response.ok||!formats.some(x=>x.verified===true))process.exitCode=1;
+          }catch(error){console.error("BANDCAMP_SCRAPR_DIAGNOSTIC",String(error.message||error));process.exitCode=1}
+          NODE
