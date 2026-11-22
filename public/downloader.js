@@ -542,7 +542,9 @@
       progressText.textContent="Mesin perakit MP4 sedang disiapkan…";
       if(sizeNote)progressMeta.textContent=sizeNote+" Menunggu mesin FFmpeg yang sedang dimuat.";
       showEngine("Mesin MP4 · menunggu proses pemuatan yang sedang berjalan…");
-      return aryanzzFfmpegPromise;
+      const engine=await aryanzzFfmpegPromise;
+      activeDownloadFfmpeg=engine;publishDownloadState();
+      return engine;
     }
     const moduleUrls=[
       "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js",
@@ -969,7 +971,7 @@
       await saveBrowserBlob(blob,filename,progressText.parentElement,"⬇ Simpan MP3");
       bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
       progressText.textContent="MP3 selesai · "+formatDownloadSize(blob.size)+" ✓";
-      progressMeta.textContent="MP3 asli dari hasil konversi audio · "+rate+" kbps · unduhan dikirim ke Chrome.";
+      progressMeta.textContent="File MP3 dibuat dari trek audio sumber · "+rate+" kbps · unduhan dikirim ke Chrome.";
       return filename;
     }catch(error){
       if(error&&typeof error==="object"&&!error.code)error.code="AUDIO_MP3_CONVERSION_FAILED";
