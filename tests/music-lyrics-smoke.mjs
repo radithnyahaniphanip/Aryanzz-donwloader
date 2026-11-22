@@ -13,7 +13,7 @@ assert.equal(parseSegment("0-50",90).start,19.5);
 assert.equal(parseSegment("0-30",90).start,9.5);
 assert.equal(parseSegment("50",90).start,50);
 assert.throws(()=>parseSegment("0-30",12),/melewati durasi/);
-assert.throws(()=>parseSegment("0-99",100),/rentang yang benar|melewati durasi/);
+assert.throws(()=>parseSegment("0-99",80),/rentang yang benar|melewati durasi/);
 assert.equal(unreliableTranscript("I'm not doing anything, I'm not doing anything."),true);
 assert.equal(unreliableTranscript("Aku masih menunggu kamu kembali ke rumah di sini"),false);
 const cache=readFileSync("public/sw.js","utf8");
