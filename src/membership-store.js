@@ -15,6 +15,7 @@ const PLANS = [
     monthlyPrice: 170000,
     weeklyPrice: 2000,
     yearlyPrice: 700000,
+    weeklyDurationDays: 7,
     durationDays: 30,
     yearlyDurationDays: 365,
     summary: "Identitas member dan studio warna untuk memulai.",
@@ -36,7 +37,8 @@ const PLANS = [
     monthlyPrice: 288000,
     weeklyPrice: 15000,
     yearlyPrice: 856000,
-    durationDays: 30,
+    weeklyDurationDays: 14,
+    durationDays: 60,
     yearlyDurationDays: 365,
     summary: "Kelola media dan antrean dalam ruang kerja Pro.",
     queueSlots: { weekly: 8, monthly: 16, yearly: 24 },
@@ -56,7 +58,8 @@ const PLANS = [
     monthlyPrice: 370000,
     weeklyPrice: 47000,
     yearlyPrice: 890000,
-    durationDays: 30,
+    weeklyDurationDays: 21,
+    durationDays: 90,
     yearlyDurationDays: 365,
     summary: "Produksi video dan audio dengan studio editing lengkap.",
     queueSlots: { weekly: 15, monthly: 30, yearly: 45 },
@@ -77,7 +80,8 @@ const PLANS = [
     monthlyPrice: 469000,
     weeklyPrice: 140000,
     yearlyPrice: 1700000,
-    durationDays: 30,
+    weeklyDurationDays: 28,
+    durationDays: 120,
     yearlyDurationDays: 365,
     summary: "Studio ekspresi, gambar, dan ruang antrean terbesar.",
     queueSlots: { weekly: 30, monthly: 60, yearly: 90 },
@@ -1057,10 +1061,11 @@ export class MembershipStore {
     const base = previous.status === "active" && previous.expiresAt
       ? Math.max(now, Number(previous.expiresAt))
       : now;
-    const durationDays = order.billingPeriod === "yearly" ? plan.yearlyDurationDays : order.billingPeriod === "weekly" ? 7 : plan.durationDays;
+    const durationDays = order.billingPeriod === "yearly" ? plan.yearlyDurationDays : order.billingPeriod === "weekly" ? plan.weeklyDurationDays : plan.durationDays;
     const expiresAt = base + durationDays * DAY_MS;
-    // Each verified invoice grants precisely 7/30/365 days; earlier paid
-    // renewals remain intact and are shown separately from this purchase.
+    // The verified invoice grants this tier's duration (weekly: 7/14/21/28,
+    // monthly: 30/60/90/120, yearly: 365). Stack with previously paid
+    // remaining time and preserve original durations on old settled orders.
     order.durationDays=durationDays;
     order.accessStartsAt=base;
     order.accessEndsAt=expiresAt;
