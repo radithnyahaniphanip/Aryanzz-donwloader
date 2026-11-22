@@ -268,3 +268,7 @@ body > .ary-apk-preview-overlay iframe{
  body > .ary-apk-preview-overlay .ary-apk-preview-overlay-head{min-height:50px;padding:8px 12px}
  body > .ary-apk-preview-overlay .ary-apk-preview-overlay-head span{font-size:10px;letter-spacing:.04em}
 }
+
+.ary-apk-runtime-note{margin:12px 0 0;padding:10px 12px;border:1px solid #3a5678;border-radius:12px;background:#0e2037;color:#bdd0e9;font-size:12px}
+.ary-apk-runtime-note summary{cursor:pointer;font-weight:800;color:#d9ebff;line-height:1.5}
+.ary-apk-runtime-note p{margin:9px 0 0;line-height:1.65}
