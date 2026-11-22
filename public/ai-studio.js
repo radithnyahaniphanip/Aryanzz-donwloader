@@ -476,6 +476,29 @@ function addVoice(src,text){
  const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Buka / simpan MP3";a.className="ary-ai-download-link";
  bubble.append(player,description,a);messages.scrollTop=messages.scrollHeight;
 }
+function showMediaOutput(data,kind,description,src,pending,requestedView){
+ const history=data.history;
+ if(requestedView!==viewVersion){note(history?.saved?"Media selesai dan tersimpan di riwayat percakapan.":"Media selesai tetapi kamu berpindah percakapan. Unduh media sebelum tautan kedaluwarsa.");return;}
+ if(!history?.saved){
+  if(kind==="image")addImage(src,description);
+  else if(kind==="video")addVideo(src,description);
+  else addVoice(src,description);
+  note("Media berhasil dibuat, namun riwayat belum tersimpan. Segera simpan file ke perangkat.",true);
+  return;
+ }
+ threadId=history.threadId;
+ pending.setMessageId?.(history.userMessageId,history.threadId);
+ const card=addMessage("assistant",history.message.content,history.message.id,history.threadId);
+ if(kind==="image"){
+  const bubble=card.querySelector(".ary-ai-bubble");
+  const img=document.createElement("img");img.src=src;img.alt="Gambar AI "+description.slice(0,90);
+  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
+  bubble.prepend(img,a);
+ }
+ note("Hasil "+kind+" berhasil dibuat dan aktivitasnya tersimpan di riwayat. File penyedia bisa kedaluwarsa; unduh sekarang.");
+ void listThreads();
+}
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
  for(const row of data.threads||[]){
@@ -528,22 +551,19 @@ async function send(){
  prompt.value="";
  try{
   if(image){
-   const data=await post("image",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
-   lastImage=data.image;addImage(data.image,text);
-   updateCredits(data.credits);note("Gambar selesai. Simpan ke perangkat untuk menyimpannya.");
+   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
+   lastImage=data.image;showMediaOutput(data,"image",text,data.image,pending,requestedView);
+   updateCredits(data.credits);
   }else if(music){
-   const data=await post("music",{prompt:text});
-   addVoice(data.audio,"Musik original · 30 detik · "+text);updateCredits(data.credits);
-   note("Musik original MP3 selesai. Simpan sebelum tautan kedaluwarsa.");
+   const data=await post("music",{prompt:text,threadId:requestedThread});
+   showMediaOutput(data,"music",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(voice){
-   const data=await post("voice",{text,language:"id",voice:"ara"});
-   addVoice(data.audio,text);updateCredits(data.credits);
-   note("Voice over MP3 dibuat. Simpan dari tautan sebelum kedaluwarsa.");
+   const data=await post("voice",{text,threadId:requestedThread,language:"id",voice:"ara"});
+   showMediaOutput(data,"voice",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
-   const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
-   addVideo(data.video,text);updateCredits(data.credits);
-   note("Video MP4 "+data.duration+" detik · "+data.aspectRatio+" berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
+   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
+   showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value});
    if(requestedView===viewVersion){
