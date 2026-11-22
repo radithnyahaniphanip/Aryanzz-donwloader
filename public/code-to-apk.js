@@ -445,5 +445,18 @@ document.addEventListener("click",event=>{
 });
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!root.hidden&&root.classList.contains("active"))availability()});
 window.addEventListener("aryanzz:membership-updated",refreshBranding);
-window.ARYANZZCodeToAPK=Object.freeze({validate,checkServer:availability,refreshBranding});
+function importSource(source){
+ const value=String(source||"");
+ if(!value.trim()||value.length>250000){status("Kode AI kosong atau melebihi 250 KB.",true);return false;}
+ const result=window.ARYANZZParseApkSource?.parse?.(value);
+ if(!result||result.errors.length){
+  status("Kode AI belum bisa diimpor: "+(result?.errors?.join(" ")||"parser tidak siap."),true);return false;
+ }
+ codeBox.value=value;
+ codeBox.dispatchEvent(new Event("input",{bubbles:true}));
+ storeDraft();schedulePreview(true);
+ status("Kode dari ARYANZZ AI berhasil diimpor. Preview tersedia; periksa persyaratan untuk Build APK.");
+ return true;
+}
+window.ARYANZZCodeToAPK=Object.freeze({validate,checkServer:availability,refreshBranding,importSource});
 })();
