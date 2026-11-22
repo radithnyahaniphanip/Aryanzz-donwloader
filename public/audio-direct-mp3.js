@@ -78,6 +78,38 @@ function showLink(status,href,title){
   status?.append(a);
   a.click();return a;
 }
+// Some public Bandcamp pages challenge yt-dlp. Reuse the same-platform
+// Scrapr file ONLY when the server has verified genuine MPEG audio bytes.
+// Never switch recordings/platforms and never label M4A/AAC as an MP3.
+async function verifiedBandcampMp3Fallback(source,status){
+ let original;try{original=new URL(source);}catch{return false;}
+ const host=original.hostname.toLowerCase();
+ if(!(host==="bandcamp.com"||host.endsWith(".bandcamp.com")))return false;
+ const data=await jsonRequest("/api/platform/info",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({url:source,expectedPlatform:"bandcamp",fast:false})
+ });
+ if(data.platform!=="bandcamp"||!Array.isArray(data.formats))return false;
+ for(const file of data.formats){
+  if(file.mode!=="audio"||file.verified!==true||file.ext!=="mp3"||file.mimeType!=="audio/mpeg"||!file.downloadUrl)continue;
+  let url,sourceUrl;
+  try{url=new URL(file.downloadUrl);sourceUrl=new URL(url.searchParams.get("source")||"");}catch{continue;}
+  if(url.origin!==location.origin||url.pathname!=="/api/social-file"||
+     sourceUrl.hostname.toLowerCase()!==host||url.searchParams.get("mode")!=="audio"||
+     url.searchParams.get("ext")!=="mp3")continue;
+  const probe=new URL(url.href);probe.searchParams.set("probe","1");
+  const proof=await jsonRequest(probe.href);
+  if(proof.valid!==true||proof.mimeType!=="audio/mpeg"||proof.extension!=="mp3")continue;
+  if(status){
+   status.replaceChildren();status.classList.add("is-ready");
+   const preview=new URL(url.href);preview.searchParams.set("preview","1");
+   mountPlayer(status,preview.href,{title:data.title||"Audio MP3 Bandcamp",platform:"Bandcamp"});
+  }
+  showLink(status,url.href,data.title||"Audio MP3 Bandcamp");
+  return true;
+ }
+ return false;
+}
 const running=new Set();
 async function download(raw,button,status,bitrate=192){
   if(!requireOnline(status,()=>download(raw,button,status,bitrate)))return false;
@@ -119,6 +151,16 @@ async function download(raw,button,status,bitrate=192){
     if(button)button.textContent="⬇ Unduh MP3 lagi";
     return true;
   }catch(error){
+    // If yt-dlp encounters a public-site challenge, try an already-verified
+    // MP3 from THIS Bandcamp track, not a different recording on YouTube.
+    if(publicSource){
+      try{
+        if(await verifiedBandcampMp3Fallback(publicSource,status)){
+          if(button)button.textContent="⬇ Unduh MP3 lagi";
+          return true;
+        }
+      }catch(fallbackError){console.warn("[ARYANZZ_MP3] same_source_fallback_unavailable",String(fallbackError?.name||"Error"));}
+    }
     if(status){
       const detail=String(error?.message||error);
       const blocked=/client challenge|impersonat|captcha|bot protection|cloudflare challenge/i.test(detail);
