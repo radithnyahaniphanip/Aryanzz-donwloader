@@ -204,6 +204,60 @@
   const originals=new WeakMap(),lastOutput=new WeakMap();
   const attrOriginals=new WeakMap();
   const textCache=new Map();
+  // Human-reviewed offline fallback for common navigation and membership UI.
+  // Useful when the public Google translation endpoint temporarily returns 429.
+  const OFFLINE_UI={
+    en:{
+      "Beranda":"Home","Alat":"Tools","Pustaka":"Library","Pemilik":"Owner",
+      "Profil":"Profile","Member":"Membership","Notifikasi":"Notifications",
+      "Semua alat":"All tools","Kembali ke Pusat Alat":"Back to Tools",
+      "Pilih level keanggotaanmu":"Choose your membership plan",
+      "Bahasa Indonesia":"Indonesian","Terapkan bahasa":"Apply language",
+      "Cari bahasa":"Search languages","Bahasa pilihan":"Selected language",
+      "Pilihan cepat":"Quick choices","Riwayat unduhan":"Download history",
+      "Cari judul":"Search by title","Buka":"Open","Unduh":"Download",
+      "Tambah ke keranjang":"Add to cart","Lanjut checkout":"Proceed to checkout",
+      "Kamu menggunakan ARYANZZ Free":"You are using ARYANZZ Free",
+      "Pilih paket untuk membuka fasilitas member.":"Choose a plan to unlock member features.",
+      "Status akun":"Account status","Akses 7 hari":"7-day access",
+      "Bulanan":"Monthly","Mingguan":"Weekly","Tahunan":"Yearly",
+      "Cari lagu dari lirik":"Find a song from lyrics",
+      "Pilih video atau audio":"Choose a video or audio file",
+      "Belum ada file dipilih":"No file selected",
+      "Hapus riwayat":"Clear history",
+      "Belum ada hasil tersimpan.":"No saved results.",
+      "Music Finder":"Music Finder",
+      "Buat APK":"Build APK","Jalankan preview":"Run preview",
+      "Pilih Semua Kode":"Select all code","Hapus Seluruh Kode":"Clear all code",
+      "Pilih bahasa":"Choose a language","Terjemahan":"Translation"
+    },
+    ms:{
+      "Beranda":"Laman utama","Alat":"Alat","Pustaka":"Pustaka",
+      "Pemilik":"Pemilik","Profil":"Profil","Member":"Keahlian",
+      "Notifikasi":"Pemberitahuan","Semua alat":"Semua alat",
+      "Kembali ke Pusat Alat":"Kembali ke Pusat Alat",
+      "Pilih level keanggotaanmu":"Pilih pelan keahlian anda",
+      "Bahasa Indonesia":"Bahasa Indonesia","Terapkan bahasa":"Gunakan bahasa",
+      "Cari bahasa":"Cari bahasa","Bahasa pilihan":"Bahasa pilihan",
+      "Pilihan cepat":"Pilihan pantas","Riwayat unduhan":"Sejarah muat turun",
+      "Cari judul":"Cari tajuk","Buka":"Buka","Unduh":"Muat turun",
+      "Tambah ke keranjang":"Tambah ke troli","Lanjut checkout":"Teruskan pembayaran",
+      "Kamu menggunakan ARYANZZ Free":"Anda menggunakan ARYANZZ Free",
+      "Pilih paket untuk membuka fasilitas member.":"Pilih pelan untuk membuka ciri keahlian.",
+      "Status akun":"Status akaun","Akses 7 hari":"Akses 7 hari",
+      "Bulanan":"Bulanan","Mingguan":"Mingguan","Tahunan":"Tahunan",
+      "Cari lagu dari lirik":"Cari lagu melalui lirik",
+      "Pilih video atau audio":"Pilih video atau audio",
+      "Belum ada file dipilih":"Belum ada fail dipilih",
+      "Hapus riwayat":"Padam sejarah",
+      "Belum ada hasil tersimpan.":"Belum ada hasil disimpan.",
+      "Music Finder":"Pencari Muzik",
+      "Buat APK":"Bina APK","Jalankan preview":"Jalankan pratonton",
+      "Pilih Semua Kode":"Pilih semua kod","Hapus Seluruh Kode":"Padam semua kod",
+      "Pilih bahasa":"Pilih bahasa","Terjemahan":"Terjemahan"
+    }
+  };
+
    const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v4";
    try {
      const rows=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"[]");
@@ -307,7 +361,11 @@
     const refs=collectNodes();
     const missing=[];
     for(const original of refs.keys()){
-      if(!textCache.has(lang+"\u0000"+original))missing.push(original);
+      const cacheKey=lang+"\u0000"+original;
+      // Offline table is exact-match only; never invent translations.
+      const offline=OFFLINE_UI[lang]?.[original.trim()];
+      if(offline&&!textCache.has(cacheKey))textCache.set(cacheKey,offline);
+      if(!textCache.has(cacheKey))missing.push(original);
     }
     // Translate only visible UI in small batches, then reuse persisted cache.
     // A network outage must not discard already translated menus.
