@@ -2281,6 +2281,21 @@ function socialNetworkPlan(selected=0){
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
+      // Report actual evidence rather than pretending all content types
+      // exist just because they were selected on the link form.
+      const updateLinkKindEvidence=(verifiedPhotoCount=0)=>{
+       if(!linkKindStatus||!mediaKinds)return;
+       const report=mediaKinds.inspect(linkKind.id,{
+        video:hasVideoFormat,
+        photos:verifiedPhotoCount,
+        audio:(info.formats||[]).some(item=>item?.mode==="audio"||item?.type==="audio"),
+        live:!!info.isLive,
+        replay:!!info.isLiveArchive||info.contentKind==="live-replay"
+       });
+       linkKindStatus.textContent=report.message;
+       linkKindStatus.classList.toggle("warning",!report.complete);
+      };
+      updateLinkKindEvidence(0);
       if(selectedPlatform==="spotify"&&info?.embedUrl){
         // Spotify metadata does not expose downloadable full-track MP3 files.
         // Keep the UI compact and route optional discovery through title search,
@@ -2501,6 +2516,7 @@ function socialNetworkPlan(selected=0){
         });
         if(grid.childElementCount){
           imageGallery=grid;
+          updateLinkKindEvidence(grid.childElementCount);
           imageGalleryNote=make("small","muted",grid.childElementCount+" foto ditemukan · resolusi asli dipertahankan tanpa menaikkan angka kualitas secara palsu.");
           imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)");
           imageGalleryAction.type="button";
@@ -2516,24 +2532,16 @@ function socialNetworkPlan(selected=0){
               box.append(note);
             }
           });
-          if(!hasAnyFormat||isTikTokPhotoPost||isTikTokResolvedPhotoPost){
+          // Keep trusted MP4 in a mixed photo post; unverified video
+          // candidates on TikTok Photo Mode must not be treated as real MP4.
+          const verifiedPhotoVideo=(info.formats||[]).some(item=>
+           item?.mode==="video"&&item?.verified===true&&item?.downloadUrl);
+          if(!hasAnyFormat||((isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!verifiedPhotoVideo)){
             box.replaceChildren();
             box.append(make("b","youtube-title",imageData.title||("Foto dari "+detectedPlatform)),imageGallery,imageGalleryNote,imageGalleryAction);
             return;
           }
         }
-      }
-      // Record missing media honestly without substituting another format.
-      if(linkKindStatus&&mediaKinds){
-        const report=mediaKinds.inspect(linkKind.id,{
-          video:hasVideoFormat,
-          photos:imageGallery?.childElementCount||0,
-          audio:(info.formats||[]).some(item=>item?.mode==="audio"||item?.type==="audio"),
-          live:!!info.isLive,
-          replay:!!info.isLiveArchive||info.contentKind==="live-replay"
-        });
-        linkKindStatus.textContent=report.message;
-        linkKindStatus.classList.toggle("warning",!report.complete);
       }
       // Photo and Photo Slide have an image-only output: never replace an
       // unavailable gallery with an unrelated MP4 or cover thumbnail.
