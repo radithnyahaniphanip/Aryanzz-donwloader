@@ -20,8 +20,8 @@ assert.ok(sw.includes("playlist-workspace.js"));
 assert.ok(!downloader.includes('Buka di Spotify ↗'));
 assert.ok(!downloader.includes('frame.src=embedUrl.href'));
 assert.ok(downloader.includes('make("section","ary-audio-v2")'));
-assert.ok(downloader.includes('const notice=make("p","ary-audio-v2-notice"') &&
-  downloader.includes('const notice=make("p","ary-audio-v2-notice"') &&
+assert.ok(downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
+  downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
   downloader.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
  "Spotify MP3 action does not claim source bytes or cross-platform substitution");
