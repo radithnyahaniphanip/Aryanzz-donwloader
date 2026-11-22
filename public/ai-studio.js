@@ -75,7 +75,13 @@ async function wallet(){
   await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
   const data=await api("wallet");
   membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
-  updateCredits(data.balance);buildChoices();await restoreAiSettings();
+  updateCredits(data.balance);
+  $("aryAiSend").disabled=busy||!!moderation.blocked;
+  const warningPanel=$("aryAiModerationStatus");
+  if(warningPanel)warningPanel.textContent=moderation.blocked?
+   "Akses fitur AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+
+   ". Jika terjadi kesalahan klasifikasi, hubungi admin untuk peninjauan.":
+   "Peringatan konten AI: "+Number(moderation.warnings||0)+"/5. Pesan yang melanggar ditolak sebelum kredit digunakan.";buildChoices();await restoreAiSettings();
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
@@ -119,7 +125,7 @@ function updateCost(){
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
  busy=value;const lockNavigation=value&&mode.value!=="chat";
- $("aryAiSend").disabled=value;$("aryAiNew").disabled=lockNavigation;
+ $("aryAiSend").disabled=value||!!moderation.blocked;$("aryAiNew").disabled=lockNavigation;
  $("aryAiNewTop").disabled=lockNavigation;$("aryAiDelete").disabled=value;
  mode.disabled=value;prompt.disabled=false;
  modelChoice.disabled=value;effortChoice.disabled=value;
@@ -534,7 +540,9 @@ function newChat(){
 }
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
- const text=prompt.value.trim();if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
+ const text=prompt.value.trim();
+ if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
+ if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
  if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
@@ -661,7 +669,8 @@ async function init(){
  try{
   await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"});
   const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
-  await Promise.all([listThreads(),wallet()]);note("Siap membantu.");
+  await Promise.all([listThreads(),wallet()]);
+  note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);
  }catch(e){note(e.message,true);}
 }
 void init();
