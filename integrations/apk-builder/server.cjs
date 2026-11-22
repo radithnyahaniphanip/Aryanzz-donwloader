@@ -21,6 +21,43 @@ function json(res,status,data){
   res.writeHead(status,{"Content-Type":"application/json;charset=utf-8","Content-Length":Buffer.byteLength(content),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
   res.end(content);
 }
+// Passwordless CI-to-Railway trust: validate GitHub's signed OIDC job identity
+// before releasing only the APK compiler's bridge secret to that deployment job.
+let jwks=null,jwksExpires=0;
+async function verifyGitHubAction(jwt){
+  if(typeof jwt!=="string"||jwt.length<120||jwt.length>18000)throw Error("OIDC token invalid");
+  const pieces=jwt.split(".");
+  if(pieces.length!==3||pieces.some(v=>!/^[A-Za-z0-9_-]+$/.test(v)))throw Error("OIDC token format invalid");
+  const header=JSON.parse(Buffer.from(pieces[0],"base64url").toString("utf8"));
+  const claims=JSON.parse(Buffer.from(pieces[1],"base64url").toString("utf8"));
+  const now=Math.floor(Date.now()/1000);
+  if(header.alg!=="RS256"||typeof header.kid!=="string")throw Error("OIDC signing algorithm not permitted");
+  if(claims.iss!=="https://token.actions.githubusercontent.com"||
+     claims.aud!=="aryanzz-apk-worker-sync"||
+     claims.repository!=="radithnyahaniphanip/Aryanzz-donwloader"||
+     claims.ref!=="refs/heads/main"||
+     claims.workflow_ref!=="radithnyahaniphanip/Aryanzz-donwloader/.github/workflows/deploy-cloudflare.yml@refs/heads/main"||
+     !["push","workflow_dispatch"].includes(claims.event_name))
+     throw Error("GitHub job identity not permitted");
+  if(!Number.isSafeInteger(claims.exp)||claims.exp<now-30||claims.exp>now+900||
+     !Number.isSafeInteger(claims.iat)||claims.iat>now+60||
+     (claims.nbf&&claims.nbf>now+60))
+    throw Error("GitHub OIDC token expired or not yet valid");
+  if(!jwks||Date.now()>jwksExpires){
+    const response=await fetch("https://token.actions.githubusercontent.com/.well-known/jwks",{signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error("Cannot verify GitHub signing keys");
+    const value=await response.json();
+    if(!Array.isArray(value.keys)||value.keys.length>40)throw Error("GitHub signing key set invalid");
+    jwks=value.keys;jwksExpires=Date.now()+20*60*1000;
+  }
+  const key=jwks.find(item=>item.kid===header.kid&&item.kty==="RSA"&&(!item.alg||item.alg==="RS256"));
+  if(!key)throw Error("Untrusted GitHub OIDC key");
+  const signed=Buffer.from(pieces[0]+"."+pieces[1]);
+  const signature=Buffer.from(pieces[2],"base64url");
+  if(!crypto.verify("RSA-SHA256",signed,crypto.createPublicKey({key,format:"jwk"}),signature))
+    throw Error("GitHub OIDC signature rejected");
+  return true;
+}
 function authorized(req){
   const given=String(req.headers["x-aryanzz-apk-token"]||"");
   if(KEY.length<32||given.length!==KEY.length)return false;
@@ -152,6 +189,18 @@ const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url||"/","http://localhost");
   if(req.method==="GET"&&(u.pathname==="/health"||u.pathname==="/config"))
     return json(res,200,{ok:true,enabled:ready(),platform:ready()?"android-sdk":"not-configured",languages:["html","javascript","css","java"]});
+  if(req.method==="GET"&&u.pathname==="/internal/github-actions/secret"){
+    if(KEY.length<32)return json(res,503,{ok:false,error:"Secret mesin build belum terpasang."});
+    if(throttle(req))return json(res,429,{ok:false,error:"Terlalu banyak permintaan sinkronisasi."});
+    const bearer=String(req.headers.authorization||"").match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
+    try{
+      await verifyGitHubAction(bearer);
+      return json(res,200,{ok:true,token:KEY});
+    }catch(error){
+      console.warn("Denied GitHub Actions OIDC bootstrap:",String(error?.message||"invalid identity").slice(0,120));
+      return json(res,403,{ok:false,error:"Identitas GitHub Actions tidak diizinkan."});
+    }
+  }
   if(!authorized(req))return json(res,403,{ok:false,error:"Layanan build membutuhkan autentikasi server."});
   if(req.method==="POST"&&u.pathname==="/build"){
     if(!ready())return json(res,503,{ok:false,error:"Mesin Android SDK belum siap."});
