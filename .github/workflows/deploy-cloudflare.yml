@@ -301,6 +301,10 @@ jobs:
           printf '%s' "$BRIDGE_TOKEN" | wrangler secret put ARYANZZ_APK_BUILD_TOKEN >/dev/null
           unset BRIDGE_TOKEN
           echo "ARYANZZ APK compiler synchronized with Cloudflare Worker securely via GitHub OIDC."
+      - name: Verify actual Gradle APK and downloadable binary
+        if: contains(github.event.head_commit.message, 'test(apk-live)')
+        continue-on-error: true
+        run: node tests/live-apk-builder-smoke.mjs
       - name: Deploy secondary ARYANZZ workers.dev endpoint
         continue-on-error: true
         env:
