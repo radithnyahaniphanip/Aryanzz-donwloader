@@ -67,3 +67,137 @@
 @media(prefers-reduced-motion:reduce){.ary-apk-panel *{transition:none!important}}
 
 .ary-apk-last-version{margin:13px 0 12px;padding:11px 13px;border:1px solid #304f70;border-radius:10px;background:#091a2e;color:#a3d3e5;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+
+
+/* Code to APK: unrestricted selection in the code editor only. */
+#codeToApk #aryApkSource{
+  -webkit-user-select:text!important;
+  user-select:text!important;
+  -webkit-touch-callout:default!important;
+  touch-action:auto!important;
+  caret-color:#a9efff;
+  white-space:pre;
+  overflow:auto;
+  overflow-wrap:normal;
+  font-size:13px;
+  line-height:1.65;
+}
+#aryApkSource::selection{
+  background:#76b5e9!important;
+  color:#041327!important;
+}
+#codeToApk .ary-apk-editor-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin:11px 0 16px;
+}
+#codeToApk .ary-apk-editor-actions button{
+  min-height:41px;
+  font-size:11px;
+  flex:1 1 auto;
+}
+#codeToApk .ary-apk-danger{
+  border-color:#976776;
+  color:#ffdae2;
+  background:#3a243c;
+}
+#codeToApk .ary-apk-danger:active{background:#68394d}
+#codeToApk .ary-apk-editor-actions [hidden]{display:none!important}
+#codeToApk .ary-apk-preview-buttons{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+#codeToApk .ary-apk-preview-buttons button{min-height:39px}
+#codeToApk .ary-apk-preview iframe{
+  display:block;
+  width:100%;
+  height:clamp(440px,72dvh,760px);
+  min-height:440px;
+  max-height:none;
+  background:#081327;
+  border:1px solid #415875;
+  border-radius:13px;
+  touch-action:auto;
+}
+#codeToApk .ary-apk-build-help{
+  color:#b5d6e8;
+  font-size:11px;
+  line-height:1.55;
+  margin:12px 0 0;
+  overflow-wrap:anywhere;
+}
+body.ary-apk-preview-open{overflow:hidden!important}
+.ary-apk-preview-overlay{
+  box-sizing:border-box;
+  position:fixed;
+  z-index:2147483646;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+  background:#081327;
+  color:#ebf4ff;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  isolation:isolate;
+}
+.ary-apk-preview-overlay[hidden]{display:none!important}
+.ary-apk-preview-overlay .ary-apk-preview-overlay-head{
+  flex:0 0 auto;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  min-height:52px;
+  padding:calc(8px + env(safe-area-inset-top,0px)) 13px 9px;
+  background:#111e37;
+  border-bottom:1px solid #345276;
+}
+.ary-apk-preview-overlay-head span{
+  font:800 11px/1.35 system-ui,sans-serif;
+  letter-spacing:.1em;
+  color:#9ed5e5;
+}
+.ary-apk-preview-overlay-head button{
+  flex:0 0 auto;
+  color:white;
+  font-size:13px;
+  font-weight:800;
+  padding:10px 14px;
+  border-radius:9px;
+  border:1px solid #50759e;
+  background:#1b365a;
+}
+.ary-apk-preview-overlay iframe{
+  display:block;
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  height:100%;
+  border:0;
+  background:#081327;
+  touch-action:auto;
+}
+.ary-apk-preview-overlay .ary-apk-preview-overlay-foot{
+  flex:0 0 auto;
+  padding:8px 12px calc(9px + env(safe-area-inset-bottom,0px));
+  background:#111e37;
+  font:11px/1.4 system-ui,sans-serif;
+  text-align:center;
+  color:#b7cbe8;
+  border-top:1px solid #345276;
+}
+@media(max-width:480px){
+  #codeToApk .ary-apk-preview .ary-apk-section-title{
+    align-items:flex-start;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  #codeToApk .ary-apk-preview iframe{height:68dvh;min-height:390px}
+  #codeToApk .ary-apk-preview-buttons{width:100%;justify-content:stretch}
+  #codeToApk .ary-apk-preview-buttons button{flex:1 1 auto}
+  #codeToApk .ary-apk-editor-actions{display:grid;grid-template-columns:1fr 1fr}
+  #codeToApk #aryApkUndoClear{grid-column:1/-1}
+  .ary-apk-preview-overlay-head span{font-size:10px}
+  .ary-apk-preview-overlay .ary-apk-preview-overlay-foot{font-size:10px}
+}
