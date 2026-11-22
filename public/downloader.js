@@ -1662,6 +1662,31 @@ function socialNetworkPlan(selected=0){
         return directHandoff("Browser tidak dapat membaca sumber secara langsung; Chrome mengambil file asli. "+String(error.message||error).slice(0,100));
       }
     }
+
+  function addAudioDiscovery(container,sourceTitle=""){
+    if(!container||container.querySelector(".ary-audio-alternative"))return;
+    const wrap=make("div","ary-audio-alternative");
+    wrap.style.cssText="display:flex;flex-direction:column;gap:8px;min-width:0;margin:10px 0;width:100%;max-width:100%";
+    const label=make("small","muted","Cari rekaman audio yang cocok dari sumber lain");
+    const input=make("input","field");
+    input.type="search";input.autocomplete="off";input.placeholder="Ketik judul lagu atau nama artis";
+    input.setAttribute("aria-label","Judul untuk mencari sumber audio alternatif");
+    const suggested=String(sourceTitle||"").trim();
+    if(suggested&&!/^(?:media siap|media|audio|soundcloud|bandcamp|spotify|lagu|file|music|apple music)$/i.test(suggested))
+      input.value=suggested.slice(0,140);
+    const find=make("button","tag","⌕ Cari audio MP3");
+    find.type="button";
+    const feedback=make("small","muted","");
+    const search=()=>{
+      const title=input.value.trim();
+      if(title.length<2){feedback.textContent="Masukkan judul lagu atau artis terlebih dahulu.";input.focus();return;}
+      if(typeof window.aryanzzFindAudioByTitle==="function")window.aryanzzFindAudioByTitle(title);
+      else feedback.textContent="Pencarian audio belum siap. Muat ulang halaman.";
+    };
+    find.addEventListener("click",search);input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search();}});
+    wrap.append(label,input,find,feedback);container.append(wrap);
+  }
+
   function showError(out, error, url) {
     out.hidden = false;
     out.replaceChildren();
@@ -2545,6 +2570,19 @@ function socialNetworkPlan(selected=0){
         return;
       }
       if(!hasAnyFormat&&!imageGallery){
+        const audioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
+        if(audioOnlyCatalog){
+          box.replaceChildren(
+            make("b","youtube-title",info.title||"Audio "+(catalogPlatform?.name||selectedPlatform)),
+            make("p","muted","Tautan dikenali. Memeriksa pilihan MP3 dari sumber publik; tidak akan menyimpan halaman atau metadata sebagai audio.")
+          );
+          const serverReady=window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Unduh MP3 · server audio");
+          if(!serverReady){
+            box.append(make("small","muted","Platform ini tidak memberikan file MP3 langsung melalui tautan publik. Kamu tetap bisa mencari rekaman lain dari judul lagu."));
+          }
+          addAudioDiscovery(box,info.title||"");
+          return;
+        }
         if(isYouTube){
           const audioRequested=requestedMediaMode==="audio";
           box.replaceChildren(
@@ -2558,7 +2596,7 @@ function socialNetworkPlan(selected=0){
           );
           const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
           original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
-          if(audioRequested)window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Buat MP3 dari audio · server");
+          window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Unduh MP3 · server audio");
           return;
         }
         box.replaceChildren(make("b","youtube-title",requestedMediaMode==="audio"?"Audio belum tersedia dari penyedia":"Media belum dapat diambil"),make("p","warning",info.error||"Penyedia tidak mengembalikan URL file audio/video yang dapat diunduh."));
@@ -2867,12 +2905,14 @@ function socialNetworkPlan(selected=0){
       const formatLabel = make("label", "label", "FORMAT");
       const mode = make("select", "field");
       mode.id = "aryMode";
+      const hasMp3Server=!!window.ARYANZZAudioMP3?.canDownload?.(url.href);
+      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
       [["video",isYouTube?"Video · MP4 langsung (tanpa gabung)":"Video · MP4 / WebM"],["audio",isYouTube?"Audio saja":"Audio MP3 / M4A"]].forEach(([value,label]) => {
         const option = make("option", "", label);
         option.value = value;
         mode.append(option);
       });
-      if (info.type === "audio") mode.value = "audio";
+      if (info.type === "audio"||isAudioOnlyCatalog) mode.value = "audio";
       // Playlist "Periksa Audio / MP3" explicitly enters audio inspection.
       // The actual extension remains source-defined (MP3, M4A, Opus, etc.).
       if(requestedMediaMode)mode.value=requestedMediaMode;
@@ -2882,7 +2922,7 @@ function socialNetworkPlan(selected=0){
         const audioOption=mode.querySelector('option[value="audio"]');
         const hasVideo=isYouTube?youtubeInstantMp4Formats(info).length>0
           :(info.formats||[]).some(item=>item.mode==="video"&&(hasProviderDownloadFormats?!!item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||(info.formats||[]).some(audio=>audio.mode==="audio"&&!!audio.downloadUrl&&(item.ext==="webm"?["webm","opus","ogg"].includes(String(audio.ext||"").toLowerCase()):["m4a","aac","mp3"].includes(String(audio.ext||"").toLowerCase()))&&(!item.instance||!audio.instance||item.instance===audio.instance))):true));
-        const hasAudio=(info.formats||[]).some(item=>item.mode==="audio");
+        const hasAudio=hasMp3Server||(info.formats||[]).some(item=>item.mode==="audio");
         if(videoOption)videoOption.disabled=!hasVideo;
         if(audioOption)audioOption.disabled=!hasAudio;
         if(!hasVideo&&hasAudio)mode.value="audio";
@@ -3023,7 +3063,7 @@ function socialNetworkPlan(selected=0){
       const start = make("button", "primary youtube-start", isYouTube&&!info.providerReady?"Sumber belum tersedia":"⬇ Unduh MP4 langsung");
       start.type = "button";
       const cancel=make("button","tag youtube-cancel","Batalkan");cancel.type="button";cancel.hidden=true;
-      const canStart=!isYouTube||!!info.providerReady&&(youtubeInstantMp4Formats(info).length>0||(info.formats||[]).some(item=>item.mode==="audio"));
+      const canStart=hasMp3Server||!isYouTube||!!info.providerReady&&(youtubeInstantMp4Formats(info).length>0||(info.formats||[]).some(item=>item.mode==="audio"));
       start.disabled=!canStart;
       if(!canStart)start.title="Semua instance komunitas sedang tidak tersedia. Coba lagi nanti.";
       const fav = make("button", "tag youtube-favorite", "♡ Favorit");
@@ -3067,6 +3107,9 @@ function socialNetworkPlan(selected=0){
       }
       const engineStatus=make("small","youtube-engine-status","");engineStatus.hidden=true;
       box.append(progress, progressText, progressMeta, engineStatus, actions);
+      if(isAudioOnlyCatalog){
+        addAudioDiscovery(box,info.title||"");
+      }
       // Native-only flow: do not contact Railway HD for YouTube extraction.
       // TikTok/Instagram Scrapr bridge remains separate and unaffected.
       cancel.addEventListener("click",()=>{
@@ -3090,6 +3133,12 @@ function socialNetworkPlan(selected=0){
       audioFormat.addEventListener("change",()=>mode.dispatchEvent(new Event("change")));
       mode.dispatchEvent(new Event("change"));
       start.addEventListener("click", async () => {
+        // The MP3 server consumes only a verified public audio page or YouTube video ID.
+        // Do not make an MP4 request or masquerade its bytes as an MP3.
+        if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server){
+          await window.ARYANZZAudioMP3.download(url.href,start,progressMeta,Number(audioBitrate.value)||192);
+          return;
+        }
         box.querySelector(".v851-complete-panel")?.remove();
         box.querySelector(".ary-youtube-source-help")?.remove();
         box.classList.remove("v851-download-complete");
