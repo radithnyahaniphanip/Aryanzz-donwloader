@@ -157,13 +157,13 @@
   async function post(path, data) {
     const response = await fetch(path, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(data) });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; throw error; }
+    if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; error.retryAfterSeconds=Number(result.retryAfterSeconds||0); throw error; }
     return result;
   }
   async function get(path) {
     const response = await fetch(path, { credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; throw error; }
+    if (!response.ok || result.ok === false) { const error = new Error(result.error || "Permintaan belum berhasil."); error.code = result.code || ""; error.status = response.status; error.retryAfterSeconds=Number(result.retryAfterSeconds||0); throw error; }
     return result;
   }
   const normalizeEmail = value => String(value || "").normalize("NFKC").trim().toLowerCase();
