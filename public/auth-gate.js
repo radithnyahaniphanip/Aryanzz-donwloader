@@ -290,14 +290,19 @@
           return;
         }
         clearCaptchaWatchdog();
+        if (!captchaToken) say("CAPTCHA Cloudflare sedang disiapkan. Jika kotaknya kosong, pilih Muat ulang CAPTCHA.");
         // Not every challenge produces a token until the user interacts.
         // Detect a genuinely blank container rather than claiming failure
         // merely because the visitor has not solved the challenge.
         captchaWatchdog = setTimeout(() => {
           if (generation !== captchaGeneration || !captchaVisible() || captchaToken) return;
           const frame = mount.querySelector("iframe");
-          if (!frame || frame.getBoundingClientRect().height < 35)
+          if (!frame || frame.getBoundingClientRect().height < 35) {
             showLoadProblem("Kotak CAPTCHA kosong setelah dimuat. Coba Muat ulang CAPTCHA atau periksa akses challenges.cloudflare.com.");
+          } else if (help) {
+            help.textContent = "Jika kotak Cloudflare terlihat, selesaikan verifikasinya. Jika tetap kosong, pilih Muat ulang CAPTCHA atau coba koneksi lain.";
+            say("Menunggu verifikasi CAPTCHA. Tombol login baru dapat digunakan setelah tantangan berhasil.");
+          }
         }, 12000);
       } catch {
         widgetId = null;
