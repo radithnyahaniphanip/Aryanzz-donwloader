@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import {MEMBERSHIP_AI_CREDITS,FREE_MESSAGES,FREE_WINDOW_MS,creditsForPlan,
+ grantVerifiedMembershipCredits,freeWindow,reserveFreeMessage,memberEntitlement} from "../src/ai-membership.js";
+import {AI_PROFILES,AI_EFFORTS,priceForAI,publicAiCatalog,profileOf,effortOf} from "../src/ai-models.js";
+import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
+
+class FakeD1 {
+ constructor(){this.users=new Set(["account-A"]);this.wallet=new Map();this.grants=new Map();this.ledger=new Map();this.access=new Map();this.free=new Map();}
+ prepare(sql){
+  const db=this;
+  return {params:[],bind(...args){this.params=args;return this;},
+   async first(){
+    const a=this.params;
+    if(sql.includes("sqlite_master"))return {c:3,n:3};
+    if(sql.includes("FROM auth_users"))return db.users.has(a[0])?{id:a[0]}:null;
+    if(sql.includes("FROM ai_credit_wallet"))return db.wallet.has(a[0])?{balance:db.wallet.get(a[0])}:null;
+    if(sql.includes("FROM ai_free_windows")){const x=db.free.get(a[0]);return x?{startedAt:x.start,used:x.used}:null;}
+    if(sql.includes("FROM ai_membership_access"))return db.access.get(a[0])||null;
+    throw Error("Unmocked SELECT: "+sql);
+   },
+   async run(){
+    const a=this.params;
+    let changes=0;
+    if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_wallet")){
+     if(!db.wallet.has(a[0])){db.wallet.set(a[0],a[1]);changes=1;}
+    }else if(sql.startsWith("INSERT OR IGNORE INTO ai_membership_grants")){
+     if(!db.grants.has(a[0])){db.grants.set(a[0],{userId:a[1],credits:a[4],applied:null});changes=1;}
+    }else if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
+     const g=db.grants.get(a[3]);
+     if(a.length===4 && typeof a[3]==="string"){
+      if(g && g.userId===a[2] && g.applied===null){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
+     }else if(a.length===3&&db.wallet.has(a[2])){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
+     else if(a.length===4&&db.wallet.has(a[2])&&db.wallet.get(a[2])>=a[3]){
+      db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;
+     }
+    }else if(sql.startsWith("UPDATE ai_membership_grants SET applied_at")){
+     const g=db.grants.get(a[1]);if(g && g.userId===a[2]&&g.applied===null){g.applied=a[0];changes=1;}
+    }else if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_ledger(id,user_id,amount,reason,created_at) SELECT")){
+     const g=db.grants.get(a[1]);const key="membership:"+a[1];if(g?.applied!=null&&!db.ledger.has(key)){db.ledger.set(key,g.credits);changes=1;}
+    }else if(sql.startsWith("INSERT INTO ai_membership_access")){
+     const prev=db.access.get(a[0]);
+     if(!prev||a[3]>=prev.expiresAt)db.access.set(a[0],{tier:a[1],period:a[2],expiresAt:a[3],sourceOrderId:a[5]});
+     changes=1;
+    }else if(sql.startsWith("INSERT OR IGNORE INTO ai_free_windows")){
+     if(!db.free.has(a[0])){db.free.set(a[0],{start:a[1],used:0});changes=1;}
+    }else if(sql.startsWith("UPDATE ai_free_windows SET used=CASE")){
+     const x=db.free.get(a[2]);if(x && (x.start<=a[0]||x.used<a[3])){
+      if(x.start<=a[0]){x.start=a[1];x.used=1;}else x.used++;changes=1;
+     }
+    }else if(sql.startsWith("UPDATE ai_free_windows SET used=MAX")){
+     const x=db.free.get(a[0]);if(x && x.start===a[1]){x.used=Math.max(0,x.used-1);changes=1;}
+    }else if(sql.startsWith("INSERT INTO ai_credit_ledger(")){
+     changes=1;
+    }else{throw Error("Unmocked RUN: "+sql);}
+    return {meta:{changes}};
+   }
+  };
+ }
+ async batch(statements){for(const statement of statements)await statement.run();}
+}
+const expected={
+ starter:{weekly:100,monthly:190,yearly:1800},
+ pro:{weekly:120,monthly:280,yearly:2600},
+ ultra:{weekly:140,monthly:400,yearly:4700},
+ max:{weekly:170,monthly:789,yearly:6000}
+};
+assert.deepEqual(MEMBERSHIP_AI_CREDITS,expected);
+for(const [tier,periods] of Object.entries(expected))for(const [period,amount] of Object.entries(periods))
+ assert.equal(creditsForPlan(tier,period),amount);
+assert.equal(creditsForPlan("unknown","monthly"),0);
+const fake=new FakeD1(),env={AUTH_DB:fake};
+assert.equal((await creditBalance(fake,"account-A")),0);
+const paid=(id,planId,billingPeriod)=>({id,userId:"account-A",planId,billingPeriod,
+ status:"paid",paidAt:Date.now(),amount:5000});
+const active={tier:"starter",expiresAt:Date.now()+7*86400000};
+assert.equal((await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active)).amount,100);
+assert.equal(await creditBalance(fake,"account-A"),100);
+await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active);
+assert.equal(await creditBalance(fake,"account-A"),100,"Replayed webhook must not credit twice");
+assert.equal(fake.ledger.size,1,"Membership ledger must contain exactly one row per paid invoice");
+const second={tier:"pro",expiresAt:Date.now()+30*86400000};
+await grantVerifiedMembershipCredits(env,paid("order-2","pro","monthly"),second);
+assert.equal(await creditBalance(fake,"account-A"),380,"Paid credits must stack across plan tiers");
+assert.equal((await memberEntitlement(fake,"account-A")).tier,"pro");
+const unauthorized={...paid("order-3","max","yearly"),status:"pending"};
+assert.equal((await grantVerifiedMembershipCredits(env,unauthorized,active)).ok,false);
+assert.equal(await creditBalance(fake,"account-A"),380,"Pending checkout must never mint credits");
+const device={...paid("order-4","max","yearly"),userId:"device-not-linked"};
+assert.equal((await grantVerifiedMembershipCredits(env,device,active)).deferred,true);
+assert.equal(await creditBalance(fake,"account-A"),380);
+const debit=await reserveCredits(fake,"account-A",200,"image_opus-extreme_hard-extreme");
+assert.ok(debit);
+assert.equal(await creditBalance(fake,"account-A"),180);
+await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380);
+await debit.refund();assert.equal(await creditBalance(fake,"account-A"),380,"Refund must be one-time");
+for(const tier of ["free","starter","pro","ultra","max"]){
+ const listed=publicAiCatalog(tier).models;
+ assert.equal(listed.filter(p=>p.unlocked).length,["free","starter","pro","ultra","max"].indexOf(tier)+1);
+}
+assert.deepEqual(AI_PROFILES.map(p=>p.id),["topus","ox","throls","astrail","opus-extreme"]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.id),["low","medium","high","extreme","hard-extreme"]);
+for(const profile of AI_PROFILES){
+ let previousChat=0,previousImage=0;
+ for(const effort of AI_EFFORTS){
+  const chat=priceForAI(profile,effort,"chat"),image=priceForAI(profile,effort,"image");
+  assert.ok(chat>previousChat&&image>previousImage,"Higher effort must spend more credits");
+  previousChat=chat;previousImage=image;
+ }
+}
+assert.equal(priceForAI(profileOf("topus"),effortOf("low"),"chat",true),3);
+assert.equal(priceForAI(profileOf("opus-extreme"),effortOf("hard-extreme"),"image"),200);
+
+const freeDb=new FakeD1(),who="account-A",now=Date.now();
+for(let i=0;i<FREE_MESSAGES;i++){assert.ok(await reserveFreeMessage(freeDb,who,now+1000));}
+assert.equal((await freeWindow(freeDb,who,now+1000)).remaining,0);
+assert.equal(await reserveFreeMessage(freeDb,who,now+1000),null,"Free tier: exactly ten questions, no eleventh");
+assert.ok(await reserveFreeMessage(freeDb,who,now+FREE_WINDOW_MS+1000),"Free allowance resets after five hours");
+const beforeRefund=await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000);
+assert.equal(beforeRefund.remaining,9);
+const refunded=await reserveFreeMessage(freeDb,who,now+FREE_WINDOW_MS+1000);
+assert.ok(refunded);await refunded.refund();
+assert.equal((await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000)).remaining,9);
+console.log("ARYANZZ Membership AI credit stacking, idempotent verified receipts, model entitlements, effort costs and free five-hour quota PASS");
