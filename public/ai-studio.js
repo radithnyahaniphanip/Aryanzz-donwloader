@@ -228,6 +228,9 @@ function initTools(){
   const description=document.createElement("small");description.textContent=item.description;
   b.append(name,description);
   b.addEventListener("click",()=>{
+   if(item.open&&["/download-video","/download-mp3"].includes(item.open)){
+    toggleTools(false);window.location.assign(item.open);return;
+   }
    if(item.mode==="video"&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){
     toggleTools(false);note(videoEnabled?"Video AI butuh membership Ultra atau Max.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
    }
