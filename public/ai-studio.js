@@ -278,7 +278,7 @@ function previewCode(answer=lastAnswer){
  const dialog=$("aryAiCodePreview"),frame=$("aryAiPreviewFrame");
  // Move above the SPA layout so a game uses the whole available screen.
  if(dialog.parentElement!==document.body)document.body.append(dialog);
- frame.setAttribute("sandbox","allow-scripts allow-pointer-lock");
+ frame.setAttribute("sandbox","allow-scripts allow-pointer-lock allow-modals allow-forms");
  frame.setAttribute("allow","autoplay; gamepad; fullscreen");
  frame.srcdoc=artifact.code;
  dialog.hidden=false;
