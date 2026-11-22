@@ -27,8 +27,8 @@ for(const oldId of ["v2-20261122-progressive-ad-display-2-to-180","v2-20261122-a
 for(const plan of ["starter","pro","ultra","max"]){
  assert.match(membership,new RegExp('id: "'+plan+'"'),"Preserve existing Membership plan "+plan);
 }
-assert.match(membership,/yearlyPrice: 1600000/,"Keep Max yearly original price");
-assert.match(membership,/monthlyPrice: 600000/,"Keep Max monthly original price");
+assert.match(membership,/yearlyPrice: 1700000/,"Keep owner-approved Max yearly price");
+assert.match(membership,/monthlyPrice: 469000/,"Keep owner-approved Max monthly price");
 assert.match(membership,/async activateMembership\(order, paymentData/,"Keep verified payment activation");
 assert.match(membership,/await this\.ctx\.storage\.put\("order:" \+ order\.id, order\)/,"Retain paid order storage");
 assert.match(html,/\/membership-ui\.js/,"Membership user interface remains available");
