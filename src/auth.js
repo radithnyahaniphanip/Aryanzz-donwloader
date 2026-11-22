@@ -291,7 +291,7 @@ async function visitorDeviceConsent(request,env){
   catch(error){return reply({ok:false,error:"Penghapusan ringkasan perangkat belum berhasil."},503);}
   return reply({ok:true,consent:false,deleted:true});
  }
- try{await recordVisitorDevice(env.AUTH_DB,user.id,lockHash,request);}
+ try{await recordVisitorDevice(env.AUTH_DB,user.id,lockHash,request,Date.now(),String(payload.deviceModel||""));}
  catch(error){console.error("[ARYANZZ_VISIT] consented_record_failed",error instanceof Error?error.name:"unknown");return reply({ok:false,error:"Izin tercatat di browser, tetapi server belum dapat menyimpan statistik perangkat."},503);}
  return reply({ok:true,consent:true});
 }
