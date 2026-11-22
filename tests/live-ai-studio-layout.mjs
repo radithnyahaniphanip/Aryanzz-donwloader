@@ -119,44 +119,12 @@ async function check(browser,label,width,height,mobile){
     "Incomplete code must show clear validation rather than a blank preview");
    console.log("PASS mocked AI answer -> preview -> Code to APK inline/full-screen playable game; broken code rejected");
 
-   // Exercise the private MAX QA center with mocked read-only wallet and one
-   // failed media request. This spends ZERO provider credits in CI.
+   // Retired the standalone MAX self-test panel; trial now uses the
+   // regular chat/media composer with temporary account-scoped credits.
    await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
    await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:10000});
-   await page.route("**/api/ai/wallet",async route=>route.fulfill({
-    status:200,contentType:"application/json",
-    body:JSON.stringify({ok:true,qaTestAvailable:true,
-      qaBalance:{remaining:900,max:900,expiresAt:Date.now()+86400000},
-      balance:900,membership:{active:true,tier:"max",period:"yearly",testOnly:true},
-      catalog:{models:[{id:"topux",name:"ARYANZZ 2.4 Topux",unlocked:true}],efforts:[{id:"low",label:"Rendah"}],costs:[]},
-      free:{max:10,remaining:10}})
-   }));
-   await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
-   await page.waitForFunction(()=>document.querySelector("#aryAiQaToggle")?.hidden===false,null,{timeout:12000});
-   await page.locator("#aryAiAdvanced summary").click();
-   await page.locator("#aryAiQaToggle").click();
-   await page.locator("#aryAiQaPanel").waitFor({state:"visible",timeout:6000});
-   await page.locator('[data-ary-ai-qa="config"]').click();
-   await page.locator("#aryAiQaResults .ary-ai-qa-result").first().waitFor({state:"attached",timeout:12000});
-   // A delayed startup wallet response must not close MAX QA after it is opened.
-   // In regression #45064478712 a result existed but became hidden mid-test.
-   await page.waitForTimeout(1100);
-   const qaVisible=await page.locator("#aryAiQaPanel").isVisible();
-   const qaState=await page.locator("#aryAiQaAccess").textContent();
-   assert.ok(qaVisible,label+" MAX QA panel unexpectedly hid after test: "+qaState);
-   assert.match(await page.locator("#aryAiQaResults").innerText(),/Konfigurasi server/);
-   await page.route("**/api/ai/voice",async route=>route.fulfill({
-    status:502,contentType:"application/json",
-    body:JSON.stringify({ok:false,code:"AI_VOICE_UNAVAILABLE",creditsRefunded:true,refundPending:false,
-      error:"Model audio gagal, kredit uji dikembalikan."})
-   }));
-   page.once("dialog",dialog=>dialog.accept());
-   await page.locator('[data-ary-ai-qa="voice"]').click();
-   await page.waitForFunction(()=>document.querySelector("#aryAiQaResults")?.textContent?.includes("Kredit berhasil dikembalikan"),null,{timeout:10000});
-   assert.match(await page.locator("#aryAiQaResults").innerText(),/AI_VOICE_UNAVAILABLE/);
-   await page.locator("#aryAiQaClose").click();
-   await page.locator("#aryAiQaPanel").waitFor({state:"hidden",timeout:4000});
-   console.log("PASS MAX QA session panel, 0-credit configuration test and confirmed-refund error report in Android browser");
+   assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
+   assert.equal(await page.locator("#aryAiQaToggle").count(),0,"No owner-only testing button in public AI Studio");
 
    // Mock the public AI wallet as a freshly registered free-tier account with
    // 1,000 real promo Credits. Verify all 7 video efforts and a no-charge

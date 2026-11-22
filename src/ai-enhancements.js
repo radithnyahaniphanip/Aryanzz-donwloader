@@ -102,15 +102,20 @@ export const personaInstruction=persona=>{
  return (map[persona?.style]||map.adaptive)+(name?" Pengguna memilih dipanggil "+JSON.stringify(name)+".":"");
 };
 export function conversationContext(rows,maxChars=34000){
- let count=0;const selected=[];
- for(const row of [...rows].reverse()){
+ // D1 query supplies newest-first. Select the most recent turns within the
+ // token budget, then reverse ONCE so the model sees chronological dialogue.
+ // Previously we reversed twice, sending newest messages ahead of old ones
+ // and making the model answer a previous question again.
+ let count=0;const newest=[];
+ for(const row of rows||[]){
   const content=String(row.content||"").slice(0,4500);
-  if(!content)continue;
+  if(!content||!["user","assistant"].includes(row.role))continue;
   if(count+content.length>maxChars)break;
-  selected.push({role:row.role,content});
+  newest.push({role:row.role,content});
   count+=content.length;
+  if(newest.length>=26)break;
  }
- return selected.reverse();
+ return newest.reverse();
 }
 export async function searchCurrentWeb(env,text,prior){
  if(typeof env.AI?.websearch!=="function")throw Error("CLOUDFLARE_WEBSEARCH_NOT_AVAILABLE");

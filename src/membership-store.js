@@ -108,7 +108,7 @@ function temporaryQaMembership(session,stored,now=Date.now()){
   if(stored?.status==="active"&&(TIER_RANK[stored.tier]||0)>=TIER_RANK.max)return stored;
   return {
     tier:"max",
-    planName:"MAX · Uji Coba (Tidak Ditagih)",
+    planName:"Starter (Uji Coba) · akses fitur AI MAX sementara · tidak ditagih",
     status:"active",
     startedAt:QA_ACCESS_START,
     expiresAt:QA_ACCESS_UNTIL,

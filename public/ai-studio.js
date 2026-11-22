@@ -19,7 +19,7 @@ function videoRequestedDuration(text){
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]};
+let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 const COST={chat:1,image:5};
 const asText=v=>String(v??"");
 function note(message,bad=false){status.textContent=message;status.dataset.error=bad?"true":"false";}
@@ -74,10 +74,10 @@ async function wallet(){
   // verifies invoices and grants the reward idempotently in Cloudflare D1.
   await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
   const data=await api("wallet");
-  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;
+  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
   updateCredits(data.balance);buildChoices();await restoreAiSettings();
   $("aryAiMemberStatus").textContent=membership.testOnly?
-   "MAX QA sementara · "+credits+" kredit uji tersisa hari ini · batas pemakaian media · otomatis berakhir "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
+   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
  }catch(error){note(error.message,true);}
@@ -220,15 +220,49 @@ function thinkingIndicator(){
  const ticker=window.setInterval(tick,1000);
  return ()=>{window.clearInterval(ticker);wrap.remove();};
 }
+const MEDIA_MARKER="ARYANZZ_MEDIA_V1:";
+function parseSavedMedia(content){
+ if(!String(content||"").startsWith(MEDIA_MARKER))return null;
+ try{
+  const value=JSON.parse(content.slice(MEDIA_MARKER.length));
+  if(!["image","video","voice","music"].includes(value.kind))return null;
+  const url=String(value.url||"");
+  if(url){const parsed=new URL(url);if(parsed.protocol!=="https:")return null;}
+  return {kind:value.kind,url,prompt:String(value.prompt||"").slice(0,1800),permanent:false};
+ }catch{return null;}
+}
+function renderSavedMedia(bubble,media){
+ bubble.replaceChildren();
+ const name=document.createElement("p");
+ name.textContent=({image:"Gambar AI",video:"Video MP4",voice:"Voice over MP3",music:"Musik original MP3"})[media.kind]+" · "+media.prompt;
+ bubble.append(name);
+ if(media.url){
+  const player=document.createElement(media.kind==="video"?"video":"audio");
+  player.src=media.url;player.controls=true;player.preload="metadata";
+  player.style.maxWidth="100%";if(media.kind==="video")player.playsInline=true;
+  const link=document.createElement("a");link.href=media.url;link.target="_blank";link.rel="noopener noreferrer";
+  link.className="ary-ai-download-link";link.textContent="↓ Buka / simpan "+(media.kind==="video"?"MP4":"MP3");
+  bubble.append(player,link);
+ }else{
+  const description=document.createElement("small");
+  description.textContent="Riwayat pembuatan tersimpan, tetapi gambar penuh tidak diarsipkan. Simpan gambar ke HP saat dihasilkan.";
+  bubble.append(description);
+ }
+ const notice=document.createElement("small");notice.textContent="Tautan penyedia bisa kedaluwarsa. Simpan file ke perangkat agar tidak hilang.";
+ bubble.append(notice);
+}
 function addMessage(role,text,messageId="",ownerThreadId=threadId){
- const content=asText(text),wrap=document.createElement("article");
+ const content=asText(text),media=role==="assistant"?parseSavedMedia(content):null;
+ const textToCopy=media?media.prompt+(media.url?"\n"+media.url:""):content;
+ const wrap=document.createElement("article");
  wrap.className="ary-ai-message "+(role==="user"?"is-user":"is-assistant");
- wrap._rawText=content;
+ wrap._rawText=textToCopy;
  if(messageId)wrap.dataset.messageId=messageId;
  if(ownerThreadId)wrap.dataset.threadId=ownerThreadId;
  const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ ARYANZZ AI";
  const body=document.createElement("div");body.className="ary-ai-bubble";
- if(role==="user")body.textContent=content;
+ if(media)renderSavedMedia(body,media);
+ else if(role==="user")body.textContent=content;
  else{
   const matcher=/\x60{3}\s*([a-zA-Z0-9+#._-]*)\s*\r?\n([\s\S]*?)\x60{3}/g;
   let last=0,count=0;
@@ -255,11 +289,11 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
    const b=document.createElement("button");b.type="button";b.textContent=label;
    b.addEventListener("click",handler);actions.append(b);return b;
   };
-  action("Salin",()=>void copyChatText(content));
+  action("Salin",()=>void copyChatText(textToCopy));
   if(role==="user")action("Edit & kirim ulang",()=>{
    prompt.value=content;prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
   });
-  const artifact=role==="assistant"?codeArtifactFrom(content):null;
+  const artifact=role==="assistant"&&!media?codeArtifactFrom(content):null;
   if(artifact){
    if(artifact.ext==="html")action("▶ Preview",()=>previewCode(content));
    action("↓ Kode",()=>downloadCode(content));
@@ -368,14 +402,14 @@ function initTools(){
    if(item.open&&["/download-video","/download-mp3"].includes(item.open)){
     toggleTools(false);window.location.assign(item.open);return;
    }
-   if(item.mode==="video"&&(!videoEnabled||!membership.active||!["ultra","max"].includes(membership.tier))){
-    toggleTools(false);note(videoEnabled?"Video AI butuh membership Ultra atau Max.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
+   if(item.mode==="video"&&(!videoEnabled||!hasCredits())){
+    toggleTools(false);note(videoEnabled?"Saldo Credits video tidak cukup.":"Render MP4 belum diaktifkan. Gunakan storyboard video.",true);return;
    }
-   if(item.mode==="music"&&(!musicEnabled||!membership.active)){
-    toggleTools(false);note(musicEnabled?"Musik original membutuhkan membership aktif.":"Google Lyria 3 belum diaktifkan di Cloudflare.",true);return;
+   if(item.mode==="music"&&(!musicEnabled||credits<60)){
+    toggleTools(false);note(musicEnabled?"Musik original membutuhkan 60 Credits.":"Google Lyria 3 belum diaktifkan di Cloudflare.",true);return;
    }
-   if(item.mode==="voice"&&(!voiceEnabled||!membership.active)){
-    toggleTools(false);note(voiceEnabled?"Voice over MP3 memerlukan membership aktif.":"Voice over MP3 belum diaktifkan oleh pemilik melalui provider Cloudflare.",true);return;
+   if(item.mode==="voice"&&(!voiceEnabled||!hasCredits())){
+    toggleTools(false);note(voiceEnabled?"Voice over MP3 memerlukan Credits yang cukup.":"Voice over MP3 belum diaktifkan oleh pemilik melalui provider Cloudflare.",true);return;
    }
    if(item.mode==="image"&&!membership.active){
     $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
@@ -442,6 +476,29 @@ function addVoice(src,text){
  const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Buka / simpan MP3";a.className="ary-ai-download-link";
  bubble.append(player,description,a);messages.scrollTop=messages.scrollHeight;
 }
+function showMediaOutput(data,kind,description,src,pending,requestedView){
+ const history=data.history;
+ if(requestedView!==viewVersion){note(history?.saved?"Media selesai dan tersimpan di riwayat percakapan.":"Media selesai tetapi kamu berpindah percakapan. Unduh media sebelum tautan kedaluwarsa.");return;}
+ if(!history?.saved){
+  if(kind==="image")addImage(src,description);
+  else if(kind==="video")addVideo(src,description);
+  else addVoice(src,description);
+  note("Media berhasil dibuat, namun riwayat belum tersimpan. Segera simpan file ke perangkat.",true);
+  return;
+ }
+ threadId=history.threadId;
+ pending.setMessageId?.(history.userMessageId,history.threadId);
+ const card=addMessage("assistant",history.message.content,history.message.id,history.threadId);
+ if(kind==="image"){
+  const bubble=card.querySelector(".ary-ai-bubble");
+  const img=document.createElement("img");img.src=src;img.alt="Gambar AI "+description.slice(0,90);
+  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+".jpg";
+  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
+  bubble.prepend(img,a);
+ }
+ note("Hasil "+kind+" berhasil dibuat dan aktivitasnya tersimpan di riwayat. File penyedia bisa kedaluwarsa; unduh sekarang.");
+ void listThreads();
+}
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
  for(const row of data.threads||[]){
@@ -494,22 +551,19 @@ async function send(){
  prompt.value="";
  try{
   if(image){
-   const data=await post("image",{prompt:text,model:modelChoice.value,effort:effortChoice.value});
-   lastImage=data.image;addImage(data.image,text);
-   updateCredits(data.credits);note("Gambar selesai. Simpan ke perangkat untuk menyimpannya.");
+   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
+   lastImage=data.image;showMediaOutput(data,"image",text,data.image,pending,requestedView);
+   updateCredits(data.credits);
   }else if(music){
-   const data=await post("music",{prompt:text});
-   addVoice(data.audio,"Musik original · 30 detik · "+text);updateCredits(data.credits);
-   note("Musik original MP3 selesai. Simpan sebelum tautan kedaluwarsa.");
+   const data=await post("music",{prompt:text,threadId:requestedThread});
+   showMediaOutput(data,"music",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(voice){
-   const data=await post("voice",{text,language:"id",voice:"ara"});
-   addVoice(data.audio,text);updateCredits(data.credits);
-   note("Voice over MP3 dibuat. Simpan dari tautan sebelum kedaluwarsa.");
+   const data=await post("voice",{text,threadId:requestedThread,language:"id",voice:"ara"});
+   showMediaOutput(data,"voice",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
-   const data=await post("video",{prompt:text,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
-   addVideo(data.video,text);updateCredits(data.credits);
-   note("Video MP4 "+data.duration+" detik · "+data.aspectRatio+" berhasil dibuat. Simpan sebelum tautan kedaluwarsa.");
+   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
+   showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value});
    if(requestedView===viewVersion){
