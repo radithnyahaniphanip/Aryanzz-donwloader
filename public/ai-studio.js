@@ -167,9 +167,22 @@ function officialMediaPlayer(value){
  }else if(host==="open.spotify.com"){
   const match=url.pathname.match(/\/(track|album|playlist)\/([a-zA-Z0-9]{22})(?:\/|$)/);
   if(!match)return null;embed="https://open.spotify.com/embed/"+match[1]+"/"+match[2];label="Spotify · pemutar resmi";
+ }else if(["soundcloud.com","www.soundcloud.com","m.soundcloud.com"].includes(host)){
+  if(url.pathname.split("/").filter(Boolean).length<2)return null;
+  embed="https://w.soundcloud.com/player/?url="+encodeURIComponent(url.href)+"&auto_play=false";label="SoundCloud · pemutar resmi";
+ }else if(["vimeo.com","www.vimeo.com","player.vimeo.com"].includes(host)){
+  const id=url.pathname.match(/\/(?:video\/)?(\d+)(?:\/|$)/)?.[1];
+  if(!id)return null;embed="https://player.vimeo.com/video/"+id;label="Vimeo · pemutar resmi";
+ }else if(["dailymotion.com","www.dailymotion.com","dai.ly"].includes(host)){
+  const id=(host==="dai.ly"?url.pathname.slice(1):url.pathname.match(/\/video\/([a-zA-Z0-9]+)/)?.[1])||"";
+  if(!/^[A-Za-z0-9]{4,20}$/.test(id))return null;
+  embed="https://www.dailymotion.com/embed/video/"+id;label="Dailymotion · pemutar resmi";
+ }else if(["tiktok.com","www.tiktok.com","m.tiktok.com"].includes(host)){
+  const id=url.pathname.match(/\/video\/(\d{12,24})(?:\/|$)/)?.[1];
+  if(!id)return null;embed="https://www.tiktok.com/embed/v2/"+id;label="TikTok · pemutar publik";
  }else return null;
  const card=document.createElement("div");card.className="ary-ai-official-media";
- const title=document.createElement("small");title.textContent=label+" · Diputar sesuai izin dan ketersediaan platform";
+ const title=document.createElement("small");title.textContent=label+" · Tersedia jika unggahan publik mendukung pemutaran sematan";
  const iframe=document.createElement("iframe");iframe.src=embed;iframe.loading="lazy";iframe.referrerPolicy="strict-origin-when-cross-origin";
  iframe.allow="autoplay; encrypted-media; picture-in-picture";iframe.title=label;
  iframe.setAttribute("allowfullscreen","");
