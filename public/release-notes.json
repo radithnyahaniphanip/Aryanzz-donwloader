@@ -3,6 +3,44 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-bell-auto-release-feed",
+      "type": "feature",
+      "title": "🔔 Notifikasi otomatis untuk setiap rilis",
+      "body": "Perubahan fitur, perbaikan bug, dan pembaruan website kini tercatat di notifikasi setelah versi baru berhasil diterbitkan.",
+      "date": "2026-11-22",
+      "details": [
+        "Riwayat perubahan ditampilkan di menu 🔔.",
+        "Setiap perubahan kode produk dapat tercatat otomatis saat deployment Cloudflare.",
+        "Ada kategori Fitur, Perbaikan, dan Pembaruan, dengan penanda belum dibaca.",
+        "Catatan teknis berdasarkan riwayat perubahan GitHub; tidak menandai fitur sebagai selesai sebelum versi dipublikasikan."
+      ]
+    },
+    {
+      "id": "v2-20261122-audio-minimal-success-ui",
+      "type": "fix",
+      "title": "Tampilan hasil MP3 dibuat lebih bersih",
+      "body": "Pesan ukuran file yang terlalu panjang serta teks penjelasan berulang dihapus dari kartu hasil audio.",
+      "date": "2026-11-22",
+      "details": [
+        "Setelah audio siap, cukup tampil tombol Simpan MP3.",
+        "Status singkat tetap terlihat saat proses berjalan dan jika gagal.",
+        "Pemutar, Download MP3, serta fungsi penyimpanan tetap tersedia.",
+        "Ukuran kartu disesuaikan untuk layar HP."
+      ]
+    },
+    {
+      "id": "v2-20261122-one-tap-audio-matching",
+      "type": "feature",
+      "title": "Download MP3 satu klik dari pemeriksaan tautan audio",
+      "body": "Tombol Download MP3 kini mencoba sumber audio publik yang sesuai tanpa mengharuskan pengguna membuka halaman pencarian.",
+      "date": "2026-11-22",
+      "details": [
+        "Jika ada beberapa rekaman yang mirip, pilihan lagu muncul dalam kartu audio yang sama.",
+        "Pencocokan judul dan artis membantu mencegah unduhan lagu yang salah.",
+        "Audio terlindungi tetap memerlukan sumber yang dapat diakses dan sesuai izin."
+      ]
+    },
+    {
       "id": "v2-20261122-music-finder-v4-inline-players",
       "type": "feature",
       "title": "Music Finder V4: Putar video YouTube dan Spotify di ARYANZZ",
