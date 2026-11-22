@@ -157,22 +157,22 @@ function paintPanel(){
   offlineButton?.setAttribute("aria-pressed",String(selectedMode==="offline"));
   panel.dataset.mode=selectedMode;
   if(!navigator.onLine){
-    status.textContent="Internet terputus · cache lokal aktif. Link baru dan pencarian baru menunggu koneksi.";
+    status.textContent="Tidak ada internet · gunakan data tersimpan.";
   }else if(selectedMode==="offline"){
-    status.textContent="Mode Offline aktif · periksa link dan cari judul dari data tersimpan; video harus disimpan offline terlebih dahulu.";
+    status.textContent="Offline aktif · gunakan data tersimpan.";
   }else{
-    status.textContent="Mode Online aktif · link dan pencarian baru tersedia. Hasil pemeriksaan otomatis dicadangkan di perangkat.";
+    status.textContent="Online aktif · pencarian dan tautan baru tersedia.";
   }
 }
 function installPanel(){
   const anchor=document.getElementById("linkModePanel");
   if(!anchor||document.getElementById("aryanzzNetworkMode"))return;
   const style=document.createElement("style");
-  style.textContent=".ary-network-mode{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 14px;padding:12px 14px;border:1px solid rgba(126,158,210,.2);border-radius:14px;background:rgba(18,29,49,.72)}.ary-network-mode-copy{min-width:180px;flex:1}.ary-network-mode-copy strong{display:block;font-size:13px;color:#eef4ff}.ary-network-mode-copy small{display:block;margin-top:4px;font-size:11px;line-height:1.5;color:#aab9d2}.ary-network-mode-actions{display:flex;gap:7px}.ary-network-mode button{border:1px solid rgba(142,165,204,.28);border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.04);color:#d8e4f7;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.ary-network-mode button[aria-pressed=true]{background:linear-gradient(135deg,rgba(46,190,178,.2),rgba(76,132,230,.2));border-color:rgba(92,180,222,.65);color:#fff}.ary-network-mode-status{flex-basis:100%;font-size:11px;line-height:1.45;color:#aab9d2}";
+  style.textContent=".ary-network-mode{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 14px;padding:12px 14px;border:1px solid rgba(126,158,210,.2);border-radius:14px;background:rgba(18,29,49,.72)}.ary-network-mode-copy{min-width:180px;flex:1}.ary-network-mode-copy strong{display:block;font-size:13px;color:#eef4ff}.ary-network-mode-copy small{display:block;margin-top:4px;font-size:11px;line-height:1.5;color:#aab9d2}.ary-network-mode-actions{display:flex;gap:7px}.ary-network-mode button{border:1px solid rgba(142,165,204,.28);border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.04);color:#d8e4f7;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.ary-network-mode button[aria-pressed=true]{background:linear-gradient(135deg,rgba(46,190,178,.2),rgba(76,132,230,.2));border-color:rgba(92,180,222,.65);color:#fff}.ary-network-mode-status{flex-basis:100%;font-size:11px;line-height:1.45;color:#aab9d2}@media(max-width:520px){.ary-network-mode{padding:10px 11px;gap:7px;margin:10px 0}.ary-network-mode-copy{min-width:0}.ary-network-mode-copy strong{font-size:12px}.ary-network-mode-copy small{font-size:10px;margin-top:1px}.ary-network-mode button{font-size:11px;padding:7px 10px}.ary-network-mode-status{font-size:10px}}";
   document.head.append(style);
   const panel=document.createElement("section");
   panel.id="aryanzzNetworkMode";panel.className="ary-network-mode";
-  panel.innerHTML='<div class="ary-network-mode-copy"><strong>Mode jaringan ARYANZZ</strong><small>Pilih Online untuk konten baru atau Offline untuk data dan file yang sudah disimpan.</small></div><div class="ary-network-mode-actions"><button type="button" data-network-mode="online">Online</button><button type="button" data-network-mode="offline">Offline</button></div><small class="ary-network-mode-status" data-network-status role="status" aria-live="polite"></small>';
+  panel.innerHTML='<div class="ary-network-mode-copy"><strong>Jaringan</strong><small>Online atau data offline</small></div><div class="ary-network-mode-actions"><button type="button" data-network-mode="online">Online</button><button type="button" data-network-mode="offline">Offline</button></div><small class="ary-network-mode-status" data-network-status role="status" aria-live="polite"></small>';
   anchor.after(panel);
   panel.querySelectorAll("[data-network-mode]").forEach(button=>button.addEventListener("click",()=>setMode(button.dataset.networkMode)));
   window.addEventListener("online",paintPanel);
