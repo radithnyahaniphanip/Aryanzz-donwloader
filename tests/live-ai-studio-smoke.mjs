@@ -21,6 +21,22 @@ const data=await threads.json();
 assert.equal(threads.status,200,"AI thread listing must load for a real D1-backed account: "+JSON.stringify(data));
 assert.equal(data.ok,true);
 assert.ok(Array.isArray(data.threads));
+const walletResponse=await fetch(root+"/api/ai/wallet",{headers:{cookie:cookies,accept:"application/json"},cache:"no-store"});
+const wallet=await walletResponse.json();
+assert.equal(walletResponse.status,200,"ARYANZZ Credits wallet must be available on D1: "+JSON.stringify(wallet));
+assert.equal(wallet.ok,true);
+assert.ok(Number.isInteger(wallet.balance)&&wallet.balance>=0,"Account credits must be nonnegative");
+assert.equal(wallet.costs.chat,1);
+assert.equal(wallet.costs.image,5);
+assert.equal(wallet.costs.webExtra,2);
+assert.equal(wallet.purchasesEnabled,false,"Paid credit topups are not launched");
+const profileResponse=await fetch(root+"/api/ai/profile",{headers:{cookie:cookies,accept:"application/json"},cache:"no-store"});
+const profile=await profileResponse.json();
+assert.equal(profileResponse.status,200,"AI profile should be account-scoped and available: "+JSON.stringify(profile));
+assert.equal(profile.name,"ARYANZZ AI");
+assert.ok(["adaptive","concise","detailed","friendly","professional"].includes(profile.persona?.style));
+console.log("PASS AI production: D1 Credits and profile preferences present, no paid topups.");
+
 const blocked=await fetch(root+"/api/ai/chat",{method:"POST",headers:{"content-type":"application/json"},
  body:JSON.stringify({message:"Unauthorized test"})});
 assert.equal(blocked.status,401,"AI inference must be protected by account session");
