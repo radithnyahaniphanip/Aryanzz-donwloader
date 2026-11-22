@@ -2286,10 +2286,12 @@ function socialNetworkPlan(selected=0){
         const actions=make("div","ary-audio-v2-actions");
         const play=make("button","primary ary-audio-v2-play","▶ Putar di sini");
         play.type="button";play.setAttribute("aria-expanded","false");
-        const find=make("button","tag ary-audio-v2-find","⌕ Cari audio MP3");
+        const find=make("button","tag ary-audio-v2-find","⬇ Unduh MP3");
         find.type="button";
         const player=make("div","ary-audio-v2-player");player.hidden=true;
-        const note=make("small","ary-audio-v2-note","Spotify tidak menyediakan file MP3 langsung untuk tautan ini.");
+        const note=make("small","ary-audio-v2-note","MP3 dicari dari sumber publik yang cocok, bukan dari stream Spotify.");
+        const downloadState=make("div","ary-audio-v2-status");
+        downloadState.hidden=true;downloadState.setAttribute("aria-live","polite");
         play.addEventListener("click",()=>{
           if(!player.hidden){
             player.replaceChildren();player.hidden=true;
@@ -2310,24 +2312,20 @@ function socialNetworkPlan(selected=0){
           player.replaceChildren(frame);player.hidden=false;
           play.textContent="✕ Tutup pemutar";play.setAttribute("aria-expanded","true");
         });
-        find.addEventListener("click",()=>{
-          const songQuery=[info.title,info.artist].filter(Boolean).join(" ").slice(0,140);
-          if(typeof window.aryanzzFindAudioByTitle==="function"){
-            window.aryanzzFindAudioByTitle(songQuery);
+        find.addEventListener("click",async()=>{
+          if(["playlist","album","show"].includes(info.spotifyType)){
+            window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href);
             return;
           }
-          const mode=$("downloadTitleMode");
-          const platform=document.querySelector('#platformPicker button[data-platform="youtube"]');
-          const query=$("titleSearch");
-          mode?.click();window.aryanzzAutoSelectPlatform?.("youtube");platform?.click();
-          if(query){
-            query.value=[info.title,info.artist].filter(Boolean).join(" ").slice(0,140);
-            query.dispatchEvent(new Event("input",{bubbles:true}));
-          }
-          const type=$("titleSearchType");if(type){type.value="audio";type.dispatchEvent(new Event("change",{bubbles:true}));}
-          $("titleSearchBtn")?.click();
-          query?.scrollIntoView({behavior:"smooth",block:"center"});
+          downloadState.hidden=false;
+          await window.ARYANZZAudioMP3?.downloadSmart?.({
+            url:url.href,title:info.title,artist:info.artist,platform:"spotify"
+          },find,downloadState,192);
         });
+        if(["playlist","album","show"].includes(info.spotifyType)){
+          find.textContent="♫ Pilih lagu";
+          note.textContent="Pilih satu lagu dari daftar untuk membuat file MP3.";
+        }
         actions.append(play,find);
         if(["playlist","album"].includes(info.spotifyType)){
           const list=make("button","tag ary-audio-v2-list","Lihat daftar lagu");
@@ -2335,7 +2333,7 @@ function socialNetworkPlan(selected=0){
           list.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
           actions.append(list);
         }
-        card.append(head,actions,player,note);
+        card.append(head,actions,player,downloadState,note);
         box.append(card);
         return;
       }
@@ -2587,11 +2585,22 @@ function socialNetworkPlan(selected=0){
             make("b","youtube-title",info.title||"Audio "+(catalogPlatform?.name||selectedPlatform)),
             make("p","muted","Tautan dikenali. Memeriksa pilihan MP3 dari sumber publik; tidak akan menyimpan halaman atau metadata sebagai audio.")
           );
-          const serverReady=window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Unduh MP3 · server audio");
-          if(!serverReady){
-            box.append(make("small","muted","Platform ini tidak memberikan file MP3 langsung melalui tautan publik. Kamu tetap bisa mencari rekaman lain dari judul lagu."));
+          const audioEngine=window.ARYANZZAudioMP3;
+          const direct=!!audioEngine?.canDownload?.(url.href);
+          const recognizedTitle=!!audioEngine?.usefulTrackTitle?.(info.title||"");
+          if(direct||recognizedTitle){
+            const downloadButton=make("button","primary ary-audio-one-tap","⬇ Unduh MP3");
+            downloadButton.type="button";downloadButton.style.cssText="min-height:44px;max-width:100%;width:100%;border-radius:12px";
+            const feedback=make("div","ary-audio-one-tap-state muted","");
+            feedback.setAttribute("aria-live","polite");feedback.style.cssText="font-size:12px;line-height:1.5;overflow-wrap:anywhere";
+            downloadButton.addEventListener("click",()=>audioEngine.downloadSmart({
+              url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
+            },downloadButton,feedback,192));
+            box.append(downloadButton,feedback);
+          }else{
+            box.append(make("small","muted","Tidak ada stream publik atau judul rekaman yang cukup jelas untuk mengunduh otomatis."));
+            addAudioDiscovery(box,info.title||"");
           }
-          addAudioDiscovery(box,info.title||"");
           return;
         }
         if(isYouTube){
