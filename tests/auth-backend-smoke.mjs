@@ -176,11 +176,11 @@ const fakeD1={
 const bootstrapped=await ensureAuthD1Schema(fakeD1);
 assert.equal(bootstrapped.ready,true);
 assert.equal(bootstrapped.bootstrapped,true);
-assert.equal(createdTables.size,15);
-assert.equal(executedStatements.length,30,"Runtime bootstrap must apply all 30 fixed CREATE statements once");
+assert.equal(createdTables.size,16);
+assert.equal(executedStatements.length,33,"Runtime bootstrap must apply all 33 fixed CREATE statements once");
 const again=await ensureAuthD1Schema(fakeD1);
 assert.equal(again.bootstrapped,false,"D1 schema cannot be rebuilt on every page view");
-assert.equal(executedStatements.length,30,"No DDL should run again after successful initialization");
+assert.equal(executedStatements.length,33,"No DDL should run again after successful initialization");
 assert.match(backend,/ARYANZZ_D1_SCHEMA_BOOTSTRAP/,
   "Runtime schema bootstrap is only executed under explicit server configuration");
 const wranglerSource=fs.readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
