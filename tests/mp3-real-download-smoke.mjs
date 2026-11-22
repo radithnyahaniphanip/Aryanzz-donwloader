@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
+import {EventEmitter} from "node:events";
+import {PassThrough} from "node:stream";
+import http from "node:http";
+import {dirname} from "node:path";
+const require=createRequire(import.meta.url);
+const {createYoutubeAudioService,audioValidId,mp3HeaderValid}=require("../integrations/scrapr-bridge/youtube-audio.cjs");
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const ui=read("public/v674.js"),downloader=read("public/downloader.js"),mp3=read("public/audio-direct-mp3.js");
+const html=read("public/index.html"),worker=read("src/scrapr-integration.js");
+const backend=read("integrations/scrapr-bridge/server.cjs"),docker=read("integrations/scrapr-bridge/Dockerfile");
+assert.equal(audioValidId("dQw4w9WgXcQ"),true);
+assert.equal(audioValidId("https://127.0.0.1/private"),false);
+assert.equal(mp3HeaderValid(Buffer.from("ID3\u0004\u0000\u0000")) ,true);
+assert.ok(!ui.includes('searchType?.querySelectorAll(\'option[value="audio"]\').forEach(node=>node.remove())'),"Audio search must not be removed at runtime");
+assert.ok(ui.includes("window.aryanzzFindAudioByTitle")&&ui.includes('setPlatform("youtube"'),"Spotify discovery hands off to a truthful YouTube audio source");
+assert.ok(ui.includes("window.ARYANZZAudioMP3.download(item.url,action,feedback)"),"Title results must offer the true MP3 job");
+assert.ok(downloader.includes('window.aryanzzFindAudioByTitle(songQuery)')&&downloader.includes("ARYANZZAudioMP3?.addFallback"),"Link inspection offers MP3 fallback without a video file");
+assert.ok(html.includes('src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__"')&&html.includes('<option value="audio">Audio / MP3</option>'),"Audio UI and script are loaded");
+assert.ok(mp3.includes('"/jobs"')&&mp3.includes('"/file"')&&mp3.includes('if(!complete)throw Error'),"MP3 downloads must wait until the server generated a real file");
+assert.ok(worker.includes("handleScraprYoutubeAudio")&&worker.includes("audio/mpeg"),"Worker relays MP3 instead of rebranding MP4");
+assert.ok(backend.includes("createYoutubeAudioService")&&docker.includes("youtube-audio.cjs"),"Railway Docker includes the MP3 generator");
+
+function fakeSpawn(_command,args){
+ const process=new EventEmitter();process.stdout=new PassThrough();process.stderr=new PassThrough();
+ process.kill=()=>{};
+ queueMicrotask(()=>{
+  try{
+   const filename=args[args.indexOf("-o")+1].replace("%(ext)s","mp3");
+   mkdirSync(dirname(filename),{recursive:true});
+   writeFileSync(filename,Buffer.concat([Buffer.from("ID3\u0004\u0000\u0000"),Buffer.alloc(640)]));
+   process.emit("close",0);
+  }catch(error){process.stderr.write(String(error));process.emit("close",1)}
+ });
+ return process;
+}
+const instance=createYoutubeAudioService({spawn:fakeSpawn});
+const server=http.createServer((req,res)=>{Promise.resolve(instance.handle(req,res,new URL(req.url,"http://test.local"))).then(handled=>{
+ if(handled===false&&!res.headersSent){res.writeHead(404);res.end();}
+}).catch(e=>{res.writeHead(500);res.end(String(e))})});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const base="http://127.0.0.1:"+server.address().port;
+try{
+ const health=await (await fetch(base+"/youtube/audio/health")).json();
+ assert.equal(health.mode,"audio-only");
+ const invalid=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"https://example.com/",bitrate:192})});
+ assert.equal(invalid.status,400);
+ const started=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})});
+ assert.equal(started.status,202);
+ const job=await started.json();assert.match(job.id,/^[a-f0-9-]{36}$/);
+ let result=null;
+ for(let i=0;i<25;i++){
+  const response=await fetch(base+"/youtube/audio/jobs/"+job.id);
+  result=await response.json();if(result.fileReady)break;
+  await new Promise(resolve=>setTimeout(resolve,5));
+ }
+ assert.equal(result.fileReady,true,"Test MP3 job should have generated a file");
+ const audio=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file");
+ assert.equal(audio.status,200);
+ assert.match(audio.headers.get("content-type"),/audio\/mpeg/);
+ assert.equal(mp3HeaderValid(new Uint8Array(await audio.arrayBuffer())),true);
+}finally{instance.close();await new Promise(resolve=>server.close(resolve))}
+console.log("ARYANZZ MP3-only server, UI, Cloudflare proxy and valid audio file smoke passed.");
