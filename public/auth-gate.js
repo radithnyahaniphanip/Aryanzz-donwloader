@@ -312,6 +312,12 @@
     let script = document.querySelector('script[data-aryanzz-turnstile="1"]');
     if (script?.dataset.aryanzzState === "failed") { script.remove(); script = null; }
     const loaded = () => {
+      if (generation !== captchaGeneration) return;
+      if (!window.turnstile || typeof window.turnstile.render !== "function") {
+        if (script) script.dataset.aryanzzState = "failed";
+        showLoadProblem("Skrip Cloudflare terunduh tetapi widget verifikasi tidak tersedia. Tekan Muat ulang CAPTCHA.");
+        return;
+      }
       if (script) script.dataset.aryanzzState = "loaded";
       clearCaptchaWatchdog();
       if (window.turnstile?.ready) window.turnstile.ready(render);
