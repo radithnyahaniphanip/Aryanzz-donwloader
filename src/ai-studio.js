@@ -368,7 +368,7 @@ export async function handleAIStudio(request,env){
     credits:await visibleAiCredits(db,user,membership),spent:membership.active?cost:0,
     free:!membership.active?await freeWindow(db,user.id):null});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    const category=error?.category||aiErrorCategory(error);
    console.error("[ARYANZZ_AI] chat_failed",category);
    const detail=category==="QUOTA"?"Kuota atau tagihan Workers AI Cloudflare sedang membatasi pemrosesan.":
@@ -376,8 +376,8 @@ export async function handleAIStudio(request,env){
      category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
      category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
      "Model AI tidak menghasilkan jawaban. Coba lagi atau ganti model.";
-   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,
-     error:detail+" Jatah atau kredit telah dikembalikan."},category==="QUOTA"?429:502);
+   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+     error:detail+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
@@ -414,9 +414,9 @@ export async function handleAIStudio(request,env){
     engine:IMAGE_MODEL,effort:effort.id,steps:renderSteps,permanent:false,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
-   await Promise.allSettled([charged.refund(),reserved.refund()]);
+   const creditsRefunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] image_inference_failed",error instanceof Error?error.name:"unknown");
-   return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",error:"Pembuatan gambar belum tersedia. Periksa kuota atau izin model FLUX di Cloudflare."},502);
+   return reply({ok:false,code:"AI_IMAGE_UNAVAILABLE",creditsRefunded,refundPending:!creditsRefunded,error:"Pembuatan gambar belum tersedia. "+failedCreditsText(creditsRefunded)},502);
   }
  }
  if(path==="/api/ai/music"&&request.method==="POST"){
