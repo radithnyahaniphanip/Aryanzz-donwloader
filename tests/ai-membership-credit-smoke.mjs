@@ -151,8 +151,8 @@ assert.equal((await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000)).remaining,9)
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const aiServer=read("src/ai-studio.js"),aiBrowser=read("public/ai-studio.js"),
  membershipBrowser=read("public/membership-ui.js"),membershipStore=read("src/membership-store.js");
-assert.equal(aiServer.split('const selection=chooseModel(body,membership);').length-1,3,
- "Image, voice and music must validate the selected model; chat uses its own selection logic");
+assert.equal(aiServer.split('const selection=chooseModel(body,membership);').length-1,4,
+ "Chat, image, voice and music must validate the selected model");
 assert.ok(aiServer.includes('const {profile,effort}=selection;'),
  "Media must use an authorized selected ARYANZZ model");
 for(const provider of ['engine:"xai/grok-tts"','engine:"google/lyria-3"','engine:"pruna/p-video"']){
