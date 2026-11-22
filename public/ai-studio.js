@@ -60,7 +60,8 @@ async function wallet(){
   const data=await api("wallet");
   membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;
   updateCredits(data.balance);buildChoices();await restoreAiSettings();
-  $("aryAiMemberStatus").textContent=membership.active?
+  $("aryAiMemberStatus").textContent=membership.testOnly?
+   "MAX QA sementara · "+credits+" kredit uji tersisa hari ini · batas pemakaian media · otomatis berakhir "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    resetLabel()+". Model premium dan generator gambar memerlukan membership.";
  }catch(error){note(error.message,true);}
