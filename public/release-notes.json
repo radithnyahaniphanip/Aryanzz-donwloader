@@ -3,6 +3,43 @@
   "date": "2026-11-22",
   "notes": [
     {
+      "id": "v2-20261122-screen-recording-music-finder-time-and-confidence",
+      "type": "fix",
+      "title": "Music Finder: pilihan waktu jelas dan tidak lagi menganggap tebakan AI sebagai lagu pasti",
+      "body": "Perbaikan berdasarkan rekaman 4 menit 46 detik: input 00:30 dan 0-50 kini dibedakan, ada pratinjau file, deteksi audio terlalu sunyi, serta peringatan saat AI mengulang kata-kata yang meragukan.",
+      "details": [
+        "00:30 = mulai pada detik ke-30; 0-50 = pilih rentang 0–50 detik, lalu analisis sampel di tengah rentang.",
+        "File video/audio bisa diputar secara lokal untuk mencari bagian vokal yang tepat.",
+        "Transkripsi yang mengulang-ulang kata tidak langsung dijadikan hasil identifikasi.",
+        "Pencarian dengan judul/artis tersedia terpisah dari pencarian potongan lirik.",
+        "Katalog LRCLIB tidak mencari semua lirik lagu; tautan pencarian web ditawarkan saat tidak ditemukan."
+      ]
+    },
+    {
+      "id": "v2-20261122-screen-recording-language-retry",
+      "type": "fix",
+      "title": "Language Studio: melengkapi terjemahan sebagian dan menerjemahkan menu baru",
+      "body": "Saat penerjemahan terhenti karena layanan gratis sedang membatasi akses, pengguna dapat mencoba melengkapi teks tanpa menghilangkan hasil yang sudah tersimpan.",
+      "details": [
+        "Tombol Lengkapi terjemahan muncul saat belum semua teks berhasil diterjemahkan.",
+        "Perpindahan menu memicu penerjemahan antarmuka yang sedang terlihat.",
+        "Lebih banyak teks dan uraian alat mempunyai cadangan English/Melayu tanpa permintaan API.",
+        "Bahasa lain tetap bergantung pada layanan publik dan dapat dibatasi."
+      ]
+    },
+    {
+      "id": "v2-20261122-screen-recording-apk-runtime-safety",
+      "type": "fix",
+      "title": "Code to APK: penanganan crash WebView dan pemeriksaan keamanan APK debug",
+      "body": "Rekaman menunjukkan aplikasi terpasang tetapi langsung berhenti ketika dibuka. Builder mendapat penanganan error WebView dan pengujian runtime Android, bukan hanya pemeriksaan berkas APK.",
+      "details": [
+        "WebView yang gagal diinisialisasi kini mencoba menampilkan petunjuk pemulihan, bukan langsung menutup aplikasi.",
+        "Informasi Play Protect tersedia pada bagian yang bisa dibuka/tutup agar editor tidak dipenuhi teks.",
+        "APK debug tetap belum terverifikasi Google; pemeriksaan Play Protect tidak dimatikan.",
+        "APK lama harus dibuat ulang; keberhasilan aplikasi di perangkat lain tetap memerlukan pengujian nyata."
+      ]
+    },
+    {
       "id": "v2-20261122-membership-bell-remove-language-reliability",
       "type": "fix",
       "title": "Membership lebih bersih dan Language Studio lebih hemat permintaan",
