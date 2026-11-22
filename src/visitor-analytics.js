@@ -10,14 +10,14 @@ async function ensure(db){
  for(const sql of DDL)await db.prepare(sql).run();
  ready=true;
 }
-export function deviceSummaryFromHeaders(headers){
+export function deviceSummaryFromHeaders(headers,explicitModel=""){
  const ua=String(headers?.get?.("user-agent")||"").slice(0,700);
  const android=/\bAndroid\b/i.test(ua),ios=/\biPhone|iPad|iPod\b/i.test(ua);
  const tablet=/iPad|\bTablet\b|Android(?:(?!Mobile).)*$/i.test(ua)&&!(/Mobile/i.test(ua)&&android);
  const deviceType=tablet?"Tablet":android||ios?"HP":"Komputer / lainnya";
  const os=android?"Android":ios?"iOS":/Windows NT/i.test(ua)?"Windows":/Macintosh|Mac OS X/i.test(ua)?"macOS":/Linux/i.test(ua)?"Linux":"Tidak diketahui";
  const browser=/EdgA?\/|EdgiOS\//i.test(ua)?"Edge":/OPR\/|Opera/i.test(ua)?"Opera":/Firefox|FxiOS/i.test(ua)?"Firefox":/Chrome|CriOS/i.test(ua)?"Chrome":/Safari/i.test(ua)?"Safari":"Tidak diketahui";
- const hint=String(headers?.get?.("sec-ch-ua-model")||"").replace(/["']/g,"").trim();
+ const hint=String(explicitModel||headers?.get?.("sec-ch-ua-model")||"").replace(/["']/g,"").trim();
  const match=android?ua.match(/;\s*([^;()]{2,60}?)\s+Build\//i):null;
  const reportedModel=hint||String(match?.[1]||"").trim();
  // User-Agent and client hints are untrusted self-reported device descriptions.
@@ -25,10 +25,10 @@ export function deviceSummaryFromHeaders(headers){
   ?reportedModel.slice(0,50):"";
  return {deviceType,operatingSystem:os,browser,deviceModel:model};
 }
-export async function recordVisitorDevice(db,userId,lockHash,request,now=Date.now()){
+export async function recordVisitorDevice(db,userId,lockHash,request,now=Date.now(),explicitModel=""){
  if(!/^[a-f0-9]{64}$/i.test(String(lockHash||"")))return false;
  await ensure(db);
- const d=deviceSummaryFromHeaders(request.headers);
+ const d=deviceSummaryFromHeaders(request.headers,explicitModel);
  await db.prepare("INSERT INTO auth_visitor_devices(user_id,device_hash,device_type,operating_system,browser,device_model,first_seen_at,last_seen_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7) ON CONFLICT(user_id,device_hash) DO UPDATE SET device_type=excluded.device_type,operating_system=excluded.operating_system,browser=excluded.browser,device_model=excluded.device_model,last_seen_at=excluded.last_seen_at")
   .bind(userId,lockHash,d.deviceType,d.operatingSystem,d.browser,d.deviceModel,now).run();
  return true;
