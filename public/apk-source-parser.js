@@ -70,6 +70,16 @@
     if(parts.filter(p=>p.language==="html").length>1)
       issues.push("Lebih dari satu halaman HTML ditemukan; gunakan satu index.html agar halaman awal tidak ambigu.");
     const language=hasJava?"java":hasPython?"python":found.length?"html":null;
+    const htmlPart=parts.find(p=>p.language==="html")?.code||"";
+    if(language==="html"&&htmlPart){
+      if(/<html\b/i.test(htmlPart)&&!/<\/html\s*>/i.test(htmlPart))
+        issues.push("Kode HTML belum lengkap: tag penutup </html> hilang. Minta AI melanjutkan kode sebelum preview.");
+      for(const tag of ["script","style"]){
+        const openings=(htmlPart.match(new RegExp("<"+tag+"\\b[^>]*>","gi"))||[]).length;
+        const closings=(htmlPart.match(new RegExp("</"+tag+"\\s*>","gi"))||[]).length;
+        if(openings!==closings)issues.push("Tag "+tag+" tidak seimbang ("+openings+" dibuka, "+closings+" ditutup).");
+      }
+    }
     let source="";
     if(!issues.length&&language){
       source=(language==="html")
