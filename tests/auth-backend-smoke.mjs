@@ -7,7 +7,8 @@ const migration=fs.readFileSync(new URL("../migrations/0001_auth.sql",import.met
 const deviceMigration=fs.readFileSync(new URL("../migrations/0002_trusted_devices.sql",import.meta.url),"utf8");
 const moderationMigration=fs.readFileSync(new URL("../migrations/0003_account_moderation.sql",import.meta.url),"utf8");
 assert.ok(backend.includes("api.resend.com/emails"),"Email codes must be sent by the configured provider");
-assert.ok(backend.includes("turnstile/v0/siteverify"),"CAPTCHA must be verified server-side");
+assert.ok(!backend.includes("turnstile/v0/siteverify")&&!backend.includes("await captcha("),"Authentication must not require CAPTCHA");
+assert.ok(backend.includes('limited(request, "login", 6, 600000)'),"Login must remain rate-limited");
 assert.ok(backend.includes("PBKDF2"),"Passwords must be hashed");
 assert.ok(backend.includes("HttpOnly; Secure; SameSite=Lax"),"Sessions must use secure HttpOnly cookies");
 assert.ok(backend.includes("Number(row.attempts) >= 5"),"OTP attempts must be bounded");
@@ -39,13 +40,11 @@ const requiredAuthTables=["auth_users","auth_sessions","auth_verifications","aut
 const mockMigratedDB={prepare(){return {all:async()=>({results:requiredAuthTables.map(name=>({name}))})}}};
 const readyEnv={
   AUTH_DB:mockMigratedDB,
-  AUTH_SESSION_SECRET:"s".repeat(40),
-  TURNSTILE_SECRET_KEY:"turnstile-secret",
-  AUTH_TURNSTILE_SITE_KEY:"turnstile-site"
+  AUTH_SESSION_SECRET:"s".repeat(40)
 };
 const loginReady=await handleAuthRequest(new Request("https://aryanzz.example/api/auth/config"),readyEnv);
 const loginBody=await loginReady.json();
-assert.equal(loginBody.loginReady,true,"D1, session secret and Turnstile should enable server login");
+assert.equal(loginBody.loginReady,true,"D1 and session secret should enable server login");
 assert.equal(loginBody.schemaReady,true,"Login must inspect existing migration tables rather than the D1 binding alone");
 assert.deepEqual(loginBody.missingTables,[]);
 const missingTablesEnv={...readyEnv,AUTH_DB:{prepare(){return {all:async()=>({results:[{name:"auth_users"}]})}}}};
@@ -83,7 +82,7 @@ const aliasReady=await handleAuthRequest(new Request("https://aryanzz.example/ap
 const aliasBody=await aliasReady.json();
 assert.equal(aliasBody.loginReady,true);
 assert.equal(aliasBody.registrationReady,true);
-assert.equal(aliasBody.captchaSiteKey,"turnstile-site-alias");
+assert.equal(aliasBody.captchaRequired,false);
 assert.ok(!aliasBody.missingLogin.some(item=>item.includes("TURNSTILE")));
 
 assert.ok(backend.includes("auth_device_accounts"),"Server registration must use a persistent primary-device registry");
@@ -191,8 +190,8 @@ assert.match(wranglerSource,/ARYANZZ_D1_SCHEMA_BOOTSTRAP = "enabled"/,
 const authUI=fs.readFileSync(new URL("../public/auth-gate.js",import.meta.url),"utf8");
 assert.doesNotMatch(authUI,/if \(!config\.registrationReady\) return say\("Pendaftaran sementara ditutup/,
   "Local browser registration must not be blocked while verified email delivery is unavailable");
-assert.match(authUI,/if \(!checkLocalCaptcha\("aryReg"\)\) return/,
-  "Local-only signup should still require the browser verification puzzle");
+assert.doesNotMatch(authUI,/checkLocalCaptcha|takeCaptcha|loadCaptcha/,
+  "Local signup and login must not require CAPTCHA");
 assert.match(authUI,/password !== confirm/,
   "Local-only signup must reject mismatched password confirmation");
 assert.match(authUI,/localOnly:true/,
