@@ -148,7 +148,7 @@ $("aryApkUpload").addEventListener("change",async event=>{
  if(file.size>250000)return status("Ukuran kode maksimal 250 KB.",true);
  const ext=file.name.split(".").pop().toLowerCase(),newLang=({html:"html",htm:"html",js:"javascript",css:"css",java:"java",py:"python"})[ext];
  if(!newLang)return status("Format kode tidak didukung.",true);
- drafts[newLang]=await file.text();setLanguage(newLang);$("aryApkFileName").textContent=file.name;status("Source berhasil dimuat.");
+ const importedText=await file.text();setLanguage(newLang);codeBox.value=importedText;drafts[newLang]=importedText;validate();$("aryApkFileName").textContent=file.name;status("Source berhasil dimuat.");
 });
 $("aryApkIconInput").addEventListener("change",async event=>{
  const file=event.target.files?.[0];if(!file)return;
