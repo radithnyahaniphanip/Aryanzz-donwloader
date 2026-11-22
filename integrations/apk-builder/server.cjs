@@ -211,7 +211,7 @@ async function writeProject(dir,data){
   const files=[
     ["settings.gradle","pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name='GeneratedApp'\ninclude ':app'\n"],
     ["build.gradle","plugins { id 'com.android.application' version '8.9.2' apply false"+(data.language==="python"?"\n id 'com.chaquo.python' version '17.2.0' apply false":"")+" }\n"],
-    ["gradle.properties","org.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m\norg.gradle.workers.max=1\norg.gradle.parallel=false\nandroid.useAndroidX=true\n"],
+    ["gradle.properties","org.gradle.daemon=false\norg.gradle.jvmargs=-Xmx512m -XX:MaxMetaspaceSize=256m -Dfile.encoding=UTF-8 -Djdk.lang.Process.launchMechanism=FORK\norg.gradle.workers.max=1\norg.gradle.parallel=false\nandroid.useAndroidX=true\n"],
     ["app/build.gradle","plugins { id 'com.android.application'"+(data.language==="python"?"\n id 'com.chaquo.python'":"")+" }\nandroid { namespace '"+data.packageName+"'; compileSdk 35; defaultConfig { applicationId '"+data.packageName+"'; minSdk "+data.minSdk+"; targetSdk 35; versionCode "+data.versionCode+"; versionName '"+data.versionName+"' "+(data.language==="python"?"ndk { abiFilters 'arm64-v8a','armeabi-v7a' }":"")+" } }\n"+(data.language==="python"?"chaquopy { defaultConfig { version = '3.11' } }\n":"")],
     [main+"AndroidManifest.xml",manifest],
     [main+"java/"+data.packageName.replace(/\./g,"/")+"/MainActivity.java",data.language==="java"?data.source:data.language==="python"?pythonJavaFor(data.packageName,data.brandingRemoved):javaFor(data.packageName)],
@@ -241,13 +241,17 @@ async function compile(job){
     await writeProject(job.directory,job.data);
     job.percent=22;job.message="Memulai Gradle dan Android SDK…";
     await new Promise((resolve,reject)=>{
-      // Use a single Java VM to avoid a second daemon spawn denied by Railway.
-      // Java 17 vfork avoids EACCES from the JDK process spawn-helper.
+      // Match the client and requested Gradle JVM flags so --no-daemon can run
+      // in this Java process rather than spawning an inaccessible single-use daemon.
+      // Java 17's POSIX_SPAWN helper may return EACCES on containerized hosts;
+      // FORK bypasses jspawnhelper for unavoidable Android tool subprocesses.
       const p=spawn("/usr/lib/jvm/java-17-openjdk-amd64/bin/java",[
         "-Xmx512m","-XX:MaxMetaspaceSize=256m",
+        "-Dfile.encoding=UTF-8","-Djdk.lang.Process.launchMechanism=FORK",
+        "-Dorg.gradle.daemon=false",
         "-cp","/opt/gradle/lib/gradle-launcher-8.12.1.jar","org.gradle.launcher.GradleMain",
         "--no-daemon","--offline","--max-workers=1","--console=plain","--stacktrace",":app:assembleDebug"
-      ],{cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_TOOL_OPTIONS:""},stdio:["ignore","pipe","pipe"]});
+      ],{cwd:job.directory,env:{...process.env,GRADLE_USER_HOME:"/opt/aryanzz-gradle-cache",JAVA_TOOL_OPTIONS:"-Djdk.lang.Process.launchMechanism=FORK"},stdio:["ignore","pipe","pipe"]});
       let tail="",expired=false;
       const watchdog=setTimeout(()=>{expired=true;p.kill("SIGKILL");},600000);
       const ingest=chunk=>{

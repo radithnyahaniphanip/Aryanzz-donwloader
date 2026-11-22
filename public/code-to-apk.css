@@ -205,3 +205,7 @@ body.ary-apk-preview-open{overflow:hidden!important}
 /* Show an unobtrusive membership branding state; remove empty footer spacing. */
 .ary-apk-footer{justify-content:flex-end}
 .ary-apk-branding-status{font-size:12px;line-height:1.5;color:#a9d6e8;margin:10px 0 14px}
+
+/* Show the user source immediately; never leave an empty white iframe on mobile. */
+#codeToApk .ary-apk-preview iframe{background:#081327!important;color-scheme:dark}
+@media(max-width:810px){#codeToApk .ary-apk-preview iframe{height:min(68dvh,720px);min-height:360px}}

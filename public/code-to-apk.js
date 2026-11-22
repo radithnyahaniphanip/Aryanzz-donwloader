@@ -4,11 +4,30 @@ const $ = id => document.getElementById(id);
 const root = $("codeToApk"); if (!root) return;
 const codeBox=$("aryApkSource"),frame=$("aryApkPreview"),fullFrame=$("aryApkPreviewFull"),previewOverlay=$("aryApkPreviewOverlay");
 const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
-let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null,brandingRemoved=false;
+let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null,previewTimer=null,previewSource="",brandingRemoved=false;
 const DRAFT_KEY="aryanzz.apk.sourceDraft.v2";
 const readDraft=()=>{try{return localStorage.getItem(DRAFT_KEY)}catch{return null}};
 const storeDraft=()=>{try{localStorage.setItem(DRAFT_KEY,codeBox.value)}catch{}};
-function markDraftChanged(){clearTimeout(draftTimer);draftTimer=setTimeout(storeDraft,250);validate()}
+function markDraftChanged(){
+ clearTimeout(draftTimer);draftTimer=setTimeout(storeDraft,250);
+ validate();schedulePreview();
+}
+const EMPTY_PREVIEW='<!doctype html><html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#081327;color:#b7c9e3;font:14px system-ui;display:grid;place-items:center;min-height:90vh;text-align:center"><p>Tempel kode aplikasi untuk melihat preview otomatis.</p></body></html>';
+function schedulePreview(immediate=false){
+ clearTimeout(previewTimer);
+ previewTimer=setTimeout(()=>{
+  const info=sourceInfo();
+  if(!info.source.trim()||info.errors.length||info.language!=="html"){
+   previewSource="";
+   frame.srcdoc=EMPTY_PREVIEW;
+   return;
+  }
+  const next=html(info.source,brandingRemoved);
+  if(previewSource===next)return;
+  previewSource=next;
+  frame.srcdoc=next;
+ },immediate?0:650);
+}
 function isLargeInteractiveApp(source){
  return /<canvas\b|requestAnimationFrame\s*\(|\bgame[-_ ]?area\b|addEventListener\s*\(\s*["'](?:pointerdown|touchstart|touchmove|keydown)|\bphaser\b|\bthree\s*\.\s*(?:WebGLRenderer|Scene)\b/i.test(source);
 }
@@ -77,13 +96,11 @@ function html(source,unbranded=false){
 function preview(){
  const info=sourceInfo();
  if(info.errors.length||info.language!=="html")return status(info.errors.join(" ")||"Preview hanya untuk HTML, CSS atau JavaScript.",true);
- if(isLargeInteractiveApp(info.source)&&window.matchMedia("(max-width: 810px)").matches){
-  frame.srcdoc="";
-  openPreview(info);
- }else{
-  frame.srcdoc=html(info.source,brandingRemoved);
-  status("Preview asli berjalan. Ketuk Perbesar untuk tampilan layar besar.");
- }
+ const interactive=isLargeInteractiveApp(info.source);
+ const updated=html(info.source,brandingRemoved);
+ previewSource=updated;
+ frame.srcdoc=html(info.source,brandingRemoved);
+ status(interactive?"Preview game aktif dan bisa dimainkan. Gunakan Perbesar untuk layar penuh.":"Preview aplikasi aktif dan mengikuti kode.");
 }
 function requirements(info){
  const appNameOk=name().length>=2&&name().length<=40,pkgOk=/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/.test(pkg());
@@ -242,6 +259,7 @@ async function refreshBranding(){
   const data=await response.json();
   brandingRemoved=response.ok&&data.ok===true&&data.brandingRemoved===true;
  }catch{brandingRemoved=false;}
+ schedulePreview();
  const note=$("aryApkBrandingStatus");
  if(note)note.textContent=brandingRemoved
   ?"✓ APK tanpa watermark ARYANZZ — membership aktif."
@@ -315,7 +333,7 @@ $("aryApkClear").addEventListener("click",()=>{
  lastClearedSource=codeBox.value;
  codeBox.value="";codeBox.dispatchEvent(new Event("input",{bubbles:true}));
  storeDraft();$("aryApkUndoClear").hidden=false;
- frame.srcdoc="";closePreview();
+ previewSource="";frame.srcdoc=EMPTY_PREVIEW;closePreview();
  status("Kode dihapus. Gunakan Batalkan Hapus untuk memulihkan.");
 });
 $("aryApkUndoClear").addEventListener("click",()=>{
@@ -351,12 +369,12 @@ $("aryApkIconInput").addEventListener("change",async event=>{
 $("aryApkPreviewBtn").addEventListener("click",preview);
 $("aryApkExport").addEventListener("click",exportProject);
 $("aryApkBuild").addEventListener("click",build);
-renderLastApkVersion();validate();availability();
+renderLastApkVersion();validate();schedulePreview(true);availability();
 // SPA navigation can open this tool after the Android compiler finishes booting.
 // Recheck the real backend on every visit, not only on the first page load.
 document.addEventListener("click",event=>{
  const target=event.target instanceof Element?event.target.closest('[data-panel="codeToApk"]'):null;
- if(target)setTimeout(availability,60);
+ if(target){setTimeout(availability,60);schedulePreview(true);}
 });
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!root.hidden&&root.classList.contains("active"))availability()});
 window.addEventListener("aryanzz:membership-updated",refreshBranding);
