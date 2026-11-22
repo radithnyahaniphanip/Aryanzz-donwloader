@@ -1486,7 +1486,7 @@ function socialNetworkPlan(selected=0){
         if(ffmpeg)for(const name of [inputVideo,inputAudio,output])try{await ffmpeg.deleteFile(name)}catch{}
       }
     }
-    async function downloadFile(url, mode, quality, bar, progressText, info={}, requestedAudioFormat="mp3",progressMeta=null) {
+    async function downloadFile(url, mode, quality, bar, progressText, info={}, requestedAudioFormat="mp3",progressMeta=null,audioBitrate=192) {
       const hasSocialDownloadFormats=Array.isArray(info.formats)&&info.formats.some(item=>item?.downloadUrl);
       if(hasSocialDownloadFormats){
         const formats=Array.isArray(info.formats)?info.formats:[];
@@ -1586,7 +1586,7 @@ function socialNetworkPlan(selected=0){
           if(!total)throw new Error("Stream audio kosong.");
           const input=new Uint8Array(total);let offset=0;
           for(const chunk of chunks){input.set(chunk,offset);offset+=chunk.byteLength;}
-          const resultName=await convertYoutubeAudioStreamToMp3(input,check.extension,info,bar,progressText,progressMeta,192);
+          const resultName=await convertYoutubeAudioStreamToMp3(input,check.extension,info,bar,progressText,progressMeta,audioBitrate);
           remember(url,resultName,"audio",0);
           return resultName;
         }
@@ -2998,7 +2998,7 @@ function socialNetworkPlan(selected=0){
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
       const sourceAudioChoices=(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
-      const audioChoices=isYouTube&&sourceAudioChoices.length?[["mp3","MP3 · Konversi audio langsung"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]:sourceAudioChoices;
+      const audioChoices=!directMedia&&sourceAudioChoices.length?[["mp3","MP3 · Konversi audio langsung"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]:sourceAudioChoices;
       audioChoices.forEach(([value,label])=>{const option=make("option","",label);option.value=value;audioFormat.append(option)});
       audioFormat.hidden=true;
       const audioLabel=make("label","label","FORMAT AUDIO");
@@ -3070,7 +3070,7 @@ function socialNetworkPlan(selected=0){
         qualityLabel.style.opacity = mode.value === "audio" ? ".45" : "1";
         audioFormat.hidden=mode.value!=="audio"||directMedia||audioChoices.length===0;
         audioLabel.hidden=audioFormat.hidden;
-        audioBitrate.hidden=mode.value!=="audio"||!isYouTube||audioFormat.value!=="mp3";
+        audioBitrate.hidden=mode.value!=="audio"||directMedia||audioFormat.value!=="mp3";
         bitrateLabel.hidden=audioBitrate.hidden;
         start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):"⬇ Unduh MP4 langsung";
         speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
@@ -3104,7 +3104,7 @@ function socialNetworkPlan(selected=0){
           :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · Chrome mengelola kecepatan unduhan.";
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
-          const filename = isYouTube&&downloadInfo.providerName!=="Public API" ? await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3,undefined,Number(audioBitrate.value)||192) : await downloadFile(url.href, mode.value, Number(quality.value) || 0, bar, progressText, downloadInfo, audioFormat.value,progressMeta);
+          const filename = isYouTube&&downloadInfo.providerName!=="Public API" ? await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3,undefined,Number(audioBitrate.value)||192) : await downloadFile(url.href, mode.value, Number(quality.value) || 0, bar, progressText, downloadInfo, audioFormat.value,progressMeta,Number(audioBitrate.value)||192);
           start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "Unduhan dikirim ke Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="Unduhan dimulai otomatis di Chrome. Kamu bisa mengubah format atau kualitas dan mengunduh lagi dari tautan yang sama.";progressMeta.textContent="Nama file: "+filename+" · periksa notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
