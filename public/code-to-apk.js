@@ -14,6 +14,26 @@ const drafts={...samples};let lang="html",logoBytes=null,buildAvailable=false,bu
 function status(message,error=false){$("aryApkStatus").textContent=message;$("aryApkStatus").dataset.error=String(error)}
 function progress(percent,message){percent=Math.max(0,Math.min(100,Number(percent)||0));$("aryApkProgressFill").style.width=percent+"%";$("aryApkProgressNumber").textContent=Math.round(percent)+"%";$("aryApkProgressText").textContent=message}
 function name(){return $("aryApkName").value.trim()}
+const LAST_APK_VERSION_KEY="aryanzz.apk.lastSuccessfulVersion.v1";
+function renderLastApkVersion(){
+ const label=$("aryApkLastBuild");if(!label)return;
+ try{
+  const record=JSON.parse(localStorage.getItem(LAST_APK_VERSION_KEY)||"null");
+  if(!record||!record.timestamp||!record.name||!record.version)return;
+  const timestamp=new Date(record.timestamp);
+  label.textContent="Build terakhir: "+record.name+" · v"+record.version+" ("+String(record.language||"").toUpperCase()+") · "+(Number.isNaN(timestamp.getTime())?"":timestamp.toLocaleString("id-ID"))+".";
+ }catch{}
+}
+function saveLastApkVersion(){
+ try{
+  localStorage.setItem(LAST_APK_VERSION_KEY,JSON.stringify({
+   name:name(),version:$("aryApkVersionName").value.trim(),
+   code:Number($("aryApkVersionCode").value),language:lang,timestamp:Date.now()
+  }));
+ }catch{}
+ renderLastApkVersion();
+}
+
 function pkg(){return $("aryApkPackage").value.trim()}
 function setLanguage(value){
  if(!Object.hasOwn(drafts,value))return;drafts[lang]=codeBox.value;lang=value;codeBox.value=drafts[value];
@@ -187,7 +207,7 @@ async function build(){
    const url=new URL(out.downloadUrl,location.origin);
    if(url.origin!==location.origin||!url.pathname.startsWith("/api/apk-builder/download/"))throw Error("Tautan APK tidak valid.");
    const a=$("aryApkInstall");a.href=url.pathname+url.search;a.download=name().replace(/[^a-z0-9_-]/gi,"-")+".apk";a.hidden=false;
-   progress(100,"APK berhasil dikompilasi");status("APK siap diunduh. Instalasi harus disetujui pengguna Android.");return;
+   progress(100,"APK berhasil dikompilasi");saveLastApkVersion();status("APK siap diunduh. Instalasi harus disetujui pengguna Android.");return;
   }
   progress(Math.min(99,Number(out.percent)||0),out.message||"Kompilasi Android berlangsung…");
  }
@@ -227,7 +247,7 @@ $("aryApkIconInput").addEventListener("change",async event=>{
 $("aryApkPreviewBtn").addEventListener("click",preview);
 $("aryApkExport").addEventListener("click",exportProject);
 $("aryApkBuild").addEventListener("click",build);
-setLanguage("html");preview();availability();
+setLanguage("html");renderLastApkVersion();preview();availability();
 // SPA navigation can open this tool after the Android compiler finishes booting.
 // Recheck the real backend on every visit, not only on the first page load.
 document.addEventListener("click",event=>{
