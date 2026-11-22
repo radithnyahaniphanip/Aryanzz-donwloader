@@ -1,0 +1,57 @@
+/* Owner QA self test: only shown after server verifies ARYANZZ account eligibility. */
+#aiStudio .ary-ai-qa-launch{
+ display:block;min-height:38px;width:100%;font-size:12px;line-height:1.3;font-weight:800;
+ padding:9px 12px;background:linear-gradient(135deg,#334d83,#2c5c7e);border:1px solid #7197da;
+ border-radius:11px;color:#eef8ff;cursor:pointer;
+}
+#aiStudio .ary-ai-qa-launch[hidden],#aiStudio .ary-ai-qa-panel[hidden]{display:none!important}
+#aiStudio .ary-ai-qa-panel{z-index:12;overflow-y:auto;scrollbar-width:thin}
+#aiStudio .ary-ai-qa-head{flex-shrink:0}
+#aiStudio .ary-ai-qa-head strong{font-size:15px}
+#aiStudio .ary-ai-qa-content{display:grid;gap:12px;overflow-y:auto;min-height:0;padding-right:2px}
+#aiStudio .ary-ai-qa-content>p{font-size:12px;line-height:1.6;color:#c0d4e8;margin:0}
+#aiStudio .ary-ai-qa-content .ary-ai-qa-access{
+ font-weight:800;color:#b6edff;background:#102743;border:1px solid #355d87;border-radius:11px;padding:10px 12px
+}
+#aiStudio .ary-ai-qa-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#aiStudio .ary-ai-qa-actions button,#aiStudio .ary-ai-qa-apply-code{
+ min-height:42px;text-align:left;font:700 12px/1.4 system-ui;color:#eaf3ff;
+ padding:10px;border-radius:11px;background:#203759;border:1px solid #456a9b;cursor:pointer
+}
+#aiStudio .ary-ai-qa-actions button:hover,#aiStudio .ary-ai-qa-actions button:focus-visible{
+ border-color:#90d2ff;outline-offset:2px
+}
+#aiStudio .ary-ai-qa-actions button:disabled{opacity:.46;cursor:default}
+#aiStudio .ary-ai-qa-actions .ary-ai-qa-primary{
+ grid-column:1/-1;text-align:center;background:linear-gradient(115deg,#65489a,#2876b0);
+ border-color:#987ce7;font-size:13px
+}
+#aiStudio .ary-ai-qa-actions #aryAiQaStop{
+ background:#352631;border-color:#8b5763
+}
+#aiStudio .ary-ai-qa-results{
+ display:grid;gap:8px;max-height:280px;overflow-y:auto;min-height:0;padding:1px;
+}
+#aiStudio .ary-ai-qa-result{
+ display:grid;gap:5px;background:#14253e;border:1px solid #3a5276;
+ border-radius:11px;padding:10px 12px;overflow-wrap:anywhere
+}
+#aiStudio .ary-ai-qa-result strong{font-size:12px;color:#edf7ff}
+#aiStudio .ary-ai-qa-result small{font-size:11px;color:#bacfe3;line-height:1.5}
+#aiStudio .ary-ai-qa-result.ary-ai-qa-pass{border-color:#327a71;background:#122f35}
+#aiStudio .ary-ai-qa-result.ary-ai-qa-fail{border-color:#985b62;background:#33202f}
+#aiStudio .ary-ai-qa-media{display:grid;gap:10px;min-width:0}
+#aiStudio .ary-ai-qa-media-card{
+ display:grid;gap:8px;padding:12px;background:#14253b;
+ border:1px solid #425c82;border-radius:12px;min-width:0;
+}
+#aiStudio .ary-ai-qa-media-card strong{font-size:12px}
+#aiStudio .ary-ai-qa-media-card small{font-size:11px;color:#bcd1e5}
+#aiStudio .ary-ai-qa-media-card a{font-size:12px;color:#96d8ff;word-break:break-word}
+#aiStudio .ary-ai-qa-image{display:block;max-width:100%;height:auto;max-height:250px;object-fit:contain;border-radius:12px}
+@media(max-width:420px){
+ #aiStudio .ary-ai-qa-panel{inset:50px 4px 4px;padding:10px}
+ #aiStudio .ary-ai-qa-actions{grid-template-columns:1fr 1fr;gap:6px}
+ #aiStudio .ary-ai-qa-actions button{font-size:11px;padding:8px}
+ #aiStudio .ary-ai-qa-head strong{font-size:13px}
+}
