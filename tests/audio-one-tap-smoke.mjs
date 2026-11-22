@@ -5,6 +5,9 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const script=read("public/audio-direct-mp3.js"),page=read("public/downloader.js");
 const stylesheet=read("public/audio-result-clean.css");
 const requests=[],downloads=[];
+const bandcampSource="https://davsantmusic.bandcamp.com/track/time-for-it";
+const bandcampFile="https://aryanzz-donwloader.aryanz.workers.dev/api/social-file?url="+encodeURIComponent("https://cdn.example.net/preview.mp3")+"&source="+encodeURIComponent(bandcampSource)+"&ext=mp3&mode=audio";
+let bandcampMime="audio/mpeg",bandcampExt="mp3";
 const goodId="YE7VzlLtp-4",altId="dQw4w9WgXcQ";
 const events=[
  {title:"DJ TABOLA BALE - Official Audio",channel:"Verified artist",url:"https://www.youtube.com/watch?v="+goodId},
@@ -13,6 +16,13 @@ const events=[
 const reply=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
 const fakeFetch=async(path,options={})=>{
  requests.push({path,body:options.body?JSON.parse(options.body):null});
+ if(path==="/api/scrapr/public/audio/jobs")return reply({ok:true,id:"00000000-0000-0000-0000-000000000002"},202);
+ if(path==="/api/scrapr/public/audio/jobs/00000000-0000-0000-0000-000000000002")
+  return reply({ok:true,status:"failed",error:"Bandcamp extractor: client challenge"});
+ if(path==="/api/platform/info")return reply({ok:true,platform:"bandcamp",title:"Time for It",
+  formats:[{mode:"audio",verified:true,ext:bandcampExt,mimeType:bandcampMime,downloadUrl:bandcampFile}]});
+ if(String(path).startsWith("https://aryanzz-donwloader.aryanz.workers.dev/api/social-file?"))
+  return reply({ok:true,valid:true,mimeType:bandcampMime,extension:bandcampExt});
  if(path==="/api/search"||path==="/api/social/search"){
   const query=options.body?JSON.parse(options.body).query:"";
   if(query==="TWO COPIES SONG")return reply({ok:true,results:[
@@ -27,7 +37,7 @@ const fakeFetch=async(path,options={})=>{
  throw Error("Unexpected mock request "+path);
 };
 const context=vm.createContext({
- window:{},URL,AbortSignal,fetch:fakeFetch,console,
+ window:{},URL,AbortSignal,fetch:fakeFetch,console,location:{origin:"https://aryanzz-donwloader.aryanz.workers.dev"},
  setTimeout:callback=>{queueMicrotask(callback);return 1},
  document:{
   createElement(tag){
@@ -116,4 +126,16 @@ assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources re
 assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
+const beforeBandcamp=downloads.length;
+const recovered=await ctrl.download(bandcampSource,null,null,192);
+assert.equal(recovered,true,"Bandcamp challenge should recover through a verified same-source MP3");
+assert.equal(downloads.length,beforeBandcamp+1);
+assert.ok(downloads.at(-1).href.includes("/api/social-file?"));
+assert.ok(downloads.at(-1).href.includes(encodeURIComponent(bandcampSource)),
+ "Never replace original Bandcamp recording with YouTube or another provider");
+assert.ok(requests.some(r=>String(r.path).includes("probe=1")),"Verify actual MP3 bytes before offering fallback");
+bandcampMime="audio/mp4";bandcampExt="m4a";
+const denied=await ctrl.download(bandcampSource,null,null,192);
+assert.equal(denied,false,"Never relabel M4A or unverified audio as MP3");
+assert.equal(downloads.length,beforeBandcamp+1);
 console.log("ARYANZZ same-source MP3: Spotify cross-provider block, YouTube audio job and in-card source identity PASS");
