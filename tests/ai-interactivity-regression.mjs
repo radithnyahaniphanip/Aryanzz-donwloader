@@ -52,7 +52,8 @@ assert.deepEqual(AI_EFFORTS.map(e=>e.id),
 for(const id of ["ultra-extreme","astra-max"])assert.ok(html.includes('value="'+id+'"'));
 assert.ok(priceForAI(profileOf("astrarail"),AI_EFFORTS.at(-1),"image")<=500);
 const engine=read("src/ai-inference.js");
-assert.ok(engine.includes("requested<=1000"),"Low effort must have a smaller generation budget");
+assert.ok(engine.includes("const outputLimit=fast?"),"Only explicit fast chat should use the shorter generation budget");
+assert.ok(api.includes('fast:effort.id==="low"'),"Planner and reviewer must retain full token budget");
 for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED"]){
  assert.ok(read("wrangler.toml").includes(flag+' = "true"'),"Owner-authorized media flag missing: "+flag);
  assert.ok(api.includes(flag+'!=="true"'),"Media service must remain admin-configurable: "+flag);
