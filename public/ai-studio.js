@@ -114,7 +114,13 @@ function priceForChoice(){
  return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
 function updateCost(){
- const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
+ // Chat is the primary entry: explicitly requested media routes to existing,
+ // authenticated endpoints, with unchanged credit and moderation checks.
+ const automatic=mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=automatic?.kind||mode.value;
+ const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
+ const voiceScript=voice?(automatic?.voiceText|| (mode.value==="voice"?text:"")):"";
+ if(voice&&!voiceScript){note("Tuliskan naskah yang ingin dibacakan setelah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(prompt.value.length/200)*8):priceForChoice();
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
@@ -542,6 +548,41 @@ function newChat(){
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
  note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");prompt.focus();
 }
+function createMediaProgress(kind){
+ const labels={image:"Gambar AI",video:"Video MP4",voice:"Voice-over MP3",music:"Musik original MP3"};
+ const card=addMessage("assistant","");
+ const bubble=card.querySelector(".ary-ai-bubble");
+ bubble.classList.add("ary-ai-progress");
+ bubble.replaceChildren();
+ const heading=document.createElement("strong");heading.textContent="Menyiapkan "+(labels[kind]||"media");
+ const number=document.createElement("span");number.className="ary-ai-progress-percent";number.textContent="0%";
+ const row=document.createElement("div");row.className="ary-ai-progress-head";row.append(heading,number);
+ const bar=document.createElement("progress");bar.max=100;bar.value=0;
+ bar.setAttribute("aria-label","Estimasi tahapan pembuatan "+(labels[kind]||"media"));
+ const description=document.createElement("small");description.textContent="Mengirim permintaan ke penyedia…";
+ const caveat=document.createElement("small");caveat.className="ary-ai-progress-note";
+ caveat.textContent="Persentase ini perkiraan tahapan antarmuka, bukan progres render sebenarnya dari penyedia AI.";
+ bubble.append(row,bar,description,caveat);messages.scrollTop=messages.scrollHeight;
+ let finished=false;const begun=Date.now();
+ const duration={image:22000,video:105000,voice:20000,music:60000}[kind]||35000;
+ const set=(n,label)=>{
+  if(finished&&n<100)return;
+  const next=Math.max(Number(bar.value)||0,Math.min(100,Math.round(n)));
+  bar.value=next;number.textContent=next+"%";
+  if(label)description.textContent=label;
+ };
+ const timer=window.setInterval(()=>{
+  if(finished)return;
+  const elapsed=Date.now()-begun;
+  set(Math.min(90,Math.floor(10+80*(1-Math.exp(-elapsed/duration)))),"Penyedia sedang memproses "+(labels[kind]||"media")+"…");
+ },900);
+ return {
+  start(){set(5,"Permintaan dikirim ke mesin AI…");},
+  complete(){if(finished)return;window.clearInterval(timer);set(100,"Selesai · hasil telah diverifikasi");finished=true;},
+  fail(message){if(finished)return;window.clearInterval(timer);finished=true;description.textContent="Gagal: "+String(message||"Penyedia tidak merespons.").slice(0,160);card.classList.add("is-error");},
+  cancel(){window.clearInterval(timer);finished=true;card.remove();}
+ };
+}
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const text=prompt.value.trim();
@@ -550,7 +591,7 @@ async function send(){
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const image=mode.value==="image",video=mode.value==="video",voice=mode.value==="voice",music=mode.value==="music";
  if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
- if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(text.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
+ if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(voiceScript.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
  if(video&&isLongVideoRequest(text)){note("Permintaan video panjang melebihi batas satu klip (20 detik). Untuk 9 menit, buat storyboard dan beberapa klip lalu gabungkan di Video Editor. Kredit tidak dipotong.",true);return;}
  if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoRequestedDuration(text)+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
  if(image&&!membership.active){note("Pembuatan gambar tersedia untuk membership aktif. Pilih paket melalui menu Member.",true);return;}
@@ -559,7 +600,9 @@ async function send(){
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text,"",requestedThread);
- const stopThinking=thinkingIndicator();
+ const progress=(image||video||music||voice)?createMediaProgress(selectedMode):null;
+ const stopThinking=progress?()=>{}:thinkingIndicator();
+ progress?.start();
  prompt.value="";
  try{
   if(image){
@@ -570,11 +613,11 @@ async function send(){
    const data=await post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
    showMediaOutput(data,"music",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(voice){
-   const data=await post("voice",{text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"});
+   const data=await post("voice",{text:voiceScript,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"});
    showMediaOutput(data,"voice",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
-   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:Number(videoDuration.value),aspectRatio});
+   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value});
@@ -588,11 +631,12 @@ async function send(){
    }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
+  progress?.complete();
   void wallet();
  }catch(error){
   if(requestedView===viewVersion){
-   pending.remove();if(!prompt.value)prompt.value=text;note(error.message,true);
-  }else note("Permintaan sebelumnya gagal: "+error.message,true);
+   pending.remove();progress?.fail(error.message);if(!prompt.value)prompt.value=text;note(error.message,true);
+  }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet();
  }finally{stopThinking();setBusy(false);if(requestedView===viewVersion)prompt.focus();}
 }
