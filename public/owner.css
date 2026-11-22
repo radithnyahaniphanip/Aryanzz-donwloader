@@ -396,3 +396,89 @@ body[data-view="owner"] .nav button[data-nav="owner"]{font-weight:1000}
 #owner.ary-owner-v2 .ary-owner2-support-card{border-color:rgba(255,190,104,.45);background:linear-gradient(125deg,#352039,#2c203c 55%,#18243b);box-shadow:inset 0 1px rgba(255,224,160,.12),0 9px 28px rgba(0,0,0,.2)}
 #owner.ary-owner-v2 .ary-owner2-support-icon{background:linear-gradient(140deg,#ff9a45,#d94b8a);color:white}
 #owner.ary-owner-v2 .ary-owner2-support-card[href]:hover{box-shadow:0 0 26px rgba(255,166,90,.28);transform:translateY(-3px)}
+
+/* ARYANZZ owner analytics: readable on narrow Android and desktop screens. */
+#members .ary-members-admin[hidden],#members #aryMembersAccessNotice[hidden]{display:none!important}
+#members .ary-members-status,#members .ary-member-privacy{border-radius:15px}
+#members .ary-members-consent-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+#members .ary-members-consent-actions button,#members .ary-members-admin-head button,#members #aryMembersNext{
+  min-height:39px;padding:10px 14px;border-radius:11px;border:1px solid #476ea4;
+  background:linear-gradient(135deg,#1c436d,#122a50);color:#ecf7ff;
+  font-size:12px;font-weight:800;cursor:pointer;
+}
+#members .ary-members-consent-actions button:focus-visible,#members .ary-members-admin button:focus-visible{
+  outline:2px solid #86d9ff;outline-offset:3px
+}
+#members #aryVisitorConsentRevoke{background:#152136;border-color:#425570;color:#d4dfef}
+#members #aryVisitorConsentState{font-size:11px;line-height:1.65;color:#9fd7ff;overflow-wrap:anywhere}
+#members .ary-members-admin{
+  margin-top:18px;padding:18px;border-radius:18px;border:1px solid #36557e;
+  background:linear-gradient(145deg,#102340 0%,#0b1a2e 70%,#101730 100%);
+  color:#e7f1ff;min-width:0;box-shadow:0 16px 40px #02091438
+}
+#members .ary-members-admin-head{
+  display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+}
+#members .ary-members-admin-head small{font-size:10px;letter-spacing:.12em;font-weight:900;color:#7eccec}
+#members .ary-members-admin-head h3{font-size:20px;line-height:1.25;margin:5px 0 4px;color:#f3f9ff}
+#members .ary-members-admin-head p{font-size:12px;line-height:1.6;color:#a8bfd7;margin:0}
+#members .ary-members-dashboard-stats{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:19px;
+}
+#members .ary-members-dashboard-stats>div{
+  padding:14px 11px;border:1px solid #2e4a70;border-radius:13px;
+  background:linear-gradient(145deg,#172d4b,#122039);min-width:0
+}
+#members .ary-members-dashboard-stats b{
+  display:block;font-size:clamp(19px,3vw,29px);letter-spacing:-.04em;color:#fff;line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+#members .ary-members-dashboard-stats small{
+  display:block;color:#a7c4dd;font-size:11px;font-weight:700;margin-top:6px;line-height:1.35;
+}
+#members .ary-members-device-types{
+  margin-top:14px;padding:12px 14px;border:1px solid #2c486c;border-radius:12px;background:#0c1b30
+}
+#members .ary-members-device-types b{font-size:13px;color:#d6eafd}
+#members .ary-members-device-types p{font-size:12px;line-height:1.6;color:#a1bdd7;margin:4px 0 0}
+#members .ary-members-table-head{margin:18px 0 10px;display:grid;gap:7px}
+#members .ary-members-table-head label{font-size:12px;font-weight:750;color:#bfd4ec}
+#members .ary-members-table-head input{
+  color:#fff;background:#081729;border:1px solid #426080;border-radius:10px;
+  font:13px system-ui;width:100%;max-width:460px;min-height:42px;padding:10px 12px;
+}
+#members .ary-members-table-head input:focus-visible{outline:2px solid #68bfff;outline-offset:2px}
+#members .ary-members-table-scroll{
+  width:100%;max-width:100%;overflow-x:auto;overflow-y:visible;border:1px solid #334c70;
+  border-radius:12px;background:#091a30;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain;
+}
+#members .ary-members-table-scroll table{
+  border-collapse:collapse;width:100%;min-width:740px;color:#d9eafd;
+  text-align:left;font:12px/1.5 system-ui;
+}
+#members .ary-members-table-scroll th{
+  white-space:nowrap;font-size:11px;font-weight:850;color:#9fcdeb;
+  padding:12px 13px;background:#142a48;border-bottom:1px solid #38557c;
+}
+#members .ary-members-table-scroll td{
+  padding:11px 13px;border-bottom:1px solid #253f61;white-space:normal;overflow-wrap:anywhere;
+  vertical-align:top;
+}
+#members .ary-members-table-scroll tr:last-child td{border-bottom:0}
+#members .ary-members-table-scroll tbody tr:nth-child(even){background:#101f37}
+#members .ary-members-visitor-id{font-weight:800;color:#e4f7ff;min-width:155px}
+#members #aryMembersNext{margin-top:12px}
+#members #aryMembersStatus,#members .ary-members-footnote{
+  font-size:11px;line-height:1.65;color:#a7bed5;overflow-wrap:anywhere;margin:12px 0 0;
+}
+#members .ary-members-footnote{color:#8ea9c6}
+@media(max-width:620px){
+ #members .ary-members-admin{padding:12px}
+ #members .ary-members-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #members .ary-members-dashboard-stats>div{padding:12px 9px}
+ #members .ary-members-consent-actions{flex-direction:column}
+ #members .ary-members-consent-actions button{width:100%}
+ #members .ary-members-admin-head button{width:100%}
+ #members .ary-members-admin-head h3{font-size:17px}
+ #members .ary-members-table-scroll table{min-width:700px}
+}
