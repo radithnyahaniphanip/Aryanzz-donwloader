@@ -55,14 +55,14 @@ function render(text,data){
  for(const song of data.matches||[]){
   const card=document.createElement("article");card.className="music-match music-lyrics-candidate";
   const body=document.createElement("div");body.className="music-match-details";
-  const flag=document.createElement("span");flag.className="music-match-badge";flag.textContent=song.confidence+" · "+song.provider;
+  const flag=document.createElement("span");flag.className="music-match-badge";flag.textContent=song.confidence+" · "+song.provider+" · kandidat";
   const title=document.createElement("h3");title.textContent=song.title;
   const artist=document.createElement("p");artist.className="music-artist";artist.textContent=song.artist;
   body.append(flag,title,artist,outbound(song.title+" "+song.artist));
   card.append(body);root.append(card);
  }
  const note=document.createElement("p");note.className="music-result-note";
- note.textContent="Hasil hanya kandidat dari katalog publik. Remix, DJ instrumental, dan lirik yang tidak terindeks belum tentu dapat dikenali; tidak ada identifikasi fingerprint Shazam.";
+ note.textContent="Hasil katalog lirik tidak membuktikan video yang dipilih merupakan audio yang sama. Dengarkan lewat pemutar di bawah untuk memeriksa versi DJ/remix. Instrumental tanpa vokal tidak bisa dipastikan dari transkripsi lirik.";
  root.append(note,outbound(text));
  const first=data.matches?.[0];
  if(first)try{
@@ -90,7 +90,12 @@ async function find(){
    body:JSON.stringify({text:text.slice(0,280),mode}),credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!result.ok)throw Error(result.error||"Katalog belum tersedia.");
-  render(text,result);status(result.matches?.length?"Daftar kandidat tersedia. Periksa versi lagu.":"Belum ditemukan; gunakan tautan pencarian di bawah.");
+  render(text,result);
+  status(result.matches?.length?"Ada kandidat, bukan kepastian lagu dari audio. Periksa dan putar hasil video.":"Belum teridentifikasi. Coba pencarian video atau bagian vokal lain.");
+  const best=result.matches?.[0];
+  const youtubeQuery=best?best.title+" "+best.artist:mode==="title"?text:text.slice(0,95);
+  // Auto-load in-page candidate videos; no media autoplay and no automatic download.
+  void window.ARYANZZMusicPlayers?.search(youtubeQuery);
  }catch(error){render(text,{matches:[],message:String(error.message||error)});status(String(error.message||error),true)}
  finally{busySet(false)}
 }

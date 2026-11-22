@@ -66,3 +66,26 @@
 .music-finder-v3 #musicTimeHelp{text-align:left;font-size:11px;margin:0 0 8px}
 .music-finder-v3 .music-file-drop:focus-within{outline:2px solid #8bd5ff;outline-offset:3px}
 .music-finder-v3 .music-result-note{overflow-wrap:anywhere}
+
+/* Music Finder V4: playable result cards and Spotify embedding. */
+.music-platform-playback{margin-top:16px;padding:16px;border:1px solid #34567a;background:#0d2036;border-radius:18px;min-width:0}
+.music-platform-playback h3{margin:6px 0 8px;font-size:19px;color:#ecf7ff}
+.music-platform-playback header p,.music-spotify-inline p{margin:7px 0 11px;color:#a6bad6;font-size:12px;line-height:1.6}
+.music-platform-playback .music-action{margin:8px 0 10px;min-height:44px;width:100%}
+.music-youtube-results{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.music-video-result{display:flex;gap:12px;min-width:0;padding:10px;border:1px solid #344b6b;border-radius:13px;background:#101e36}
+.music-video-result img{flex:0 0 120px;width:120px;max-width:38%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#172a42}
+.music-video-result-body{min-width:0;flex:1}
+.music-video-result-body b{display:block;color:#e8f6ff;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.music-video-result-body small{display:block;color:#95b0cb;font-size:10px;line-height:1.5;margin-top:4px}
+.music-video-result .music-result-links{gap:7px;margin-top:8px}
+.music-inline-button{padding:7px 10px;border-radius:9px;border:1px solid #5587ad;background:#143756;color:#e3f8ff;font-size:11px;font-weight:800;cursor:pointer}
+.music-inline-button:hover,.music-inline-button:focus-visible{background:#215079}
+.music-inline-player{margin:14px 0;border-radius:15px;background:#061424;border:1px solid #335779;overflow:hidden;padding:10px}
+.music-inline-player[hidden],.music-platform-playback [hidden]{display:none!important}
+.music-inline-player-top{display:flex;justify-content:space-between;align-items:center;margin:0 0 9px;gap:8px;font-size:11px}
+.music-inline-player iframe{display:block;width:100%;border:0;border-radius:12px;aspect-ratio:16/9;min-height:210px;background:#000}
+#musicSpotifyFrame{aspect-ratio:auto;min-height:165px;height:170px}
+.music-spotify-inline{margin-top:17px;border-top:1px solid #2d4a67;padding-top:16px}
+.music-spotify-inline #musicSpotifyLink{width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:520px){.music-video-result{flex-direction:column}.music-video-result img{width:100%;max-width:100%;aspect-ratio:16/9;height:auto}.music-inline-player iframe{min-height:180px}}
