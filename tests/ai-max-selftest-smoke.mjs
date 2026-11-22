@@ -16,9 +16,9 @@ assert.ok(QA_AI_LIMITS.chat>=specs.reduce((n,v)=>n+v.messages,0),
 assert.equal(QA_AI_DAILY_CREDITS,900,"QA must use capped virtual credits and not mint purchases");
 const sumModels=AI_PROFILES.reduce((sum,p)=>sum+priceForAI(p,AI_EFFORTS[0],"chat"),0);
 const sumEfforts=AI_EFFORTS.reduce((sum,e)=>sum+priceForAI(AI_PROFILES[0],e,"chat"),0);
-const sum=sumModels+sumEfforts+priceForAI(profileOf("throxfolr"),AI_EFFORTS[0],"chat")+
+const sum=sumModels+sumEfforts+2+priceForAI(profileOf("throxfolr"),AI_EFFORTS[0],"chat")+
  priceForAI(profileOf("topux"),AI_EFFORTS[0],"image")+8+60+videoCostForEffort("high");
-assert.equal(sum,246,"Single full QA pass estimated credits must match browser confirmation");
+assert.equal(sum,248,"Single full QA pass estimated credits must match browser confirmation");
 assert.ok(sum<=QA_AI_DAILY_CREDITS,"Complete one-pass QA must fit daily virtual-credit budget");
 assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T08:00:00+07:00")));
 assert.ok(!qaAiEligible("ARY-SOMEOTHERID",Date.parse("2026-11-23T08:00:00+07:00")));
@@ -42,7 +42,7 @@ assert.ok(ui.includes('credentials:"same-origin"'),"QA must use signed-in sessio
 for(const id of ["aryAiQaToggle","aryAiQaPanel","aryAiQaClose","aryAiQaResults","aryAiQaProgress","aryAiQaStop","aryAiQaMedia"]){
  assert.ok(markup.includes('id="'+id+'"'),"Missing QA interface "+id);
 }
-for(const id of ["config","models","efforts","code","image","voice","music","video","all"]){
+for(const id of ["config","tools","models","efforts","web","gaul","code","image","voice","music","video","all"]){
  assert.ok(markup.includes('data-ary-ai-qa="'+id+'"'),"Missing real QA action: "+id);
 }
 assert.ok(markup.includes('/ai-qa-selftest.js?v=__ARYANZZ_VERSION__'));
