@@ -69,7 +69,12 @@ const status={
  append(...els){this.inner.push(...els);}
 };
 const button={textContent:"⬇ Download MP3",disabled:false};
-const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"spotify"},button,status,192);
+const rejected=await ctrl.downloadSmart({
+ url:"https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",title:"DJ TABOLA BALE",platform:"spotify"
+},button,status,192);
+assert.equal(rejected,false,"Spotify link must not become a YouTube MP3");
+assert.equal(requests.length,0,"No other-provider search or extractor call for Spotify");
+const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"youtube"},button,status,192);
 assert.equal(ok,true);
 assert.ok(requests.some(r=>r.path==="/api/search"&&r.body.query==="DJ TABOLA BALE"));
 const job=requests.find(r=>r.path==="/api/scrapr/youtube/audio/jobs");
@@ -87,7 +92,7 @@ const statusAmbiguous={
 };
 const ambiguousButton={textContent:"⬇ Download MP3",disabled:false};
 const ambiguous=await ctrl.downloadMatchingTrack(
- {title:"TWO COPIES SONG",artist:"",platform:"spotify"},ambiguousButton,statusAmbiguous,192);
+ {title:"TWO COPIES SONG",artist:"",platform:"youtube"},ambiguousButton,statusAmbiguous,192);
 assert.equal(ambiguous,false,"Ambiguous uploads require a user choice");
 const choiceList=statusAmbiguous.inner.find(x=>x?.className==="ary-audio-inline-choices");
 assert.ok(choiceList,"Show matching audio choices within the existing result card");
@@ -104,4 +109,4 @@ assert.ok(page.includes('window.ARYANZZAudioMP3?.downloadSmart?.({'));
 assert.ok(page.includes('downloadState.hidden=false;'));
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
-console.log("ARYANZZ Spotify one-tap MP3: song identity, remix rejection, no wrong artist, server job, in-card ambiguous-song selection, MP3 browser handoff PASS");
+console.log("ARYANZZ same-source MP3: Spotify cross-provider block, YouTube audio job and in-card source identity PASS");
