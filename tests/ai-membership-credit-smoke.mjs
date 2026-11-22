@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {MEMBERSHIP_AI_CREDITS,FREE_MESSAGES,FREE_WINDOW_MS,creditsForPlan,
  grantVerifiedMembershipCredits,freeWindow,reserveFreeMessage,memberEntitlement} from "../src/ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,featuredAiProfile,canUseProfile,priceForAI,publicAiCatalog,profileOf,effortOf} from "../src/ai-models.js";
@@ -147,4 +148,28 @@ assert.equal(beforeRefund.remaining,9);
 const refunded=await reserveFreeMessage(freeDb,who,now+FREE_WINDOW_MS+1000);
 assert.ok(refunded);await refunded.refund();
 assert.equal((await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000)).remaining,9);
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const aiServer=read("src/ai-studio.js"),aiBrowser=read("public/ai-studio.js"),
+ membershipBrowser=read("public/membership-ui.js"),membershipStore=read("src/membership-store.js");
+assert.equal(aiServer.split('const selection=chooseModel(body,membership);').length-1,3,
+ "Chat, image, voice/music should validate requested model; chat uses a different declaration");
+assert.ok(aiServer.includes('const {profile,effort}=selection;'),
+ "Media must use an authorized selected ARYANZZ model");
+for(const provider of ['engine:"xai/grok-tts"','engine:"google/lyria-3"','engine:"pruna/p-video"']){
+ assert.ok(aiServer.includes(provider),"Brand profile must not masquerade as generation provider: "+provider);
+}
+assert.ok(aiBrowser.includes('post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value'),
+ "Music prompt must carry selected model to server");
+assert.ok(aiBrowser.includes('post("voice",{text,threadId:requestedThread,model:modelChoice.value'),
+ "Voice over must carry selected model to server");
+assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
+ "UI must select the plan's featured model on first entry");
+for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
+ "Throls Pro 3.7","Astrail 4.0","Ultra 4.4","HX Ultra 4.9",
+ "Astra Rail","Zoux Ultra","Throx Folr","Hour Fix"])
+ assert.ok(membershipBrowser.includes(name),"Membership flagship text missing: "+name);
+assert.ok(!membershipBrowser.includes('ary-membership-ai-credits"'),
+ "Remove the duplicated ARYANZZ Credits badge from every membership card");
+assert.ok(!membershipStore.includes("ARYANZZ Credits AI: "),
+ "API must not append duplicate credit-benefit rows");
 console.log("ARYANZZ Membership AI credit stacking, idempotent verified receipts, model entitlements, effort costs and free five-hour quota PASS");
