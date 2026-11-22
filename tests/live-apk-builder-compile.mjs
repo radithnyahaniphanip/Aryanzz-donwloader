@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// Verify HTML APK on Chaquopy-enabled Railway after single-JVM Gradle permissions fix.
+// Final e2e: HTML and Python after matching JVM args prevent Gradle daemon fork.
 // This is a one-time read-only QA of build infrastructure except for creating
 // short-lived test APK jobs. No real accounts, credentials, or payments used.
 const origin = "https://aryanzz-donwloader.aryanz.workers.dev";
