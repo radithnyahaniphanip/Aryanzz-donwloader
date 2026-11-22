@@ -137,7 +137,13 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiQaToggle").click();
    await page.locator("#aryAiQaPanel").waitFor({state:"visible",timeout:6000});
    await page.locator('[data-ary-ai-qa="config"]').click();
-   await page.locator("#aryAiQaResults .ary-ai-qa-result").first().waitFor({state:"visible",timeout:8000});
+   await page.locator("#aryAiQaResults .ary-ai-qa-result").first().waitFor({state:"attached",timeout:12000});
+   // A delayed startup wallet response must not close MAX QA after it is opened.
+   // In regression #45064478712 a result existed but became hidden mid-test.
+   await page.waitForTimeout(1100);
+   const qaVisible=await page.locator("#aryAiQaPanel").isVisible();
+   const qaState=await page.locator("#aryAiQaAccess").textContent();
+   assert.ok(qaVisible,label+" MAX QA panel unexpectedly hid after test: "+qaState);
    assert.match(await page.locator("#aryAiQaResults").innerText(),/Konfigurasi server/);
    await page.route("**/api/ai/voice",async route=>route.fulfill({
     status:502,contentType:"application/json",
