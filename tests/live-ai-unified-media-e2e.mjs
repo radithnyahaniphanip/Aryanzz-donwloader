@@ -4,6 +4,7 @@
  * No real model, Cloudflare media generator, membership grant or payment is used.
  */
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {pathToFileURL} from "node:url";
 import {publicAiCatalog} from "../src/ai-models.js";
 const path=process.env.PLAYWRIGHT_MODULE||"/tmp/aryanzz-qa/node_modules/playwright/index.mjs";
@@ -23,6 +24,12 @@ async function run(viewport,mobile){
  const calls=[],pageErrors=[],failed=[];
  let count=0,simulateFailure=null;
  page.on("pageerror",error=>pageErrors.push(String(error.message||error).slice(0,200)));
+ // The PR is a draft and not deployed to production: exercise the proposed
+ // browser implementation in the actual public HTML without changing the live
+ // site, replacing only its AI Studio client script from this checked-out PR.
+ await page.route("**/ai-studio.js?*",route=>route.fulfill({status:200,
+  contentType:"application/javascript; charset=utf-8",
+  body:readFileSync(new URL("../public/ai-studio.js",import.meta.url),"utf8")}));
  await page.route("**/api/auth/guest/bootstrap",route=>route.fulfill({status:200,contentType:"application/json",
   body:JSON.stringify({ok:true,guest:true})}));
  await page.route("**/api/membership/me",route=>route.fulfill({status:200,contentType:"application/json",
