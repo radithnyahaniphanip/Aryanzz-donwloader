@@ -12,7 +12,7 @@
 2. In GitHub repository Settings → Secrets and variables → Actions → New repository secret, add **GROQ_API_KEY**, **GEMINI_API_KEY**, and **OPENROUTER_API_KEY**. Never paste key values in chats, HTML, JavaScript bundles, D1, or a public commit.
 3. The deployment workflow `.github/workflows/deploy-cloudflare.yml` syncs only nonempty secrets via `wrangler secret put`; existing secrets remain unchanged when a GitHub secret is absent. You may alternatively set the same secrets privately on the Worker via Cloudflare Dashboard.
 4. Deploy the main branch, then verify `/api/ai/status` reports configured providers and log in to see allowed providers in AI Settings. Test actual inference, not just the configured flags.
-5. To use ChatGPT as an upstream model, provision a **separately billed OPENAI_API_KEY**, which is not included in a ChatGPT subscription; **never** put it on the free-model router. Default model for Groq is `openai/gpt-oss-20b`, Gemini `gemini-2.5-flash-lite`, and OpenRouter `openrouter/free`. Verify provider-specific eligibility, geographical restrictions, current rate limits and billing separately.
+5. To use ChatGPT as an upstream model, provision a **separately billed OPENAI_API_KEY**, which is not included in a ChatGPT subscription; **never** put it on the free-model router. Default model for Groq is `openai/gpt-oss-20b`, Gemini `gemini-3.1-flash-lite`, and OpenRouter `openrouter/free`. Verify provider-specific eligibility, geographical restrictions, current rate limits and billing separately.
 6. Set provider-side budgets and alerts: “free” is limited and does not guarantee zero expense on a billing-enabled key. The Worker configuration enables routing only when an actual secret is present.
 
 ## Tests
