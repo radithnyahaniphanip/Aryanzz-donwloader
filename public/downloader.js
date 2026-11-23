@@ -2091,6 +2091,10 @@ function socialNetworkPlan(selected=0){
     // Capture playlist intent before network resolution: this also determines
     // which empty-state message to show when the source returns no streams.
     const pendingIntent=window.ARYANZZMediaIntent;
+    const chatDownloadIntent=window.ARYANZZChatDownloadIntent;
+    const chatDownloadMode=chatDownloadIntent?.url===url.href&&["video","audio"].includes(chatDownloadIntent.mode)
+      ?chatDownloadIntent.mode:null;
+    if(chatDownloadIntent)delete window.ARYANZZChatDownloadIntent;
     const mediaKinds=window.ARYANZZLinkMediaKinds;
     // Link media kind is ALWAYS detected from public-source evidence. The
     // user's playlist/audio intent is retained independently of post type.
@@ -3292,6 +3296,28 @@ function socialNetworkPlan(selected=0){
           activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
         }
       });
+      // A direct chat download click can continue after real media format
+      // validation. Never send a download when the source has no supported
+      // file, or when a subsequent inspection superseded this request.
+      if(chatDownloadMode&&runId===analysisRunId){
+        mode.value=chatDownloadMode;
+        if(chatDownloadMode==="audio"&&audioFormat.querySelector('option[value="mp3"]'))
+          audioFormat.value="mp3";
+        mode.dispatchEvent(new Event("change"));
+        const supported=mode.value===chatDownloadMode&&
+         !mode.selectedOptions[0]?.disabled&&!start.disabled;
+        if(supported){
+          setTimeout(()=>{
+            if(runId===analysisRunId&&start.isConnected&&!start.disabled&&
+              mode.value===chatDownloadMode)start.click();
+          },0);
+        }else{
+          progressMeta.textContent=chatDownloadMode==="audio"?
+           "MP3 belum tersedia untuk sumber ini. Tidak ada file palsu yang diunduh.":
+           "MP4 belum tersedia dari sumber ini. Pilih tautan/kualitas lain.";
+          progressMeta.classList.add("warning");
+        }
+      }
     } catch (error) {
       mediaKinds?.report({info:{},photos:0});
       showError(out,error,url.href);
