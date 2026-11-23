@@ -85,14 +85,14 @@
     const id = $("profileRandomId"), copy = $("profileCopyId"), logout = $("accountLogout"), desc = $("profileIdDescription");
     if (id && user) { id.textContent = user.id; id.classList.toggle("ary-developer-id", isDeveloper); id.setAttribute("aria-label", "ID akun ARYANZZ"); }
     if (copy && user) copy.dataset.accountId = user.id;
-    if (logout) logout.hidden = !user;
+    if (logout) logout.hidden = !user || user.role === "guest";
     const accountButton=$("aryAccountOpen"),accountStatus=$("aryAccountStatus");
-    if(accountButton){accountButton.textContent=user?"Akun aktif":"Masuk / Daftar";accountButton.disabled=!!user;}
-    if(accountStatus)accountStatus.textContent=user?(localOnly?"Akun lokal · browser ini":"Akun tersinkron"):"Pengunjung · ID perangkat aktif";
+    if(accountButton){accountButton.textContent=user?.role==="guest"?"Masuk / Daftar":user?"Akun aktif":"Masuk / Daftar";accountButton.disabled=!!user&&user.role!=="guest";}
+    if(accountStatus)accountStatus.textContent=user?.role==="guest"?"Pengunjung · ID perangkat aktif":user?(localOnly?"Akun lokal · browser ini":"Akun tersinkron"):"Sesi akun belum aktif";
     if (desc) desc.textContent = localOnly ? "ID akun lokal pada browser ini." : "ID akun ARYANZZ.";
     const accountEmail = $("profileAccountEmail"), accountNote = $("profileAccountNote");
     if (accountEmail) accountEmail.textContent = user ? (storedEmail(user) || "Email belum tercatat pada akun ini") : "Belum terhubung";
-    if (accountNote) accountNote.textContent = "● " + (user ? (localOnly ? "Akun tersimpan di browser ini" : "Akun tersimpan di server ARYANZZ") : "Belum ada sesi akun aktif");
+    if (accountNote) accountNote.textContent = "● " + (user ? user.role==="guest"?"ID pengunjung ARYANZZ tersimpan":localOnly ? "Akun tersimpan di browser ini" : "Akun tersimpan di server ARYANZZ" : "Belum ada sesi akun aktif");
     const editor = $("ownerLinkEditor"), security = $("securityCenter"), ownerEdit = $("ownerEditProfile");
     if (editor) editor.hidden=!isDeveloper;
     if (security) security.hidden=!isDeveloper;
@@ -578,6 +578,13 @@
       try{
         const current=await get("/api/auth/me");
         if(current.user && current.user.role!=="guest"){setUser(current.user,false);return;}
+        // Returning guest IDs already have a server session and device-lock
+        // cookie. Do not show the signup modal again on every refresh.
+        if(current.user?.role==="guest"){
+          let known="";
+          try{known=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
+          if(known===current.user.id){setUser({...current.user,guest:true},false);return;}
+        }
       }catch(error){
         if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED"){showModerationBlock(error.message);return;}
       }
@@ -598,7 +605,12 @@
     // First-time visitors see the actual signup/login UI immediately.
     // The guest bootstrap runs after auth initialization, so it cannot
     // silently hide the modal before an account is established.
-    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen){
+    // Reopening the registration modal on every refresh made returning
+    // visitors believe their account had disappeared. New visitors still get
+    // the first-visit onboarding; existing accounts restore via the cookie.
+    let priorIdentity="";
+    try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
+    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity)){
       openAccount("register");
       say("Buat akun dengan ID ARYANZZ, atau pilih Masuk jika sudah memiliki akun.");
     }
