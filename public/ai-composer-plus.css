@@ -159,6 +159,14 @@
 #aiStudio .ary-ai-media-frame{display:block;width:100%;aspect-ratio:16/9;min-height:130px;height:auto;border:0;border-radius:11px;background:#000}
 #aiStudio .ary-ai-media-provider-note{display:block;font-size:10px;color:#9aacc5;margin-top:5px;line-height:1.4}
 #aiStudio .ary-ai-media-playing{border-color:#8975cf;box-shadow:0 0 0 1px #8975cf33}
+/* Animation reflects an explicitly opened player, never an assumed playback state. */
+#aiStudio .ary-ai-media-playing{animation:aryAiPlayerFocus 2.4s ease-in-out infinite}
+#aiStudio .ary-ai-media-playing .ary-ai-media-cover{transform-origin:center;animation:aryAiCoverBreathe 3.2s ease-in-out infinite}
+@keyframes aryAiPlayerFocus{0%,100%{box-shadow:0 0 0 1px #8975cf33}50%{box-shadow:0 0 0 3px #8975cf44}}
+@keyframes aryAiCoverBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@media(prefers-reduced-motion:reduce){
+ #aiStudio .ary-ai-media-playing,#aiStudio .ary-ai-media-playing .ary-ai-media-cover{animation:none!important}
+}
 @media(max-width:440px){
  #aiStudio .ary-ai-media-finder{padding:9px}
  #aiStudio .ary-ai-media-result{gap:8px;padding:7px}

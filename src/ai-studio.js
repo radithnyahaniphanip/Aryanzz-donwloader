@@ -13,6 +13,7 @@ import {solveVerifiedElementaryMath,isQuickChatQuestion,isCodeMergeRequest,isSep
 import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
+import {musicLookupIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -54,11 +55,13 @@ export function groundedVisionSynthesisPrompt(question,captions){
   "Tugas pengguna: "+String(question||"").slice(0,1000),
   "ANALISIS GAMBAR YANG TELAH DIBACA:",
   descriptions,
-  "Buat jawaban akhir dalam bahasa Indonesia yang benar-benar menjawab maksud pengguna, bukan sekadar mengulang label atau teks pada foto.",
+  "Urutan kerja: (1) pahami pertanyaan atau judul yang diketik pengguna; (2) identifikasi hal yang benar-benar terlihat pada setiap foto, termasuk teks, tombol dan pesan kesalahan; (3) hubungkan temuan dengan maksud pengguna; (4) berikan langkah praktis dan prioritas.",
+  "Untuk keluhan, screenshot aplikasi, error, atau kendala: pisahkan gejala yang tampak dari dugaan penyebab, sebut bagian yang perlu diperiksa, berikan solusi yang bisa diuji, dan cara memastikan perbaikan berhasil. Jawab keluhan, bukan sekadar mengulang atau menyalin screenshot.",
+  "Untuk foto pelajaran: identifikasi soal dan data yang terbaca, tunjukkan rumus atau penalaran bila relevan, verifikasi jawaban; jika angka tak terbaca jangan mengarang.",
+  "Untuk foto produk, desain, dan dokumen: sesuaikan analisis dengan instruksi pengguna—fungsi, manfaat, makna, saran revisi dan batasan foto. Jangan mengganti tugas menjadi tutorial lain.",
   "Jika diminta jelaskan model/kemampuan ARYANZZ: bedakan nama model, tingkat penalaran, fungsi, manfaat, cara memilih, batasan akses, dan contoh penggunaannya. Nama model dan tingkat kemampuan adalah pengaturan aplikasi, BUKAN bukti adanya mesin AI berbeda.",
-  "Jika ditanya definisi/fungsi/manfaat/cara pakai: gunakan paragraf terstruktur untuk setiap aspek dan contoh nyata. Sebut foto yang menjadi dasar tiap kesimpulan.",
-  "Bandingkan kedua foto bila ada hubungan dan terangkan perbedaannya. Hindari klaim yang tak tampak dari gambar. Jika teks tidak terbaca, akui bagian yang tidak pasti.",
-  "Jangan menambah detail teknis seperti harga atau kemampuan model yang tidak didukung bukti. Gunakan bahasa yang natural, ringkas tetapi substantif."
+  "Bandingkan beberapa foto jika terkait dan jelaskan perbedaannya; sebut foto mana yang mendukung temuan. Jangan mengarang isi gambar, identitas, kemampuan sistem, atau hasil perbaikan yang belum diuji.",
+  "Jawab langsung dalam Bahasa Indonesia, gunakan paragraf rapi dan poin seperlunya. Akui tulisan yang buram atau informasi yang tidak dapat diverifikasi."
  ].join("\n\n");
 }
 export function moondreamVisionRequest(image,question){
@@ -540,7 +543,9 @@ export async function handleAIStudio(request,env){
    // Photo bytes are request-only and are never persisted to D1.
    for(let index=0;index<images.length;index+=2){
     const batch=await Promise.all(images.slice(index,index+2).map(async(image,offset)=>{
-     const number=index+offset+1,question="Foto "+number+" dari "+images.length+". Pertanyaan pengguna: "+prompt;
+      const number=index+offset+1,question="Foto "+number+" dari "+images.length+
+       ". Pahami dulu objek, tampilan dan teks yang benar-benar terlihat; lalu cocokkan dengan pertanyaan/judul pengguna: "+prompt+
+       ". Jika screenshot error, baca pesan yang tampak dan kenali fitur terkait. Jangan mengarang tulisan yang buram.";
      let caption="",engine="";
      let cfError=null;
      // First try a dedicated vision model without Meta's separate license
@@ -661,7 +666,28 @@ export async function handleAIStudio(request,env){
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  const selection=chooseModel(body,membership);
+  // Music lookup uses the real public search API, not a paid generator or LLM tutorial.
+   const priorMusicMessage=!file&&thread?(await db.prepare(
+    "SELECT content FROM ai_messages WHERE thread_id=?1 AND role='user' ORDER BY created_at DESC LIMIT 1"
+   ).bind(thread.id).first())?.content:"";
+   const mediaLookup=!file?musicLookupIntent(text,priorMusicMessage):null;
+   if(mediaLookup){
+    if(!await quota(db,"user:"+user.id,"music_discovery",60))return reply({
+     ok:false,code:"AI_MEDIA_SEARCH_RATE_LIMIT",error:"Batas pencarian musik tercapai. Coba kembali nanti."},429);
+    const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
+    const answer=mediaLookup.recommendations?"Rekomendasi lagu dari hasil pencarian:":"Hasil musik untuk "+mediaLookup.displayQuery+":";
+    if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
+     .bind(threadId,user.id,"Musik · "+mediaLookup.displayQuery.slice(0,55),now).run();
+    const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
+    await db.batch([
+     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
+     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
+     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
+    ]);
+    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
+     mediaLookup,credits:await visibleAiCredits(db,user,membership),spent:0,provider:"public-search",sources:[],toolSuggestions:[]});
+   }
+   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
@@ -807,7 +833,8 @@ export async function handleAIStudio(request,env){
    // open-ended factual claim can be checked by software.
    const mathHelp=educationalGuidance(text);
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
-   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp;
+   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
+     " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",
