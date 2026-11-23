@@ -73,6 +73,7 @@ jobs:
         run: |
           node tests/guest-access-smoke.mjs
           node tests/pages-alternate-smoke.mjs
+          node tests/ai-photo-artifact-enhancement-smoke.mjs
           npm run test:release
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
