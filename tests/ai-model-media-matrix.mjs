@@ -108,6 +108,16 @@ status=await (await handleAIStudio(new Request("https://aryanzz.test/api/ai/stat
 for(const key of ["videoEnabled","voiceEnabled","musicEnabled"])assert.equal(status[key],true);
 assert.equal(status.providerReadiness.probeType,"configuration-only");
 assert.equal(status.providerReadiness.liveInferenceVerified,false);
+const externalOnly=await (await handleAIStudio(
+ new Request("https://aryanzz.test/api/ai/status"),{
+  AUTH_DB:mockD1,ARYANZZ_EXTERNAL_AI_ENABLED:"true",
+  OPENAI_API_KEY:"test_secret_only",ARYANZZ_VIDEO_ENABLED:"true",
+  ARYANZZ_VOICE_ENABLED:"true",ARYANZZ_MUSIC_ENABLED:"true"
+ })).json();
+assert.equal(externalOnly.ready,true,"External API alone must keep chat available");
+assert.equal(externalOnly.providers.openai,true);
+for(const key of ["videoEnabled","voiceEnabled","musicEnabled"])
+ assert.equal(externalOnly[key],false,"External text API does not make Cloudflare media available");
 const noPaidProviders={AI:{run:async()=>{}},OPENAI_API_KEY:"secret-no-opt-in"};
 assert.equal(providerStatus(noPaidProviders).openai,false);
 assert.equal(selectChatProvider(noPaidProviders,"auto","Buat coding",{allowExternal:false}),"aryanzz");
