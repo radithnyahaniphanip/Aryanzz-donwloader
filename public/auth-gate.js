@@ -186,8 +186,18 @@
     if (!saveLocalSession(user)) { say("Sesi lokal tidak dapat disimpan. Aktifkan penyimpanan browser.", true); return; }
     setUser(user, true); say("Berhasil masuk ke akun ARYANZZ pada browser ini.");
   }
+  function selectedRegisterMethod(){
+    return $("aryRegMethod")?.value==="email"&&config.registrationReady?"email":"id";
+  }
   function syncRegistrationMode(){
-    const idOnly=config.ready&&!config.registrationReady;
+    const method=$("aryRegMethod"),emailEnabled=config.registrationReady===true;
+    if(method){
+      const emailOption=method.querySelector('option[value="email"]');
+      if(emailOption)emailOption.disabled=!emailEnabled;
+      if(!emailEnabled&&method.value==="email")method.value="id";
+      method.disabled=!config.ready;
+    }
+    const idOnly=config.ready&&selectedRegisterMethod()==="id";
     const emailInput=$("aryRegEmail");
     if(emailInput){
       emailInput.required=!idOnly;
@@ -197,9 +207,13 @@
     const hint=$("aryAuthModeHint");
     if(hint){
       hint.textContent=idOnly
-        ?"Daftar tanpa email · ID ARYANZZ yang sudah ada akan mendapatkan password."
-        :"Akun lokal hanya tersedia di browser ini.";
-      hint.hidden=!!config.registrationReady;
+        ?"Daftar tanpa email: ID pengunjung ARYANZZ di perangkat ini akan diaktifkan dengan password. Simpan ID dan password."
+        :config.emailSandboxMode
+          ?"Mode email pengujian Resend: OTP hanya bisa dikirim ke alamat email terotorisasi di akun Resend. Untuk pelanggan umum, pilih daftar tanpa email."
+          :config.registrationReady
+            ?"Kode OTP dikirim ke email yang kamu gunakan. ID ARYANZZ di perangkat ini tetap dipertahankan."
+            :"Akun lokal tersimpan pada browser ini; layanan email server belum aktif.";
+      hint.hidden=false;
     }
     const button=$("aryRegisterSubmit");
     if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
@@ -208,16 +222,21 @@
     event.preventDefault();
     const fullName = $("aryRegName").value.trim(), email = normalizeEmail($("aryRegEmail").value), password = $("aryRegPassword").value, confirm = $("aryRegPasswordConfirm").value;
     if (fullName.length < 2 || fullName.length > 80) return say("Nama lengkap harus 2–80 karakter.", true);
-    if (!(config.ready&&!config.registrationReady) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
+    const idOnly=config.ready&&selectedRegisterMethod()==="id";
+    if (!idOnly && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
     if (!validPassword(password)) return say("Password minimal 12 karakter, gunakan huruf besar, huruf kecil, angka, dan simbol.", true);
     if (password !== confirm) return say("Konfirmasi password harus sama persis dengan password utama.", true);
     const button = $("aryRegisterSubmit"); button.disabled = true; button.textContent = "Memproses pendaftaran…";
     try {
       const deviceHash = await currentDeviceHash();
-      if(config.ready&&!config.registrationReady){
-        if(window.ARYANZZGuestAccess?.restoreGuest){
-          try{await window.ARYANZZGuestAccess.restoreGuest()}catch{}
-        }
+      if(config.ready){
+        // Both ID and email registration must start from the authenticated
+        // guest session issued by the server on this same browser.
+        const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
+        if(!guest?.ok||guest.user?.role!=="guest")
+          throw new Error("ID pengunjung belum siap atau sudah aktif. Muat ulang halaman; untuk akun yang sudah aktif gunakan Masuk.");
+      }
+      if(idOnly){
         const result=await post("/api/auth/guest/claim",{
           fullName,password,passwordConfirm:confirm,deviceHash
         });
@@ -227,7 +246,7 @@
         say(result.message||"ID ARYANZZ berhasil diaktifkan. Kamu sekarang dapat masuk dengan ID dan password.");
         return;
       }
-      if (config.ready && config.registrationReady) {
+      if (config.ready && config.registrationReady && selectedRegisterMethod()==="email") {
         const result = await post("/api/auth/register/start", {
           fullName, email, password, passwordConfirm: confirm,
           deviceHash
@@ -265,7 +284,7 @@
         deviceHash: await currentDeviceHash()
       });
       setUser(result.user, false); pendingEmail = "";
-      say("Email berhasil diverifikasi. Akun tersimpan di server ARYANZZ.");
+      say(result.message||"Email berhasil diverifikasi. ID ARYANZZ dipertahankan dan akun tersimpan di server.");
     } catch (error) { say(error.message, true); }
     finally { button.disabled = false; }
   }
@@ -476,6 +495,7 @@
     initStrength("aryRegPassword","aryStrengthBar","aryStrengthLabel"); initStrength("aryResetPassword","aryResetStrengthBar","aryResetStrengthLabel");
     document.querySelectorAll("[data-auth-mode]").forEach(button => button.addEventListener("click", () => mode(button.dataset.authMode)));
     $("aryRegisterForm")?.addEventListener("submit", register); $("aryLoginForm")?.addEventListener("submit", login);
+    $("aryRegMethod")?.addEventListener("change",syncRegistrationMode);
     $("aryRegisterVerifyForm")?.addEventListener("submit", verifyRegister); $("aryLegacyVerifyForm")?.addEventListener("submit", verifyLegacy);
     $("aryResetStartForm")?.addEventListener("submit", startReset); $("aryResetVerifyForm")?.addEventListener("submit", verifyReset);
     $("aryForgotPassword")?.addEventListener("click", () => mode("reset")); $("aryBackToLogin")?.addEventListener("click", () => mode("login"));
@@ -492,10 +512,13 @@
       if(window.ARYANZZGuestAccess?.restoreGuest){try{await window.ARYANZZGuestAccess.restoreGuest()}catch{}}
       say("Kamu sudah keluar dari akun.");
     });
-    config = { ready:false, registrationReady:false, moderationReady:false, missingLogin:[], missingRegistration:[] };
+    config = { ready:false, registrationReady:false, emailSandboxMode:false, moderationReady:false, missingLogin:[], missingRegistration:[] };
     try {
       const remoteConfig = await get("/api/auth/config");
-      config = { ready: remoteConfig.loginReady === true || remoteConfig.ready === true, registrationReady: remoteConfig.registrationReady === true, moderationReady:remoteConfig.moderationReady===true, missingLogin:Array.isArray(remoteConfig.missingLogin)?remoteConfig.missingLogin:[], missingRegistration:Array.isArray(remoteConfig.missingRegistration)?remoteConfig.missingRegistration:[] };
+      config = { ready: remoteConfig.loginReady === true || remoteConfig.ready === true, registrationReady: remoteConfig.registrationReady === true,
+        emailSandboxMode:remoteConfig.emailSandboxMode===true, moderationReady:remoteConfig.moderationReady===true,
+        missingLogin:Array.isArray(remoteConfig.missingLogin)?remoteConfig.missingLogin:[],
+        missingRegistration:Array.isArray(remoteConfig.missingRegistration)?remoteConfig.missingRegistration:[] };
     } catch(error) {
       if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED"){showModerationBlock(error.message);return;}
     }
@@ -511,7 +534,9 @@
     if(authWasOpened)showStep(selectedAuthStep);
     else mode("login");
     if(!authWasOpened&&$("aryAuthTitle"))$("aryAuthTitle").textContent="Masuk atau daftar ARYANZZ";
-    if($("aryAuthIntro"))$("aryAuthIntro").querySelector("p")?.replaceChildren(document.createTextNode("Buat akun untuk menyimpan identitasmu. Akun lokal tersimpan di browser ini; akun server dapat disinkronkan dan digunakan untuk Membership."));
+    if($("aryAuthIntro"))$("aryAuthIntro").querySelector("p")?.replaceChildren(document.createTextNode(
+      "Aktifkan ID ARYANZZ tanpa email, atau pilih verifikasi email bila tersedia. Satu ID tersimpan untuk akun dan Membership."
+    ));
     if(config.ready){
       try{
         const current=await get("/api/auth/me");
