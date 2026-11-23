@@ -50,15 +50,15 @@ store(); // Persist removal of retired advertising-release notifications.
 // Old release-feed text contains raw internal filenames and duplicate
 // phrases. Keep useful changes readable on small Android displays.
 const shorten=(value,max=180)=>{
- const clean=String(value||"").replace(/\\s+/g," ").replace(/\\b(?:src|public|tests)\\/[\\w./-]+\\b/g,"fitur terkait")
-  .replace(/\\b[\\w-]+\\.(?:js|css|mjs|toml)\\b/gi,"fitur terkait")
-  .replace(/Fitur terdampak:\\s*/gi,"").replace(/\\s*[·|]\\s*$/g,"").trim();
+ const clean=String(value||"").replace(/\s+/g," ").replace(/\b(?:src|public|tests)\/[\w./-]+\b/g,"fitur terkait")
+  .replace(/\b[\w-]+\.(?:js|css|mjs|toml)\b/gi,"fitur terkait")
+  .replace(/Fitur terdampak:\s*/gi,"").replace(/\s*[·|]\s*$/g,"").trim();
  if(clean.length<=max)return clean;
  const sliced=clean.slice(0,max-1),end=sliced.lastIndexOf(" ");
- return sliced.slice(0,end>max*.65?end:sliced.length).replace(/[,:;\\s]+$/,"")+"…";
+ return sliced.slice(0,end>max*.65?end:sliced.length).replace(/[,:;\s]+$/,"")+"…";
 };
 function digestLine(note){
- const title=String(note.title||"Pembaruan").replace(/\\s*·\\s*[a-f0-9]{6}$/i,"");
+ const title=String(note.title||"Pembaruan").replace(/\s*·\s*[a-f0-9]{6}$/i,"");
  const category=title.split(" · ").slice(1).join(" · ")||"ARYANZZ";
  const area=shorten(category.replace(/[-_]/g," "),48);
  const body=String(note.body||"");
@@ -71,7 +71,7 @@ function digestLine(note){
 function tidyReleaseItem(item){
  if(!String(item.id||"").startsWith("v2-update-"))return item;
  const details=(Array.isArray(item.details)?item.details:[]).map(d=>
-  shorten(String(d).replace(/^(?:Pembaruan|Fitur baru|Perbaikan bug)\\s*·\\s*/i,""),220));
+  shorten(String(d).replace(/^(?:Pembaruan|Fitur baru|Perbaikan bug)\s*·\s*/i,""),220));
  const title="Pembaruan ARYANZZ";
  const body="Rangkuman perbaikan terbaru. Ketuk rincian untuk membaca setiap perubahan.";
  return {...item,title,body,details:[...new Set(details)]};
