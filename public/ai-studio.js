@@ -20,6 +20,7 @@ function videoRequestedDuration(text){
 }
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
+let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 const COST={chat:1,image:5};
@@ -162,6 +163,7 @@ function setBusy(value){
  busy=value;const lockNavigation=value&&mode.value!=="chat";
  $("aryAiSend").disabled=value||!!moderation.blocked;$("aryAiNew").disabled=lockNavigation;
  $("aryAiNewTop").disabled=lockNavigation;$("aryAiDelete").disabled=value;
+ updateThreadSelection();
  mode.disabled=value;prompt.disabled=false;
  modelChoice.disabled=value;effortChoice.disabled=value;
  $("aryAiSend").textContent=value?"…":"➤";
@@ -599,13 +601,59 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
 }
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
- for(const row of data.threads||[]){
-  const b=document.createElement("button");b.type="button";b.title=row.title;
-  b.textContent=asText(row.title).slice(0,75);b.classList.toggle("active",threadId===row.id);
-  b.addEventListener("click",()=>openThread(row.id));threadList.append(b);
+ threadRows=Array.isArray(data.threads)?data.threads:[];
+ const visibleIds=new Set(threadRows.map(x=>x.id));
+ selectedThreadIds=new Set([...selectedThreadIds].filter(id=>visibleIds.has(id)));
+ for(const row of threadRows){
+  const wrap=document.createElement("div");wrap.className="ary-ai-thread-choice";
+  const checkbox=document.createElement("input");
+  checkbox.type="checkbox";checkbox.className="ary-ai-thread-select";
+  checkbox.checked=selectAllHistory||selectedThreadIds.has(row.id);
+  checkbox.setAttribute("aria-label","Pilih percakapan "+asText(row.title).slice(0,60));
+  checkbox.addEventListener("change",()=>{
+   if(checkbox.checked)selectedThreadIds.add(row.id);
+   else{selectedThreadIds.delete(row.id);selectAllHistory=false;}
+   updateThreadSelection();
+  });
+  const button=document.createElement("button");button.type="button";button.title=row.title;
+  button.textContent=asText(row.title).slice(0,75);
+  button.classList.toggle("active",threadId===row.id);
+  button.addEventListener("click",()=>openThread(row.id));
+  wrap.append(checkbox,button);threadList.append(wrap);
  }
- if(!threadList.children.length){const x=document.createElement("span");x.className="ary-ai-thread-empty";x.textContent="Belum ada riwayat percakapan.";threadList.append(x);}
+ if(!threadRows.length){
+  const x=document.createElement("span");x.className="ary-ai-thread-empty";
+  x.textContent="Belum ada riwayat percakapan.";threadList.append(x);
+ }
+ updateThreadSelection();
 }
+function updateThreadSelection(){
+ const visible=threadList.querySelectorAll(".ary-ai-thread-select");
+ const checked=[...visible].filter(el=>el.checked).length;
+ const select=$("aryAiSelectAll");
+ if(select){select.textContent=selectAllHistory?"✓ Semua dipilih":"✓ Pilih semua";select.disabled=!threadRows.length||busy;}
+ const button=$("aryAiDeleteSelected");
+ if(button){button.disabled=busy||!checked;button.textContent="Hapus terpilih ("+checked+")";}
+}
+async function deleteSelectedThreads(){
+ if(busy)return;
+ const ids=selectAllHistory?[]:[...selectedThreadIds];
+ if(!selectAllHistory&&!ids.length){note("Centang percakapan atau tekan Pilih semua.");return;}
+ const count=selectAllHistory?"seluruh riwayat akun ini, termasuk yang belum terlihat di daftar":ids.length+" percakapan yang dipilih";
+ if(!confirm("Hapus permanen "+count+"? Tindakan ini tidak bisa dibatalkan."))return;
+ const button=$("aryAiDeleteSelected");if(button)button.disabled=true;
+ try{
+  const result=await post("delete-bulk",{all:selectAllHistory,ids,confirm:"HAPUS CHAT"});
+  selectedThreadIds.clear();selectAllHistory=false;
+  if(result.deletedCount&&(!threadId||ids.includes(threadId)||!ids.length)){
+   viewVersion++;threadId=null;lastAnswer="";lastImage="";showEmpty();
+  }
+  await listThreads();
+  note(result.deletedCount+" percakapan berhasil dihapus dari akun ini.");
+ }catch(error){note(error.message,true);}
+ finally{updateThreadSelection();}
+}
+
 async function openThread(id){
  if(busy&&mode.value!=="chat")return;
  const requestedView=++viewVersion;openingThread=true;
@@ -939,6 +987,13 @@ $("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classLi
 $("aryAiShade").addEventListener("click",()=>toggleHistory(false));
 $("aryAiNew").addEventListener("click",newChat);$("aryAiNewTop").addEventListener("click",newChat);
 $("aryAiDelete").addEventListener("click",()=>void remove());
+$("aryAiSelectAll")?.addEventListener("click",()=>{
+ selectAllHistory=!selectAllHistory;
+ selectedThreadIds=selectAllHistory?new Set(threadRows.map(x=>x.id)):new Set();
+ threadList.querySelectorAll(".ary-ai-thread-select").forEach(x=>{x.checked=selectAllHistory;});
+ updateThreadSelection();
+});
+$("aryAiDeleteSelected")?.addEventListener("click",()=>void deleteSelectedThreads());
 const openMembership=()=>{if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("membership");};
 $("aryAiBuyCredits").addEventListener("click",openMembership);
 $("aryAiProfileTopUp").addEventListener("click",openMembership);
