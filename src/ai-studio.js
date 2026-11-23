@@ -652,7 +652,7 @@ export async function handleAIStudio(request,env){
    (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
    priceForAI(profile,effort,"chat"),freeMode=false;
   // Guard against burning through the owner's external free API limits.
-  const sharedFree=!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
+  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
    allowed.some(p=>p!=="aryanzz");
   let sharedQuotaReserved=false;
   if(sharedFree){
