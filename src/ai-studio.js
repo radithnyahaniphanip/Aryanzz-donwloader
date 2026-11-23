@@ -112,8 +112,13 @@ async function getProviderPreference(db,userId){
  await ensureProviderPreferences(db);
  const row=await db.prepare("SELECT provider_id AS provider FROM ai_provider_preferences_v2 WHERE user_id=?1").bind(userId).first();
  if(row)return providerOf(row.provider)||"auto";
- const legacy=await db.prepare("SELECT provider_id AS provider FROM ai_provider_preferences WHERE user_id=?1").bind(userId).first();
- return providerOf(legacy?.provider)||"auto";
+ try{
+  const legacy=await db.prepare("SELECT provider_id AS provider FROM ai_provider_preferences WHERE user_id=?1").bind(userId).first();
+  return providerOf(legacy?.provider)||"auto";
+ }catch{
+  // A newly provisioned D1 database may have v2 but no legacy table.
+  return "auto";
+ }
 }
 async function saveProviderPreference(db,userId,provider){
  await ensureProviderPreferences(db);
