@@ -9,8 +9,8 @@ const d1={
   let args=[];
   // D1 accepts numbered ?1 placeholders, whereas node:sqlite expects plain
   // positional ? placeholders. Preserve repeated bind indexes explicitly.
-  const indexes=[...sql.matchAll(/\\?(\\d+)/g)].map(x=>Number(x[1])-1);
-  const query=sql.replace(/\\?\\d+/g,"?");
+  const indexes=[...sql.matchAll(/\?(\d+)/g)].map(x=>Number(x[1])-1);
+  const query=sql.replace(/\?\d+/g,"?");
   const values=()=>indexes.length?indexes.map(i=>args[i]):args;
   return {
    bind(...entries){args=entries;return this;},
