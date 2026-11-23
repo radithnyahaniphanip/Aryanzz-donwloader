@@ -6,7 +6,7 @@
   window.ARYANZZAccountOpen = false;
   document.documentElement.classList.toggle("ary-owner-mode", ownerMode);
   const USERS_KEY = "aryanzz.local.accounts.v94", SESSION_KEY = "aryanzz.local.session.v94", DEVICE_KEY = "aryanzz.device.key.v1";
-  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false;
+  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false, verifiedPostResetLoginId = "";
 
   const say = (value, error = false) => { if (message) { message.textContent = value; message.classList.toggle("is-error", !!error); } };
   function showModerationBlock(reason){
@@ -198,6 +198,11 @@
       method.disabled=!config.ready;
     }
     const idOnly=config.ready&&selectedRegisterMethod()==="id";
+    const assignedWrap=$("aryRegAssignedIdWrap");
+    if(assignedWrap){
+      assignedWrap.hidden=!idOnly;
+      assignedWrap.style.display=idOnly?"":"none";
+    }
     const emailInput=$("aryRegEmail");
     if(emailInput){
       emailInput.required=!idOnly;
@@ -218,6 +223,16 @@
     const button=$("aryRegisterSubmit");
     if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
   }
+  async function ensureAssignedId(){
+    if(selectedRegisterMethod()!=="id")return;
+    const input=$("aryRegAssignedId");
+    if(!input||/^ARY-[A-Z0-9]{10}$/.test(input.value))return;
+    try{
+      const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
+      if(guest?.ok&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user?.id||"")))
+        input.value=String(guest.user.id);
+    }catch{}
+  }
   async function register(event) {
     event.preventDefault();
     const fullName = $("aryRegName").value.trim(), email = normalizeEmail($("aryRegEmail").value), password = $("aryRegPassword").value, confirm = $("aryRegPasswordConfirm").value;
@@ -235,6 +250,8 @@
         const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
         if(!guest?.ok||guest.user?.role!=="guest")
           throw new Error("ID pengunjung belum siap atau sudah aktif. Muat ulang halaman; untuk akun yang sudah aktif gunakan Masuk.");
+        if($("aryRegAssignedId")&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user.id||"")))
+          $("aryRegAssignedId").value=String(guest.user.id);
       }
       if(idOnly){
         const result=await post("/api/auth/guest/claim",{
@@ -294,15 +311,25 @@
   }
   async function login(event) {
     event.preventDefault();
-    const identifier = $("aryLoginIdentifier").value.trim(), password = $("aryLoginPassword").value;
+    const enteredIdentifier=$("aryLoginIdentifier").value.trim(),password=$("aryLoginPassword").value;
+    const validEntered=/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(enteredIdentifier);
+    // Mobile Chrome password managers can replace the ARY ID with the signup
+    // full name when focus moves to the password field. A successful original-
+    // device reset provides a server-verified ID; prefer that ID only if the
+    // autofilled value is not a valid ID or email.
+    const identifier=verifiedPostResetLoginId&&!validEntered
+      ?verifiedPostResetLoginId:enteredIdentifier;
+    if(identifier!==enteredIdentifier)$("aryLoginIdentifier").value=identifier;
 
     if (!identifier || !password) return say("Masukkan email/ID dan password.", true);
+    if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(identifier))
+      return say("Kolom login harus memakai ID ARYANZZ (ARY-XXXXXXXXXX) atau email, bukan nama lengkap. Periksa autofill Chrome.",true);
     const button = $("aryLoginSubmit"); button.disabled = true; button.textContent = "Memeriksa…";
     try {
       if (config.ready) {
         try {
           const result = await post("/api/auth/login", { identifier, password, deviceHash: await currentDeviceHash() });
-          setUser(result.user, false); $("aryLegacyMigrate").hidden = true;
+          setUser(result.user, false); verifiedPostResetLoginId=""; $("aryLegacyMigrate").hidden = true;
           say(result.message || "Berhasil masuk. Akun ditemukan menggunakan email atau ID ARYANZZ.");
           return;
         } catch (error) {
@@ -460,6 +487,7 @@
       // reset state. Using normalizedEmail() here lowercased ID accounts and
       // could leave the login form pointing at the wrong identity.
       const verifiedLoginIdentity = resetUsesIdAccount ? String(resetVerifiedUserId||"").toUpperCase() : email;
+      verifiedPostResetLoginId=resetUsesIdAccount?verifiedLoginIdentity:"";
       resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false; resetUsesIdAccount = false;
       $("aryResetPassword").value = ""; $("aryResetPasswordConfirm").value = "";
       $("aryResetPassword").disabled = true; $("aryResetPasswordConfirm").disabled = true;
@@ -488,6 +516,7 @@
     window.ARYANZZAccountOpen=true;
     if(gate){gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
     mode(initialMode==="register"?"register":"login");
+    if(initialMode==="register")void ensureAssignedId();
     // Do not autofocus a hidden login field when opening registration on
     // Android: this could reopen the keyboard and obscure the active form.
   }
@@ -503,7 +532,7 @@
     initStrength("aryRegPassword","aryStrengthBar","aryStrengthLabel"); initStrength("aryResetPassword","aryResetStrengthBar","aryResetStrengthLabel");
     document.querySelectorAll("[data-auth-mode]").forEach(button => button.addEventListener("click", () => mode(button.dataset.authMode)));
     $("aryRegisterForm")?.addEventListener("submit", register); $("aryLoginForm")?.addEventListener("submit", login);
-    $("aryRegMethod")?.addEventListener("change",syncRegistrationMode);
+    $("aryRegMethod")?.addEventListener("change",()=>{syncRegistrationMode();void ensureAssignedId();});
     $("aryRegisterVerifyForm")?.addEventListener("submit", verifyRegister); $("aryLegacyVerifyForm")?.addEventListener("submit", verifyLegacy);
     $("aryResetStartForm")?.addEventListener("submit", startReset); $("aryResetVerifyForm")?.addEventListener("submit", verifyReset);
     $("aryForgotPassword")?.addEventListener("click", () => mode("reset")); $("aryBackToLogin")?.addEventListener("click", () => mode("login"));
