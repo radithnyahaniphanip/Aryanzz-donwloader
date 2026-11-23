@@ -3037,8 +3037,12 @@ function socialNetworkPlan(selected=0){
       const hasCompatibleProviderAudio=item=>providerAudioFormats.some(audio=>(item.ext==="webm"?["webm","opus","ogg"]:["m4a","aac","mp3"]).includes(String(audio.ext||"").toLowerCase())&&(!item.instance||!audio.instance||item.instance===audio.instance));
       const qualityFormats=isYouTube?youtubeInstantMp4Formats(info)
         :hasProviderDownloadFormats?(info.formats||[]).filter(item=>item.mode==="video"&&item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||hasCompatibleProviderAudio(item))):info.formats||[];
+      const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true;
+      // Never fabricate 2K/4K/8K: only enumerate genuine validated source
+      // variants. Premium Ultra/Max yearly unlocks heights beyond 1080p.
       const heights = Array.isArray(qualityFormats)
-        ? [...new Set(qualityFormats.map(item => Number(typeof item === "number" ? item : item.height)).filter(n => Number.isFinite(n)&&n>=100&&n<=1440))].sort((a,b) => a-b)
+        ? [...new Set(qualityFormats.map(item => Number(typeof item === "number" ? item : item.height))
+          .filter(n => Number.isFinite(n)&&n>=100&&n<=(premiumResolutions?4320:1080)))].sort((a,b) => a-b)
         : [];
       const progressiveHeights=[...new Set((qualityFormats||[]).filter(item=>item.mode==="video"&&["mp4","m4v","webm"].includes(item.ext)&&!item.videoOnly&&Number(item.height)>0).map(item=>Number(item.height)))].sort((a,b)=>a-b);
       const adaptiveHeights=[...new Set((info.formats||[]).filter(item=>item.mode==="video"&&["mp4","webm"].includes(item.ext)&&item.videoOnly&&Number(item.height)>0).map(item=>Number(item.height)))].sort((a,b)=>a-b);
@@ -3050,7 +3054,7 @@ function socialNetworkPlan(selected=0){
         else{mode.value="video";if(audioOption)audioOption.disabled=true}
         mode.disabled=true;
       }else{
-        const available = heights.length ? heights : (isYouTube||hasProviderDownloadFormats?[]:[360,480,720,1080,1440]);
+        const available = heights.length ? heights : (isYouTube||hasProviderDownloadFormats?[]:[360,480,720,1080]);
         // Prefer a real HD/FHD source by default, not a 360p source
         // when a genuine 720p or 1080p stream is available.
         const quickHeight=available.filter(height=>height>=720&&height<=1080).sort((a,b)=>b-a)[0]||available.filter(height=>height<=1080).sort((a,b)=>b-a)[0]||available[0]||0;
@@ -3061,14 +3065,15 @@ function socialNetworkPlan(selected=0){
           const advertisedYouTubeHeights=[...new Set((info.formats||[])
             .filter(item=>item?.mode==="video"&&Number(item.height)>0&&["mp4","webm","m4v"].includes(String(item.ext||"").toLowerCase()))
             .map(item=>Number(item.height)))];
+          const labelQuality=value=>value===1440?"2K (1440p)":value===2160?"4K (2160p)":value===4320?"8K (4320p)":value+"p";
           const qualityOptions=isYouTube
-            ?available.map(value=>[value,value+"p · MP4 + audio asli"])
+            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])
             :available.map(value=>{
               const candidates=(qualityFormats||[]).filter(item=>Number(item.height)===Number(value));
               const best=candidates.slice().sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
               const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
               const size=estimate.bytes?" · "+(estimate.exact?"":"±")+formatDownloadSize(estimate.bytes):"";
-              return [value,value+"p · tersedia"+size+(best?.videoOnly?" · gabung audio":"")];
+              return [value,labelQuality(value)+" · tersedia"+size+(best?.videoOnly?" · gabung audio":"")];
             });
           qualityOptions.forEach(([value,label]) => {
             const option = make("option", "", label);
@@ -3092,19 +3097,19 @@ function socialNetworkPlan(selected=0){
         qualityHint.hidden=mode.value==="audio"||(!isYouTube&&!hasProviderDownloadFormats&&!directMedia);
         if(qualityHint.hidden)return;
         if(directMedia){
-          qualityHint.textContent="Resolusi maksimal 2K, sesuai file asli yang tersedia. Memperbesar ukuran file tidak menambahkan detail baru.";
+          qualityHint.textContent="File asli dapat diunduh pada resolusi sumber. Kualitas tidak dapat dinaikkan atau dibuat-buat.";
           return;
         }
         if(!isYouTube){
           if(!heights.length){
-            qualityHint.textContent="Provider mengirim kualitas asli. Resolusi tidak bisa dipaksakan; pilihan maksimal 2K.";
+            qualityHint.textContent="Provider mengirim kualitas asli. Resolusi tidak dapat dipaksakan; 2K–8K memerlukan paket Tahunan Ultra/Max dan sumber yang mendukung.";
             return;
           }
           const candidates=(qualityFormats||[]).filter(item=>Number(item.height)===height);
           const best=candidates.slice().sort((a,b)=>(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
           const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
           const size=estimate.bytes?(estimate.exact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(estimate.bytes)+". ":"";
-          qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah akan digabung menjadi satu file. ":"Resolusi progresif asli dari sumber. ")+size+"Maksimal 2K hanya jika stream aslinya tersedia.";
+          qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah memerlukan penggabungan. ":"Resolusi progresif asli dari sumber. ")+size+(premiumResolutions?"Akses Tahunan Ultra/Max: hingga 8K bila sumber benar-benar menyediakan file.":"Kualitas di atas 1080p memerlukan Tahunan Ultra/Max.");
           return;
         }
         const direct=youtubeInstantMp4Formats(info).find(item=>Number(item.height)===height);
