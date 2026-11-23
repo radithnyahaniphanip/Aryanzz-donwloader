@@ -55,7 +55,7 @@ async function imageBytes(output){
  const value=output?.image??output?.result?.image??output?.data?.[0]?.b64_json??output?.result??output;
  if(value!==output&&typeof value!=="string")return imageBytes(value);
  if(typeof value!=="string")throw Object.assign(new Error("AI_IMAGE_EMPTY"),{category:"INFERENCE"});
- const raw=value.replace(/^data:image\\/(?:png|jpeg|webp);base64,/i,"").replace(/\\s+/g,"");
+ const raw=value.replace(/^data:image\/(?:png|jpeg|webp);base64,/i,"").replace(/\s+/g,"");
  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)||raw.length<100||raw.length>MAX_IMAGE_BYTES*1.4)
   throw Object.assign(new Error("AI_IMAGE_EMPTY"),{category:"INFERENCE"});
  const header=Uint8Array.from(atob(raw.slice(0,Math.ceil(20/4)*4)),c=>c.charCodeAt(0));
