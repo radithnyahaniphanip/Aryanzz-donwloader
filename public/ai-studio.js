@@ -80,6 +80,8 @@ function buildChoices(){
  updateCost();
 }
 async function wallet(){
+ // Invalidate old premium UI privileges while account/session is refreshed.
+ window.ARYANZZAiWalletReady=false;
  try{
   // Read-only account reconciliation: the MembershipStore, never the browser,
   // verifies invoices and grants the reward idempotently in Cloudflare D1.
