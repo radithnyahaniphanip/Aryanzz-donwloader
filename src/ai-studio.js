@@ -587,7 +587,7 @@ export async function handleAIStudio(request,env){
    const refunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] vision_failed",aiErrorCategory(error));
    return reply({ok:false,code:"AI_VISION_UNAVAILABLE",creditsRefunded:refunded,refundPending:!refunded,
-    error:"Analisis foto belum berhasil diproses oleh penyedia vision yang aktif. Coba ulang; jika berulang, pemilik perlu memeriksa akses model Cloudflare atau Gemini. "+failedCreditsText(refunded)},503);
+    error:"Analisis foto belum tersedia dari mesin vision. Coba lagi setelah koneksi penyedia dipulihkan.",providerIssue:aiErrorCategory(error)},503);
   }
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
