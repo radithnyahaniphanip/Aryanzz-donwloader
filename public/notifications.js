@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id),bell=$("aryNotifBell"),panel=$("aryNotifications"),list=$("aryNotifList"),badge=$("aryNotifBadge");
 if(!bell||!panel||!list||!badge)return;
-const NOTIFICATION_TTL_MS=20*60*1000;
+const NOTIFICATION_TTL_MS=30*24*60*60*1000;
 const KEY="aryanzz-notifications-v2",ENABLED_KEY="aryanzz.privacy.notifications.v1",SEEN_KEY="aryanzz.notifications.release-seen.v1";
 const enabled=()=>{try{return localStorage.getItem(ENABLED_KEY)!=="0"}catch{return true}};
 const getJSON=(key,fallback)=>{try{const v=JSON.parse(localStorage.getItem(key)||"null");return v??fallback}catch{return fallback}};
@@ -30,7 +30,7 @@ function localizeAutomaticNote(note){
 }
 // Older persisted messages lack a reliable delivery timestamp. Clear those
 // one time rather than falsely granting them a new 20-minute lifetime.
-items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id))
+items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)&&!String(x.id||"").startsWith("v2-auto-"))
  .map(localizeAutomaticNote)
  .filter(x=>Number(x.createdAt)>Date.now()-NOTIFICATION_TTL_MS&&Number(x.createdAt)<=Date.now()+5000)
  .slice(0,80);
@@ -61,18 +61,17 @@ function render(){
   const title=node("b",n.title),body=node("p",n.body);
   card.append(title,body);
   if(Array.isArray(n.details)&&n.details.length){
+   const more=node("details");more.className="ary-notif-changelog";
+   const summary=node("summary","Lihat apa saja yang diperbarui ("+n.details.length+")");more.append(summary);
    const ul=node("ul");ul.className="ary-notif-detail-list";
    for(const detail of n.details.slice(0,8))ul.append(node("li",detail));
-   card.append(ul);
+   more.append(ul);card.append(more);
   }
   const kind={update:"Pembaruan",fix:"Perbaikan",feature:"Fitur",download:"Unduhan"}[n.type]||"Info";
   card.append(node("small",(n.date||"")+" · "+kind));
-  const countdown=node("small",countdownText(Number(n.createdAt)+NOTIFICATION_TTL_MS-Date.now()));
-  countdown.className="ary-notif-countdown";
-  countdown.dataset.expires=String(Number(n.createdAt)+NOTIFICATION_TTL_MS);
-  card.append(countdown);
+  // Version notes remain readable without a noisy 20-minute delete timer.
   if(!n.read){
-   const mark=()=>{n.read=true;store();render()};
+   const mark=()=>{n.read=true;store();card.classList.remove("unread");updateBadge()};
    card.tabIndex=0;card.setAttribute("role","button");
    card.setAttribute("aria-label","Tandai dibaca: "+n.title);
    card.addEventListener("click",mark);
@@ -99,34 +98,40 @@ async function loadReleaseNotes(){
  if(Date.now()-lastReleaseCheck<90000)return;
  lastReleaseCheck=Date.now();
  releaseLoading=(async()=>{
- try{
-  const response=await fetch("/release-notes.json",{cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout(8000)});
-  if(!response.ok)return;
-  const data=await response.json();
-  if(!Array.isArray(data?.notes))return;
-  for(const note of data.notes.slice().reverse()){
-   const id=String(note?.id||"");
-   if(!/^v2-[a-z0-9-]{8,90}$/.test(id))continue;
-   if(!["update","fix","feature"].includes(note.type))continue;
-   const existing=items.find(item=>item.id===id);
-   // Repair legacy repeated summaries without resetting their lifetime.
-   if(existing){
-     const revised=localizeAutomaticNote({...existing,title:String(note.title||existing.title),
-       body:String(note.body||existing.body),details:Array.isArray(note.details)?note.details:existing.details});
-     if(existing.title!==revised.title||existing.body!==revised.body||
-       JSON.stringify(existing.details)!==JSON.stringify(revised.details)){
-       Object.assign(existing,{title:revised.title,body:revised.body,details:revised.details});
-       store();render();
-     }
-     continue;
-   }
-   if(seenRelease.includes(id))continue;
-   seenRelease.push(id);seenRelease=seenRelease.slice(-220);
+  try{
+   const response=await fetch("/release-notes.json",{
+    cache:"no-store",headers:{accept:"application/json"},signal:AbortSignal.timeout(8000)
+   });
+   if(!response.ok)return;
+   const data=await response.json();
+   if(!Array.isArray(data?.notes))return;
+   // One digest per published deployment, not fifty technical cards per
+   // individual git commit. Only commits that have not been shown count.
+   const current=data.notes.filter(note=>
+    note?.automatic===true&&/^v2-auto-[a-f0-9]{16}$/.test(String(note.id||""))
+   ).slice(0,9);
+   const fresh=current.filter(n=>!seenRelease.includes(n.id));
+   const newest=String(data.generatedAt||data.date||"").replace(/\D/g,"").slice(0,14);
+   const digestId="v2-update-"+(newest||"20261123000000");
+   if(!fresh.length||items.some(n=>n.id===digestId))return;
+   const details=fresh.slice(0,7).map(n=>{
+    const title=String(n.title||"Perubahan fitur").replace(/\s*·\s*[a-f0-9]{6}$/i,"");
+    const body=String(n.body||"").slice(0,245);
+    const affected=Array.isArray(n.details)?n.details.find(x=>String(x).startsWith("Fitur terdampak:")):"";
+    return title+": "+body+(affected?" "+affected:"");
+   });
+   const areas=[...new Set(fresh.map(n=>{
+    const chunks=String(n.title||"").split(" · ");return chunks.slice(1).join(" · ")||"Website";
+   }))].slice(0,4);
+   // Set the read cursor before adding the digest, to prevent duplicate
+   // badges on concurrent tabs or repeated reloads.
+   seenRelease.push(...current.map(n=>n.id));
+   seenRelease=[...new Set(seenRelease)].slice(-250);
    safeWrite(SEEN_KEY,seenRelease);
-   add(note.type,note.title,note.body,{id,date:String(note.date||data.date||"").slice(0,20),
-    details:Array.isArray(note.details)?note.details:[]});
-  }
- }catch{}
+   add("update","ARYANZZ diperbarui · "+String(data.date||"Versi terbaru"),
+    "Bagian diperbarui: "+areas.join(", ")+". Buka rincian untuk melihat fitur, penambahan, dan perbaikan yang benar-benar dipublikasikan.",
+    {id:digestId,date:String(data.date||"").slice(0,20),details});
+  }catch(error){console.warn("[ARYANZZ_NOTIF] release_notes_unavailable",String(error?.name||"NetworkError").slice(0,26));}
  })().finally(()=>{releaseLoading=null});
  return releaseLoading;
 }
@@ -180,12 +185,6 @@ window.addEventListener("focus",()=>{void loadReleaseNotes()});
 setInterval(()=>{
  if(document.visibilityState==="visible")void loadReleaseNotes();
 },10*60*1000);
-setInterval(()=>{
- if(pruneExpired()){render();return;}
- if(panel.hidden)return;
- panel.querySelectorAll(".ary-notif-countdown").forEach(label=>{
-   label.textContent=countdownText(Number(label.dataset.expires)-Date.now());
- });
-},1000);
+setInterval(()=>{if(pruneExpired())render();},10*60*1000);
 render();void loadReleaseNotes();
 })();
