@@ -98,17 +98,20 @@ async function check(width,height,isMobile){
    const outcome=await page.evaluate(panel=>({
     active:!!document.querySelector("#"+CSS.escape(panel)+".active"),
     found:!!document.querySelector("#"+CSS.escape(panel)),
+    membershipMinimum:document.querySelector('#allTools .tool[data-panel="'+panel+'"]')?.dataset.membershipMin||null,
     authGateVisible:!!document.querySelector("#aryAuthGate:not([hidden])")
    }),panel);
    websiteTools.push({panel,...outcome});
   }
+  assert.ok(websiteTools.filter(t=>!t.active).every(t=>t.found&&t.membershipMinimum),
+   "A first-party website tool that is not membership-gated failed to open");
   assert.equal(paidAttempts.length,0,"UI QA must never submit a paid AI request");
   const summary={viewport:width+"x"+height,publicWebsite:origin,
    aiToolRegistry:known.length,aiToolClicks:toolResults.length,
    aiToolPassed:toolResults.filter(t=>t.ok).length,aiToolFailed:toolResults.filter(t=>!t.ok),
    websitePanelButtons:websitePanels.length,websitePanelRoutesInspected:websiteTools.length,
    websitePanelActive:websiteTools.filter(t=>t.active).length,
-   websitePanelGatedOrUnavailable:websiteTools.filter(t=>!t.active),
+   websitePanelMembershipGated:websiteTools.filter(t=>!t.active),
    mockedApi:true,paidAiRequests:paidAttempts.length,
    pageErrors:errors.slice(0,10)};
   console.log("[ARYANZZ_BROWSER_TOOL_QA] "+JSON.stringify(summary));
