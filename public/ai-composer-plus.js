@@ -87,7 +87,7 @@
   if(chosen.length+photos.length>10){window.alert("Maksimal 10 foto dalam satu percakapan.");return;}
   try{
    const result=[];
-   for(const file of chosen)result.push({kind:"image",name:file.name,dataUrl:await compactImage(file)});
+   for(const file of chosen)result.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file)});
    photos.push(...result);renderPhotos();close();composer.focus({preventScroll:true});
   }catch(error){window.alert(String(error.message||"Foto gagal dibaca."));}
  }
