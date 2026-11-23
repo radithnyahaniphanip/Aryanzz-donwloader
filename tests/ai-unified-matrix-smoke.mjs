@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,priceForAI,profileOf,effortOf,
-  canUseProfile,modelRunOptions,VIDEO_RATIOS} from "../src/ai-models.js";
+  canUseProfile,modelRunOptions} from "../src/ai-models.js";
 import {requestedVideoSettings} from "../src/ai-video-options.js";
 import {selectChatProvider,runFederatedChat,providerStatus} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
