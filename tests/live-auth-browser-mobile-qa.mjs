@@ -46,6 +46,20 @@ try{
  const id=await page.evaluate(()=>window.aryanzzAuthUser?.id||"");
  assert.match(id,/^ARY-[A-Z0-9]{10}$/);
  log("activation","PASS ID activation via real mobile form, D1 and workerd PBKDF2");
+ // Verify cookie-backed restoration through the same mobile browser and ensure
+ // refresh does not reopen signup. Wallet must grant 1000 exactly once.
+ await page.reload({waitUntil:"domcontentloaded",timeout:45000});
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="member",null,{timeout:25000});
+ assert.equal(await page.locator("#aryAuthGate").isVisible(),false,"A registered member must not see signup after refresh");
+ const walletBefore=await page.evaluate(async()=>{const r=await fetch("/api/ai/wallet",{credentials:"same-origin"});return {status:r.status,data:await r.json()};});
+ assert.equal(walletBefore.status,200,"Restored account must be able to access AI wallet");
+ assert.equal(walletBefore.data.balance,1000,"Registered QA account must receive 1000 AI credits once");
+ assert.equal(walletBefore.data.free.remaining,10,"Registered QA account starts with 10 free messages");
+ await page.reload({waitUntil:"domcontentloaded",timeout:45000});
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="member",null,{timeout:25000});
+ const walletAgain=await page.evaluate(async()=>{const r=await fetch("/api/ai/wallet",{credentials:"same-origin"});return r.json();});
+ assert.equal(walletAgain.balance,1000,"Refreshing must never grant duplicate credits");
+ log("refresh","PASS account session + exactly 1000 credits + 10 free messages persist across two reloads");
  const logOut=async()=>{
   const resp=apiResponse("logout");
   await page.evaluate(()=>document.querySelector("#accountLogout")?.click());
