@@ -85,13 +85,18 @@ try{
  log("reset","PASS original-device password reset through mobile UI");
  await page.locator("#aryLoginIdentifier").fill(id);
  await page.locator("#aryLoginPassword").fill(newPassword);
+ const uiIdentity=await page.locator("#aryLoginIdentifier").inputValue();
+ log("login-identity","matches="+(uiIdentity.toUpperCase()===id)+" length="+uiIdentity.length);
  pending=apiResponse("login");
  await page.locator("#aryLoginSubmit").click();
  const relogin=await pending;
  const lastSent=JSON.parse(relogin.request().postData()||"{}");
  const lastData=await relogin.json().catch(()=>({}));
  log("relogin","HTTP "+relogin.status()+" code="+(lastData.code||"ok")+
-  " accountIdMatches="+(String(lastSent.identifier||"").toUpperCase()===id));
+  " accountIdMatches="+(String(lastSent.identifier||"").toUpperCase()===id)+
+  " outgoingKeys="+Object.keys(lastSent).sort().join(",")+
+  " looksLikeId="+/^ARY-[A-Z0-9]{10}$/i.test(String(lastSent.identifier||""))+
+  " outgoingLength="+String(lastSent.identifier||"").length);
  assert.equal(String(lastSent.identifier||"").toUpperCase(),id,
   "Browser sent the wrong account ID after reset");
  assert.equal(relogin.status(),200,"Login with new password failed: "+(lastData.code||lastData.error||"unknown"));
