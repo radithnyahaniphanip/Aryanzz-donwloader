@@ -391,6 +391,34 @@ export class MembershipStore {
     const path = url.pathname;
     const method = request.method;
 
+    if(path==="/api/membership/account/delete-self"&&method==="POST"){
+      const origin=request.headers.get("origin");
+      if(!origin||origin!==url.origin)return json({ok:false,error:"Asal permintaan penghapusan tidak sah."},403);
+      const cookie=readCookie(request,"aryanzz_session");
+      if(!/^[a-f0-9]{64}$/i.test(cookie)||!this.env.AUTH_DB?.prepare)return json({ok:false,error:"Sesi akun tidak ditemukan."},401);
+      const hash=hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(cookie)));
+      const user=await this.env.AUTH_DB.prepare("SELECT u.id,u.role FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.token_hash=?1 AND s.expires_at>?2 LIMIT 1")
+        .bind(hash,Date.now()).first();
+      if(!user||user.role==="guest"||["owner","admin","developer"].includes(String(user.role).toLowerCase()))
+        return json({ok:false,error:"Hanya akun terdaftar milik sendiri yang dapat dihapus."},403);
+      const id=String(user.id);
+      const orders=await this.ctx.storage.get("orders:"+id)||[];
+      // Keep minimal financial records for receipts/webhooks, but separate and
+      // redact them from the deleted ARYANZZ identity and email/name.
+      for(const order of orders){
+        const stored=await this.ctx.storage.get("order:"+order.id);
+        if(!stored)continue;
+        const removed={...stored,userId:"deleted-account",customerName:"",customerEmail:"",
+          qrUrl:null,payUrl:null,note:"Akun ARYANZZ ditutup.",accountDeletedAt:Date.now()};
+        if(["pending","created","processing"].includes(String(removed.status)))removed.status="cancelled";
+        await this.ctx.storage.put("order:"+order.id,removed);
+      }
+      await this.ctx.storage.delete("membership:"+id);
+      await this.ctx.storage.delete("orders:"+id);
+      await this.ctx.storage.delete("airpay-local-attempts:"+id);
+      return json({ok:true,accountMembershipDeleted:true,transactionsAnonymized:orders.length});
+    }
+
     if (path === "/api/membership/webhook") return this.webhook(request);
 
     if (path === "/api/membership/catalog" && method === "GET") {
