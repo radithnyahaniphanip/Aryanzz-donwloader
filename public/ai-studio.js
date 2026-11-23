@@ -66,8 +66,11 @@ function buildChoices(){
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
  const video=mode.value==="video";
- for(const option of effortChoice.options)option.disabled=!membership.active&&!video&&option.value!=="low";
- if(!membership.active&&!video)effortChoice.value="low";
+ for(const option of effortChoice.options){
+  const effortCost=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===option.value);
+  option.disabled=!video&&!membership.active&&option.value!=="low"&&credits<Number(effortCost?.chat||12);
+ }
+ if(effortChoice.selectedOptions[0]?.disabled)effortChoice.value="low";
  if(videoControls)videoControls.hidden=!video;
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
@@ -127,7 +130,7 @@ async function restoreAiSettings(){
 async function saveAiSettings(){
  try{
   if(mode.value==="video"&&!membership.active)return;
-  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value,provider:providerChoice.value});
+  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value,provider:"auto"});
   if(!saved.ok)return;
   note("Pengaturan "+providerChoice.selectedOptions[0]?.textContent+" · "+modelChoice.selectedOptions[0]?.textContent+" disimpan.");
  }catch(error){note(error.message,true);void wallet();}
@@ -148,9 +151,11 @@ function updateCost(){
  const externalReady=ownerGatewayAccess||membership.active||freeExternalChatEnabled;
  const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
  const autoMayUseExternal=providerChoice.value==="auto"&&externalReady&&anyExternal;
+ const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
+ const deeper=effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
  const cost=window.ARYANZZComposerAttachment?.current()?.kind==="image"?5:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):
-  providerChoice.value==="ensemble"?24:autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
+  deeper?24:providerChoice.value==="ensemble"?24:autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -793,7 +798,7 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:providerChoice.value});
+   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto"});
    if(file)window.ARYANZZFileWorkspace?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;lastAnswer=data.message.content;
@@ -865,6 +870,11 @@ async function saveProfile(){
  }catch(e){note(e.message,true);}
 }
 function refreshProviderOptions(){
+ for(const option of [...providerChoice.options]){
+  if(option.value!=="auto")option.remove();
+ }
+ const only=providerChoice.querySelector('option[value="auto"]');
+ if(only){only.disabled=false;only.textContent="ARYANZZ AI · Terpadu";providerChoice.value="auto";}
  const permitted=!!membership.active||ownerGatewayAccess;
  const names={auto:"Otomatis · pilih AI yang tersedia",aryanzz:"ARYANZZ AI · Cloudflare",
   openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",
