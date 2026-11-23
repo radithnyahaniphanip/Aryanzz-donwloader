@@ -10,9 +10,15 @@ export function asksAboutAryanzzModels(text){
  return /\b(aryanzz|model(?:-model)?|kemampuan|capabilit|fitur ai|tentang (?:kamu|dirimu|ai))\b/i.test(s)&&
   /\b(jelaskan|pengertian|apa itu|apa saja|fungsi|manfaat|daftar|urutan|semua|tertinggi|terendah|perbedaan|bedanya|kemampuan|model|bisa apa|siapa kamu)\b/i.test(s);
 }
-export function aryanzzSelfKnowledge(){
+export function aryanzzSelfKnowledge(question=""){
+ const query=String(question||"").toLowerCase();
+ const asksFullList=!query||/\b(daftar|semua model|urutan model|satu per satu|tiap model|setiap model|masing.masing model|12 model|model apa saja)\b/i.test(query);
+ if(!asksFullList){
+  // A giant catalog in the system prompt produced repetitive explanations.
+  return "FAKTA PRODUK ARYANZZ: Ada 12 profil model berjenjang menurut membership (gratis, mingguan, bulanan, tahunan) dan 7 tingkat penalaran (Rendah sampai Astra Max). Profil adalah nama produk yang terhubung ke model pihak lain, bukan 12 AI yang dilatih terpisah. Tingkat penalaran memengaruhi anggaran proses dan biaya kredit; tidak menjamin akurasi absolut. Fitur chat, foto, coding, media, dan web berfungsi hanya jika penyedia, kuota dan akses tersedia. JAWAB PERMINTAAN PENGGUNA, bukan ulangi daftar model. Bila ditanya pengertian/fungsi/manfaat/cara pakai, jelaskan keempatnya dengan contoh nyata. Contoh: Rendah untuk tanya cepat, High untuk latihan pelajaran, Astra Max untuk proyek sulit yang perlu pemeriksaan. Jika pilihan terkunci, terangkan itu karena membership, bukan karena saldo kredit. Jangan mengaku kemampuan yang belum diuji.";
+ }
  const models=AI_PROFILES.map((p,i)=>
-  `${i+1}. ${p.name} (${periodLabel[p.minPeriod]} ${tierLabel[p.minTier]||""}) — ${p.description}. Mesin utama konfigurasi: ${p.engine}. ${p.twoPass?"Dapat memakai tahap perencanaan.":""}`
+  `${i+1}. ${p.name} (${periodLabel[p.minPeriod]} ${tierLabel[p.minTier]||""}) — ${p.description}. ${p.twoPass?"Dapat memakai tahap perencanaan.":""}`
  ).join("\n");
  const efforts=AI_EFFORTS.map((e,i)=>
   `${i+1}. ${e.label}: ${e.detail}; alokasi output maksimum konfigurasi ${e.output} token.`
