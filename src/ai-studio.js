@@ -610,8 +610,14 @@ export async function handleAIStudio(request,env){
   const externalModels=allowed.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p));
   // Actual cross-review for high and above, not just a cosmetic slider.
   // Never fan out to separately billed OpenAI for free user accounts.
-  const deepReview=effortRank>=2&&externalModels.length>=2;
-  let cost=deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12,freeMode=false;
+  // For affordable models (2.4–4.4), the chosen model+effort price is
+  // authoritative even if Automatic falls back to a different provider.
+  // Starting with HX Ultra 4.9, retain the original premium prices.
+  const premiumPricing=AI_PROFILES.findIndex(p=>p.id===profile.id)>=7;
+  const deepReview=premiumPricing&&effortRank>=2&&externalModels.length>=2;
+  let cost=premiumPricing?
+   (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
+   priceForAI(profile,effort,"chat"),freeMode=false;
   // Guard against burning through the owner's external free API limits.
   const sharedFree=!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
    allowed.some(p=>p!=="aryanzz");
