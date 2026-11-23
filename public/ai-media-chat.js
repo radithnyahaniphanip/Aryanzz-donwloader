@@ -141,7 +141,7 @@
   if(item?.verified!==true||item?.downloadable!==true)return null;
   const url=validHttps(item.downloadUrl);
   if(!url||url.origin!==window.location.origin)return null;
-  if(!["/api/social-file","/api/direct-file","/api/youtube/hybrid/file"].includes(url.pathname))return null;
+  if(!["/api/social-file","/api/youtube/hybrid/file"].includes(url.pathname))return null;
   const type=String(item.mediaMode||item.mode||item.type||"").toLowerCase();
   const mime=String(item.mimeType||item.mime||"").split(";")[0].toLowerCase();
   const ext=String(item.ext||item.extension||"").toLowerCase();
