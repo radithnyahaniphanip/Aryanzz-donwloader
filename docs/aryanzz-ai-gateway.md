@@ -1,24 +1,36 @@
 # ARYANZZ AI Gateway — panduan pemilik (2026)
 
-Satu API key **ARYANZZ** dapat memilih penyedia percakapan `aryanzz`, `openai`, atau `anthropic` yang sudah dikonfigurasi server. Key ARYANZZ **bukan** API key ChatGPT/Claude dan tidak memberi akses berbayar pihak ketiga secara otomatis.
+Satu API key **ARYANZZ** dapat memilih penyedia percakapan `auto`, `aryanzz`, `openai`, `anthropic`, atau `gemini` yang sudah dikonfigurasi server. Key ARYANZZ **bukan** API key ChatGPT/Claude dan tidak memberi akses berbayar pihak ketiga secara otomatis.
 
-## Aktifkan koneksi OpenAI dan Claude
+## Aktifkan koneksi OpenAI, Claude, dan Gemini
 
-1. Siapkan akun API OpenAI dan Claude yang mempunyai akses model, pembatasan pemakaian, dan metode pembayaran.
-2. Simpan **dua kunci API pihak ketiga hanya sebagai Cloudflare Worker Secrets** (bukan vars publik/JavaScript, GitHub commit, formulir pelanggan, atau kode HTML):
+1. Siapkan akun API OpenAI, Claude, dan/atau Google Gemini yang mempunyai akses model, pembatasan pemakaian, dan metode pembayaran.
+2. Simpan **kunci API pihak ketiga hanya sebagai Cloudflare Worker Secrets** (bukan vars publik/JavaScript, GitHub commit, formulir pelanggan, atau kode HTML):
    ```sh
    npx wrangler secret put OPENAI_API_KEY
    npx wrangler secret put ANTHROPIC_API_KEY
+   npx wrangler secret put GEMINI_API_KEY
    npx wrangler secret put ARYANZZ_EXTERNAL_AI_ENABLED
    ```
    Isikan nilai `true` ketika diminta untuk secret terakhir. Mengaktifkan ini memerlukan keputusan pemilik karena menimbulkan biaya API eksternal.
-3. Opsional: konfigurasi `OPENAI_CHAT_MODEL` dan `ANTHROPIC_CHAT_MODEL` sebagai Worker vars/secret sesuai model yang diizinkan pada akun. Default kode: `gpt-4.1-mini` dan `claude-sonnet-4-6`. Tidak ada jaminan semua akun memiliki akses.
-4. Deploy ulang Worker. Buka ARYANZZ AI → ikon ⚙ Pengaturan AI → pilih penyedia. Akun terdaftar dengan membership aktif (atau pemilik) dapat memilih OpenAI/Claude ketika terkonfigurasi. Biaya di aplikasi: 12 kredit per pesan, sebagai tarif produk internal, bukan tarif tagihan resmi OpenAI/Anthropic.
+3. Opsional: konfigurasi `OPENAI_CHAT_MODEL`, `ANTHROPIC_CHAT_MODEL`, dan `GEMINI_CHAT_MODEL` sesuai akses akun. Default kode: `gpt-4.1-mini`, `claude-sonnet-4-6`, dan `gemini-2.5-flash`. Model tidak otomatis tersedia hanya karena ditulis di kode.
+4. Deploy ulang Worker. Buka ARYANZZ AI → ikon ⚙ Pengaturan AI → pilih **Otomatis**, ARYANZZ, ChatGPT/OpenAI, Claude, atau Gemini. Akun member aktif atau pemilik dapat memilih penyedia eksternal jika telah dikonfigurasi. Otomatis memilih **satu** mesin aktif berdasarkan tugas, bukan memanggil semua mesin berbayar sekaligus. Pemakaian eksternal: 12 kredit/pesan (tarif internal), dengan tagihan asli dari penyedia dibayar terpisah.
 5. Atur **hard spending limits** dan rate limits di dashboard penyedia. UI ini tidak dapat mengatur penagihan penyedia. Jika secret belum dipasang, pilihannya nonaktif secara sengaja.
 
 Dokumentasi resmi:
 - OpenAI Responses API: https://platform.openai.com/docs/api-reference/responses
 - Claude Messages API: https://platform.claude.com/docs/en/api/messages/create
+- Google Gemini API: https://ai.google.dev/gemini-api/docs/text-generation
+- OpenAI Images API: https://platform.openai.com/docs/api-reference/images/create
+
+## Jika menu API Key ARYANZZ tidak muncul
+Menu pengaturan menampilkan alasan yang jelas. Hanya akun dengan role database `owner` atau ID Owner yang telah diverifikasi oleh backend yang boleh membuat/mencabut kunci. Login sebagai akun `member` atau `guest` **tidak memberikan hak Owner**, walaupun akun tersebut membeli Max. Gunakan jalur `/?owner=1` untuk masuk akun Owner. Jangan mengubah role menggunakan form publik atau membagikan cookie/sesi.
+
+## Mesin gambar OpenAI untuk pemilik
+1. Aktifkan `OPENAI_API_KEY` dan `ARYANZZ_EXTERNAL_AI_ENABLED=true`.
+2. Tambahkan Worker Secret `ARYANZZ_EXTERNAL_IMAGE_ENABLED=true`, kemudian deploy ulang Worker.
+3. (Opsional) set `OPENAI_IMAGE_MODEL` ke model gambar yang tersedia pada akun; default `gpt-image-2`. Biaya gambar ditagihkan penyedia terpisah dari kredit produk ARYANZZ.
+4. Pada mode chat, pilih **Otomatis** atau **ChatGPT · OpenAI API**, lalu ketik misalnya `Buat gambar kucing putih di taman`. Hasil gambar akan ditampilkan dalam riwayat chat yang sama bila permintaan berhasil. Jika API OpenAI tidak aktif, fitur tetap memakai Cloudflare. Mode pemilihan tugas tidak melakukan pemeriksaan otomatis kesesuaian objek tingkat piksel—uji akurasi hasil dengan contoh nyata.
 
 ## Buat API key ARYANZZ untuk server/aplikasi lain
 
@@ -36,11 +48,13 @@ curl -X POST "https://aryanzz-donwloader.aryanz.workers.dev/api/aryanzz/v1/chat/
 ```
 
 `model` yang dapat dipilih saat ini:
+- `auto`: memilih satu penyedia yang siap sesuai tugas, biaya mengikuti mesin yang dipakai
 - `aryanzz`: Workers AI dari Cloudflare — 3 kredit permintaan
 - `openai`: OpenAI Responses API — 12 kredit permintaan, hanya jika diaktifkan pemilik
 - `anthropic`: Claude Messages API — 12 kredit permintaan, hanya jika diaktifkan pemilik
+- `gemini`: Gemini API — 12 kredit permintaan, hanya jika diaktifkan pemilik
 
-Respons mengikuti bentuk kompatibel Chat Completions minimal (`choices[0].message.content`, `model`, `engine`, `usage.aryanzz_credits`). Ini **bukan** pengganti lengkap seluruh OpenAI API; hanya endpoint chat teks. Video, gambar, musik dan suara pada website tetap memakai endpoint internal dengan autentikasi akun/member.
+Respons mengikuti bentuk kompatibel Chat Completions minimal (`choices[0].message.content`, `model`, `engine`, `usage.aryanzz_credits`). Ini **bukan** pengganti lengkap seluruh OpenAI API; hanya endpoint chat teks. Video, gambar, musik dan suara pada website tetap memakai endpoint internal dengan autentikasi akun/member. Khusus gambar, pemilik dapat mengaktifkan OpenAI Image API sebagai penyedia alternatif melalui `ARYANZZ_EXTERNAL_IMAGE_ENABLED=true` dan `OPENAI_API_KEY`, menggunakan prompt asli. Di mode Otomatis atau OpenAI, akun Owner yang terverifikasi dapat memakai penyedia gambar tersebut; bila tidak aktif, generator Cloudflare tetap digunakan. Video, musik dan suara tidak otomatis dijalankan melalui Claude/Gemini/OpenAI hanya karena penyedia teks dipilih.
 
 Keamanan: kunci melalui header Bearer; tidak ada query token; tanpa CORS browser lintas domain; input maksimum 15 KB, maksimal 18 pesan, 30 panggilan/hari, key revocation; saldo berkurang setelah verifikasi permintaan dan dikembalikan ketika pemanggilan penyedia gagal. Tidak pernah menyimpan secret upstream di database. Jangan menaruh secret dalam chat dukungan atau laporan bug.
 
