@@ -4,6 +4,7 @@
  */
 import {providerOf,providerStatus,selectChatProvider,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
 import {runChatInference} from "./ai-inference.js";
+import {asksAboutAryanzzModels,aryanzzSelfKnowledge} from "./ai-self-knowledge.js";
 import {reserveCredits} from "./ai-enhancements.js";
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{
  status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
@@ -95,10 +96,11 @@ export async function handleAryanzzPublicAPI(request,env){
  if(!charged)return reply({ok:false,code:"ARYANZZ_CREDITS_EMPTY",error:"Kredit akun pemilik tidak mencukupi."},402);
  try{
   const maxTokens=Math.max(250,Math.min(2000,Number(body?.max_tokens)||900));
+  const selfKnowledge=asksAboutAryanzzModels(messages.at(-1)?.content)?aryanzzSelfKnowledge():"";
   const answer=provider==="aryanzz"?await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
-   messages:[{role:"system",content:"Kamu ARYANZZ AI. Jawab pertanyaan pengguna secara relevan dan akurat."},...messages],
+   messages:[{role:"system",content:"Kamu ARYANZZ AI. Jawab pertanyaan pengguna secara relevan dan akurat. "+selfKnowledge},...messages],
    max_completion_tokens:maxTokens,temperature:0.4
-  },{fallback:"@cf/google/gemma-4-26b-a4b-it"}):await callExternalChat(env,provider,messages,{system:"Kamu menjawab melalui ARYANZZ API Gateway.",maxTokens});
+  },{fallback:"@cf/google/gemma-4-26b-a4b-it"}):await callExternalChat(env,provider,messages,{system:"Kamu menjawab melalui ARYANZZ API Gateway. "+selfKnowledge,maxTokens});
   return reply({id:"aryz-"+crypto.randomUUID(),object:"chat.completion",created:Math.floor(Date.now()/1000),
    model:provider,provider,requestedProvider:requested,engine:answer.model,choices:[{index:0,message:{role:"assistant",content:answer.text},finish_reason:"stop"}],
    usage:{aryanzz_credits:cost},usingFallback:!!answer.fallback});
