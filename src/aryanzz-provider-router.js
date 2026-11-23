@@ -134,7 +134,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openrouter"};
  }
  if(provider==="gemini"){
-  const model=String(env.GEMINI_CHAT_MODEL||"gemini-2.5-flash-lite");
+  const model=String(env.GEMINI_CHAT_MODEL||"gemini-3.1-flash-lite");
   if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
   const body={
    contents:clean.filter(x=>x.role!=="system").map(x=>({role:x.role==="assistant"?"model":"user",parts:[{text:x.content}]})),
