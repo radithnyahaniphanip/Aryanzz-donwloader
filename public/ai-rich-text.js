@@ -48,7 +48,10 @@
   }
   s=s.replace(/\\sqrt\s*\{([^{}]+)\}/g,(_,value)=>"√("+mathText(value,depth+1)+")");
   s=s.replace(/\\(?:text|textbf|mathrm|mathit|operatorname|boxed|underline|overline)\s*\{([^{}]+)\}/g,"$1");
-  s=s.replace(/\\begin\s*\{cases\}/g,"\n{  ").replace(/\\end\s*\{cases\}/g,"");
+  s=s.replace(/\\begin\s*\{cases\}([\s\S]*?)\\end\s*\{cases\}/g,(_,body)=>{
+   const rows=body.trim().split(/\\\\(?:\s*\[[^\]]+\])?/).map(row=>row.trim()).filter(Boolean);
+   return rows.map((row,index)=>(index===0?"⎧ ":index===rows.length-1?"⎩ ":"⎨ ")+row).join("\n");
+  });
   s=s.replace(/\\(?:begin|end)\s*\{(?:aligned|align\*?|array|gathered|matrix|pmatrix|bmatrix)\}(?:\{[^{}]*\})?/g,"");
   s=s.replace(/\\\\(?:\s*\[[^\]]+\])?/g,"\n");
   s=s.replace(/\\left\s*|\\right\s*/g,"");
@@ -97,6 +100,10 @@
   for(const sourceLine of raw.split(/\r?\n/)){
    const line=sourceLine.trim();
    if(!line){needSpace=true;continue;}
+   if(/^(?:---+|___+|\*\*\*+)$/.test(line)){
+    const separator=document.createElement("hr");separator.className="ary-ai-rich-divider";
+    fragment.append(separator);needSpace=false;continue;
+   }
    const formula=line.match(/^\u0001MATH(\d+)\u0001$/);
    if(formula){
     const math=document.createElement("div");math.className="ary-ai-math-block";
