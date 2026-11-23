@@ -1,4 +1,5 @@
 import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
+import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from "./kaskuy-qris.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
@@ -175,6 +176,7 @@ function publicOrder(order) {
     planName: order.planName,
     billingPeriod: order.billingPeriod,
     paymentMethod: order.paymentMethod || "qris",
+    paymentProvider: order.paymentProvider || "airpay",
     amount: order.amount,
     totalAmount: order.totalAmount || order.amount,
     feeAmount: order.feeAmount || 0,
@@ -292,6 +294,68 @@ export class MembershipStore {
 
   apiKey() {
     return String(this.env.AIRPAY_API_KEY || "").trim();
+  }
+
+  kaskuyAvailable(){
+    if(!kaskuyReady(this.env))return false;
+    // TEST payments must not be sold as real memberships in production.
+    if(kaskuyMode(this.env)==="TEST"){
+      const production=/^https:\/\/aryanzz-(?:donwloader|backup)\.aryanz\.workers\.dev\/?$/i
+       .test(String(this.env.ARYANZZ_PUBLIC_ORIGIN||""));
+      return this.env.ARYANZZ_PAYMENT_MODE==="sandbox"&&!production;
+    }
+    return true;
+  }
+
+  async createKaskuyOrder(order){
+    try{
+      const result=await createKaskuyPayment(this.env,order);
+      order.paymentProvider="kaskuy";
+      order.transactionId=result.paymentId;order.totalAmount=result.totalAmount;
+      order.feeAmount=result.uniqueCode;order.qrUrl=result.qrUrl;order.payUrl=result.payUrl;
+      order.expiryAt=result.expiresAt;order.checkoutExpiresAt=Date.parse(result.expiresAt);
+      order.note="QRIS cadangan Kaskuy dibuat. Aktivasi setelah verifikasi pembayaran resmi.";
+      await this.ctx.storage.put("order:"+order.id,order);
+      await this.saveOrderList(order.userId,order);
+      await this.scheduleStatusCheck();
+      return json({ok:true,order:publicOrder(order),payment:{
+        provider:"Kaskuy QRIS",transactionId:order.transactionId,
+        qrUrl:order.qrUrl,payUrl:order.payUrl,baseAmount:order.amount,
+        feeAmount:order.feeAmount,totalAmount:order.totalAmount,expiryAt:order.expiryAt,
+        supportedApps:["DANA","GoPay","LinkAja","OVO","ShopeePay","Mobile Banking"]
+      },message:"QRIS cadangan Kaskuy siap. Membership aktif setelah status PAID diverifikasi server."},201);
+    }catch(error){
+      // If a network timeout occurred AFTER Kaskuy created the payment,
+      // leave this order unresolved for safe manual/idempotent reconciliation.
+      order.note="Pembuatan QRIS Kaskuy belum terkonfirmasi: "+String(error?.message||"Gateway gagal.").slice(0,155);
+      await this.ctx.storage.put("order:"+order.id,order);
+      await this.saveOrderList(order.userId,order);
+      return json({ok:false,code:"KASKUY_CREATE_UNCONFIRMED",
+       error:order.note+" Jangan membayar hingga QRIS resmi muncul."},502);
+    }
+  }
+
+  async kaskuyWebhook(request){
+    if(request.method!=="POST")return json({ok:false,error:"Method tidak diizinkan."},405);
+    const raw=await request.text();
+    if(raw.length>64000)return json({ok:false,error:"Webhook terlalu besar."},413);
+    const event=await verifyKaskuyWebhook(request,this.env,raw);
+    if(!event)return json({ok:false,error:"Tanda tangan, waktu atau payload webhook Kaskuy tidak valid."},401);
+    if(event.type==="payment.test")return json({ok:true,test:true});
+    const key="kaskuy-event:"+String(event.id);
+    if(await this.ctx.storage.get(key))return json({ok:true,duplicate:true});
+    const data=event.data||{},orderId=String(data.invoice||"").trim();
+    const order=orderId?await this.ctx.storage.get("order:"+orderId):null;
+    if(!order||order.paymentProvider!=="kaskuy"||
+       String(data.payment_id||"")!==String(order.transactionId||""))
+      return json({ok:false,error:"Pembayaran Kaskuy tidak cocok dengan pesanan."},404);
+    try{await this.checkOrderStatus(order);}
+    catch{return json({ok:false,error:"Status Kaskuy belum terverifikasi dari API resmi."},503);}
+    const verified=await this.ctx.storage.get("order:"+orderId);
+    if(event.type==="payment.paid"&&verified?.status!=="paid")
+      return json({ok:false,error:"Status PAID belum terkonfirmasi oleh API Kaskuy."},503);
+    await this.ctx.storage.put(key,{orderId,receivedAt:Date.now()});
+    return json({ok:true,status:verified?.status||"pending"});
   }
 
   // Never accept simulated AirPay payments on the production Membership worker.
@@ -422,6 +486,7 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/webhook") return this.webhook(request);
+    if (path === "/api/membership/kaskuy/webhook") return this.kaskuyWebhook(request);
 
     if (path === "/api/membership/catalog" && method === "GET") {
       return json({
