@@ -6,6 +6,7 @@ import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
+import {handleAiVideoStitch} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
@@ -312,6 +313,7 @@ export async function handleAIStudio(request,env){
   error:"ARYANZZ AI tersedia untuk akun terdaftar. Silakan daftar atau masuk; ID pengunjung tidak dapat menggunakan AI."},403);
  await ensureTables(env.AUTH_DB);
  const db=env.AUTH_DB;
+ if(path==="/api/ai/video/stitch")return handleAiVideoStitch(request,env,user);
  const enforceContent=async value=>{
   const assessment=await verifyAiInput(db,user.id,value);
   return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
