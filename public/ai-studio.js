@@ -5,7 +5,7 @@ const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMess
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
-let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false},ownerGatewayAccess=false,ownerExternalImages=false;
+let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,openrouter:false,ensemble:false},accountProviders=["aryanzz"],freeExternalChatEnabled=false,ownerGatewayAccess=false,ownerExternalImages=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
@@ -113,6 +113,8 @@ async function restoreAiSettings(){
   if(settings.effort&&Array.from(effortChoice.options).some(o=>o.value===settings.effort&&!o.disabled))
    effortChoice.value=settings.effort;
   providers=settings.providers||providers;
+  accountProviders=Array.isArray(settings.allowedProviders)?settings.allowedProviders:accountProviders;
+  freeExternalChatEnabled=settings.freeExternalEnabled===true;
   ownerGatewayAccess=!!settings.gatewayOwner;
   ownerExternalImages=!!settings.externalImageAvailable;
   refreshProviderOptions();
@@ -142,12 +144,12 @@ function updateCost(){
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- const externalReady=ownerGatewayAccess||membership.active;
- const anyExternal=providers.openai||providers.anthropic||providers.gemini||providers.groq;
+ const externalReady=ownerGatewayAccess||membership.active||freeExternalChatEnabled;
+ const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
  const autoMayUseExternal=providerChoice.value==="auto"&&externalReady&&anyExternal;
  const cost=window.ARYANZZComposerAttachment?.current()?.kind==="image"?5:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):
-  autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
+  providerChoice.value==="ensemble"?24:autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -779,30 +781,36 @@ async function saveProfile(){
 }
 function refreshProviderOptions(){
  const permitted=!!membership.active||ownerGatewayAccess;
- const names={auto:"Otomatis · pilih AI sesuai tugas",aryanzz:"ARYANZZ AI · Cloudflare",
-  openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",gemini:"Gemini · Google API",groq:"GroqCloud · Groq API"};
+ const names={auto:"Otomatis · pilih AI yang tersedia",aryanzz:"ARYANZZ AI · Cloudflare",
+  openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",
+  gemini:"Gemini · Google API",groq:"GroqCloud · Groq API",
+  openrouter:"OpenRouter · model gratis",ensemble:"Gabungan AI · cek silang 2 model"};
+ const actual=accountProviders.filter(x=>providers[x]===true);
+ const ensembleAllowed=actual.filter(x=>x!=="aryanzz").length>=2;
  for(const opt of providerChoice.options){
   const configured=providers[opt.value]===true;
   const isExternal=!["auto","aryanzz"].includes(opt.value);
-  const allowed=configured&&(!isExternal||permitted);
-  opt.disabled=!allowed;
+  const allowed=opt.value==="auto"?actual.length>0:
+   opt.value==="ensemble"?ensembleAllowed:actual.includes(opt.value);
+  const restrictedLabel=isExternal&&!permitted?" · tersambung, perlu Owner/Member":"";
+  opt.disabled=!configured||!allowed;
   opt.textContent=(names[opt.value]||opt.value)+(!configured?" · API belum terhubung":
-   isExternal&&!permitted?" · tersambung, perlu Owner/Member":"");
+   !allowed?restrictedLabel:"");
  }
  if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value=providers.auto?"auto":"aryanzz";
- const external=["openai","anthropic","gemini","groq"].filter(p=>providers[p]);
- const providerNames=external.map(p=>({openai:"ChatGPT",anthropic:"Claude",gemini:"Gemini",groq:"GroqCloud"}[p]));
+ const external=["openai","anthropic","gemini","groq","openrouter"].filter(p=>providers[p]);
+ const providerNames=external.map(p=>({openai:"ChatGPT API",anthropic:"Claude",gemini:"Gemini",groq:"GroqCloud",openrouter:"OpenRouter"}[p]));
  const availability=$("aryAiProviderAvailability");
  if(availability)availability.textContent=providerNames.length?
-  "API terhubung di server: "+providerNames.join(", ")+
-   (permitted?". Kamu bisa memilih penyedia yang aktif.":" · untuk memakainya masuk dengan akun Owner atau membership aktif."):
-  "API ChatGPT, Claude dan Gemini belum tersambung di server. Otomatis saat ini memakai ARYANZZ Cloudflare.";
+  "Penyedia dikonfigurasi: "+providerNames.join(", ")+". Aktif untuk akun ini: "+
+   actual.filter(x=>x!=="aryanzz").join(", ")+". Mode gabungan memakai 2 model, bukan menggabungkan jaringan saraf.":
+  "API eksternal belum terhubung. Tambahkan API key server untuk Groq, Gemini atau OpenRouter.";
  const noteEl=$("aryAiProviderNote");
- if(noteEl)noteEl.textContent="Ketik perintah langsung di percakapan: script/website dijawab sebagai kode; permintaan gambar, video, voice MP3 dan musik original diarahkan ke generator yang benar-benar aktif. ChatGPT API untuk teks hanya tersedia bagi Owner/Member; media dapat memakai penyedia berbeda. API eksternal berbiaya hingga 12 kredit/pesan ditambah tagihan penyedia.";
+ if(noteEl)noteEl.textContent="Groq, Gemini, dan OpenRouter bisa dipakai dari paket API gratis bila kunci server tersedia. ChatGPT membutuhkan OpenAI API dan tagihan terpisah. Mode Gabungan membandingkan jawaban dua penyedia. Pembacaan website hanya untuk halaman publik yang dapat diakses.";
  const media=$("aryAiExternalImageStatus");
  if(media)media.textContent=ownerExternalImages?
-  "Untuk Owner, perintah gambar di percakapan dapat memakai OpenAI Image API saat penyedia ChatGPT atau Otomatis dipilih. Video, voice MP3 dan musik tetap memakai generator media Cloudflare, bukan ChatGPT teks.":
-  "Perintah gambar memakai Cloudflare. OpenAI Image untuk Owner memerlukan ARYANZZ_EXTERNAL_IMAGE_ENABLED=true di Cloudflare. Video, voice MP3 dan musik memakai generator ARYANZZ yang aktif.";
+  "Untuk Owner, gambar dapat memakai OpenAI Images. Video, suara dan musik memakai generator media tersendiri.":
+  "Gambar, video, voice MP3 dan musik memakai generator yang benar-benar aktif; penyedia teks tidak otomatis membuat MP4.";
 }
 const gatewayStatus=(text,error=false)=>{
  const el=$("aryAiGatewaySettingsStatus");el.textContent=String(text||"");el.dataset.error=error?"true":"false";
@@ -840,6 +848,8 @@ async function openGatewaySettings(){
   const settings=await api("settings");
   ownerGatewayAccess=!!settings.gatewayOwner;ownerExternalImages=!!settings.externalImageAvailable;
   providers=settings.providers||providers;
+  accountProviders=Array.isArray(settings.allowedProviders)?settings.allowedProviders:accountProviders;
+  freeExternalChatEnabled=settings.freeExternalEnabled===true;
   refreshProviderOptions();
   $("aryAiOwnerLoginInfo").hidden=ownerGatewayAccess;
   if(ownerGatewayAccess)await refreshGatewayKeys();
