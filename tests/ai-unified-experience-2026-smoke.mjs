@@ -58,7 +58,7 @@ assert.ok(ui.includes('document.addEventListener("aryanzz:file-ready"')&&ui.incl
 assert.ok(server.includes('const images=Array.isArray(body?.images)')&&server.includes('const cost=5*images.length'));
 assert.ok(ui.includes("selectAllHistory")&&ui.includes('post("delete-bulk"'));
 assert.ok(server.includes('path==="/api/ai/delete-bulk"')&&server.includes('DELETE FROM ai_threads WHERE user_id=?1'));
-assert.ok(server.includes('const deepReview=premiumPricing&&effortRank>=2')&&server.includes('analysisInstructions'),"Cross-provider review runs only at premium tier, while lower tiers still use real reasoning effort");
+assert.ok(server.includes('const deepReview=!quickTask&&!mergeCode&&!verifiedMath&&premiumPricing&&effortRank>=2')&&server.includes('analysisInstructions'),"Cross-provider review is reserved for complex premium requests; short chat and verified math skip unnecessary passes");
 assert.ok(!ui.includes('if(option.value!=="auto")option.remove()')&&ui.includes("opt.disabled=!configured||!allowed"),"Configured public providers must be selectable while server entitlements restrict access");
 assert.ok(notif.includes("digestLine")&&notif.includes("tidyReleaseItem"));
 assert.ok(style.includes("overflow-wrap:anywhere")&&style.includes("max-height:none!important"));
