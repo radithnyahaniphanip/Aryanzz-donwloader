@@ -119,7 +119,7 @@ function createApp({library,token="",now=Date.now}){
   const buckets=new Map();let active=0;
   const youtubeMp4=createYoutubeMp4Service();
   const youtubeAudio=createYoutubeAudioService({trustedProxy:!!token});
-  const videoStitch=createVideoStitchService();
+  const videoStitch=createVideoStitchService({trustedProxy:!!token});
   const send=(res,code,data)=>{
     res.writeHead(code,{"content-type":"application/json; charset=utf-8",
       "cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
@@ -128,11 +128,10 @@ function createApp({library,token="",now=Date.now}){
   return http.createServer(async(req,res)=>{
     const path=new URL(req.url||"/","http://internal").pathname;
     if(path==="/health"&&req.method==="GET")
-      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.5.0",
-        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:!!token,ffmpegStitchModule:true}});
+      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.6.0",
+        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"cloudflare-one-time-proof"}});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
     if(path.startsWith("/ai/video/stitch")){
-      if(!token)return send(res,503,{ok:false,error:"Penggabungan video perlu token bridge internal."});
       const result=await videoStitch.handle(req,res,new URL(req.url,"http://internal"));
       if(result!==false)return;
     }
