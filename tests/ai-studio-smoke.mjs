@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {handleAIStudio} from "../src/ai-studio.js";
+import {handleAIStudio,moondreamVisionRequest,moondreamVisionText} from "../src/ai-studio.js";
 import {runChatInference,aiErrorCategory} from "../src/ai-inference.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PREMIUM_MODEL} from "../src/ai-image-providers.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
@@ -106,6 +106,19 @@ for(const official of ["https://www.youtube-nocookie.com/embed/","https://open.s
 }
 assert.ok(client.includes("Tersedia jika unggahan publik mendukung pemutaran sematan"),
  "Embeds must never imply access to private, paywalled, or DRM-protected media");
+// Regression: Moondream 3.1 defaults to stream:true at Cloudflare. If we
+// forget stream:false, the response is a ReadableStream, not {answer:"..."}.
+const visionImage="data:image/jpeg;base64,/9j/2Q==";
+const visionInput=moondreamVisionRequest(visionImage,"Jelaskan foto 1 dari 2");
+assert.equal(visionInput.task,"query");
+assert.equal(visionInput.image,visionImage);
+assert.equal(visionInput.stream,false,"Vision requests must return a complete JSON answer, never default to streaming");
+assert.equal(visionInput.reasoning,false);
+assert.equal(moondreamVisionText({answer:"Foto menunjukkan dua pilihan model AI."}),"Foto menunjukkan dua pilihan model AI.");
+assert.equal(moondreamVisionText({result:{answer:"Dua foto berhasil dianalisis."}}),"Dua foto berhasil dianalisis.");
+assert.equal(moondreamVisionText({caption:"Gambar berisi daftar pengaturan."}),"Gambar berisi daftar pengaturan.");
+assert.equal(moondreamVisionText({response:"Penjelasan foto cadangan."}),"Penjelasan foto cadangan.");
+assert.equal(moondreamVisionText({}),"","Provider empty output cannot be counted as success");
 const jpeg=Buffer.concat([Buffer.from("ffd8ffe000104a464946","hex"),Buffer.alloc(220)]).toString("base64");
 const png=Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(220)]).toString("base64");
 const apiOptions={messages:[{role:"user",content:"Halo"}],max_completion_tokens:1900,temperature:0.4};
