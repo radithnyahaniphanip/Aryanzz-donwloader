@@ -25,7 +25,7 @@ assert.equal(canUseExternal({role:"member"},{active:true}),true);
 assert.equal(canUseExternal({role:"owner"},{active:false}),true);
 const owner={id:"ARY-ZFTLQPEX92",role:"owner"};
 class FakeD1 {
- constructor(){this.keys=[];this.wallet=new Map([[owner.id,100]]);}
+ constructor(){this.keys=[];this.wallet=new Map([[owner.id,100]]);this.welcomeGrants=new Map();}
  prepare(sql){const db=this;return {
   params:[],bind(...v){this.params=v;return this;},
   async first(){const a=this.params;
@@ -67,7 +67,20 @@ class FakeD1 {
     key.usage_day=a[0];key.last_used_at=a[1];return {meta:{changes:1}};
    }
    if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_wallet"))return {meta:{changes:0}};
+   if(sql.startsWith("INSERT OR IGNORE INTO ai_welcome_grants")){
+    if(db.welcomeGrants.has(a[0]))return {meta:{changes:0}};
+    db.welcomeGrants.set(a[0],{amount:a[1],applied:false});return {meta:{changes:1}};
+   }
+   if(sql.startsWith("UPDATE ai_welcome_grants SET applied_at")){
+    const grant=db.welcomeGrants.get(a[1]);if(!grant||grant.applied)return {meta:{changes:0}};
+    grant.applied=true;return {meta:{changes:1}};
+   }
+   if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_ledger(id,user_id,amount,reason,created_at) SELECT"))
+    return {meta:{changes:1}};
    if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
+    if(sql.includes("EXISTS (SELECT 1 FROM ai_welcome_grants")){
+     const grant=db.welcomeGrants.get(a[2]);if(!grant||grant.applied)return {meta:{changes:0}};
+    }
     const previous=db.wallet.get(a[2])||0;
     if(a.length===4&&previous<a[3])return {meta:{changes:0}};
     db.wallet.set(a[2],previous+a[0]);return {meta:{changes:1}};
@@ -76,6 +89,7 @@ class FakeD1 {
    throw Error("Unmocked run: "+sql);
   }
  }; }
+ async batch(statements){const result=[];for(const query of statements)result.push(await query.run());return result;}
 }
 const db=new FakeD1(),env={AUTH_DB:db,AI:{run:async()=>({response:"Jawaban ARYANZZ"})},
  ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"unit_test_openai_secret",
@@ -160,7 +174,7 @@ try{
  const answer=await res.json();
  assert.equal(answer.choices[0].message.content,"Jawaban GPT via ARYANZZ");
  assert.equal(answer.usage.aryanzz_credits,12);
- assert.equal(db.wallet.get(owner.id),88,"Valid API usage must debit owner credits");
+ assert.equal(db.wallet.get(owner.id),1088,"Existing Owner receives a one-time 1000-credit bonus before 12-credit API usage");
  assert.equal(db.keys[0].daily_used,1);
  res=await handleAryanzzPublicAPI(clientRequest(created.key,"auto",[{role:"user",content:"Analisis data penjualan"}]),env);
  assert.equal(res.status,200);
