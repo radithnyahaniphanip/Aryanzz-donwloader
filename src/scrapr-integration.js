@@ -183,7 +183,8 @@ async function handleScraprYoutubeAudio(request,config){
     let data;try{const raw=await request.text();if(raw.length>1500)return respond({ok:false,error:"Permintaan MP3 terlalu besar."},413);data=JSON.parse(raw)}
     catch{return respond({ok:false,error:"Permintaan MP3 tidak valid."},400)}
     const permitted=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org","audiomack.com","mixcloud.com",
-      "spreaker.com","podbean.com","buzzsprout.com","acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com"];
+      "spreaker.com","podbean.com","buzzsprout.com","acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com",
+       "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"];
     let source=null;
     if(isPublic){
       try{
