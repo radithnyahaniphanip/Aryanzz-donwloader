@@ -99,8 +99,10 @@ const db=new FakeD1(),env={AUTH_DB:db,AI:{run:async()=>({response:"Jawaban ARYAN
 const req=(method="GET",body={},origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/gateway/keys",{
  method,headers:method==="GET"?{}:{"content-type":"application/json",origin},body:method==="GET"?undefined:JSON.stringify(body)
 });
-let res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,{role:"member",id:"stranger"});
-assert.equal(res.status,403);
+let res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,{role:"guest",id:"unregistered"});
+assert.equal(res.status,403,"Guest cannot create an API key");
+res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,{role:"member",id:"stranger"});
+assert.equal(res.status,201,"Registered public user can create a personal API key");
 res=await manageAryanzzKeys(req("POST",{name:"Testing key"},"https://evil.invalid"),env,owner);
 assert.equal(res.status,403);
 res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,owner);
