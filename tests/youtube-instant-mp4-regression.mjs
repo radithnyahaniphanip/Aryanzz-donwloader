@@ -21,7 +21,7 @@ assert.deepEqual(youtubeRestoredMp4Formats(data).map(x=>x.height).sort((a,b)=>a-
  [360,480,720,1080,2160,4320],"Adaptive video+matching audio must remain selectable, as in V1");
 const missingAudio={...data,formats:data.formats.filter(x=>x.mode!=="audio")};
 assert.deepEqual(youtubeRestoredMp4Formats(missingAudio).map(x=>x.height).sort((a,b)=>a-b),
- [360,720],"Never offer adaptive video as a complete MP4 without any audio pair");
+ [360],"Never offer WebM or adaptive video as MP4 without a compatible audio/mux path");
 const withReady={...data,formats:[...data.formats,{mode:"video",height:720,ext:"mp4",url:"https://example.test/720.mp4",videoOnly:false}]};
 assert.deepEqual(youtubeInstantMp4Heights(withReady),[360,720],"A genuine 720p progressive MP4 is allowed if provided");
 const publicProvider={providerName:"Public API",formats:[
