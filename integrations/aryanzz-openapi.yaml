@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info:
+  title: ARYANZZ AI Gateway
+  version: 1.0.0
+  description: ARYANZZ owner API gateway for authorized text chat requests. No arbitrary tool execution.
+servers:
+  - url: https://aryanzz-donwloader.aryanz.workers.dev
+security:
+  - aryanzzBearer: []
+paths:
+  /api/aryanzz/v1/chat/completions:
+    post:
+      operationId: askAryanzzAI
+      summary: Ask ARYANZZ AI through its owner-authenticated gateway
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                model:
+                  type: string
+                  enum: [auto, aryanzz, openai, anthropic, gemini]
+                  default: auto
+                max_tokens:
+                  type: integer
+                  minimum: 250
+                  maximum: 2000
+                  default: 900
+                messages:
+                  type: array
+                  minItems: 1
+                  maxItems: 18
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+                        maxLength: 7000
+      responses:
+        "200":
+          description: Successful completion from an enabled provider
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  model:
+                    type: string
+                  provider:
+                    type: string
+                  choices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        message:
+                          type: object
+                          properties:
+                            role:
+                              type: string
+                            content:
+                              type: string
+        "401":
+          description: Missing/invalid/revoked owner key
+        "402":
+          description: Insufficient ARYANZZ credits
+        "429":
+          description: ARYANZZ daily key limit reached
+        "503":
+          description: Requested provider not configured
+components:
+  securitySchemes:
+    aryanzzBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: ARYANZZ_API_KEY
