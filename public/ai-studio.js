@@ -162,8 +162,11 @@ function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
  const text=prompt.value.trim();
- const automatic=mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=automatic?.kind||mode.value;
+ const localMedia=window.ARYANZZLocalMedia?.current?.();
+ const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
+ const enhanceLocal=photoAttachment?.kind==="images"&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
+ const automatic=!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=localMedia?"chat":automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -178,9 +181,11 @@ function updateCost(){
  const exactMath=!image&&!video&&!voice&&!music&&
   !window.ARYANZZComposerAttachment?.current()?.kind&&
   !window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZRichText?.isElementaryEquation?.(text)===true;
- const cost=window.ARYANZZComposerAttachment?.current()?.kind==="images"?5*window.ARYANZZComposerAttachment.current().photos.length:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
+ const cost=localMedia?(localMedia.kind==="video"?15:0):
+  photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
+  video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- $("aryAiCost").textContent=hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
+ $("aryAiCost").textContent=localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
