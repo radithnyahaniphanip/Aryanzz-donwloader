@@ -73,7 +73,8 @@ assert.ok(!html.includes("aryAiQaPanel")&&!html.includes("aryAiQaToggle"),"Remov
 assert.ok(!html.includes("/ai-qa-selftest.js")&&!html.includes("/ai-qa-selftest.css"));
 assert.ok(ui.includes("const trialExpiredInView=")&&ui.includes("if(trialExpiredInView()){void wallet();return;}")&&ui.includes('document.addEventListener("visibilitychange"'),
  "An already-open AI page must refresh expired test-only credits and restore paid entitlements");
-assert.ok(server.includes("paid+temporary"),"Trial and ordinary credits should both be shown without wallet mutation");
+assert.ok(server.includes('return (await qaAiBalance(db,user.id))?.remaining??0'),"QA spendable credits must never include ordinary wallet funds");
+assert.ok(server.includes('return reserveQaAiCredits(db,user.id,cost,kind,now);'),"When QA credits run out do not fall through to the real wallet");
 assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes('code:"ADMIN_ONLY"')&&server.includes('ai_moderation_resets'),
  "Suspension must be appealable by authenticated admin with an audit record");
 assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T04:00:00+07:00")));
