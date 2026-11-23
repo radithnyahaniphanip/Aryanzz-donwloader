@@ -308,6 +308,7 @@ export class MembershipStore {
   }
 
   async createKaskuyOrder(order){
+    order.paymentProvider="kaskuy";
     try{
       const result=await createKaskuyPayment(this.env,order);
       order.paymentProvider="kaskuy";
@@ -670,7 +671,7 @@ export class MembershipStore {
 
   async createOrder(request) {
     const configError = this.paymentConfigError();
-    if (configError) {
+    if (configError && !this.kaskuyAvailable()) {
       return json({
         ok: false,
         code: this.sandboxBlocked() ? "AIRPAY_SANDBOX_PRODUCTION_BLOCKED" : "AIRPAY_KEY_NOT_CONFIGURED",
@@ -682,7 +683,8 @@ export class MembershipStore {
     if (!session) {
       return json({ ok: false, error: "ID ARYANZZ belum tersinkron. Muat ulang halaman dan tunggu identitas perangkat siap." }, 401);
     }
-    if (await this.activeMerchantBlock()) {
+    const merchantBlockedPreflight=!!await this.activeMerchantBlock();
+    if (merchantBlockedPreflight && !this.kaskuyAvailable()) {
       return json({
         ok: false,
         code: "AIRPAY_MERCHANT_BLOCKED",
@@ -691,7 +693,7 @@ export class MembershipStore {
     }
 
     const throttle = await this.airPayCooldown();
-    if (throttle.retryAfterSeconds > 0) {
+    if (throttle.retryAfterSeconds > 0 && !this.kaskuyAvailable()) {
       return json({ ok: false, code: "AIRPAY_RATE_LIMITED",
         error: "AirPay masih membatasi pembuatan QRIS. ARYANZZ tidak mengirim permintaan ulang selama jeda.",
         retryAfterSeconds: throttle.retryAfterSeconds,
@@ -780,7 +782,7 @@ export class MembershipStore {
           : "Masih ada invoice yang menunggu pembayaran. Lanjutkan pembayaran sebelumnya terlebih dahulu.",
         order: publicOrder(pending),
         payment: {
-          provider: "AirPay QRIS",
+          provider:pending.paymentProvider==="kaskuy"?"Kaskuy QRIS":"AirPay QRIS",
           qrUrl: pending.qrUrl || null,
           payUrl: pending.payUrl || null,
           totalAmount: pending.totalAmount || pending.amount,
@@ -832,6 +834,12 @@ export class MembershipStore {
 
     await this.ctx.storage.put("order:" + id, order);
     await this.saveOrderList(session.id, order);
+
+    // Only switch providers if AirPay cannot be contacted/configured or is
+    // definitively blocked/rate-limited BEFORE a create request is issued.
+    // Never create another gateway invoice after an ambiguous timeout.
+    if(this.kaskuyAvailable()&&(configError||merchantBlockedPreflight||throttle.retryAfterSeconds>0))
+      return this.createKaskuyOrder(order);
 
     const returnUrl = new URL("/", request.url);
     returnUrl.searchParams.set("membership", "return");
@@ -993,6 +1001,11 @@ export class MembershipStore {
         message: "Invoice QRIS otomatis dibuat berdasarkan metode yang dipilih. Membership aktif setelah status lunas diverifikasi AirPay."
       }, 201);
     } catch (error) {
+      // Definitive AirPay rejections mean no payable invoice was created.
+      // Retain the SAME ARYANZZ order ID for Kaskuy and preserve audit trail.
+      if(this.kaskuyAvailable()&&["AIRPAY_RATE_LIMITED","AIRPAY_API_FORBIDDEN",
+          "AIRPAY_MERCHANT_BLOCKED","AIRPAY_INVALID_API_KEY"].includes(error?.code))
+        return this.createKaskuyOrder(order);
       if (error?.code === "AIRPAY_MERCHANT_BLOCKED") {
         await this.ctx.storage.put("airpay-merchant-block", {
           blockedUntil: Date.now() + 2 * 60 * 1000,
