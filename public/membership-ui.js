@@ -571,7 +571,7 @@
   function safeProviderLink(value) {
     try {
       const url = new URL(String(value || ""));
-      return url.protocol === "https:" && (url.hostname === "airpaygateway.site" || url.hostname.endsWith(".airpaygateway.site")) ? url.href : "";
+      return url.protocol === "https:" && (url.hostname === "airpaygateway.site" || url.hostname.endsWith(".airpaygateway.site") || url.hostname === "qris.kaskuy.com") ? url.href : "";
     } catch {
       return "";
     }
@@ -643,14 +643,15 @@
     const checkoutDeadline = Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
     const checkoutExpired = Date.now() >= checkoutDeadline;
     byId("membershipPaymentExpiry").textContent = checkoutExpired
-      ? "Sesi checkout berakhir. Menunggu konfirmasi final dari AirPay."
+      ? "Sesi checkout berakhir. Menunggu konfirmasi final dari penyedia pembayaran."
       : data.expiryAt || order.gatewayExpiresAt || order.expiresAt
         ? "Berlaku sampai " + formatDate(data.expiryAt || order.gatewayExpiresAt || order.expiresAt)
         : "Selesaikan checkout dalam 10 menit.";
 
     const selected = String(order.paymentMethod || state.paymentMethod || "qris");
     const methodNames = { qris: "QRIS", dana: "DANA via QRIS", gopay: "GoPay via QRIS", linkaja: "LinkAja via QRIS", ovo: "OVO via QRIS", shopeepay: "ShopeePay via QRIS", mobile_banking: "M-Banking via QRIS" };
-    byId("membershipSelectedMethod").textContent = "Bayar dengan " + (methodNames[selected] || "QRIS");
+    const provider=String(data.provider||"").includes("Kaskuy")||order.paymentProvider==="kaskuy"?"Kaskuy":"AirPay";
+    byId("membershipSelectedMethod").textContent = "Bayar dengan " + (methodNames[selected] || "QRIS") + " · "+provider;
     const payLink = byId("membershipPayLink");
     const providerPage = safeProviderLink(data.payUrl || order.payUrl);
     if (payLink) { payLink.hidden = !providerPage || checkoutExpired; if (providerPage && !checkoutExpired) payLink.href = providerPage; else payLink.removeAttribute("href"); }
@@ -693,8 +694,8 @@
     startCheckoutCountdown(order);
     if (checkoutExpired) {
       const caption = document.querySelector(".ary-membership-countdown-caption");
-      if (caption) caption.textContent = "Waktu checkout berakhir · menunggu status final AirPay";
-      setMessage("Checkout berakhir. Menunggu status akhir AirPay.", "warning");
+      if (caption) caption.textContent = "Waktu checkout berakhir · menunggu status final penyedia pembayaran";
+      setMessage("Checkout berakhir. Menunggu status akhir penyedia pembayaran.", "warning");
     } else {
       setMessage("Menunggu pembayaran…", "pending");
     }
