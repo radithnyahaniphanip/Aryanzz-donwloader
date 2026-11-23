@@ -3,9 +3,9 @@
  * search results and lets a user play an official embedded player.
  */
 const starter=/^(?:(?:tolong|coba|please|aku|saya|gue|gw|mau|pengen|pingin|boleh|bisa)\s+){0,4}(?:cari(?:in|kan)?|carikan|setel|puter|putar|play|dengar(?:in|kan)?|nyetel|search|find)\s+(.+)$/i;
-const naturalWant=/^(?:(?:aku|saya|gue|gua|gw)\s+)?(?:mau|ingin|pengen|pingin|pengin|butuh)\s+((?:lagu|musik|music|song|playlist)\b.+)$/i;
-const mediaNoun=/\b(?:lagu|musik|music|song|songs|playlist|audio|mp3|artis|penyanyi)\b/i;
-const vague=/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|yg|yang|dong|aja|saja|nih|deh|buat|untuk|aku|saya|gue|gw|rekomendasi|rekomendasikan|some|something|please)\s*)+$/i;
+const naturalWant=/^(?:(?:aku|saya|gue|gua|gw)\s+)?(?:mau|ingin|pengen|pingin|pengin|butuh)\s+((?:lagu|musik|music|song|playlist|video|vidio|reels|shorts|klip)\b.+)$/i;
+const mediaNoun=/\b(?:lagu|musik|music|song|songs|playlist|audio|mp3|artis|penyanyi|video|vidio|reels|shorts|klip)\b/i;
+const vague=/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|video|vidio|reels|shorts|klip|yg|yang|dong|aja|saja|nih|deh|buat|untuk|aku|saya|gue|gw|rekomendasi|rekomendasikan|some|something|please)\s*)+$/i;
 const noFollowup=/^(?:apa|kenapa|mengapa|bagaimana|gimana|jelaskan|tolong|bantuan|error|gagal|tidak|nggak|ga|hapus|stop|berhenti|udah|sudah|lanjutkan|buat|bikin|unduh|download|putar|cari)\b/i;
 export function musicLookupIntent(text,previousUserText=""){
  const input=String(text||"").trim().replace(/\s+/g," ");
@@ -25,11 +25,15 @@ export function musicLookupIntent(text,previousUserText=""){
  }else return null;
  const specified=query.match(/(?:genre(?:\s*nya)?|judul(?:\s*lagu)?|lagu)\s*[:=-]\s*["\u201c]?([^"\u201d?.!]+)/i);
  if(specified)query=specified[1];
- query=query.replace(/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|yang|yg|dari|judul|genre|tentang)\s+)+/i,"")
+ query=query.replace(/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|video|vidio|reels|shorts|klip|yang|yg|dari|judul|genre|tentang)\s+)+/i,"")
   .replace(/\b(?:dong|nih|deh|ya|aja|saja|tolong|please)\s*$/i,"").trim()
   .replace(/[?!.,;:]+$/g,"").trim().slice(0,100);
+ const primary=String(match?.[1]||previous?.[1]||"");
+ const kind=/\b(?:playlist|daftar putar)\b/i.test(primary)?"playlist":
+  /\b(?:video|vidio|reels|shorts|klip)\b/i.test(primary)?"video":"media";
  const recommendations=!query||vague.test(query);
- const displayQuery=recommendations?"Rekomendasi lagu":query;
- return {kind:"media",query:recommendations?"lagu Indonesia official music":query,
+ const displayQuery=recommendations?(kind==="video"?"Rekomendasi video":kind==="playlist"?"Pilihan playlist":"Rekomendasi lagu"):query;
+ const fallback=kind==="video"?"video populer menarik":kind==="playlist"?"playlist musik Indonesia":"lagu Indonesia official music";
+ return {kind,query:recommendations?fallback:query,
   displayQuery,recommendations,followup};
 }
