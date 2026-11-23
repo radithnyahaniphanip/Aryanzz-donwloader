@@ -5,7 +5,7 @@ const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMess
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
-let providers={aryanzz:true,openai:false,anthropic:false},ownerGatewayAccess=false;
+let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false},ownerGatewayAccess=false,ownerExternalImages=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
@@ -102,6 +102,8 @@ async function restoreAiSettings(){
   if(settings.effort&&Array.from(effortChoice.options).some(o=>o.value===settings.effort&&!o.disabled))
    effortChoice.value=settings.effort;
   providers=settings.providers||providers;
+  ownerGatewayAccess=!!settings.gatewayOwner;
+  ownerExternalImages=!!settings.externalImageAvailable;
   refreshProviderOptions();
   if(settings.provider&&providerChoice.querySelector('option[value="'+settings.provider+'"]')?.disabled===false)
    providerChoice.value=settings.provider;
@@ -129,8 +131,12 @@ function updateCost(){
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
+ const externalReady=ownerGatewayAccess||membership.active;
+ const anyExternal=providers.openai||providers.anthropic||providers.gemini;
+ const autoMayUseExternal=providerChoice.value==="auto"&&externalReady&&anyExternal;
  const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
-  image?(listed?.image??COST.image):providerChoice.value!=="aryanzz"?12:(listed?.chat??COST.chat);
+  image?(listed?.image??COST.image):
+  autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -649,7 +655,7 @@ async function send(){
  prompt.value="";
  try{
   if(image){
-   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
+   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:providerChoice.value});
    lastImage=data.image;showMediaOutput(data,"image",text,data.image,pending,requestedView);
    updateCredits(data.credits);
   }else if(music){
@@ -670,7 +676,7 @@ async function send(){
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(data.freeMode&&data.free)free=data.free;
-    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+(data.provider==="openai"?"OpenAI · ChatGPT API":"Anthropic · Claude API")+" · "+data.engine+".":
+    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API"}[data.provider]||"penyedia API")+" · "+data.engine+".":
    data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
      data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
@@ -730,16 +736,26 @@ async function saveProfile(){
 }
 function refreshProviderOptions(){
  const permitted=!!membership.active||ownerGatewayAccess;
+ const names={auto:"Otomatis · pilih AI sesuai tugas",aryanzz:"ARYANZZ AI · Cloudflare",
+  openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",gemini:"Gemini · Google API"};
  for(const opt of providerChoice.options){
-  const enabled=providers[opt.value]===true&&(opt.value==="aryanzz"||permitted);
+  const enabled=providers[opt.value]===true&&(["auto","aryanzz"].includes(opt.value)||permitted);
   opt.disabled=!enabled;
-  opt.textContent=opt.value==="aryanzz"?"ARYANZZ AI · Cloudflare":
-   opt.value==="openai"?"ChatGPT · OpenAI API"+(enabled?"":" · belum aktif"):
-   "Claude · Anthropic API"+(enabled?"":" · belum aktif");
+  opt.textContent=(names[opt.value]||opt.value)+(enabled?"":" · belum aktif");
  }
- if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value="aryanzz";
+ if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value=providers.auto?"auto":"aryanzz";
+ const external=["openai","anthropic","gemini"].filter(p=>providers[p]);
+ const providerNames=external.map(p=>({openai:"ChatGPT",anthropic:"Claude",gemini:"Gemini"}[p]));
+ const availability=$("aryAiProviderAvailability");
+ if(availability)availability.textContent=providerNames.length?
+  "API terhubung di server: "+providerNames.join(", ")+". Pemilihan Otomatis menggunakan satu mesin sesuai tugas.":
+  "API ChatGPT, Claude dan Gemini belum tersambung di server. Otomatis saat ini memakai ARYANZZ Cloudflare.";
  const noteEl=$("aryAiProviderNote");
- if(noteEl)noteEl.textContent="Pilihan OpenAI/Claude berlaku untuk percakapan saja, memakai API resmi berbayar di server (12 kredit/pesan). Fitur gambar, video dan MP3 tetap menggunakan generator ARYANZZ. Akun ChatGPT/Claude biasa bukan API key.";
+ if(noteEl)noteEl.textContent="Semua jawaban teks tetap ada di riwayat ARYANZZ. Mode Otomatis memilih satu mesin aktif; bukan menggabungkan tiga jawaban secara diam-diam. API eksternal dapat dikenai hingga 12 kredit/pesan dan tagihan penyedia.";
+ const media=$("aryAiExternalImageStatus");
+ if(media)media.textContent=ownerExternalImages?
+  "Gambar Owner: OpenAI Image API dapat dipakai otomatis saat memilih Otomatis atau ChatGPT; jika perlu, mesin Cloudflare tetap tersedia. Video, voice MP3 dan musik memakai generator ARYANZZ yang aktif.":
+  "Gambar memakai Cloudflare. Agar Owner memakai OpenAI Image: aktifkan OPENAI_API_KEY dan ARYANZZ_EXTERNAL_IMAGE_ENABLED=true di Cloudflare. Video/MP3 tetap memakai penyedia media yang tersedia.";
 }
 const gatewayStatus=(text,error=false)=>{
  const el=$("aryAiGatewaySettingsStatus");el.textContent=String(text||"");el.dataset.error=error?"true":"false";
@@ -751,7 +767,7 @@ function closeGatewaySettings(){
 async function refreshGatewayKeys(){
  const data=await api("gateway/keys");
  ownerGatewayAccess=true;providers=data.providers||providers;refreshProviderOptions();
- $("aryAiKeyOwnerArea").hidden=false;
+ $("aryAiKeyOwnerArea").hidden=false;$("aryAiOwnerLoginInfo").hidden=true;
  const list=$("aryAiKeyList");list.replaceChildren();
  for(const item of data.keys||[]){
   const row=document.createElement("div");row.className="ary-ai-key-row";
@@ -773,10 +789,20 @@ async function refreshGatewayKeys(){
 }
 async function openGatewaySettings(){
  settingsDialog.hidden=false;gatewayStatus("");
- refreshProviderOptions();
- try{await refreshGatewayKeys();}catch(error){
-  // Member biasa hanya boleh memilih penyedia, tidak melihat kunci pemilik.
-  $("aryAiKeyOwnerArea").hidden=true;
+ try{
+  const settings=await api("settings");
+  ownerGatewayAccess=!!settings.gatewayOwner;ownerExternalImages=!!settings.externalImageAvailable;
+  providers=settings.providers||providers;
+  refreshProviderOptions();
+  $("aryAiOwnerLoginInfo").hidden=ownerGatewayAccess;
+  if(ownerGatewayAccess)await refreshGatewayKeys();
+  else{
+   $("aryAiKeyOwnerArea").hidden=true;
+   gatewayStatus("Akun ini belum terverifikasi sebagai Owner. Masuk dengan akun Owner untuk membuat API key ARYANZZ.");
+  }
+ }catch(error){
+  $("aryAiKeyOwnerArea").hidden=true;$("aryAiOwnerLoginInfo").hidden=false;
+  gatewayStatus("Status akun/pengaturan belum bisa diperiksa: "+error.message,true);
  }
 }
 async function createGatewayKey(){
