@@ -8,8 +8,8 @@ const apify=read("public/apify-catalog.js");
 const remotion=read("remotion-tutorials/src/tutorial.tsx");
 const render=read("remotion-tutorials/scripts/render-all.mjs");
 const scraper=read("integrations/scrapr-bridge/server.cjs");
-assert.equal((ui.match(/addRailwayYoutubeMp4Panel\(/g)||[]).length,1,
- "The legacy Railway YouTube function may remain but must never be called by the main downloader");
+assert.ok((ui.match(/addRailwayYoutubeMp4Panel\(/g)||[]).length>=3,
+ "Railway fallback must be mounted for ordinary and no-stream pasted YouTube videos");
 assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])'));
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(ui.includes("MP4 lengkap dengan audio"));
@@ -57,4 +57,4 @@ try{
  const wrongVerb=await handleApifyStore(new Request("https://aryanzz.example/api/apify/store",{method:"POST"}));
  assert.equal(wrongVerb.status,405);
 }finally{globalThis.fetch=originalFetch}
-console.log("Native-only YouTube UI, dynamic Apify catalog, and removed automatic tutorial controls passed.");
+console.log("Restored YouTube Railway fallback, dynamic Apify catalog, and removed automatic tutorial controls passed.");
