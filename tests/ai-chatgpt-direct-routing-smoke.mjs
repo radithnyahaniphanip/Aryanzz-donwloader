@@ -40,6 +40,7 @@ assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:false
 assert.equal(canUseExternal({id:"ARY-TESTOWNER",role:"owner"},{active:false}),true);
 assert.equal(canUseExternal({id:"ARY-TESTGUEST",role:"member"},{active:false}),false);
 const ui=source("public/ai-studio.js"),server=source("src/ai-studio.js");
+assert.ok(source("wrangler.toml").includes('ARYANZZ_EXTERNAL_IMAGE_ENABLED = "true"'),"Only Owner may use explicitly enabled OpenAI image path");
 assert.ok(ui.includes('isExternal&&!permitted?" · tersambung, perlu Owner/Member"'),"Connected provider must not be mislabeled inactive");
 assert.ok(ui.includes('providers[opt.value]===true'),"Provider availability comes from server state");
 assert.ok(ui.includes('window.ARYANZZChatMediaIntent?.detect(text)'),"Chat composer routes direct media requests");
