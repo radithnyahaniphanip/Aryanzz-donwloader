@@ -86,8 +86,11 @@
    target.replaceChildren();
    for(const opt of control.options){
     const choice=document.createElement("button");choice.type="button";choice.className="ary-ai-effort-option";
-    choice.textContent=opt.textContent+(opt.disabled?" · 🔒":"");
-    choice.disabled=opt.disabled;
+    // Do not show premium thinking enabled before the authenticated wallet
+    // confirms the account's entitlement. A slow mobile network must fail closed.
+    const locked=opt.disabled||(window.ARYANZZAiWalletReady!==true&&opt.value!=="low");
+    choice.textContent=opt.textContent+(locked?" · 🔒":"");
+    choice.disabled=locked;
     choice.setAttribute("aria-pressed",String(control.value===opt.value));
     choice.addEventListener("click",()=>{
      control.value=opt.value;control.dispatchEvent(new Event("change",{bubbles:true}));
@@ -98,6 +101,7 @@
   };
   control.addEventListener("change",render);
   window.addEventListener("aryanzz:membership-updated",()=>setTimeout(render,100));
+  window.addEventListener("aryanzz:ai-wallet-updated",render);
   render();
  };
  button.addEventListener("click",event=>{event.preventDefault();toggle()});
