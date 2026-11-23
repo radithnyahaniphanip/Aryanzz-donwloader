@@ -1,0 +1,26 @@
+name: ARYANZZ — Verify live free AI providers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify-external-ai.yml
+      - tests/live-external-provider-probe.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  providers:
+    name: Groq, Gemini and OpenRouter — one real response each
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify actual API responses (no secret or response text logged)
+        run: node tests/live-external-provider-probe.mjs
