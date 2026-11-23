@@ -33,7 +33,7 @@
   const glyph=document.createElement("span");glyph.className="ary-plugin-icon";glyph.textContent=item.icon;
   const label=document.createElement("span");label.className="ary-plugin-text";
   const name=document.createElement("strong");name.textContent=item.name;
-  const sub=document.createElement("small");sub.textContent=detail;label.append(name,sub);
+  label.append(name); // Compact plugin rows: names and icons only.
   const end=document.createElement("span");end.className="ary-plugin-action";end.textContent=flag;
   row.append(glyph,label,end);row.addEventListener("click",onClick);
   list.append(row);
@@ -48,7 +48,7 @@
    section(list,"Mesin AI di ARYANZZ");
    for(const model of models){
     const available=states[model.id]===true;
-    entry(list,model,model.desc+" · "+(available?"API terdeteksi":"Belum terhubung"),available?"✓":"＋",()=>{
+    entry(list,model,"",available?"✓":"＋",()=>{
      info(available?
       model.name+" tersedia sebagai mesin ARYANZZ. Model dipilih otomatis menurut tugas, hak akses dan kredit; status API belum menjamin keberhasilan output.":
       model.name+" belum dihubungkan pada server. Pengelola perlu memasang kredensial API resmi.");
@@ -59,7 +59,7 @@
    const items=OPTIONAL_PLUGINS.filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
    if(!items.length)continue;
    section(list,group);
-   for(const item of items)entry(list,item,item.desc,"＋",()=>{
+   for(const item of items)entry(list,item,"","＋",()=>{
     info(item.name+": "+item.need+
       " Saat ini belum ada koneksi akun. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ. Fitur internal ARYANZZ sudah digunakan melalui percakapan.");
    });
