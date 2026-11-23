@@ -138,7 +138,7 @@ export async function searchCurrentWeb(env,text,prior){
  if(typeof env.AI?.websearch!=="function")throw Error("CLOUDFLARE_WEBSEARCH_NOT_AVAILABLE");
  // Automatic, task-scoped search after a current-information request.
  const latestUser=prior.find(row=>row.role==="user");
- const query=((String(latestUser?.content||"").slice(0,100)+" "+String(text||"")).trim()).slice(0,400);
+ const query=String(text||"").trim().slice(0,400);
  if(!query)throw Error("EMPTY_WEB_QUERY");
  const result=await env.AI.websearch({gatewayId:"default",provider:"ceramic",query,limit:4});
  if(!result?.ok)throw Error("CLOUDFLARE_SEARCH_GATEWAY_REJECTED");
