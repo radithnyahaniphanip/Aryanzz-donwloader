@@ -261,7 +261,7 @@
       if (users.some(u => storedEmail(u) === email)) return say("Email tersebut sudah terdaftar pada browser ini.", true);
       if (users.some(u => u.deviceKeyHash === deviceHash)) return say("Dilarang! Pakai akun utama kamu yang sudah terhubung di perangkat ini.", true);
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      const [hash, deviceKeyHash] = await Promise.all([passwordHash(password, salt, 100000, Promise.resolve(deviceHash)]);
+      const [hash, deviceKeyHash] = await Promise.all([passwordHash(password, salt, 100000), Promise.resolve(deviceHash)]);
       const user = {
         id:"ARY-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2,"0")).join("").toUpperCase(),
         fullName, email, salt, passwordHash:hash, iterations:100000, deviceKeyHash,
@@ -452,7 +452,7 @@
           resetVerifiedUserId = ""; return say("Perangkat berubah. Ulangi pemeriksaan dari perangkat yang terdaftar.", true);
         }
         const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-        users[index].passwordHash = await passwordHash(password, salt, 100000;
+        users[index].passwordHash = await passwordHash(password, salt, 100000);
         users[index].salt = salt; users[index].iterations = 100000;
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
       }
