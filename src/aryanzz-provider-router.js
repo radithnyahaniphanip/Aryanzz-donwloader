@@ -26,7 +26,9 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
  if(!wanted)return null;
  if(wanted!=="auto")return wanted;
  const query=String(text||"");
- const coding=/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|debug|bug|program|fungsi|script|aplikasi|website|apk|game)\b/i.test(query);
+ const coding=/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|debug|bug|program|script|aplikasi|website|apk|game)\b/i.test(query)||
+  /\b(?:fungsi|function|method)\s+(?:javascript|python|koding|kode|program|js|api)\b/i.test(query);
+ // "fungsi dan manfaat model" is an explanation request, not coding.
  const analysis=/\b(analisis|analisa|riset|research|perbandingan|dokumen|dokumen panjang|data|bandingkan)\b/i.test(query);
  const subject=schoolSubject(query);
  const explainProduct=/\b(aryanzz|mode(?:l)?|tingkat kemampuan)\b/i.test(query)&&
