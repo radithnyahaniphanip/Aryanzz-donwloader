@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {runInNewContext} from "node:vm";
 import {searchYouTubePlaylists} from "../src/ai-playlist-search.js";
+import {musicLookupIntent} from "../src/ai-media-intent.js";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const client=read("public/ai-media-chat.js");
@@ -13,7 +14,7 @@ const chat=read("public/ai-studio.js");
 const worker=read("src/index.js");
 
 for(const path of ["public/ai-media-chat.js","public/ai-studio.js","public/ai-composer-plus.js",
- "src/ai-studio.js","src/ai-playlist-search.js","src/index.js","src/ai-enhancements.js"])
+ "src/ai-studio.js","src/ai-playlist-search.js","src/ai-media-intent.js","src/index.js","src/ai-enhancements.js"])
  execFileSync(process.execPath,["--check",new URL("../"+path,import.meta.url).pathname],{stdio:"pipe"});
 
 assert.ok(index.includes('src="/ai-media-chat.js?v=__ARYANZZ_VERSION__"'),"media search script must load");
@@ -21,7 +22,7 @@ assert.ok(worker.includes('url.pathname==="/api/media/playlist-search"'),"real p
 assert.ok(css.includes("ary-ai-plus-breathe")&&css.includes("prefers-reduced-motion"),"idle and accessible motion");
 assert.ok(css.includes(".ary-ai-media-finder"),"in-chat result styling required");
 assert.ok(chat.includes("event.ctrlKey||event.metaKey"),"Enter must add a newline instead of sending");
-assert.ok(chat.includes('window.ARYANZZMediaChat?.attach?.(response,text)'),"results must attach to actual assistant messages");
+assert.ok(chat.includes('window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null)'),"server-grounded media intent must attach to actual assistant messages");
 assert.ok(server.includes('AI_GEMINI_VISION_HTTP_')&&server.includes("inlineData"),"real Gemini image fallback required");
 assert.ok(server.includes("await refundFailedAi(charged,reserved)"),"provider error must refund credits");
 
@@ -38,6 +39,18 @@ assert.equal(intent("kenapa lagu muncul tiba-tiba saat refresh browser"),null,"M
 assert.equal(intent("bagaimana cara membuat video dan musik"),null,"Media discussion is not playback intent");
 assert.equal(intent("jelaskan makna lagu ini"),null,"Song analysis must not auto-open media");
 assert.equal(intent("hai"),null);
+assert.equal(intent("cariin lagu dong")?.recommendations,true,"Generic music command must show real recommendations");
+assert.equal(intent("setel music dong")?.recommendations,true,"Music request should not result in an unrelated tutorial");
+assert.equal(musicLookupIntent("cariin lagu dong")?.recommendations,true);
+assert.equal(musicLookupIntent("setel music dong")?.recommendations,true);
+assert.equal(musicLookupIntent("Tulus","cariin lagu dong")?.query,"Tulus","Artist followup must resolve previous request");
+assert.equal(musicLookupIntent("cariin lagu Tulus")?.query,"Tulus");
+assert.equal(musicLookupIntent("kenapa lagu muncul sendiri saat refresh"),null);
+assert.equal(musicLookupIntent("buat musik original jazz"),null,"Generation must not trigger music search");
+assert.ok(server.includes("mediaLookup,credits:await visibleAiCredits")&&server.includes("spent:0"),"Public music discovery must not debit AI inference credits");
+assert.ok(client.includes("verifiedDirectFile(item,desiredMode)"),"Direct MP3/MP4 links require verified real files");
+assert.ok(!client.includes('window.aryanzzShowPanel("home")'),"Music download must never jump to the homepage");
+assert.ok(client.includes('download.href=file'),"Authorized downloads must go straight to Chrome");
 
 const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
  method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-invalid-2026"},
