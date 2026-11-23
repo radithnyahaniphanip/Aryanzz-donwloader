@@ -73,7 +73,7 @@ const code=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),apk=read("pub
 assert.ok(!code.includes("model.text.slice(0,11000)"),"AI must never truncate HTML source mid-file");
 assert.ok(code.includes("MAX_AI_OUTPUT=60000"),"Server answer cap must exceed legacy 11k truncation");
 assert.ok(code.includes("reserveAiRequest(db,user,membership,cost"),"QA requests must use account-scoped capped reservation");
-assert.ok(ui.includes("thinkingIndicator()")&&ui.includes("Sedang menjawab…")&& !ui.includes("pembaruan "+'"+countdown+"'),"UI should show truthful pending state, not an artificial retry countdown");
+assert.ok(ui.includes("thinkingIndicator()")&&ui.includes("Menyusun jawaban")&&ui.includes("Math.floor((Date.now()-started)/1000)")&& !ui.includes("pembaruan "+'"+countdown+"'),"UI should show truthful pending state, not an artificial retry countdown");
 assert.ok(ui.includes("websiteTools=[...document.querySelectorAll"),"AI tools menu should integrate actual website tools");
 assert.ok(ui.includes('if(open)syncWebsiteTools()'),"AI must refresh late-loading website tools when opened");
 assert.ok(ui.includes('seen.has(panel)'),"AI tools list must not duplicate the same website panel");

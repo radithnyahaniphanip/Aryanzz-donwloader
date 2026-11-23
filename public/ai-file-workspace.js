@@ -61,6 +61,28 @@
   if(!source||!answer||!card)return false;
   const text=String(answer||"");
   const sourceExt=source.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||"txt";
+  if(["pdf","docx","xlsx"].includes(sourceExt)&&window.ARYANZZAutoArtifacts?.create){
+   // Office output is a NEW valid document reconstructed from AI revisions.
+   // Never silently overwrite the uploaded file or claim original formulas/styles survive.
+   const content=String(answer||"").trim();
+   if(!content)return false;
+   try{
+    const blob=window.ARYANZZAutoArtifacts.create(content,sourceExt);
+    const url=URL.createObjectURL(blob);
+    const base=source.name.replace(/\.[^.]+$/,"").replace(/[^\w.-]/g,"_").slice(0,60)||"dokumen";
+    const name=base+"-revisi."+sourceExt;
+    const target=card.querySelector(".ary-ai-bubble")||card;
+    const box=document.createElement("div");box.className="ary-ai-result-file";
+    const title=document.createElement("strong");title.textContent="▤ Berkas revisi: "+name;
+    const link=document.createElement("a");link.href=url;link.download=name;
+    link.textContent="↓ Unduh "+sourceExt.toUpperCase()+" hasil revisi";link.className="ary-ai-download-link";
+    const warning=document.createElement("small");
+    warning.textContent="File asli tetap aman. Berkas baru dibuat dari teks revisi AI; gaya, grafik, rumus dan tata letak asli mungkin tidak dipertahankan.";
+    box.append(title,link,warning);target.append(box);
+    setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);
+    return true;
+   }catch(error){notify("Berkas revisi belum dapat dibuat: "+String(error?.message||error),true);return false;}
+  }
   const editorSource=window.ARYANZZParseApkSource?.parse?.(text);
   const recognized=editorSource&&!editorSource.errors?.length&&editorSource.source;
   const fenced=text.match(/\x60\x60\x60(?:[a-z0-9_-]+)?\s*\n([\s\S]*?)\n\x60\x60\x60/i);

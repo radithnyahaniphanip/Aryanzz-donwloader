@@ -113,8 +113,11 @@ async function wallet(){
   window.ARYANZZAiWalletReady=true;
   window.dispatchEvent(new CustomEvent("aryanzz:ai-wallet-updated",{detail:{membershipActive:!!membership.active}}));
   await restoreAiSettings();
+  const visionQuota=data.qaVision;
+  const visionQuotaNote=membership.testOnly&&visionQuota?
+   " · Analisis foto: "+Number(visionQuota.remaining||0)+"/"+Number(visionQuota.max||0)+" permintaan tersisa hari ini (batas terpisah dari kredit).":"";
   $("aryAiMemberStatus").textContent=membership.testOnly?
-   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
+   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
  }catch(error){
@@ -159,8 +162,11 @@ function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
  const text=prompt.value.trim();
- const automatic=mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=automatic?.kind||mode.value;
+ const localMedia=window.ARYANZZLocalMedia?.current?.();
+ const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
+ const enhanceLocal=photoAttachment?.kind==="images"&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
+ const automatic=!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=localMedia?"chat":automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -175,9 +181,11 @@ function updateCost(){
  const exactMath=!image&&!video&&!voice&&!music&&
   !window.ARYANZZComposerAttachment?.current()?.kind&&
   !window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZRichText?.isElementaryEquation?.(text)===true;
- const cost=window.ARYANZZComposerAttachment?.current()?.kind==="images"?5*window.ARYANZZComposerAttachment.current().photos.length:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
+ const cost=localMedia?(localMedia.kind==="video"?15:0):
+  photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
+  video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- $("aryAiCost").textContent=hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
+ $("aryAiCost").textContent=localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
@@ -331,11 +339,46 @@ function appendRichProse(target,value){
 function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
  const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
- const bubble=document.createElement("div");bubble.className="ary-ai-bubble";
- bubble.setAttribute("role","status");
- wrap.append(label,bubble);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
- bubble.textContent="Sedang menjawab…";
- return ()=>{wrap.remove();};
+ const bubble=document.createElement("div");bubble.className="ary-ai-bubble";bubble.setAttribute("role","status");
+ const phrase=document.createElement("span");phrase.textContent="Menyusun jawaban";
+ const dots=document.createElement("span");dots.className="ary-ai-thinking-dots";dots.setAttribute("aria-hidden","true");
+ for(let i=0;i<3;i++)dots.append(document.createElement("i"));
+ const timerText=document.createElement("small");timerText.className="ary-ai-thinking-clock";timerText.textContent="0 dtk";
+ bubble.append(phrase,dots,timerText);wrap.append(label,bubble);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ const started=Date.now();
+ const ticker=setInterval(()=>{if(wrap.isConnected)timerText.textContent=Math.floor((Date.now()-started)/1000)+" dtk";},1000);
+ return ()=>{clearInterval(ticker);wrap.remove();};
+}
+// This shows real elapsed time, never fabricated private reasoning traces.
+// Finished answer text is revealed smoothly, without delaying file outputs.
+function revealReply(card){
+ if(!card?.isConnected||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return;
+ const bubble=card.querySelector(".ary-ai-bubble");if(!bubble)return;
+ const walker=document.createTreeWalker(bubble,NodeFilter.SHOW_TEXT),nodes=[];let node;
+ while((node=walker.nextNode())){
+  if(node.parentElement?.closest(".ary-ai-codeblock,.ary-ai-official-media,button,a,pre,code"))continue;
+  if(node.textContent?.length)nodes.push({node,original:node.textContent});
+ }
+ const total=nodes.reduce((n,item)=>n+item.original.length,0);
+ if(!total)return;
+ if(total>9000){bubble.classList.add("ary-ai-answer-fade");return;}
+ for(const item of nodes)item.node.textContent="";
+ bubble.setAttribute("aria-busy","true");
+ const duration=Math.min(2300,Math.max(480,total*2.1)),started=performance.now();
+ let previous=-1;
+ const frame=now=>{
+  if(!card.isConnected){bubble.removeAttribute("aria-busy");return;}
+  const shown=Math.min(total,Math.floor(total*(now-started)/duration));
+  if(shown!==previous){
+   let remaining=shown;
+   for(const item of nodes){const count=Math.min(remaining,item.original.length);
+    item.node.textContent=item.original.slice(0,count);remaining-=count;}
+   previous=shown;messages.scrollTop=messages.scrollHeight;
+  }
+  if(shown<total)requestAnimationFrame(frame);
+  else bubble.removeAttribute("aria-busy");
+ };
+ requestAnimationFrame(frame);
 }
 const MEDIA_MARKER="ARYANZZ_MEDIA_V1:";
 function parseSavedMedia(content){
@@ -820,16 +863,21 @@ async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
  const file=window.ARYANZZFileWorkspace?.current();
+ const localMedia=window.ARYANZZLocalMedia?.current?.()||null;
  const text=prompt.value.trim()||(attachment?.kind==="images"?"Jelaskan dan analisis foto-foto ini secara berurutan.":
+  localMedia?.kind==="video"?"Jelaskan apa yang terlihat dalam beberapa frame video ini.":
+  localMedia?.kind==="audio"?"Periksa format dan metadata audio ini.":
   file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const vision=attachment?.kind==="images";
- if(vision&&file){note("Kirim foto atau file teks secara terpisah agar analisis keduanya tidak tertukar.",true);return;}
+ const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
+ const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
+ if((vision&&file)||(localMedia&&(vision||file))){note("Kirim satu jenis lampiran pada tiap permintaan untuk menghindari salah pemrosesan.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
- const automatic=!vision&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=vision?"chat":automatic?.kind||mode.value;
+ const automatic=!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=vision||localMedia?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
@@ -842,7 +890,7 @@ async function send(){
  setBusy(true);
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
- const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:""),"",requestedThread);
+ const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:localMedia?"\n▤ Lampiran media: "+localMedia.file.name:""),"",requestedThread);
  if(vision){
   const bubble=pending.querySelector(".ary-ai-bubble");
   const grid=document.createElement("div");grid.className="ary-ai-photo-grid ary-ai-photo-sent";
@@ -857,13 +905,43 @@ async function send(){
  progress?.start();
  prompt.value="";
  try{
-  if(vision){
+  if(localMedia?.kind==="video"){
+   const samples=await window.ARYANZZLocalMedia.frames(localMedia);
+   const times=samples.frames.map(x=>x.second+" dtk").join(", ");
+   const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
+    ". Ini hanya frame pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video.";
+   const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
+   window.ARYANZZLocalMedia.clear();
+   if(requestedView===viewVersion){
+    threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
+    pending.setMessageId?.(data.userMessageId,data.threadId);
+    const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    revealReply(answerCard);updateCredits(data.credits);
+    note("Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
+   }
+   await listThreads();
+  }else if(localMedia?.kind==="audio"){
+   const resultCard=addMessage("assistant","Audio lokal diterima. Metadata dan pratinjau tersedia.");
+   window.ARYANZZLocalMedia.showAudio(resultCard,localMedia);
+   window.ARYANZZLocalMedia.detach();
+   note("Pratinjau audio tersedia tanpa kredit AI. Analisis suara/transkrip belum terhubung.");
+  }else if(enhancePhoto){
+   const resultCard=addMessage("assistant","Foto disesuaikan kualitasnya secara lokal.");
+   for(let i=0;i<attachment.photos.length;i++){
+    if(requestedView!==viewVersion)break;
+    const photo=attachment.photos[i],result=await window.ARYANZZPhotoEnhance.enhance(photo);
+    window.ARYANZZPhotoEnhance.render(resultCard,result,photo.name,i===0);
+   }
+   window.ARYANZZComposerAttachment?.clear();
+   note("Pemrosesan foto lokal selesai tanpa kredit AI. Simpan hasil di perangkat; gambar tidak diarsipkan pada server.");
+  }else if(vision){
    const data=await post("vision",{images:attachment.photos.map(x=>x.dataUrl),message:text,threadId:requestedThread});
    window.ARYANZZComposerAttachment?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    revealReply(answerCard);
     updateCredits(data.credits);note("Analisis foto selesai · tersimpan pada percakapan.");
    }
    await listThreads();
@@ -891,7 +969,12 @@ async function send(){
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
+    if(outputFormat){
+     try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
+     catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
+    }
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    revealReply(response);
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
     if(file)window.ARYANZZFileWorkspace?.clear();
@@ -929,6 +1012,18 @@ const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&
 function exportFile(){
  if(!lastAnswer){note("Belum ada jawaban teks untuk dijadikan file.",true);return;}
  const kind=$("aryAiFileFormat").value;
+ if(["pdf","docx","xlsx"].includes(kind)){
+  try{
+   const blob=window.ARYANZZAutoArtifacts?.create?.(lastAnswer,kind);
+   if(!blob)throw Error("Modul ekspor belum tersedia.");
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="aryanzz-ai-"+Date.now()+"."+kind;
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   note("File "+kind.toUpperCase()+" asli dibuat untuk diunduh melalui Chrome.");
+  }catch(error){note(String(error?.message||error),true);}
+  return;
+ }
  const format={txt:"text/plain",md:"text/markdown",csv:"text/csv",json:"application/json",html:"text/html"}[kind];
  if(!format)return;
  let body=lastAnswer;
