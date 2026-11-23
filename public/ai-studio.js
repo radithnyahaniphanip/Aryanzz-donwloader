@@ -319,6 +319,11 @@ function tidyProse(value){
   .replace(/\*{4,}/g," ")
   .replace(/\n{4,}/g,"\n\n\n");
 }
+function appendRichProse(target,value){
+ if(window.ARYANZZRichText?.render)
+  window.ARYANZZRichText.render(target,value,appendPublicLinks);
+ else appendPublicLinks(target,tidyProse(value));
+}
 function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
  const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
@@ -376,7 +381,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   let last=0,count=0;
   for(const m of content.matchAll(matcher)){
    count++;
-   if(m.index>last)appendPublicLinks(body,tidyProse(content.slice(last,m.index)));
+   if(m.index>last)appendRichProse(body,content.slice(last,m.index));
    const section=document.createElement("div");section.className="ary-ai-codeblock";
    const header=document.createElement("div");header.className="ary-ai-codeblock-header";
    const lang=document.createElement("small");lang.textContent=m[1]||"kode";
@@ -387,8 +392,8 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
    pre.append(code);section.append(header,pre);body.append(section);
    last=m.index+m[0].length;
   }
-  if(!count)appendPublicLinks(body,tidyProse(content));
-  else if(last<content.length)appendPublicLinks(body,tidyProse(content.slice(last)));
+  if(!count)appendRichProse(body,content);
+  else if(last<content.length)appendRichProse(body,content.slice(last));
  }
  wrap.append(name,body);
  if(content){
@@ -614,7 +619,7 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   bubble.prepend(img,a);
  }
  const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
- const engine=data.engine?" · Mesin media: "+data.engine:"";
+ const engine=""; // Provider/model implementation names are not public chat UI.
  note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+
   (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
   ". Simpan file sebelum tautan kedaluwarsa.");
@@ -888,11 +893,11 @@ async function send(){
     if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text);
     if(file)window.ARYANZZFileWorkspace?.clear();
     if(data.freeMode&&data.free)free=data.free;
-    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API",openrouter:"OpenRouter",ensemble:"Gabungan 2 AI"}[data.provider]||"penyedia API")+" · "+data.engine+".":
-   data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
-     data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
+    note(data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
-     data.webSearched?"Jawaban dengan sumber internet tersimpan.":data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
+     data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
+     data.webSearched?"Jawaban dengan sumber internet tersimpan.":
+     data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
