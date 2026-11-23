@@ -2016,7 +2016,8 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
     <option value="id">Aktifkan ID ARYANZZ · tanpa email</option>
     <option value="email">Verifikasi email · kode OTP</option>
    </select></label>
-   <label>Nama lengkap<input id="aryRegName" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Nama lengkap kamu" required></label>
+   <label>Nama lengkap<input id="aryRegName" name="fullName" type="text" maxlength="80" autocomplete="off" placeholder="Nama lengkap kamu" required></label>
+   <label id="aryRegAssignedIdWrap">ID ARYANZZ untuk login<input id="aryRegAssignedId" name="username" type="text" autocomplete="section-ary-register username" readonly placeholder="Menyiapkan ID otomatis…" aria-label="ID ARYANZZ yang dipakai untuk masuk"></label>
    <label>Email aktif<input id="aryRegEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="nama@gmail.com" required></label>
    <label>Password<div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div></label>
    <label>Konfirmasi password<div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
