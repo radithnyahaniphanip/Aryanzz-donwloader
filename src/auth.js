@@ -68,6 +68,36 @@ async function authSchemaMissing(env){
     return required;
   }
 }
+const ACCOUNT_REQUIRED_COLUMNS=Object.freeze({
+ auth_users:["id","email","full_name","password_salt","password_hash","password_iterations","role","created_at","updated_at"],
+ auth_sessions:["token_hash","user_id","expires_at"],
+ auth_device_lock_accounts:["lock_hash","user_id","last_seen_at"],
+ auth_device_accounts:["device_hash","user_id","first_seen_at","last_seen_at"],
+ auth_trusted_devices:["user_id","device_hash","last_seen_at"],
+ auth_verifications:["email","purpose","code_hash","payload_json","expires_at","last_sent_at"]
+});
+async function authSchemaColumnAudit(env){
+ if(!env.AUTH_DB?.prepare)return {ready:false,missing:["AUTH_DB"],error:false};
+ const missing=[];
+ try{
+  for(const [table,columns] of Object.entries(ACCOUNT_REQUIRED_COLUMNS)){
+   const result=await env.AUTH_DB.prepare("PRAGMA table_info("+table+")").all();
+   const present=new Set((result?.results||[]).map(r=>String(r.name||"")));
+   for(const col of columns)if(!present.has(col))missing.push(table+"."+col);
+  }
+  return {ready:!missing.length,missing,error:false};
+ }catch{return {ready:false,missing:[],error:true};}
+}
+function publicAuthFailureClass(error){
+ const message=String(error?.message||"").toLowerCase();
+ if(/no such column|has no column|unknown column/.test(message))return "AUTH_D1_COLUMN_MISMATCH";
+ if(/no such table/.test(message))return "AUTH_D1_MISSING_TABLE";
+ if(/foreign key constraint/.test(message))return "AUTH_D1_FOREIGN_KEY";
+ if(/unique constraint|constraint failed/.test(message))return "AUTH_D1_CONSTRAINT";
+ if(/d1|sqlite|sql_|database/.test(message))return "AUTH_D1_EXECUTION_ERROR";
+ if(/crypto|pbkdf|subtle/.test(message))return "AUTH_PASSWORD_ENGINE_ERROR";
+ return "AUTH_UNEXPECTED_ERROR";
+}
 function ready(env) {
   return !!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&String(env.AUTH_SESSION_SECRET||"").length>=32;
 }
@@ -421,8 +451,11 @@ async function claimGuestAccount(request, env) {
   const changed=await env.AUTH_DB.prepare(
     "UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest'"
   ).bind(fullName,salt,hash,ITERATIONS,now,row.id).run();
-  if(Number(changed?.meta?.changes||0)!==1)
-    return reply({ok:false,code:"ACCOUNT_ALREADY_ACTIVATED",error:"ID ini sudah memiliki akun. Silakan masuk."},409);
+  // D1 metadata can differ from the local sqlite adapter. Verify the actual
+  // persisted role instead of treating a missing meta.changes as failed signup.
+  const promoted=await env.AUTH_DB.prepare("SELECT id,role FROM auth_users WHERE id=?1 LIMIT 1").bind(row.id).first();
+  if(promoted?.role!=="member")
+    return reply({ok:false,code:"ACCOUNT_ALREADY_ACTIVATED",error:"ID tidak berhasil diaktifkan. Coba Masuk menggunakan ID yang tercatat atau hubungi pengelola."},409);
   if(!(await claimPrimaryDevice(row.id,deviceHash,env)))
     return primaryAccountNotice();
   await rememberTrustedDevice(row.id,deviceHash,env);
@@ -758,6 +791,7 @@ export async function handleAuthRequest(request, env) {
   if (path === "/api/auth/config" && request.method === "GET") {
     const missing = missingConfig(env);
     const missingTables = await authSchemaMissing(env);
+    const schemaAudit=missingTables.length?{ready:false,missing:[],error:false}:await authSchemaColumnAudit(env);
     const schemaReady = !!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&missingTables.length===0;
     if(!schemaReady&&missingTables.length)missing.push("AUTH_DB_MIGRATIONS");
     const loginReady = ready(env)&&schemaReady;
@@ -772,14 +806,21 @@ export async function handleAuthRequest(request, env) {
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
-      publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, publicAccess:true, moderationReady, schemaReady, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
+      publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, publicAccess:true, moderationReady, schemaReady,
+      schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
       message: loginReady ? (registrationReady ? "Login dan pendaftaran akun publik ARYANZZ siap." : "Login online siap. Pendaftaran online menunggu konfigurasi email verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
   if (path === "/api/auth/logout" && request.method === "POST") return logout(request, env);
   if (path === "/api/auth/guest/claim" && request.method === "POST") {
     if(!ready(env))return reply({ok:false,code:"AUTH_NOT_CONFIGURED",error:"Database akun belum siap."},503);
-    try{return await claimGuestAccount(request,env)}catch(error){console.error("[ARYANZZ_AUTH] guest_claim_failed",error instanceof Error?error.name:"unknown");return reply({ok:false,code:"GUEST_CLAIM_UNAVAILABLE",error:"Aktivasi ID belum berhasil. Periksa sesi perangkat atau database."},503)}
+    try{return await claimGuestAccount(request,env)}catch(error){
+      const category=publicAuthFailureClass(error);
+      console.error("[ARYANZZ_AUTH] guest_claim_failed",category,error instanceof Error?error.name:"unknown");
+      return reply({ok:false,code:category,error:category.startsWith("AUTH_D1")?
+       "Aktivasi ID terhambat ketidakcocokan database D1. Pengelola perlu memeriksa skema akun; ID dan password jangan dibuat ulang berulang kali.":
+       "Aktivasi ID tidak selesai. Periksa status akun melalui Masuk memakai ID yang sudah tercatat, lalu gunakan pemulihan jika diperlukan."},503);
+    }
   }
   const moderationReady=!!env.AUTH_DB&&typeof env.AUTH_DB.prepare==="function"&&String(env.AUTH_SESSION_SECRET||"").length>=32;
   if(path==="/api/auth/admin/ban"&&request.method==="POST")return moderationReady?adminModerate(request,env,"ban"):reply({ok:false,code:"MODERATION_NOT_CONFIGURED",error:"Moderasi online membutuhkan database D1 dan AUTH_SESSION_SECRET."},503);
