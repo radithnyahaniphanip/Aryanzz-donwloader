@@ -113,8 +113,11 @@ async function wallet(){
   window.ARYANZZAiWalletReady=true;
   window.dispatchEvent(new CustomEvent("aryanzz:ai-wallet-updated",{detail:{membershipActive:!!membership.active}}));
   await restoreAiSettings();
+  const visionQuota=data.qaVision;
+  const visionQuotaNote=membership.testOnly&&visionQuota?
+   " · Analisis foto: "+Number(visionQuota.remaining||0)+"/"+Number(visionQuota.max||0)+" permintaan tersisa hari ini (batas terpisah dari kredit).":"";
   $("aryAiMemberStatus").textContent=membership.testOnly?
-   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
+   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
  }catch(error){
