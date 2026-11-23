@@ -174,3 +174,48 @@
  #aiStudio .ary-ai-media-item-buttons button,#aiStudio .ary-ai-media-item-buttons a{font-size:10px;padding:6px 7px}
 }
 #aiStudio .ary-ai-photo-privacy{display:block;margin-top:7px;color:#a8bfd9;font-size:10px;line-height:1.4}
+
+
+/* Compact, artwork-first song card: it remains an embedded official player,
+ * not a simulated MP3 stream or a fake song-progress indicator. */
+#aiStudio .ary-ai-media-artwork{position:relative;flex:0 0 66px;width:66px;height:66px;
+ border-radius:12px;overflow:hidden;border:1px solid #455d7b;background:linear-gradient(135deg,#273957,#1c1737)}
+#aiStudio .ary-ai-media-artwork .ary-ai-media-cover{display:block;width:100%;height:100%;border:0;
+ border-radius:0;object-fit:cover}
+#aiStudio .ary-ai-media-featured{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
+ background:linear-gradient(160deg,#1a2947,#101b33 70%,#0a1526);border-color:#987acb}
+#aiStudio .ary-ai-media-featured .ary-ai-media-artwork{width:100%;height:auto;
+ max-height:214px;aspect-ratio:16/9;flex:none;border-radius:15px}
+#aiStudio .ary-ai-media-featured .ary-ai-media-artwork .ary-ai-media-cover{object-fit:cover;
+ object-position:center 43%}
+#aiStudio .ary-ai-media-featured .ary-ai-media-artwork:after{content:"♫  ARYANZZ MUSIC";
+ position:absolute;bottom:0;left:0;right:0;padding:20px 12px 11px;
+ background:linear-gradient(transparent,#061226e6);font-size:11px;letter-spacing:.8px;
+ font-weight:750;color:#fff;pointer-events:none}
+#aiStudio .ary-ai-media-featured .ary-ai-media-title{font-size:15px;font-weight:750;
+ line-height:1.4;-webkit-line-clamp:3}
+#aiStudio .ary-ai-media-download-status:empty{display:none}
+#aiStudio .ary-ai-media-download-status{display:block;font-size:11px;line-height:1.5;
+ color:#b5d9ee;overflow-wrap:anywhere}
+#aiStudio .ary-ai-media-item-buttons button[disabled]{opacity:.65;cursor:progress}
+#aiStudio .ary-ai-music-bars{display:none;position:absolute;right:9px;bottom:9px;
+ height:26px;align-items:flex-end;gap:3px;z-index:2;pointer-events:none}
+#aiStudio .ary-ai-music-bars i{display:block;width:4px;height:9px;border-radius:4px;background:#bde8ff}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars{display:flex}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars i{
+ animation:aryAiWave 850ms ease-in-out infinite alternate}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars i:nth-child(2){animation-delay:-260ms}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars i:nth-child(3){animation-delay:-510ms}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars i:nth-child(4){animation-delay:-130ms}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars i:nth-child(5){animation-delay:-650ms}
+#aiStudio .ary-ai-media-playing .ary-ai-music-bars i:nth-child(6){animation-delay:-340ms}
+@keyframes aryAiWave{from{height:5px}to{height:24px}}
+@media(max-width:440px){
+ #aiStudio .ary-ai-media-artwork{flex-basis:52px;width:52px;height:52px}
+ #aiStudio .ary-ai-media-featured .ary-ai-media-artwork{width:100%;height:auto}
+ #aiStudio .ary-ai-media-featured .ary-ai-media-title{font-size:14px}
+ #aiStudio .ary-ai-media-item-buttons .ary-ai-media-download{font-size:11px;padding:8px 9px}
+}
+@media(prefers-reduced-motion:reduce){
+ #aiStudio .ary-ai-media-playing .ary-ai-music-bars i{animation:none!important}
+}

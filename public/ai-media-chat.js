@@ -129,7 +129,7 @@
   iframe.loading="lazy";iframe.referrerPolicy="strict-origin-when-cross-origin";
   iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
   iframe.setAttribute("allowfullscreen","");
-  const detail=el("small","ary-ai-media-provider-note","Pemutar resmi platform asal. Video atau musik mungkin dibatasi pemilik, login, wilayah, durasi, atau hak akses.");
+  const detail=el("small","ary-ai-media-provider-note","Pemutar resmi · beberapa rekaman mungkin dibatasi penyedia.");
   player.append(iframe,detail);
   row.classList.add("ary-ai-media-playing");
   player.hidden=false;
@@ -141,7 +141,7 @@
   if(item?.verified!==true||item?.downloadable!==true)return null;
   const url=validHttps(item.downloadUrl);
   if(!url||url.origin!==window.location.origin)return null;
-  if(!["/api/social-file","/api/direct-file","/api/hybrid/youtube/file"].includes(url.pathname))return null;
+  if(!["/api/social-file","/api/youtube/hybrid/file"].includes(url.pathname))return null;
   const type=String(item.mediaMode||item.mode||item.type||"").toLowerCase();
   const mime=String(item.mimeType||item.mime||"").split(";")[0].toLowerCase();
   const ext=String(item.ext||item.extension||"").toLowerCase();
@@ -149,38 +149,135 @@
   if(desiredMode==="video"&&!(type==="video"&&(mime==="video/mp4"||ext==="mp4")))return null;
   return url.href;
  }
- function resultCard(item,kind,threadId=null){
+
+ function platformKey(source){
+  const host=source.hostname.toLowerCase();
+  if(ytId(source.href))return "youtube";
+  if(host.endsWith("soundcloud.com"))return "soundcloud";
+  if(host.endsWith("tiktok.com"))return "tiktok";
+  if(host.endsWith("instagram.com"))return "instagram";
+  if(host.endsWith("vimeo.com"))return "vimeo";
+  if(host.endsWith("dailymotion.com")||host==="dai.ly")return "dailymotion";
+  return null;
+ }
+ async function directFileFor(item,mode){
+  let direct=verifiedDirectFile(item,mode);
+  let target=direct?new URL(direct):null;
+  if(!target){
+   const source=validHttps(item?.url),platform=source&&platformKey(source);
+   if(!source||!platform)throw Error("Sumber ini tidak mendukung unduhan langsung.");
+   const isAudio=mode==="audio",ext=isAudio?"mp3":"mp4";
+   if(platform==="youtube"){
+    const response=await fetch("/api/youtube/hybrid/info?url="+encodeURIComponent(source.href),
+     {credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(30000)});
+    const data=await response.json().catch(()=>({}));
+    const itemFormat=Array.isArray(data.formats)?data.formats.find(f=>
+     f?.mode===mode&&String(f.ext||"").toLowerCase()===ext&&f.videoOnly!==true&&f.url):null;
+    if(!response.ok||!itemFormat)throw Error("Belum ada file "+ext.toUpperCase()+" langsung dari sumber ini.");
+    target=new URL("/api/youtube/hybrid/file",window.location.origin);
+    target.searchParams.set("url",itemFormat.url);
+    target.searchParams.set("instance",itemFormat.instance||data.instance||"");
+    target.searchParams.set("title",String(data.title||item.title||"media").slice(0,85));
+    target.searchParams.set("ext",ext);
+   }else{
+    const response=await fetch("/api/platform/info",{method:"POST",credentials:"same-origin",
+     cache:"no-store",headers:{"content-type":"application/json"},
+     body:JSON.stringify({url:source.href,expectedPlatform:platform,fast:true}),
+     signal:AbortSignal.timeout(30000)});
+    const data=await response.json().catch(()=>({}));
+    const f=Array.isArray(data.formats)?data.formats.find(f=>
+     f?.mode===mode&&String(f.ext||"").toLowerCase()===ext&&f.videoOnly!==true&&f.downloadUrl):null;
+    if(!response.ok||!f)throw Error("Sumber belum menyediakan file "+ext.toUpperCase()+" yang bisa diunduh.");
+    target=validHttps(f.downloadUrl);
+    if(!target||target.origin!==window.location.origin||
+      !["/api/social-file","/api/direct-file"].includes(target.pathname))
+     throw Error("Tautan unduhan belum tersedia atau tidak aman.");
+   }
+  }
+  if(target.origin!==window.location.origin)throw Error("Unduhan harus melalui ARYANZZ.");
+  const probe=new URL(target.href);probe.searchParams.set("probe","1");
+  const response=await fetch(probe.href,{credentials:"same-origin",cache:"no-store",
+   signal:AbortSignal.timeout(25000)});
+  const check=await response.json().catch(()=>({}));
+  if(!response.ok||!(check.valid===true||check.signatureValid===true))
+   throw Error("File belum lolos pemeriksaan format; unduhan tidak dimulai.");
+  const kind=mode==="audio"?"mp3":"mp4";
+  const proofExt=String(check.extension||"").toLowerCase();
+  const proofMime=String(check.mimeType||check.contentType||"").toLowerCase();
+  if(kind==="mp3"&&proofExt!=="mp3"&&!proofMime.startsWith("audio/mpeg"))
+   throw Error("Sumber tidak menghasilkan MP3 asli.");
+  if(kind==="mp4"&&proofExt!=="mp4"&&!proofMime.startsWith("video/mp4"))
+   throw Error("Sumber tidak menghasilkan MP4 asli.");
+  return target.href;
+ }
+ async function downloadFromCard(item,mode,button,feedback){
+  const extension=mode==="audio"?"MP3":"MP4";
+  if(button.disabled)return;
+  button.disabled=true;button.textContent="Memeriksa "+extension+"…";
+  feedback.textContent="Memeriksa format file asli…";
+  try{
+   const url=await directFileFor(item,mode);
+   const link=el("a");link.href=url;
+   link.download="aryanzz-media."+extension.toLowerCase();
+   link.rel="noopener noreferrer";
+   document.body.append(link);link.click();link.remove();
+   feedback.textContent="Unduhan "+extension+" dikirim ke Chrome.";
+  }catch(error){
+   feedback.textContent=String(error?.message||"File belum tersedia.");
+  }finally{button.disabled=false;button.textContent="↓ Unduh "+extension;}
+ }
+ function scoreMatch(item,query){
+  const q=String(query||"").trim().toLowerCase();
+  const title=String(item.title||"").toLowerCase();
+  const channel=String(item.channel||item.author||"").toLowerCase();
+  if(!q||q==="lagu indonesia official music")return 0;
+  let score=0;
+  if(channel===q||channel.startsWith(q+" "))score+=12;
+  if(title.startsWith(q+" - ")||title.startsWith(q+" — "))score+=9;
+  if(title.includes(q))score+=5;
+  if(/\b(official|resmi|official music video|official audio)\b/.test(title))score+=2;
+  if(!/\b(cover|karaoke|tribute|reaction|lirik|lyrics|playlist|kompilasi)\b/.test(q)&&
+   /\b(cover|karaoke|tribute|reaction|lirik|lyrics|playlist|kompilasi)\b/.test(title))score-=7;
+  if(Number(item.duration)>0&&Number(item.duration)<30)score-=2;
+  return score;
+ }
+
+ function resultCard(item,kind,threadId=null,featured=false){
   const url=validHttps(item?.url);
   if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","tiktok.com","www.tiktok.com","m.tiktok.com","vimeo.com","www.vimeo.com","player.vimeo.com","dailymotion.com","www.dailymotion.com","dai.ly","soundcloud.com","www.soundcloud.com","open.spotify.com","instagram.com","www.instagram.com"].includes(url.hostname.toLowerCase()))return null;
-  const row=el("article","ary-ai-media-result");
+  const row=el("article","ary-ai-media-result"+(featured?" ary-ai-media-featured":""));
   const imageUrl=validHttps(item.thumbnail);
+  const artwork=el("div","ary-ai-media-artwork");
   if(imageUrl&&/(\.|^)ytimg\.com$|(\.|^)googleusercontent\.com$|(\.|^)ggpht\.com$/i.test(imageUrl.hostname)){
    const image=el("img","ary-ai-media-cover");
    image.src=imageUrl.href;image.alt="Sampul "+String(item.title||"");
-   image.loading="lazy";image.decoding="async";row.append(image);
-  }else row.append(el("span","ary-ai-media-cover ary-ai-media-cover-placeholder",kind==="playlist"?"☷":"♫"));
+   image.loading="lazy";image.decoding="async";artwork.append(image);
+  }else artwork.append(el("span","ary-ai-media-cover ary-ai-media-cover-placeholder",kind==="playlist"?"☷":"♫"));
+  const bars=el("span","ary-ai-music-bars");bars.setAttribute("aria-hidden","true");
+  for(let i=0;i<6;i++)bars.append(el("i"));
+  artwork.append(bars);row.append(artwork);
   const info=el("div","ary-ai-media-item-info");
   const title=el("strong","ary-ai-media-title",String(item.title||"Tanpa judul").slice(0,180));
-  const byline=el("small","ary-ai-media-byline",[item.channel||item.author||item.platform||url.hostname,kind==="playlist"?"Playlist":duration(item.duration)].filter(Boolean).join(" · "));
+  const seconds=Number(item.duration)||0;
+  const byline=el("small","ary-ai-media-byline",[item.channel||item.author||item.platform||url.hostname,kind==="playlist"?"Playlist":seconds>=30?duration(seconds):""].filter(Boolean).join(" · "));
   const buttons=el("div","ary-ai-media-item-buttons");
   const play=el("button","ary-ai-media-play","▶ Putar di sini");play.type="button";
   const player=el("div","ary-ai-media-player");player.hidden=true;
   if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind,threadId));buttons.append(play);}
   else byline.textContent+=" · Pemutar tidak tersedia";
+  const feedback=el("small","ary-ai-media-download-status","");
+  feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
   if(kind!=="playlist"){
-   for(const [desiredMode,label,extension] of [["video","↓ MP4","mp4"],["audio","↓ MP3","mp3"]]){
-    const file=verifiedDirectFile(item,desiredMode);
-    if(!file)continue;
-    const download=el("a","ary-ai-media-download",label);
-    download.href=file;download.download="aryanzz-media."+extension;
-    download.rel="noopener noreferrer";
-    download.setAttribute("aria-label","Unduh file "+extension.toUpperCase()+" terverifikasi melalui Chrome");
+   for(const [desiredMode,label] of [["audio","↓ Unduh MP3"],["video","↓ Unduh MP4"]]){
+    const download=el("button","ary-ai-media-download",label);download.type="button";
+    download.title="Periksa file yang tersedia dan unduh lewat Chrome tanpa berpindah halaman.";
+    download.addEventListener("click",()=>downloadFromCard(item,desiredMode,download,feedback));
     buttons.append(download);
    }
   }
   const source=el("a","ary-ai-media-source","Sumber");source.href=url.href;source.rel="noopener noreferrer";source.target="_blank";
   buttons.append(source);
-  info.append(title,byline,buttons,player);
+  info.append(title,byline,buttons,feedback,player);
   row.append(info);return row;
  }
  async function search(endpoint,query,extra={}){
@@ -230,8 +327,10 @@
       }else hint.textContent="Lirik belum teridentifikasi. Menampilkan hasil judul/kata kunci terkait.";
      }catch{hint.textContent="Indeks lirik belum tersedia. Mencari rekaman terkait lewat judul/kata kunci.";}
     }
+    const isArtist=String(query||"").trim().split(/\s+/).length<=3&&intent.kind!=="lyrics";
     const searches=await Promise.allSettled([
      search("/api/search",query),
+     ...(isArtist?[search("/api/search",query+" official music video")]:[]),
      search("/api/social/search",query,{platform:"all",mediaType:"video"})
     ]);
     const sources=searches.filter(x=>x.status==="fulfilled").map(x=>x.value);
@@ -244,14 +343,15 @@
     found={results:combined,provider:sources.map(x=>x.provider||"sumber publik").join(" + ")};
    }
    if(!area.isConnected)return;
-   const clean=(found.results||[]).filter(item=>validHttps(item?.url)&&playerFor(item,kind)).slice(0,8);
+   const clean=(found.results||[]).filter(item=>validHttps(item?.url)&&playerFor(item,kind))
+    .sort((a,b)=>scoreMatch(b,intent.query)-scoreMatch(a,intent.query)).slice(0,8);
    if(!clean.length){
     hint.textContent="Belum ditemukan "+(intent.kind==="playlist"?"playlist":"video atau lagu")+" yang dapat diputar dari hasil pencarian publik.";
     return;
    }
    hint.textContent="Tekan Putar untuk mendengarkan. File unduhan hanya muncul bila formatnya terverifikasi.";
    for(const item of clean.slice(0,intent.recommendations?3:4)){
-    const result=resultCard(item,kind,card.dataset.threadId);if(result)results.append(result);
+    const result=resultCard(item,kind,card.dataset.threadId,results.childElementCount===0);if(result)results.append(result);
    }
   }catch(error){
    if(area.isConnected)hint.textContent="Lagu belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
