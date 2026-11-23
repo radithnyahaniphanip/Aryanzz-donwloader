@@ -44,7 +44,9 @@
   }
   query=query.replace(/\b(?:bisa\s+(?:di)?play|bisa\s+di(?:putar|tonton)|langsung\s+di\s+sini|disini|di\s+sini|dong|ya|tolong|semuanya|semua\s+(?:platform|media\s+sosial)|semua\s+playlist)\b.*$/i,"");
   query=query.replace(/[?!.,;:"'“”]+$/g,"").replace(/\s+/g," ").trim().slice(0,120);
-  if(!query||/^(?:musik|lagu|music|video|playlist|genre|semua|apa|ini|itu)$/i.test(query))return null;
+  if(!query||/^(?:musik|lagu|music|video|playlist|genre|semua|apa|ini|itu)$/i.test(query)){
+   return {kind:"media",query:"lagu Indonesia official music",displayQuery:"Rekomendasi lagu",recommendations:true};
+  }
   const dj=!playlist&&/\b(dj|remix|sped\s*up|slowed|koplo)\b/i.test(input);
   const search=playlist?query:query+(dj&&!/\b(dj|remix|koplo)\b/i.test(query)?" DJ Remix":"");
   return {kind:playlist?"playlist":lyrics?"lyrics":"media",query:search};
@@ -121,7 +123,9 @@
   host.querySelectorAll(".ary-ai-media-playing").forEach(node=>node.classList.remove("ary-ai-media-playing"));
   player.replaceChildren();
   const iframe=el("iframe","ary-ai-media-frame");
-  iframe.src=src;iframe.title="Pemutar resmi platform asal: "+String(item.title||"Video");
+  const mediaUrl=new URL(src);
+  if(mediaUrl.hostname==="www.youtube-nocookie.com")mediaUrl.searchParams.set("autoplay","1");
+  iframe.src=mediaUrl.href;iframe.title="Pemutar resmi platform asal: "+String(item.title||"Video");
   iframe.loading="lazy";iframe.referrerPolicy="strict-origin-when-cross-origin";
   iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
   iframe.setAttribute("allowfullscreen","");
@@ -131,17 +135,19 @@
   player.hidden=false;
   player.scrollIntoView?.({block:"nearest",behavior:"smooth"});
  }
- function openDownloader(item,desiredMode){
-  const url=validHttps(item?.url);
-  if(!url||!["video","audio"].includes(desiredMode))return;
-  const input=document.getElementById("url"),analyze=document.getElementById("analyze");
-  if(!input||!analyze||typeof window.aryanzzShowPanel!=="function")return;
-  // The downloader must verify a real source format before triggering the
-  // browser download; this intent comes from an explicit user click.
-  window.ARYANZZChatDownloadIntent={url:url.href,mode:desiredMode};
-  window.aryanzzShowPanel("home");
-  input.value=url.href;input.dispatchEvent(new Event("input",{bubbles:true}));
-  analyze.click();
+ // A public search result is not a downloadable MP3/MP4. Show direct
+ // download only for a verified source file with the matching real format.
+ function verifiedDirectFile(item,desiredMode){
+  if(item?.verified!==true||item?.downloadable!==true)return null;
+  const url=validHttps(item.downloadUrl);
+  if(!url||url.origin!==window.location.origin)return null;
+  if(!["/api/social-file","/api/direct-file","/api/hybrid/youtube/file"].includes(url.pathname))return null;
+  const type=String(item.mediaMode||item.mode||item.type||"").toLowerCase();
+  const mime=String(item.mimeType||item.mime||"").split(";")[0].toLowerCase();
+  const ext=String(item.ext||item.extension||"").toLowerCase();
+  if(desiredMode==="audio"&&!(type==="audio"&&(mime==="audio/mpeg"||ext==="mp3")))return null;
+  if(desiredMode==="video"&&!(type==="video"&&(mime==="video/mp4"||ext==="mp4")))return null;
+  return url.href;
  }
  function resultCard(item,kind,threadId=null){
   const url=validHttps(item?.url);
@@ -162,10 +168,13 @@
   if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind,threadId));buttons.append(play);}
   else byline.textContent+=" · Pemutar tidak tersedia";
   if(kind!=="playlist"){
-   for(const [desiredMode,label] of [["video","↓ Unduh MP4"],["audio","↓ Unduh MP3"]]){
-    const download=el("button","ary-ai-media-download",label);download.type="button";
-    download.title="Mulai unduh setelah sumber publik menyediakan format yang benar-benar tersedia.";
-    download.addEventListener("click",()=>openDownloader(item,desiredMode));
+   for(const [desiredMode,label,extension] of [["video","↓ MP4","mp4"],["audio","↓ MP3","mp3"]]){
+    const file=verifiedDirectFile(item,desiredMode);
+    if(!file)continue;
+    const download=el("a","ary-ai-media-download",label);
+    download.href=file;download.download="aryanzz-media."+extension;
+    download.rel="noopener noreferrer";
+    download.setAttribute("aria-label","Unduh file "+extension.toUpperCase()+" terverifikasi melalui Chrome");
     buttons.append(download);
    }
   }
@@ -183,13 +192,17 @@
   if(!Array.isArray(data.results))throw Error("Format hasil pencarian tidak valid.");
   return data;
  }
- async function attach(card,userText){
-  const intent=intentOf(userText);
+ async function attach(card,userText,serverIntent=null){
+  const intent=serverIntent&&serverIntent.kind==="media"&&typeof serverIntent.query==="string"?
+   serverIntent:intentOf(userText);
   if(!intent||!card||!card.isConnected||card.querySelector(".ary-ai-media-finder"))return;
+  // Replace previous discovery cards in this view when the user changes
+  // artist or title. Saved user messages are never rewritten.
+  host.querySelectorAll(".ary-ai-media-finder").forEach(old=>old.remove());
   const area=el("section","ary-ai-media-finder");
   area.setAttribute("aria-label","Pencarian lagu, video dan playlist");area.setAttribute("aria-live","polite");
-  const title=el("strong","ary-ai-media-heading",intent.kind==="playlist"?"☷ Playlist yang ditemukan":"♫ Hasil musik & video");
-  const hint=el("p","ary-ai-media-hint","Mencari konten publik yang benar-benar tersedia…");
+  const title=el("strong","ary-ai-media-heading",intent.kind==="playlist"?"☷ Playlist":intent.recommendations?"♫ Pilihan lagu":"♫ "+String(intent.displayQuery||"Hasil lagu").slice(0,60));
+  const hint=el("p","ary-ai-media-hint","Mencari lagu di sumber publik…");
   const results=el("div","ary-ai-media-results");
   area.append(title,hint,results);card.append(area);
   try{
@@ -231,21 +244,17 @@
     found={results:combined,provider:sources.map(x=>x.provider||"sumber publik").join(" + ")};
    }
    if(!area.isConnected)return;
-   const clean=(found.results||[]).filter(item=>validHttps(item?.url)).slice(0,24);
+   const clean=(found.results||[]).filter(item=>validHttps(item?.url)&&playerFor(item,kind)).slice(0,8);
    if(!clean.length){
     hint.textContent="Belum ditemukan "+(intent.kind==="playlist"?"playlist":"video atau lagu")+" yang dapat diputar dari hasil pencarian publik.";
     return;
    }
-   if(kind===intent.kind&&intent.kind!=="lyrics"){
-    hint.textContent=clean.length+" hasil dari "+String(found.provider||"pencarian publik")+
-     " · pilih Putar di sini jika pemutar resmi tersedia; sumber lain tetap dapat dibuka secara resmi.";
-   }
-   for(const item of clean){
+   hint.textContent="Tekan Putar untuk mendengarkan. File unduhan hanya muncul bila formatnya terverifikasi.";
+   for(const item of clean.slice(0,intent.recommendations?3:4)){
     const result=resultCard(item,kind,card.dataset.threadId);if(result)results.append(result);
    }
   }catch(error){
-   if(area.isConnected)hint.textContent="Pencarian belum berhasil: "+String(error?.message||"koneksi tidak tersedia")+
-    " Coba kata kunci yang lebih spesifik, atau cari lewat alat Unduh/Pencarian ARYANZZ.";
+   if(area.isConnected)hint.textContent="Lagu belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
   }
  }
  function restore(card,threadId){
