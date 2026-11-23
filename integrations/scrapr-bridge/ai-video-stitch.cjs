@@ -94,7 +94,7 @@ async function downloadVideo(url,dest,signal){
 }
 function runFfmpeg(files,target,ratio,job){
  return new Promise((resolve,reject)=>{
-  const portrait=ratio==="9:16",width=portrait?720:1280,height=portrait?1280:720;
+  const portrait=ratio==="9:16",square=ratio==="1:1",width=square?1024:portrait?720:1280,height=square?1024:portrait?1280:720;
   const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
    "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS";
   const transforms=files.map((file,i)=>"["+i+":v:0]"+scale+"[v"+i+"]").join(";");
@@ -174,7 +174,7 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    const urls=Array.isArray(data.urls)?data.urls:[];
    if(urls.length<2||urls.length>MAX_CLIPS||urls.some(x=>typeof x!=="string"))
     return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
-   if(!["9:16","16:9"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
+   if(!["9:16","16:9","1:1"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
    if(!trustedProxy){
     if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
      return respond(res,403,{ok:false,code:"STITCH_PROOF_REQUIRED",error:"Diperlukan otorisasi video satu kali dari akun ARYANZZ."});
