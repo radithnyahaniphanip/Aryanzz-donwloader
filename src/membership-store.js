@@ -493,7 +493,7 @@ export class MembershipStore {
         ok: true,
         pricingStatus: "active",
         provider: "AirPay QRIS",
-        paymentEnabled: !!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock(),
+        paymentEnabled: (!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable(),
         plans: PLANS.map(p=>({...p,features:[...p.features]})),
         free: {
           aiFreeQuestions:10,aiResetHours:5,
@@ -507,6 +507,7 @@ export class MembershipStore {
 
     if (path === "/api/membership/payment-config" && method === "GET") {
       const apiKeyReady = !!this.apiKey();
+      const kaskuyFallbackReady=this.kaskuyAvailable();
       const session = await this.session(request);
       const identityReady = !!session;
       const authReady = !!this.env.AUTH_DB && typeof this.env.AUTH_DB.prepare === "function" && String(this.env.AUTH_SESSION_SECRET || "").length >= 32;
@@ -515,13 +516,14 @@ export class MembershipStore {
       const throttle = await this.airPayCooldown();
       const localThrottle = await this.localCheckoutRateStatus(session?.id);
       const providerRateLimited = throttle.retryAfterSeconds > 0;
-      const rateLimited = providerRateLimited || localThrottle.retryAfterSeconds > 0;
-      const ready = apiKeyReady && identityReady && !sandboxBlocked && !merchantBlocked;
+      const rateLimited = (providerRateLimited && !kaskuyFallbackReady) || localThrottle.retryAfterSeconds > 0;
+      const primaryReady=apiKeyReady && !sandboxBlocked && !merchantBlocked;
+      const ready = identityReady && (primaryReady || kaskuyFallbackReady);
       const missing = [];
       const optionalMissing = [];
-      if (!apiKeyReady) missing.push("AIRPAY_API_KEY · Secret API Key AirPay pada Cloudflare Worker");
-      if (sandboxBlocked) missing.push("API Key sandbox tidak diizinkan di website produksi");
-      if (merchantBlocked) missing.push("Akun merchant AirPay menolak permintaan (HTTP 403)");
+      if (!apiKeyReady && !kaskuyFallbackReady) missing.push("AIRPAY_API_KEY atau KASKUY_QRIS_API_KEY + KASKUY_QRIS_WEBHOOK_SECRET di Cloudflare Worker");
+      if (sandboxBlocked && !kaskuyFallbackReady) missing.push("API Key sandbox tidak diizinkan di website produksi");
+      if (merchantBlocked && !kaskuyFallbackReady) missing.push("Akun merchant AirPay menolak permintaan (HTTP 403)");
       if (!identityReady) missing.push("ID perangkat ARYANZZ belum tersedia; muat ulang halaman");
       if (!authReady) optionalMissing.push("AUTH_DB + AUTH_SESSION_SECRET · sinkronisasi Membership lintas perangkat");
       return json({
@@ -529,27 +531,32 @@ export class MembershipStore {
         enabled: ready,
         checkoutEnabled: ready,
         apiKeyReady,
+        kaskuyFallbackReady,
+        fallbackProvider:kaskuyFallbackReady?"Kaskuy QRIS":null,
         keyInstalledNotValidated: apiKeyReady,
         gatewayAuthorization: merchantBlocked ? "merchant-blocked" : "not-verified",
         merchantBlocked,
         rateLimited,
-        rateLimitSource: providerRateLimited ? "airpay" : localThrottle.retryAfterSeconds > 0 ? "aryanzz" : null,
-        retryAfterSeconds: providerRateLimited ? throttle.retryAfterSeconds : localThrottle.retryAfterSeconds,
-        rateLimitUntil: providerRateLimited ? throttle.until : localThrottle.until,
-        rateLimitAttempts: providerRateLimited ? throttle.consecutive : localThrottle.attempts,
-        rateLimitOrigin: providerRateLimited ? throttle.origin : localThrottle.retryAfterSeconds > 0 ? "local" : null,
+        rateLimitSource: providerRateLimited && !kaskuyFallbackReady ? "airpay" : localThrottle.retryAfterSeconds > 0 ? "aryanzz" : null,
+        retryAfterSeconds: providerRateLimited && !kaskuyFallbackReady ? throttle.retryAfterSeconds : localThrottle.retryAfterSeconds,
+        rateLimitUntil: providerRateLimited && !kaskuyFallbackReady ? throttle.until : localThrottle.until,
+        rateLimitAttempts: providerRateLimited && !kaskuyFallbackReady ? throttle.consecutive : localThrottle.attempts,
+        rateLimitOrigin: providerRateLimited && !kaskuyFallbackReady ? throttle.origin : localThrottle.retryAfterSeconds > 0 ? "local" : null,
         sandboxBlocked,
         authReady,
         identityReady,
         identityMode: session?.deviceBound ? "device" : identityReady ? "account" : "unavailable",
-        provider: "AirPay QRIS",
+        provider:primaryReady?"AirPay QRIS":kaskuyFallbackReady?"Kaskuy QRIS":"Unavailable",
         mode: this.apiKey().startsWith("ak_test_") ? (sandboxBlocked ? "sandbox-blocked" : "sandbox") : apiKeyReady ? "live" : "not-configured",
         statusVerification: "webhook-and-server-side-polling",
         webhookAvailable: true,
         webhookUrl: new URL("/api/membership/webhook", url.origin).href,
+        kaskuyWebhookUrl: new URL("/api/membership/kaskuy/webhook",url.origin).href,
         missing,
         optionalMissing,
-        message: ready
+        message: ready && !primaryReady && kaskuyFallbackReady
+          ? "AirPay tidak tersedia; QRIS cadangan Kaskuy siap digunakan dengan verifikasi status pembayaran."
+          : ready
           ? authReady
             ? "Kunci AirPay terpasang, tetapi status merchant belum diverifikasi oleh gateway. Jika invoice sukses, status pembayaran akan diverifikasi server dan tersimpan pada akun."
             : "Kunci AirPay terpasang, tetapi izin merchant belum diverifikasi. Jika invoice sukses, Membership terikat ke perangkat ini; D1 diperlukan untuk sinkronisasi lintas perangkat."
@@ -564,7 +571,7 @@ export class MembershipStore {
     if (path === "/api/membership/payment-methods" && method === "GET") {
       return json({
         ok: true,
-        provider: "AirPay QRIS",
+        provider: this.kaskuyAvailable()?"AirPay + Kaskuy cadangan":"AirPay QRIS",
         methods: [{
           id: "qris",
           name: "QRIS",
