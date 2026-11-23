@@ -3283,8 +3283,13 @@ function socialNetworkPlan(selected=0){
             return;
           }
           mp3Label.textContent="Konversi gagal · lihat pesan server dan coba sumber lain";
-          if(!(info.formats||[]).some(item=>item.mode==="audio"&&item.downloadUrl&&item.verified===true))return;
-          progressMeta.textContent="Konversi server gagal. Mencoba file audio alternatif yang terverifikasi…";
+          const hybridAudio=isYouTube&&info.providerName==="Hybrid"&&
+            (info.formats||[]).some(item=>item.mode==="audio"&&item.url);
+          const directAudio=(info.formats||[]).some(item=>
+            item.mode==="audio"&&item.downloadUrl&&item.verified===true);
+          if(!hybridAudio&&!directAudio)return;
+          mp3Label.textContent="Server MP3 gagal · mencoba konversi cadangan di browser";
+          progressMeta.textContent="Jalur MP3 server gagal. Memeriksa trek audio asli untuk alternatif yang kompatibel…";
         }
         box.querySelector(".v851-complete-panel")?.remove();
         box.querySelector(".ary-youtube-source-help")?.remove();
