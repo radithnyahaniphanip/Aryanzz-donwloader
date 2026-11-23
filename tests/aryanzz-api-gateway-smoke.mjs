@@ -8,7 +8,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const html=read("public/index.html"),ui=read("public/ai-studio.js"),server=read("src/ai-studio.js"),entry=read("src/index.js");
 assert.ok(html.includes('id="aryAiSettingsOpen"')&&html.includes('id="aryAiProvider"')&&html.includes('id="aryAiKeyCreate"'));
 assert.ok(ui.includes('provider:providerChoice.value')&&ui.includes('closeGatewaySettings()'));
-assert.ok(server.includes('callExternalChat(env,provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'));
+assert.ok(server.includes('runFederatedChat(env,provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'), 'Chat must use authorized federated router; gateway route remains available');
 assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
  "OpenAI image generation must be optional and owner-restricted, never public by default");
 assert.ok(ui.includes("imageProvider:providerChoice.value"),"Chat image commands should carry provider intent");
@@ -18,8 +18,8 @@ assert.ok(html.includes('id="aryAiOwnerLoginInfo"')&&html.includes('id="aryAiPro
  "Member-facing setup must explain why the Owner key panel is unavailable");
 assert.ok(!html.includes('type="password" name="OPENAI_API_KEY"'),
  "Upstream provider secrets must not be entered in a publicly rendered form");
-assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false});
-assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{auto:true,aryanzz:true,openai:true,anthropic:true,gemini:false,groq:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{auto:true,ensemble:false,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,openrouter:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{auto:true,ensemble:true,aryanzz:true,openai:true,anthropic:true,gemini:false,groq:false,openrouter:false});
 assert.equal(canUseExternal({role:"guest"},{active:false}),false);
 assert.equal(canUseExternal({role:"member"},{active:true}),true);
 assert.equal(canUseExternal({role:"owner"},{active:false}),true);
@@ -143,10 +143,10 @@ try{
  assert.equal(JSON.parse(calls[2].options.body).contents[0].role,"user");
  assert.equal((await callExternalChat(env,"groq",messages)).text,"Jawaban Groq melalui ARYANZZ");
  assert.equal(calls[3].options.headers.authorization,"Bearer unit_test_groq_secret");
- assert.equal(JSON.parse(calls[3].options.body).model,"openai/gpt-oss-120b");
+ assert.equal(JSON.parse(calls[3].options.body).model,"openai/gpt-oss-20b");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"anthropic");
  assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"gemini");
- assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"openai");
+ assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"groq");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:false}),"aryanzz");
  assert.equal(selectChatProvider(env,"openai","Buat kode Python",{allowExternal:false}),"openai");
  assert.equal(selectChatProvider(env,"unknown","Halo",{allowExternal:true}),null);
