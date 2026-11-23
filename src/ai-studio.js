@@ -468,10 +468,12 @@ export async function handleAIStudio(request,env){
   const raw=await request.text();
   if(raw.length>2850000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Foto maksimal sekitar 2 MB setelah dikompresi."},413);
   let body;try{body=JSON.parse(raw);}catch{return reply({ok:false,error:"Berkas foto tidak terbaca."},400);}
-  const image=String(body?.image||"");
+  const images=Array.isArray(body?.images)?body.images:
+   typeof body?.image==="string"?[body.image]:[];
   const prompt=String(body?.message||"Jelaskan isi foto ini.").trim().slice(0,1000);
-  if(!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>2650000)
-   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Format foto tidak didukung. Gunakan JPG, PNG atau WebP."},400);
+  if(!images.length||images.length>10||images.some(image=>
+   typeof image!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>260000))
+   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Pilih 1–10 foto JPG/PNG/WebP, masing-masing di bawah 200 KB setelah kompresi."},400);
   const moderationError=await enforceContent(prompt);
   if(moderationError)return moderationError;
   let thread=null;
@@ -484,25 +486,36 @@ export async function handleAIStudio(request,env){
   if(!membership)return qaDenied();
   const charged=await charge(db,user,request,env,"image");
   if(!charged.ok)return reply(charged,429);
-  const cost=5;
+  const cost=5*images.length;
   let reserved;
   try{reserved=await reserveAiRequest(db,user,membership,cost,"image","vision_image_analysis");}
   catch(error){await charged.refund();throw error;}
-  if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Analisis foto membutuhkan 5 kredit ARYANZZ. Periksa saldo akun."},402);}
+  if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Analisis foto membutuhkan 5 kredit per foto. Periksa saldo akun."},402);}
   try{
-   const result=await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct",{
-    messages:[{role:"system",content:"Kamu ARYANZZ AI. Jawab pertanyaan pengguna tentang foto yang diunggah dalam bahasa pengguna. Jangan mengarang teks atau detail yang tidak terlihat. Jika foto tidak jelas, katakan keterbatasannya."},
-     {role:"user",content:prompt}],
-    image,max_tokens:800
-   });
-   const answer=String(responseText(result)||"").trim();
-   if(!answer)throw Error("AI_VISION_EMPTY_RESPONSE");
+   const captions=[];
+   // Concurrency is bounded so a 10-photo attachment cannot open 10
+   // uncontrolled requests at once. Every failure refunds the reservation.
+   for(let index=0;index<images.length;index+=2){
+    const batch=await Promise.all(images.slice(index,index+2).map(async(image,offset)=>{
+     const number=index+offset+1;
+     const result=await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct",{
+      messages:[{role:"system",content:"Kamu ARYANZZ AI. Jawab berdasarkan foto yang benar-benar terlihat, jangan mengarang detail atau teks. Jika tidak jelas, nyatakan."},
+       {role:"user",content:"Foto "+number+" dari "+images.length+". Pertanyaan pengguna: "+prompt}],
+      image,max_tokens:900
+     });
+     const caption=String(responseText(result)||"").trim();
+     if(!caption)throw Error("AI_VISION_EMPTY_RESPONSE");
+     return "Foto "+number+": "+caption;
+    }));
+    captions.push(...batch);
+   }
+   const answer=captions.join("\n\n");
    const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
    if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
     .bind(threadId,user.id,"Foto · "+prompt.slice(0,55),now).run();
    const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
    await db.batch([
-    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,"[Foto dilampirkan] "+prompt,now),
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,"["+images.length+" foto dilampirkan] "+prompt,now),
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
