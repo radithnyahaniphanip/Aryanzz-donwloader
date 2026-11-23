@@ -535,21 +535,12 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 </section>
 
 <div id="linkModePanel"><label class="label" for="url">TEMPEL TAUTAN MEDIA</label><div class="inputrow v674-input-row"><input class="field" id="url" type="text" inputmode="url" placeholder="Tempel tautan video atau audio…" autocomplete="url" spellcheck="false"><button class="ary-field-clear" type="button" data-clear-input="url" aria-label="Hapus tautan" hidden>×</button><button class="primary" id="analyze">Periksa ↗</button></div><div class="format-strip v674-format-strip"><span>MP4</span><span>MP3</span><span>M4A</span><span>WAV</span></div>
-<div id="linkMediaKinds" class="ary-link-kinds" aria-label="Pilih jenis konten dari tautan">
- <div class="ary-link-kinds-heading"><strong>JENIS MEDIA TAUTAN</strong><small>Pilih sesuai sumber — sistem tetap memeriksa konten aslinya</small></div>
- <div class="ary-link-kinds-options" role="group" aria-label="Jenis konten yang ingin diperiksa">
-  <button type="button" class="active" data-link-media-mode="auto" aria-pressed="true">Otomatis</button>
-  <button type="button" data-link-media-mode="video" aria-pressed="false">Video</button>
-  <button type="button" data-link-media-mode="video-live" aria-pressed="false">Video LIVE</button>
-  <button type="button" data-link-media-mode="video-photo" aria-pressed="false">Video + Foto</button>
-  <button type="button" data-link-media-mode="video-live-photo" aria-pressed="false">Video LIVE + Foto</button>
-  <button type="button" data-link-media-mode="photo-slide" aria-pressed="false">Photo Slide</button>
-  <button type="button" data-link-media-mode="photo" aria-pressed="false">Foto</button>
-  <button type="button" data-link-media-mode="photo-live" aria-pressed="false">Photo LIVE</button>
-  <button type="button" data-link-media-mode="live-replay" aria-pressed="false">Arsip LIVE</button>
-  <button type="button" data-link-media-mode="audio" aria-pressed="false">Audio / MP3</button>
+<div id="linkMediaKinds" class="ary-link-kinds" aria-label="Status deteksi otomatis media dari tautan" data-state="idle">
+ <span class="ary-link-kinds-mark" aria-hidden="true">⌁</span>
+ <div class="ary-link-kinds-text">
+  <strong id="linkMediaKindTitle">Deteksi media otomatis</strong>
+  <small id="linkMediaKindHelp" class="ary-link-kinds-help" role="status" aria-live="polite">Tempel tautan dan tekan Periksa. Jenis konten akan muncul di sini.</small>
  </div>
- <small id="linkMediaKindHelp" class="ary-link-kinds-help" role="status" aria-live="polite">Jenis media dideteksi dari tautan. Pilihan khusus tidak menjamin sumber menyediakan semua file.</small>
 </div>
 </div>
 <div id="titleModePanel" hidden><label class="label" for="titleSearch">CARI VIDEO / AUDIO / GAMBAR</label><div class="v674-input-row v674-search-type-row"><select id="titleSearchType" class="field" aria-label="Jenis hasil pencarian"><option value="video">Video</option><option value="audio">Audio / MP3</option><option value="image">Gambar</option></select></div><div class="inputrow v674-input-row"><input class="field" id="titleSearch" type="search" placeholder="Contoh: DJ Alan Walker, Tabola Bale, gambar kucing…" autocomplete="off"><button class="primary" id="titleSearchBtn" type="button">Cari ⌕</button></div><p class="v674-title-help" id="titleSearchHelp">Pilih platform dan jenis hasil. Hasil hanya dari platform yang dipilih.</p><div class="v674-search-results" id="titleSearchResults" hidden aria-live="polite"></div></div>
