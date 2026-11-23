@@ -111,7 +111,7 @@ async function verifiedBandcampMp3Fallback(source,status){
  return false;
 }
 const running=new Set();
-async function download(raw,button,status,bitrate=192){
+async function download(raw,button,status,bitrate=192,onProgress=null){
   if(!requireOnline(status,()=>download(raw,button,status,bitrate)))return false;
   const id=videoId(raw),publicSource=id?null:publicAudioUrl(raw);
   if(!id&&!publicSource){if(status)status.textContent="Sumber ini tidak menyediakan jalur MP3 publik. Gunakan Cari audio alternatif.";return false}
@@ -121,21 +121,27 @@ async function download(raw,button,status,bitrate=192){
   const endpoint=id?API:"/api/scrapr/public/audio";
   const label=button?.textContent||"⬇ Unduh MP3";
   if(button){button.disabled=true;button.textContent="Menyiapkan MP3…"}
-  if(status){status.classList?.remove?.("is-ready");status.textContent="Menyiapkan MP3…";}
+  if(status){status.classList?.remove?.("is-ready");status.textContent="Menyiapkan MP3… 0%";}
+  if(typeof onProgress==="function")onProgress({percent:0,stage:"queued"});
   try{
     const job=await jsonRequest(endpoint+"/jobs",{method:"POST",
       headers:{"content-type":"application/json"},
       body:JSON.stringify(id?{videoId:id,bitrate:Number(bitrate)||192}:{sourceUrl:publicSource,bitrate:Number(bitrate)||192})});
     if(!/^[a-f0-9-]{36}$/.test(String(job.id||"")))throw Error("Server tidak mengembalikan ID pekerjaan yang valid.");
+    if(typeof onProgress==="function")onProgress({percent:0,stage:"queued"});
     let complete=null;
     for(let n=0;n<75;n++){
       await sleep(2000);
       const state=await jsonRequest(endpoint+"/jobs/"+job.id);
       if(state.status==="failed")throw Error(state.error||"Sumber audio tidak bisa diambil.");
       if(state.status==="ready"&&state.fileReady===true){complete=state;break}
-      if(status)status.textContent="Mengolah audio MP3… "+Math.min(99,Math.round(Number(state.progress)||0))+"%";
+      const percent=Math.max(0,Math.min(99,Math.round(Number(state.progress)||0)));
+      if(typeof onProgress==="function")onProgress({percent,stage:String(state.status||"processing")});
+      if(status)status.textContent="Mengolah audio MP3… "+percent+"%";
     }
     if(!complete)throw Error("Pembuatan MP3 melewati waktu tunggu. Coba audio lain.");
+    // 100% reflects a verified server-ready MP3, never an estimate or a spinner.
+    if(typeof onProgress==="function")onProgress({percent:100,stage:"ready"});
     const href=endpoint+"/jobs/"+job.id+"/file";
     if(status){
       status.replaceChildren();
@@ -352,7 +358,7 @@ function sameAudioPlatform(raw,claimed){
  const matched=map.find(([domain])=>host===domain||host.endsWith("."+domain));
  return !!matched&&(expected===matched[1]||(expected==="archive"&&matched[1]==="internetarchive"));
 }
-async function downloadSmart(metadata={},button,status,bitrate=192){
+async function downloadSmart(metadata={},button,status,bitrate=192,onProgress=null){
   if(!requireOnline(status,()=>downloadSmart(metadata,button,status,bitrate)))return false;
   const raw=String(metadata.url||"");
   if(canDownload(raw)){
@@ -360,7 +366,7 @@ async function downloadSmart(metadata={},button,status,bitrate=192){
       if(status)status.textContent="🚫 Tautan audio tidak sesuai platform yang dipilih. Lagu dari platform lain tidak akan menggantikannya.";
       return false;
     }
-    return download(raw,button,status,bitrate);
+    return download(raw,button,status,bitrate,onProgress);
   }
   // Respect the source identity: a Spotify share URL must never silently turn
   // into a YouTube/TikTok remix just because its title resembles another song.
