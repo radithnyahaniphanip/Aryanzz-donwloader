@@ -86,6 +86,7 @@
   if(!chosen.length)return;
   if(chosen.length+photos.length>10){window.alert("Maksimal 10 foto dalam satu percakapan.");return;}
   try{
+   window.ARYANZZLocalMedia?.clear?.();
    const result=[];
    for(const file of chosen)result.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file)});
    photos.push(...result);renderPhotos();close();composer.focus({preventScroll:true});
@@ -95,7 +96,20 @@
   const file=event.target.files?.[0];event.target.value="";
   if(!file)return;
   try{
+   const name=String(file.name||"");
+   if(/^image\/(?:png|jpeg|webp)$/.test(file.type)||/\.(?:png|jpe?g|webp)$/i.test(name)){
+    if(photos.length>=10)throw Error("Maksimal 10 foto.");
+    window.ARYANZZLocalMedia?.clear?.();
+    photos.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file)});
+    renderPhotos();close();composer.focus({preventScroll:true});return;
+   }
+   if(window.ARYANZZLocalMedia?.typeOf?.(file)){
+    if(photos.length)throw Error("Hapus dulu foto yang dilampirkan sebelum menambah video/audio.");
+    window.ARYANZZLocalMedia.load(file);
+    close();composer.focus({preventScroll:true});return;
+   }
    if(photos.length)throw Error("Kirim foto terlebih dahulu sebelum mengunggah file dokumen.");
+   window.ARYANZZLocalMedia?.clear?.();
    const parsed=await window.ARYANZZDocumentImport?.parse?.(file);
    if(!parsed)throw Error("Pembaca dokumen belum siap. Muat ulang halaman.");
    if(!window.ARYANZZFileWorkspace?.fromUpload)throw Error("Lampiran file belum siap.");
