@@ -1,5 +1,5 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
-import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
@@ -304,7 +304,7 @@ export async function handleAIStudio(request,env){
  if(!path.startsWith("/api/ai/"))return reply({ok:false,error:"Endpoint AI tidak ditemukan."},404);
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET")
-  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
+  return reply({ok:true,ready:providerStatus(env).auto,videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
@@ -365,11 +365,12 @@ export async function handleAIStudio(request,env){
   const selected=chooseModel(saved,membership);
   const featured=featuredAiProfile(membership);
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
-  const provider=providers[preferred]&&
-   (["aryanzz","auto"].includes(preferred)||canUseExternal(user,membership))?preferred:"auto";
+  const allowed=allowedChatProviders(env,user,membership);
+  const provider=(preferred==="auto"||allowed.includes(preferred)||
+   (preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,
-   effort:saved.saved&&selected.ok?saved.effort:"low",provider,providers,
-   gatewayOwner:isGatewayOwner(user),externalImageAvailable:configuredOpenAIImage(env)&&isGatewayOwner(user),
+   effort:saved.saved&&selected.ok?saved.effort:"low",provider,providers,allowedProviders:allowed,
+   freeExternalEnabled:env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true",gatewayOwner:isGatewayOwner(user),externalImageAvailable:configuredOpenAIImage(env)&&isGatewayOwner(user),
    membership:membership.tier,featuredModel:featured,savedModel:saved.saved?saved.model:null,savedEffort:saved.saved?saved.effort:null,
    notice:saved.saved&&!selected.ok?"Model lama terkunci; model bawaan paket digunakan.":null});
  }
@@ -379,9 +380,12 @@ export async function handleAIStudio(request,env){
   if(!selected.ok)return reply(selected,403);
   const provider=body?.provider===undefined?await getProviderPreference(db,user.id):providerOf(body.provider);
   if(!provider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  if(!["aryanzz","auto"].includes(provider)){
-   if(!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"API penyedia ini belum diaktifkan di Cloudflare."},503);
-   if(!canUseExternal(user,membership))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"API penyedia sudah tersambung, tetapi aksesnya memerlukan akun Owner terverifikasi atau membership aktif."},403);
+  const allowed=allowedChatProviders(env,user,membership);
+  if(provider!=="auto"&&!allowed.includes(provider)&&!(provider==="ensemble"&&
+   allowed.filter(x=>x!=="aryanzz").length>=2)){
+   if(!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"API penyedia belum terhubung di server."},503);
+   return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",
+    error:"Penyedia tersebut belum termasuk akses akun ini. Mode gratis mendukung Groq, Gemini atau OpenRouter bila API key-nya tersedia."},403);
   }
   await putAiModelSettings(db,user.id,selected.profile.id,selected.effort.id);
   await saveProviderPreference(db,user.id,provider);
@@ -490,15 +494,32 @@ export async function handleAIStudio(request,env){
   if(!selection.ok)return reply(selection,403);
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  const provider=selectChatProvider(env,requestedProvider,text,{allowExternal:canUseExternal(user,membership)});
+  const allowed=allowedChatProviders(env,user,membership);
+  const provider=selectChatProvider(env,requestedProvider,text,{
+   allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
+  });
   if(!provider||!providerStatus(env)[provider])
-   return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Penyedia AI belum diaktifkan di Cloudflare. Pilih ARYANZZ AI atau aktifkan API penyedia."},503);
-  if(provider!=="aryanzz"&&!canUseExternal(user,membership))
-   return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"API eksternal sudah tersambung ke server, tetapi akun ini belum memiliki akses. Masuk sebagai Owner atau aktifkan membership."},403);
+   return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",
+    error:"Belum ada API AI yang siap. Aktifkan Groq, Gemini atau OpenRouter pada secret Worker."},503);
+  if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))
+   return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",
+    error:"Penyedia ini tidak tersedia pada akses akun saat ini. API berbayar tidak digunakan otomatis untuk akun gratis."},403);
   let {profile,effort}=selection;
-  let cost=provider==="aryanzz"?priceForAI(profile,effort,"chat"):12,freeMode=false;
-  const charged=await charge(db,user,request,env,"chat");
-  if(!charged.ok)return reply(charged,429);
+  let cost=provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12,freeMode=false;
+  // Guard against burning through the owner's external free API limits.
+  const sharedFree=!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
+   allowed.some(p=>p!=="aryanzz");
+  let sharedQuotaReserved=false;
+  if(sharedFree){
+   sharedQuotaReserved=await quota(db,"user:"+user.id,"shared_external_ai",20);
+   if(!sharedQuotaReserved)return reply({ok:false,code:"AI_FREE_PROVIDER_DAILY_LIMIT",
+    error:"Jatah AI eksternal gratis akun hari ini (20 pesan) habis. Coba besok."},429);
+  }
+  const releaseShared=async()=>{if(sharedQuotaReserved)await releaseQuota(db,"user:"+user.id,"shared_external_ai").catch(()=>{});};
+  let charged;
+  try{charged=await charge(db,user,request,env,"chat");}
+  catch(error){await releaseShared();throw error;}
+  if(!charged.ok){await releaseShared();return reply(charged,429);}
   let reserved;
   try{
    // Welcome/paid credits are spendable even by a Free registered account.
@@ -510,10 +531,11 @@ export async function handleAIStudio(request,env){
     freeMode=true;profile=profileOf("topux");effort=effortOf("low");cost=0;
     reserved=await reserveFreeMessage(db,user.id);
    }
-  }catch(error){await charged.refund();throw error;}
+  }catch(error){await charged.refund();await releaseShared();throw error;}
   if(!reserved){
-   await charged.refund();
-   if(provider!=="aryanzz")return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Kredit ARYANZZ tidak cukup untuk OpenAI/Claude API. Dibutuhkan 12 kredit per pesan."},402);
+   await charged.refund();await releaseShared();
+   if(provider!=="aryanzz")return reply({ok:false,code:"AI_CREDITS_EMPTY",
+    error:"Kredit ARYANZZ tidak cukup untuk penyedia eksternal atau mode gabungan."},402);
    const window=await freeWindow(db,user.id);
    return reply({ok:false,code:"AI_FREE_QUOTA_EXHAUSTED",
     resetsAt:window.resetsAt,
@@ -559,12 +581,12 @@ export async function handleAIStudio(request,env){
    const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge():"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
-   const model=provider==="aryanzz"?
-    await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)}):
-    await callExternalChat(env,provider,messages,{
-     system:SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint,
-     maxTokens:Math.min(2100,Math.max(700,effort.output))
-    });
+   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint;
+   const model=await runFederatedChat(env,provider,messages,{
+    allowed,system:sharedSystem,maxTokens:Math.min(2100,Math.max(700,effort.output)),
+    freeOnly:!canUseExternal(user,membership),ensemble:provider==="ensemble",
+    local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask:isCodingTask(text)})
+   });
    const answer=model.text;
    if((!model.partial&&isIncompleteAnswer(answer,model.finishReason))||(isCodingTask(text)&&hasIncompleteCode(answer)))
     throw Object.assign(new Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
@@ -580,11 +602,12 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
-    provider:freeMode?"aryanzz":provider,requestedProvider,engine:model.model,usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
+    provider:model.provider||provider,requestedProvider,engine:model.model,contributors:model.contributors||[model.provider||provider],usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,
     free:freeMode?await freeWindow(db,user.id):null});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
+   await releaseShared();
    const category=error?.category||aiErrorCategory(error);
    console.error("[ARYANZZ_AI] chat_failed",category);
    const detail=category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
