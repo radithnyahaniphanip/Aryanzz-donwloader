@@ -2,7 +2,7 @@
  * is returned once on creation. Upstream OpenAI/Claude API keys never pass
  * through this code path or a browser request.
  */
-import {providerOf,providerStatus,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,selectChatProvider,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
 import {runChatInference} from "./ai-inference.js";
 import {reserveCredits} from "./ai-enhancements.js";
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{
@@ -83,9 +83,10 @@ export async function handleAryanzzPublicAPI(request,env){
  const token=await authenticateKey(env.AUTH_DB,request.headers.get("authorization"));
  if(!token)return reply({ok:false,code:"ARYANZZ_KEY_INVALID",error:"Kunci ARYANZZ tidak valid, sudah dicabut, atau pemilik diblokir."},401);
  let body;try{const raw=await request.text();if(raw.length>15500)return reply({ok:false,error:"Payload melebihi 15 KB."},413);body=JSON.parse(raw);}catch{return reply({ok:false,error:"JSON tidak valid."},400);}
- const provider=providerOf(body?.model||"aryanzz"),messages=safeMessages(body?.messages);
- if(!provider||!messages)return reply({ok:false,error:"Model atau messages tidak valid."},400);
- if(!providerStatus(env)[provider])return reply({ok:false,code:"PROVIDER_NOT_CONFIGURED",error:"Penyedia belum diaktifkan oleh pemilik server."},503);
+ const requested=providerOf(body?.model||"auto"),messages=safeMessages(body?.messages);
+ if(!requested||!messages)return reply({ok:false,error:"Model atau messages tidak valid."},400);
+ const provider=selectChatProvider(env,requested,messages.at(-1)?.content||"",{allowExternal:true});
+ if(!provider||!providerStatus(env)[provider])return reply({ok:false,code:"PROVIDER_NOT_CONFIGURED",error:"Penyedia belum diaktifkan oleh pemilik server."},503);
  const day=await reserveKeyCall(env.AUTH_DB,token);
  if(!day)return reply({ok:false,code:"ARYANZZ_KEY_RATE_LIMIT",error:"Batas API key 30 permintaan/hari tercapai."},429);
  const cost=provider==="aryanzz"?3:12;
@@ -99,7 +100,7 @@ export async function handleAryanzzPublicAPI(request,env){
    max_completion_tokens:maxTokens,temperature:0.4
   },{fallback:"@cf/google/gemma-4-26b-a4b-it"}):await callExternalChat(env,provider,messages,{system:"Kamu menjawab melalui ARYANZZ API Gateway.",maxTokens});
   return reply({id:"aryz-"+crypto.randomUUID(),object:"chat.completion",created:Math.floor(Date.now()/1000),
-   model:provider,provider,engine:answer.model,choices:[{index:0,message:{role:"assistant",content:answer.text},finish_reason:"stop"}],
+   model:provider,provider,requestedProvider:requested,engine:answer.model,choices:[{index:0,message:{role:"assistant",content:answer.text},finish_reason:"stop"}],
    usage:{aryanzz_credits:cost},usingFallback:!!answer.fallback});
  }catch(error){
   try{await charged.refund();}catch{console.warn("[ARYANZZ_API] credit_refund_pending");}
