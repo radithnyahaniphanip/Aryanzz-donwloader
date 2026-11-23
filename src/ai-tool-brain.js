@@ -23,14 +23,21 @@ export const FIRST_PARTY_TOOL_DIRECTORY=Object.freeze([
  {panel:"mediaStudio",name:"Media Studio Pro",description:"Pustaka dan pemutaran file media lokal",pattern:/\b(media studio|pustaka media)\b/i},
  {panel:"queue",name:"Smart Queue",description:"Antrean pengunduhan media publik yang didukung",pattern:/\b(antrian unduhan|antrean unduhan|smart queue)\b/i}
 ]);
-export function toolBrainFor(message){
+export function toolBrainFor(message,overrides=[]){
  const query=String(message||"");
- const recommendations=FIRST_PARTY_TOOL_DIRECTORY.filter(entry=>entry.pattern.test(query)).slice(0,3)
+ const config=new Map((Array.isArray(overrides)?overrides:[]).map(t=>[t.id,t]));
+ const directory=FIRST_PARTY_TOOL_DIRECTORY.map(t=>({
+   ...t,...(config.get("site-"+t.panel.toLowerCase())||{})
+ })).filter(t=>!t.hidden);
+ const custom=(Array.isArray(overrides)?overrides:[]).filter(t=>t.id?.startsWith("custom-")&&!t.hidden)
+  .slice(0,50).map(t=>({name:String(t.name||"Alat AI").slice(0,80),description:String(t.description||"").slice(0,220)}));
+ const recommendations=directory.filter(entry=>entry.pattern.test(query)).slice(0,3)
   .map(({panel,name,description})=>({panel,name,description}));
  return {
   recommendations,
   context:"Katalog alat ARYANZZ yang tersedia melalui antarmuka, bukan semua alat otomatis dieksekusi: "+
-   FIRST_PARTY_TOOL_DIRECTORY.map(t=>t.name+" ["+t.panel+"]").join("; ")+
+   directory.map(t=>t.name+" ["+t.panel+"]: "+t.description).join("; ")+
+   (custom.length?". Alat AI kustom yang diatur Owner: "+custom.map(t=>t.name+": "+t.description).join("; "):"")+
    ". Alat internet yang benar-benar dapat dijalankan oleh sistem AI hanyalah pencarian web bila tersedia dan pembaca URL publik. "+
    "Generator gambar/video/audio hanya bisa dijalankan lewat mode AI yang terhubung dengan penyedia dan jatah pengguna. "+
    "Untuk fitur lain, jelaskan kegunaannya dan arahkan pengguna ke tombol Alat & Plugin atau tombol Buka Alat. "+
