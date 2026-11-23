@@ -2,6 +2,15 @@
  * Only explicitly wired APIs (AI chat, website reader, web search, media generation)
  * are executable by the model. Other features open through user-selected UI links. */
 export const FIRST_PARTY_TOOL_DIRECTORY=Object.freeze([
+ {panel:"privacy",name:"Privasi & Notifikasi",description:"Atur preferensi privasi dan pemberitahuan secara langsung oleh pemilik akun",pattern:/\b(privasi|privacy|notifikasi|notification)\b/i},
+ {panel:"heart",name:"Camera Lab",description:"Uji kamera lokal setelah pengguna memberi izin kamera",pattern:/\b(kamera|camera|webcam)\b/i},
+ {panel:"members",name:"Anggota & Pengunjung",description:"Ringkasan sesi pengguna berdasarkan hak akses dan privasi",pattern:/\b(anggota|pengunjung|visitor|member online)\b/i},
+ {panel:"membership",name:"Membership ARYANZZ",description:"Paket, kredit dan status pembayaran yang harus diverifikasi server",pattern:/\b(membership|paket|berlangganan|langganan|beli kredit)\b/i},
+ {panel:"history",name:"Library Unduhan",description:"Riwayat file milik pengguna dan favorit pada akun/perangkatnya",pattern:/\b(riwayat|library|unduhan tersimpan|favorit)\b/i},
+ {panel:"securityTools",name:"Password Generator",description:"Buat kata sandi acak secara lokal tanpa mengirim rahasia",pattern:/\b(password generator|sandi acak|kata sandi kuat)\b/i},
+ {panel:"colorStudio",name:"Color Studio",description:"Kelola warna, tema, dan animasi tampilan",pattern:/\b(color studio|tema|warna situs|animasi tampilan)\b/i},
+ {panel:"profile",name:"My Profile",description:"Kelola profil pribadi hanya setelah login",pattern:/\b(profil saya|my profile|foto profil)\b/i},
+ {panel:"owner",name:"Owner Profile",description:"Informasi profil publik pemilik; pengaturan admin tetap dibatasi akun owner",pattern:/\b(owner profile|profil pemilik|tentang owner)\b/i},
  {panel:"codeToApk",name:"Code to APK",description:"Editor HTML/CSS/JS, Java dan Python, preview browser serta build Android",pattern:/\b(apk|android|code to apk|build app|python|javascript|html|game)\b/i},
  {panel:"toolbox100",name:"100 Tools Lab",description:"Kumpulan utilitas lokal untuk teks, angka, JSON, data, warna dan file",pattern:/\b(json|regex|text tools|toolbox|kalkulator|konversi data)\b/i},
  {panel:"v1LightTools",name:"Local Tools Studio",description:"Video Metadata, frame extraction, EXIF, ZIP, CSV, JWT, Regex",pattern:/\b(exif|jwt|zip|csv|metadata|frame|extractor)\b/i},
@@ -42,7 +51,7 @@ export function toolBrainFor(message,overrides=[]){
   recommendations,
   context:"ARYANZZ AI adalah pusat kemampuan bawaan. Permintaan teks seperti membuat kode, program, analisis data CSV/JSON, terjemahan, review kode, menulis dokumen, belajar, troubleshooting, HTML/game dan rancangan UI harus langsung DIKERJAKAN di jawaban chat; jangan menyuruh pengguna memilih menu Alat & Plugin. "+
    "Daftar kemampuan bawaan untuk pemahaman (sebagian editor memerlukan file dari perangkat): "+
-   directory.map(t=>t.name+": "+t.description).join("; ").slice(0,2600)+
+   directory.map(t=>t.name+" ["+t.panel+"]").join("; ")+". Keterangan alat yang relevan: "+recommendations.map(t=>t.name+": "+t.description).join("; ").slice(0,1000)+
    (custom.length?". Alat AI kustom: "+custom.map(t=>t.name+": "+t.description).join("; ").slice(0,600):"")+
    ". Akses web hanya bila fungsi pencarian web/pembaca URL publik benar-benar menghasilkan sumber. "+
    "Permintaan membuat gambar, video, voice MP3, dan musik original dijalankan oleh router media ARYANZZ sebelum chat; jangan pernah mengaku telah merender file media hanya melalui jawaban teks. "+
