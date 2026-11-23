@@ -91,6 +91,13 @@ assert.equal(spoofed,false,"Spotify-labelled result must not download a YouTube 
 assert.equal(requests.length,0,"Mismatched platform must be rejected before creating a job");
 assert.equal(ctrl.sameAudioPlatform("https://soundcloud.com/artist/creative-commons-track","soundcloud"),true);
 assert.equal(ctrl.sameAudioPlatform("https://soundcloud.com/artist/creative-commons-track","spotify"),false);
+assert.equal(ctrl.canDownload("https://www.tiktok.com/@creator/video/7250000000000000000"),true,
+ "Public TikTok video can use the bounded audio job (provider may still deny access)");
+assert.equal(ctrl.sameAudioPlatform("https://www.tiktok.com/@creator/video/7250000000000000000","tiktok"),true);
+assert.equal(ctrl.canDownload("https://www.instagram.com/reel/CABCDEFGH1/"),true,
+ "Public Instagram reel is an eligible audio input, not guaranteed accessible");
+assert.equal(ctrl.canDownload("https://evil.example/media.mp4"),false,
+ "Do not accept arbitrary media URLs for server-side conversion");
 const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"youtube"},button,status,192);
 assert.equal(ok,true);
 assert.ok(requests.some(r=>r.path==="/api/search"&&r.body.query==="DJ TABOLA BALE"));
