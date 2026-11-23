@@ -34,6 +34,9 @@ assert.equal(intent("mau setel music yg genre nya : amnesia bisa diplay disini")
 assert.equal(intent("putar lagu Tabola Bale")?.query,"Tabola Bale");
 assert.equal(intent("cari DJ Tabola Bale")?.kind,"media");
 assert.equal(intent("buat musik original jazzy"),null,"song creation must not start media search");
+assert.equal(intent("kenapa lagu muncul tiba-tiba saat refresh browser"),null,"Music bug report is not media search intent");
+assert.equal(intent("bagaimana cara membuat video dan musik"),null,"Media discussion is not playback intent");
+assert.equal(intent("jelaskan makna lagu ini"),null,"Song analysis must not auto-open media");
 assert.equal(intent("hai"),null);
 
 const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{

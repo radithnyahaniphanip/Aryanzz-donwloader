@@ -36,6 +36,8 @@ assert.equal(rich.isElementaryEquation("Tentukan nilai x dari 2x + 7 = 15"),true
 assert.equal(rich.isElementaryEquation("x² + 2 = 4"),false);
 assert.equal(rich.mathText(slash+"frac{8}{2}"),"8⁄2");
 assert.equal(rich.inlineMath("$x="+slash+"frac{8}{2}$"),"x=8⁄2");
+assert.equal(rich.formatInlineToken(" soal ")," soal ","Whitespace around Markdown tokens must remain");
+assert.equal(rich.formatInlineToken("  Model ARYANZZ  "),"  Model ARYANZZ  ","Bold boundary spaces are preserved");
 assert.equal(rich.mathText("x^{2}+"+slash+"sqrt{9}+"+slash+"pi"),"x²+√(9)+π");
 assert.equal(rich.hideInternalTags("@cf/deepseek-ai/deepseek-v4.1-flash-1017").includes("@cf"),false);
 assert.equal(rich.hideInternalTags("@deepseek").includes("@deepseek"),false);
@@ -47,6 +49,9 @@ assert.ok(server.includes("if(verifiedMath){"),"Math must bypass extra model tur
 assert.ok(server.includes('if(!faster&&!mergeCode&&'),"Merging old code cannot waste time on a new plan");
 assert.ok(server.includes("conversationContext(prior,codeTask?34000"),"Preserve project code history");
 assert.ok(browser.includes("ARYANZZRichText.render(target,value,appendPublicLinks)"),"Prose must use safe rich rendering");
+assert.ok(!browser.includes("window.ARYANZZMediaChat?.restore?.(lastAssistant,threadId)"),"No automatic audio restore after refresh");
+assert.ok(!browser.includes("const official=sources.map(s=>officialMediaPlayer"),"No automatic embeds from source links");
+assert.ok(!browser.includes("if(content&&!media){const player=firstOfficialMediaFromText"),"Plain answers must never autoplay videos");
 assert.ok(browser.includes("const exactMath=!image&&!video"),"Composer cost must detect verified equations");
 assert.ok(browser.includes("image?(listed?.image??COST.image):exactMath?1:chatCost"),"UI must show the real 1-credit math price");
 assert.ok(html.indexOf("/ai-rich-text.js")<html.indexOf("/ai-studio.js"),"Load renderer before chat app");

@@ -26,6 +26,9 @@
   // "Buatkan musik original" is a generation task, not title search.
   if(/(?:buat|bikin|generate|ciptakan|produksi)\s+(?:aku\s+|saya\s+|sebuah\s+)?(?:musik|lagu|music|jingle|backsound)\b/i.test(input)
    &&!/cari\s+(?:lagu|musik|music)/i.test(input))return null;
+  // Mentioning a song or video is not permission to search or start playback.
+  const explicitAction=/\b(?:cari|carikan|search|temukan|play|putar|puter|setel|nyetel|dengar|dengarkan|tonton|nonton|lihat|liat)\b/i.test(input);
+  if(!explicitAction)return null;
   const playlist=/\b(playlist|playlists|daftar putar|kumpulan video)\b/i.test(input);
   const lyrics=/\b(?:lirik|lyrics|potongan lirik|kata-kata lagu)\b/i.test(input);
   const wantsMedia=/\b(cari|carikan|search|temukan|play|putar|puter|setel|nyetel|dengar|dengarkan|tonton|nonton|lihat|liat|lagu|musik|music|video|dj|remix|genre|artis|penyanyi)\b/i.test(input);
@@ -255,9 +258,7 @@
    el("p","ary-ai-media-hint","Pilihan musik atau video dari percakapan ini tersimpan di perangkat. Tekan Putar jika pemutaran otomatis diblokir."),
    row);
   card.append(area);
-  // Restore the real official embed; browsers may prevent autoplay after reload.
-  const player=row.querySelector(".ary-ai-media-player");
-  if(player)chooseResult(row,player,selected,selected.kind);
+  // Never load an embed on page load. Playback requires an explicit click on Putar.
   return true;
  }
  window.ARYANZZMediaChat=Object.freeze({attach,intentOf,restore});

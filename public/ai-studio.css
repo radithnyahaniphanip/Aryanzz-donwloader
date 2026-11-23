@@ -257,7 +257,7 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-rich-line.ary-ai-paragraph-gap,
 #aiStudio .ary-ai-rich-section.ary-ai-paragraph-gap,
 #aiStudio .ary-ai-rich-step.ary-ai-paragraph-gap{margin-top:12px}
-#aiStudio .ary-ai-rich-heading{font-size:14px;line-height:1.45;margin:12px 0 5px;font-weight:850;color:#e3f1ff}
+#aiStudio .ary-ai-rich-heading{font-size:14px;line-height:1.45;margin:12px 0 5px;font-weight:700;color:#e3f1ff}
 #aiStudio .ary-ai-rich-section{margin:9px 0 5px;font-weight:450;overflow-wrap:anywhere}
 #aiStudio .ary-ai-rich-section strong{font-size:13px;color:#e9f6ff}
 #aiStudio .ary-ai-rich-step,#aiStudio .ary-ai-rich-bullet{display:flex;align-items:flex-start;gap:9px;margin:6px 0;line-height:1.6;overflow-wrap:anywhere}
@@ -265,7 +265,7 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-bullet-mark{color:#76dcef;font-weight:900;min-width:11px}
 #aiStudio .ary-ai-math-block{display:block;box-sizing:border-box;max-width:100%;margin:10px 0;padding:11px 13px;border-left:3px solid #78cce7;border-radius:8px;background:#0d243b;color:#e8f9ff;font:600 15px/1.65 ui-sans-serif,system-ui,Segoe UI,sans-serif;white-space:pre-wrap;overflow-x:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #aiStudio .ary-ai-rich-line code{padding:2px 5px;border-radius:5px;background:#101c30;color:#b8eaf5;font-size:.9em}
-#aiStudio .ary-ai-rich-line strong{color:#f4f8ff}
+#aiStudio .ary-ai-rich-line strong{color:#f4f8ff;font-weight:650}
 @media(max-width:440px){#aiStudio .ary-ai-math-block{font-size:14px;padding:9px 10px}#aiStudio .ary-ai-rich-heading{font-size:13px}}
 
 #aiStudio .ary-ai-rich-divider{display:block;box-sizing:border-box;height:0;margin:12px 0;

@@ -71,18 +71,26 @@
    .replace(/\\\(([\s\S]*?)\\\)/g,(_,x)=>mathText(x))
    .replace(/(?<!\$)\$([^$\n]{1,260})\$(?!\$)/g,(_,x)=>mathText(x));
  }
+ function formatInlineToken(token){
+  // The math normalizer trims strings, but natural Markdown needs the spaces
+  // on either side of a bold or italic token.
+  const parts=String(token||"").match(/^(\s*)([\s\S]*?)(\s*)$/);
+  return parts?parts[1]+mathText(parts[2])+parts[3]:"";
+ }
  function writeInline(node,line,appendLinks){
   const value=inlineMath(hideInternalTags(line));
   const ticks=String.fromCharCode(96);
-  const pattern=new RegExp("(\\*\\*[^*\\n]+\\*\\*|"+ticks+"[^"+ticks+"\\n]+"+ticks+")","g");
+  const pattern=new RegExp("(\\*\\*[^*\\n]+\\*\\*|\\*[^*\\n]+\\*|"+ticks+"[^"+ticks+"\\n]+"+ticks+")","g");
   for(const token of value.split(pattern)){
    if(!token)continue;
    if(token.startsWith("**")&&token.endsWith("**")){
     const strong=document.createElement("strong");strong.textContent=mathText(token.slice(2,-2));node.append(strong);
    }else if(token.startsWith(ticks)&&token.endsWith(ticks)){
     const code=document.createElement("code");code.textContent=token.slice(1,-1);node.append(code);
-   }else if(typeof appendLinks==="function")appendLinks(node,mathText(token));
-   else node.append(document.createTextNode(mathText(token)));
+   }else if(token.startsWith("*")&&token.endsWith("*")){
+    const emphasis=document.createElement("em");emphasis.textContent=mathText(token.slice(1,-1));node.append(emphasis);
+   }else if(typeof appendLinks==="function")appendLinks(node,formatInlineToken(token));
+   else node.append(document.createTextNode(formatInlineToken(token)));
   }
  }
  function render(target,value,appendLinks){
@@ -152,5 +160,5 @@
   const values=[coefficient,Number(linear[2]||0),Number(linear[3])];
   return coefficient!==0&&values.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000);
  }
- window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation});
+ window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,formatInlineToken});
 })();

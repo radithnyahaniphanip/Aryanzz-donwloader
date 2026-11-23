@@ -422,7 +422,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   wrap.setMessageId=(id,thread)=>{wrap.dataset.messageId=id;wrap.dataset.threadId=thread;deleteButton.disabled=false;};
   wrap.append(actions);
  }
- if(content&&!media){const player=firstOfficialMediaFromText(content);if(player)wrap.append(player);}
+  // Do not turn links in an assistant answer into unsolicited media embeds.
  messages.append(wrap);messages.scrollTop=messages.scrollHeight;
  return wrap;
 }
@@ -435,8 +435,7 @@ function addSources(card,sources){
   a.textContent=(i+1)+". "+asText(s.title).slice(0,35);row.append(a);
  }
  if(row.children.length)card.append(row);
- const official=sources.map(s=>officialMediaPlayer(s.url)).find(Boolean);
- if(official&&!card.parentElement?.querySelector(".is-user .ary-ai-official-media"))card.append(official);
+  // Sources are clickable links, never automatic media players.
 }
 function addToolSuggestions(card,suggestions){
  if(!Array.isArray(suggestions)||!suggestions.length)return;
@@ -696,8 +695,7 @@ async function openThread(id){
    if(msg.role==="assistant")lastAnswer=msg.content;
   }
   if(!data.messages?.length)showEmpty();
-  const lastAssistant=[...messages.querySelectorAll(".ary-ai-message.is-assistant")].at(-1);
-  if(lastAssistant)window.ARYANZZMediaChat?.restore?.(lastAssistant,threadId);
+   // Reopening a thread must not restore an old music/video player.
   toggleHistory(false);await listThreads();
   note(busy?"Riwayat terbuka. Jawaban sebelumnya masih diproses.":"Percakapan sebelumnya tersambung.");
  }catch(e){if(requestedView===viewVersion)note(e.message,true);}
