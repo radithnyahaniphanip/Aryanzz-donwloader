@@ -43,7 +43,7 @@ try{
  process.chdir(original);rmSync(root,{recursive:true,force:true});
 }
 const notifications=readFileSync(new URL("../public/notifications.js",import.meta.url),"utf8");
-assert.ok(notifications.includes("note.date||data.date"),"Release card shows correct change date");
+assert.ok(notifications.includes("data.generatedAt||data.date")&&notifications.includes("date:String(data.date||"),"Release digest uses actual deployed feed date");
 assert.ok(notifications.includes("NOTIFICATION_TTL_MS=30*24*60*60*1000"),"Release history remains available for 30 days, not 20 minutes");
 assert.ok(!notifications.includes('countdown.className="ary-notif-countdown"'),"No noisy auto-delete countdown in notifications");
 assert.ok(notifications.includes("pruneExpired()"),"Expired local messages are deleted");
