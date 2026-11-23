@@ -485,7 +485,7 @@ function syncWebsiteTools(){
    const panel=String(el.dataset.panel||"");
    if(!panel||panel==="aiStudio"||seen.has(panel))return false;
    seen.add(panel);return true;
-  });
+  }).sort((a,b)=>(siteConfig(a.dataset.panel).order??1000)-(siteConfig(b.dataset.panel).order??1000));
  if(!websiteTools.length)return;
  const heading=document.createElement("div");heading.className="ary-ai-unified-tools-heading";
  heading.textContent="Semua alat website ("+websiteTools.length+" menu) · dibuka sesuai membership";
