@@ -334,11 +334,46 @@ function appendRichProse(target,value){
 function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
  const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
- const bubble=document.createElement("div");bubble.className="ary-ai-bubble";
- bubble.setAttribute("role","status");
- wrap.append(label,bubble);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
- bubble.textContent="Sedang menjawab…";
- return ()=>{wrap.remove();};
+ const bubble=document.createElement("div");bubble.className="ary-ai-bubble";bubble.setAttribute("role","status");
+ const phrase=document.createElement("span");phrase.textContent="Menyusun jawaban";
+ const dots=document.createElement("span");dots.className="ary-ai-thinking-dots";dots.setAttribute("aria-hidden","true");
+ for(let i=0;i<3;i++)dots.append(document.createElement("i"));
+ const timerText=document.createElement("small");timerText.className="ary-ai-thinking-clock";timerText.textContent="0 dtk";
+ bubble.append(phrase,dots,timerText);wrap.append(label,bubble);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ const started=Date.now();
+ const ticker=setInterval(()=>{if(wrap.isConnected)timerText.textContent=Math.floor((Date.now()-started)/1000)+" dtk";},1000);
+ return ()=>{clearInterval(ticker);wrap.remove();};
+}
+// This shows real elapsed time, never fabricated private reasoning traces.
+// Finished answer text is revealed smoothly, without delaying file outputs.
+function revealReply(card){
+ if(!card?.isConnected||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return;
+ const bubble=card.querySelector(".ary-ai-bubble");if(!bubble)return;
+ const walker=document.createTreeWalker(bubble,NodeFilter.SHOW_TEXT),nodes=[];let node;
+ while((node=walker.nextNode())){
+  if(node.parentElement?.closest(".ary-ai-codeblock,.ary-ai-official-media,button,a,pre,code"))continue;
+  if(node.textContent?.length)nodes.push({node,original:node.textContent});
+ }
+ const total=nodes.reduce((n,item)=>n+item.original.length,0);
+ if(!total)return;
+ if(total>9000){bubble.classList.add("ary-ai-answer-fade");return;}
+ for(const item of nodes)item.node.textContent="";
+ bubble.setAttribute("aria-busy","true");
+ const duration=Math.min(2300,Math.max(480,total*2.1)),started=performance.now();
+ let previous=-1;
+ const frame=now=>{
+  if(!card.isConnected){bubble.removeAttribute("aria-busy");return;}
+  const shown=Math.min(total,Math.floor(total*(now-started)/duration));
+  if(shown!==previous){
+   let remaining=shown;
+   for(const item of nodes){const count=Math.min(remaining,item.original.length);
+    item.node.textContent=item.original.slice(0,count);remaining-=count;}
+   previous=shown;messages.scrollTop=messages.scrollHeight;
+  }
+  if(shown<total)requestAnimationFrame(frame);
+  else bubble.removeAttribute("aria-busy");
+ };
+ requestAnimationFrame(frame);
 }
 const MEDIA_MARKER="ARYANZZ_MEDIA_V1:";
 function parseSavedMedia(content){
