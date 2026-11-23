@@ -100,4 +100,4 @@
  const api=Object.freeze({parse,xmlText});
  if(root)root.ARYANZZDocumentImport=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
-})(typeof window!=="undefined"?window:null);
+})(typeof window!=="undefined"?window:globalThis);
