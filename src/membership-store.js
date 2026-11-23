@@ -1,4 +1,5 @@
 import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
+import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from "./kaskuy-qris.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
@@ -175,6 +176,7 @@ function publicOrder(order) {
     planName: order.planName,
     billingPeriod: order.billingPeriod,
     paymentMethod: order.paymentMethod || "qris",
+    paymentProvider: order.paymentProvider || "airpay",
     amount: order.amount,
     totalAmount: order.totalAmount || order.amount,
     feeAmount: order.feeAmount || 0,
@@ -292,6 +294,69 @@ export class MembershipStore {
 
   apiKey() {
     return String(this.env.AIRPAY_API_KEY || "").trim();
+  }
+
+  kaskuyAvailable(){
+    if(!kaskuyReady(this.env))return false;
+    // TEST payments must not be sold as real memberships in production.
+    if(kaskuyMode(this.env)==="TEST"){
+      const production=/^https:\/\/aryanzz-(?:donwloader|backup)\.aryanz\.workers\.dev\/?$/i
+       .test(String(this.env.ARYANZZ_PUBLIC_ORIGIN||""));
+      return this.env.ARYANZZ_PAYMENT_MODE==="sandbox"&&!production;
+    }
+    return true;
+  }
+
+  async createKaskuyOrder(order){
+    order.paymentProvider="kaskuy";
+    try{
+      const result=await createKaskuyPayment(this.env,order);
+      order.paymentProvider="kaskuy";
+      order.transactionId=result.paymentId;order.totalAmount=result.totalAmount;
+      order.feeAmount=result.uniqueCode;order.qrUrl=result.qrUrl;order.payUrl=result.payUrl;
+      order.expiryAt=result.expiresAt;order.checkoutExpiresAt=Date.parse(result.expiresAt);
+      order.note="QRIS cadangan Kaskuy dibuat. Aktivasi setelah verifikasi pembayaran resmi.";
+      await this.ctx.storage.put("order:"+order.id,order);
+      await this.saveOrderList(order.userId,order);
+      await this.scheduleStatusCheck();
+      return json({ok:true,order:publicOrder(order),payment:{
+        provider:"Kaskuy QRIS",transactionId:order.transactionId,
+        qrUrl:order.qrUrl,payUrl:order.payUrl,baseAmount:order.amount,
+        feeAmount:order.feeAmount,totalAmount:order.totalAmount,expiryAt:order.expiryAt,
+        supportedApps:["DANA","GoPay","LinkAja","OVO","ShopeePay","Mobile Banking"]
+      },message:"QRIS cadangan Kaskuy siap. Membership aktif setelah status PAID diverifikasi server."},201);
+    }catch(error){
+      // If a network timeout occurred AFTER Kaskuy created the payment,
+      // leave this order unresolved for safe manual/idempotent reconciliation.
+      order.note="Pembuatan QRIS Kaskuy belum terkonfirmasi: "+String(error?.message||"Gateway gagal.").slice(0,155);
+      await this.ctx.storage.put("order:"+order.id,order);
+      await this.saveOrderList(order.userId,order);
+      return json({ok:false,code:"KASKUY_CREATE_UNCONFIRMED",
+       error:order.note+" Jangan membayar hingga QRIS resmi muncul."},502);
+    }
+  }
+
+  async kaskuyWebhook(request){
+    if(request.method!=="POST")return json({ok:false,error:"Method tidak diizinkan."},405);
+    const raw=await request.text();
+    if(raw.length>64000)return json({ok:false,error:"Webhook terlalu besar."},413);
+    const event=await verifyKaskuyWebhook(request,this.env,raw);
+    if(!event)return json({ok:false,error:"Tanda tangan, waktu atau payload webhook Kaskuy tidak valid."},401);
+    if(event.type==="payment.test")return json({ok:true,test:true});
+    const key="kaskuy-event:"+String(event.id);
+    if(await this.ctx.storage.get(key))return json({ok:true,duplicate:true});
+    const data=event.data||{},orderId=String(data.invoice||"").trim();
+    const order=orderId?await this.ctx.storage.get("order:"+orderId):null;
+    if(!order||order.paymentProvider!=="kaskuy"||
+       String(data.payment_id||"")!==String(order.transactionId||""))
+      return json({ok:false,error:"Pembayaran Kaskuy tidak cocok dengan pesanan."},404);
+    try{await this.checkOrderStatus(order);}
+    catch{return json({ok:false,error:"Status Kaskuy belum terverifikasi dari API resmi."},503);}
+    const verified=await this.ctx.storage.get("order:"+orderId);
+    if(event.type==="payment.paid"&&verified?.status!=="paid")
+      return json({ok:false,error:"Status PAID belum terkonfirmasi oleh API Kaskuy."},503);
+    await this.ctx.storage.put(key,{orderId,receivedAt:Date.now()});
+    return json({ok:true,status:verified?.status||"pending"});
   }
 
   // Never accept simulated AirPay payments on the production Membership worker.
@@ -422,13 +487,14 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/webhook") return this.webhook(request);
+    if (path === "/api/membership/kaskuy/webhook") return this.kaskuyWebhook(request);
 
     if (path === "/api/membership/catalog" && method === "GET") {
       return json({
         ok: true,
         pricingStatus: "active",
         provider: "AirPay QRIS",
-        paymentEnabled: !!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock(),
+        paymentEnabled: (!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable(),
         plans: PLANS.map(p=>({...p,features:[...p.features]})),
         free: {
           aiFreeQuestions:10,aiResetHours:5,
@@ -442,6 +508,7 @@ export class MembershipStore {
 
     if (path === "/api/membership/payment-config" && method === "GET") {
       const apiKeyReady = !!this.apiKey();
+      const kaskuyFallbackReady=this.kaskuyAvailable();
       const session = await this.session(request);
       const identityReady = !!session;
       const authReady = !!this.env.AUTH_DB && typeof this.env.AUTH_DB.prepare === "function" && String(this.env.AUTH_SESSION_SECRET || "").length >= 32;
@@ -450,13 +517,14 @@ export class MembershipStore {
       const throttle = await this.airPayCooldown();
       const localThrottle = await this.localCheckoutRateStatus(session?.id);
       const providerRateLimited = throttle.retryAfterSeconds > 0;
-      const rateLimited = providerRateLimited || localThrottle.retryAfterSeconds > 0;
-      const ready = apiKeyReady && identityReady && !sandboxBlocked && !merchantBlocked;
+      const rateLimited = (providerRateLimited && !kaskuyFallbackReady) || localThrottle.retryAfterSeconds > 0;
+      const primaryReady=apiKeyReady && !sandboxBlocked && !merchantBlocked;
+      const ready = identityReady && (primaryReady || kaskuyFallbackReady);
       const missing = [];
       const optionalMissing = [];
-      if (!apiKeyReady) missing.push("AIRPAY_API_KEY · Secret API Key AirPay pada Cloudflare Worker");
-      if (sandboxBlocked) missing.push("API Key sandbox tidak diizinkan di website produksi");
-      if (merchantBlocked) missing.push("Akun merchant AirPay menolak permintaan (HTTP 403)");
+      if (!apiKeyReady && !kaskuyFallbackReady) missing.push("AIRPAY_API_KEY atau KASKUY_QRIS_API_KEY + KASKUY_QRIS_WEBHOOK_SECRET di Cloudflare Worker");
+      if (sandboxBlocked && !kaskuyFallbackReady) missing.push("API Key sandbox tidak diizinkan di website produksi");
+      if (merchantBlocked && !kaskuyFallbackReady) missing.push("Akun merchant AirPay menolak permintaan (HTTP 403)");
       if (!identityReady) missing.push("ID perangkat ARYANZZ belum tersedia; muat ulang halaman");
       if (!authReady) optionalMissing.push("AUTH_DB + AUTH_SESSION_SECRET · sinkronisasi Membership lintas perangkat");
       return json({
@@ -464,27 +532,32 @@ export class MembershipStore {
         enabled: ready,
         checkoutEnabled: ready,
         apiKeyReady,
+        kaskuyFallbackReady,
+        fallbackProvider:kaskuyFallbackReady?"Kaskuy QRIS":null,
         keyInstalledNotValidated: apiKeyReady,
         gatewayAuthorization: merchantBlocked ? "merchant-blocked" : "not-verified",
         merchantBlocked,
         rateLimited,
-        rateLimitSource: providerRateLimited ? "airpay" : localThrottle.retryAfterSeconds > 0 ? "aryanzz" : null,
-        retryAfterSeconds: providerRateLimited ? throttle.retryAfterSeconds : localThrottle.retryAfterSeconds,
-        rateLimitUntil: providerRateLimited ? throttle.until : localThrottle.until,
-        rateLimitAttempts: providerRateLimited ? throttle.consecutive : localThrottle.attempts,
-        rateLimitOrigin: providerRateLimited ? throttle.origin : localThrottle.retryAfterSeconds > 0 ? "local" : null,
+        rateLimitSource: providerRateLimited && !kaskuyFallbackReady ? "airpay" : localThrottle.retryAfterSeconds > 0 ? "aryanzz" : null,
+        retryAfterSeconds: providerRateLimited && !kaskuyFallbackReady ? throttle.retryAfterSeconds : localThrottle.retryAfterSeconds,
+        rateLimitUntil: providerRateLimited && !kaskuyFallbackReady ? throttle.until : localThrottle.until,
+        rateLimitAttempts: providerRateLimited && !kaskuyFallbackReady ? throttle.consecutive : localThrottle.attempts,
+        rateLimitOrigin: providerRateLimited && !kaskuyFallbackReady ? throttle.origin : localThrottle.retryAfterSeconds > 0 ? "local" : null,
         sandboxBlocked,
         authReady,
         identityReady,
         identityMode: session?.deviceBound ? "device" : identityReady ? "account" : "unavailable",
-        provider: "AirPay QRIS",
+        provider:primaryReady?"AirPay QRIS":kaskuyFallbackReady?"Kaskuy QRIS":"Unavailable",
         mode: this.apiKey().startsWith("ak_test_") ? (sandboxBlocked ? "sandbox-blocked" : "sandbox") : apiKeyReady ? "live" : "not-configured",
         statusVerification: "webhook-and-server-side-polling",
         webhookAvailable: true,
         webhookUrl: new URL("/api/membership/webhook", url.origin).href,
+        kaskuyWebhookUrl: new URL("/api/membership/kaskuy/webhook",url.origin).href,
         missing,
         optionalMissing,
-        message: ready
+        message: ready && !primaryReady && kaskuyFallbackReady
+          ? "AirPay tidak tersedia; QRIS cadangan Kaskuy siap digunakan dengan verifikasi status pembayaran."
+          : ready
           ? authReady
             ? "Kunci AirPay terpasang, tetapi status merchant belum diverifikasi oleh gateway. Jika invoice sukses, status pembayaran akan diverifikasi server dan tersimpan pada akun."
             : "Kunci AirPay terpasang, tetapi izin merchant belum diverifikasi. Jika invoice sukses, Membership terikat ke perangkat ini; D1 diperlukan untuk sinkronisasi lintas perangkat."
@@ -499,7 +572,7 @@ export class MembershipStore {
     if (path === "/api/membership/payment-methods" && method === "GET") {
       return json({
         ok: true,
-        provider: "AirPay QRIS",
+        provider: this.kaskuyAvailable()?"AirPay + Kaskuy cadangan":"AirPay QRIS",
         methods: [{
           id: "qris",
           name: "QRIS",
@@ -598,7 +671,7 @@ export class MembershipStore {
 
   async createOrder(request) {
     const configError = this.paymentConfigError();
-    if (configError) {
+    if (configError && !this.kaskuyAvailable()) {
       return json({
         ok: false,
         code: this.sandboxBlocked() ? "AIRPAY_SANDBOX_PRODUCTION_BLOCKED" : "AIRPAY_KEY_NOT_CONFIGURED",
@@ -610,7 +683,8 @@ export class MembershipStore {
     if (!session) {
       return json({ ok: false, error: "ID ARYANZZ belum tersinkron. Muat ulang halaman dan tunggu identitas perangkat siap." }, 401);
     }
-    if (await this.activeMerchantBlock()) {
+    const merchantBlockedPreflight=!!await this.activeMerchantBlock();
+    if (merchantBlockedPreflight && !this.kaskuyAvailable()) {
       return json({
         ok: false,
         code: "AIRPAY_MERCHANT_BLOCKED",
@@ -619,7 +693,7 @@ export class MembershipStore {
     }
 
     const throttle = await this.airPayCooldown();
-    if (throttle.retryAfterSeconds > 0) {
+    if (throttle.retryAfterSeconds > 0 && !this.kaskuyAvailable()) {
       return json({ ok: false, code: "AIRPAY_RATE_LIMITED",
         error: "AirPay masih membatasi pembuatan QRIS. ARYANZZ tidak mengirim permintaan ulang selama jeda.",
         retryAfterSeconds: throttle.retryAfterSeconds,
@@ -708,7 +782,7 @@ export class MembershipStore {
           : "Masih ada invoice yang menunggu pembayaran. Lanjutkan pembayaran sebelumnya terlebih dahulu.",
         order: publicOrder(pending),
         payment: {
-          provider: "AirPay QRIS",
+          provider:pending.paymentProvider==="kaskuy"?"Kaskuy QRIS":"AirPay QRIS",
           qrUrl: pending.qrUrl || null,
           payUrl: pending.payUrl || null,
           totalAmount: pending.totalAmount || pending.amount,
@@ -760,6 +834,12 @@ export class MembershipStore {
 
     await this.ctx.storage.put("order:" + id, order);
     await this.saveOrderList(session.id, order);
+
+    // Only switch providers if AirPay cannot be contacted/configured or is
+    // definitively blocked/rate-limited BEFORE a create request is issued.
+    // Never create another gateway invoice after an ambiguous timeout.
+    if(this.kaskuyAvailable()&&(configError||merchantBlockedPreflight||throttle.retryAfterSeconds>0))
+      return this.createKaskuyOrder(order);
 
     const returnUrl = new URL("/", request.url);
     returnUrl.searchParams.set("membership", "return");
@@ -921,6 +1001,11 @@ export class MembershipStore {
         message: "Invoice QRIS otomatis dibuat berdasarkan metode yang dipilih. Membership aktif setelah status lunas diverifikasi AirPay."
       }, 201);
     } catch (error) {
+      // Definitive AirPay rejections mean no payable invoice was created.
+      // Retain the SAME ARYANZZ order ID for Kaskuy and preserve audit trail.
+      if(this.kaskuyAvailable()&&["AIRPAY_RATE_LIMITED","AIRPAY_API_FORBIDDEN",
+          "AIRPAY_MERCHANT_BLOCKED","AIRPAY_INVALID_API_KEY"].includes(error?.code))
+        return this.createKaskuyOrder(order);
       if (error?.code === "AIRPAY_MERCHANT_BLOCKED") {
         await this.ctx.storage.put("airpay-merchant-block", {
           blockedUntil: Date.now() + 2 * 60 * 1000,
@@ -1008,6 +1093,23 @@ export class MembershipStore {
     // signed payment.success webhook or a recent expired status recheck.
     if (!order || !["pending", "expired"].includes(order.status)) return order;
     if (!order.transactionId) return order;
+    if(order.paymentProvider==="kaskuy"){
+      const verified=await readKaskuyPayment(this.env,order);
+      order.lastCheckError="";
+      order.lastCheckedAt=Date.now();
+      if(verified.status==="PAID"){
+        await this.activateMembership(order,{transaction_id:verified.paymentId});
+      }else if(verified.status==="EXPIRED"||verified.status==="FAILED"){
+        order.status=verified.status.toLowerCase();
+        order.note="Transaksi QRIS Kaskuy "+(verified.status==="EXPIRED"?"kedaluwarsa.":"gagal.");
+        await this.ctx.storage.put("order:"+order.id,order);
+        await this.saveOrderList(order.userId,order);
+      }else{
+        await this.ctx.storage.put("order:"+order.id,order);
+        await this.saveOrderList(order.userId,order);
+      }
+      return await this.ctx.storage.get("order:"+order.id)||order;
+    }
     if (this.paymentConfigError()) throw new Error(this.paymentConfigError());
 
     const endpoint = new URL("https://airpaygateway.site/api/qris/status");
@@ -1103,7 +1205,7 @@ export class MembershipStore {
     order.status = "paid";
     order.paidAt = now;
     order.providerTransactionId = String(paymentData.transaction_id || order.transactionId || "");
-    order.note = "Pembayaran QRIS terverifikasi oleh AirPay (webhook/status server).";
+    order.note = order.paymentProvider==="kaskuy"?"Pembayaran QRIS terverifikasi oleh Kaskuy (API server).":"Pembayaran QRIS terverifikasi oleh AirPay (webhook/status server).";
     order.lastCheckedAt = now;
 
     const membership = {
@@ -1235,6 +1337,7 @@ export class MembershipStore {
     const orderId = String(data.external_id || data.externalId || "").trim();
     const order = orderId ? await this.ctx.storage.get("order:" + orderId) : null;
     if (!order) return json({ ok: false, error: "Pesanan ARYANZZ tidak ditemukan." }, 404);
+    if (order.paymentProvider==="kaskuy") return json({ok:false,error:"Webhook provider tidak cocok dengan invoice."},409);
 
     const transactionId = String(data.transaction_id || data.id || "").trim();
     if (transactionId && order.transactionId && transactionId !== order.transactionId) {
