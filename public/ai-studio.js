@@ -984,6 +984,18 @@ const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&
 function exportFile(){
  if(!lastAnswer){note("Belum ada jawaban teks untuk dijadikan file.",true);return;}
  const kind=$("aryAiFileFormat").value;
+ if(["pdf","docx","xlsx"].includes(kind)){
+  try{
+   const blob=window.ARYANZZAutoArtifacts?.create?.(lastAnswer,kind);
+   if(!blob)throw Error("Modul ekspor belum tersedia.");
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="aryanzz-ai-"+Date.now()+"."+kind;
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+   note("File "+kind.toUpperCase()+" asli dibuat untuk diunduh melalui Chrome.");
+  }catch(error){note(String(error?.message||error),true);}
+  return;
+ }
  const format={txt:"text/plain",md:"text/markdown",csv:"text/csv",json:"application/json",html:"text/html"}[kind];
  if(!format)return;
  let body=lastAnswer;
