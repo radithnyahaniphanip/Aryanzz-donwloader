@@ -6,7 +6,7 @@ import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
-import {handleAiVideoStitch} from "./ai-video-stitch-proxy.js";
+import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
@@ -308,6 +308,8 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/status"&&request.method==="GET")
   return reply({ok:true,ready:providerStatus(env).auto,videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
+ // Railway redeems a short-lived D1 proof; it does not possess a browser session.
+ if(path==="/api/ai/video/stitch/verify")return verifyAiVideoStitchAuthorization(request,env);
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Masuk ke akun ARYANZZ terdaftar untuk menggunakan AI."},401);
  if(user.role==="guest")return reply({ok:false,code:"AI_REGISTRATION_REQUIRED",error:"ARYANZZ AI hanya untuk akun terdaftar. Silakan daftar atau masuk; akun pengunjung tidak dapat menggunakan AI."},403);
