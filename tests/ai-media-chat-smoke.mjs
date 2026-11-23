@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {runInNewContext} from "node:vm";
 import {searchYouTubePlaylists} from "../src/ai-playlist-search.js";
-import {musicLookupIntent} from "../src/ai-media-intent.js";
+import {musicLookupIntent,mediaActionIntent} from "../src/ai-media-intent.js";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const client=read("public/ai-media-chat.js");
@@ -50,6 +50,15 @@ assert.equal(musicLookupIntent("buat musik original jazz"),null,"Generation must
 assert.ok(server.includes("mediaLookup,credits:await visibleAiCredits")&&server.includes("spent:0"),"Public music discovery must not debit AI inference credits");
 assert.equal(musicLookupIntent("aku mau lagu tulus")?.query.toLowerCase(),"tulus","Natural request should bypass 7-credit generic AI chat");
 assert.equal(musicLookupIntent("mau musik Tulus")?.query,"Tulus");
+assert.equal(mediaActionIntent("unduh mp3 https://youtu.be/ABCDEFGHIJK")?.format,"mp3");
+assert.equal(mediaActionIntent("download mp4 https://www.youtube.com/watch?v=ABCDEFGHIJK")?.format,"mp4");
+assert.equal(mediaActionIntent("bagaimana unduh mp3 https://youtu.be/ABCDEFGHIJK"),null,"Explanatory questions must not launch a download");
+assert.equal(mediaActionIntent("unduh mp3 https://other.example/file"),null,"Only known public media hosts allowed");
+assert.equal(mediaActionIntent("setel musik Tulus"),null,"Playing a song is not a download instruction");
+assert.ok(chat.includes('if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction)'),"Explicit user download prompt triggers real media action");
+assert.ok(client.includes('if(button)button.click();'),"Direct prompt uses the exact same button and verification as in-card action");
+assert.ok(server.includes('const mediaAction=!file?mediaActionIntent(text):null'),"Server routes explicit download before paid AI inference");
+
 assert.equal(musicLookupIntent("cariin video kucing lucu")?.kind,"video","Video search should route directly from chat");
 assert.equal(musicLookupIntent("cari playlist Tulus")?.kind,"playlist","Playlist requests should use the playlist search route");
 assert.equal(musicLookupIntent("mau video lucu")?.kind,"video","Natural video requests must not become unrelated chat");
