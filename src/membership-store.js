@@ -403,6 +403,8 @@ export class MembershipStore {
         return json({ok:false,error:"Hanya akun terdaftar milik sendiri yang dapat dihapus."},403);
       const id=String(user.id);
       const orders=await this.ctx.storage.get("orders:"+id)||[];
+      if(orders.some(order=>["pending","created","processing"].includes(String(order.status||"").toLowerCase())))
+       return json({ok:false,code:"ACTIVE_PAYMENT_PENDING",error:"Ada transaksi QRIS yang masih menunggu pembayaran/verifikasi. Batalkan atau selesaikan transaksi terlebih dahulu agar kredit dan pembukuan tidak salah."},409);
       // Keep minimal financial records for receipts/webhooks, but separate and
       // redact them from the deleted ARYANZZ identity and email/name.
       for(const order of orders){
