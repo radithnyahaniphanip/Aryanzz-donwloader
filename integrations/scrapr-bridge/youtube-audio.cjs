@@ -16,7 +16,8 @@ const PUBLIC_AUDIO_HOSTS=[
   "soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
   "audiomack.com","mixcloud.com","spreaker.com","podbean.com",
   "buzzsprout.com","acast.com","simplecast.com","transistor.fm",
-  "captivate.fm","substack.com"
+  "captivate.fm","substack.com",
+  "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"
 ];
 function validatedPublicAudioUrl(value){
   if(typeof value!=="string"||value.length>850)return null;
