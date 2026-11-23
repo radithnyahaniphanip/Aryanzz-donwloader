@@ -159,7 +159,7 @@ async function savedMediaSafe(db,user,body,kind,prompt,url=""){
 }
 async function bodyOf(request){
  const len=Number(request.headers.get("content-length")||0);
- if(len>28000)return null;
+ if(len>65000)return null;
  try{const v=await request.json();return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 async function visibleAiCredits(db,user,membership){
