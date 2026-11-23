@@ -10,6 +10,7 @@ import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integratio
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
+import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const DEFAULT_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev";
@@ -4465,6 +4466,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/link-bypass"&&request.method==="GET")return bypassSflLink(request);
   if(url.pathname==="/api/music/scan-video"&&request.method==="POST")return recognizeMusicVideo(request,env);
   if(url.pathname==="/api/music/status"&&request.method==="GET")return musicStatus(env);
+  if(url.pathname==="/api/media/playlist-search"&&request.method==="POST")return searchYouTubePlaylists(request,env);
   if(url.pathname==="/api/search"&&request.method==="POST")return searchYouTube(request,env);
   if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request);
   if(url.pathname==="/api/social/images"&&request.method==="POST")return socialImageInfo(request);
