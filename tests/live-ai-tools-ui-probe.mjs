@@ -20,9 +20,17 @@ async function check(width,height,isMobile){
  const ctx=await browser.newContext({viewport:{width,height},isMobile,hasTouch:isMobile,
   deviceScaleFactor:isMobile?2:1,serviceWorkers:"block"});
  const page=await ctx.newPage();
+ // PR is still a Draft. Load its updated PWA/media scripts for browser QA,
+ // rather than testing stale versions deployed on the public website.
+ for(const script of ["update-manager","downloader"]){
+  await page.route("**/"+script+".js?*",route=>route.fulfill({
+   status:200,contentType:"application/javascript; charset=utf-8",
+   body:readFileSync(new URL("../public/"+script+".js",import.meta.url),"utf8")
+  }));
+ }
  page.setDefaultTimeout(9000);
  const errors=[],paidAttempts=[],toolResults=[];
- page.on("pageerror",e=>errors.push(String(e.message||e).slice(0,150)));
+ page.on("pageerror",e=>errors.push(String(e.stack||e.message||e).slice(0,550)));
  await page.route("**/api/auth/guest/bootstrap",route=>route.fulfill({
   status:200,contentType:"application/json",body:JSON.stringify({ok:true,guest:true})
  }));
