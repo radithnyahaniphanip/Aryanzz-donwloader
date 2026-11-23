@@ -417,6 +417,63 @@ export async function handleAIStudio(request,env){
   if(Number(removed?.meta?.changes||0)!==1)return reply({ok:false,error:"Pesan tidak ditemukan."},404);
   return reply({ok:true,deleted:true,messageId});
  }
+ // User-selected camera/photos are analyzed only after Send. Never store
+ // image bytes in D1 or call another paid engine in the background.
+ if(path==="/api/ai/vision"&&request.method==="POST"){
+  if(!env.AI?.run)return reply({ok:false,code:"AI_VISION_NOT_READY",error:"Pemahaman foto belum aktif di Cloudflare."},503);
+  const length=Number(request.headers.get("content-length")||0);
+  if(length>2850000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Foto terlalu besar. Coba foto dengan resolusi lebih kecil."},413);
+  const raw=await request.text();
+  if(raw.length>2850000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Foto maksimal sekitar 2 MB setelah dikompresi."},413);
+  let body;try{body=JSON.parse(raw);}catch{return reply({ok:false,error:"Berkas foto tidak terbaca."},400);}
+  const image=String(body?.image||"");
+  const prompt=String(body?.message||"Jelaskan isi foto ini.").trim().slice(0,1000);
+  if(!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>2650000)
+   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Format foto tidak didukung. Gunakan JPG, PNG atau WebP."},400);
+  const moderationError=await enforceContent(prompt);
+  if(moderationError)return moderationError;
+  let thread=null;
+  if(body?.threadId){
+   if(!isId(body.threadId))return reply({ok:false,error:"ID percakapan tidak valid."},400);
+   thread=await ownerThread(db,user,body.threadId);
+   if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);
+  }
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
+  const charged=await charge(db,user,request,env,"image");
+  if(!charged.ok)return reply(charged,429);
+  const cost=5;
+  let reserved;
+  try{reserved=await reserveAiRequest(db,user,membership,cost,"image","vision_image_analysis");}
+  catch(error){await charged.refund();throw error;}
+  if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Analisis foto membutuhkan 5 kredit ARYANZZ. Periksa saldo akun."},402);}
+  try{
+   const result=await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct",{
+    messages:[{role:"system",content:"Kamu ARYANZZ AI. Jawab pertanyaan pengguna tentang foto yang diunggah dalam bahasa pengguna. Jangan mengarang teks atau detail yang tidak terlihat. Jika foto tidak jelas, katakan keterbatasannya."},
+     {role:"user",content:prompt}],
+    image,max_tokens:800
+   });
+   const answer=String(responseText(result)||"").trim();
+   if(!answer)throw Error("AI_VISION_EMPTY_RESPONSE");
+   const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
+   if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
+    .bind(threadId,user.id,"Foto · "+prompt.slice(0,55),now).run();
+   const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
+   await db.batch([
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,"[Foto dilampirkan] "+prompt,now),
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
+    db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
+   ]);
+   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
+    provider:"aryanzz",engine:"@cf/meta/llama-3.2-11b-vision-instruct",spent:cost,credits:await visibleAiCredits(db,user,membership),
+    sources:[],toolSuggestions:[]});
+  }catch(error){
+   const refunded=await refundFailedAi(charged,reserved);
+   console.error("[ARYANZZ_AI] vision_failed",aiErrorCategory(error));
+   return reply({ok:false,code:"AI_VISION_UNAVAILABLE",creditsRefunded:refunded,refundPending:!refunded,
+    error:"Analisis foto belum berhasil. Model vision Cloudflare mungkin belum diaktifkan atau sedang membatasi permintaan. "+failedCreditsText(refunded)},503);
+  }
+ }
  if(path==="/api/ai/chat"&&request.method==="POST"){
   const body=await bodyOf(request),text=String(body?.message||"").trim(),rawId=body?.threadId;
   if((body?.provider||"auto")==="aryanzz"&&!env.AI?.run)
