@@ -94,7 +94,13 @@
   const box=document.createElement("section");box.className="ary-ai-generated-file";
   box.append(title,info,audio,download);target.append(box);
  }
- const api=Object.freeze({load,clear,current:()=>active,frames,showAudio,typeOf});
+ function detach(){
+  if(!active)return;
+  const url=active.url;active=null;
+  if(chip){chip.replaceChildren();chip.hidden=true;}
+  window.setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);
+ }
+ const api=Object.freeze({load,clear,detach,current:()=>active,frames,showAudio,typeOf});
  if(root)root.ARYANZZLocalMedia=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
