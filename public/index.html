@@ -2028,7 +2028,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
   </form>
   <form id="aryResetStartForm" class="ary-auth-form" hidden autocomplete="off">
    <p class="ary-auth-step-note">Tenang, kami bantu kamu mendapatkan kembali akses akun ARYANZZ.</p>
-   <label>Email akun terdaftar<input id="aryResetEmail" type="text" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="nama@gmail.com (bukan ID ARY-...)" aria-describedby="aryResetEmailHint" required></label><p class="ary-auth-step-note" id="aryResetEmailHint">Reset password membutuhkan alamat email asli akun terdaftar, bukan ID pengunjung ARY-XXXXXXXXXX. Pengunjung belum memiliki password akun online.</p>
+   <label>Email terdaftar atau ID ARYANZZ<input id="aryResetEmail" type="text" inputmode="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ARY-XXXXXXXXXX atau nama@gmail.com" aria-describedby="aryResetEmailHint" required></label><p class="ary-auth-step-note" id="aryResetEmailHint">Akun yang dibuat tanpa email: gunakan ID ARYANZZ pada browser/perangkat asal yang sama. Akun dengan email: gunakan email terdaftar. ID pengunjung yang belum diaktifkan belum memiliki password.</p>
    <div id="aryResetCheckPanel" class="ary-reset-check-panel" hidden>
     <div class="ary-reset-check-heading"><b id="aryResetProgressText">Memeriksa email kamu…</b><strong id="aryResetProgressPercent">0%</strong></div>
     <div class="ary-reset-progress-track"><i id="aryResetProgressFill"></i></div>
@@ -2040,7 +2040,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
     <label>Ulangi password baru<div class="ary-auth-password"><input id="aryResetPasswordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password baru" required disabled><button type="button" id="aryResetConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
     <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryResetStrengthBar"></i></div><b id="aryResetStrengthLabel">Kekuatan password: belum diisi</b></div>
    </div>
-   <button class="ary-auth-submit" type="submit" id="aryResetStartSubmit">Periksa email dan perangkat</button>
+   <button class="ary-auth-submit" type="submit" id="aryResetStartSubmit">Periksa ID/email dan perangkat</button>
    <button class="ary-auth-link" type="button" id="aryBackToLogin">Kembali ke login</button>
   </form>
   
