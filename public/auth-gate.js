@@ -6,7 +6,7 @@
   window.ARYANZZAccountOpen = false;
   document.documentElement.classList.toggle("ary-owner-mode", ownerMode);
   const USERS_KEY = "aryanzz.local.accounts.v94", SESSION_KEY = "aryanzz.local.session.v94", DEVICE_KEY = "aryanzz.device.key.v1";
-  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false, verifiedPostResetLoginId = "";
+  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingPhone = "", pendingRegisterMethod = "", otpResendInterval = null, pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false, verifiedPostResetLoginId = "";
 
   // Lazy-load Turnstile ONLY while the Login form is actually visible.
   // Never initialize an iframe beneath a hidden Android account dialog.
@@ -233,7 +233,7 @@
     if (tabs) tabs.hidden = ["aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"].includes(id);
     const localHint = $("aryAuthModeHint");
     if(localHint) localHint.hidden = id !== "aryRegisterForm";
-    $("aryAuthTitle").textContent = id === "aryRegisterForm" ? "Buat akun ARYANZZ." : id === "aryLoginForm" ? "Selamat datang kembali." : id === "aryResetStartForm" ? "Reset password." : "Verifikasi email.";
+    $("aryAuthTitle").textContent = id === "aryRegisterForm" ? "Buat akun ARYANZZ." : id === "aryLoginForm" ? "Selamat datang kembali." : id === "aryResetStartForm" ? "Reset password." : "Verifikasi OTP.";
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
     say("");
@@ -295,44 +295,56 @@
     setUser(user, true); say("Berhasil masuk ke akun ARYANZZ pada browser ini.");
   }
   function selectedRegisterMethod(){
-    return $("aryRegMethod")?.value==="email"&&config.publicEmailRegistrationReady===true?"email":"id";
+    const selected=$("aryRegMethod")?.value;
+    if(selected==="email"&&config.publicEmailRegistrationReady===true)return "email";
+    if(selected==="phone"&&config.phoneOtpReady===true)return "phone";
+    return "id";
   }
   function syncRegistrationMode(){
-    const method=$("aryRegMethod"),emailEnabled=config.publicEmailRegistrationReady===true;
+    const method=$("aryRegMethod"),emailEnabled=config.publicEmailRegistrationReady===true,phoneEnabled=config.phoneOtpReady===true;
     if(method){
-      const emailOption=method.querySelector('option[value="email"]');
+      const emailOption=method.querySelector('option[value="email"]'),phoneOption=method.querySelector('option[value="phone"]');
       if(emailOption)emailOption.disabled=!emailEnabled;
-      if(!emailEnabled&&method.value==="email")method.value="id";
+      if(phoneOption){phoneOption.disabled=!phoneEnabled;phoneOption.textContent=phoneEnabled?"Verifikasi nomor HP · SMS OTP":"Verifikasi nomor HP · SMS OTP (belum aktif)";}
+      if((method.value==="email"&&!emailEnabled)||(method.value==="phone"&&!phoneEnabled))method.value="id";
       method.disabled=!config.ready;
     }
-    const idOnly=config.ready&&selectedRegisterMethod()==="id";
+    const selected=selectedRegisterMethod(),idOnly=config.ready&&selected==="id";
     const assignedWrap=$("aryRegAssignedIdWrap");
-    if(assignedWrap){
-      assignedWrap.hidden=!idOnly;
-      assignedWrap.style.display=idOnly?"":"none";
-    }
+    if(assignedWrap){assignedWrap.hidden=selected==="email";assignedWrap.style.display=selected==="email"?"none":"";}
     const emailInput=$("aryRegEmail");
     if(emailInput){
-      emailInput.required=!idOnly;
+      emailInput.required=selected==="email";
+      emailInput.disabled=selected!=="email";
       const wrapper=emailInput.closest("label");
-      if(wrapper){wrapper.hidden=idOnly;wrapper.style.display=idOnly?"none":"";}
+      if(wrapper){wrapper.hidden=selected!=="email";wrapper.style.display=selected!=="email"?"none":"";}
     }
+    const phoneInput=$("aryRegPhone"),phoneWrap=$("aryRegPhoneWrap");
+    if(phoneInput){phoneInput.required=selected==="phone";phoneInput.disabled=selected!=="phone";}
+    if(phoneWrap){phoneWrap.hidden=selected!=="phone";phoneWrap.style.display=selected!=="phone"?"none":"";}
     const hint=$("aryAuthModeHint");
     if(hint){
       hint.textContent=idOnly
         ?"Daftar tanpa email: ID pengunjung ARYANZZ di perangkat ini akan diaktifkan dengan password. Simpan ID dan password."
+        :selected==="phone"?"Kami mengirim SMS OTP ke nomor HP kamu untuk memverifikasi kepemilikan nomor. ID ARYANZZ tetap sama."
         :config.emailSandboxMode
-          ?"OTP email belum tersedia untuk pendaftaran umum karena pengirim masih mode uji Resend. Gunakan pendaftaran ID ARYANZZ; pemilik perlu memverifikasi domain email agar semua pengguna bisa menerima OTP."
-          :config.registrationReady
-            ?"Kode OTP dikirim ke email yang kamu gunakan. ID ARYANZZ di perangkat ini tetap dipertahankan."
-            :"Akun lokal tersimpan pada browser ini; layanan email server belum aktif.";
+          ?"OTP email untuk umum memerlukan domain pengirim Resend yang telah diverifikasi. Sementara, pilih pendaftaran ID atau SMS jika tersedia."
+          :emailEnabled?"Kode OTP dikirim ke email aktif kamu. ID ARYANZZ tetap sama.":"Gunakan pendaftaran ID; OTP email belum dikonfigurasi.";
       hint.hidden=false;
     }
     const button=$("aryRegisterSubmit");
-    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":emailEnabled?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
+    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":selected==="phone"?"Kirim OTP lewat SMS":selected==="email"?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
+  }
+  function startOtpResendCooldown(seconds=60){
+    if(otpResendInterval!==null)clearInterval(otpResendInterval);
+    let remaining=Math.max(0,Math.ceil(seconds));
+    const button=$("aryRegisterOtpResend");
+    const paint=()=>{if(button){button.disabled=remaining>0;button.textContent=remaining>0?"Kirim ulang OTP ("+remaining+" detik)":"Kirim ulang OTP";}};
+    paint();
+    if(remaining>0)otpResendInterval=setInterval(()=>{remaining--;paint();if(remaining<=0){clearInterval(otpResendInterval);otpResendInterval=null;}},1000);
   }
   async function ensureAssignedId(){
-    if(selectedRegisterMethod()!=="id")return;
+    if(selectedRegisterMethod()==="email")return;
     const input=$("aryRegAssignedId");
     if(!input||/^ARY-[A-Z0-9]{10}$/.test(input.value))return;
     try{
@@ -343,10 +355,12 @@
   }
   async function register(event) {
     event.preventDefault();
-    const fullName = $("aryRegName").value.trim(), email = normalizeEmail($("aryRegEmail").value), password = $("aryRegPassword").value, confirm = $("aryRegPasswordConfirm").value;
+    const fullName = $("aryRegName").value.trim(), email = normalizeEmail($("aryRegEmail").value), phone=String($("aryRegPhone")?.value||"").trim(), password = $("aryRegPassword").value, confirm = $("aryRegPasswordConfirm").value;
+    const selected=selectedRegisterMethod();
     if (fullName.length < 2 || fullName.length > 80) return say("Nama lengkap harus 2–80 karakter.", true);
-    const idOnly=config.ready&&selectedRegisterMethod()==="id";
-    if (!idOnly && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
+    const idOnly=config.ready&&selected==="id";
+    if (selected==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
+    if (selected==="phone"&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(phone.replace(/[\s().-]/g,"")))return say("Masukkan nomor HP Indonesia yang benar (08... atau +628...).",true);
     if (!validPassword(password)) return say("Password minimal 12 karakter, gunakan huruf besar, huruf kecil, angka, dan simbol.", true);
     if (password !== confirm) return say("Konfirmasi password harus sama persis dengan password utama.", true);
     const button = $("aryRegisterSubmit"); button.disabled = true; button.textContent = "Memproses pendaftaran…";
@@ -371,13 +385,28 @@
         say(result.message||"ID ARYANZZ berhasil diaktifkan. Kamu sekarang dapat masuk dengan ID dan password.");
         return;
       }
-      if (config.ready && config.publicEmailRegistrationReady===true && selectedRegisterMethod()==="email") {
+      if(config.ready && config.phoneOtpReady===true && selected==="phone"){
+        const result=await post("/api/auth/phone/register/start",{
+          fullName,phone,password,passwordConfirm:confirm,deviceHash
+        });
+        pendingPhone=phone;pendingEmail="";pendingRegisterMethod="phone";
+        $("aryRegisterVerifyEmail").textContent=phone.replace(/\d(?=\d{4})/g,"•");
+        $("aryRegisterCodeLabel").firstChild.textContent="Kode OTP SMS";
+        $("aryRegisterCode").value="";
+        showStep("aryRegisterVerifyForm");
+        startOtpResendCooldown(result.retryAfterSeconds||60);
+        say(result.message||"SMS OTP dikirim ke nomor kamu.");
+        return;
+      }
+      if (config.ready && config.publicEmailRegistrationReady===true && selected==="email") {
         const result = await post("/api/auth/register/start", {
           fullName, email, password, passwordConfirm: confirm,
           deviceHash
         });
-        pendingEmail = email; $("aryRegisterVerifyEmail").textContent = email;
-        showStep("aryRegisterVerifyForm");
+        pendingEmail = email;pendingPhone="";pendingRegisterMethod="email"; $("aryRegisterVerifyEmail").textContent = email;
+        $("aryRegisterCodeLabel").firstChild.textContent="Kode OTP email";
+        $("aryRegisterCode").value="";showStep("aryRegisterVerifyForm");
+        startOtpResendCooldown(60);
         say(result.message || "Kode verifikasi pendaftaran telah dikirim ke email kamu.");
         return;
       }
@@ -406,21 +435,43 @@
     finally { button.disabled = false; syncRegistrationMode(); }
   }
   async function verifyRegister(event) {
-    event.preventDefault(); const button = $("aryRegisterVerifySubmit"); button.disabled = true;
-    try {
-      const result = await post("/api/auth/register/verify", {
-        email: pendingEmail, code: $("aryRegisterCode").value.trim(),
-        deviceHash: await currentDeviceHash()
+    event.preventDefault(); const button=$("aryRegisterVerifySubmit");button.disabled=true;
+    try{
+      const usePhone=pendingRegisterMethod==="phone";
+      const result=await post(usePhone?"/api/auth/phone/register/verify":"/api/auth/register/verify",{
+        ...(usePhone?{phone:pendingPhone}:{email:pendingEmail}),
+        code:$("aryRegisterCode").value.trim(),deviceHash:await currentDeviceHash()
       });
-      setUser(result.user, false); pendingEmail = "";
-      say(result.message||"Email berhasil diverifikasi. ID ARYANZZ dipertahankan dan akun tersimpan di server.");
-    } catch (error) { say(error.message, true); }
-    finally { button.disabled = false; }
+      setUser(result.user,false);pendingEmail="";pendingPhone="";pendingRegisterMethod="";
+      if(otpResendInterval!==null){clearInterval(otpResendInterval);otpResendInterval=null;}
+      $("aryRegisterCode").value="";
+      say(result.message||"Verifikasi OTP berhasil. ID ARYANZZ dipertahankan.");
+    }catch(error){say(error.message,true)}
+    finally{button.disabled=false;}
+  }
+  async function resendRegisterOtp(){
+    if(!["email","phone"].includes(pendingRegisterMethod))return;
+    const button=$("aryRegisterOtpResend");if(!button||button.disabled)return;
+    button.disabled=true;
+    try{
+      const payload={fullName:$("aryRegName").value.trim(),password:$("aryRegPassword").value,
+        passwordConfirm:$("aryRegPasswordConfirm").value,deviceHash:await currentDeviceHash()};
+      const isPhone=pendingRegisterMethod==="phone";
+      const result=await post(isPhone?"/api/auth/phone/register/start":"/api/auth/register/start",{
+        ...payload,...(isPhone?{phone:pendingPhone}:{email:pendingEmail})
+      });
+      startOtpResendCooldown(result.retryAfterSeconds||60);
+      say(result.message||"Kode OTP baru dikirim.");
+    }catch(error){
+      if(error.retryAfterSeconds>0)startOtpResendCooldown(error.retryAfterSeconds);
+      else button.disabled=false;
+      say(error.message,true);
+    }
   }
   async function login(event) {
     event.preventDefault();
     const enteredIdentifier=$("aryLoginIdentifier").value.trim(),password=$("aryLoginPassword").value;
-    const validEntered=/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredIdentifier);
+    const validEntered=/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredIdentifier)||/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(enteredIdentifier.replace(/[\s().-]/g,""));
     // Mobile Chrome password managers can replace the ARY ID with the signup
     // full name when focus moves to the password field. A successful original-
     // device reset provides a server-verified ID; prefer that ID only if the
@@ -430,8 +481,8 @@
     if(identifier!==enteredIdentifier)$("aryLoginIdentifier").value=identifier;
 
     if (!identifier || !password) return say("Masukkan email/ID dan password.", true);
-    if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier))
-      return say("Kolom login harus memakai ID ARYANZZ (ARY-XXXXXXXXXX) atau email, bukan nama lengkap. Periksa autofill Chrome.",true);
+    if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(identifier.replace(/[\s().-]/g,"")))
+      return say("Masuk menggunakan ID ARYANZZ, email, atau nomor HP terverifikasi; bukan nama lengkap.",true);
     if(turnstileReady()&&!loginCaptchaToken){
       void setupLoginChallenge();
       return say("Selesaikan verifikasi Cloudflare (CAPTCHA) sebelum masuk.",true);
@@ -652,7 +703,9 @@
       void setupLoginChallenge();
     });
     $("aryRegMethod")?.addEventListener("change",()=>{syncRegistrationMode();void ensureAssignedId();});
-    $("aryRegisterVerifyForm")?.addEventListener("submit", verifyRegister); $("aryLegacyVerifyForm")?.addEventListener("submit", verifyLegacy);
+    $("aryRegisterVerifyForm")?.addEventListener("submit", verifyRegister);
+    $("aryRegisterOtpResend")?.addEventListener("click", resendRegisterOtp);
+    $("aryLegacyVerifyForm")?.addEventListener("submit", verifyLegacy);
     $("aryResetStartForm")?.addEventListener("submit", startReset); $("aryResetVerifyForm")?.addEventListener("submit", verifyReset);
     $("aryForgotPassword")?.addEventListener("click", () => mode("reset")); $("aryBackToLogin")?.addEventListener("click", () => mode("login"));
     $("aryBackToLoginFromRegister")?.addEventListener("click", () => mode("login")); $("aryBackToLoginFromLegacy")?.addEventListener("click", () => mode("login"));
@@ -668,10 +721,11 @@
       if(window.ARYANZZGuestAccess?.restoreGuest){try{await window.ARYANZZGuestAccess.restoreGuest()}catch{}}
       say("Kamu sudah keluar dari akun.");
     });
-    config = { ready:false, registrationReady:false, emailSandboxMode:false, moderationReady:false, captchaRequired:false, captchaSiteKey:"", missingLogin:[], missingRegistration:[] };
+    config = { ready:false, registrationReady:false, publicEmailRegistrationReady:false, phoneOtpReady:false, emailSandboxMode:false, moderationReady:false, captchaRequired:false, captchaSiteKey:"", missingLogin:[], missingRegistration:[] };
     try {
       const remoteConfig = await get("/api/auth/config");
       config = { ready: remoteConfig.loginReady === true || remoteConfig.ready === true, registrationReady: remoteConfig.registrationReady === true,
+        publicEmailRegistrationReady:remoteConfig.publicEmailRegistrationReady===true,phoneOtpReady:remoteConfig.phoneOtpReady===true,
         emailSandboxMode:remoteConfig.emailSandboxMode===true, moderationReady:remoteConfig.moderationReady===true,
         captchaRequired:remoteConfig.captchaRequired===true,captchaSiteKey:String(remoteConfig.captchaSiteKey||""),
         missingLogin:Array.isArray(remoteConfig.missingLogin)?remoteConfig.missingLogin:[],

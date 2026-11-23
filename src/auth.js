@@ -1,6 +1,7 @@
 import { ensureAuthD1Schema } from "./auth-d1-bootstrap.js";
 import {deleteOwnAccount} from "./account-deletion.js";
 import {recordVisitorDevice,visitorAnalytics} from "./visitor-analytics.js";
+import {normalizeIdPhone,smsOtpConfigured,ensureVerifiedPhonesTable,sendPhoneOtp,checkPhoneOtp} from "./phone-otp.js";
 const COOKIE = "aryanzz_session";
 // Workerd's native PBKDF2 implementation rejects iteration counts > 100,000.
 // The previous 250,000 made every account activation and OTP signup fail on
@@ -588,6 +589,104 @@ async function verifyRegister(request, env) {
   const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(id).first();
   return createSession(user,env,{message:"Email terverifikasi. ID ARYANZZ tetap sama dan akun berhasil diaktifkan."},request);
 }
+
+/* Phone signup is an explicit opt-in from the same guest/device-lock as email signup.
+ * Twilio Verify handles code creation/delivery/checking; only an approved
+ * verification may claim a phone and promote the existing guest ID. */
+const phoneRowKey=phone=>"phone:"+phone;
+const PHONE_REGISTER_PURPOSE="register_phone";
+async function startPhoneRegister(request,env){
+  const b=await bodyOf(request),phone=normalizeIdPhone(b?.phone),fullName=String(b?.fullName||"").trim().replace(/\s+/g," ").slice(0,80);
+  const password=String(b?.password||"");
+  if(!smsOtpConfigured(env))return reply({ok:false,code:"PHONE_OTP_NOT_CONFIGURED",error:"OTP SMS belum aktif. Pemilik perlu menghubungkan Twilio Verify."},503);
+  if(!phone||fullName.length<2||fullName.length>80)return reply({ok:false,code:"INVALID_PHONE",error:"Isi nama dan nomor HP Indonesia yang benar (08... atau +628...)."},400);
+  if(!validPassword(password)||password!==String(b?.passwordConfirm||""))return reply({ok:false,code:"INVALID_PASSWORD",error:"Password minimal 12 karakter (besar, kecil, angka dan simbol), serta konfirmasi harus sama."},400);
+  const origin=request.headers.get("origin");
+  if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Asal permintaan tidak diizinkan."},403);
+  if(limited(request,"phone-register-start",5,600000))return reply({ok:false,code:"PHONE_RATE_LIMIT",error:"Terlalu banyak permintaan OTP. Coba lagi nanti."},429);
+  const deviceHash=await effectiveDeviceHash(request,b?.deviceHash,env);
+  if(!validDeviceHash(deviceHash)||await isDeviceBanned(deviceHash,env))return reply({ok:false,code:"DEVICE_INVALID",error:"Perangkat tidak dapat diverifikasi."},403);
+  const guest=await guestForRegistration(request,env);
+  if(!guest)return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Sesi ID pengunjung tidak cocok. Muat ulang halaman lalu coba daftar."},401);
+  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
+  if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return primaryAccountNotice();
+  await ensureVerifiedPhonesTable(env.AUTH_DB);
+  const inUse=await env.AUTH_DB.prepare("SELECT user_id FROM auth_verified_phones WHERE phone_e164=?1 LIMIT 1").bind(phone).first();
+  if(inUse)return reply({ok:false,code:"PHONE_ALREADY_USED",error:"Nomor ini sudah dipakai akun ARYANZZ. Gunakan menu Masuk."},409);
+  const now=Date.now(),key=phoneRowKey(phone);
+  const prior=await env.AUTH_DB.prepare("SELECT last_sent_at FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(key,PHONE_REGISTER_PURPOSE).first();
+  if(prior&&now-Number(prior.last_sent_at||0)<60000)return reply({ok:false,code:"PHONE_COOLDOWN",retryAfterSeconds:Math.ceil((60000-(now-Number(prior.last_sent_at||0)))/1000),error:"Tunggu 60 detik sebelum mengirim ulang kode SMS."},429);
+  const salt=randomHex(16),passwordHash=await passwordDigest(password,salt);
+  const payload={phone,fullName,salt,passwordHash,iterations:ITERATIONS,guestId:guest.id,lockHash:guest.lockHash};
+  const marker=await digest(String(env.AUTH_SESSION_SECRET)+"|"+key+"|"+guest.lockHash+"|"+now);
+  await env.AUTH_DB.prepare("INSERT INTO auth_verifications (email,purpose,code_hash,payload_json,created_at,expires_at,attempts,last_sent_at) VALUES (?1,?2,?3,?4,?5,?6,0,?5) ON CONFLICT(email,purpose) DO UPDATE SET code_hash=excluded.code_hash,payload_json=excluded.payload_json,created_at=excluded.created_at,expires_at=excluded.expires_at,attempts=0,last_sent_at=excluded.last_sent_at")
+    .bind(key,PHONE_REGISTER_PURPOSE,marker,JSON.stringify(payload),now,now+OTP_TTL).run();
+  try{await sendPhoneOtp(phone,env)}
+  catch(error){
+    // Delete only our pending row; never remove a later successfully-sent attempt.
+    await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2 AND code_hash=?3").bind(key,PHONE_REGISTER_PURPOSE,marker).run();
+    const code=String(error?.message||"")==="SMS_PROVIDER_RATE_LIMITED"?"PHONE_PROVIDER_LIMIT":"PHONE_DELIVERY_FAILED";
+    return reply({ok:false,code,error:"SMS belum berhasil dikirim oleh provider. Periksa nomor, jaringan, dan layanan OTP."},code==="PHONE_PROVIDER_LIMIT"?429:502);
+  }
+  return reply({ok:true,message:"Kode OTP dikirim lewat SMS ke nomor HP kamu. Kode berlaku maksimal 10 menit.",retryAfterSeconds:60});
+}
+async function verifyPhoneRegister(request,env){
+  const b=await bodyOf(request),phone=normalizeIdPhone(b?.phone),code=String(b?.code||"").trim();
+  const origin=request.headers.get("origin");
+  if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Asal permintaan tidak diizinkan."},403);
+  if(!smsOtpConfigured(env))return reply({ok:false,code:"PHONE_OTP_NOT_CONFIGURED",error:"OTP SMS belum aktif."},503);
+  if(!phone||!/^\d{6}$/.test(code))return reply({ok:false,code:"INVALID_PHONE_CODE",error:"Masukkan nomor HP dan kode OTP 6 digit yang benar."},400);
+  if(limited(request,"phone-register-check",12,600000))return reply({ok:false,code:"PHONE_RATE_LIMIT",error:"Terlalu banyak percobaan kode."},429);
+  const deviceHash=await effectiveDeviceHash(request,b?.deviceHash,env);
+  if(!validDeviceHash(deviceHash)||await isDeviceBanned(deviceHash,env))return reply({ok:false,code:"DEVICE_INVALID",error:"Perangkat tidak dapat diverifikasi."},403);
+  const guest=await guestForRegistration(request,env);
+  if(!guest)return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Sesi ID pengunjung tidak cocok. Mulai pendaftaran lagi."},401);
+  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
+  if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return primaryAccountNotice();
+  await ensureVerifiedPhonesTable(env.AUTH_DB);
+  const key=phoneRowKey(phone);
+  const row=await env.AUTH_DB.prepare("SELECT * FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(key,PHONE_REGISTER_PURPOSE).first();
+  if(!row||Number(row.expires_at)<=Date.now()||Number(row.attempts)>=5)
+    return reply({ok:false,code:"PHONE_OTP_EXPIRED",error:"Kode kedaluwarsa atau batas percobaan tercapai. Minta SMS baru."},400);
+  let data;
+  try{data=JSON.parse(row.payload_json||"{}")}catch{return reply({ok:false,code:"PHONE_OTP_INVALID",error:"Sesi OTP tidak valid. Ulangi pendaftaran."},400)}
+  if(data.phone!==phone||data.guestId!==guest.id||data.lockHash!==guest.lockHash||!data.passwordHash||!data.salt)
+    return reply({ok:false,code:"GUEST_SESSION_MISMATCH",error:"OTP dan perangkat tidak cocok."},403);
+  let approved=false;
+  try{approved=await checkPhoneOtp(phone,code,env)}
+  catch(error){
+    const providerLimit=String(error?.message||"")==="SMS_PROVIDER_RATE_LIMITED";
+    return reply({ok:false,code:providerLimit?"PHONE_PROVIDER_LIMIT":"PHONE_PROVIDER_UNAVAILABLE",error:"Pemeriksaan SMS sedang bermasalah. Ulangi nanti."},providerLimit?429:503);
+  }
+  if(!approved){
+    await env.AUTH_DB.prepare("UPDATE auth_verifications SET attempts=attempts+1 WHERE email=?1 AND purpose=?2").bind(key,PHONE_REGISTER_PURPOSE).run();
+    return reply({ok:false,code:"PHONE_OTP_INCORRECT",error:"Kode SMS salah, sudah digunakan, atau tidak berlaku."},400);
+  }
+  const existing=await env.AUTH_DB.prepare("SELECT user_id FROM auth_verified_phones WHERE phone_e164=?1 LIMIT 1").bind(phone).first();
+  if(existing)return reply({ok:false,code:"PHONE_ALREADY_USED",error:"Nomor HP sudah terkait akun lain."},409);
+  const now=Date.now(),id=guest.id;
+  try{await env.AUTH_DB.prepare("INSERT INTO auth_verified_phones (user_id,phone_e164,verified_at) VALUES (?1,?2,?3)").bind(id,phone,now).run()}
+  catch{return reply({ok:false,code:"PHONE_ALREADY_USED",error:"Nomor HP sudah terkait akun lain."},409)}
+  if(!(await claimPrimaryDevice(id,deviceHash,env))){
+    await env.AUTH_DB.prepare("DELETE FROM auth_verified_phones WHERE user_id=?1 AND phone_e164=?2").bind(id,phone).run();
+    return primaryAccountNotice();
+  }
+  try{
+    await env.AUTH_DB.prepare("UPDATE auth_users SET full_name=?1,password_salt=?2,password_hash=?3,password_iterations=?4,role='member',updated_at=?5 WHERE id=?6 AND role='guest'")
+     .bind(data.fullName,data.salt,data.passwordHash,Number(data.iterations)||ITERATIONS,now,id).run();
+    const promoted=await env.AUTH_DB.prepare("SELECT id,role FROM auth_users WHERE id=?1 LIMIT 1").bind(id).first();
+    if(promoted?.role!=="member")throw new Error("PHONE_PROMOTION_FAILED");
+  }catch{
+    await env.AUTH_DB.prepare("DELETE FROM auth_verified_phones WHERE user_id=?1 AND phone_e164=?2").bind(id,phone).run();
+    return reply({ok:false,code:"PHONE_PROMOTION_FAILED",error:"Verifikasi berhasil, tetapi aktivasi ID belum selesai. Coba lagi."},503);
+  }
+  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(key,PHONE_REGISTER_PURPOSE).run();
+  await rememberTrustedDevice(id,deviceHash,env);
+  await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(id).run();
+  const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(id).first();
+  return createSession(user,env,{message:"Nomor HP berhasil diverifikasi. ID ARYANZZ tetap sama dan sekarang bisa dipakai masuk."},request);
+}
+
 // Turnstile requires a private Secret and a public Site Key; never accept
 // the browser's CAPTCHA-success flag without verifying the one-use token.
 // Unconfigured installations keep existing login working until the merchant
@@ -635,8 +734,14 @@ async function login(request, env) {
   if (limited(request, "login", 6, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan masuk. Tunggu beberapa menit." }, 429);
   const turnstileError=await validateLoginTurnstile(request,env,b?.turnstileToken);
   if(turnstileError)return turnstileError;
-  const user = await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1")
-    .bind(identifier, identifier).first();
+  const phone=normalizeIdPhone(identifier);
+  let user;
+  if(phone){
+    await ensureVerifiedPhonesTable(env.AUTH_DB);
+    user=await env.AUTH_DB.prepare("SELECT u.id,u.email,u.full_name,u.password_salt,u.password_hash,u.password_iterations,u.role,u.created_at FROM auth_verified_phones p JOIN auth_users u ON u.id=p.user_id WHERE p.phone_e164=?1 LIMIT 1").bind(phone).first();
+  }else{
+    user=await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1").bind(identifier,identifier).first();
+  }
   if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa email atau ID." }, 404);
   if(user.role==="guest")return reply({ok:false,code:"GUEST_NEEDS_PASSWORD",error:"ID ini masih akun pengunjung tanpa password. Buka Daftar akun untuk mengaktifkannya terlebih dahulu."},409);
   if (await userBan(user.id, env)) return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
@@ -873,11 +978,12 @@ export async function handleAuthRequest(request, env) {
     if(!String(env.AUTH_EMAIL_FROM||"").trim())missingRegistration.push("AUTH_EMAIL_FROM");
     if(!registrationAllowed)missingRegistration.push("AUTH_PUBLIC_ACCOUNTS_ENABLED");
     const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
+    const phoneOtpReady=loginReady&&registrationAllowed&&smsOtpConfigured(env);
     const emailSandboxMode=isResendSandbox(env);
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
-      publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, publicAccess:true, moderationReady, schemaReady,
+      publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, phoneOtpReady, publicAccess:true, moderationReady, schemaReady,
       schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2",
       captchaRequired: loginTurnstileSettings(env).required,
       captchaSiteKey: loginTurnstileSettings(env).required?loginTurnstileSettings(env).siteKey:"",
@@ -916,6 +1022,14 @@ export async function handleAuthRequest(request, env) {
     if (path === "/api/auth/register/verify") {
       if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun publik sedang dinonaktifkan."},410);
       return verifyRegister(request, env);
+    }
+    if (path === "/api/auth/phone/register/start") {
+      if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran tidak tersedia."},410);
+      return startPhoneRegister(request,env);
+    }
+    if (path === "/api/auth/phone/register/verify") {
+      if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran tidak tersedia."},410);
+      return verifyPhoneRegister(request,env);
     }
     if (path === "/api/auth/login") return login(request, env);
     if (path === "/api/auth/legacy/start") return startLegacy(request, env);
