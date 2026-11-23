@@ -53,6 +53,9 @@ try{
  assert.match(reset.data.token||"",/^[a-f0-9]{64}$/);
  const verify=await request("reset/id/verify","POST",{id,token:reset.data.token,password:newerPassword,passwordConfirm:newerPassword});
  assert.equal(verify.status,200,verify.data.code||verify.data.error);
+ // Password reset credentials must be single-use on the actual production D1.
+ const replay=await request("reset/id/verify","POST",{id,token:reset.data.token,password:newerPassword,passwordConfirm:newerPassword});
+ assert.equal(replay.status,403,"A consumed original-device reset token must never be replayable");
  assert.equal((await request("login","POST",{identifier:id,password})).status,401,"Old password must be invalid");
  const relogin=await request("login","POST",{identifier:id,password:newerPassword});
  assert.equal(relogin.status,200,relogin.data.code||relogin.data.error);

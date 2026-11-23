@@ -363,7 +363,8 @@ jobs:
         run: node tests/live-release-smoke.mjs
       - name: One-shot live auth lifecycle QA (creates disposable synthetic account)
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[AUTH-LIVE-QA]')
-        continue-on-error: true
+        # A failed real signup/login/reset is a release regression, never a
+        # green workflow due to continue-on-error masking the step outcome.
         timeout-minutes: 3
         env:
           ARYANZZ_LIVE_AUTH_QA: "yes"
