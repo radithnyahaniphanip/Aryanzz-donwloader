@@ -5,7 +5,7 @@ const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMess
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
-let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false},ownerGatewayAccess=false,ownerExternalImages=false;
+let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false},ownerGatewayAccess=false,ownerExternalImages=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
@@ -132,7 +132,7 @@ function updateCost(){
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const externalReady=ownerGatewayAccess||membership.active;
- const anyExternal=providers.openai||providers.anthropic||providers.gemini;
+ const anyExternal=providers.openai||providers.anthropic||providers.gemini||providers.groq;
  const autoMayUseExternal=providerChoice.value==="auto"&&externalReady&&anyExternal;
  const cost=video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):
@@ -687,7 +687,7 @@ async function send(){
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(data.freeMode&&data.free)free=data.free;
-    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API"}[data.provider]||"penyedia API")+" · "+data.engine+".":
+    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API"}[data.provider]||"penyedia API")+" · "+data.engine+".":
    data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
      data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
@@ -748,7 +748,7 @@ async function saveProfile(){
 function refreshProviderOptions(){
  const permitted=!!membership.active||ownerGatewayAccess;
  const names={auto:"Otomatis · pilih AI sesuai tugas",aryanzz:"ARYANZZ AI · Cloudflare",
-  openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",gemini:"Gemini · Google API"};
+  openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",gemini:"Gemini · Google API",groq:"GroqCloud · Groq API"};
  for(const opt of providerChoice.options){
   const configured=providers[opt.value]===true;
   const isExternal=!["auto","aryanzz"].includes(opt.value);
@@ -758,8 +758,8 @@ function refreshProviderOptions(){
    isExternal&&!permitted?" · tersambung, perlu Owner/Member":"");
  }
  if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value=providers.auto?"auto":"aryanzz";
- const external=["openai","anthropic","gemini"].filter(p=>providers[p]);
- const providerNames=external.map(p=>({openai:"ChatGPT",anthropic:"Claude",gemini:"Gemini"}[p]));
+ const external=["openai","anthropic","gemini","groq"].filter(p=>providers[p]);
+ const providerNames=external.map(p=>({openai:"ChatGPT",anthropic:"Claude",gemini:"Gemini",groq:"GroqCloud"}[p]));
  const availability=$("aryAiProviderAvailability");
  if(availability)availability.textContent=providerNames.length?
   "API terhubung di server: "+providerNames.join(", ")+

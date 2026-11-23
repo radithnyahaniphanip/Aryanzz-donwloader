@@ -2,7 +2,7 @@
  * Cloudflare secrets, never browser JS, D1, public responses or Git history.
  * Explicit owner enablement is required before paid upstream calls.
  */
-export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini"]);
+export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq"]);
 export const providerOf=value=>PROVIDER_IDS.includes(String(value||"aryanzz"))?String(value||"aryanzz"):null;
 export function providerStatus(env={}){
  const enabled=env.ARYANZZ_EXTERNAL_AI_ENABLED==="true";
@@ -10,7 +10,8 @@ export function providerStatus(env={}){
   aryanzz:!!env.AI?.run,
   openai:enabled&&!!String(env.OPENAI_API_KEY||"").trim(),
   anthropic:enabled&&!!String(env.ANTHROPIC_API_KEY||"").trim(),
-  gemini:enabled&&!!String(env.GEMINI_API_KEY||"").trim()
+  gemini:enabled&&!!String(env.GEMINI_API_KEY||"").trim(),
+  groq:enabled&&!!String(env.GROQ_API_KEY||"").trim()
  };
  return {auto:Object.values(available).some(Boolean),...available};
 }
@@ -24,9 +25,9 @@ export function selectChatProvider(env,requested,text,{allowExternal=true}={}){
  const query=String(text||"");
  const coding=/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|debug|bug|program|fungsi|script|aplikasi|website|apk|game)\b/i.test(query);
  const analysis=/\b(analisis|analisa|riset|research|perbandingan|dokumen|dokumen panjang|data|bandingkan)\b/i.test(query);
- const order=coding?["anthropic","openai","gemini","aryanzz"]:
-  analysis?["gemini","openai","anthropic","aryanzz"]:
-  ["openai","gemini","anthropic","aryanzz"];
+ const order=coding?["anthropic","openai","groq","gemini","aryanzz"]:
+  analysis?["gemini","openai","groq","anthropic","aryanzz"]:
+  ["openai","gemini","groq","anthropic","aryanzz"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal))||null;
 }
 export const externalImageAvailable=env=>env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&
@@ -75,7 +76,7 @@ async function upstreamJson(url,apiKey,headers,body,{bearer=true}={}){
 }
 export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300}={}){
  const available=providerStatus(env);
- if(!["openai","anthropic","gemini"].includes(provider)||!available[provider]){
+ if(!["openai","anthropic","gemini","groq"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
  }
  const limit=Math.max(250,Math.min(2200,Number(maxTokens)||1300));
@@ -95,6 +96,17 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
     .map(x=>x.text).join("\n").trim());
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openai"};
+ }
+ if(provider==="groq"){
+  // GroqCloud provides text generation. Video/image/audio creation routes to
+  // dedicated ARYANZZ media engines and must never be falsely attributed here.
+  const model=String(env.GROQ_CHAT_MODEL||"openai/gpt-oss-120b");
+  if(!/^[\w./-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
+  const data=await upstreamJson("https://api.groq.com/openai/v1/chat/completions",String(env.GROQ_API_KEY),
+   {},{model,messages:clean,max_tokens:limit,temperature:0.4});
+  const text=String(data?.choices?.[0]?.message?.content||"").trim();
+  if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
+  return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"groq"};
  }
  if(provider==="gemini"){
   const model=String(env.GEMINI_CHAT_MODEL||"gemini-2.5-flash");
