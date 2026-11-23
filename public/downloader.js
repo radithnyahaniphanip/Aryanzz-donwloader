@@ -266,7 +266,7 @@
     return formats.filter(item=>item?.mode==="video"&&
       ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&
       Number(item.height)>0&&(publicProvider?!!item.downloadUrl:!!item.url)&&
-      (!item.videoOnly||!!youtubeAudioForVideo(item,formats)));
+      (String(item.ext||"").toLowerCase()==="mp4"&&!item.videoOnly||!!youtubeAudioForVideo(item,formats)));
   }
   function youtubeInstantMp4Heights(info){
     return [...new Set(youtubeInstantMp4Formats(info).map(item=>Number(item.height)))].sort((a,b)=>a-b);
@@ -1149,15 +1149,13 @@
       progressText.textContent="Menguji "+(selected.provider||"provider")+" · "+(selected.height?selected.height+"p":"audio")+"…";
       progressMeta.textContent="Jika provider menolak stream (403/429), ARYANZZ otomatis beralih ke provider lain yang menyediakan format setara.";
       try{
-        if(mode==="video"&&selected.videoOnly){
+        if(mode==="video"&&(selected.videoOnly||String(selected.ext||"").toLowerCase()!=="mp4")){
           if(ffmpegUnavailable)throw new Error("Mesin gabung MP4 di perangkat tidak tersedia. Pilih kualitas MP4 Railway.");
           const audioItem=youtubeAudioForVideo(selected,info.formats);
           if(!audioItem)throw new Error("Stream ini tidak mempunyai audio yang cocok dari provider yang sama.");
           progressText.textContent="Menggabungkan video "+selected.height+"p dengan audio…";
           return await muxYoutubeMp4(selected,audioItem,{...info,url},bar,progressText,progressMeta,speed);
         }
-        if(mode==="video"&&String(selected.ext||"").toLowerCase()!=="mp4")
-          throw new Error("Sumber belum memberikan MP4 lengkap; pilih format/kualitas lain.");
         return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
@@ -3113,7 +3111,7 @@ function socialNetworkPlan(selected=0){
               const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
               const size=estimate.bytes?" · "+(estimate.exact?"":"±")+formatDownloadSize(estimate.bytes):"";
               option.disabled=!ready;
-              option.textContent=label+(ready?" · MP4 langsung"+size:" · hanya video terpisah, MP4 instan belum tersedia");
+              option.textContent=label+(ready?(best?.videoOnly||best?.ext!=="mp4"?" · MP4 gabung audio":" · MP4 langsung")+size:" · sumber MP4 belum tersedia");
             }
             quality.append(option);
           });
