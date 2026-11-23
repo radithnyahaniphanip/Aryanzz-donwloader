@@ -276,7 +276,7 @@
     // Never pair streams belonging to different instances or providers.
     const preference=["m4a","aac","mp3","webm","opus","ogg","wav","flac"];
     return (Array.isArray(formats)?formats:[])
-      .filter(item=>item?.mode==="audio"&&item.url&&preference.includes(String(item.ext||"").toLowerCase())
+      .filter(item=>item?.mode==="audio"&&(item.url||item.downloadUrl)&&preference.includes(String(item.ext||"").toLowerCase())
         &&(!video.instance||!item.instance||video.instance===item.instance)
         &&(!video.provider||!item.provider||video.provider===item.provider))
       .sort((a,b)=>preference.indexOf(String(a.ext||"").toLowerCase())-preference.indexOf(String(b.ext||"").toLowerCase())||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0]||null;
@@ -3318,8 +3318,8 @@ function socialNetworkPlan(selected=0){
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
-          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|MP4 instan|MP4 langsung/i.test(fullError);
-          status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 langsung "+(quality.value?quality.value+"p ":"")+"belum tersedia atau ditolak sumber. Tidak ada penggabungan di HP dan kualitas tidak diturunkan diam-diam.":fullError.slice(0,300),!cancelled);
+          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
+          status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat diproses dari penyedia yang tersedia. Coba opsi MP4 Railway atau kualitas lain.":fullError.slice(0,300),!cancelled);
           progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 siap pada kualitas ini. Pilih kualitas MP4 yang aktif, atau cek sumber lain.":"Tidak ada file siap. Coba kualitas lain.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
           if(deniedYoutube){
