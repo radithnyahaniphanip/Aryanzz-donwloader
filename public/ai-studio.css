@@ -267,3 +267,9 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-rich-line code{padding:2px 5px;border-radius:5px;background:#101c30;color:#b8eaf5;font-size:.9em}
 #aiStudio .ary-ai-rich-line strong{color:#f4f8ff}
 @media(max-width:440px){#aiStudio .ary-ai-math-block{font-size:14px;padding:9px 10px}#aiStudio .ary-ai-rich-heading{font-size:13px}}
+
+#aiStudio .ary-ai-rich-divider{display:block;box-sizing:border-box;height:0;margin:12px 0;
+ border:0;border-top:1px solid rgba(142,174,211,.22);opacity:.7}
+#aiStudio .ary-ai-math-block{font-family:"Cambria Math", "STIX Two Math",ui-sans-serif,system-ui,sans-serif;
+ white-space:pre-wrap;line-height:1.85;tab-size:4;letter-spacing:.01em}
+#aiStudio .ary-ai-rich-line{white-space:pre-wrap}
