@@ -725,8 +725,10 @@ export async function handleAIStudio(request,env){
     "Susun solusi mendalam, lakukan audit asumsi serta ketidakpastian, dan berikan langkah implementasi.",
     "Utamakan ketelitian; bandingkan bukti, periksa alternatif dan keterbatasan sebelum hasil akhir."
    ];
+   const mathHelp=/\b(matematika|matematika dasar|mtk|aljabar|kalkulus|trigonometri|geometri|pecahan|kuadrat|persamaan|integral|turunan|logaritma|fungsi|matriks|sinus|cosinus|hitung|soal matematika)\b/i.test(text)
+    ?" UNTUK MATEMATIKA: Tampilkan diketahui, ditanya, rumus, substitusi, langkah hitung bernomor, dan jawaban akhir. Gunakan notasi Unicode yang terbaca langsung (×, ÷, √, ², ³, ±, ≤, ≥, π) dan baris persamaan terpisah. Jangan keluarkan tag HTML atau kode LaTeX mentah yang belum dapat ditampilkan. Cek substitusi, satuan dan hasil numerik sebelum menyimpulkan.":"";
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
-   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand;
+   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp;
    const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",
