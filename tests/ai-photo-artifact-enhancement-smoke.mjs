@@ -5,7 +5,7 @@ import {QA_AI_ACCOUNT_ID,QA_AI_LIMITS,qaAiActionAllowance} from "../src/ai-membe
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 function load(path){
  const module={exports:{}};
- const context=vm.createContext({module,Blob,TextEncoder,TextDecoder,URL,console});
+ const context=vm.createContext({module,Blob,TextEncoder,TextDecoder,URL,console,document:{getElementById:()=>null}});
  vm.runInContext(read(path),context,{filename:path});
  return module.exports;
 }
@@ -35,8 +35,8 @@ for(const [fmt,entry,expectedMime] of [
   assert.ok(packed.includes("HYPERLINK"),"Generated content remains readable");
  }
 }
-assert.deepEqual(artifact.tableRows("|A|B|\n|---|---|\n|x|1|"),
- [["A","B"],["x","1"]]);
+assert.equal(JSON.stringify(artifact.tableRows("|A|B|\n|---|---|\n|x|1|")),
+ JSON.stringify([["A","B"],["x","1"]]));
 const photo=load("public/ai-photo-enhance.js");
 assert.equal(photo.intent("tolong perjelas gambar ini"),true);
 assert.equal(photo.intent("jelaskan apa isi foto ini"),false);
