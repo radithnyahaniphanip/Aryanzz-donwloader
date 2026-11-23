@@ -13,7 +13,7 @@ import {solveVerifiedElementaryMath,isQuickChatQuestion,isCodeMergeRequest,isSep
 import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
-import {musicLookupIntent} from "./ai-media-intent.js";
+import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -666,6 +666,25 @@ export async function handleAIStudio(request,env){
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
+  // Explicit "unduh MP3/MP4 <link>" executes via the real media engine.
+  const mediaAction=!file?mediaActionIntent(text):null;
+  if(mediaAction){
+   if(!await quota(db,"user:"+user.id,"media_action",40))
+    return reply({ok:false,code:"AI_MEDIA_ACTION_LIMIT",error:"Batas permintaan media hari ini tercapai."},429);
+   const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
+   const answer="Menyiapkan unduhan "+mediaAction.format.toUpperCase()+" dari tautanmu. Status tampil di bawah.";
+   if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
+    .bind(threadId,user.id,"Unduh "+mediaAction.format.toUpperCase(),now).run();
+   const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
+   await db.batch([
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
+    db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
+   ]);
+   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
+    mediaAction,credits:await visibleAiCredits(db,user,membership),spent:0,
+    provider:"media-action",sources:[],toolSuggestions:[]});
+  }
   // Music lookup uses the real public search API, not a paid generator or LLM tutorial.
    const priorMusicMessage=!file&&thread?(await db.prepare(
     "SELECT content FROM ai_messages WHERE thread_id=?1 AND role='user' ORDER BY created_at DESC LIMIT 1"
