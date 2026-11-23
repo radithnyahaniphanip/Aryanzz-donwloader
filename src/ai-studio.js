@@ -697,7 +697,7 @@ export async function handleAIStudio(request,env){
     const noun=mediaLookup.kind==="video"?"video":mediaLookup.kind==="playlist"?"playlist":"lagu";
     const answer=mediaLookup.recommendations?"Pilihan "+noun+" dari pencarian publik:":"Hasil "+noun+" untuk "+mediaLookup.displayQuery+":";
     if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
-     .bind(threadId,user.id,"Musik · "+mediaLookup.displayQuery.slice(0,55),now).run();
+     .bind(threadId,user.id,(mediaLookup.kind==="video"?"Video · ":mediaLookup.kind==="playlist"?"Playlist · ":"Musik · ")+mediaLookup.displayQuery.slice(0,55),now).run();
     const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
     await db.batch([
      db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
