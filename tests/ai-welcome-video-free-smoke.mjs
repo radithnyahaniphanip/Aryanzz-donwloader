@@ -61,12 +61,13 @@ class FakeD1 {
 assert.equal(CREDIT_COSTS.welcome,1000);
 assert.equal(WELCOME_BONUS_CREDITS,1000);
 const db=new FakeD1();
-assert.equal(await creditBalance(db,"older"),0,"Pre-existing account should not receive a retroactive bonus");
+assert.equal(await creditBalance(db,"older"),1000,"Pre-existing activated account receives one-time retroactive bonus");
+assert.equal(await creditBalance(db,"older"),1000,"Refresh must never duplicate a legacy account grant");
 assert.equal(await creditBalance(db,"visitor"),0,"Disposable anonymous guest IDs must not earn 1000 credits");
 assert.equal(await creditBalance(db,"fresh"),1000,"Eligible registered account must get its one-time bonus");
 assert.equal(await creditBalance(db,"fresh"),1000,"Refresh/login must not award another 1000");
 assert.equal(db.ledger.get("welcome:fresh"),1000,"Ledger must contain deterministic one-time welcome receipt");
-assert.equal(db.ledger.size,1);
+assert.equal(db.ledger.size,2,"Existing and new activated accounts each have one grant receipt");
 const reservation=await reserveCredits(db,"fresh",60,"test_video");
 assert.ok(reservation);
 assert.equal(await creditBalance(db,"fresh"),940);
@@ -75,7 +76,7 @@ assert.equal(await creditBalance(db,"fresh"),1000);
 db.people.get("visitor").role="member";
 assert.equal(await creditBalance(db,"visitor"),1000,"Guest who registers after launch receives bonus once");
 assert.equal(await creditBalance(db,"visitor"),1000);
-assert.equal(db.ledger.size,4,"Welcome receipts and debit/refund entries must each be auditable");
+assert.equal(db.ledger.size,5,"Retroactive/new/activated-guest grants and debit/refund entries must each be auditable");
 for(const e of AI_EFFORTS){
  const clip=requestedVideoSettings({prompt:"A red cat",duration:5,aspectRatio:"9:16",effort:e.id});
  assert.ok(clip.ok,e.id);assert.equal(clip.ratio,"9:16");

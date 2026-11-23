@@ -1,7 +1,8 @@
 /* Account-bound ARYANZZ Credits and AI personality. No public top-up endpoint:
    credits are a non-monetary beta allowance, not a payment ledger. */
-// Launch credit is available once to IDs created after this offer began, never as
-// an invoice or an upgrade to a paid membership.
+// One-time welcome credits apply to verified/activated accounts, including
+// legacy members who joined before the offer. Guest IDs cannot spend bonus
+// credits until their existing ID is activated, preventing guest-ID farming.
 export const WELCOME_BONUS_CREDITS=1000;
 export const WELCOME_BONUS_START=Date.parse("2026-11-23T00:00:00+07:00");
 export const CREDIT_COSTS=Object.freeze({chat:1,image:5,webExtra:0,welcome:WELCOME_BONUS_CREDITS});
@@ -21,13 +22,13 @@ export async function ensureCreditSchema(db){
 export async function creditBalance(db,userId){
  await ensureCreditSchema(db);
  const now=Date.now();
- // Keep existing wallets unchanged. Legacy users never receive a bonus just
- // because they opened AI Studio for the first time after this deployment.
+ // Preserve wallet balances and apply a one-time grant to every activated
+ // account, including older members. The grant table prevents refresh abuse.
  await db.prepare("INSERT OR IGNORE INTO ai_credit_wallet(user_id,balance,updated_at) VALUES(?1,0,?2)").bind(userId,now).run();
  const owner=await db.prepare("SELECT created_at AS createdAt,role FROM auth_users WHERE id=?1").bind(userId).first();
- // Only fully registered, new account IDs receive this substantial bonus.
- // Creating disposable anonymous guest IDs must not mint 1,000 credits.
- if(owner?.role==="member"&&Number(owner.createdAt||0)>=WELCOME_BONUS_START){
+ // Only activated identities qualify; old guest IDs receive their bonus when
+ // upgraded into an account. Never award anonymous browser IDs repeatedly.
+ if(["member","owner","admin","developer"].includes(String(owner?.role||"").toLowerCase())){
   // The grant record and balance update are committed in the same D1 transaction.
   // A partially failed database call is safe to retry; applied_at is the guard.
   await db.prepare("INSERT OR IGNORE INTO ai_welcome_grants(user_id,amount,created_at,applied_at) VALUES(?1,?2,?3,NULL)")

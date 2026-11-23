@@ -485,6 +485,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <!-- Authoritative desktop geometry loaded last to avoid cross-theme overrides. -->
 <link rel="stylesheet" href="/desktop-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
 
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
@@ -919,7 +920,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <div class="ary-ai-main">
    <div class="ary-ai-toolbar ary-ai-compact-toolbar">
     <select id="aryAiMode" aria-label="Pilih mode"><option value="chat">Percakapan</option><option value="image">Buat gambar</option><option value="video" disabled>Video AI · perlu aktivasi</option><option value="voice">Voice over MP3</option><option value="music">Musik original MP3</option></select>
-    <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">✦ Alat &amp; plugin</button>
+    <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">Plugin <span aria-hidden="true">⌄</span></button>
     <details id="aryAiAdvanced" class="ary-ai-advanced">
      <summary id="aryAiAdvancedSummary">2.4 Topux · Rendah <span aria-hidden="true">⌄</span></summary>
      <div class="ary-ai-advanced-content">
@@ -943,10 +944,15 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      </div>
     </details>
    </div>
-   <section id="aryAiPlugins" class="ary-ai-tools-panel" aria-label="Alat dan plugin ARYANZZ" hidden>
-    <header><div><strong>Alat ARYANZZ AI</strong><small>Alat bawaan yang mengirim tugas ke model AI</small></div><button type="button" id="aryAiToolsClose" aria-label="Tutup pilihan alat">✕</button></header>
-    <div id="aryAiToolsList" class="ary-ai-tools-list"></div>
-    <p>Integrasi eksternal seperti Gmail, Drive, dan generator video memerlukan izin serta API penyedia. Tidak ada koneksi pihak ketiga yang aktif tanpa persetujuanmu.</p>
+   <section id="aryAiPlugins" class="ary-ai-tools-panel ary-ai-plugin-hub" aria-label="Direktori plugin ARYANZZ" hidden>
+    <header class="ary-ai-plugin-header">
+     <button type="button" id="aryAiToolsClose" aria-label="Kembali ke percakapan">←</button>
+     <strong>Plugin</strong><span aria-hidden="true"></span>
+    </header>
+    <p class="ary-ai-plugin-hint">Semua kemampuan bawaan sudah ada di percakapan ARYANZZ AI. Plugin di sini adalah koneksi layanan luar yang belum otomatis tersambung.</p>
+    <div id="aryAiToolsList" class="ary-ai-tools-list" role="list"></div>
+    <p id="aryAiPluginInfo" class="ary-ai-plugin-info" role="status" aria-live="polite">Pilih plugin untuk melihat cara menghubungkannya.</p>
+    <label class="ary-ai-plugin-search-label" for="aryAiPluginSearch"><span aria-hidden="true">⌕</span><input id="aryAiPluginSearch" type="search" placeholder="Cari plugin" aria-label="Cari plugin eksternal" autocomplete="off"></label>
    </section>
    <div class="ary-ai-messages" id="aryAiMessages" role="log" aria-live="polite" aria-relevant="additions"></div>
    <div class="ary-ai-bottom">
@@ -979,9 +985,9 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     <option value="gemini" disabled>Gemini · Google API (belum terhubung)</option>
     <option value="groq" disabled>GroqCloud · Groq API (belum terhubung)</option>
    </select>
-   <small id="aryAiProviderNote">Otomatis memilih satu penyedia yang tersedia sesuai tugas. Koneksi API OpenAI, Claude, Gemini dan Groq tetap perlu konfigurasi server; akun aplikasi biasa tidak sama dengan API developer.</small>
-   <p id="aryAiProviderAvailability" aria-live="polite">Memeriksa penyedia tersedia…</p>
-   <p id="aryAiExternalImageStatus">Gambar: generator Cloudflare aktif sesuai paket. Pemilik dapat memakai OpenAI Image ketika API resmi dan fitur gambar eksternal diaktifkan di server.</p>
+   <small id="aryAiProviderNote">ARYANZZ memilih mesin yang sesuai dengan permintaan.</small>
+   <p id="aryAiProviderAvailability" aria-live="polite"></p>
+   <p id="aryAiExternalImageStatus" hidden></p>
    <button id="aryAiProviderSave" type="button">Simpan penyedia</button>
    <hr>
    <section id="aryAiOwnerLoginInfo" aria-live="polite">
@@ -1836,6 +1842,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/ai-tools-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-chat-intent.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-tool-settings.js?v=__ARYANZZ_VERSION__" defer></script>
 
 <script src="/membership-ui.js?v=__ARYANZZ_VERSION__" defer></script>
