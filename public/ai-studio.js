@@ -98,7 +98,9 @@ async function wallet(){
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
- }catch(error){note(error.message,true);}
+  window.ARYANZZAiWalletReady=true;
+  window.dispatchEvent(new CustomEvent("aryanzz:ai-wallet-updated",{detail:{membershipActive:!!membership.active}}));
+ }catch(error){window.ARYANZZAiWalletReady=false;note(error.message,true);}
 }
 async function restoreAiSettings(){
  if(preferencesLoaded)return;
