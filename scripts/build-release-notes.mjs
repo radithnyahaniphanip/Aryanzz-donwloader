@@ -19,6 +19,8 @@ function category(subject){
   return "update";
 }
 function area(subject){
+  if(/\b(?:ai|model|reasoning|thinking|vision|plugin|gemini|groq|topux|credit|kredit|chat)\b/i.test(subject))return "ARYANZZ AI";
+  if(/\b(?:session|refresh|reload|guest|signup|sign.in|registration|auth)\b/i.test(subject))return "Akun & Login";
   if(/\b(?:mp3|audio|spotify|bandcamp|soundcloud|youtube|download|unduh)\b/i.test(subject))return "Audio & Unduhan";
   if(/\b(?:notif|bell|changelog|release notes)\b/i.test(subject))return "Notifikasi";
   if(/\b(?:apk|editor|webview|code to)\b/i.test(subject))return "Code to APK";
@@ -37,6 +39,16 @@ function cleanSubject(subject){
 }
 function summaryInIndonesian(subject,section,type){
  const s=String(subject||"").toLowerCase();
+ if(/session|reload|refresh/.test(s)&&/auth|login|guest|account|akun/.test(s))
+  return "Sesi akun yang masih berlaku dipulihkan setelah refresh. Formulir Daftar tidak kembali menutup percakapan pengguna.";
+ if(/1000|1[.,]000|credit|kredit|welcome/.test(s))
+  return "Bonus kredit ARYANZZ ditata ulang: 1.000 kredit satu kali untuk akun terdaftar dan ID pengunjung lama yang memenuhi syarat, tanpa penggandaan.";
+ if(/plugin|plus.menu|composer|unified.chat/.test(s))
+  return "Pengaturan kemampuan dipusatkan di menu + pada percakapan. Direktori Plugin lebih ringkas, sedangkan koneksi eksternal tetap memerlukan otorisasi.";
+ if(/media.*(retry|readiness|mp3|mp4)|audio.*video/.test(s))
+  return "Pemeriksaan tautan hasil video, audio, dan musik diperbaiki agar file yang belum siap tidak langsung dinyatakan gagal.";
+ if(/notification|notif|release.notes/.test(s))
+  return "Notifikasi rilis kini merangkum penambahan, perbaikan, dan bagian yang terdampak tanpa daftar hash kode yang membingungkan.";
  // Every release is derived from its actual commit subject, instead of
  // assigning the same generic summary to all updates in a category.
  const topics=[
@@ -79,7 +91,7 @@ function headlineInIndonesian(subject,section,type,shortHash){
   :/download|file/.test(s)?"File unduhan"
   :/apk|android|code/.test(s)?"Code to APK"
   :section;
- return CATEGORY_PREFIX[type]+" · "+focus+" · "+shortHash.slice(0,6);
+ return CATEGORY_PREFIX[type]+" · "+focus;
 }
 function changedComponents(hash){
  try{
@@ -89,7 +101,12 @@ function changedComponents(hash){
    const fileToLabel=(file)=>{
      if(/membership-store\.js$/.test(file))return "masa aktif dan verifikasi membership";
      if(/membership-ui\.js$|membership\.css$/.test(file))return "halaman dan bukti membership";
-     if(/notifications\.js$|release-notes/.test(file))return "pusat notifikasi";
+     if(/notifications\.js$|release-notes/.test(file))return "Pusat Notifikasi";
+     if(/ai-composer-plus|ai-plugin-hub/.test(file))return "Menu + dan Plugin";
+     if(/ai-enhancements|ai-membership/.test(file))return "Saldo dan bonus kredit AI";
+     if(/ai-media-probe/.test(file))return "Pemeriksaan file MP3 dan MP4";
+     if(/auth-gate|guest-access|auth\.js$/.test(file))return "Daftar, Login dan sesi akun";
+     if(/ai-studio|ai-tool-brain/.test(file))return "Percakapan dan generator ARYANZZ AI";
      if(/privacy-controls/.test(file))return "pengaturan privasi";
      if(/desktop-workspace|workspace-navigation/.test(file))return "tampilan desktop dan navigasi";
      if(/studio-avatar-language|i18n-translate/.test(file))return "pilihan dan terjemahan bahasa";
@@ -127,7 +144,8 @@ function recentCodeCommits(){
         title:headlineInIndonesian(subject,section,type,hash),
         body:summaryInIndonesian(subject,section,type),
         date:date.toISOString().slice(0,10),
-        details:["Bagian yang diperbarui: "+(components.length?components.join("; "):section),"Referensi perubahan: "+hash.slice(0,10)],
+        details:[(type==="feature"?"Ditambahkan":type==="fix"?"Diperbaiki":"Diperbarui")+": "+summaryInIndonesian(subject,section,type),
+          "Fitur terdampak: "+(components.length?components.join(", "):section)],
         commit:hash.slice(0,10),
         automatic:true
       });
