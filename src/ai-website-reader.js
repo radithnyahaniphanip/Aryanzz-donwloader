@@ -45,7 +45,7 @@ export async function readPublicWebsite(env,rawUrl){
  const host=url.hostname.toLowerCase();
  if(["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be"].includes(host)){
   const videoId=(host.endsWith("youtu.be")?url.pathname.split("/")[1]:
-   url.searchParams.get("v")||url.pathname.match(/^\\/(?:shorts|live|embed)\\/([A-Za-z0-9_-]{11})/)?.[1])||"";
+   url.searchParams.get("v")||url.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1])||"";
   if(/^[A-Za-z0-9_-]{11}$/.test(videoId)){
    const canonical="https://www.youtube.com/watch?v="+videoId;
    const endpoint="https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(canonical);
