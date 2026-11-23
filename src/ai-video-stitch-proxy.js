@@ -40,7 +40,7 @@ export async function handleAiVideoStitch(request,env,user){
   if(!Array.isArray(ids)||ids.length<2||ids.length>6||ids.some(v=>!validId(v))||new Set(ids).size!==ids.length)
    return json({ok:false,error:"Dibutuhkan 2–6 ID hasil klip asli."},400);
   const threadId=String(body?.threadId||"");
-  if(!validId(threadId)||!["9:16","16:9"].includes(body?.ratio))
+  if(!validId(threadId)||!["9:16","16:9","1:1"].includes(body?.ratio))
    return json({ok:false,error:"Percakapan dan rasio video tidak valid."},400);
   const duration=Number(body?.duration);
   if(!Number.isInteger(duration)||duration<ids.length||duration>120||Math.ceil(duration/20)!==ids.length)
@@ -128,7 +128,7 @@ export async function verifyAiVideoStitchAuthorization(request,env){
  const token=String(body?.authorizationToken||"");
  const urls=body?.urls,ratio=body?.ratio,duration=body?.duration;
  if(!/^[0-9a-f]{64}$/.test(token)||!Array.isArray(urls)||urls.length<2||urls.length>6||
-    urls.some(u=>typeof u!=="string"||u.length>2400)||!["9:16","16:9"].includes(ratio)||
+    urls.some(u=>typeof u!=="string"||u.length>2400)||!["9:16","16:9","1:1"].includes(ratio)||
     !Number.isInteger(duration)||duration<2||duration>120)
   return json({ok:false,authorized:false,code:"STITCH_AUTH_INVALID"},403);
  await ensureJobs(db);

@@ -29,7 +29,7 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
  const analysis=/\b(analisis|analisa|riset|research|perbandingan|dokumen|dokumen panjang|data|bandingkan)\b/i.test(query);
  const order=coding?["anthropic","openai","groq","gemini","openrouter","aryanzz"]:
   analysis?["gemini","openai","groq","openrouter","anthropic","aryanzz"]:
-  ["groq","gemini","openrouter","openai","anthropic","aryanzz"];
+  ["aryanzz","groq","gemini","openrouter","openai","anthropic"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
 }
 // Free users can reach only the explicitly configured lower-cost providers.

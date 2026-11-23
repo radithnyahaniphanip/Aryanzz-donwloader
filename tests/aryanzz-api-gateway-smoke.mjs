@@ -13,7 +13,8 @@ assert.ok(server.includes('runFederatedChat(env,deepReview?"ensemble":provider,m
 assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
  "OpenAI image generation must be optional and owner-restricted, never public by default");
 assert.ok(ui.includes("imageProvider:providerChoice.value"),"Chat image commands should carry provider intent");
-assert.ok(html.includes('value="auto"')&&html.includes('value="gemini"')&&html.includes('value="groq"'),"Owner can select Auto/Gemini/Groq from settings");
+assert.ok(html.includes('value="auto"')&&!html.includes('value="gemini"')&&!html.includes('value="groq"'),
+ "Public settings must show a unified automatic provider; backend keeps Gemini/Groq failover");
 
 assert.ok(html.includes('id="aryAiOwnerLoginInfo"')&&html.includes('id="aryAiProviderAvailability"'),
  "Member-facing setup must explain why the Owner key panel is unavailable");
@@ -150,7 +151,7 @@ try{
  assert.equal(JSON.parse(calls[3].options.body).model,"openai/gpt-oss-20b");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"anthropic");
  assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"gemini");
- assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"groq");
+ assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"aryanzz","Simple automatic chat should try local AI first, preserving external quota");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:false}),"aryanzz");
  assert.equal(selectChatProvider(env,"openai","Buat kode Python",{allowExternal:false}),"openai");
  assert.equal(selectChatProvider(env,"unknown","Halo",{allowExternal:true}),null);
