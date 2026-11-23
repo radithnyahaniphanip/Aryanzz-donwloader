@@ -984,7 +984,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      <input id="aryAiCameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
      <input id="aryAiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
      <input id="aryAiFileInput" type="file" accept=".pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv,.json,.js,.ts,.py,.java,.html,.css,.xml,.sql,.log,.yml,.yaml" hidden>
-     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file, plugin atau penalaran" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
+     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file, plugin atau penalaran" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan; Enter baris baru, Ctrl Enter kirim" placeholder="Tanya ARYANZZ AI... (Enter = baris baru)"></textarea>
      <button type="submit" id="aryAiSend" aria-label="Kirim pesan">➤</button></form>
     <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan AI…</p><span id="aryAiCost">1 Credits / pesan</span></div>
    </div>
@@ -1061,7 +1061,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <p id="aryAiModerationStatus" role="status" aria-live="polite">Memeriksa status peringatan AI…</p>
   <button id="aryAiProfileTopUp" type="button">Lihat paket Membership dan kredit</button>
   <label for="aryAiProfileNickname">Nama panggilan pengguna (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
-  <label for="aryAiProfileStyle">Gaya bicara AI<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · mengikuti gaya percakapan</option><option value="friendly">Ramah dan santai</option><option value="gaul">Bahasa gaul · natural dan nggak kaku</option><option value="concise">Singkat dan langsung</option><option value="detailed">Mendetail dan analitis</option><option value="professional">Profesional dan formal</option></select></label>
+  <label for="aryAiProfileStyle">Gaya bicara AI<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · menyesuaikan nada, kedalaman, bahasa gaul atau formal sesuai percakapan</option></select></label>
   <button id="aryAiProfileSave" type="button">Simpan preferensi</button>
   <p>AI membaca bahasa dan gaya penulisan dari percakapan secara kontekstual; AI tidak dapat membaca pikiran atau memastikan emosi/kepribadian seseorang. Riwayat chat disimpan per akun di Cloudflare D1.</p>
  </div>
