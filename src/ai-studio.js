@@ -308,7 +308,8 @@ export async function handleAIStudio(request,env){
   return reply({ok:true,ready:providerStatus(env).auto,videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
  const user=await session(request,env);
- if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
+ if(!user||user.role==="guest")return reply({ok:false,code:"AI_REGISTRATION_REQUIRED",
+  error:"ARYANZZ AI tersedia untuk akun terdaftar. Silakan daftar atau masuk; ID pengunjung tidak dapat menggunakan AI."},403);
  await ensureTables(env.AUTH_DB);
  const db=env.AUTH_DB;
  const enforceContent=async value=>{
