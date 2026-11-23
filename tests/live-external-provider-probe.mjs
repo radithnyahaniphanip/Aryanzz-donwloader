@@ -26,6 +26,8 @@ for(const provider of providers){
    maxTokens:300,freeOnly:true
   });
   if(!result.text.trim())throw Object.assign(Error("Empty answer"),{category:"INFERENCE"});
+  if(provider==="gemini"&&result.model!=="gemini-3.1-flash-lite")
+   throw Object.assign(Error("Unexpected Gemini model selection"),{category:"MODEL"});
   results.push({provider,status:"OK",model:result.model});
   console.log("PASS "+provider+": real non-empty model response");
  }catch(error){
