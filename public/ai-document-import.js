@@ -78,7 +78,7 @@
  }
  async function parse(file){
   if(!file||!file.name)throw Error("Pilih berkas terlebih dahulu.");
-  if(file.size>MAX_BYTES)throw Error("Berkas ini terlalu besar untuk analisis langsung (maksimal 6 MB; PDF 2 MB). Penyimpanan 9,6 TB tidak tersedia di Workers.");
+  if(file.size>MAX_BYTES)throw Error("Berkas terlalu besar untuk analisis langsung. Batas unggah saat ini 6 MB (PDF 2 MB). Untuk dokumen besar, gunakan bagian yang lebih kecil.");
   const kind=extOf(file.name);
   if(["docx","xlsx","pptx","odt","ods","odp"].includes(kind))return parseOffice(file);
   if(kind==="pdf"){
