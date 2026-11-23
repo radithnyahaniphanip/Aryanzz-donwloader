@@ -41,6 +41,17 @@ export function isIncompleteAnswer(text,finishReason){
  // A response ending at a single letter after a sentence is an obvious truncated answer.
  return /[.!?]\s+[A-Za-z]$/.test(value)||/\b(?:dan|dengan|untuk|serta|namun|karena|yaitu|seperti)\s*$/i.test(value);
 }
+// Moondream query defaults to streaming on Cloudflare. The AI binding
+// returns a ReadableStream unless stream:false is explicitly requested.
+// The chat endpoint needs a complete text result to persist the answer.
+export function moondreamVisionRequest(image,question){
+ return {task:"query",image,question,max_tokens:900,reasoning:false,stream:false};
+}
+export function moondreamVisionText(result){
+ const values=[result?.answer,result?.result?.answer,result?.caption,result?.result?.caption,
+  aiResponseText(result)];
+ return values.find(value=>typeof value==="string"&&value.trim())?.trim()||"";
+}
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
  "content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const hex=bytes=>[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,"0")).join("");
@@ -512,11 +523,9 @@ export async function handleAIStudio(request,env){
      // acceptance. Cloudflare's moondream model takes a data URI + question.
      if(env.AI?.run){
       try{
-       const result=await env.AI.run("@cf/moondream/moondream3.1-9B-A2B",{
-        task:"query",image,question:"Jawab akurat dalam Bahasa Indonesia. "+question,
-        max_tokens:900,reasoning:false
-       });
-       caption=String(result?.answer||result?.caption||responseText(result)||"").trim();
+       const result=await env.AI.run("@cf/moondream/moondream3.1-9B-A2B",
+        moondreamVisionRequest(image,"Jawab akurat dalam Bahasa Indonesia. "+question));
+       caption=moondreamVisionText(result);
        if(!caption)throw Error("AI_MOONDREAM_EMPTY_RESPONSE");
        engine="@cf/moondream/moondream3.1-9B-A2B";
       }catch(error){cfError=error;console.warn("[ARYANZZ_AI] vision_moondream_failed",aiErrorCategory(error));}
@@ -578,7 +587,7 @@ export async function handleAIStudio(request,env){
    const refunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] vision_failed",aiErrorCategory(error));
    return reply({ok:false,code:"AI_VISION_UNAVAILABLE",creditsRefunded:refunded,refundPending:!refunded,
-    error:"Analisis foto belum berhasil diproses oleh penyedia vision yang aktif. Coba ulang; jika berulang, pemilik perlu memeriksa akses model Cloudflare atau Gemini. "+failedCreditsText(refunded)},503);
+    error:"Analisis foto belum tersedia dari mesin vision. Coba lagi setelah koneksi penyedia dipulihkan.",providerIssue:aiErrorCategory(error)},503);
   }
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
