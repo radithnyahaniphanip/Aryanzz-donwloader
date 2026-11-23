@@ -2092,10 +2092,12 @@ function socialNetworkPlan(selected=0){
     // which empty-state message to show when the source returns no streams.
     const pendingIntent=window.ARYANZZMediaIntent;
     const mediaKinds=window.ARYANZZLinkMediaKinds;
-    const linkKind=mediaKinds?.mode(mediaKinds.selected())||{id:"auto",video:false,photo:false,live:false};
+    // Link media kind is ALWAYS detected from public-source evidence. The
+    // user's playlist/audio intent is retained independently of post type.
+    mediaKinds?.start(url.href);
     const playlistMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
       ?pendingIntent.mode:null;
-    const requestedMediaMode=playlistMediaMode||(linkKind.audio?"audio":linkKind.video?"video":null);
+    const requestedMediaMode=playlistMediaMode;
     if(playlistMediaMode){
       delete window.ARYANZZMediaIntent;
       delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
@@ -2103,10 +2105,7 @@ function socialNetworkPlan(selected=0){
     const out = $("downloadResult");
     out.hidden = false;
     out.replaceChildren();
-    const linkKindStatus=linkKind.id!=="auto"?make("p","ary-link-kind-result",
-      "Memeriksa jenis "+linkKind.label+" dari tautan sumber asli. File tetap harus diverifikasi."):null;
-    if(linkKindStatus)out.append(linkKindStatus);
-    const box = make("section", "youtube-result");
+     const box = make("section", "youtube-result");
     const heading = make("b", "", "Memeriksa " + platformName(url) + "…");
     const intro = make("p", "muted", "Memeriksa apakah tautan bisa diunduh langsung dari browser ARYANZZ.");
     box.append(heading, intro);
@@ -2163,18 +2162,24 @@ function socialNetworkPlan(selected=0){
       const isPhotoRoute=!isDirectMediaUrl&&/\/(?:photo|photos|image|images|album|gallery|pin)\//i.test(url.pathname);
       const isExplicitVideoRoute=!isDirectMediaUrl&&/\/(?:video|reel|reels|watch|shorts|live|clip)\//i.test(url.pathname);
       const catalogPlatform=isDirectMediaUrl?null:platformCatalogEntries().find(platform=>platform.id===selectedPlatform||platform.aliasOf===selectedPlatform);
-      // Selected mixed video/photo posts must check image and video providers.
-      const explicitPhotoRequest=linkKind.photo===true&&!isYouTube;
-      const shouldTryImageExtraction=!isDirectMediaUrl&&(explicitPhotoRequest||selectedPlatform==="threads"||isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||(!isYouTube&&!isExplicitVideoRoute&&selectedPlatform!=="soundcloud"&&!isTikTokPlatform&&catalogPlatform?.mediaModes?.includes("image")));
+      // Photo/slide/video+photo detection does not depend on a manually
+      // selected button. Check galleries for photo routes, mixed posts and
+      // short share links; never assume an ordinary video cover is a photo.
       const isSocialImagePostRoute=!isDirectMediaUrl&&/\/(?:p|post|posts|status|pin|photo|photos|image|images|album|gallery|share)\//i.test(url.pathname);
       const isThreadsPlatform=!isDirectMediaUrl&&selectedPlatform==="threads";
+      const isImageCapable=!!catalogPlatform?.mediaModes?.includes("image");
+      const isPhotoSocial=["tiktok","instagram","facebook","threads","x","pinterest","reddit","snapchat"].includes(selectedPlatform);
+      const shouldTryImageExtraction=!isDirectMediaUrl&&(
+        isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||
+        isSocialImagePostRoute&&isPhotoSocial||
+        isImageCapable&&isPhotoSocial&&!isExplicitVideoRoute&&selectedPlatform!=="soundcloud"
+      );
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
       // Share-link resolution and image extraction may require multiple upstream requests.
       // Do not cancel those requests earlier than the backend's own fallback budget.
       const imageCheckTimeout=fast?9000
         :(isThreadsPlatform?16000:(slowSocialSource?20000:((isTikTokPhotoPost||isTikTokShortLink)?28000:(isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute)?18000:14000)));
-      const imageExtractionPromise=shouldTryImageExtraction
-        ?(async()=>{
+      const requestImageExtraction=async()=>{
           const endpoint="/api/image/extract?url="+encodeURIComponent(url.href);
           const requestImage=async timeoutMs=>{
             const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(timeoutMs)});
@@ -2190,8 +2195,8 @@ function socialNetworkPlan(selected=0){
             }
             return {ok:false,data:{error:String(error?.message||error)}};
           }
-        })()
-        :Promise.resolve(null);
+        };
+      const imageExtractionPromise=shouldTryImageExtraction?requestImageExtraction():Promise.resolve(null);
       let info;
       try{
         info=isDirectMediaUrl
@@ -2276,24 +2281,34 @@ function socialNetworkPlan(selected=0){
       const hasVideoFormat=(info.formats||[]).some(item=>item?.mode==="video"||item?.type==="video"||/^video\//i.test(String(item?.mimeType||item?.mime_type||""))||["mp4","m4v","webm","mov","avi","3gp"].includes(String(item?.ext||"").toLowerCase()));
       // Threads posts may contain a video and a photo carousel in the same post.
       // Wait for both branches so a valid MP4 never hides the attached photo gallery.
-      const imageNeedsWait=shouldTryImageExtraction&&(linkKind.photo===true||!hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute);
-      const imageResult=imageNeedsWait?await imageExtractionPromise:null;
+      const providerSignalsPhotos=["mixed-video-photo","photo-carousel","photo"].includes(String(info?.contentKind||""))||
+       (Array.isArray(info?.mediaKinds)&&info.mediaKinds.includes("photo"));
+      const imageNeedsWait=shouldTryImageExtraction&&(
+       !hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isTikTokShortLink||
+       isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute||providerSignalsPhotos
+      );
+      // Some canonical short URLs resolve to a mixed-media post only after
+      // video metadata arrives. Start the photo branch when evidence requires.
+      const imageResult=imageNeedsWait?await imageExtractionPromise:
+       !shouldTryImageExtraction&&providerSignalsPhotos?await requestImageExtraction():null;
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
       // Report actual evidence rather than pretending all content types
       // exist just because they were selected on the link form.
       const updateLinkKindEvidence=(verifiedPhotoCount=0)=>{
-       if(!linkKindStatus||!mediaKinds)return;
-       const report=mediaKinds.inspect(linkKind.id,{
-        video:hasVideoFormat,
-        photos:verifiedPhotoCount,
+       if(!mediaKinds?.report)return {label:""};
+       // A provider's raw video candidate is not enough to claim a playable
+       // video, and a poster/thumbnail is not an attached gallery photo.
+       const playableVideo=(info.formats||[]).some(item=>
+        (item?.mode==="video"||item?.type==="video")&&
+        (item?.downloadUrl||item?.previewUrl||item?.verified===true));
+       const evidence={
+        info,video:playableVideo,photos:verifiedPhotoCount,
         audio:(info.formats||[]).some(item=>item?.mode==="audio"||item?.type==="audio"),
-        live:!!info.isLive,
-        replay:!!info.isLiveArchive||info.contentKind==="live-replay"
-       });
-       linkKindStatus.textContent=report.message;
-       linkKindStatus.classList.toggle("warning",!report.complete);
+        live:!!info.isLive,replay:!!info.isLiveArchive||info.contentKind==="live-replay"
+       };
+       return mediaKinds.report(evidence);
       };
       updateLinkKindEvidence(0);
       if(selectedPlatform==="spotify"&&info?.embedUrl){
@@ -2545,7 +2560,7 @@ function socialNetworkPlan(selected=0){
       }
       // Photo and Photo Slide have an image-only output: never replace an
       // unavailable gallery with an unrelated MP4 or cover thumbnail.
-      if(linkKind.photo&&!linkKind.video&&!linkKind.audio){
+      if(!hasVideoFormat&&imageGallery){
         if(imageGallery){
           box.replaceChildren(make("b","youtube-title",imageData.title||info.title||"Galeri foto"),imageGallery,imageGalleryNote,imageGalleryAction);
         }else{
@@ -2675,7 +2690,7 @@ function socialNetworkPlan(selected=0){
       const header = make("div", "youtube-heading");
       const details = make("div", "youtube-details");
       details.append(make("b", "youtube-title", info.title || info.filename || "Media siap diunduh"));
-      const detectedKindLabel=info.contentKind==="mixed-video-photo"?"Video + galeri foto":info.contentKind==="photo-carousel"?"Galeri foto":info.contentKind==="live-replay"?"Arsip siaran langsung":info.contentKind==="live"?"Siaran langsung":"";
+      const detectedKindLabel=updateLinkKindEvidence(imageGallery?imageGallery.childElementCount:0)?.label||"";
       const mediaMetaLine=make("small","muted",[info.extractor||info.sourceLabel||platformName(url),info.uploader||info.author||"",detectedKindLabel,info.width&&info.height?Number(info.width)+" × "+Number(info.height)+" px":"",info.isLiveArchive?"Arsip siaran langsung":"",duration(info.duration),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · "));
       details.append(mediaMetaLine);
       if(info.isLive)details.append(make("small","warning","● Siaran LIVE terdeteksi · unduhan file aktif tidak tersedia."));
@@ -3278,6 +3293,7 @@ function socialNetworkPlan(selected=0){
         }
       });
     } catch (error) {
+      mediaKinds?.report({info:{},photos:0});
       showError(out,error,url.href);
       if(fast&&runId===analysisRunId){
         const retry=make("button","tag ary-fast-link-retry","Coba pemeriksaan lengkap");
