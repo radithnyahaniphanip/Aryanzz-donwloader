@@ -197,7 +197,7 @@ async function check(browser,label,width,height,mobile){
    await page.route("**/api/ai/video",async route=>{generatedVideos++;await route.fulfill({
     status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
-   await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000",null,{timeout:10000});
+   await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000"&&window.ARYANZZAiWalletReady===true,null,{timeout:10000});
    await page.locator("#aryAiMode").selectOption("video");
    // Model and thinking controls were intentionally moved into the chat (+)
    // composer; the old toolbar <details> summary is intentionally invisible.

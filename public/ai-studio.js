@@ -99,14 +99,22 @@ async function wallet(){
   if(warningPanel)warningPanel.textContent=moderation.blocked?
    "Akses fitur AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+
    ". Jika terjadi kesalahan klasifikasi, hubungi admin untuk peninjauan.":
-   "Peringatan konten AI: "+Number(moderation.warnings||0)+"/5. Pesan yang melanggar ditolak sebelum kredit digunakan.";buildChoices();await restoreAiSettings();
+   "Peringatan konten AI: "+Number(moderation.warnings||0)+"/5. Pesan yang melanggar ditolak sebelum kredit digunakan.";buildChoices();
+  // The verified wallet and entitlements are ready now. Do not keep video
+  // effort buttons locked while the OPTIONAL preferences fetch is pending.
+  window.ARYANZZAiWalletReady=true;
+  window.dispatchEvent(new CustomEvent("aryanzz:ai-wallet-updated",{detail:{membershipActive:!!membership.active}}));
+  await restoreAiSettings();
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
-  window.ARYANZZAiWalletReady=true;
-  window.dispatchEvent(new CustomEvent("aryanzz:ai-wallet-updated",{detail:{membershipActive:!!membership.active}}));
- }catch(error){window.ARYANZZAiWalletReady=false;note(error.message,true);}
+ }catch(error){
+  // Wallet was already verified; a later preferences error must not revoke
+  // the wallet UI. Only errors before verification leave it in locked mode.
+  if(window.ARYANZZAiWalletReady!==true)window.ARYANZZAiWalletReady=false;
+  note(error.message,true);
+ }
 }
 async function restoreAiSettings(){
  if(preferencesLoaded)return;
