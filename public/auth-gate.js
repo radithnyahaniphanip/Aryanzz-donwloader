@@ -333,7 +333,7 @@
       hint.hidden=false;
     }
     const button=$("aryRegisterSubmit");
-    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":selected==="phone"?"Kirim OTP lewat SMS":selected==="email"?"Kirim kode verifikasi email":"Buat akun ARYANZZ";
+    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":selected==="phone"?"Kirim OTP lewat SMS":selected==="email"?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
   }
   function startOtpResendCooldown(seconds=60){
     if(otpResendInterval!==null)clearInterval(otpResendInterval);
