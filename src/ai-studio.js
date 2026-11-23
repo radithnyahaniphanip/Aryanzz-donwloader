@@ -11,7 +11,7 @@ import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.j
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
-import {handleToolConfig} from "./ai-tool-config.js";
+import {handleToolConfig,listToolConfig} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "./ai-self-knowledge.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,featuredAiProfile,modelRunOptions} from "./ai-models.js";
@@ -493,7 +493,7 @@ export async function handleAIStudio(request,env){
     ).join("\n");
    }
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages;
-   const tools=toolBrainFor(text);
+   const tools=toolBrainFor(text,await listToolConfig(db).catch(()=>[]));
    const messages=[...conversationContext(prior,effort.id==="low"?10000:24000),{role:"user",content:text+context}];
    const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge():"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
@@ -501,7 +501,7 @@ export async function handleAIStudio(request,env){
    const model=provider==="aryanzz"?
     await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)}):
     await callExternalChat(env,provider,messages,{
-     system:SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+personaInstruction(persona)+styleHint,
+     system:SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint,
      maxTokens:Math.min(2100,Math.max(700,effort.output))
     });
    const answer=model.text;
