@@ -412,6 +412,43 @@ export async function handleAIStudio(request,env){
   await db.prepare("DELETE FROM ai_threads WHERE id=?1 AND user_id=?2").bind(id,user.id).run();
   return reply({ok:true,deleted:true});
  }
+ // User-scoped deletion, including ALL history beyond the first 80 visible
+ // threads. Never delete another account's messages, balances or profile.
+ if(path==="/api/ai/delete-bulk"&&request.method==="POST"){
+  const body=await bodyOf(request);
+  if(!body||body.confirm!=="HAPUS CHAT")return reply({ok:false,code:"AI_DELETE_CONFIRM_REQUIRED",
+   error:"Konfirmasi penghapusan diperlukan."},400);
+  const all=body.all===true;
+  const ids=Array.isArray(body.ids)?body.ids:[];
+  if(!all&&(!ids.length||ids.length>80||ids.some(id=>!isId(id))||
+   new Set(ids).size!==ids.length))
+   return reply({ok:false,code:"AI_DELETE_SELECTION_INVALID",
+    error:"Pilih 1–80 percakapan dari akun ini."},400);
+  if(all&&ids.length)return reply({ok:false,code:"AI_DELETE_SELECTION_INVALID",error:"Pilih semua atau pilih ID tertentu."},400);
+  const rows=await db.prepare("SELECT id FROM ai_threads WHERE user_id=?1"+(all?"":" AND id IN ("+ids.map(()=>"?").join(",")+")"))
+   .bind(user.id,...(all?[]:ids)).all();
+  const owned=rows.results||[];
+  if(!all&&owned.length!==ids.length)
+   return reply({ok:false,code:"AI_DELETE_NOT_OWNED",error:"Ada percakapan yang tidak dimiliki akun ini."},403);
+  if(!owned.length)return reply({ok:true,deletedCount:0});
+  let deleted=0;
+  if(all){
+   const count=await db.prepare("SELECT COUNT(*) AS count FROM ai_threads WHERE user_id=?1").bind(user.id).first();
+   deleted=Number(count?.count||0);
+   await db.batch([
+    db.prepare("DELETE FROM ai_messages WHERE thread_id IN (SELECT id FROM ai_threads WHERE user_id=?1)").bind(user.id),
+    db.prepare("DELETE FROM ai_threads WHERE user_id=?1").bind(user.id)
+   ]);
+  }else{
+   const marks=owned.map(()=>"?").join(",");
+   await db.batch([
+    db.prepare("DELETE FROM ai_messages WHERE thread_id IN ("+marks+")").bind(...owned.map(x=>x.id)),
+    db.prepare("DELETE FROM ai_threads WHERE user_id=?1 AND id IN ("+marks+")").bind(user.id,...owned.map(x=>x.id))
+   ]);
+   deleted=owned.length;
+  }
+  return reply({ok:true,deletedCount:deleted,accountScoped:true});
+ }
  if(path==="/api/ai/delete-message"&&request.method==="POST"){
   const body=await bodyOf(request),id=body?.threadId,messageId=body?.messageId;
   if(!isId(id)||!isId(messageId))return reply({ok:false,error:"ID pesan atau percakapan tidak valid."},400);
