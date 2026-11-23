@@ -30,6 +30,9 @@ try{
   null,{timeout:30000});
  assert.equal(await page.locator("#aryRegMethod").inputValue(),"id");
  assert.equal(await page.locator("#aryRegEmail").isVisible(),false,"ID-only signup must not require email");
+ await page.waitForFunction(()=>/^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value||""),null,{timeout:20000});
+ assert.equal(await page.locator("#aryRegAssignedId").getAttribute("name"),"username",
+   "Password manager must pair the password with ARYANZZ ID, not the full name");
  log("opening","PASS mobile first-visit ID/email signup/login tabs");
  await page.locator("#aryRegName").fill("ARYANZZ MOBILE QA "+new Date().toISOString().slice(0,10));
  await page.locator("#aryRegPassword").fill(password);
