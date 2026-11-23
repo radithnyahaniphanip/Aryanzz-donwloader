@@ -1986,7 +1986,7 @@ function socialNetworkPlan(selected=0){
             }
             // Keep an existing *working* progressive MP4 route. Replace only
             // missing or previously disabled adaptive formats with Railway.
-            if(option.disabled){
+            if(option.disabled||!controls.isDirectMp4At?.(height)){
               option.disabled=false;
               option.dataset.railway="true";
               option.textContent=height+"p · MP4 via Railway (audio+video)";
@@ -2074,7 +2074,7 @@ function socialNetworkPlan(selected=0){
       }finally{
         controller=null;
         if(runIsCurrent()){
-          stop.hidden=true;select.disabled=false;download.disabled=false;check.disabled=false;
+          stop.hidden=true;select.disabled=false;download.disabled=select.options.length===0;check.disabled=false;
           if(controls?.start){controls.start.disabled=false;controls.refreshStart?.();}
         }
       }
@@ -3230,8 +3230,15 @@ function socialNetworkPlan(selected=0){
         refreshOfflineSave();
         actions.append(offlineSave);
       }
+      // Dedicated, visible in-page MP3 job and genuine backend progress.
+      const mp3Panel=make("section","ary-inline-mp3-download");mp3Panel.hidden=true;
+      const mp3Heading=make("b","","MP3 · konversi audio");
+      const mp3Meter=make("progress","ary-inline-mp3-meter");mp3Meter.max=100;mp3Meter.value=0;
+      const mp3Label=make("small","muted","0% · menyiapkan audio…");
+      const mp3Status=make("div","ary-inline-mp3-status");mp3Status.setAttribute("aria-live","polite");
+      mp3Panel.append(mp3Heading,mp3Meter,mp3Label,mp3Status);
       const engineStatus=make("small","youtube-engine-status","");engineStatus.hidden=true;
-      box.append(progress, progressText, progressMeta, engineStatus, actions);
+      box.append(progress, progressText, progressMeta, engineStatus, actions,mp3Panel);
       if(isAudioOnlyCatalog){
         addAudioDiscovery(box,info.title||"");
       }
@@ -3261,12 +3268,25 @@ function socialNetworkPlan(selected=0){
         // The MP3 server consumes only a verified public audio page or YouTube video ID.
         // Do not make an MP4 request or masquerade its bytes as an MP3.
         if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server){
-          const serverOk=await window.ARYANZZAudioMP3.download(url.href,start,progressMeta,Number(audioBitrate.value)||192);
-          if(serverOk)return;
-          // Some public hosts block yt-dlp but supply a separately verified
-          // audio file via Scrapr. Try those source bytes as a second route.
+          mp3Panel.hidden=false;mp3Meter.value=0;
+          mp3Label.textContent="0% · Memproses audio MP3";
+          mp3Status.replaceChildren();
+          const onProgress=({percent,stage})=>{
+            const value=Math.max(0,Math.min(100,Number(percent)||0));
+            mp3Meter.value=value;
+            mp3Label.textContent=value+"% · "+(stage==="ready"?"MP3 siap diunduh":stage==="queued"?"Antrean server":"Konversi MP3");
+          };
+          const serverOk=await window.ARYANZZAudioMP3.download(url.href,start,mp3Status,Number(audioBitrate.value)||192,onProgress);
+          if(serverOk){
+            progress.classList.remove("is-idle","is-indeterminate","is-failed");
+            bar.style.width="100%";progress.setAttribute("aria-valuenow","100");
+            progressText.textContent="MP3 selesai dibuat · tautan Simpan MP3 ada di halaman ini.";
+            progressMeta.textContent="Chrome menerima permintaan unduh. Jika belum tersimpan, tekan Simpan MP3 di kartu audio."; 
+            return;
+          }
+          mp3Label.textContent="Konversi gagal · lihat pesan server dan coba sumber lain";
           if(!(info.formats||[]).some(item=>item.mode==="audio"&&item.downloadUrl&&item.verified===true))return;
-          progressMeta.textContent="Server MP3 ditolak sumber. Mencoba file audio terverifikasi dari penyedia cadangan…";
+          progressMeta.textContent="Konversi server gagal. Mencoba file audio alternatif yang terverifikasi…";
         }
         box.querySelector(".v851-complete-panel")?.remove();
         box.querySelector(".ary-youtube-source-help")?.remove();
@@ -3329,6 +3349,17 @@ function socialNetworkPlan(selected=0){
           activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
         }
       });
+      if(isYouTube){
+        addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId,{
+          mode,quality,start,updateQualityHint,
+          isDirectMp4At:height=>youtubeInstantMp4Formats(info).some(item=>Number(item.height)===Number(height)),
+          refreshStart:()=>{
+            if(mode.value==="video"&&quality.selectedOptions[0]?.dataset.railway==="true"){
+              start.disabled=false;start.textContent="⬇ Unduh MP4 via server";
+            }
+          }
+        });
+      }
       // A direct chat download click can continue after real media format
       // validation. Never send a download when the source has no supported
       // file, or when a subsequent inspection superseded this request.
