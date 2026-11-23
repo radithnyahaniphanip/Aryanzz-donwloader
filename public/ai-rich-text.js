@@ -89,5 +89,19 @@
   }
   target.append(fragment);
  }
- window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags});
+ // Match only equations the server's verified solver accepts, so the
+ // composer does not advertise a cheaper price for unsupported maths.
+ function isElementaryEquation(question){
+  const text=String(question||"").trim();
+  if(!text||text.length>220||(text.match(/=/g)||[]).length!==1||
+   /[<>^√²³]|\\(?:frac|sqrt|begin)/.test(text))return false;
+  const match=text.match(/(^|[^\w])([+\-]?\s*\d{0,5}\s*[xX]\s*(?:[+\-]\s*\d{1,6})?\s*=\s*[+\-]?\s*\d{1,6})(?![\w])/);
+  if(!match)return false;
+  const linear=match[2].replace(/\s+/g,"").toLowerCase().match(/^([+\-]?\d*)x([+\-]\d+)?=([+\-]?\d+)$/);
+  if(!linear)return false;
+  const coefficient=linear[1]===""||linear[1]==="+"?1:linear[1]==="-"?-1:Number(linear[1]);
+  const values=[coefficient,Number(linear[2]||0),Number(linear[3])];
+  return coefficient!==0&&values.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000);
+ }
+ window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation});
 })();
