@@ -10,12 +10,26 @@
 
   // Lazy-load Turnstile ONLY while the Login form is actually visible.
   // Never initialize an iframe beneath a hidden Android account dialog.
-  let loginCaptchaWidgetId=null,loginCaptchaToken="",loginCaptchaLoader=null;
+  // Do not auto-loop on iframe/network errors: preserve the error code for diagnosis.
+  let loginCaptchaWidgetId=null,loginCaptchaToken="",loginCaptchaLoader=null,loginCaptchaErrorCode="";
   function turnstileReady(){
     return config.ready===true&&config.captchaRequired===true&&!!config.captchaSiteKey;
   }
   function loginCaptchaStatus(value){
     const output=$("aryLoginCaptchaStatus");if(output)output.textContent=value;
+  }
+  function loginCaptchaHelp(code){
+    const help=$("aryLoginCaptchaHelp");if(help)help.hidden=!code;
+  }
+  function turnstileFailureMessage(raw){
+    const code=String(raw||"").match(/^\d{3,6}/)?.[0]||"";
+    if(code==="110200")return "Kode 110200: domain ARYANZZ belum diizinkan untuk site key ini. Pengelola perlu menambah hostname di Cloudflare Turnstile.";
+    if(["110100","110110","400020","400070"].includes(code))return "Kode "+code+": konfigurasi site key Turnstile bermasalah. Pengelola perlu memperbaikinya di Cloudflare.";
+    if(code==="200500")return "Kode 200500: iframe Cloudflare tidak tersambung. Coba beralih Wi-Fi/data seluler, matikan VPN atau DNS pemblokir, lalu muat ulang CAPTCHA.";
+    if(code==="200100")return "Kode 200100: ada masalah jam perangkat atau cache browser. Aktifkan tanggal otomatis, lalu buka ulang halaman.";
+    if(code==="110600"||code==="110620")return "Kode "+code+": tantangan kedaluwarsa. Tekan Muat ulang CAPTCHA.";
+    if(code.startsWith("300")||code.startsWith("600"))return "Kode "+code+": tantangan Cloudflare gagal. Coba jaringan atau browser lain.";
+    return "CAPTCHA gagal tersambung"+(code?" (kode "+code+")":"")+". Tekan Muat ulang CAPTCHA. Jika berulang, coba jaringan lain atau cek konfigurasi Turnstile.";
   }
   function loadTurnstileApi(){
     if(window.turnstile?.render)return Promise.resolve(window.turnstile);
@@ -39,6 +53,12 @@
     if(!panel||!target)return;
     panel.hidden=!turnstileReady();
     if(!turnstileReady()||gate?.hidden||$("aryLoginForm")?.hidden)return;
+    if(loginCaptchaWidgetId!==null){
+      if(loginCaptchaErrorCode)loginCaptchaStatus(turnstileFailureMessage(loginCaptchaErrorCode));
+      return;
+    }
+    loginCaptchaErrorCode="";
+    loginCaptchaHelp("");
     loginCaptchaStatus("Memuat CAPTCHA Cloudflare…");
     target.setAttribute("aria-busy","true");
     try{
@@ -47,35 +67,53 @@
       if(loginCaptchaWidgetId===null){
         loginCaptchaWidgetId=api.render(target,{
           sitekey:config.captchaSiteKey,theme:"dark",size:"flexible",
-          action:"aryanzz_login",
+          action:"aryanzz_login",retry:"never",
+          "refresh-expired":"manual",
           callback:token=>{
+            loginCaptchaErrorCode="";
             loginCaptchaToken=String(token||"");
+            loginCaptchaHelp("");
             loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Verifikasi belum berhasil.");
           },
           "expired-callback":()=>{
             loginCaptchaToken="";
-            loginCaptchaStatus("CAPTCHA kedaluwarsa. Ulangi verifikasi.");
+            loginCaptchaStatus("CAPTCHA kedaluwarsa. Tekan Muat ulang CAPTCHA.");
           },
-          "error-callback":()=>{
+          "error-callback":code=>{
             loginCaptchaToken="";
-            loginCaptchaStatus("CAPTCHA tidak dapat dimuat. Coba Muat ulang CAPTCHA.");
+            loginCaptchaErrorCode=String(code||"").match(/^\d{3,6}/)?.[0]||"UNKNOWN";
+            loginCaptchaHelp(loginCaptchaErrorCode);
+            loginCaptchaStatus(turnstileFailureMessage(loginCaptchaErrorCode));
+            return true; // The UI handles this; it does NOT skip server verification.
           }
         });
       }
       if(loginCaptchaWidgetId===undefined||loginCaptchaWidgetId===null)
         throw Error("Widget CAPTCHA tidak terpasang.");
-      loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Selesaikan verifikasi Cloudflare sebelum login.");
+      if(!loginCaptchaErrorCode)
+        loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Selesaikan verifikasi Cloudflare sebelum login.");
     }catch{
       loginCaptchaToken="";
-      loginCaptchaStatus("Gagal memuat CAPTCHA. Periksa jaringan, lalu tekan Muat ulang CAPTCHA.");
+      loginCaptchaErrorCode="SCRIPT_LOAD_FAILED";
+      loginCaptchaHelp(loginCaptchaErrorCode);
+      loginCaptchaStatus("Script CAPTCHA Cloudflare gagal dimuat. Coba jaringan berbeda, lalu Muat ulang CAPTCHA.");
     }finally{target.removeAttribute("aria-busy");}
   }
-  function resetLoginChallenge(){
+  function resetLoginChallenge(hard=false){
     loginCaptchaToken="";
-    if(loginCaptchaWidgetId!==null&&window.turnstile?.reset){
+    if(hard){
+      if(loginCaptchaWidgetId!==null&&window.turnstile?.remove){
+        try{window.turnstile.remove(loginCaptchaWidgetId);}catch{}
+      }
+      loginCaptchaWidgetId=null;
+      loginCaptchaErrorCode="";
+      const target=$("aryLoginCaptcha");if(target)target.replaceChildren();
+      loginCaptchaHelp("");
+    }else if(loginCaptchaWidgetId!==null&&window.turnstile?.reset&&!loginCaptchaErrorCode){
       try{window.turnstile.reset(loginCaptchaWidgetId);}catch{}
     }
-    if(turnstileReady())loginCaptchaStatus("Selesaikan verifikasi Cloudflare sebelum login.");
+    if(turnstileReady()&&!loginCaptchaErrorCode)
+      loginCaptchaStatus("Selesaikan verifikasi Cloudflare sebelum login.");
   }
   const say = (value, error = false) => { if (message) { message.textContent = value; message.classList.toggle("is-error", !!error); } };
   function showModerationBlock(reason){
@@ -610,9 +648,8 @@
     document.querySelectorAll("[data-auth-mode]").forEach(button => button.addEventListener("click", () => mode(button.dataset.authMode)));
     $("aryRegisterForm")?.addEventListener("submit", register); $("aryLoginForm")?.addEventListener("submit", login);
     $("aryLoginCaptchaRetry")?.addEventListener("click",()=>{
-      if(window.turnstile&&loginCaptchaWidgetId!==null){
-        resetLoginChallenge();
-      }else void setupLoginChallenge();
+      resetLoginChallenge(true);
+      void setupLoginChallenge();
     });
     $("aryRegMethod")?.addEventListener("change",()=>{syncRegistrationMode();void ensureAssignedId();});
     $("aryRegisterVerifyForm")?.addEventListener("submit", verifyRegister); $("aryLegacyVerifyForm")?.addEventListener("submit", verifyLegacy);
