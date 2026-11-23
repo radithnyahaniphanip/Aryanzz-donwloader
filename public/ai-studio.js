@@ -209,11 +209,17 @@ function officialMediaPlayer(value){
  const host=url.hostname.toLowerCase();
  let embed=null,label=null;
  if(host==="youtu.be"||host==="youtube.com"||host==="www.youtube.com"||host==="m.youtube.com"){
+  const playlistId=url.searchParams.get("list")||"";
+  if((url.pathname==="/playlist"||!url.searchParams.has("v"))&&/^[A-Za-z0-9_-]{10,80}$/.test(playlistId)){
+   embed="https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(playlistId);
+   label="YouTube · playlist resmi";
+  }else{
   const id=host==="youtu.be"?url.pathname.split("/")[1]:
    url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/live/")?url.pathname.split("/")[2]:
    url.searchParams.get("v");
   if(!/^[A-Za-z0-9_-]{11}$/.test(String(id||"")))return null;
   embed="https://www.youtube-nocookie.com/embed/"+id;label="YouTube · pemutar resmi";
+  }
  }else if(host==="open.spotify.com"){
   const match=url.pathname.match(/\/(track|album|playlist)\/([a-zA-Z0-9]{22})(?:\/|$)/);
   if(!match)return null;embed="https://open.spotify.com/embed/"+match[1]+"/"+match[2];label="Spotify · pemutar resmi";
@@ -397,7 +403,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   wrap.setMessageId=(id,thread)=>{wrap.dataset.messageId=id;wrap.dataset.threadId=thread;deleteButton.disabled=false;};
   wrap.append(actions);
  }
- if(role==="user"){const media=firstOfficialMediaFromText(content);if(media)wrap.append(media);}
+ if(content&&!media){const player=firstOfficialMediaFromText(content);if(player)wrap.append(player);}
  messages.append(wrap);messages.scrollTop=messages.scrollHeight;
  return wrap;
 }
@@ -814,6 +820,7 @@ async function send(){
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text);
     if(file)window.ARYANZZFileWorkspace?.clear();
     if(data.freeMode&&data.free)free=data.free;
     note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API",openrouter:"OpenRouter",ensemble:"Gabungan 2 AI"}[data.provider]||"penyedia API")+" · "+data.engine+".":
@@ -868,14 +875,14 @@ async function showProfile(){
  try{
   const data=await api("profile");
   $("aryAiProfileNickname").value=data.persona?.displayName||"";
-  $("aryAiProfileStyle").value=data.persona?.style||"adaptive";
+  $("aryAiProfileStyle").value="adaptive";
   membership=data.membership||membership;updateCredits(data.balance);
  }catch(e){note(e.message,true);}
  $("aryAiProfileDialog").hidden=false;toggleHistory(false);
 }
 async function saveProfile(){
  try{
-  await post("profile",{displayName:$("aryAiProfileNickname").value,style:$("aryAiProfileStyle").value});
+  await post("profile",{displayName:$("aryAiProfileNickname").value,style:"adaptive"});
   $("aryAiProfileDialog").hidden=true;note("Preferensi gaya AI disimpan di akun.");
  }catch(e){note(e.message,true);}
 }
@@ -981,7 +988,7 @@ document.addEventListener("aryanzz:file-ready",()=>{
  if(busy){note("File siap, tetapi AI masih memproses permintaan sebelumnya. Kirim setelah selesai.",true);return;}
  void send();
 });
-prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
+prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send();}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
 videoDuration?.addEventListener("change",updateCost);
