@@ -2012,6 +2012,10 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
   <div class="ary-auth-intro"><span>AKUN ARYANZZ</span><h1 id="aryAuthTitle">Masuk atau daftar ARYANZZ</h1></div>
   <div class="ary-auth-tabs" id="aryAuthTabs"><button type="button" data-auth-mode="register">Daftar akun</button><button type="button" class="active" data-auth-mode="login">Masuk</button></div>
   <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
+   <label>Jenis pendaftaran<select id="aryRegMethod" aria-label="Pilih cara daftar">
+    <option value="id">Aktifkan ID ARYANZZ · tanpa email</option>
+    <option value="email">Verifikasi email · kode OTP</option>
+   </select></label>
    <label>Nama lengkap<input id="aryRegName" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Nama lengkap kamu" required></label>
    <label>Email aktif<input id="aryRegEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="nama@gmail.com" required></label>
    <label>Password<div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div></label>
