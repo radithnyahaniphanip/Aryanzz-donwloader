@@ -10,22 +10,58 @@
    .replace(/@cf\/[A-Za-z0-9_./-]+/g,"model AI")
    .replace(/@(deepseek|gpt-oss|qwen|gemma|llama|moondream)[\w.-]*/gi,"model AI");
  }
- function mathText(input){
+ // Parse balanced TeX groups without a remote CDN. Text stays escaped through
+ // textContent; unfamiliar macros are kept rather than executed as markup.
+ function mathGroup(source,index){
+  if(source[index]!=="{")return null;
+  let depth=0;
+  for(let i=index;i<source.length;i++){
+   if(source[i]==="{")depth++;
+   if(source[i]==="}"&&--depth===0)return {value:source.slice(index+1,i),end:i+1};
+  }
+  return null;
+ }
+ function mathText(input,depth=0){
   let s=hideInternalTags(input);
-  s=s.replace(/\\(?:dfrac|tfrac|frac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g,(_,a,b)=>"("+a+")⁄("+b+")");
-  s=s.replace(/\(([-\d.]+)\)⁄\(([-\d.]+)\)/g,"$1⁄$2");
-  s=s.replace(/\\sqrt\s*\{([^{}]+)\}/g,(_,x)=>"√("+x+")");
-  s=s.replace(/\\(?:text|mathrm|operatorname)\s*\{([^{}]+)\}/g,"$1");
-  s=s.replace(/\\([a-zA-Z]+)/g,(all,symbol)=>Object.prototype.hasOwnProperty.call(symbols,symbol)?symbols[symbol]:all);
+  if(depth>5)return s;
+  // Nested fractions (including fractions inside fractions) are normalized
+  // in bounded passes, so \frac{\frac12}{3} never leaks as a raw tag.
+  for(let n=0;n<15;n++){
+   const tag=/\\(?:dfrac|tfrac|frac)\s*/g;
+   let match;
+   let updated=false;
+   while((match=tag.exec(s))){
+    const first=mathGroup(s,match.index+match[0].length);
+    if(!first)continue;
+    const secondStart=s.slice(first.end).match(/^\s*/)?.[0]?.length||0;
+    const second=mathGroup(s,first.end+secondStart);
+    if(!second)continue;
+    const numerator=mathText(first.value,depth+1);
+    const denominator=mathText(second.value,depth+1);
+    const simple=x=>/^[+\-−]?\d+(?:[.,]\d+)?$/.test(x);
+    const fraction=simple(numerator)&&simple(denominator)?
+     numerator+"⁄"+denominator:"("+numerator+")⁄("+denominator+")";
+    s=s.slice(0,match.index)+fraction+s.slice(second.end);
+    updated=true;break;
+   }
+   if(!updated)break;
+  }
+  s=s.replace(/\\sqrt\s*\{([^{}]+)\}/g,(_,value)=>"√("+mathText(value,depth+1)+")");
+  s=s.replace(/\\(?:text|textbf|mathrm|mathit|operatorname|boxed|underline|overline)\s*\{([^{}]+)\}/g,"$1");
+  s=s.replace(/\\begin\s*\{cases\}/g,"\n{  ").replace(/\\end\s*\{cases\}/g,"");
+  s=s.replace(/\\(?:begin|end)\s*\{(?:aligned|align\*?|array|gathered|matrix|pmatrix|bmatrix)\}(?:\{[^{}]*\})?/g,"");
+  s=s.replace(/\\\\(?:\s*\[[^\]]+\])?/g,"\n");
+  s=s.replace(/\\left\s*|\\right\s*/g,"");
+  s=s.replace(/\\\{/g,"{").replace(/\\\}/g,"}");
+  s=s.replace(/\\([a-zA-Z]+)/g,(all,symbol)=>
+   Object.prototype.hasOwnProperty.call(symbols,symbol)?symbols[symbol]:all);
   s=s.replace(/\^\{([0-9nx+-]{1,6})\}|\^([0-9nx+-]{1,6})/g,(all,a,b)=>{
    const value=a||b;return [...value].every(ch=>superscript[ch])?[...value].map(ch=>superscript[ch]).join(""):"^"+value;
   });
   s=s.replace(/_\{([0-9+-]{1,5})\}|_([0-9+-]{1,5})/g,(all,a,b)=>{
    const value=a||b;return [...value].every(ch=>subscript[ch])?[...value].map(ch=>subscript[ch]).join(""):"_"+value;
   });
-  s=s.replace(/\\(?:boxed|underline|overline)\s*\{([^{}]+)\}/g,"$1");
-  s=s.replace(/\\(?:begin|end)\{(?:aligned|align|array|gathered)\}/g,"");
-  return s.replace(/\\[,;!]/g," ").replace(/\\left|\\right/g,"");
+  return s.replace(/\\[,;!]/g," ").replace(/&\s*/g," ").replace(/[ \t]+\n/g,"\n").trim();
  }
  function inlineMath(source){
   return String(source||"")
