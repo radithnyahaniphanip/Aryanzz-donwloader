@@ -44,6 +44,12 @@ export function solveVerifiedElementaryMath(question){
 export function isQuickChatQuestion(message,{codeTask=false,hasFile=false}={}){
  const input=String(message||"").trim();
  if(codeTask||hasFile||!input||input.length>165)return false;
+ // A single short school-math example should not trigger three Astra Max
+ // inference passes merely because the user asked for complete steps.
+ const schoolMath=/\b(mtk|matematika|aljabar|persamaan|rumus|soal hitungan)\b/i.test(input);
+ const batch=/\b(?:[4-9]|[1-9]\d+)\s*(?:soal|nomor|contoh|pertanyaan)\b/i.test(input);
+ const advanced=/\b(integral|kalkulus|turunan|limit|trigonometri|matriks|pembuktian|sistem persamaan|statistika|probabilitas)\b/i.test(input);
+ if(schoolMath&&!batch&&!advanced&&input.length<=125)return true;
  if(/\b(buatkan|hasilkan|tuliskan|rancang|makalah|laporan|artikel|presentasi|lengkap|mendalam|ulasan|riset|bandingkan|kritik|tinjauan|analisis|tugas|program|game|website|aplikasi|koding|coding|script|skrip)\b/i.test(input))return false;
  if(/\b(terbaru|hari ini|sekarang|tahun ini|berita|update|terkini|jadwal|harga saat ini|cek web|internet|cari di web|sumber)\b/i.test(input))return false;
  if(/https?:\/\//.test(input))return false;
