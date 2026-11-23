@@ -15,7 +15,7 @@ const d1={prepare(sql){
   async run(){return {meta:{changes:db.prepare(q).run(...parameters()).changes}};}};
 }};
 const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"b".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled",
- RESEND_API_KEY:"test_resend_key",AUTH_EMAIL_FROM:"ARYANZZ <onboarding@resend.dev>"};
+ RESEND_API_KEY:"test_resend_key",AUTH_EMAIL_FROM:"ARYANZZ <onboarding@resend.dev>",AUTH_EMAIL_TEST_RECIPIENT:"qa-approved@resend-example.test"};
 const origin="https://aryanzz.example",jar=new Map();
 const fetchOriginal=globalThis.fetch;
 let sentEmails=[];
