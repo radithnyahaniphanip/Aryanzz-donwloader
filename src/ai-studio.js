@@ -675,7 +675,8 @@ export async function handleAIStudio(request,env){
     if(!await quota(db,"user:"+user.id,"music_discovery",60))return reply({
      ok:false,code:"AI_MEDIA_SEARCH_RATE_LIMIT",error:"Batas pencarian musik tercapai. Coba kembali nanti."},429);
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
-    const answer=mediaLookup.recommendations?"Rekomendasi lagu dari hasil pencarian:":"Hasil musik untuk "+mediaLookup.displayQuery+":";
+    const noun=mediaLookup.kind==="video"?"video":mediaLookup.kind==="playlist"?"playlist":"lagu";
+    const answer=mediaLookup.recommendations?"Pilihan "+noun+" dari pencarian publik:":"Hasil "+noun+" untuk "+mediaLookup.displayQuery+":";
     if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
      .bind(threadId,user.id,"Musik · "+mediaLookup.displayQuery.slice(0,55),now).run();
     const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
