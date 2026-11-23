@@ -59,19 +59,17 @@
  async function onTextFile(event){
   const file=event.target.files?.[0];if(!file)return;
   event.target.value="";
-  if(file.size>512000){window.alert("File teks maksimal 500 KB. Pilih bagian yang ingin dianalisis.");return;}
-  if(!/\.(?:txt|md|csv|json|js|ts|py|html|css|xml|sql|log|ya?ml)$/i.test(file.name)){
-   window.alert("Saat ini lampiran File mendukung teks, CSV, JSON dan kode. PDF atau dokumen biner belum bisa dibaca otomatis.");return;
-  }
-  const raw=await file.text();
-  const remain=4500-composer.value.length-80-file.name.length;
-  if(remain<100){window.alert("Pesan terlalu panjang untuk menambahkan file.");return;}
-  const content=raw.slice(0,Math.max(100,remain-40));
-  composer.value=(composer.value?composer.value+"\n\n":"")+"Analisis isi file "+file.name+":\n"+content+
-    (raw.length>content.length?"\n[Potongan file dibatasi agar pesan tetap aman.]":"");
-  composer.dispatchEvent(new Event("input",{bubbles:true}));
-  close();composer.focus({preventScroll:true});
+  try{
+   if(file.size>256000)throw Error("Editor file mendukung maksimum 250 KB.");
+   if(!/\\.(?:txt|md|csv|json|js|ts|py|java|html|css|xml|sql|log|ya?ml)$/i.test(file.name))
+    throw Error("Pilih file teks/kode. PDF, DOCX, XLSX dan file biner memerlukan pembaca khusus.");
+   const raw=await file.text(),content=raw.slice(0,256000);
+   if(!window.ARYANZZFileWorkspace?.newFile)throw Error("Editor file belum siap. Muat ulang halaman.");
+   window.ARYANZZFileWorkspace.newFile(file.name,content);
+   close();
+  }catch(error){window.alert(String(error?.message||"File tidak dapat dibuka."));}
  }
+
  const moveControls=()=>{
   const advanced=$("aryAiAdvanced"),holder=$("aryAiThinkingPanel");
   if(!advanced||!holder||holder.contains(advanced))return;

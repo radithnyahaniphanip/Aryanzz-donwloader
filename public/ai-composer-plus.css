@@ -58,7 +58,7 @@
 }
 #aiStudio .ary-ai-attachment-chip span{overflow:hidden;text-overflow:ellipsis}
 #aiStudio .ary-ai-attachment-chip button{flex:0 0 auto;border:0;background:transparent;font-size:18px}
-#aiStudio #aryAiPlugins .ary-ai-plugin-hint,#aiStudio #aryAiPlugins .ary-ai-plugin-info,
+#aiStudio #aryAiPlugins .ary-ai-plugin-hint,
 #aiStudio #aryAiPlugins .ary-plugin-text small{display:none!important}
 #aiStudio .ary-ai-plugin-hub .ary-plugin-entry{min-height:67px!important}
 #aiStudio .ary-ai-plugin-hub .ary-plugin-group{margin-top:13px!important}
@@ -68,3 +68,5 @@
  #aiStudio .ary-ai-compose textarea{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-plus-panel{scroll-behavior:auto}}
+
+#aiStudio #aryAiPlugins .ary-ai-plugin-info{display:block!important;max-height:80px;overflow:auto;padding:7px 10px;margin:3px 8px;font:12px/1.4 system-ui;color:#d5def5;background:#222b3c;border-radius:10px}

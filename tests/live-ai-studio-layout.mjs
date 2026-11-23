@@ -138,6 +138,36 @@ async function check(browser,label,width,height,mobile){
    // regular chat/media composer with temporary account-scoped credits.
    await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
    await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:10000});
+   // Exercise the exact phone composer (+) file workflow, without sending
+   // user file contents to any provider or charging credits.
+   await page.waitForFunction(()=>!!window.ARYANZZFileWorkspace,null,{timeout:7000});
+   await page.locator("#aryAiComposerPlus").click();
+   await page.locator("#aryAiPlusNewFile").click();
+   await page.locator("#aryAiFileWorkspace").waitFor({state:"visible",timeout:5000});
+   await page.locator("#aryAiFileName").fill("game-contoh.html");
+   await page.locator("#aryAiFileContent").fill("<!doctype html><html><body><h1>Game lokal</h1></body></html>");
+   await page.locator("#aryAiFileAttach").click();
+   await page.locator("#aryAiFileWorkspace").waitFor({state:"hidden",timeout:5000});
+   await page.locator("#aryAiFileChip").waitFor({state:"visible",timeout:5000});
+   const localFile=await page.evaluate(()=>window.ARYANZZFileWorkspace.current());
+   assert.equal(localFile.name,"game-contoh.html");
+   assert.match(localFile.content,/Game lokal/);
+   await page.locator("#aryAiComposerPlus").click();
+   await page.locator("#aryAiPlusEditFile").click();
+   assert.match(await page.locator("#aryAiFileContent").inputValue(),/Game lokal/,
+    "Opening File Editor must not discard local HTML source");
+   await page.locator("#aryAiFileClose").click();
+   await page.locator("#aryAiComposerPlus").click();
+   await page.locator("#aryAiPlusPlugin").click();
+   await page.locator("#aryAiPlugins").waitFor({state:"visible",timeout:5000});
+   await page.locator("#aryAiPluginSearch").fill("Game HTML5");
+   await page.locator("#aryAiToolsList .ary-plugin-entry").filter({hasText:"Game HTML5"}).click();
+   assert.match(await page.locator("#aryAiPrompt").inputValue(),/game HTML5 satu berkas/i);
+   assert.equal(await page.locator("#aryAiPlugins").isVisible(),false);
+   await page.evaluate(()=>window.ARYANZZFileWorkspace.clear());
+   assert.equal(await page.locator("#aryAiFileChip").isVisible(),false);
+   console.log("PASS "+label+" +file workspace edit/attach and real native Game HTML5 plugin routing");
+
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
    assert.equal(await page.locator("#aryAiQaToggle").count(),0,"No owner-only testing button in public AI Studio");
 

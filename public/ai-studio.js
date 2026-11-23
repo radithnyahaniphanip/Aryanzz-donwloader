@@ -380,6 +380,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   });
   const artifact=role==="assistant"&&!media?codeArtifactFrom(content):null;
   if(artifact){
+   action("✎ Edit file",()=>window.ARYANZZFileWorkspace?.applyAnswer(content));
    if(artifact.ext==="html")action("▶ Preview",()=>previewCode(content));
    action("↓ Kode",()=>downloadCode(content));
    action("⇢ Code to APK",()=>toCodeToApk(content));
@@ -690,11 +691,15 @@ function offerDeviceSpeech(text){
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
- const text=prompt.value.trim()||(attachment?.kind==="image"?"Jelaskan dan analisis foto ini.":"");
+ const file=window.ARYANZZFileWorkspace?.current();
+ const text=prompt.value.trim()||(attachment?.kind==="image"?"Jelaskan dan analisis foto ini.":
+  file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const vision=attachment?.kind==="image";
+ if(vision&&file){note("Kirim foto atau file teks secara terpisah agar analisis keduanya tidak tertukar.",true);return;}
+ if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
  const automatic=!vision&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=vision?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
@@ -709,7 +714,7 @@ async function send(){
  setBusy(true);
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
- const pending=addMessage("user",text,"",requestedThread);
+ const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:""),"",requestedThread);
  const progress=(image||video||music||voice)?createMediaProgress(selectedMode):null;
  const stopThinking=progress?()=>{}:thinkingIndicator();
  progress?.start();
@@ -740,14 +745,15 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const data=await post("chat",{threadId:requestedThread,message:text,model:modelChoice.value,effort:effortChoice.value,provider:providerChoice.value});
+   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:providerChoice.value});
+   if(file)window.ARYANZZFileWorkspace?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(data.freeMode&&data.free)free=data.free;
-    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API"}[data.provider]||"penyedia API")+" · "+data.engine+".":
+    note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API",openrouter:"OpenRouter",ensemble:"Gabungan 2 AI"}[data.provider]||"penyedia API")+" · "+data.engine+".":
    data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
      data.usingFallback?"Jawaban selesai memakai mesin cadangan "+data.engine+" karena mesin pilihan gagal. Model ARYANZZ tetap "+modelChoice.selectedOptions[0]?.textContent+".":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
