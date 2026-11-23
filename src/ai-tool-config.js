@@ -44,13 +44,15 @@ export function normalizeToolConfig(input){
  if(id.startsWith("site-")&&(Object.hasOwn(result,"mode")||Object.hasOwn(result,"prompt")))return null;
  return result;
 }
+export async function listToolConfig(db){
+ await ensureTable(db);
+ const result=await db.prepare("SELECT config_json FROM ai_tool_config ORDER BY updated_at DESC LIMIT 120").all();
+ return (result.results||[]).flatMap(x=>{try{return [JSON.parse(x.config_json)];}catch{return [];}});
+}
 export async function handleToolConfig(request,env,user){
  const db=env.AUTH_DB,url=new URL(request.url);
  if(request.method==="GET"){
-  await ensureTable(db);
-  const result=await db.prepare("SELECT config_json FROM ai_tool_config ORDER BY updated_at DESC LIMIT 120").all();
-  const items=(result.results||[]).flatMap(x=>{try{return [JSON.parse(x.config_json)];}catch{return [];}});
-  return json({ok:true,owner:isGatewayOwner(user),tools:items});
+  return json({ok:true,owner:isGatewayOwner(user),tools:await listToolConfig(db)});
  }
  if(!isGatewayOwner(user))return json({ok:false,code:"OWNER_ONLY",error:"Hanya Owner yang boleh mengatur menu bersama."},403);
  const origin=request.headers.get("origin");
