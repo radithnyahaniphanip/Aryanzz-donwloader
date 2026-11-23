@@ -63,8 +63,9 @@ assert.ok(client.includes('duration:videoRequestedDuration(text)'),
  "Natural-language video duration must reach the actual video endpoint");
 assert.ok(client.includes('text:voiceScript')&&client.includes("voiceText"),
  "Voice media endpoint must receive the supplied script rather than spoken instructions");
-assert.ok(client.includes("progress?.complete()")&&client.includes("progress?.fail(error.message)"),
- "Progress reaches 100 only on success; errors never show a successful completion");
+assert.ok(client.includes("progress?.complete()")&&client.includes("progress?.fail(error.message+refund)")&&
+ client.includes("error.creditsRefunded")&&client.includes("error.refundPending"),
+ "Media UI must only complete on success and surface failed requests with accurate credit refund state");
 assert.ok(client.includes("bukan progres render sebenarnya")&&
  css.includes("#aiStudio .ary-ai-progress-percent"),
  "Media progress must be accessible and disclosed as an estimate, not fabricated provider telemetry");
