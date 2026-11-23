@@ -34,13 +34,17 @@ export function toolBrainFor(message,overrides=[]){
  const recommendations=directory.filter(entry=>entry.pattern.test(query)).slice(0,3)
   .map(({panel,name,description})=>({panel,name,description}));
  return {
-  recommendations,
-  context:"Katalog alat ARYANZZ yang tersedia melalui antarmuka, bukan semua alat otomatis dieksekusi: "+
-   directory.map(t=>t.name+" ["+t.panel+"]: "+t.description).join("; ")+
-   (custom.length?". Alat AI kustom yang diatur Owner: "+custom.map(t=>t.name+": "+t.description).join("; "):"")+
-   ". Alat internet yang benar-benar dapat dijalankan oleh sistem AI hanyalah pencarian web bila tersedia dan pembaca URL publik. "+
-   "Generator gambar/video/audio hanya bisa dijalankan lewat mode AI yang terhubung dengan penyedia dan jatah pengguna. "+
-   "Untuk fitur lain, jelaskan kegunaannya dan arahkan pengguna ke tombol Alat & Plugin atau tombol Buka Alat. "+
-   "Jangan mengklaim sudah membuka, mengedit, mengunduh, atau membangun APK hanya karena alat ada dalam katalog."
+  // The model handles first-party writing, coding, translation, tutoring, data
+  // reasoning and troubleshooting in the conversation itself. A list of
+  // unrelated site panels is not an executable plugin.
+  recommendations:recommendations.filter(x=>/^(codeToApk|audioStudio|editor|imageTools|qrTools|mediaStudio)$/.test(x.panel)),
+  context:"ARYANZZ AI adalah pusat kemampuan bawaan. Permintaan teks seperti membuat kode, program, analisis data CSV/JSON, terjemahan, review kode, menulis dokumen, belajar, troubleshooting, HTML/game dan rancangan UI harus langsung DIKERJAKAN di jawaban chat; jangan menyuruh pengguna memilih menu Alat & Plugin. "+
+   "Daftar kemampuan bawaan untuk pemahaman (sebagian editor memerlukan file dari perangkat): "+
+   directory.map(t=>t.name+": "+t.description).join("; ").slice(0,2600)+
+   (custom.length?". Alat AI kustom: "+custom.map(t=>t.name+": "+t.description).join("; ").slice(0,600):"")+
+   ". Akses web hanya bila fungsi pencarian web/pembaca URL publik benar-benar menghasilkan sumber. "+
+   "Permintaan membuat gambar, video, voice MP3, dan musik original dijalankan oleh router media ARYANZZ sebelum chat; jangan pernah mengaku telah merender file media hanya melalui jawaban teks. "+
+   "Konversi file, editor lokal, pembangunan APK, pengiriman email, dan plugin eksternal tidak dapat dieksekusi tanpa file dan/atau OAuth serta endpoint khusus. Bila belum tersedia, jelaskan kendala secara singkat, berikan hasil teks/kode yang dapat dibuat sekarang, bukan output palsu. "+
+   "Plugin Gmail/Drive/GitHub/Canva/ElevenLabs/iCloud tidak otomatis dipindahkan dari akun ChatGPT dan tidak boleh diakses tanpa izin pemilik akun."
  };
 }
