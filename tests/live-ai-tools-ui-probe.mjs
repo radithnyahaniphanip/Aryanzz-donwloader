@@ -105,6 +105,24 @@ async function check(width,height,isMobile){
   }
   assert.ok(websiteTools.filter(t=>!t.active).every(t=>t.found&&t.membershipMinimum),
    "A first-party website tool that is not membership-gated failed to open");
+  // UI-only paid-member scenario. This overrides the local menu gate within
+  // the disposable browser page; it does NOT grant any real server membership
+  // or make requests to purchase/activate an account.
+  await page.evaluate(()=>{
+   if(!window.ARYANZZMembership?.canAccess)throw Error("Membership navigation missing");
+   window.ARYANZZMembership.canAccess=()=>true;
+  });
+  const memberPanels=[];
+  for(const panel of websitePanels){
+   await page.evaluate(panel=>{
+    const tile=[...document.querySelectorAll("#allTools .tool[data-panel]")]
+     .find(x=>x.dataset.panel===panel);
+    tile?.click();
+   },panel);
+   memberPanels.push({panel,active:await page.locator("#"+panel+".active").count()===1});
+  }
+  assert.equal(memberPanels.filter(x=>x.active).length,websitePanels.length,
+   "All website tools must open under a simulated MAX membership menu gate");
   assert.equal(paidAttempts.length,0,"UI QA must never submit a paid AI request");
   const summary={viewport:width+"x"+height,publicWebsite:origin,
    aiToolRegistry:known.length,aiToolClicks:toolResults.length,
@@ -112,6 +130,8 @@ async function check(width,height,isMobile){
    websitePanelButtons:websitePanels.length,websitePanelRoutesInspected:websiteTools.length,
    websitePanelActive:websiteTools.filter(t=>t.active).length,
    websitePanelMembershipGated:websiteTools.filter(t=>!t.active),
+   simulatedMaxMemberPanelsOpened:memberPanels.filter(x=>x.active).length,
+   simulatedMaxMemberFailures:memberPanels.filter(x=>!x.active),
    mockedApi:true,paidAiRequests:paidAttempts.length,
    pageErrors:errors.slice(0,10)};
   console.log("[ARYANZZ_BROWSER_TOOL_QA] "+JSON.stringify(summary));
