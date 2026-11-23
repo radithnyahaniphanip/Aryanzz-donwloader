@@ -947,9 +947,8 @@ async function saveProfile(){
  }catch(e){note(e.message,true);}
 }
 function refreshProviderOptions(){
- for(const option of [...providerChoice.options]){
-  if(option.value!=="auto")option.remove();
- }
+ // Keep the actual provider options. Entitlements are enforced by server
+ // and each option's disabled state is updated from providerStatus.
  const only=providerChoice.querySelector('option[value="auto"]');
  if(only){only.disabled=false;only.textContent="ARYANZZ AI · Terpadu";providerChoice.value="auto";}
  const permitted=!!membership.active||ownerGatewayAccess;
