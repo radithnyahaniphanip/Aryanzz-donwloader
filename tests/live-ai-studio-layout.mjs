@@ -176,8 +176,8 @@ async function check(browser,label,width,height,mobile){
    assert.match(await page.locator("#aryAiPrompt").inputValue(),/game HTML5 satu berkas/i);
    assert.equal(await page.locator("#aryAiPlugins").isVisible(),false);
    const providers=await page.locator("#aryAiProvider option").allTextContents();
-   assert.ok(providers.length>=5&&providers.some(x=>/Gemini/i.test(x))&&providers.some(x=>/Groq/i.test(x)),
-    "Provider selector must expose supported options without bypassing server entitlements");
+   assert.equal(providers.length,1,"AI provider selection must be unified to one automatic option");
+   assert.match(providers[0],/otomatis/i);
    console.log("PASS "+label+" +file automatic review and reply attachment, unified model and native Game HTML5 plugin");
 
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
