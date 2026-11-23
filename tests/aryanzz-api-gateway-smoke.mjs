@@ -12,14 +12,14 @@ assert.ok(server.includes('callExternalChat(env,provider,messages')&&entry.inclu
 assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
  "OpenAI image generation must be optional and owner-restricted, never public by default");
 assert.ok(ui.includes("imageProvider:providerChoice.value"),"Chat image commands should carry provider intent");
-assert.ok(html.includes('value="auto"')&&html.includes('value="gemini"'),"Owner can select Auto/Gemini from settings");
+assert.ok(html.includes('value="auto"')&&html.includes('value="gemini"')&&html.includes('value="groq"'),"Owner can select Auto/Gemini/Groq from settings");
 
 assert.ok(html.includes('id="aryAiOwnerLoginInfo"')&&html.includes('id="aryAiProviderAvailability"'),
  "Member-facing setup must explain why the Owner key panel is unavailable");
 assert.ok(!html.includes('type="password" name="OPENAI_API_KEY"'),
  "Upstream provider secrets must not be entered in a publicly rendered form");
-assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false});
-assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{auto:true,aryanzz:true,openai:true,anthropic:true,gemini:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{auto:true,aryanzz:true,openai:true,anthropic:true,gemini:false,groq:false});
 assert.equal(canUseExternal({role:"guest"},{active:false}),false);
 assert.equal(canUseExternal({role:"member"},{active:true}),true);
 assert.equal(canUseExternal({role:"owner"},{active:false}),true);
@@ -80,7 +80,7 @@ class FakeD1 {
 const db=new FakeD1(),env={AUTH_DB:db,AI:{run:async()=>({response:"Jawaban ARYANZZ"})},
  ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"unit_test_openai_secret",
  ANTHROPIC_API_KEY:"unit_test_anthropic_secret",OPENAI_CHAT_MODEL:"gpt-4.1-mini",
- ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6",GEMINI_API_KEY:"unit_test_gemini_secret",ARYANZZ_EXTERNAL_IMAGE_ENABLED:"true"};
+ ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6",GEMINI_API_KEY:"unit_test_gemini_secret",GROQ_API_KEY:"unit_test_groq_secret",ARYANZZ_EXTERNAL_IMAGE_ENABLED:"true"};
 const req=(method="GET",body={},origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/gateway/keys",{
  method,headers:method==="GET"?{}:{"content-type":"application/json",origin},body:method==="GET"?undefined:JSON.stringify(body)
 });
@@ -111,6 +111,9 @@ try{
   if(url.includes("generativelanguage.googleapis.com"))return new Response(JSON.stringify({
    candidates:[{content:{parts:[{text:"Jawaban Gemini melalui ARYANZZ"}]}}]
   }),{status:200,headers:{"content-type":"application/json"}});
+  if(url.includes("api.groq.com"))return new Response(JSON.stringify({
+   model:"openai/gpt-oss-120b",choices:[{message:{content:"Jawaban Groq melalui ARYANZZ"}}]
+  }),{status:200,headers:{"content-type":"application/json"}});
   throw Error("Unexpected URL: "+url);
  };
  const messages=[{role:"user",content:"Halo!"}];
@@ -124,6 +127,9 @@ try{
  assert.equal(calls[2].options.headers["x-goog-api-key"],"unit_test_gemini_secret");
  assert.equal(calls[2].options.headers.authorization,undefined);
  assert.equal(JSON.parse(calls[2].options.body).contents[0].role,"user");
+ assert.equal((await callExternalChat(env,"groq",messages)).text,"Jawaban Groq melalui ARYANZZ");
+ assert.equal(calls[3].options.headers.authorization,"Bearer unit_test_groq_secret");
+ assert.equal(JSON.parse(calls[3].options.body).model,"openai/gpt-oss-120b");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"anthropic");
  assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"gemini");
  assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"openai");
