@@ -86,9 +86,27 @@
 #aiStudio .ary-ai-photo-tile img,#aiStudio .ary-ai-photo-sent img{
  display:block;width:100%;height:100%;object-fit:cover;border:1px solid #7b80a4;border-radius:9px
 }
-#aiStudio .ary-ai-photo-tile button{
- position:absolute;right:0;top:0;border:0;border-radius:50%;width:23px;height:23px;
- background:#111d29;color:#fff;line-height:1
+#aiStudio .ary-ai-photo-tile .ary-ai-photo-view{
+ display:block;width:100%;height:100%;padding:0;border:0;border-radius:9px;
+ background:transparent;cursor:zoom-in;overflow:hidden
+}
+#aiStudio .ary-ai-photo-tile .ary-ai-photo-remove{
+ position:absolute;right:2px;top:2px;z-index:1;border:0;border-radius:50%;
+ width:25px;height:25px;padding:0;background:#111d29;color:#fff;line-height:1.2;
+ font-size:20px;cursor:pointer
+}
+.ary-ai-photo-preview{
+ position:fixed;inset:0;z-index:99999;display:flex;align-items:center;
+ justify-content:center;padding:54px 12px 24px;background:rgba(0,0,0,.94)
+}
+.ary-ai-photo-preview img{
+ display:block;width:auto;max-width:100%;max-height:calc(100dvh - 86px);
+ height:auto;object-fit:contain;border-radius:8px
+}
+.ary-ai-photo-preview .ary-ai-photo-preview-close{
+ position:absolute;right:14px;top:12px;background:#25394d;color:white;
+ border:1px solid #648ab4;padding:10px 16px;border-radius:10px;
+ font:600 14px system-ui;cursor:pointer
 }
 #aiStudio .ary-ai-photo-sent{margin-top:7px}
 #aiStudio .ary-ai-photo-sent img{max-height:92px;aspect-ratio:1}
