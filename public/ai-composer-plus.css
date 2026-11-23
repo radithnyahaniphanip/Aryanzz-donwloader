@@ -70,3 +70,31 @@
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-plus-panel{scroll-behavior:auto}}
 
 #aiStudio #aryAiPlugins .ary-ai-plugin-info{display:block!important;max-height:80px;overflow:auto;padding:7px 10px;margin:3px 8px;font:12px/1.4 system-ui;color:#d5def5;background:#222b3c;border-radius:10px}
+
+/* File is now automatic; advanced manual editor stays internal only. */
+#aryAiPlusNewFile,#aryAiPlusEditFile{display:none!important}
+#aiStudio #aryAiAttachmentChip{display:block;max-height:192px;overflow-y:auto}
+#aiStudio .ary-ai-photo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#aiStudio .ary-ai-photo-head button{border:0;background:transparent;color:#cfdcff;font-size:12px}
+#aiStudio .ary-ai-photo-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:100%}
+#aiStudio .ary-ai-photo-tile{position:relative;aspect-ratio:1}
+#aiStudio .ary-ai-photo-tile img,#aiStudio .ary-ai-photo-sent img{
+ display:block;width:100%;height:100%;object-fit:cover;border:1px solid #7b80a4;border-radius:9px
+}
+#aiStudio .ary-ai-photo-tile button{
+ position:absolute;right:0;top:0;border:0;border-radius:50%;width:23px;height:23px;
+ background:#111d29;color:#fff;line-height:1
+}
+#aiStudio .ary-ai-photo-sent{margin-top:7px}
+#aiStudio .ary-ai-photo-sent img{max-height:92px;aspect-ratio:1}
+#aiStudio .ary-ai-result-file{display:flex;flex-direction:column;gap:5px;margin-top:12px;border:1px solid #5d7798;border-radius:12px;padding:12px;background:#152d41}
+#aiStudio .ary-ai-result-file strong{font-size:13px}
+#aiStudio .ary-ai-result-file a{font-size:14px!important}
+#aiStudio .ary-ai-result-file small{font-size:12px;opacity:.8}
+#aiStudio .ary-ai-bulk-bar{display:flex;gap:6px;margin:8px 0}
+#aiStudio .ary-ai-bulk-bar button{flex:1 1 50%;min-width:0;white-space:normal;padding:7px 6px;border-radius:10px}
+#aiStudio .ary-ai-bulk-bar button:disabled{opacity:.44}
+#aiStudio .ary-ai-thread-choice{display:flex;gap:8px;align-items:center;min-width:0;width:100%;margin:2px 0}
+#aiStudio .ary-ai-thread-choice input{flex:0 0 auto;width:18px;height:18px;accent-color:#ad91f3}
+#aiStudio .ary-ai-thread-choice button{min-width:0;flex:1;text-align:left;overflow-wrap:anywhere}
+@media(max-width:390px){#aiStudio .ary-ai-photo-grid{gap:4px}}

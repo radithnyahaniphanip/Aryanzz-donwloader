@@ -7,8 +7,9 @@ import {manageAryanzzKeys,handleAryanzzPublicAPI} from "../src/aryanzz-api-keys.
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const html=read("public/index.html"),ui=read("public/ai-studio.js"),server=read("src/ai-studio.js"),entry=read("src/index.js");
 assert.ok(html.includes('id="aryAiSettingsOpen"')&&html.includes('id="aryAiProvider"')&&html.includes('id="aryAiKeyCreate"'));
-assert.ok(ui.includes('provider:providerChoice.value')&&ui.includes('closeGatewaySettings()'));
-assert.ok(server.includes('runFederatedChat(env,provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'), 'Chat must use authorized federated router; gateway route remains available');
+assert.ok(ui.includes('provider:"auto"')&&ui.includes('closeGatewaySettings()'),
+ "Unified chat must route through auto provider without exposing individual upstreams");
+assert.ok(server.includes('runFederatedChat(env,deepReview?"ensemble":provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'), 'Chat must use authorized federated router; gateway route remains available');
 assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
  "OpenAI image generation must be optional and owner-restricted, never public by default");
 assert.ok(ui.includes("imageProvider:providerChoice.value"),"Chat image commands should carry provider intent");

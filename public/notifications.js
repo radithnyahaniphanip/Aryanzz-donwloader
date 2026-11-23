@@ -30,8 +30,37 @@ function localizeAutomaticNote(note){
 }
 // Older persisted messages lack a reliable delivery timestamp. Clear those
 // one time rather than falsely granting them a new 20-minute lifetime.
+// Old release-feed text contains raw internal filenames and duplicate
+// phrases. Keep useful changes readable on small Android displays.
+const shorten=(value,max=180)=>{
+ const clean=String(value||"").replace(/\s+/g," ").replace(/\b(?:src|public|tests)\/[\w./-]+\b/g,"fitur terkait")
+  .replace(/\b[\w-]+\.(?:js|css|mjs|toml)\b/gi,"fitur terkait")
+  .replace(/Fitur terdampak:\s*/gi,"").replace(/\s*[·|]\s*$/g,"").trim();
+ if(clean.length<=max)return clean;
+ const sliced=clean.slice(0,max-1),end=sliced.lastIndexOf(" ");
+ return sliced.slice(0,end>max*.65?end:sliced.length).replace(/[,:;\s]+$/,"")+"…";
+};
+function digestLine(note){
+ const title=String(note.title||"Pembaruan").replace(/\s*·\s*[a-f0-9]{6}$/i,"");
+ const category=title.split(" · ").slice(1).join(" · ")||"ARYANZZ";
+ const area=shorten(category.replace(/[-_]/g," "),48);
+ const body=String(note.body||"");
+ if(/penyesuaian terkait|pembaruan pada/i.test(body)){
+  const matches=body.match(/(?:perbaiki|tambahkan|hapus|dukung|aktifkan|gabungkan|pindahkan|perbarui|buat)[^.]{8,165}/i);
+  return area+": "+shorten(matches?.[0]||"Perbaikan fungsi dan keandalan diperbarui.",150);
+ }
+ return area+": "+shorten(body,155);
+}
+function tidyReleaseItem(item){
+ if(!String(item.id||"").startsWith("v2-update-"))return item;
+ const details=(Array.isArray(item.details)?item.details:[]).map(d=>
+  shorten(String(d).replace(/^(?:Pembaruan|Fitur baru|Perbaikan bug)\s*·\s*/i,""),220));
+ const title="Pembaruan ARYANZZ";
+ const body="Rangkuman perbaikan terbaru. Ketuk rincian untuk membaca setiap perubahan.";
+ return {...item,title,body,details:[...new Set(details)]};
+}
 items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)&&!String(x.id||"").startsWith("v2-auto-"))
- .map(localizeAutomaticNote)
+ .map(x=>tidyReleaseItem(localizeAutomaticNote(x)))
  .filter(x=>Number(x.createdAt)>Date.now()-NOTIFICATION_TTL_MS&&Number(x.createdAt)<=Date.now()+5000)
  .slice(0,80);
 let seenRelease=getJSON(SEEN_KEY,[]);if(!Array.isArray(seenRelease))seenRelease=[];
@@ -83,13 +112,13 @@ function render(){
 }
 function add(type,title,body,extra={}){
  if(!enabled())return;
- const details=Array.isArray(extra.details)?extra.details.filter(x=>typeof x==="string").slice(0,8).map(x=>x.slice(0,170)):[];
+ const details=Array.isArray(extra.details)?extra.details.filter(x=>typeof x==="string").slice(0,12).map(x=>shorten(x,400)):[];
  const id=String(extra.id||type+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7));
  if(items.some(x=>x.id===id))return;
  const item={id,type:String(type||"update"),title:String(title||"Pemberitahuan").slice(0,130),
-  body:String(body||"").slice(0,420),details,date:extra.date||new Date().toLocaleString("id-ID"),
+  body:shorten(body,700),details,date:extra.date||new Date().toLocaleString("id-ID"),
   createdAt:Date.now(),read:false};
- items.unshift(localizeAutomaticNote(item));items=items.slice(0,80);store();render();
+ items.unshift(tidyReleaseItem(localizeAutomaticNote(item)));items=items.slice(0,80);store();render();
 }
 let releaseLoading=null,lastReleaseCheck=0;
 async function loadReleaseNotes(){
@@ -114,12 +143,7 @@ async function loadReleaseNotes(){
    const newest=String(data.generatedAt||data.date||"").replace(/\D/g,"").slice(0,14);
    const digestId="v2-update-"+(newest||"20261123000000");
    if(!fresh.length||items.some(n=>n.id===digestId))return;
-   const details=fresh.slice(0,7).map(n=>{
-    const title=String(n.title||"Perubahan fitur").replace(/\s*·\s*[a-f0-9]{6}$/i,"");
-    const body=String(n.body||"").slice(0,245);
-    const affected=Array.isArray(n.details)?n.details.find(x=>String(x).startsWith("Fitur terdampak:")):"";
-    return title+": "+body+(affected?" "+affected:"");
-   });
+   const details=fresh.slice(0,9).map(digestLine);
    const areas=[...new Set(fresh.map(n=>{
     const chunks=String(n.title||"").split(" · ");return chunks.slice(1).join(" · ")||"Website";
    }))].slice(0,4);
@@ -129,7 +153,7 @@ async function loadReleaseNotes(){
    seenRelease=[...new Set(seenRelease)].slice(-250);
    safeWrite(SEEN_KEY,seenRelease);
    add("update","ARYANZZ diperbarui · "+String(data.date||"Versi terbaru"),
-    "Bagian diperbarui: "+areas.join(", ")+". Buka rincian untuk melihat fitur, penambahan, dan perbaikan yang benar-benar dipublikasikan.",
+    "Ada "+fresh.length+" perubahan terbaru. Ketuk rincian untuk membaca perbaikan tanpa teks teknis yang terpotong.",
     {id:digestId,date:String(data.date||"").slice(0,20),details});
   }catch(error){console.warn("[ARYANZZ_NOTIF] release_notes_unavailable",String(error?.name||"NetworkError").slice(0,26));}
  })().finally(()=>{releaseLoading=null});
@@ -167,7 +191,7 @@ window.addEventListener("aryanzz:privacy-notifications",()=>{
  if(!enabled())close();render();if(enabled())void loadReleaseNotes();
 });
 window.addEventListener("storage",e=>{
- if(e.key===KEY){const v=getJSON(KEY,[]);items=Array.isArray(v)?v.map(localizeAutomaticNote):[];render()}
+ if(e.key===KEY){const v=getJSON(KEY,[]);items=Array.isArray(v)?v.map(x=>tidyReleaseItem(localizeAutomaticNote(x))):[];render()}
  if(e.key===ENABLED_KEY){if(!enabled())close();render()}
  if(e.key===SEEN_KEY){const v=getJSON(SEEN_KEY,[]);seenRelease=Array.isArray(v)?v:[]}
 });

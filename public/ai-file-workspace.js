@@ -44,6 +44,47 @@
   newFile(file.name,raw);
   notify("File "+file.name+" dibuka. Edit bebas, lalu Lampirkan ke chat atau Unduh file hasilnya.");
  }
+ function fromUpload(payload){
+  // File picker is the one user action needed: do not launch a manual editor.
+  if(!payload||!payload.name||!payload.content)throw Error("File tidak bisa dianalisis.");
+  buffer={name:payload.name,content:String(payload.content),
+   mimeType:payload.mimeType||"text/plain",base64:payload.base64||""};
+  input.value=buffer.name;editor.value=buffer.content;attached=true;sync();close();
+  notify("File "+buffer.name+" siap diperiksa AI.");
+  const prompt=$("aryAiPrompt");
+  if(prompt&&!prompt.value.trim())
+   prompt.value="Periksa file ini, jelaskan masalahnya dan perbaiki bagian yang diperlukan. Keluarkan isi file hasil revisi secara lengkap, bukan hanya saran.";
+  prompt?.dispatchEvent(new Event("input",{bubbles:true}));
+  document.dispatchEvent(new CustomEvent("aryanzz:file-ready",{detail:{name:buffer.name}}));
+ }
+ function fileResult(source,answer,card){
+  if(!source||!answer||!card)return false;
+  const text=String(answer||"");
+  const sourceExt=source.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||"txt";
+  const editorSource=window.ARYANZZParseApkSource?.parse?.(text);
+  const recognized=editorSource&&!editorSource.errors?.length&&editorSource.source;
+  const fenced=text.match(/\x60\x60\x60(?:[a-z0-9_-]+)?\s*\n([\s\S]*?)\n\x60\x60\x60/i);
+  const preserve=["html","css","js","ts","py","java","json","csv","txt","md","xml","sql","yaml","yml","log"].includes(sourceExt);
+  const ext=preserve?sourceExt:"md";
+  const content=recognized&&(editorSource.language==="html"&&ext==="html"||
+   editorSource.language==="python"&&ext==="py"||
+   editorSource.language==="java"&&ext==="java")?editorSource.source:
+   preserve&&fenced?fenced[1].trim():text;
+  const base=source.name.replace(/\.[^.]+$/,"").replace(/[^\w.-]/g,"_").slice(0,60)||"dokumen";
+  const name=base+"-revisi."+ext;
+  const url=URL.createObjectURL(new Blob([content],{type:ext==="html"?"text/html":"text/plain;charset=utf-8"}));
+  const bubble=card.querySelector(".ary-ai-bubble")||card;
+  const box=document.createElement("div");box.className="ary-ai-result-file";
+  const title=document.createElement("strong");title.textContent="▤ File hasil AI: "+name;
+  const link=document.createElement("a");link.href=url;link.download=name;
+  link.textContent="↓ Unduh file hasil revisi";link.className="ary-ai-download-link";
+  const note=document.createElement("small");
+  note.textContent=preserve?"Periksa hasil AI sebelum dipakai; file asli tidak diganti.":
+   "Dokumen Office/PDF diekspor sebagai Markdown. Tata letak/rumus asli tidak otomatis dipertahankan.";
+  box.append(title,link,note);bubble.append(box);
+  setTimeout(()=>URL.revokeObjectURL(url),30*60*1000);
+  return true;
+ }
  function attach(){
   if(!buffer)return notify("Buat atau buka file terlebih dahulu.",true);
   sync();
@@ -88,7 +129,7 @@
  });
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!panel.hidden)close();});
  window.ARYANZZFileWorkspace=Object.freeze({
-  load,newFile,applyAnswer,open,current:()=>attached&&buffer?{name:buffer.name,content:buffer.content}:null,
+  load,newFile,applyAnswer,open,fromUpload,fileResult,current:()=>attached&&buffer?{name:buffer.name,content:buffer.content,mimeType:buffer.mimeType||"text/plain",...(buffer.base64?{base64:buffer.base64}:{})}:null,
   clear:()=>{attached=false;sync();}
  });
 })();

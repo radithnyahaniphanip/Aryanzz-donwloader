@@ -4,7 +4,7 @@
 (()=>{
  "use strict";
  const $=id=>document.getElementById(id);
- let image=null;
+ let photos=[];
  const menu=$("aryAiComposerPlusMenu"),button=$("aryAiComposerPlus"),composer=$("aryAiPrompt");
  if(!menu||!button||!composer)return;
  const chip=$("aryAiAttachmentChip");
@@ -12,62 +12,75 @@
   menu.hidden=true;button.setAttribute("aria-expanded","false");
   const sub=$("aryAiThinkingPanel");if(sub)sub.hidden=true;
  };
- const toggle=()=>{
-  const show=menu.hidden;menu.hidden=!show;button.setAttribute("aria-expanded",String(show));
- };
+ const toggle=()=>{const show=menu.hidden;menu.hidden=!show;button.setAttribute("aria-expanded",String(show));};
  function clearImage(){
-  image=null;if(chip){chip.replaceChildren();chip.hidden=true;}
+  photos=[];renderPhotos();
   for(const id of ["aryAiCameraInput","aryAiPhotoInput"]){if($(id))$(id).value="";}
  }
- function showImage(filename){
-  chip.replaceChildren();chip.hidden=false;
-  const text=document.createElement("span");text.textContent="▧ "+filename+" · dikirim hanya saat kamu tekan Kirim";
-  const remove=document.createElement("button");remove.type="button";remove.textContent="✕";remove.setAttribute("aria-label","Hapus foto");
-  remove.addEventListener("click",clearImage);chip.append(text,remove);
+ function renderPhotos(){
+  if(!chip)return;
+  chip.replaceChildren();chip.hidden=!photos.length;
+  if(!photos.length)return;
+  const header=document.createElement("div");header.className="ary-ai-photo-head";
+  const label=document.createElement("span");label.textContent="Foto siap dianalisis · "+photos.length+"/10";
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Hapus semua";
+  remove.addEventListener("click",clearImage);header.append(label,remove);chip.append(header);
+  const thumbs=document.createElement("div");thumbs.className="ary-ai-photo-grid";
+  photos.forEach((photo,i)=>{
+   const cell=document.createElement("div");cell.className="ary-ai-photo-tile";
+   const img=document.createElement("img");img.src=photo.dataUrl;img.alt="Foto "+(i+1)+": "+photo.name;
+   const x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label","Hapus foto "+(i+1));
+   x.addEventListener("click",()=>{photos.splice(i,1);renderPhotos();});
+   cell.append(img,x);thumbs.append(cell);
+  });
+  chip.append(thumbs);
  }
  const dataUrl=blob=>new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(Error("Gagal membaca foto."));
-  reader.readAsDataURL(blob);
+  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));
+  reader.onerror=()=>reject(Error("Gagal membaca foto."));reader.readAsDataURL(blob);
  });
  async function compactImage(file){
   if(!/^image\/(?:jpeg|png|webp)$/.test(file.type))throw Error("Pilih foto JPG, PNG atau WebP.");
   if(file.size>12*1024*1024)throw Error("Foto maksimal 12 MB sebelum kompresi.");
-  if(!("createImageBitmap" in window)) {
-   if(file.size>1400000)throw Error("Browser ini tidak mendukung kompresi foto besar. Pilih gambar lebih kecil.");
+  if(!("createImageBitmap" in window)){
+   if(file.size>160000)throw Error("Browser tidak dapat mengompresi foto besar. Gunakan Chrome terbaru.");
    return dataUrl(file);
   }
   const bitmap=await createImageBitmap(file);
   try{
-   const ratio=Math.min(1,1100/Math.max(bitmap.width,bitmap.height));
-   const canvas=document.createElement("canvas");
-   canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+   const ratio=Math.min(1,650/Math.max(bitmap.width,bitmap.height));
+   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
    canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
-   canvas.getContext("2d",{alpha:false}).drawImage(bitmap,0,0,canvas.width,canvas.height);
-   return canvas.toDataURL("image/jpeg",0.78);
+   const ctx=canvas.getContext("2d",{alpha:false});
+   if(!ctx)throw Error("Perangkat tidak dapat memproses foto.");
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   let output=canvas.toDataURL("image/jpeg",0.58);
+   if(output.length>220000)output=canvas.toDataURL("image/jpeg",0.36);
+   if(output.length>250000)throw Error("Foto masih terlalu besar setelah kompresi.");
+   return output;
   }finally{bitmap.close?.();}
  }
  async function onPicture(event){
-  const file=event.target.files?.[0];if(!file)return;
+  const chosen=[...(event.target.files||[])];event.target.value="";
+  if(!chosen.length)return;
+  if(chosen.length+photos.length>10){window.alert("Maksimal 10 foto dalam satu percakapan.");return;}
   try{
-   const encoded=await compactImage(file);
-   if(encoded.length>2600000)throw Error("Foto masih terlalu besar. Pilih foto dengan resolusi lebih rendah.");
-   image={kind:"image",name:file.name,dataUrl:encoded};
-   showImage(file.name);close();composer.focus({preventScroll:true});
-  }catch(error){clearImage();window.alert(String(error.message||"Foto gagal dibaca."));}
+   const result=[];
+   for(const file of chosen)result.push({kind:"image",name:file.name,dataUrl:await compactImage(file)});
+   photos.push(...result);renderPhotos();close();composer.focus({preventScroll:true});
+  }catch(error){window.alert(String(error.message||"Foto gagal dibaca."));}
  }
  async function onTextFile(event){
-  const file=event.target.files?.[0];if(!file)return;
-  event.target.value="";
+  const file=event.target.files?.[0];event.target.value="";
+  if(!file)return;
   try{
-   if(file.size>256000)throw Error("Editor file mendukung maksimum 250 KB.");
-   if(!/\\.(?:txt|md|csv|json|js|ts|py|java|html|css|xml|sql|log|ya?ml)$/i.test(file.name))
-    throw Error("Pilih file teks/kode. PDF, DOCX, XLSX dan file biner memerlukan pembaca khusus.");
-   const raw=await file.text(),content=raw.slice(0,256000);
-   if(!window.ARYANZZFileWorkspace?.newFile)throw Error("Editor file belum siap. Muat ulang halaman.");
-   window.ARYANZZFileWorkspace.newFile(file.name,content);
+   if(photos.length)throw Error("Kirim foto terlebih dahulu sebelum mengunggah file dokumen.");
+   const parsed=await window.ARYANZZDocumentImport?.parse?.(file);
+   if(!parsed)throw Error("Pembaca dokumen belum siap. Muat ulang halaman.");
+   if(!window.ARYANZZFileWorkspace?.fromUpload)throw Error("Lampiran file belum siap.");
    close();
-  }catch(error){window.alert(String(error?.message||"File tidak dapat dibuka."));}
+   window.ARYANZZFileWorkspace.fromUpload(parsed);
+  }catch(error){window.alert(String(error?.message||"File tidak dapat diperiksa."));}
  }
 
  const moveControls=()=>{
@@ -121,5 +134,5 @@
  document.addEventListener("pointerdown",event=>{if(!menu.hidden&&!menu.contains(event.target)&&!button.contains(event.target))close()});
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!menu.hidden)close()});
  document.addEventListener("aryanzz:panel-opened",()=>close());
- window.ARYANZZComposerAttachment=Object.freeze({current:()=>image?{...image}:null,clear:clearImage});
+ window.ARYANZZComposerAttachment=Object.freeze({current:()=>photos.length?{kind:"images",photos:photos.map(x=>({...x}))}:null,clear:clearImage});
 })();

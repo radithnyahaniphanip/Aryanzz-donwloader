@@ -43,13 +43,7 @@
   {name:"Adobe Express",icon:"🖼️",group:"Media",desc:"Desain dan media",need:"Membutuhkan integrasi Adobe resmi."}
  ]);
  const MODELS=Object.freeze([
-  {name:"ARYANZZ · Cloudflare",icon:"✦",id:"aryanzz",desc:"Mesin bawaan ARYANZZ"},
-  {name:"ChatGPT · OpenAI API",icon:"◉",id:"openai",desc:"Penyedia teks API"},
-  {name:"Gemini · Google API",icon:"✧",id:"gemini",desc:"Penyedia teks API"},
-  {name:"GroqCloud",icon:"⚡",id:"groq",desc:"Penyedia teks API"},
-  {name:"Claude · Anthropic",icon:"◈",id:"anthropic",desc:"Penyedia teks API"},
-  {name:"OpenRouter",icon:"⇄",id:"openrouter",desc:"Model gratis yang tersedia"},
-  {name:"Gabungan AI",icon:"♧",id:"ensemble",desc:"Bandingkan 2 model terhubung"}
+  {name:"ARYANZZ AI Terpadu",icon:"✦",id:"auto",desc:"Cloudflare + Groq + Gemini + OpenRouter; pemilihan otomatis dan pemeriksaan silang pada High+"}
  ]);
  let states={aryanzz:true};
  const norm=v=>String(v||"").toLocaleLowerCase("id-ID");
