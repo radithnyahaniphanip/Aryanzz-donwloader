@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {handleAuthRequest} from "../src/auth.js";
+import {readFileSync} from "node:fs";
+const db=new DatabaseSync(":memory:");
+db.exec("PRAGMA foreign_keys = ON;");
+const d1={
+ prepare(sql){
+  let args=[];
+  return {
+   bind(...values){args=values;return this;},
+   async first(){return db.prepare(sql).get(...args)||null;},
+   async all(){return {results:db.prepare(sql).all(...args)};},
+   async run(){const result=db.prepare(sql).run(...args);return {success:true,meta:{changes:result.changes}};}
+  };
+ }
+};
+const env={AUTH_DB:d1,AUTH_SESSION_SECRET:"a".repeat(64),ARYANZZ_D1_SCHEMA_BOOTSTRAP:"enabled"};
+const cookieJar=new Map(),origin="https://aryanzz.test";
+function captureCookies(response){
+ for(const raw of response.headers.getSetCookie?.()||[]){
+  const first=raw.split(";")[0],sep=first.indexOf("=");
+  if(sep<1)continue;
+  const name=first.slice(0,sep),value=first.slice(sep+1);
+  if(value)cookieJar.set(name,value);else cookieJar.delete(name);
+ }
+}
+async function send(path,method="GET",body,jar=cookieJar){
+ const headers={origin,"cf-connecting-ip":"198.51.100.72"};
+ if(jar.size)headers.cookie=[...jar].map(([k,v])=>k+"="+v).join("; ");
+ if(body!==undefined)headers["content-type"]="application/json";
+ const res=await handleAuthRequest(new Request(origin+"/api/auth/"+path,{
+  method,headers,...(body!==undefined?{body:JSON.stringify(body)}:{})
+ }),env);
+ if(jar===cookieJar)captureCookies(res);
+ return {status:res.status,body:await res.json(),headers:res.headers};
+}
+const config=await send("config");
+assert.equal(config.status,200);
+assert.equal(config.body.loginReady,true);
+assert.equal(config.body.schemaReady,true);
+assert.equal(config.body.registrationReady,false,"Email verification deliberately disabled without Resend; ID signup should work");
+assert.ok(cookieJar.has("aryanzz_device_lock"),"Config issues original-device lock");
+const guest=await send("guest/bootstrap");
+assert.equal(guest.status,200,JSON.stringify(guest.body));
+assert.equal(guest.body.user.role,"guest");
+assert.ok(cookieJar.has("aryanzz_session"),"Guest bootstrap issues authenticated session");
+const id=guest.body.user.id;
+const initialPassword="StrongQA!Account2026";
+const claim=await send("guest/claim","POST",{fullName:"ARYANZZ QA",password:initialPassword,passwordConfirm:initialPassword,deviceHash:"f".repeat(64)});
+assert.equal(claim.status,200,JSON.stringify(claim.body));
+assert.equal(claim.body.user.id,id,"ID remains unchanged upon activation");
+assert.equal(claim.body.user.role,"member");
+assert.equal(claim.body.user.email,"","Internal synthetic email must not be misrepresented as a mailbox");
+const afterClaim=await send("me");
+assert.equal(afterClaim.body.user.id,id,"Activated session usable immediately");
+await send("logout","POST",{});
+const login=await send("login","POST",{identifier:id,password:initialPassword,deviceHash:"f".repeat(64)});
+assert.equal(login.status,200,JSON.stringify(login.body));
+assert.equal(login.body.user.id,id);
+await send("logout","POST",{});
+const wrongBrowser=await send("reset/id/start","POST",{id},new Map());
+assert.equal(wrongBrowser.status,403,"ID by itself cannot reset a password");
+const start=await send("reset/id/start","POST",{id});
+assert.equal(start.status,200,JSON.stringify(start.body));
+assert.equal(start.body.userId,id);
+assert.match(start.body.token,/^[a-f0-9]{64}$/);
+const newPassword="StrongerQA!Password2026";
+const rejectWrongToken=await send("reset/id/verify","POST",{id,token:"f".repeat(64),password:newPassword,passwordConfirm:newPassword});
+assert.equal(rejectWrongToken.status,403,"Forged reset token is rejected");
+const verify=await send("reset/id/verify","POST",{id,token:start.body.token,password:newPassword,passwordConfirm:newPassword});
+assert.equal(verify.status,200,JSON.stringify(verify.body));
+const reuse=await send("reset/id/verify","POST",{id,token:start.body.token,password:newPassword,passwordConfirm:newPassword});
+assert.equal(reuse.status,403,"Reset token is single use");
+const oldLogin=await send("login","POST",{identifier:id,password:initialPassword,deviceHash:"f".repeat(64)});
+assert.equal(oldLogin.status,401,"Old password invalidated");
+const newLogin=await send("login","POST",{identifier:id,password:newPassword,deviceHash:"f".repeat(64)});
+assert.equal(newLogin.status,200,JSON.stringify(newLogin.body));
+const restored=await send("me");
+assert.equal(restored.body.user.id,id,"Re-login after reset produces valid session");
+const frontend=readFileSync(new URL("../public/auth-gate.js",import.meta.url),"utf8");
+const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
+const guestScript=readFileSync(new URL("../public/guest-access.js",import.meta.url),"utf8");
+assert.ok(frontend.includes('post("/api/auth/reset/id/start"')&&frontend.includes('post("/api/auth/reset/id/verify"'));
+assert.ok(html.includes("Email terdaftar atau ID ARYANZZ"));
+assert.ok(!guestScript.includes('document.cookie = "aryanzz_device_lock="'),"Never overwrite HttpOnly lock cookie from JS");
+console.log("PASS: D1 guest -> ID account -> authenticated login -> logout -> original-device reset -> new login");
