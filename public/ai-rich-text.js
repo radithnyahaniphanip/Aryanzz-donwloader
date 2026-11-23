@@ -23,7 +23,9 @@
   s=s.replace(/_\{([0-9+-]{1,5})\}|_([0-9+-]{1,5})/g,(all,a,b)=>{
    const value=a||b;return [...value].every(ch=>subscript[ch])?[...value].map(ch=>subscript[ch]).join(""):"_"+value;
   });
-  return s.replace(/\\[,;!]/g," ").replace(/\\left|\\right/g,"").replace(/[{}]/g,"");
+  s=s.replace(/\\(?:boxed|underline|overline)\s*\{([^{}]+)\}/g,"$1");
+  s=s.replace(/\\(?:begin|end)\{(?:aligned|align|array|gathered)\}/g,"");
+  return s.replace(/\\[,;!]/g," ").replace(/\\left|\\right/g,"");
  }
  function inlineMath(source){
   return String(source||"")
