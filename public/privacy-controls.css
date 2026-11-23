@@ -42,3 +42,14 @@
 @media(max-width:899px){
  .ary-notifications-panel{top:max(64px,env(safe-area-inset-top));bottom:calc(86px + env(safe-area-inset-bottom));max-height:none;overflow:auto}
 }
+
+/* Human-readable release digests: concise titles, expandable change details. */
+.ary-notif-item{background:#15263c;border-color:#49647f;padding:14px!important}
+.ary-notif-item b{font-size:14px;line-height:1.4}
+.ary-notif-item p{line-height:1.55;font-size:12px}
+.ary-notif-changelog{margin:10px 0 2px;padding:9px 10px;border:1px solid #446482;border-radius:10px;background:#0c2035}
+.ary-notif-changelog summary{cursor:pointer;font:600 12px/1.4 system-ui;color:#a9e9ee}
+.ary-notif-changelog[open] summary{margin-bottom:8px}
+.ary-notif-detail-list{margin:6px 0;line-height:1.6;color:#d8e7f0}
+.ary-notif-detail-list li{margin:6px 0}
+.ary-notif-countdown{display:none!important}
