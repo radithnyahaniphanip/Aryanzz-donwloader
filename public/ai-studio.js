@@ -475,7 +475,7 @@ window.addEventListener("aryanzz:tools-updated",initTools);
 function syncWebsiteTools(){
  const list=$("aryAiToolsList");
  const overrides=window.ARYANZZ_TOOL_CONFIG||[];
- const siteConfig=panel=>overrides.find(t=>t.id==="site-"+panel)||{};
+ const siteConfig=panel=>overrides.find(t=>t.id==="site-"+String(panel).toLowerCase())||{};
  // All tools can be inserted dynamically after initial page load.
  // Refresh when the user opens this panel, without creating duplicate cards.
  for(const card of list.querySelectorAll(".ary-ai-site-tool,.ary-ai-unified-tools-heading"))card.remove();
