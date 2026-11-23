@@ -151,7 +151,7 @@ async function check(browser,label,width,height,mobile){
    });
    const revised=page.locator("#aryAiMessages .ary-ai-result-file").last();
    await revised.locator("a[download]").waitFor({state:"visible",timeout:15000});
-   assert.match(await revised.locator("a[download]").getAttribute("download"),/game-contoh-revisi\\.html/);
+   assert.equal(await revised.locator("a[download]").getAttribute("download"),"game-contoh-revisi.html");
    assert.equal(await page.locator("#aryAiFileWorkspace").isVisible(),false);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiPlusPlugin").click();
