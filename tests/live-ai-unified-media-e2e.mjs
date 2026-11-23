@@ -89,9 +89,6 @@ async function run(viewport,mobile){
    await page.locator("#aryAiPrompt").fill(scenario.text);
    const before=calls.length;
    await page.locator("#aryAiSend").click();
-   await page.waitForFunction(n=>
-    document.querySelectorAll("#aryAiMessages .ary-ai-message.is-assistant:not(.ary-ai-thinking)").length>=n,
-    scenario.kind==="chat"?count+1:count+1,{timeout:12000}).catch(()=>{});
    await page.waitForFunction(()=>document.querySelector("#aryAiSend")?.disabled===false,null,{timeout:15000});
    const latest=calls.slice(before).find(x=>["chat","image","video","voice","music"].includes(x.key));
    assert.equal(latest?.key,scenario.kind,"Incorrect unified intent routing: "+scenario.text);
