@@ -301,9 +301,25 @@ export async function handleAIStudio(request,env){
  const url=new URL(request.url),path=url.pathname;
  if(!path.startsWith("/api/ai/"))return reply({ok:false,error:"Endpoint AI tidak ditemukan."},404);
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
- if(path==="/api/ai/status"&&request.method==="GET")
-  return reply({ok:true,ready:!!env.AI&&typeof env.AI.run==="function",videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
-   storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
+ if(path==="/api/ai/status"&&request.method==="GET"){
+  const aiReady=typeof env.AI?.run==="function";
+  const flags={video:env.ARYANZZ_VIDEO_ENABLED==="true",
+   voice:env.ARYANZZ_VOICE_ENABLED==="true",
+   music:env.ARYANZZ_MUSIC_ENABLED==="true"};
+  return reply({ok:true,ready:aiReady,videoEnabled:aiReady&&flags.video,videoModel:"pruna/p-video",
+   voiceEnabled:aiReady&&flags.voice,voiceModel:"xai/grok-tts",
+   musicEnabled:aiReady&&flags.music,musicModel:"google/lyria-3",
+   webSearchAvailable:typeof env.AI?.websearch==="function",
+   chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
+   providerReadiness:{probeType:"configuration-only",liveInferenceVerified:false,
+    chat:aiReady?"binding-configured":"binding-missing",
+    image:aiReady||configuredOpenAIImage(env)?"provider-configured":"provider-missing",
+    video:aiReady&&flags.video?"configured-not-verified":"disabled-or-unavailable",
+    voice:aiReady&&flags.voice?"configured-not-verified":"disabled-or-unavailable",
+    music:aiReady&&flags.music?"configured-not-verified":"disabled-or-unavailable"},
+   storage:"Cloudflare D1",imagesPermanent:false,
+   info:"Status penyedia berarti konfigurasi tersedia, bukan jaminan generator berhasil. Selesaikan QA dengan media asli sebelum membuka akses pelanggan."});
+ }
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Sesi ARYANZZ belum tersedia. Muat ulang halaman agar ID pengunjung aktif."},401);
  await ensureTables(env.AUTH_DB);
