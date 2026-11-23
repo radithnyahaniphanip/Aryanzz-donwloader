@@ -32,4 +32,6 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
-        run: node tests/live-ai-tools-ui-probe.mjs
+        run: |
+          node tests/live-ai-tools-ui-probe.mjs
+          node tests/live-ai-unified-media-e2e.mjs
