@@ -22,6 +22,8 @@ export function musicLookupIntent(text,previousUserText=""){
   !/^(?:halo|hai|hello|oke|ok|ya|iya|makasih|terima kasih)$/i.test(input)){
   query=input;followup=true;
  }else return null;
+ const specified=query.match(/(?:genre(?:\s*nya)?|judul(?:\s*lagu)?|lagu)\s*[:=-]\s*["\u201c]?([^"\u201d?.!]+)/i);
+ if(specified)query=specified[1];
  query=query.replace(/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|yang|yg|dari|judul|genre|tentang)\s+)+/i,"")
   .replace(/\b(?:dong|nih|deh|ya|aja|saja|tolong|please)\s*$/i,"").trim()
   .replace(/[?!.,;:]+$/g,"").trim().slice(0,100);
