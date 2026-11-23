@@ -486,6 +486,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <link rel="stylesheet" href="/desktop-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/ai-composer-plus.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
 
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
@@ -962,7 +963,23 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       <button id="aryAiExport" type="button">Unduh file</button><button id="aryAiSaveCode" type="button">Unduh kode</button><button id="aryAiRunCode" type="button">Preview HTML/game</button><button id="aryAiToApk" type="button">⇢ Code to APK</button><button id="aryAiPrint" type="button">Cetak / PDF</button>
      </div>
     </details>
-    <form class="ary-ai-compose" id="aryAiForm"><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
+    <div id="aryAiComposerPlusMenu" class="ary-ai-plus-panel" hidden aria-label="Tambah ke percakapan">
+      <div class="ary-ai-plus-actions">
+       <button id="aryAiPlusCamera" type="button">📷 <span>Kamera</span></button>
+       <button id="aryAiPlusPhoto" type="button">▧ <span>Foto</span></button>
+       <button id="aryAiPlusFile" type="button">▤ <span>File</span></button>
+       <button id="aryAiPlusPlugin" type="button">⌘ <span>Plugin</span></button>
+       <button id="aryAiPlusThink" type="button" aria-expanded="false">◉ <span>Berpikir lebih keras</span></button>
+      </div>
+      <div id="aryAiThinkingPanel" hidden>
+       <strong>Model dan kemampuan penalaran</strong>
+      </div>
+     </div>
+     <div id="aryAiAttachmentChip" class="ary-ai-attachment-chip" hidden aria-live="polite"></div>
+     <input id="aryAiCameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+     <input id="aryAiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+     <input id="aryAiFileInput" type="file" accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.sql,.log,.yml,.yaml" hidden>
+     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file, plugin atau penalaran" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
      <button type="submit" id="aryAiSend" aria-label="Kirim pesan">➤</button></form>
     <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan AI…</p><span id="aryAiCost">1 Credits / pesan</span></div>
    </div>
@@ -1843,6 +1860,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/ai-chat-intent.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-composer-plus.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-tool-settings.js?v=__ARYANZZ_VERSION__" defer></script>
 
 <script src="/membership-ui.js?v=__ARYANZZ_VERSION__" defer></script>
