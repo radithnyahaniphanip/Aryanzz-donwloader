@@ -40,6 +40,26 @@ async function limitedRead(response){
 }
 export async function readPublicWebsite(env,rawUrl){
  let url=validatePublicUrl(rawUrl);if(!url)throw Error("SITE_URL_INVALID");
+ // Public YouTube videos expose basic oEmbed metadata without private account
+ // cookies or a paid YouTube API key. This is NOT the transcript or video bytes.
+ const host=url.hostname.toLowerCase();
+ if(["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be"].includes(host)){
+  const videoId=(host.endsWith("youtu.be")?url.pathname.split("/")[1]:
+   url.searchParams.get("v")||url.pathname.match(/^\\/(?:shorts|live|embed)\\/([A-Za-z0-9_-]{11})/)?.[1])||"";
+  if(/^[A-Za-z0-9_-]{11}$/.test(videoId)){
+   const canonical="https://www.youtube.com/watch?v="+videoId;
+   const endpoint="https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(canonical);
+   const response=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(7000),cache:"no-store"});
+   if(!response.ok||Number(response.headers.get("content-length")||0)>100000)throw Error("SITE_FETCH_FAILED");
+   const data=await response.json().catch(()=>null);
+   if(!data||typeof data.title!=="string")throw Error("SITE_NO_READABLE_TEXT");
+   const title=data.title.slice(0,220),author=String(data.author_name||"").slice(0,150);
+   return {url:canonical,title,description:"YouTube · "+author,
+    text:"Metadata video YouTube publik. Judul: "+title+". Kanal: "+author+
+     ". Video: "+canonical+". Transkrip, seluruh audio, dan isi video TIDAK diakses oleh oEmbed. Jangan mengarang isi atau durasi video.",
+    truncated:false,kind:"youtube-metadata"};
+  }
+ }
  const own=validatePublicUrl(env.ARYANZZ_PUBLIC_ORIGIN||"");
  let response;
  for(let i=0;i<3;i++){
