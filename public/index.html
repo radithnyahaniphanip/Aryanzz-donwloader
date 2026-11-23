@@ -487,6 +487,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-composer-plus.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/ai-file-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
 
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
@@ -968,6 +969,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
        <button id="aryAiPlusCamera" type="button">📷 <span>Kamera</span></button>
        <button id="aryAiPlusPhoto" type="button">▧ <span>Foto</span></button>
        <button id="aryAiPlusFile" type="button">▤ <span>File</span></button>
+       <button id="aryAiPlusNewFile" type="button">📝 <span>Buat file baru</span></button>
+       <button id="aryAiPlusEditFile" type="button">✎ <span>Editor file</span></button>
        <button id="aryAiPlusPlugin" type="button">⌘ <span>Plugin</span></button>
        <button id="aryAiPlusThink" type="button" aria-expanded="false">◉ <span>Berpikir lebih keras</span></button>
       </div>
@@ -976,6 +979,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       </div>
      </div>
      <div id="aryAiAttachmentChip" class="ary-ai-attachment-chip" hidden aria-live="polite"></div>
+     <div id="aryAiFileChip" hidden aria-live="polite"></div>
      <input id="aryAiCameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
      <input id="aryAiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
      <input id="aryAiFileInput" type="file" accept=".txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.sql,.log,.yml,.yaml" hidden>
@@ -984,6 +988,21 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan AI…</p><span id="aryAiCost">1 Credits / pesan</span></div>
    </div>
   </div>
+ </div>
+ <div id="aryAiFileWorkspace" role="dialog" aria-modal="true" aria-label="Editor file ARYANZZ" hidden>
+  <section class="ary-file-editor">
+   <header><strong>▤ ARYANZZ File Workspace</strong><button id="aryAiFileClose" type="button" aria-label="Tutup editor file">✕ Tutup</button></header>
+   <label for="aryAiFileName">Nama file</label>
+   <input id="aryAiFileName" autocomplete="off" spellcheck="false" value="dokumen.md" aria-label="Nama file, lengkap dengan ekstensi">
+   <label for="aryAiFileContent">Konten file (edit langsung)</label>
+   <textarea id="aryAiFileContent" spellcheck="false" aria-label="Isi file yang dapat diedit" placeholder="Tulis teks, dokumen, HTML, CSS, JavaScript, Python, JSON, CSV atau kode lain..."></textarea>
+   <div class="ary-file-actions">
+    <button id="aryAiFileCreate" type="button">＋ File baru</button>
+    <button id="aryAiFileAttach" type="button">📎 Lampirkan ke AI</button>
+    <button id="aryAiFileDownload" type="button">↓ Unduh file</button>
+   </div>
+   <p id="aryAiFileStatus" role="status" aria-live="polite">File bekerja di browser. Isi dikirim ke AI hanya bila dilampirkan lalu pengguna menekan Kirim.</p>
+  </section>
  </div>
  <div id="aryAiCodePreview" class="ary-ai-code-dialog" role="dialog" aria-label="Preview game atau halaman HTML" hidden>
   <header><strong>Preview HTML / Game</strong><button type="button" id="aryAiPreviewClose">✕ Tutup</button></header>
@@ -1863,6 +1882,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-composer-plus.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-file-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-tool-settings.js?v=__ARYANZZ_VERSION__" defer></script>
 
 <script src="/membership-ui.js?v=__ARYANZZ_VERSION__" defer></script>
