@@ -24,10 +24,18 @@ export function aiFinishReason(data){
 export function aiErrorCategory(error){
  const code=String(error?.code||error?.status||"");
  const message=String(error?.message||"").toLowerCase();
- if(["401","403"].includes(code)||/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
- if(code==="429"||/rate.?limit|quota|exceed|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
- if(code==="410"||code==="5028"||/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
- if(code==="503"||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
+ // Respect explicit HTTP status before provider wording. "Capacity
+ // exceeded" on HTTP 503 is not an exhausted account quota: it is eligible
+ // for a bounded model failover. Only 429 and billing/quota indicators are
+ // hard quota stops.
+ if(["401","403"].includes(code))return "AUTH";
+ if(code==="429")return "QUOTA";
+ if(code==="410"||code==="5028"||code==="404")return "MODEL";
+ if(code==="503"||code==="502"||code==="504")return "CAPACITY";
+ if(/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
+ if(/rate.?limit|quota|insufficient.?balance|neuron|payment|billing|account.?limit.?exceed/.test(message))return "QUOTA";
+ if(/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
+ if(/busy|overload|capacity|timeout|temporar|service unavailable|resource.?exhausted/.test(message))return "CAPACITY";
  return "INFERENCE";
 }
 // A specific model may be disabled even when other Cloudflare Workers AI
