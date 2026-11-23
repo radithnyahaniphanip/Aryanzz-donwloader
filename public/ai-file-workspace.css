@@ -1,0 +1,18 @@
+/* Isolated in-browser file editor: no service permission or backend storage. */
+#aiStudio #aryAiFileChip[hidden],#aryAiFileWorkspace[hidden]{display:none!important}
+#aiStudio #aryAiFileChip{display:flex;align-items:center;justify-content:space-between;margin:5px 0 8px;padding:8px 12px;gap:8px;background:#21344b;color:#eef4ff;border-radius:10px;font:12px system-ui}
+#aiStudio #aryAiFileChip button{border:0;background:transparent;color:inherit;font-size:17px}
+#aryAiFileWorkspace{position:fixed;inset:0;z-index:10020;background:rgba(7,10,17,.9);color:#fff;display:flex;align-items:center;justify-content:center;padding:12px}
+#aryAiFileWorkspace[hidden]{display:none!important}
+#aryAiFileWorkspace .ary-file-editor{width:min(100%,960px);height:min(92dvh,880px);display:flex;flex-direction:column;background:#181c27;border:1px solid #586074;border-radius:18px;padding:14px;gap:10px}
+#aryAiFileWorkspace header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#aryAiFileWorkspace header strong{font-size:16px}
+#aryAiFileWorkspace button{padding:9px 12px;border:1px solid #586074;border-radius:9px;background:#293147;color:#fff}
+#aryAiFileWorkspace input,#aryAiFileWorkspace textarea{width:100%;background:#0d1420;color:#f4f4f7;border:1px solid #535b70;border-radius:10px;padding:11px}
+#aryAiFileWorkspace input{font:14px system-ui}
+#aryAiFileWorkspace textarea{flex:1;min-height:180px;resize:none;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+#aryAiFileWorkspace .ary-file-actions{display:flex;gap:8px;flex-wrap:wrap}
+#aryAiFileWorkspace #aryAiFileAttach{background:#445ac4;border-color:#768af2}
+#aryAiFileWorkspace #aryAiFileStatus{font:12px/1.5 system-ui;color:#cad5e6;margin:0;overflow-wrap:anywhere}
+#aryAiFileWorkspace #aryAiFileStatus[data-error="true"]{color:#ffbcaf}
+@media(max-width:480px){#aryAiFileWorkspace{padding:0}#aryAiFileWorkspace .ary-file-editor{height:100dvh;border-radius:0;padding:12px}#aryAiFileWorkspace .ary-file-actions button{flex:1 1 42%}}
