@@ -54,7 +54,8 @@ assert.ok(client.includes('post("music"')&&html.includes('value="music"'),"Origi
 for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED"]){
  assert.ok(read("wrangler.toml").includes(flag+' = "true"'),flag+" owner opt-in must be enabled");
 }
-assert.ok(api.includes("if(!membership.active)")&&api.includes("reserved.refund()"),"Media routes need membership and failed-credit refunds");
+assert.ok(api.includes("reserveAiRequest(db,user,membership,cost")&&api.includes("refundFailedAi(charged,reserved)"),"Media requests must reserve eligible account credits and refund failed operations");
+assert.ok(!api.includes("AI_IMAGE_MEMBER_ONLY"),"Activated Free users may use earned welcome credits for images");
 assert.ok(api.includes("const renderSteps=Math.min(8,"),"FLUX image steps must never exceed 8");
 const tools=read("public/ai-tools-catalog.js");
 for(const id of ["voice-over","social","music","downloads","security","game"]){
