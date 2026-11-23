@@ -858,7 +858,10 @@ async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
  const file=window.ARYANZZFileWorkspace?.current();
+ const localMedia=window.ARYANZZLocalMedia?.current?.()||null;
  const text=prompt.value.trim()||(attachment?.kind==="images"?"Jelaskan dan analisis foto-foto ini secara berurutan.":
+  localMedia?.kind==="video"?"Jelaskan apa yang terlihat dalam beberapa frame video ini.":
+  localMedia?.kind==="audio"?"Periksa format dan metadata audio ini.":
   file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
@@ -866,10 +869,10 @@ async function send(){
  const vision=attachment?.kind==="images";
  const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
- if(vision&&file){note("Kirim foto atau file teks secara terpisah agar analisis keduanya tidak tertukar.",true);return;}
+ if((vision&&file)||(localMedia&&(vision||file))){note("Kirim satu jenis lampiran pada tiap permintaan untuk menghindari salah pemrosesan.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
- const automatic=!vision&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=vision?"chat":automatic?.kind||mode.value;
+ const automatic=!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=vision||localMedia?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
@@ -882,7 +885,7 @@ async function send(){
  setBusy(true);
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
- const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:""),"",requestedThread);
+ const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:localMedia?"\n▤ Lampiran media: "+localMedia.file.name:""),"",requestedThread);
  if(vision){
   const bubble=pending.querySelector(".ary-ai-bubble");
   const grid=document.createElement("div");grid.className="ary-ai-photo-grid ary-ai-photo-sent";
@@ -897,7 +900,27 @@ async function send(){
  progress?.start();
  prompt.value="";
  try{
-  if(enhancePhoto){
+  if(localMedia?.kind==="video"){
+   const samples=await window.ARYANZZLocalMedia.frames(localMedia);
+   const times=samples.frames.map(x=>x.second+" dtk").join(", ");
+   const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
+    ". Ini hanya frame pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video.";
+   const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
+   window.ARYANZZLocalMedia.clear();
+   if(requestedView===viewVersion){
+    threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
+    pending.setMessageId?.(data.userMessageId,data.threadId);
+    const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    revealReply(answerCard);updateCredits(data.credits);
+    note("Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
+   }
+   await listThreads();
+  }else if(localMedia?.kind==="audio"){
+   const resultCard=addMessage("assistant","Audio lokal diterima. Metadata dan pratinjau tersedia.");
+   window.ARYANZZLocalMedia.showAudio(resultCard,localMedia);
+   window.ARYANZZLocalMedia.detach();
+   note("Pratinjau audio tersedia tanpa kredit AI. Analisis suara/transkrip belum terhubung.");
+  }else if(enhancePhoto){
    const resultCard=addMessage("assistant","Foto disesuaikan kualitasnya secara lokal.");
    for(let i=0;i<attachment.photos.length;i++){
     if(requestedView!==viewVersion)break;
