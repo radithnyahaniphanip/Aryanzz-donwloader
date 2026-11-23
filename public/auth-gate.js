@@ -312,7 +312,7 @@
   async function login(event) {
     event.preventDefault();
     const enteredIdentifier=$("aryLoginIdentifier").value.trim(),password=$("aryLoginPassword").value;
-    const validEntered=/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(enteredIdentifier);
+    const validEntered=/^ARY-[A-Z0-9]{10}$/i.test(enteredIdentifier)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enteredIdentifier);
     // Mobile Chrome password managers can replace the ARY ID with the signup
     // full name when focus moves to the password field. A successful original-
     // device reset provides a server-verified ID; prefer that ID only if the
@@ -322,7 +322,7 @@
     if(identifier!==enteredIdentifier)$("aryLoginIdentifier").value=identifier;
 
     if (!identifier || !password) return say("Masukkan email/ID dan password.", true);
-    if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(identifier))
+    if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier))
       return say("Kolom login harus memakai ID ARYANZZ (ARY-XXXXXXXXXX) atau email, bukan nama lengkap. Periksa autofill Chrome.",true);
     const button = $("aryLoginSubmit"); button.disabled = true; button.textContent = "Memeriksa…";
     try {
