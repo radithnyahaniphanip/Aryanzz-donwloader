@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {runInNewContext} from "node:vm";
+import {searchYouTubePlaylists} from "../src/ai-playlist-search.js";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const client=read("public/ai-media-chat.js");
+const server=read("src/ai-studio.js");
+const index=read("public/index.html");
+const css=read("public/ai-composer-plus.css");
+const chat=read("public/ai-studio.js");
+const worker=read("src/index.js");
+
+for(const path of ["public/ai-media-chat.js","public/ai-studio.js","public/ai-composer-plus.js",
+ "src/ai-studio.js","src/ai-playlist-search.js","src/index.js","src/ai-enhancements.js"])
+ execFileSync(process.execPath,["--check",new URL("../"+path,import.meta.url).pathname],{stdio:"pipe"});
+
+assert.ok(index.includes('src="/ai-media-chat.js?v=__ARYANZZ_VERSION__"'),"media search script must load");
+assert.ok(worker.includes('url.pathname==="/api/media/playlist-search"'),"real playlist search endpoint required");
+assert.ok(css.includes("ary-ai-plus-breathe")&&css.includes("prefers-reduced-motion"),"idle and accessible motion");
+assert.ok(css.includes(".ary-ai-media-finder"),"in-chat result styling required");
+assert.ok(chat.includes("event.ctrlKey||event.metaKey"),"Enter must add a newline instead of sending");
+assert.ok(chat.includes('window.ARYANZZMediaChat?.attach?.(response,text)'),"results must attach to actual assistant messages");
+assert.ok(server.includes('AI_GEMINI_VISION_HTTP_')&&server.includes("inlineData"),"real Gemini image fallback required");
+assert.ok(server.includes("await refundFailedAi(charged,reserved)"),"provider error must refund credits");
+
+const context={document:{getElementById:id=>id==="aiStudio"?{}:null},window:{}};
+runInNewContext(client,context);
+const intent=context.window.ARYANZZMediaChat.intentOf;
+assert.equal(intent("aku mau liat playlist windah basudara")?.kind,"playlist");
+assert.equal(intent("aku mau liat playlist windah basudara")?.query.toLowerCase(),"windah basudara");
+assert.equal(intent("mau setel music yg genre nya : amnesia bisa diplay disini")?.query.toLowerCase(),"amnesia");
+assert.equal(intent("putar lagu Tabola Bale")?.query,"Tabola Bale");
+assert.equal(intent("cari DJ Tabola Bale")?.kind,"media");
+assert.equal(intent("buat musik original jazzy"),null,"song creation must not start media search");
+assert.equal(intent("hai"),null);
+
+const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
+ method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-invalid-2026"},
+ body:JSON.stringify({query:"x"})
+}),{});
+assert.equal(invalid.status,400,"empty search rejected without outbound lookup");
+
+const fetchOriginal=globalThis.fetch;
+try{
+ globalThis.fetch=async()=>new Response(JSON.stringify({items:[{
+  id:{playlistId:"PLw1nd4hb4sud4r4"},snippet:{title:"Video Game Windah",
+   channelTitle:"Channel Gaming",thumbnails:{medium:{url:"https://i.ytimg.com/vi/abc12345678/mqdefault.jpg"}}}
+ }]}),{status:200,headers:{"content-type":"application/json"}});
+ const official=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
+  method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-api-2026"},
+  body:JSON.stringify({query:"Windah Basudara"})
+ }),{YOUTUBE_DATA_API_KEY:"test-key"});
+ const result=await official.json();
+ assert.equal(official.status,200);
+ assert.equal(result.verifiedType,"playlist");
+ assert.equal(result.results[0].kind,"playlist");
+ assert.ok(result.results[0].url.includes("playlist?list="));
+ assert.ok(result.results[0].embed.startsWith("https://www.youtube-nocookie.com/embed/videoseries"));
+
+ globalThis.fetch=async()=>new Response(JSON.stringify({contents:{
+  playlistRenderer:{playlistId:"PLs1mulated1234",title:{runs:[{text:"Gaming series"}]},
+   shortBylineText:{runs:[{text:"Creator"}]},thumbnails:[{thumbnails:[]}]}
+ }}),{status:200,headers:{"content-type":"application/json"}});
+ const fallback=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
+  method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-public-2026"},
+  body:JSON.stringify({query:"gaming series"})
+ }),{});
+ const fallbackResult=await fallback.json();
+ assert.equal(fallback.status,200);
+ assert.equal(fallbackResult.results[0].title,"Gaming series");
+ assert.equal(fallbackResult.provider,"YouTube public search");
+}finally{globalThis.fetch=fetchOriginal;}
+console.log("PASS: AI adaptive composer, in-chat music/playlist intent and safe official playlist APIs");
