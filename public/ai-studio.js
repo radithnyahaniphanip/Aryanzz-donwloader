@@ -181,7 +181,7 @@ function showEmpty(){
  wrap.append(mark,heading,body,ideas);messages.append(wrap);
 }
 function appendPublicLinks(target,value){
- const text=String(value||""),links=/https?:\\/\\/[^\\s<>"'\\x60]+/gi;
+ const text=String(value||""),links=/https?:\/\/[^\s<>"'\x60]+/gi;
  let last=0;
  for(const match of text.matchAll(links)){
   if(match.index>last)target.append(document.createTextNode(text.slice(last,match.index)));
