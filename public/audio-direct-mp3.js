@@ -5,7 +5,8 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 const PUBLIC_AUDIO_HOSTS=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
   "audiomack.com","mixcloud.com","spreaker.com","podbean.com","buzzsprout.com",
-  "acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com"];
+  "acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com",
+  "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"];
 function publicAudioUrl(raw){
   let u;try{u=new URL(raw)}catch{return null}
   if(u.protocol!=="https:"||u.username||u.password||u.port||String(raw).length>850)return null;
@@ -353,7 +354,9 @@ function sameAudioPlatform(raw,claimed){
   ["podbean.com","podbean"],["buzzsprout.com","buzzsprout"],
   ["acast.com","acast"],["simplecast.com","simplecast"],
   ["transistor.fm","transistor"],["captivate.fm","captivate"],
-  ["substack.com","substack"]
+  ["substack.com","substack"],["tiktok.com","tiktok"],
+  ["instagram.com","instagram"],["vimeo.com","vimeo"],
+  ["dailymotion.com","dailymotion"],["dai.ly","dailymotion"]
  ];
  const matched=map.find(([domain])=>host===domain||host.endsWith("."+domain));
  return !!matched&&(expected===matched[1]||(expected==="archive"&&matched[1]==="internetarchive"));
