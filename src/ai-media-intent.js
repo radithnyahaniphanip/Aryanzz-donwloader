@@ -37,3 +37,24 @@ export function musicLookupIntent(text,previousUserText=""){
  return {kind,query:recommendations?fallback:query,
   displayQuery,recommendations,followup};
 }
+
+
+// A direct URL and an explicit download verb are needed to start a media job.
+// Never infer a download from a song mention or a question about how to do it.
+export function mediaActionIntent(text){
+ const input=String(text||"").trim();
+ if(input.length<15||input.length>1700||/^(?:apa|kenapa|bagaimana|gimana|why|how|jelaskan)\b/i.test(input))return null;
+ if(!/\b(?:unduh|download|ekstrak|extract|konversi|convert)\b/i.test(input))return null;
+ const format=/\bmp3\b/i.test(input)?"mp3":/\bmp4\b/i.test(input)?"mp4":null;
+ if(!format)return null;
+ const match=input.match(/https:\/\/[^\s<>"']+/i);
+ if(!match)return null;
+ let url;try{url=new URL(match[0].replace(/[),.;!?]+$/g,""))}catch{return null;}
+ if(url.protocol!=="https:"||url.username||url.password||url.port)return null;
+ const host=url.hostname.toLowerCase();
+ const trusted=["youtube.com","youtu.be","soundcloud.com","bandcamp.com","archive.org",
+  "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly",
+  "audiomack.com","mixcloud.com","spreaker.com","podbean.com"];
+ if(!trusted.some(d=>host===d||host.endsWith("."+d))||url.pathname==="/")return null;
+ return {kind:"download",format,url:url.href};
+}
