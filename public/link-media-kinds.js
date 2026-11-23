@@ -28,11 +28,15 @@
   const formats=Array.isArray(info.formats)?info.formats:[];
   const verifiedVideo=evidence.video===true||formats.some(f=>
    (f?.mode==="video"||f?.type==="video")&&
-   (f?.downloadUrl||f?.previewUrl||f?.verified===true));
+   (f?.downloadUrl||f?.previewUrl||f?.verified===true))||
+   (info.type==="video"&&typeof info.embedUrl==="string"&&info.embedUrl.startsWith("https://"));
   const verifiedAudio=evidence.audio===true||formats.some(f=>
-   (f?.mode==="audio"||f?.type==="audio")&&(f?.downloadUrl||f?.previewUrl||f?.verified===true));
+   (f?.mode==="audio"||f?.type==="audio")&&(f?.downloadUrl||f?.previewUrl||f?.verified===true))||
+   (info.type==="audio"&&typeof info.embedUrl==="string"&&info.embedUrl.startsWith("https://"));
   const photos=count(evidence.photos);
-  const videoCount=count(evidence.videoCount||info.videoCount||info.clipCount);
+  const distinctSlides=Array.isArray(info.slides)?info.slides.filter(item=>
+   ["video","video/mp4","video/webm"].includes(String(item?.type||item?.mode||"").toLowerCase())).length:0;
+  const videoCount=count(evidence.videoCount||info.videoCount||info.clipCount||distinctSlides);
   const live=evidence.live===true||info.isLive===true;
   const replay=evidence.replay===true||info.isLiveArchive===true;
   const upcoming=info.isUpcoming===true;
