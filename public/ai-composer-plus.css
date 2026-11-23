@@ -7,7 +7,12 @@
  padding:0;border:1px solid #3b4765;border-radius:50%;
  background:#262a3a;color:#f7f7fa;font-size:26px;line-height:1;
 }
-#aiStudio .ary-ai-composer-plus[aria-expanded="true"]{background:#51438c;border-color:#a286e7}
+#aiStudio .ary-ai-composer-plus[aria-expanded="true"]{background:#51438c;border-color:#a286e7;animation:none;transform:rotate(45deg) scale(1.05);box-shadow:0 0 0 5px #9f72e52b}
+#aiStudio .ary-ai-composer-plus{animation:ary-ai-plus-breathe 3.8s ease-in-out infinite;transition:transform .18s ease,box-shadow .25s ease,background .2s ease}
+#aiStudio .ary-ai-composer-plus:active{animation:none;transform:scale(.84) rotate(90deg);box-shadow:0 0 0 7px #aa81f044}
+#aiStudio .ary-ai-composer-plus:focus-visible{outline:2px solid #d5b8ff;outline-offset:3px}
+@keyframes ary-ai-plus-breathe{0%,100%{box-shadow:0 0 0 0 #9f72e518;transform:scale(1)}50%{box-shadow:0 0 0 6px #9f72e52a;transform:scale(1.045)}}
+@media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-composer-plus{animation:none!important;transition:none!important}}
 #aiStudio .ary-ai-plus-panel[hidden],#aiStudio .ary-ai-attachment-chip[hidden]{display:none!important}
 #aiStudio .ary-ai-plus-panel{
  position:absolute;z-index:38;bottom:calc(100% + 5px);left:10px;
