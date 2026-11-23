@@ -118,7 +118,7 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiPrompt").fill("Buat game HTML satu halaman yang berfungsi");
    await page.locator("#aryAiSend").click();
    await page.locator("#aryAiMessages .ary-ai-thinking").waitFor({state:"visible",timeout:7000});
-   assert.match(await page.locator("#aryAiMessages .ary-ai-thinking").innerText(),/Mencari jawaban/);
+   assert.match(await page.locator("#aryAiMessages .ary-ai-thinking").innerText(),/Sedang menjawab/,"Thinking indicator must be concise without fake retry countdown");
    const reply=page.locator("#aryAiMessages .ary-ai-message.is-assistant:not(.ary-ai-thinking)").last();
    await reply.locator(".ary-ai-message-actions button", {hasText:"Preview"}).waitFor({state:"visible",timeout:15000});
    await reply.locator(".ary-ai-message-actions button",{hasText:"Preview"}).click();
