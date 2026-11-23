@@ -1,0 +1,32 @@
+/* Accurate self-knowledge for ARYANZZ AI: model names are product profiles,
+ * not independent proprietary foundation models. Only claim runtime readiness
+ * from the actual provider status, never from catalog marketing.
+ */
+import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,publicAiCatalog} from "./ai-models.js";
+const periodLabel={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
+const tierLabel={free:"Gratis",starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
+export function asksAboutAryanzzModels(text){
+ const s=String(text||"").toLowerCase();
+ return /\b(aryanzz|model(?:-model)?|kemampuan|capabilit|fitur ai|tentang (?:kamu|dirimu|ai))\b/i.test(s)&&
+  /\b(jelaskan|pengertian|apa itu|apa saja|fungsi|manfaat|daftar|urutan|semua|tertinggi|terendah|perbedaan|bedanya|kemampuan|model|bisa apa|siapa kamu)\b/i.test(s);
+}
+export function aryanzzSelfKnowledge(){
+ const models=AI_PROFILES.map((p,i)=>
+  `${i+1}. ${p.name} (${periodLabel[p.minPeriod]} ${tierLabel[p.minTier]||""}) — ${p.description}. Mesin utama konfigurasi: ${p.engine}. ${p.twoPass?"Dapat memakai tahap perencanaan.":""}`
+ ).join("\n");
+ const efforts=AI_EFFORTS.map((e,i)=>
+  `${i+1}. ${e.label}: ${e.detail}; alokasi output maksimum konfigurasi ${e.output} token.`
+ ).join("\n");
+ return "PENGETAHUAN RESMI ARYANZZ AI (kode katalog, bukan bukti runtime):\n"+
+  "ARYANZZ AI adalah produk berbasis Cloudflare Worker; 12 nama model di bawah adalah profil/tingkat layanan yang memanggil model dasar pihak lain, bukan 12 model fondasi dilatih ARYANZZ sendiri. Mesin yang berhasil dipakai bisa berupa fallback.\n"+
+  "Urutan profil yang dikonfigurasi:\n"+models+"\n"+
+  "Tujuh tingkat kemampuan (pengaruh pada detail, langkah, biaya kredit, bukan jaminan kecerdasan absolut):\n"+efforts+"\n"+
+  "Katalog paket: "+JSON.stringify(AI_PLAN_MODELS)+". Model premium tergantung masa dan tingkatan membership aktif. Model gratis Topux Low tersedia menurut kuota gratis.\n"+
+  "Kemampuan tersedia di produk: chat & coding; pencarian web otomatis jika provider mendukung; pembaca halaman publik; katalog alat; mode gambar, video, suara MP3, musik original MP3 hanya bila penyedia, membership, kredit dan pengaturan server tersedia. Sebagian alat website dijalankan melalui klik pengguna, bukan AI dapat menjalankan semua plugin otomatis.\n"+
+  "Integrasi provider: API OpenAI, Claude (Anthropic), Gemini adalah koneksi penyedia, bukan penggabungan permanen identitas ChatGPT/Claude. Status koneksi harus dicek dari /api/ai/status.\n"+
+  "Jika ditanya, jelaskan definisi, fungsi, manfaat praktis, urutan seluruh model serta perbedaan tingkat kemampuan; sebut keterbatasan secara akurat. Jangan menjanjikan fungsi belum teruji, kapasitas model superior, atau render file tanpa bukti.";
+}
+export function publicAryanzzCapabilities(entitlement){
+ return {identity:"ARYANZZ AI",definition:"Asisten digital ARYANZZ berbasis Cloudflare Worker dan penyedia AI yang dikonfigurasi",independentFoundationModels:false,
+  modelCount:AI_PROFILES.length,effortCount:AI_EFFORTS.length,...publicAiCatalog(entitlement)};
+}
