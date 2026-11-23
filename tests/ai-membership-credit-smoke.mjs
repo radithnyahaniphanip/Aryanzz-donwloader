@@ -7,7 +7,7 @@ import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
 import {prepareImagePrompt,needsImageReference} from "../src/ai-image-intent.js";
 
 class FakeD1 {
- constructor(){this.users=new Set(["account-A"]);this.wallet=new Map();this.grants=new Map();this.ledger=new Map();this.access=new Map();this.free=new Map();this.failNextRefund=false;}
+ constructor(){this.users=new Set(["account-A"]);this.wallet=new Map();this.grants=new Map();this.welcome=new Map();this.ledger=new Map();this.access=new Map();this.free=new Map();this.failNextRefund=false;}
  prepare(sql){
   const db=this;
   return {params:[],bind(...args){this.params=args;return this;},
@@ -25,21 +25,34 @@ class FakeD1 {
     let changes=0;
     if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_wallet")){
      if(!db.wallet.has(a[0])){db.wallet.set(a[0],0);changes=1;}
+    }else if(sql.startsWith("INSERT OR IGNORE INTO ai_welcome_grants")){
+     if(!db.welcome.has(a[0])){db.welcome.set(a[0],{credits:a[1],applied:null});changes=1;}
     }else if(sql.startsWith("INSERT OR IGNORE INTO ai_membership_grants")){
      if(!db.grants.has(a[0])){db.grants.set(a[0],{userId:a[1],credits:a[4],applied:null});changes=1;}
     }else if(sql.startsWith("UPDATE ai_credit_wallet SET balance=balance+")){
      if(db.failNextRefund&&a[0]>0){db.failNextRefund=false;throw Error("FAKE_TRANSIENT_D1_FAILURE");}
      const g=db.grants.get(a[3]);
-     if(a.length===4 && typeof a[3]==="string"){
+     const w=db.welcome.get(a[2]);
+     if(sql.includes("ai_welcome_grants")){
+      if(w&&w.applied===null){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
+     }else if(a.length===4 && typeof a[3]==="string"){
       if(g && g.userId===a[2] && g.applied===null){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
      }else if(a.length===3&&db.wallet.has(a[2])){db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;}
      else if(a.length===4&&db.wallet.has(a[2])&&db.wallet.get(a[2])>=a[3]){
       db.wallet.set(a[2],db.wallet.get(a[2])+a[0]);changes=1;
      }
+    }else if(sql.startsWith("UPDATE ai_welcome_grants SET applied_at")){
+     const w=db.welcome.get(a[1]);if(w&&w.applied===null){w.applied=a[0];changes=1;}
     }else if(sql.startsWith("UPDATE ai_membership_grants SET applied_at")){
      const g=db.grants.get(a[1]);if(g && g.userId===a[2]&&g.applied===null){g.applied=a[0];changes=1;}
     }else if(sql.startsWith("INSERT OR IGNORE INTO ai_credit_ledger(id,user_id,amount,reason,created_at) SELECT")){
-     const g=db.grants.get(a[1]);const key="membership:"+a[1];if(g?.applied!=null&&!db.ledger.has(key)){db.ledger.set(key,g.credits);changes=1;}
+     if(sql.includes("FROM ai_welcome_grants")){
+      const w=db.welcome.get(a[1]),key="welcome:"+a[1];
+      if(w?.applied!=null&&!db.ledger.has(key)){db.ledger.set(key,w.credits);changes=1;}
+     }else{
+      const g=db.grants.get(a[1]),key="membership:"+a[1];
+      if(g?.applied!=null&&!db.ledger.has(key)){db.ledger.set(key,g.credits);changes=1;}
+     }
     }else if(sql.startsWith("INSERT INTO ai_membership_access")){
      const prev=db.access.get(a[0]);
      if(!prev||a[3]>=prev.expiresAt)db.access.set(a[0],{tier:a[1],period:a[2],expiresAt:a[3],sourceOrderId:a[5]});
@@ -71,39 +84,40 @@ assert.deepEqual(MEMBERSHIP_AI_CREDITS,expected);
 for(const [tier,periods] of Object.entries(expected))for(const [period,amount] of Object.entries(periods))
  assert.equal(creditsForPlan(tier,period),amount);
 assert.equal(creditsForPlan("unknown","monthly"),0);
-const fake=new FakeD1(),env={AUTH_DB:fake};
-assert.equal((await creditBalance(fake,"account-A")),0);
+const fake=new FakeD1(),env={AUTH_DB:fake},WELCOME=1000;
+assert.equal((await creditBalance(fake,"account-A")),WELCOME,"Old member receives one-time signup bonus");
+assert.equal((await creditBalance(fake,"account-A")),WELCOME,"Bonus is not repeated on refresh");
 const paid=(id,planId,billingPeriod)=>({id,userId:"account-A",planId,billingPeriod,
  status:"paid",paidAt:Date.now(),amount:5000});
 const active={tier:"starter",expiresAt:Date.now()+7*86400000};
 assert.equal((await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active)).amount,200);
-assert.equal(await creditBalance(fake,"account-A"),200);
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+200);
 await grantVerifiedMembershipCredits(env,paid("order-1","starter","weekly"),active);
-assert.equal(await creditBalance(fake,"account-A"),200,"Replayed webhook must not credit twice");
-assert.equal(fake.ledger.size,1,"Membership ledger must contain exactly one row per paid invoice");
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+200,"Replayed webhook must not credit twice");
+assert.equal(fake.ledger.size,2,"Ledger contains one welcome grant and one paid invoice");
 const second={tier:"pro",expiresAt:Date.now()+30*86400000};
 await grantVerifiedMembershipCredits(env,paid("order-2","pro","monthly"),second);
-assert.equal(await creditBalance(fake,"account-A"),888,"Paid credits must stack across plan tiers");
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+888,"Paid credits must stack across plan tiers");
 assert.equal((await memberEntitlement(fake,"account-A")).tier,"pro");
 const unauthorized={...paid("order-3","max","yearly"),status:"pending"};
 assert.equal((await grantVerifiedMembershipCredits(env,unauthorized,active)).ok,false);
-assert.equal(await creditBalance(fake,"account-A"),888,"Pending checkout must never mint credits");
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+888,"Pending checkout must never mint credits");
 const device={...paid("order-4","max","yearly"),userId:"device-not-linked"};
 assert.equal((await grantVerifiedMembershipCredits(env,device,active)).deferred,true);
-assert.equal(await creditBalance(fake,"account-A"),888);
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+888);
 const debit=await reserveCredits(fake,"account-A",200,"image_opus-extreme_hard-extreme");
 assert.ok(debit);
-assert.equal(await creditBalance(fake,"account-A"),688);
-await debit.refund();assert.equal(await creditBalance(fake,"account-A"),888);
-await debit.refund();assert.equal(await creditBalance(fake,"account-A"),888,"Refund must be one-time");
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+688);
+await debit.refund();assert.equal(await creditBalance(fake,"account-A"),WELCOME+888);
+await debit.refund();assert.equal(await creditBalance(fake,"account-A"),WELCOME+888,"Refund must be one-time");
 const retries=await reserveCredits(fake,"account-A",10,"test_transient_refund");
-assert.equal(await creditBalance(fake,"account-A"),878);
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+878);
 fake.failNextRefund=true;
 await assert.rejects(retries.refund(),/FAKE_TRANSIENT_D1_FAILURE/);
-assert.equal(await creditBalance(fake,"account-A"),878,"Failed D1 refund must not be reported as completed");
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+878,"Failed D1 refund must not be reported as completed");
 assert.equal(await retries.refund(),true,"Retry should confirm the credit restoration");
-assert.equal(await creditBalance(fake,"account-A"),888);
-await retries.refund();assert.equal(await creditBalance(fake,"account-A"),888,"Repeated refund must never double-credit");
+assert.equal(await creditBalance(fake,"account-A"),WELCOME+888);
+await retries.refund();assert.equal(await creditBalance(fake,"account-A"),WELCOME+888,"Repeated refund must never double-credit");
 for(const [period,tier,expectedCount] of [
  ["free","free",1],
  ["weekly","starter",1],["weekly","pro",2],["weekly","ultra",3],["weekly","max",4],
