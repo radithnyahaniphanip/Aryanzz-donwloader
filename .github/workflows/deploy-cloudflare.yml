@@ -360,6 +360,14 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
+      - name: One-shot live auth lifecycle QA (creates disposable synthetic account)
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[AUTH-LIVE-QA]')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          ARYANZZ_LIVE_AUTH_QA: "yes"
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-auth-e2e-qa.mjs
       - name: Verify live D1 guest identity and Membership readiness (read-only)
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
