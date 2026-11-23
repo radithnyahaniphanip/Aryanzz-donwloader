@@ -508,7 +508,22 @@ export async function handleAIStudio(request,env){
      const number=index+offset+1,question="Foto "+number+" dari "+images.length+". Pertanyaan pengguna: "+prompt;
      let caption="",engine="";
      let cfError=null;
+     // First try a dedicated vision model without Meta's separate license
+     // acceptance. Cloudflare's moondream model takes a data URI + question.
      if(env.AI?.run){
+      try{
+       const result=await env.AI.run("@cf/moondream/moondream3.1-9B-A2B",{
+        task:"query",image,question:"Jawab akurat dalam Bahasa Indonesia. "+question,
+        max_tokens:900,reasoning:false
+       });
+       caption=String(result?.answer||result?.caption||responseText(result)||"").trim();
+       if(!caption)throw Error("AI_MOONDREAM_EMPTY_RESPONSE");
+       engine="@cf/moondream/moondream3.1-9B-A2B";
+      }catch(error){cfError=error;console.warn("[ARYANZZ_AI] vision_moondream_failed",aiErrorCategory(error));}
+     }
+     // Legacy Meta model remains a fallback for accounts that have already
+     // accepted its license. Never auto-accept a license on the user's behalf.
+     if(!caption&&env.AI?.run){
       try{
        const result=await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct",{
         messages:[{role:"system",content:"Jawab hanya berdasarkan isi foto. Jangan mengarang teks atau detail."},
@@ -563,7 +578,7 @@ export async function handleAIStudio(request,env){
    const refunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] vision_failed",aiErrorCategory(error));
    return reply({ok:false,code:"AI_VISION_UNAVAILABLE",creditsRefunded:refunded,refundPending:!refunded,
-    error:"Analisis foto gagal. Periksa lisensi Meta untuk model vision Cloudflare, kuota, dan API Gemini cadangan jika disetel. "+failedCreditsText(refunded)},503);
+    error:"Analisis foto belum berhasil diproses oleh penyedia vision yang aktif. Coba ulang; jika berulang, pemilik perlu memeriksa akses model Cloudflare atau Gemini. "+failedCreditsText(refunded)},503);
   }
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
@@ -710,8 +725,10 @@ export async function handleAIStudio(request,env){
     "Susun solusi mendalam, lakukan audit asumsi serta ketidakpastian, dan berikan langkah implementasi.",
     "Utamakan ketelitian; bandingkan bukti, periksa alternatif dan keterbatasan sebelum hasil akhir."
    ];
+   const mathHelp=/\b(matematika|matematika dasar|mtk|aljabar|kalkulus|trigonometri|geometri|pecahan|kuadrat|persamaan|integral|turunan|logaritma|fungsi|matriks|sinus|cosinus|hitung|soal matematika)\b/i.test(text)
+    ?" UNTUK MATEMATIKA: Tampilkan diketahui, ditanya, rumus, substitusi, langkah hitung bernomor, dan jawaban akhir. Gunakan notasi Unicode yang terbaca langsung (×, ÷, √, ², ³, ±, ≤, ≥, π) dan baris persamaan terpisah. Jangan keluarkan tag HTML atau kode LaTeX mentah yang belum dapat ditampilkan. Cek substitusi, satuan dan hasil numerik sebelum menyimpulkan.":"";
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
-   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand;
+   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp;
    const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",

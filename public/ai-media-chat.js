@@ -4,6 +4,22 @@
  "use strict";
  const host=document.getElementById("aiStudio");
  if(!host)return;
+ const CHOICE_PREFIX="aryanzz:ai:player:v1:";
+ const validThread=id=>/^[a-f0-9-]{36}$/i.test(String(id||""));
+ function saveChoice(id,item,kind){
+  const url=validHttps(item?.url);if(!validThread(id)||!url)return;
+  try{localStorage.setItem(CHOICE_PREFIX+id,JSON.stringify({
+   url:url.href,title:String(item.title||"Musik / video").slice(0,160),
+   platform:String(item.platform||"").slice(0,60),kind,
+   thumbnail:validHttps(item.thumbnail)?.href||""
+  }));}catch{}
+ }
+ function savedChoice(id){
+  if(!validThread(id))return null;
+  try{const value=JSON.parse(localStorage.getItem(CHOICE_PREFIX+id)||"null");
+   return value&&validHttps(value.url)&&["media","playlist"].includes(value.kind)?value:null;
+  }catch{return null;}
+ }
  function intentOf(value){
   const input=String(value||"").trim();
   if(!input||input.length>500)return null;
@@ -93,9 +109,10 @@
   const n=Number(seconds);if(!Number.isFinite(n)||n<=0)return "";
   return Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
  }
- function chooseResult(row,player,item,kind){
+ function chooseResult(row,player,item,kind,threadId=null){
   const src=playerFor(item,kind);
   if(!src)return;
+  if(threadId)saveChoice(threadId,item,kind);
   // Only one ARYANZZ chat inline media player streams at a time.
   host.querySelectorAll("iframe.ary-ai-media-frame").forEach(frame=>{frame.src="about:blank";frame.remove();});
   host.querySelectorAll(".ary-ai-media-playing").forEach(node=>node.classList.remove("ary-ai-media-playing"));
@@ -111,16 +128,19 @@
   player.hidden=false;
   player.scrollIntoView?.({block:"nearest",behavior:"smooth"});
  }
- function openDownloader(item){
+ function openDownloader(item,desiredMode){
   const url=validHttps(item?.url);
-  if(!url)return;
+  if(!url||!["video","audio"].includes(desiredMode))return;
   const input=document.getElementById("url"),analyze=document.getElementById("analyze");
   if(!input||!analyze||typeof window.aryanzzShowPanel!=="function")return;
+  // The downloader must verify a real source format before triggering the
+  // browser download; this intent comes from an explicit user click.
+  window.ARYANZZChatDownloadIntent={url:url.href,mode:desiredMode};
   window.aryanzzShowPanel("home");
   input.value=url.href;input.dispatchEvent(new Event("input",{bubbles:true}));
   analyze.click();
  }
- function resultCard(item,kind){
+ function resultCard(item,kind,threadId=null){
   const url=validHttps(item?.url);
   if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","tiktok.com","www.tiktok.com","m.tiktok.com","vimeo.com","www.vimeo.com","player.vimeo.com","dailymotion.com","www.dailymotion.com","dai.ly","soundcloud.com","www.soundcloud.com","open.spotify.com","instagram.com","www.instagram.com"].includes(url.hostname.toLowerCase()))return null;
   const row=el("article","ary-ai-media-result");
@@ -136,13 +156,15 @@
   const buttons=el("div","ary-ai-media-item-buttons");
   const play=el("button","ary-ai-media-play","▶ Putar di sini");play.type="button";
   const player=el("div","ary-ai-media-player");player.hidden=true;
-  if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind));buttons.append(play);}
+  if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind,threadId));buttons.append(play);}
   else byline.textContent+=" · Pemutar tidak tersedia";
   if(kind!=="playlist"){
-   const download=el("button","ary-ai-media-download","⇩ Periksa MP4");download.type="button";
-   download.title="Memeriksa ketersediaan dari sumber yang diizinkan. Tidak menjamin semua video dapat diunduh.";
-   download.addEventListener("click",()=>openDownloader(item));
-   buttons.append(download);
+   for(const [desiredMode,label] of [["video","↓ Unduh MP4"],["audio","↓ Unduh MP3"]]){
+    const download=el("button","ary-ai-media-download",label);download.type="button";
+    download.title="Mulai unduh setelah sumber publik menyediakan format yang benar-benar tersedia.";
+    download.addEventListener("click",()=>openDownloader(item,desiredMode));
+    buttons.append(download);
+   }
   }
   const source=el("a","ary-ai-media-source","Sumber");source.href=url.href;source.rel="noopener noreferrer";source.target="_blank";
   buttons.append(source);
@@ -216,12 +238,27 @@
      " · pilih Putar di sini jika pemutar resmi tersedia; sumber lain tetap dapat dibuka secara resmi.";
    }
    for(const item of clean){
-    const result=resultCard(item,kind);if(result)results.append(result);
+    const result=resultCard(item,kind,card.dataset.threadId);if(result)results.append(result);
    }
   }catch(error){
    if(area.isConnected)hint.textContent="Pencarian belum berhasil: "+String(error?.message||"koneksi tidak tersedia")+
     " Coba kata kunci yang lebih spesifik, atau cari lewat alat Unduh/Pencarian ARYANZZ.";
   }
  }
- window.ARYANZZMediaChat=Object.freeze({attach,intentOf});
+ function restore(card,threadId){
+  const selected=savedChoice(threadId);
+  if(!selected||!card||!card.isConnected)return false;
+  const row=resultCard(selected,selected.kind,threadId);if(!row)return false;
+  const area=el("section","ary-ai-media-finder");
+  area.setAttribute("aria-label","Pemutar terakhir dalam percakapan");
+  area.append(el("strong","ary-ai-media-heading","♫ Pemutar terakhir"),
+   el("p","ary-ai-media-hint","Pilihan musik atau video dari percakapan ini tersimpan di perangkat. Tekan Putar jika pemutaran otomatis diblokir."),
+   row);
+  card.append(area);
+  // Restore the real official embed; browsers may prevent autoplay after reload.
+  const player=row.querySelector(".ary-ai-media-player");
+  if(player)chooseResult(row,player,selected,selected.kind);
+  return true;
+ }
+ window.ARYANZZMediaChat=Object.freeze({attach,intentOf,restore});
 })();

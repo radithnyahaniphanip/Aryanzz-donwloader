@@ -32,6 +32,14 @@ export async function manageAryanzzKeys(request,env,user){
  }
  let body;
  try{const raw=await request.text();if(raw.length>1800)return reply({ok:false,error:"Data terlalu panjang."},413);body=JSON.parse(raw);}catch{return reply({ok:false,error:"JSON tidak valid."},400);}
+ // POST revoke is accepted as a same-origin fallback for mobile/browser
+ // networks that block DELETE. The update remains account-scoped in D1.
+ if((request.method==="POST"&&body?.action==="revoke")||request.method==="DELETE"){
+  const id=String(body?.id||"");
+  if(!/^[0-9a-f-]{36}$/i.test(id))return reply({ok:false,error:"ID API key tidak valid."},400);
+  const result=await db.prepare("UPDATE ai_gateway_keys SET revoked_at=?1 WHERE id=?2 AND user_id=?3 AND revoked_at IS NULL").bind(Date.now(),id,user.id).run();
+  return Number(result?.meta?.changes||0)===1?reply({ok:true,revoked:true}):reply({ok:false,error:"Kunci tidak ditemukan atau sudah dicabut."},404);
+ }
  if(request.method==="POST"){
   const name=String(body?.name||"Kunci ARYANZZ").trim().slice(0,60);
   if(!name||name.length<2)return reply({ok:false,error:"Nama API key minimal 2 karakter."},400);
@@ -42,12 +50,6 @@ export async function manageAryanzzKeys(request,env,user){
   const id=crypto.randomUUID(),prefix=secret.slice(0,20);
   await db.prepare("INSERT INTO ai_gateway_keys(id,user_id,name,prefix,key_hash,daily_limit,daily_used,usage_day,created_at) VALUES(?1,?2,?3,?4,?5,30,0,'',?6)").bind(id,user.id,name,prefix,await toHash(secret),Date.now()).run();
   return reply({ok:true,key:secret,record:{id,name,prefix,dailyLimit:30},notice:"Simpan kunci sekarang. Kunci hanya ditampilkan satu kali dan tidak dapat dipulihkan."},201);
- }
- if(request.method==="DELETE"){
-  const id=String(body?.id||"");
-  if(!/^[0-9a-f-]{36}$/i.test(id))return reply({ok:false,error:"ID API key tidak valid."},400);
-  const result=await db.prepare("UPDATE ai_gateway_keys SET revoked_at=?1 WHERE id=?2 AND user_id=?3 AND revoked_at IS NULL").bind(Date.now(),id,user.id).run();
-  return Number(result?.meta?.changes||0)===1?reply({ok:true,revoked:true}):reply({ok:false,error:"Kunci tidak ditemukan atau sudah dicabut."},404);
  }
  return reply({ok:false,error:"Metode tidak didukung."},405);
 }

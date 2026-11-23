@@ -378,6 +378,9 @@
       card.append(make("small","ary-membership-ai-benefits-note","Kredit paket masuk setelah pembayaran lunas dan terverifikasi."));
 
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
+      if(state.period==="yearly"&&["ultra","max"].includes(plan.id)){
+        list.append(make("li","","Akses unduh MP4 2K, 4K, sampai 8K hanya bila kualitas asli tersedia dari penyedia"));
+      }
       const slots = Number(plan.queueSlots?.[state.period] || 0);
       if (slots) list.append(make("li", "", "Antrean lokal hingga " + slots + " tautan sekaligus"));
       if ((plan.apkWithoutBrandingPeriods || []).includes(state.period)) list.append(make("li", "", "APK dan proyek Android tanpa watermark Base ARYANZZ APK"));
@@ -1248,6 +1251,10 @@
     refresh: load,
     canAccess(requiredTier) {
       return canAccessTier(requiredTier);
+    },
+    canDownloadPremiumQuality() {
+      return membershipActive()&&state.membership.billingPeriod==="yearly"&&
+        ["ultra","max"].includes(String(state.membership.tier||"").toLowerCase());
     },
     setNotice(message) {
       setMessage(message, "warning");

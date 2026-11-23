@@ -10,7 +10,8 @@ const render=read("remotion-tutorials/scripts/render-all.mjs");
 const scraper=read("integrations/scrapr-bridge/server.cjs");
 assert.equal((ui.match(/addRailwayYoutubeMp4Panel\(/g)||[]).length,1,
  "The legacy Railway YouTube function may remain but must never be called by the main downloader");
-assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,value+"p · MP4 + audio asli"])'));
+assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])'));
+assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(ui.includes("MP4 lengkap dengan audio"));
 assert.ok(!ui.includes('if(isYouTube)addRailwayYoutubeMp4Panel('));
 assert.ok(!html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'),"Apify API integration remains available without a tool-grid card");

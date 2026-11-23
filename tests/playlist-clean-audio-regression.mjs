@@ -25,8 +25,10 @@ assert.ok(downloader.includes('const download=make("button","tag ary-audio-v2-fi
   downloader.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
  "Spotify MP3 action does not claim source bytes or cross-platform substitution");
-assert.ok(downloader.includes('n>=100&&n<=1440'));
-assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'));
+assert.ok(downloader.includes('n<=(premiumResolutions?4320:1080)'));
+assert.ok(downloader.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
+assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'),
+ "Resolution variants must come from source metadata, not an invented fixed 4K/8K catalog");
 assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
 assert.ok(ui.includes('Periksa MP3 / Audio'),"Playlist audio must use downloader real format validation");
 assert.ok(ui.includes("Periksa MP4")&&ui.includes("Lihat video"));

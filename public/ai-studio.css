@@ -236,6 +236,17 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-gateway-settings-body hr{width:100%;border:0;border-top:1px solid #355170}
 #aiStudio #aryAiKeyList{display:grid;gap:7px}
 #aiStudio .ary-ai-key-row{display:flex;justify-content:space-between;align-items:center;gap:9px;background:#091b30;border:1px solid #315172;border-radius:10px;padding:10px;font-size:11px}
-#aiStudio .ary-ai-key-row span{min-width:0;overflow-wrap:anywhere}
+#aiStudio .ary-ai-key-row span{min-width:0;flex:1;overflow-wrap:anywhere;line-height:1.55}
+#aiStudio .ary-ai-key-row .ary-ai-key-revoke{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+ min-width:96px;max-width:none!important;padding:10px 13px;white-space:nowrap;
+ font-size:12px;line-height:1.2;word-break:normal;overflow-wrap:normal;
+ border-radius:10px;background:#22547d;border:1px solid #6c94bd;color:#f4fbff
+}
+#aiStudio .ary-ai-key-row .ary-ai-key-revoke:disabled{opacity:.55;cursor:wait}
+@media(max-width:420px){
+ #aiStudio .ary-ai-key-row{gap:7px;padding:9px}
+ #aiStudio .ary-ai-key-row .ary-ai-key-revoke{min-width:88px;padding:10px 8px;font-size:11px}
+}
 #aiStudio #aryAiGatewaySettingsStatus[data-error="true"]{color:#ffb3b3}
 @media(max-width:420px){#aiStudio .ary-ai-gateway-settings{padding:6px}#aiStudio .ary-ai-gateway-settings-body{padding:13px}#aiStudio .ary-ai-credit-pill{padding:6px;font-size:10px}#aiStudio .ary-ai-identity strong{font-size:12px}}
