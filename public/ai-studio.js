@@ -153,7 +153,7 @@ function updateCost(){
  const autoMayUseExternal=providerChoice.value==="auto"&&externalReady&&anyExternal;
  const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
  const deeper=effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
- const cost=window.ARYANZZComposerAttachment?.current()?.kind==="image"?5:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
+ const cost=window.ARYANZZComposerAttachment?.current()?.kind==="images"?5*window.ARYANZZComposerAttachment.current().photos.length:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):
   deeper?24:providerChoice.value==="ensemble"?24:autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
  $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
@@ -745,12 +745,12 @@ async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
  const file=window.ARYANZZFileWorkspace?.current();
- const text=prompt.value.trim()||(attachment?.kind==="image"?"Jelaskan dan analisis foto ini.":
+ const text=prompt.value.trim()||(attachment?.kind==="images"?"Jelaskan dan analisis foto-foto ini secara berurutan.":
   file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
- const vision=attachment?.kind==="image";
+ const vision=attachment?.kind==="images";
  if(vision&&file){note("Kirim foto atau file teks secara terpisah agar analisis keduanya tidak tertukar.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
  const automatic=!vision&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
@@ -768,13 +768,22 @@ async function send(){
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:""),"",requestedThread);
+ if(vision){
+  const bubble=pending.querySelector(".ary-ai-bubble");
+  const grid=document.createElement("div");grid.className="ary-ai-photo-grid ary-ai-photo-sent";
+  for(const photo of attachment.photos){
+   const img=document.createElement("img");img.src=photo.dataUrl;img.alt=photo.name;
+   grid.append(img);
+  }
+  bubble?.append(grid);
+ }
  const progress=(image||video||music||voice)?createMediaProgress(selectedMode):null;
  const stopThinking=progress?()=>{}:thinkingIndicator();
  progress?.start();
  prompt.value="";
  try{
   if(vision){
-   const data=await post("vision",{image:attachment.dataUrl,message:text,threadId:requestedThread});
+   const data=await post("vision",{images:attachment.photos.map(x=>x.dataUrl),message:text,threadId:requestedThread});
    window.ARYANZZComposerAttachment?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;lastAnswer=data.message.content;
@@ -799,12 +808,13 @@ async function send(){
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto"});
-   if(file)window.ARYANZZFileWorkspace?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    if(file)window.ARYANZZFileWorkspace?.clear();
     if(data.freeMode&&data.free)free=data.free;
     note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API",openrouter:"OpenRouter",ensemble:"Gabungan 2 AI"}[data.provider]||"penyedia API")+" · "+data.engine+".":
    data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
@@ -967,6 +977,10 @@ async function createGatewayKey(){
  }catch(error){gatewayStatus(error.message,true);}finally{button.disabled=false;}
 }
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
+document.addEventListener("aryanzz:file-ready",()=>{
+ if(busy){note("File siap, tetapi AI masih memproses permintaan sebelumnya. Kirim setelah selesai.",true);return;}
+ void send();
+});
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
