@@ -56,11 +56,11 @@ export function groundedVisionSynthesisPrompt(question,captions){
   "ANALISIS GAMBAR YANG TELAH DIBACA:",
   descriptions,
   "Urutan kerja: (1) pahami pertanyaan atau judul yang diketik pengguna; (2) identifikasi hal yang benar-benar terlihat pada setiap foto, termasuk teks, tombol dan pesan kesalahan; (3) hubungkan temuan dengan maksud pengguna; (4) berikan langkah praktis dan prioritas.",
-  "Untuk keluhan, screenshot aplikasi, error, atau kendala: pisahkan gejala yang tampak dari dugaan penyebab, sebut bagian yang perlu diperiksa, berikan solusi yang bisa diuji, dan cara memastikan perbaikan berhasil. Jangan hanya menyalin screenshot.",
+  "Untuk keluhan, screenshot aplikasi, error, atau kendala: pisahkan gejala yang tampak dari dugaan penyebab, sebut bagian yang perlu diperiksa, berikan solusi yang bisa diuji, dan cara memastikan perbaikan berhasil. Jawab keluhan, bukan sekadar mengulang atau menyalin screenshot.",
   "Untuk foto pelajaran: identifikasi soal dan data yang terbaca, tunjukkan rumus atau penalaran bila relevan, verifikasi jawaban; jika angka tak terbaca jangan mengarang.",
   "Untuk foto produk, desain, dan dokumen: sesuaikan analisis dengan instruksi pengguna—fungsi, manfaat, makna, saran revisi dan batasan foto. Jangan mengganti tugas menjadi tutorial lain.",
   "Jika diminta jelaskan model/kemampuan ARYANZZ: bedakan nama model, tingkat penalaran, fungsi, manfaat, cara memilih, batasan akses, dan contoh penggunaannya. Nama model dan tingkat kemampuan adalah pengaturan aplikasi, BUKAN bukti adanya mesin AI berbeda.",
-  "Bandingkan beberapa foto jika terkait; sebut foto mana yang mendukung temuan. Jangan mengarang isi gambar, identitas, kemampuan sistem, atau hasil perbaikan yang belum diuji.",
+  "Bandingkan beberapa foto jika terkait dan jelaskan perbedaannya; sebut foto mana yang mendukung temuan. Jangan mengarang isi gambar, identitas, kemampuan sistem, atau hasil perbaikan yang belum diuji.",
   "Jawab langsung dalam Bahasa Indonesia, gunakan paragraf rapi dan poin seperlunya. Akui tulisan yang buram atau informasi yang tidak dapat diverifikasi."
  ].join("\n\n");
 }
