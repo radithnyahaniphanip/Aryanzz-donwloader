@@ -81,10 +81,18 @@ export function featuredAiProfile(entitlement={}){
 }
 export const VIDEO_AI_CREDITS=Object.freeze({low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60});
 export const videoCostForEffort=effort=>VIDEO_AI_CREDITS[typeof effort==="string"?effort:effort?.id]??null;
+// Budget-friendly pricing for Topux through Ultra 4.4. From HX Ultra 4.9
+// onward the previous credit schedule is preserved exactly.
+const BUDGET_EFFORT_FACTORS=Object.freeze({
+ low:1,medium:1.5,high:2,extreme:2.8,
+ "hard-extreme":3.7,"ultra-extreme":4.5,"astra-max":5.5
+});
 export function priceForAI(profile,effort,kind){
  if(!profile||!effort)return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
- return base*effort.factor;
+ const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
+ const factor=index>=0&&index<7?BUDGET_EFFORT_FACTORS[effort.id]:effort.factor;
+ return Math.max(1,Math.ceil(base*(factor??effort.factor)));
 }
 export function publicAiCatalog(entitlement={active:false,tier:"free",period:"free"}){
  const state=typeof entitlement==="string"?
