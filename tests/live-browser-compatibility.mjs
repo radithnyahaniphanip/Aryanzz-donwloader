@@ -20,11 +20,38 @@ const tests = [
   { name: "OGG", ext: "ogg", mode: "audio", url: "https://pnb-website-bucket.s3.us-east-2.amazonaws.com/samples/audio/ogg/sample-audio-15s.ogg", signature: bytes => bytes.subarray(0, 4).toString("ascii") === "OggS" }
 ];
 
+// The downloader is public, but a genuinely first-time browser may receive an
+// ID-registration invitation after the async auth/bootstrap requests finish.
+// Dismiss that invitation using the same visible Close control as a real user;
+// never force-click through an account dialog or disable session protections.
+async function readyPublicGuest(page,label){
+  await page.waitForFunction(() => Boolean(window.ARYANZZAccount && window.aryanzzAuthUser?.id),
+    null,{timeout:30000});
+  await page.evaluate(async()=>{
+    await window.aryanzzAuthReady;
+    await window.aryanzzGuestReady;
+  });
+  const identity=await page.evaluate(()=>({
+    id:window.aryanzzAuthUser?.id||"",
+    role:window.aryanzzAuthUser?.role||""
+  }));
+  assert.match(identity.id,/^ARY-[A-Z0-9]{10}$/,label+" expected a real guest/account ID");
+  const gate=page.locator("#aryAuthGate");
+  if(await gate.isVisible()){
+    assert.equal(identity.role,"guest",label+" must not conceal unexpected member auth gating");
+    await page.locator("#aryAuthClose").click();
+    await gate.waitFor({state:"hidden",timeout:15000});
+    console.log("PASS "+label+" first-visit registration invitation dismissed with its visible Close control.");
+  }
+  return identity;
+}
+
 async function openHome(context, label) {
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
   await page.goto(WORKER_URL + "/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#url").waitFor({ state: "visible", timeout: 90000 });
+  await readyPublicGuest(page,label);
   // The previous site eagerly loaded Turnstile inside a hidden auth modal
   // and Chrome Android later showed a permanently blank iframe container.
   // Assert no invisible challenge is initialized at page startup.
@@ -447,8 +474,16 @@ async function testPwaAndStorage(page) {
     });
     db.close();
   }, marker);
+  const idBeforeReload=await page.evaluate(()=>window.aryanzzAuthUser?.id||"");
+  assert.match(idBeforeReload,/^ARY-[A-Z0-9]{10}$/,"PWA test requires the same verified public ID after refresh");
   await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#url").waitFor({ state: "visible", timeout: 90000 });
+  // Unlike the initial invitation, an existing guest ID MUST NOT get a new
+  // signup popup on refresh. This is a real UX assertion, not a test bypass.
+  await page.waitForFunction(id=>window.aryanzzAuthUser?.id===id,idBeforeReload,{timeout:30000});
+  await page.evaluate(async()=>{await window.aryanzzAuthReady;await window.aryanzzGuestReady;});
+  assert.equal(await page.locator("#aryAuthGate").isVisible(),false,
+    "Returning ARYANZZ guest received an unwanted signup/login overlay after refresh");
   const persisted = await page.evaluate(async marker => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("aryanzz-offline-v1", 1);
