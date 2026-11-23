@@ -125,7 +125,7 @@
     const tabs = $("aryAuthTabs");
     if (tabs) tabs.hidden = ["aryResetStartForm","aryRegisterVerifyForm","aryLegacyVerifyForm","aryResetVerifyForm"].includes(id);
     const localHint = $("aryAuthModeHint");
-    if(localHint) localHint.hidden = !(id === "aryRegisterForm" && !config.registrationReady);
+    if(localHint) localHint.hidden = id !== "aryRegisterForm";
     $("aryAuthTitle").textContent = id === "aryRegisterForm" ? "Buat akun ARYANZZ." : id === "aryLoginForm" ? "Selamat datang kembali." : id === "aryResetStartForm" ? "Reset password." : "Verifikasi email.";
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
