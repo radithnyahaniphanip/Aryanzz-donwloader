@@ -74,6 +74,7 @@ jobs:
           node tests/guest-access-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
+          node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
       - name: Run legacy regression suite (diagnostic only)
