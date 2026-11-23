@@ -549,7 +549,9 @@ export async function handleAIStudio(request,env){
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  if(!membership.active)return reply({ok:false,code:"AI_IMAGE_MEMBER_ONLY",error:"Generator gambar menggunakan kredit dari membership aktif. Pengguna Free mendapat 10 pertanyaan chat setiap 5 jam."},403);
+  // Activated Free members may spend the one-time welcome credits on images.
+  // The existing profile selector and credit reservation still enforce cost,
+  // model entitlements and anti-abuse quota; no unrestricted paid access.
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
   const {profile,effort}=selection;
