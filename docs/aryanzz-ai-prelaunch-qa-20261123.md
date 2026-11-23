@@ -54,3 +54,20 @@ npm run test:release
 Browser QA: workflow `.github/workflows/ai-tools-browser-qa.yml`. Ia memblokir seluruh request mutasi `/api/ai/**` untuk memastikan tidak terjadi transaksi, bukan menguji pemrosesan AI. Hasil JSON bernama `[ARYANZZ_BROWSER_TOOL_QA]`.
 
 **Catatan:** percobaan browser eksternal TinyFish tidak dimulai akibat saldo layanan penguji, lalu diganti workflow Playwright GitHub tanpa biaya API model. Delapan panel website yang tak terbuka sebagai guest terbukti mempunyai `data-membership-min` dan harus diuji menggunakan membership uji yang sesuai.
+
+
+## QA tahap lanjutan — 23 November 2026
+
+- Perbaikan **saldo QA tidak boleh menyentuh saldo biasa**: saat `membership.testOnly`, saldo yang dapat digunakan adalah sisa anggaran QA saja; transaksi yang melewati jumlah atau batas harian langsung ditolak. Saldo kredit biasa tetap dilaporkan terpisah namun tidak pernah menjadi fallback tersembunyi. Tes `tests/ai-qa-wallet-isolation.mjs` menggunakan in-memory D1 dan gagal apabila kode mencoba membaca/menulis wallet biasa.
+- Perbaikan **refund batas kuota saat tengah malam UTC**: tanggal reservasi di-snapshot dan semua refund batas harian diarahkan ke tanggal itu (bukan tanggal saat refund dijalankan).
+- QA browser terbaru pada Android 390×844 dan desktop 1366×900 mengklik 22/22 tombol katalog AI. Dari 29 panel alat web, 21 dibuka sebagai guest dan delapan memiliki membership minimum yang ditetapkan; setelah gating frontend diganti **hanya di browser QA disposable**, 29/29 panel berhasil dibuka. Pengujian ini tidak memberi akses membership server kepada akun nyata.
+- Browser E2E `tests/live-ai-unified-media-e2e.mjs` menjalankan lima mode (chat, gambar, video, voice MP3, musik original MP3) dari kotak percakapan, menggunakan API mock. Menjaga naskah voice serta durasi video, menampilkan 100% hanya pada respons berhasil, dan mempertahankan input untuk retry ketika video gagal. Menampilkan 900 kredit QA sebagai saldo tersedia dan 600 kredit biasa sebagai saldo terlindungi. **Tidak memanggil penyedia media asli atau melakukan pengujian audio/video yang dapat diputar.**
+- Perbaikan defensif Service Worker/PWA pada `public/update-manager.js`, `public/downloader.js`, `public/v15.js`, dan `public/index.html`: akses SW dalam konteks sandboxed iframe dibatasi agar tak menimbulkan SecurityError. **Masih ada error Service Worker dari skrip anonim pada log browser pra-deploy**, sehingga jangan menyebut semua kesalahan konsol telah hilang; diperlukan atribusi script dan pengujian ulang setelah rilis staging, tanpa melonggarkan isolasi iframe.
+- Tes rilis otomatis dan browser dijalankan pada PR Draft (bukan proses deployment produksi). Tidak ada AirPay checkout, transaksi berbayar, perubahan akun pelanggan, maupun 800.000 panggilan ke penyedia.
+
+### Kriteria sebelum PR dipromosikan ke rilis pelanggan
+
+1. Jalankan smoke browser pada **versi staging yang benar-benar memuat commit PR**, bukan mencampur halaman produksi dan JavaScript PR. Pastikan tidak ada error JavaScript penting di Chrome Android dan desktop.
+2. Gunakan akun QA sendiri yang sudah login dan persetujuan biaya/kuota eksplisit sebelum satu panggilan nyata untuk tiap provider Cloudflare/OpenAI/Claude/Gemini/Pruna/xAI/Lyria sesuai fitur yang memang aktif. Simpan bukti HTTP, ukuran/tipe/format hasil, durasi, playback, fallback, dan refund.
+3. Jangan otomatis membuka fitur tertentu untuk pelanggan jika satu-satunya bukti hanyalah pengujian simulasi. Jika provider belum siap, tampilkan status belum tersedia dan jangan potong kredit.
+4. Jangan menerbitkan PR Draft hanya karena tes unit dan browser UI lulus; verifikasi pembayaran, session, D1, serta kemampuan media nyata tetap merupakan gerbang wajib.
