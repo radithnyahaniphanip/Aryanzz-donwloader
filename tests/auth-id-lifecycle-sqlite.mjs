@@ -7,11 +7,16 @@ db.exec("PRAGMA foreign_keys = ON;");
 const d1={
  prepare(sql){
   let args=[];
+  // D1 accepts numbered ?1 placeholders, whereas node:sqlite expects plain
+  // positional ? placeholders. Preserve repeated bind indexes explicitly.
+  const indexes=[...sql.matchAll(/\\?(\\d+)/g)].map(x=>Number(x[1])-1);
+  const query=sql.replace(/\\?\\d+/g,"?");
+  const values=()=>indexes.length?indexes.map(i=>args[i]):args;
   return {
-   bind(...values){args=values;return this;},
-   async first(){return db.prepare(sql).get(...args)||null;},
-   async all(){return {results:db.prepare(sql).all(...args)};},
-   async run(){const result=db.prepare(sql).run(...args);return {success:true,meta:{changes:result.changes}};}
+   bind(...entries){args=entries;return this;},
+   async first(){return db.prepare(query).get(...values())||null;},
+   async all(){return {results:db.prepare(query).all(...values())};},
+   async run(){const result=db.prepare(query).run(...values());return {success:true,meta:{changes:result.changes}};}
   };
  }
 };
