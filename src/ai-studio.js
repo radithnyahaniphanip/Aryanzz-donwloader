@@ -711,7 +711,7 @@ export async function handleAIStudio(request,env){
   if(!selection.ok)return reply(selection,403);
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  const allowed=allowedChatProviders(env,user,membership);
+  let allowed=allowedChatProviders(env,user,membership);
   let provider=selectChatProvider(env,requestedProvider,text,{
    allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
   });
