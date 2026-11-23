@@ -156,6 +156,24 @@ async function effectiveDeviceHash(request,supplied,env){
   if(lockToken)return await digest(lockToken.toLowerCase());
   return String(supplied||"");
 }
+/* After a verified password login, a temporary guest identity on this device
+ * may be replaced by the authenticated member. Never replace another
+ * registered account's device binding without a separate recovery flow.
+ */
+async function bindVerifiedLoginDevice(userId,request,env){
+  const lock=deviceLockTokenFrom(request);
+  if(!lock)return true;
+  const lockHash=await digest(lock.toLowerCase()),now=Date.now();
+  const mapped=await env.AUTH_DB.prepare("SELECT d.user_id,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(lockHash).first();
+  if(mapped&&mapped.user_id!==userId){
+    if(mapped.role!=="guest")return false;
+    const changed=await env.AUTH_DB.prepare("UPDATE auth_device_lock_accounts SET user_id=?1,last_seen_at=?2 WHERE lock_hash=?3 AND user_id=?4")
+      .bind(userId,now,lockHash,mapped.user_id).run();
+    return Number(changed?.meta?.changes||0)===1;
+  }
+  if(!mapped)return rememberDeviceLock(userId,request,env);
+  return true;
+}
 async function rememberDeviceLock(userId,request,env){
   const lockToken=deviceLockTokenFrom(request);
   if(!lockToken)return false;
@@ -333,6 +351,8 @@ async function guestBootstrap(request,env){
   }
   const adminAccount=user.id==="ARY-ZFTLQPEX92"||["owner","admin","developer"].includes(String(user.role||"").toLowerCase());
   if(adminAccount&&!activeSession)return reply({ok:false,code:"ADMIN_SESSION_REQUIRED",error:"Sesi administrator tidak aktif. Buka /?owner=1 untuk masuk kembali ke panel admin."},401);
+  if(user.role!=="guest"&&!activeSession)
+    return reply({ok:false,code:"ACCOUNT_LOGIN_REQUIRED",error:"Sesi akun berakhir atau sudah logout. Silakan masuk kembali dengan ID/email dan password."},401);
   let sessionToken=currentToken;
   if(!activeSession){
     sessionToken=randomHex(32);
@@ -533,6 +553,7 @@ async function login(request, env) {
   const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
   if ((primary && primary.user_id !== user.id) || (previouslyTrusted && previouslyTrusted.user_id !== user.id)) return primaryAccountNotice();
   if (!(await claimPrimaryDevice(user.id, deviceHash, env))) return primaryAccountNotice();
+  if(!(await bindVerifiedLoginDevice(user.id,request,env)))return primaryAccountNotice();
   await rememberTrustedDevice(user.id, deviceHash, env);
   const lastModeration=await env.AUTH_DB.prepare("SELECT action,created_at FROM auth_moderation_events WHERE user_id=?1 ORDER BY created_at DESC LIMIT 1").bind(user.id).first();
   const restored=lastModeration?.action==="unban"&&Date.now()-Number(lastModeration.created_at||0)<30*24*60*60*1000;
