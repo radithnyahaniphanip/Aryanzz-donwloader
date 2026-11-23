@@ -1,6 +1,6 @@
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
-import { handleAuthRequest, moderationGate } from "./auth.js";
+import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
 import { handleAIStudio } from "./ai-studio.js";
 import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
@@ -4503,11 +4503,15 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/auth/")){
     try{return await handleAuthRequest(request,env);}
     catch(error){
-      // An allocated D1 binding is not evidence that remote auth migrations
-      // ran. Missing tables should return a safe, actionable 503 instead
-      // of a raw 500 JSON failure or a false login-success banner.
-      console.error("[ARYANZZ_AUTH] database_request_failed",error instanceof Error?error.name:"unknown");
-      return json({ok:false,code:"AUTH_DATABASE_UNAVAILABLE",error:"Layanan akun belum siap karena tabel database D1 belum tersedia. Pengelola perlu menjalankan migrasi D1 melalui Cloudflare dengan izin D1 Edit."},503);
+      // Do not mislabel a password KDF/platform error as missing D1 tables.
+      // Production screenshots exposed this exact misdiagnosis.
+      const code=publicAuthFailureClass(error);
+      console.error("[ARYANZZ_AUTH] request_unhandled",code,error instanceof Error?error.name:"unknown");
+      return json({ok:false,code,error:code==="AUTH_PASSWORD_ENGINE_ERROR"?
+        "Mesin hash password Cloudflare sedang bermasalah. Pengelola perlu memeriksa batas PBKDF2 Worker.":
+        code.startsWith("AUTH_D1")?
+        "Operasi database akun gagal. Periksa log D1 dan migrasi tanpa menghapus akun.":
+        "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
   if(url.pathname==="/api/health"&&request.method==="GET")return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,youtubeDownloader:true,youtubeApiKeyConfigured:false,cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api"});

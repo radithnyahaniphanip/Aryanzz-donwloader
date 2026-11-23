@@ -24,7 +24,7 @@
   const saveLocalSession = user => { try { localStorage.setItem(SESSION_KEY, JSON.stringify({ id: user.id, createdAt: Date.now() })); return true; } catch { return false; } };
   const localSession = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; } };
   const hex = bytes => Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, "0")).join("");
-  async function passwordHash(password, saltHex, iterations = 250000) {
+  async function passwordHash(password, saltHex, iterations = 100000) {
     const salt = Uint8Array.from(String(saltHex).match(/.{2}/g) || [], value => parseInt(value, 16));
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
     return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256));
@@ -175,7 +175,7 @@
   }
   async function validLegacyPassword(user, password) {
     if (!user?.salt || !user?.passwordHash) return false;
-    const iterations = Math.max(100000, Math.min(1000000, Number(user.iterations) || 250000));
+    const iterations = Math.max(100000, Math.min(1000000, Number(user.iterations) || 100000));
     return equal(await passwordHash(password, user.salt, iterations), String(user.passwordHash));
   }
   async function localLogin(identifier, password) {
@@ -261,10 +261,10 @@
       if (users.some(u => storedEmail(u) === email)) return say("Email tersebut sudah terdaftar pada browser ini.", true);
       if (users.some(u => u.deviceKeyHash === deviceHash)) return say("Dilarang! Pakai akun utama kamu yang sudah terhubung di perangkat ini.", true);
       const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      const [hash, deviceKeyHash] = await Promise.all([passwordHash(password, salt, 250000), Promise.resolve(deviceHash)]);
+      const [hash, deviceKeyHash] = await Promise.all([passwordHash(password, salt, 100000), Promise.resolve(deviceHash)]);
       const user = {
         id:"ARY-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2,"0")).join("").toUpperCase(),
-        fullName, email, salt, passwordHash:hash, iterations:250000, deviceKeyHash,
+        fullName, email, salt, passwordHash:hash, iterations:100000, deviceKeyHash,
         createdAt:Date.now(), localOnly:true
       };
       users.push(user); localStorage.setItem(USERS_KEY, JSON.stringify(users));
@@ -452,8 +452,8 @@
           resetVerifiedUserId = ""; return say("Perangkat berubah. Ulangi pemeriksaan dari perangkat yang terdaftar.", true);
         }
         const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-        users[index].passwordHash = await passwordHash(password, salt, 250000);
-        users[index].salt = salt; users[index].iterations = 250000;
+        users[index].passwordHash = await passwordHash(password, salt, 100000);
+        users[index].salt = salt; users[index].iterations = 100000;
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
       }
       resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false; resetUsesIdAccount = false;

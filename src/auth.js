@@ -1,7 +1,12 @@
 import { ensureAuthD1Schema } from "./auth-d1-bootstrap.js";
 import {recordVisitorDevice,visitorAnalytics} from "./visitor-analytics.js";
 const COOKIE = "aryanzz_session";
-const ITERATIONS = 250000;
+// Workerd's native PBKDF2 implementation rejects iteration counts > 100,000.
+// The previous 250,000 made every account activation and OTP signup fail on
+// Cloudflare (while passing Node tests). Keep the iteration count stored with
+// each hash; do not silently change it on verification.
+const ITERATIONS = 100000;
+const WORKER_PBKDF2_MAX_ITERATIONS = 100000;
 const OTP_TTL = 10 * 60 * 1000;
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const buckets = new Map();
@@ -29,6 +34,8 @@ async function digest(value) {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(value))));
 }
 async function passwordDigest(password, saltHex, iterations = ITERATIONS) {
+  if(!Number.isInteger(iterations)||iterations<100000||iterations>WORKER_PBKDF2_MAX_ITERATIONS)
+    throw Object.assign(new Error("PBKDF2_WORKER_ITERATION_LIMIT"),{code:"PBKDF2_WORKER_ITERATION_LIMIT"});
   const salt = Uint8Array.from(String(saltHex).match(/.{2}/g) || [], value => parseInt(value, 16));
   if (salt.length < 16 || salt.length > 64) throw new Error("Salt tidak valid.");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
@@ -88,8 +95,10 @@ async function authSchemaColumnAudit(env){
   return {ready:!missing.length,missing,error:false};
  }catch{return {ready:false,missing:[],error:true};}
 }
-function publicAuthFailureClass(error){
+export function publicAuthFailureClass(error){
  const message=String(error?.message||"").toLowerCase();
+ if(error?.code==="PBKDF2_WORKER_ITERATION_LIMIT"||/pbkdf2|pbkdf|iteration counts above|notsupportederror/i.test(String(error?.name||"")+" "+message))
+   return "AUTH_PASSWORD_ENGINE_ERROR";
  if(/no such column|has no column|unknown column/.test(message))return "AUTH_D1_COLUMN_MISMATCH";
  if(/no such table/.test(message))return "AUTH_D1_MISSING_TABLE";
  if(/foreign key constraint/.test(message))return "AUTH_D1_FOREIGN_KEY";
@@ -578,7 +587,13 @@ async function login(request, env) {
   if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa email atau ID." }, 404);
   if(user.role==="guest")return reply({ok:false,code:"GUEST_NEEDS_PASSWORD",error:"ID ini masih akun pengunjung tanpa password. Buka Daftar akun untuk mengaktifkannya terlebih dahulu."},409);
   if (await userBan(user.id, env)) return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun ini diblokir permanen karena pelanggaran aturan ARYANZZ."},403);
-  const iterations = Math.max(100000, Math.min(1000000, Number(user.password_iterations) || ITERATIONS));
+  const iterations = Number(user.password_iterations) || ITERATIONS;
+  // Some older browser-imported accounts used PBKDF2 with 250k iterations,
+  // which Cloudflare's native engine cannot verify. Do not silently use a
+  // different iteration count and misreport "wrong password".
+  if(!Number.isInteger(iterations)||iterations>WORKER_PBKDF2_MAX_ITERATIONS||iterations<100000)
+    return reply({ok:false,code:"LEGACY_PASSWORD_RESET_REQUIRED",
+      error:"Password akun lama memakai format yang tidak didukung oleh Cloudflare. Pulihkan password dari perangkat asal melalui Lupa password, lalu masuk kembali."},409);
   if (!equal(await passwordDigest(password, user.password_salt, iterations), String(user.password_hash || ""))) {
     return reply({ ok: false, code: "INVALID_CREDENTIALS", error: "Email/ID atau password tidak cocok." }, 401);
   }
@@ -600,6 +615,9 @@ async function startLegacy(request, env) {
   if (!validEmail(email) || fullName.length < 2 || !/^ARY-[A-Z0-9]{10}$/.test(id) ||
       !/^[a-f0-9]{32,128}$/.test(salt) || !/^[a-f0-9]{64}$/.test(passwordHash) ||
       !Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) return reply({ ok: false, error: "Data akun lokal lama tidak valid." }, 400);
+  if(iterations>WORKER_PBKDF2_MAX_ITERATIONS)
+    return reply({ok:false,code:"LEGACY_KDF_UNSUPPORTED",
+      error:"Akun lokal memakai format password lama. Migrasi otomatis tidak aman di Cloudflare; hubungi dukungan untuk migrasi berverifikasi tanpa mengirim password."},409);
   if (limited(request, "legacy", 4, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan migrasi akun." }, 429);
   const exists = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1").bind(email, id).first();
   if (exists) return reply({ ok: false, code: "ACCOUNT_EXISTS", error: "Akun sudah ada di sistem online. Silakan masuk." }, 409);
