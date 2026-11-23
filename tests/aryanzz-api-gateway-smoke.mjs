@@ -9,6 +9,11 @@ const html=read("public/index.html"),ui=read("public/ai-studio.js"),server=read(
 assert.ok(html.includes('id="aryAiSettingsOpen"')&&html.includes('id="aryAiProvider"')&&html.includes('id="aryAiKeyCreate"'));
 assert.ok(ui.includes('provider:providerChoice.value')&&ui.includes('closeGatewaySettings()'));
 assert.ok(server.includes('callExternalChat(env,provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'));
+assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
+ "OpenAI image generation must be optional and owner-restricted, never public by default");
+assert.ok(ui.includes("imageProvider:providerChoice.value"),"Chat image commands should carry provider intent");
+assert.ok(html.includes('value="auto"')&&html.includes('value="gemini"'),"Owner can select Auto/Gemini from settings");
+
 assert.ok(html.includes('id="aryAiOwnerLoginInfo"')&&html.includes('id="aryAiProviderAvailability"'),
  "Member-facing setup must explain why the Owner key panel is unavailable");
 assert.ok(!html.includes('type="password" name="OPENAI_API_KEY"'),
@@ -75,7 +80,7 @@ class FakeD1 {
 const db=new FakeD1(),env={AUTH_DB:db,AI:{run:async()=>({response:"Jawaban ARYANZZ"})},
  ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"unit_test_openai_secret",
  ANTHROPIC_API_KEY:"unit_test_anthropic_secret",OPENAI_CHAT_MODEL:"gpt-4.1-mini",
- ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6",GEMINI_API_KEY:"unit_test_gemini_secret"};
+ ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6",GEMINI_API_KEY:"unit_test_gemini_secret",ARYANZZ_EXTERNAL_IMAGE_ENABLED:"true"};
 const req=(method="GET",body={},origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/gateway/keys",{
  method,headers:method==="GET"?{}:{"content-type":"application/json",origin},body:method==="GET"?undefined:JSON.stringify(body)
 });
@@ -94,6 +99,9 @@ let calls=[];
 try{
  globalThis.fetch=async (url,options)=>{
   calls.push({url,options});
+  if(url.includes("/v1/images/generations"))return new Response(JSON.stringify({
+   model:"gpt-image-2",data:[{b64_json:Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(280)]).toString("base64")}]
+  }),{status:200,headers:{"content-type":"application/json"}});
   if(url.includes("api.openai.com"))return new Response(JSON.stringify({
    model:"gpt-4.1-mini",output:[{type:"message",content:[{type:"output_text",text:"Jawaban GPT via ARYANZZ"}]}]
   }),{status:200,headers:{"content-type":"application/json"}});
@@ -122,6 +130,18 @@ try{
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:false}),"aryanzz");
  assert.equal(selectChatProvider(env,"openai","Buat kode Python",{allowExternal:false}),"openai");
  assert.equal(selectChatProvider(env,"unknown","Halo",{allowExternal:true}),null);
+ assert.equal(configuredOpenAIImage(env),true);
+ const image=await createOpenAIImage(env,"Kucing putih di taman");
+ assert.equal(image.format,"png");
+ assert.equal(image.provider,"openai");
+ assert.equal(image.engine,"gpt-image-2");
+ const imageCall=calls.find(x=>x.url.includes("/v1/images/generations"));
+ assert.equal(JSON.parse(imageCall.options.body).prompt,"Kucing putih di taman");
+ assert.equal(JSON.parse(imageCall.options.body).n,1);
+ assert.equal(imageCall.options.headers.authorization,"Bearer unit_test_openai_secret");
+ await assert.rejects(createOpenAIImage({...env,ARYANZZ_EXTERNAL_IMAGE_ENABLED:"false"},"Kucing"),
+  error=>error.category==="AUTH");
+
  const clientRequest=(key,model,items=messages)=>new Request("https://aryanzz.test/api/aryanzz/v1/chat/completions",{
   method:"POST",headers:{"authorization":"Bearer "+key,"content-type":"application/json"},body:JSON.stringify({model,messages:items})
  });
