@@ -8,6 +8,21 @@ async function check(browser,label,width,height,mobile){
  try{
   await page.goto(origin+"/",{waitUntil:"domcontentloaded",timeout:90000});
   await page.locator("#url").waitFor({state:"visible",timeout:90000});
+  // A brand-new visitor gets an account invitation asynchronously after
+  // authentication and guest bootstrap. This is a public AI layout test,
+  // not an account-signup test. Wait for real initialization and dismiss the
+  // optional invitation using its visible Close control, never a force click.
+  await page.waitForFunction(()=>Boolean(window.ARYANZZAccount&&window.aryanzzAuthUser?.id),
+    null,{timeout:30000});
+  await page.evaluate(async()=>{await window.aryanzzAuthReady;await window.aryanzzGuestReady;});
+  const account=await page.evaluate(()=>({id:window.aryanzzAuthUser?.id||"",role:window.aryanzzAuthUser?.role||""}));
+  assert.match(account.id,/^ARY-[A-Z0-9]{10}$/,label+" expected a valid guest identity");
+  if(await page.locator("#aryAuthGate").isVisible()){
+    assert.equal(account.role,"guest",label+" unexpected member login overlay");
+    await page.locator("#aryAuthClose").click();
+    await page.locator("#aryAuthGate").waitFor({state:"hidden",timeout:10000});
+    console.log("PASS "+label+" public AI visitor dismissed the first-visit signup invitation.");
+  }
   if(expected)assert.equal(await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content"),expected,"Stale build");
   await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
   await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:15000});
