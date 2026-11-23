@@ -9,6 +9,7 @@ import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
+import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
@@ -617,6 +618,7 @@ export async function handleAIStudio(request,env){
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?solveVerifiedElementaryMath(text):null;
   const quickTask=!verifiedMath&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
+  const subject=schoolSubject(text);
   const moderationError=await enforceContent(text);
   if(moderationError)return moderationError;
   let thread=null;
@@ -747,7 +749,7 @@ export async function handleAIStudio(request,env){
     "\nAKHIR LAMPIRAN. Periksa masalah dan berikan teks revisi lengkap; jangan mengaku format asli terjaga.\n":"";
    const messages=[...conversationContext(prior,codeTask?34000:quickTask?8500:effort.id==="low"?10000:24000,{codeTask}),
     {role:"user",content:text+context+fileContext}];
-   const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge():"";
+   const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text):"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const codeInstruction=codeTask?
@@ -765,15 +767,27 @@ export async function handleAIStudio(request,env){
     "Susun solusi mendalam, lakukan audit asumsi serta ketidakpastian, dan berikan langkah implementasi.",
     "Utamakan ketelitian; bandingkan bukti, periksa alternatif dan keterbatasan sebelum hasil akhir."
    ];
-   const mathHelp=/\b(matematika|matematika dasar|mtk|aljabar|kalkulus|trigonometri|geometri|pecahan|kuadrat|persamaan|integral|turunan|logaritma|fungsi|matriks|sinus|cosinus|hitung|soal matematika)\b/i.test(text)
-    ?" UNTUK MATEMATIKA: Tampilkan diketahui, ditanya, rumus, substitusi, langkah hitung bernomor, dan jawaban akhir. Gunakan notasi Unicode yang terbaca langsung (×, ÷, √, ², ³, ±, ≤, ≥, π) dan baris persamaan terpisah. Jangan keluarkan tag HTML atau kode LaTeX mentah yang belum dapat ditampilkan. Cek substitusi, satuan dan hasil numerik sebelum menyimpulkan.":"";
+   // Use subject-specific standards for math, sciences, PAI, languages,
+   // and humanities. They guide verification without asserting that every
+   // open-ended factual claim can be checked by software.
+   const mathHelp=educationalGuidance(text);
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
    const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp;
    const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",
-    validate:result=>!!result?.text&&!hasIncompleteCode(result.text)&&
-     !isIncompleteAnswer(result.text,result.finishReason),
+    maxAttempts:subject==="matematika"?2:undefined,
+    validate:result=>{
+     if(!result?.text||hasIncompleteCode(result.text)||isIncompleteAnswer(result.text,result.finishReason))return false;
+     if(subject==="matematika"){
+      const check=verifyDisplayedSPLDV(result.text);
+      if(check.checked&&!check.correct){
+       console.warn("[ARYANZZ_AI] school_math_verification_failed",check.reason);
+       return false;
+      }
+     }
+     return true;
+    },
     local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask,quickTask,mergeCode,separateCode})
    });
    const answer=model.text;
