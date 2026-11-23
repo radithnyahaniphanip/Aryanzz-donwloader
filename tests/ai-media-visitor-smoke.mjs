@@ -70,7 +70,7 @@ assert.ok(code.includes("await verifyGeneratedMediaReady(video.href,\"video\")")
 assert.ok(code.includes("refundFailedAi(charged,reserved)"),"Provider failures must retry credit restoration");
 assert.ok(code.includes("creditsRefunded")&&code.includes("refundPending"),"Refund status must not be falsely reported as successful");
 assert.ok(browser.includes("const videoPriceMap={low:20,medium:24,high:28"),"Front-end video price must match server");
-assert.ok(browser.includes("countdown=5-(elapsed%5)"),"Elapsed-time indicator must update every five seconds");
+assert.ok(browser.includes("Sedang menjawab…")&&!browser.includes("countdown=5-(elapsed%5)"),"AI status must be concise without an invented five-second retry countdown");
 assert.ok(auth.includes('path==="/api/auth/admin/visitors"')&&auth.includes("adminVisitorReport"),"Admin dashboard must have authenticated endpoint");
 assert.ok(auth.includes('path==="/api/auth/visitor-device"')&&auth.includes("visitorDeviceConsent"),"Device collection must require explicit opt-in and support revocation");
 const guestBody=auth.slice(auth.indexOf("async function guestBootstrap"),auth.indexOf("async function claimGuestAccount"));
