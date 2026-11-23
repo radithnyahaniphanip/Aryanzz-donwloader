@@ -11,7 +11,7 @@ assert.ok(client.includes("async function register")&&client.includes("config.re
 assert.ok(client.includes("const ownerMode = false;")&&!client.includes("if(!ownerMode){setUser(null);return;}"),"The retired administrator-only gate must not block public account access");
 assert.ok(client.includes("function openAccount")&&client.includes("function closeAccount")&&client.includes("window.ARYANZZAccount"),"The public login dialog must open and close on demand");
 assert.ok(client.includes('gate.hidden = !!user || (!ownerMode && !window.ARYANZZAccountOpen)'),"Guests must remain in public mode until they explicitly open the account dialog");
-assert.ok(!client.includes("loadCaptcha(")&&!client.includes("checkLocalCaptcha("),"No CAPTCHA may block login or registration");
+assert.ok(client.includes("setupLoginChallenge()")&&client.includes("turnstileToken:loginCaptchaToken"),"Login must integrate Turnstile token; signup remains a separate flow");
 assert.ok(client.includes("window.aryanzzAuthReady"),"Guest identity bootstrap must wait for account restoration");
 assert.ok(client.includes("const saved=localSession()")&&client.includes("localStorage.removeItem(SESSION_KEY)")&&client.includes("Login lokal dinonaktifkan")&&!client.includes("if(localUser){setUser(localUser,true);return;}"),"Legacy local accounts must remain available for explicit migration, but browser-stored local sessions must never be auto-restored");
 assert.ok(client.includes("accountUser=user?{...user,localOnly:!!localOnly}:null"),"The client must label local-only accounts so Membership does not treat them as server accounts");
@@ -28,6 +28,6 @@ assert.ok(!client.includes('value = "login"; }'),"Unavailable email delivery mus
 assert.ok(!html.includes('id="aryLoginPasswordConfirm"')&&!html.includes('id="aryLoginConfirmEye"'),"Login must not ask users to confirm the password a second time");
 assert.ok(client.includes("registrationReady")&&client.includes("missingRegistration"),"Registration readiness must remain separate from login readiness");
 assert.ok(client.includes('window.aryanzzIsDeveloper = isDeveloper'),"Developer UI state must use the existing protected account ID");
-assert.ok(!/aryRegCaptchaAnswer|aryLoginCaptchaAnswer|aryAuthCaptcha/.test(html),"No CAPTCHA may appear in either auth form");
+assert.ok(html.includes('id="aryLoginCaptcha"')&&!html.includes('id="aryAuthCaptcha"'),"Login has a dedicated lazy widget, not an old global CAPTCHA");
 assert.ok(!html.includes('id="aryRecoveryCodeDisplay"')&&!html.includes('id="aryResetRecoveryCode"'),"Recovery Code UI must remain absent");
-console.log("ARYANZZ V2 optional public login/registration and local-account checks passed.");
+console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
