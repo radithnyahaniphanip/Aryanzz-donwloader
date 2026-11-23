@@ -108,6 +108,7 @@ assert.equal(res.status,403);
 res=await manageAryanzzKeys(req("POST",{name:"Testing key"}),env,owner);
 assert.equal(res.status,201);
 const created=await res.json();assert.match(created.key,/^arz_live_[0-9a-f]{64}$/);
+const ownerKey=()=>db.keys.find(k=>k.id===created.record.id);
 assert.ok(!JSON.stringify(db.keys).includes(created.key),"D1 must store the hash only");
 let listed=await (await manageAryanzzKeys(req(),env,owner)).json();
 assert.equal(listed.keys.length,1);assert.ok(!JSON.stringify(listed).includes(created.key));
@@ -178,14 +179,14 @@ try{
  assert.equal(answer.choices[0].message.content,"Jawaban GPT via ARYANZZ");
  assert.equal(answer.usage.aryanzz_credits,12);
  assert.equal(db.wallet.get(owner.id),1088,"Existing Owner receives a one-time 1000-credit bonus before 12-credit API usage");
- assert.equal(db.keys[0].daily_used,1);
+ assert.equal(ownerKey().daily_used,1);
  res=await handleAryanzzPublicAPI(clientRequest(created.key,"auto",[{role:"user",content:"Analisis data penjualan"}]),env);
  assert.equal(res.status,200);
  const autoReply=await res.json();
  assert.equal(autoReply.provider,"gemini");
  assert.equal(autoReply.requestedProvider,"auto");
- assert.equal(db.keys[0].daily_used,2);
- db.keys[0].daily_used=30;db.keys[0].usage_day=new Date().toISOString().slice(0,10);
+ assert.equal(ownerKey().daily_used,2);
+ ownerKey().daily_used=30;db.keys[0].usage_day=new Date().toISOString().slice(0,10);
  res=await handleAryanzzPublicAPI(clientRequest(created.key,"openai"),env);
  assert.equal(res.status,429,"30/day key quota enforced atomically");
 }finally{globalThis.fetch=initialFetch;}
