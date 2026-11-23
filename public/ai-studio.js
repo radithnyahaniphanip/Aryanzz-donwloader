@@ -88,7 +88,7 @@ async function wallet(){
    ". Jika terjadi kesalahan klasifikasi, hubungi admin untuk peninjauan.":
    "Peringatan konten AI: "+Number(moderation.warnings||0)+"/5. Pesan yang melanggar ditolak sebelum kredit digunakan.";buildChoices();await restoreAiSettings();
   $("aryAiMemberStatus").textContent=membership.testOnly?
-   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
+   "Starter (Uji Coba · akses MAX) · "+credits+" Credits uji tersedia. Saldo biasa ("+Number(data.realCredits||0)+" Credits) aman, tidak terpakai selama QA. Kredit uji otomatis berakhir pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+".":membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
  }catch(error){note(error.message,true);}

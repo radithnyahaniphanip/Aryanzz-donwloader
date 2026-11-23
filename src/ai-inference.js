@@ -24,10 +24,18 @@ export function aiFinishReason(data){
 export function aiErrorCategory(error){
  const code=String(error?.code||error?.status||"");
  const message=String(error?.message||"").toLowerCase();
- if(["401","403"].includes(code)||/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
- if(code==="429"||/rate.?limit|quota|exceed|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
- if(code==="410"||code==="5028"||/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
- if(code==="503"||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
+ // Respect explicit HTTP status before provider wording. "Capacity
+ // exceeded" on HTTP 503 is not an exhausted account quota: it is eligible
+ // for a bounded model failover. Only 429 and billing/quota indicators are
+ // hard quota stops.
+ if(["401","403"].includes(code))return "AUTH";
+ if(code==="429")return "QUOTA";
+ if(code==="410"||code==="5028"||code==="404")return "MODEL";
+ if(code==="503"||code==="502"||code==="504")return "CAPACITY";
+ if(/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
+ if(/rate.?limit|quota|insufficient.?balance|neuron|payment|billing|account.?limit.?exceed/.test(message))return "QUOTA";
+ if(/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
+ if(/busy|overload|capacity|timeout|temporar|service unavailable|resource.?exhausted/.test(message))return "CAPACITY";
  return "INFERENCE";
 }
 // A specific model may be disabled even when other Cloudflare Workers AI
@@ -65,8 +73,31 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
   if(text)return {text,model:fallback,fallback:true,fallbackReason:reason,finishReason:aiFinishReason(alternative)};
   const err=new Error("AI_EMPTY_AFTER_FALLBACK");err.category="INFERENCE";throw err;
  }catch(error){
-  const err=new Error("AI_FALLBACK_"+aiErrorCategory(error));
-  err.category=aiErrorCategory(error);
+  const second=aiErrorCategory(error);
+  // A third distinct, owner-approved Workers AI text model can recover when
+  // both the selected premium engine and its normal backup are unavailable.
+  // Never retry an exhausted/billing-limited account; each provider call may
+  // incur cost and therefore the retry chain is strictly bounded.
+  if(second!=="QUOTA"&&RETRYABLE.has(second)){
+   const tertiary=["@cf/zai-org/glm-4.7-flash","@cf/openai/gpt-oss-20b"]
+    .find(engine=>engine!==first&&engine!==fallback);
+   if(tertiary){
+    try{
+     const {chat_template_kwargs:_reasoningSetting,...safeInput}=input;
+     const raw=await env.AI.run(tertiary,{...safeInput,
+      max_completion_tokens:Math.min(3200,outputLimit),temperature:0.35});
+     const text=aiResponseText(raw);
+     if(text)return {text,model:tertiary,fallback:true,
+      fallbackReason:reason+"; backup "+second,finishReason:aiFinishReason(raw)};
+    }catch(last){
+     const third=aiErrorCategory(last);
+     const failed=new Error("AI_ALL_TEXT_PROVIDERS_FAILED");
+     failed.category=third;throw failed;
+    }
+   }
+  }
+  const err=new Error("AI_FALLBACK_"+second);
+  err.category=second;
   throw err;
  }
 }

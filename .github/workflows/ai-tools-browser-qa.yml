@@ -1,0 +1,37 @@
+name: ARYANZZ AI Tool Browser QA (No Billing)
+on:
+  pull_request:
+    paths:
+      - 'tests/live-ai-tools-ui-probe.mjs'
+      - 'public/ai-studio.js'
+      - 'public/ai-tools-catalog.js'
+      - 'src/ai-studio.js'
+      - 'src/ai-inference.js'
+      - '.github/workflows/ai-tools-browser-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-tool-click-qa:
+    runs-on: ubuntu-latest
+    # GitHub-hosted ubuntu-latest can be newer than supported Playwright
+    # browser builds. Use the pinned official image (Ubuntu 24.04).
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser-only QA dependencies
+        run: |
+          mkdir -p /tmp/aryanzz-qa
+          npm install --prefix /tmp/aryanzz-qa --no-save playwright@1.56.1
+      - name: Click all 22 AI tool cards and verify real browser UI routes
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
+        run: |
+          node tests/live-ai-tools-ui-probe.mjs
+          node tests/live-ai-unified-media-e2e.mjs

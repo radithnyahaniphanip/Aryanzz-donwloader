@@ -931,8 +931,10 @@
     }
   }
   async function waitForServiceWorkerController(timeoutMs=3500){
-    if(navigator.serviceWorker?.controller)return true;
-    if(!("serviceWorker" in navigator))return false;
+    // Embedded/sandboxed previews do not have service worker access.
+    if(window.self!==window.top||!("serviceWorker" in navigator))return false;
+    try{if(navigator.serviceWorker?.controller)return true;}
+    catch{return false;}
     try{await navigator.serviceWorker.ready;}catch{}
     if(navigator.serviceWorker.controller)return true;
     return new Promise(resolve=>{

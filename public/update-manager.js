@@ -226,7 +226,13 @@ function handleWorkerMessage(event){
  lastProgress=data;
  setProgress(data);
 }
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",handleWorkerMessage);
+// Sandboxed preview iframes can advertise navigator.serviceWorker but throw
+// SecurityError when reading it. The update manager belongs to the top-level
+// application only; never attempt to register from an embedded preview.
+if(window.self===window.top&&"serviceWorker" in navigator){
+ try{navigator.serviceWorker.addEventListener("message",handleWorkerMessage)}
+ catch(error){console.warn("[ARYANZZ_UPDATE] service_worker_unavailable",String(error?.name||"Blocked"))}
+}
 async function downloadWithProgress(version){
  const manifestResponse=await fetch("/release-manifest.json?update="+encodeURIComponent(version),{cache:"no-store",credentials:"same-origin"});
  if(!manifestResponse.ok)throw new Error("Daftar file pembaruan tidak dapat dibaca (HTTP "+manifestResponse.status+").");
@@ -282,7 +288,7 @@ async function startUpdate(version){
  ui.progress.hidden=false;
  ui.status.textContent="Menghubungi server pembaruan…";
  try{
-  if("serviceWorker" in navigator){
+  if(window.self===window.top&&"serviceWorker" in navigator){
    let controllerReadyResolve;
    const controllerReady=new Promise(resolve=>{controllerReadyResolve=resolve});
    const onControllerChange=async()=>{
