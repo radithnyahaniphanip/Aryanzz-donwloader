@@ -34,7 +34,10 @@ for(const url of [
 ])assert.equal(validatedPublicAudioUrl(url),null,"Reject DRM/unsafe/unlisted audio URL "+url);
 assert.ok(ui.includes('const audioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")'),"A metadata-only audio link gets a dedicated result");
 assert.ok(ui.includes("addAudioDiscovery(box,info.title"),"Audio-only providers retain a title search fallback");
-assert.ok(ui.includes('window.ARYANZZAudioMP3.download(url.href,start,progressMeta'),"MP3 button sends public source directly to audio server");
+assert.ok(ui.includes('window.ARYANZZAudioMP3.download(url.href,start,mp3Status'),
+  "MP3 button sends public source directly to audio server with an in-page save panel");
+assert.ok(ui.includes('mp3Meter.value=value')&&ui.includes('mp3Panel.hidden=false'),
+  "MP3 job must report true progress in the pasted-link page");
 assert.ok(ui.includes('if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server)'),"MP3 avoids video-mode extraction");
 assert.ok(client.includes('const endpoint=id?API:"/api/scrapr/public/audio"'),"Client selects public-audio and YouTube jobs appropriately");
 assert.ok(client.includes("⬇ Simpan MP3"),"File link remains clickable after download initiation");
