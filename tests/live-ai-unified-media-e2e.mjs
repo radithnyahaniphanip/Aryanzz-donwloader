@@ -21,9 +21,17 @@ async function run(viewport,mobile){
  const ctx=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,
   serviceWorkers:"block",deviceScaleFactor:mobile?2:1});
  const page=await ctx.newPage();
+ // PR is still a Draft. Load its updated PWA/media scripts for browser QA,
+ // rather than testing stale versions deployed on the public website.
+ for(const script of ["update-manager","downloader"]){
+  await page.route("**/"+script+".js?*",route=>route.fulfill({
+   status:200,contentType:"application/javascript; charset=utf-8",
+   body:readFileSync(new URL("../public/"+script+".js",import.meta.url),"utf8")
+  }));
+ }
  const calls=[],pageErrors=[],failed=[];
  let count=0,simulateFailure=null;
- page.on("pageerror",error=>pageErrors.push(String(error.message||error).slice(0,200)));
+ page.on("pageerror",error=>pageErrors.push(String(error.stack||error.message||error).slice(0,550)));
  // The PR is a draft and not deployed to production: exercise the proposed
  // browser implementation in the actual public HTML without changing the live
  // site, replacing only its AI Studio client script from this checked-out PR.
