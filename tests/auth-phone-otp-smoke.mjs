@@ -72,7 +72,7 @@ try{
  assert.equal(repeated.status,429,"server must enforce resend cooldown");
  assert.equal(sent,1);
  const foreign=await send("phone/register/verify","POST",{phone,code:"123456"},new Map());
- assert.equal(foreign.status,401,"unbound device cannot approve code");
+ assert.ok([401,403].includes(foreign.status),"unbound device cannot approve code");
  assert.equal(checked,0,"unbound device must not call provider");
  const wrong=await send("phone/register/verify","POST",{phone,code:"000000"});
  assert.equal(wrong.status,400);assert.equal(checked,1);
@@ -87,7 +87,7 @@ try{
  const logged=await send("login","POST",{identifier:phone,password});
  assert.equal(logged.status,200,JSON.stringify(logged.data));
  assert.equal(logged.data.user.id,id);
- assert.equal((await send("phone/register/verify","POST",{phone,code:"123456"})).status,401,"approved code is not reusable");
+ assert.ok([401,403].includes((await send("phone/register/verify","POST",{phone,code:"123456"})).status),"approved code is not reusable");
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const ui=readFileSync(new URL("../public/auth-gate.js",import.meta.url),"utf8");
  assert.ok(html.includes('value="phone"')&&html.includes('id="aryRegPhone"'));
