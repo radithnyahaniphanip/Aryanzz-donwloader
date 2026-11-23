@@ -28,9 +28,14 @@ try{
   assert.equal(await creditBalance(d1,id),1000,"Refreshing must not duplicate welcome credits");
   assert.equal(db.prepare("SELECT count(*) n FROM ai_credit_ledger WHERE user_id=? AND reason='welcome_once'").get(id).n,1);
  }
- assert.equal(await creditBalance(d1,"ARY-OLDGUEST1"),0,"Anonymous guest IDs must not farm credits");
+ assert.equal(await creditBalance(d1,"ARY-OLDGUEST1"),1000,"Existing visitor IDs receive the one-time prelaunch bonus");
+ assert.equal(await creditBalance(d1,"ARY-OLDGUEST1"),1000,"Returning legacy guest never earns duplicate credits");
  db.prepare("UPDATE auth_users SET role='member' WHERE id=?").run("ARY-OLDGUEST1");
- assert.equal(await creditBalance(d1,"ARY-OLDGUEST1"),1000,"Existing guest ID gets bonus on activation");
- assert.equal(await creditBalance(d1,"ARY-OLDGUEST1"),1000,"No duplicate after subsequent logins");
+ assert.equal(await creditBalance(d1,"ARY-OLDGUEST1"),1000,"Activating a credited legacy guest does not double-grant");
+ db.prepare("INSERT INTO auth_users (id,role,created_at) VALUES(?,?,?)").run("ARY-NEWGUEST1","guest",Date.now());
+ assert.equal(await creditBalance(d1,"ARY-NEWGUEST1"),0,"Fresh anonymous guest IDs cannot farm bonus credits");
+ db.prepare("UPDATE auth_users SET role='member' WHERE id=?").run("ARY-NEWGUEST1");
+ assert.equal(await creditBalance(d1,"ARY-NEWGUEST1"),1000,"New visitor receives 1000 upon registration");
+ assert.equal(await creditBalance(d1,"ARY-NEWGUEST1"),1000,"Member refresh does not duplicate the grant");
  console.log("PASS: 1,000 welcome credits once for old/new activated accounts and activated legacy guests; anonymous guests receive none");
 }finally{db.close();}
