@@ -6,7 +6,7 @@
   window.ARYANZZAccountOpen = false;
   document.documentElement.classList.toggle("ary-owner-mode", ownerMode);
   const USERS_KEY = "aryanzz.local.accounts.v94", SESSION_KEY = "aryanzz.local.session.v94", DEVICE_KEY = "aryanzz.device.key.v1";
-  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false;
+  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false;
 
   const say = (value, error = false) => { if (message) { message.textContent = value; message.classList.toggle("is-error", !!error); } };
   function showModerationBlock(reason){
@@ -135,7 +135,7 @@
     if (value !== "reset") resetVerifiedUserId = "";
     
     if (value === "reset") {
-      resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false;
+      resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false; resetUsesIdAccount = false;
       if ($("aryResetCheckPanel")) $("aryResetCheckPanel").hidden = true;
       if ($("aryResetProgressFill")) $("aryResetProgressFill").style.width = "0%";
       if ($("aryResetProgressPercent")) $("aryResetProgressPercent").textContent = "0%";
@@ -143,7 +143,7 @@
       if ($("aryResetPasswordStage")) $("aryResetPasswordStage").hidden = true;
       if ($("aryResetPassword")) { $("aryResetPassword").value = ""; $("aryResetPassword").disabled = true; }
       if ($("aryResetPasswordConfirm")) { $("aryResetPasswordConfirm").value = ""; $("aryResetPasswordConfirm").disabled = true; }
-      if ($("aryResetStartSubmit")) $("aryResetStartSubmit").textContent = "Periksa email dan perangkat";
+      if ($("aryResetStartSubmit")) $("aryResetStartSubmit").textContent = "Periksa ID/email dan perangkat";
     }
     showStep(value === "register" ? "aryRegisterForm" : value === "reset" ? "aryResetStartForm" : "aryLoginForm");
     document.querySelectorAll("[data-auth-mode]").forEach(button => {
@@ -346,21 +346,27 @@
     event.preventDefault();
     const email = normalizeEmail($("aryResetEmail").value), button = $("aryResetStartSubmit");
     if (!resetVerifiedUserId) {
-      if (/^ARY-[A-Z0-9-]+$/i.test(email)){mode("register");return say("ID ARYANZZ pengunjung belum memiliki password. Aktifkan melalui Daftar akun pada HP asal. Kalau sebelumnya sudah mendaftar memakai email, gunakan email tersebut untuk reset password.",true);}
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan alamat email terdaftar, misalnya nama@gmail.com, bukan ID ARYANZZ.", true);
+      const isId=/^ARY-[A-Z0-9]{10}$/i.test(email);
+      if (!isId && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        return say("Masukkan ID ARYANZZ (ARY-XXXXXXXXXX) atau email akun yang terdaftar.", true);
+      if(isId&&!config.ready)return say("Reset ID memerlukan database akun ARYANZZ aktif. Coba login atau periksa koneksi.",true);
       const users = config.ready ? null : readUsers();
       if (!config.ready && !Array.isArray(users)) return say("Data akun pada browser tidak dapat dibaca.", true);
-      button.disabled = true; button.textContent = "Memeriksa email kamu…";
+      button.disabled = true; button.textContent = "Memeriksa ID/email kamu…";
       try {
         // No simulated verification animation before a real server response.
         if ($("aryResetCheckPanel")) $("aryResetCheckPanel").hidden = true;
-        if (config.ready) {
+        if (config.ready && isId) {
+          const result=await post("/api/auth/reset/id/start",{id:email});
+          resetVerifiedUserId=result.userId;resetDeviceToken=result.token;
+          resetUsesLocalAccount=false;resetUsesIdAccount=true;
+        } else if (config.ready) {
           try {
             const result = await post("/api/auth/reset/device/start", {
               email, deviceHash: await currentDeviceHash()
             });
             resetVerifiedUserId = result.userId; resetDeviceToken = result.token;
-            resetUsesLocalAccount = false;
+            resetUsesLocalAccount = false;resetUsesIdAccount=false;
           } catch (serverError) {
             if (!["DEVICE_NOT_RECOGNIZED","ACCOUNT_NOT_FOUND"].includes(serverError.code)) throw serverError;
             const localUsers = readUsers();
@@ -372,7 +378,7 @@
               throw new Error("Email ditemukan pada akun lama yang tersimpan di browser, tetapi perangkat ini tidak cocok. Gunakan browser asal akun tersebut.");
             }
             resetVerifiedUserId = localUser.id;
-            resetUsesLocalAccount = true;
+            resetUsesLocalAccount = true;resetUsesIdAccount=false;
           }
         } else {
           const user = users.find(item => storedEmail(item) === email);
@@ -392,12 +398,12 @@
         $("aryResetPasswordStage").hidden = false;
         $("aryResetPassword").disabled = false;
         $("aryResetPasswordConfirm").disabled = false;
-        $("aryResetProgressResult").querySelector("small").textContent = "Email, ID " + resetVerifiedUserId + ", dan perangkat terdaftar cocok.";
+        $("aryResetProgressResult").querySelector("small").textContent = (resetUsesIdAccount?"ID ":"Email/ID ") + resetVerifiedUserId + " dan perangkat terdaftar cocok.";
         button.textContent = "Simpan Password Baru";
         $("aryResetPassword").focus();
         say("Verifikasi berhasil. Sekarang buat password baru.");
       } catch (error) { say(error.message, true); }
-      finally { button.disabled = false; if (!resetVerifiedUserId) button.textContent = "Periksa email dan perangkat"; }
+      finally { button.disabled = false; if (!resetVerifiedUserId) button.textContent = "Periksa ID/email dan perangkat"; }
       return;
     }
     const password = $("aryResetPassword").value, confirm = $("aryResetPasswordConfirm").value;
@@ -405,7 +411,11 @@
     if (password !== confirm) return say("Ulangi password baru belum sama.", true);
     try {
       button.disabled = true; button.textContent = "Menyimpan password…";
-      if (config.ready && !resetUsesLocalAccount) {
+      if(config.ready&&resetUsesIdAccount){
+        await post("/api/auth/reset/id/verify",{
+          id:email,token:resetDeviceToken,password,passwordConfirm:confirm
+        });
+      }else if (config.ready && !resetUsesLocalAccount) {
         await post("/api/auth/reset/device/verify", {
           email, token: resetDeviceToken, password, passwordConfirm: confirm
         });
@@ -423,12 +433,12 @@
         users[index].salt = salt; users[index].iterations = 250000;
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
       }
-      resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false;
+      resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false; resetUsesIdAccount = false;
       $("aryResetPassword").value = ""; $("aryResetPasswordConfirm").value = "";
       $("aryResetPassword").disabled = true; $("aryResetPasswordConfirm").disabled = true;
       $("aryLoginPassword").value = "";
       mode("login"); $("aryLoginIdentifier").value = email;
-      say("✓ Reset password berhasil. Silakan masuk menggunakan email dan password baru.");
+      say("✓ Reset password berhasil. Silakan masuk menggunakan ID/email dan password baru.");
     } catch (error) { say(error.message, true); }
     finally { button.disabled = false; if (resetVerifiedUserId) button.textContent = "Simpan Password Baru"; }
   }

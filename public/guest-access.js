@@ -8,11 +8,11 @@
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const randomId = () => "ARY-" + Array.from(crypto.getRandomValues(new Uint8Array(10)), v => alphabet[v % alphabet.length]).join("");
   function ensureDeviceLockCookie() {
-    const existing = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("aryanzz_device_lock="))?.slice("aryanzz_device_lock=".length) || "";
-    if (/^[a-f0-9]{64}$/i.test(existing)) return existing;
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), value => value.toString(16).padStart(2, "0")).join("");
-    document.cookie = "aryanzz_device_lock=" + token + "; Max-Age=31536000; Path=/; Secure; SameSite=Lax";
-    return token;
+    // The /api/auth/config and /api/auth/guest/bootstrap endpoints set
+    // aryanzz_device_lock as a Secure, HttpOnly cookie. Never create or
+    // overwrite that credential in browser JavaScript: replacing it can
+    // orphan the guest session and prevent ID activation on Android.
+    return null;
   }
   function setIdentity(user, localOnly = false) {
     if (!user || !/^ARY-[A-Z0-9]{10}$/i.test(String(user.id || ""))) return;

@@ -134,7 +134,10 @@ async function verifyCode(email, purpose, code, env) {
   return { row };
 }
 function publicUser(row) {
-  return { id: String(row.id), email: String(row.email), fullName: String(row.full_name), role: String(row.role || "member"), createdAt: Number(row.created_at || Date.now()) };
+  const email=String(row.email||"");
+  // A guest-promoted ID has an internal placeholder, not a deliverable email.
+  return { id: String(row.id), email: email.endsWith("@guest.aryanzz.invalid")?"":email,
+    fullName: String(row.full_name), role: String(row.role || "member"), createdAt: Number(row.created_at || Date.now()) };
 }
 function tokenFrom(request) {
   const cookie = String(request.headers.get("cookie") || "");
@@ -341,7 +344,9 @@ async function guestBootstrap(request,env){
   const guest=user.role==="guest";
   const publicUserData=guest?{id:user.id,fullName:"Pengunjung ARYANZZ",role:"guest",guest:true,createdAt:Number(user.created_at||now)}:publicUser(user);
   const headers=new Headers();
-  if(!existingLock)headers.append("set-cookie",DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000");
+  // Upgrade any legacy JS-created cookie to HttpOnly using the *same* token.
+  // Browser JS must not replace it after this response.
+  headers.append("set-cookie",DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000");
   if(!activeSession)headers.append("set-cookie",COOKIE+"="+sessionToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+Math.floor(SESSION_TTL/1000));
   return reply({ok:true,guest,publicAccess:true,user:publicUserData,restoredAt:restored},200,headers);
 }
@@ -557,6 +562,67 @@ async function resetLinkRow(token, env) {
   const hash = await digest(String(env.AUTH_SESSION_SECRET) + "|reset-link|" + token);
   return env.AUTH_DB.prepare("SELECT email,expires_at FROM auth_verifications WHERE purpose='reset_link' AND code_hash=?1 LIMIT 1").bind(hash).first();
 }
+/* Password recovery for email-less ID accounts is limited to the original
+ * browser's HttpOnly server-issued device lock. Never accept a client-supplied
+ * device ID as proof, and never enable ID reset for verified email accounts.
+ */
+async function startIdDeviceReset(request,env){
+  const origin=request.headers.get("origin");
+  if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan dari situs lain ditolak."},403);
+  if(limited(request,"id-device-reset-start",5,600000))
+    return reply({ok:false,code:"RESET_RATE_LIMITED",error:"Terlalu banyak permintaan reset. Coba kembali nanti."},429);
+  const b=await bodyOf(request),id=String(b?.id||"").trim().toUpperCase();
+  if(!/^ARY-[A-Z0-9]{10}$/.test(id))return reply({ok:false,code:"INVALID_ID",error:"ID ARYANZZ tidak valid."},400);
+  const lockToken=deviceLockTokenFrom(request);
+  if(!lockToken)return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"Perangkat asal tidak dapat diverifikasi. Gunakan browser tempat ID ini dibuat."},403);
+  const lockHash=await digest(lockToken.toLowerCase());
+  const user=await env.AUTH_DB.prepare(
+    "SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 AND u.id=?2 LIMIT 1"
+  ).bind(lockHash,id).first();
+  if(!user||user.role==="guest"||!String(user.email||"").endsWith("@guest.aryanzz.invalid"))
+    return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"ID tidak cocok dengan akun tanpa email pada perangkat asal. Jika memiliki email terdaftar, gunakan reset melalui email."},403);
+  if(await userBan(user.id,env))
+    return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun diblokir. Hubungi dukungan untuk peninjauan."},403);
+  // The lock cookie remains on the original browser after logout.
+  const email=user.email,token=randomHex(32),now=Date.now();
+  const tokenHash=await digest(String(env.AUTH_SESSION_SECRET)+"|id-device-reset|"+token);
+  const payload=JSON.stringify({userId:user.id,lockHash});
+  await env.AUTH_DB.prepare("INSERT INTO auth_verifications (email,purpose,code_hash,payload_json,created_at,expires_at,attempts,last_sent_at) VALUES (?1,'id_device_reset',?2,?3,?4,?5,0,?4) ON CONFLICT(email,purpose) DO UPDATE SET code_hash=excluded.code_hash,payload_json=excluded.payload_json,created_at=excluded.created_at,expires_at=excluded.expires_at,attempts=0,last_sent_at=excluded.last_sent_at")
+   .bind(email,tokenHash,payload,now,now+10*60*1000).run();
+  return reply({ok:true,userId:user.id,token,expiresAt:now+10*60*1000,message:"Perangkat asal terverifikasi. Buat password baru."});
+}
+async function verifyIdDeviceReset(request,env){
+  const origin=request.headers.get("origin");
+  if(origin&&origin!==new URL(request.url).origin)return reply({ok:false,code:"BAD_ORIGIN",error:"Permintaan dari situs lain ditolak."},403);
+  if(limited(request,"id-device-reset-verify",6,600000))
+    return reply({ok:false,code:"RESET_RATE_LIMITED",error:"Terlalu banyak percobaan. Coba lagi nanti."},429);
+  const b=await bodyOf(request),id=String(b?.id||"").trim().toUpperCase(),token=String(b?.token||"");
+  const password=String(b?.password||""),confirm=String(b?.passwordConfirm||"");
+  if(!/^ARY-[A-Z0-9]{10}$/.test(id)||!/^[a-f0-9]{64}$/.test(token))
+    return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset tidak valid."},400);
+  if(!validPassword(password))return reply({ok:false,error:"Password baru minimal 12 karakter, memakai huruf besar, huruf kecil, angka dan simbol."},400);
+  if(password!==confirm)return reply({ok:false,error:"Konfirmasi password baru berbeda."},400);
+  const lockToken=deviceLockTokenFrom(request);
+  if(!lockToken)return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"Cookie perangkat asal tidak tersedia."},403);
+  const lockHash=await digest(lockToken.toLowerCase());
+  const user=await env.AUTH_DB.prepare(
+    "SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 AND u.id=?2 LIMIT 1"
+  ).bind(lockHash,id).first();
+  if(!user||user.role==="guest"||!String(user.email||"").endsWith("@guest.aryanzz.invalid"))
+    return reply({ok:false,code:"ORIGINAL_DEVICE_REQUIRED",error:"ID dan perangkat asal tidak cocok."},403);
+  if(await userBan(user.id,env))return reply({ok:false,code:"ACCOUNT_BANNED",error:"Akun diblokir."},403);
+  const row=await env.AUTH_DB.prepare("SELECT code_hash,payload_json,expires_at FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset' LIMIT 1").bind(user.email).first();
+  let payload;try{payload=JSON.parse(row?.payload_json||"{}");}catch{payload=null;}
+  const expected=await digest(String(env.AUTH_SESSION_SECRET)+"|id-device-reset|"+token);
+  if(!row||Number(row.expires_at)<=Date.now()||!equal(String(row.code_hash||""),expected)||payload?.userId!==id||payload?.lockHash!==lockHash)
+    return reply({ok:false,code:"RESET_INVALID",error:"Sesi reset sudah kedaluwarsa atau perangkat berubah. Ulangi pemeriksaan."},403);
+  const salt=randomHex(16),hash=await passwordDigest(password,salt),now=Date.now();
+  await env.AUTH_DB.prepare("UPDATE auth_users SET password_salt=?1,password_hash=?2,password_iterations=?3,updated_at=?4 WHERE id=?5")
+   .bind(salt,hash,ITERATIONS,now,id).run();
+  await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(id).run();
+  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose='id_device_reset'").bind(user.email).run();
+  return reply({ok:true,message:"Reset password ID berhasil. Masuk menggunakan ID ARYANZZ dan password baru."});
+}
 async function startDeviceReset(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
   if (!validEmail(email) || !validDeviceHash(deviceHash)) return reply({ ok: false, error: "Email atau identitas perangkat tidak valid." }, 400);
@@ -688,6 +754,8 @@ export async function handleAuthRequest(request, env) {
     if (path === "/api/auth/login") return login(request, env);
     if (path === "/api/auth/legacy/start") return startLegacy(request, env);
     if (path === "/api/auth/legacy/verify") return verifyLegacy(request, env);
+    if (path === "/api/auth/reset/id/start") return startIdDeviceReset(request, env);
+    if (path === "/api/auth/reset/id/verify") return verifyIdDeviceReset(request, env);
     if (path === "/api/auth/reset/device/start") return startDeviceReset(request, env);
     if (path === "/api/auth/reset/device/verify") return verifyDeviceReset(request, env);
     if (path === "/api/auth/reset/start") return startReset(request, env);
