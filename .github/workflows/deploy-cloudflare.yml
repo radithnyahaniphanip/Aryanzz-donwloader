@@ -176,10 +176,28 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
+          set -euo pipefail
           for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY; do
             value="$(printenv "$name" || true)"
             if [ -n "$value" ]; then
-              printf '%s' "$value" | wrangler secret put "$name"
+              # Cloudflare may transiently return 10500 on a secret update.
+              # Retrying the SAME encrypted secret is idempotent. Never print
+              # secret values or provider response bodies in CI logs.
+              synced=false
+              for attempt in 1 2 3 4; do
+                if printf '%s' "$value" | wrangler secret put "$name" >/dev/null 2>&1; then
+                  synced=true
+                  break
+                fi
+                if [ "$attempt" -lt 4 ]; then
+                  echo "::warning::Temporary Cloudflare secret-sync error for $name (attempt $attempt/4); retrying."
+                  sleep $((attempt * 3))
+                fi
+              done
+              if [ "$synced" != "true" ]; then
+                echo "::error::Cloudflare could not confirm secret $name after four attempts. Existing secrets have not been deliberately removed."
+                exit 1
+              fi
               echo "Synced Worker setting: $name"
             else
               echo "::notice::Worker setting $name is not supplied; any existing Cloudflare value is left unchanged."
