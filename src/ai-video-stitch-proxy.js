@@ -88,7 +88,7 @@ export async function handleAiVideoStitch(request,env,user){
   return json({ok:false,error:error.error||"File MP4 belum siap."},response.status);
  }
  const headers=new Headers({"content-type":"video/mp4","cache-control":"private, no-store","x-content-type-options":"nosniff",
-  "content-disposition":'attachment; filename="aryanzz-ai-video.mp4"'});
+  "content-disposition":(url.searchParams.get("inline")==="1"?"inline":"attachment")+'; filename="aryanzz-ai-video.mp4"'});
  const length=response.headers.get("content-length");if(length)headers.set("content-length",length);
  return new Response(response.body,{status:200,headers});
 }
