@@ -1,0 +1,32 @@
+/* Deterministic, no-inference intent handling for in-chat music discovery.
+ * This does not generate or download copyrighted audio; it requests public
+ * search results and lets a user play an official embedded player.
+ */
+const starter=/^(?:(?:tolong|coba|please|aku|saya|gue|gw|mau|pengen|pingin|boleh|bisa)\s+){0,4}(?:cari(?:in|kan)?|carikan|setel|puter|putar|play|dengar(?:in|kan)?|nyetel|search|find)\s+(.+)$/i;
+const mediaNoun=/\b(?:lagu|musik|music|song|songs|playlist|audio|mp3|artis|penyanyi)\b/i;
+const vague=/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|yg|yang|dong|aja|saja|nih|deh|buat|untuk|aku|saya|gue|gw|rekomendasi|rekomendasikan|some|something|please)\s*)+$/i;
+const noFollowup=/^(?:apa|kenapa|mengapa|bagaimana|gimana|jelaskan|tolong|bantuan|error|gagal|tidak|nggak|ga|hapus|stop|berhenti|udah|sudah|lanjutkan|buat|bikin|unduh|download|putar|cari)\b/i;
+export function musicLookupIntent(text,previousUserText=""){
+ const input=String(text||"").trim().replace(/\s+/g," ");
+ if(!input||input.length>180)return null;
+ // A request for newly generated music is not a lookup, and discussing
+ // a bug mentioning music is not a playback request.
+ if(/^(?:buat(?:kan)?|bikin(?:kan)?|generate|ciptakan)\b/i.test(input))return null;
+ const match=starter.exec(input);
+ const previous=starter.exec(String(previousUserText||"").trim());
+ let query="",followup=false;
+ if(match&&mediaNoun.test(match[1])){
+  query=match[1];
+ }else if(previous&&mediaNoun.test(previous[1])&&input.length<=55&&
+  /^[\p{L}\p{N} .,'&()\-]+$/u.test(input)&&!noFollowup.test(input)&&
+  !/^(?:halo|hai|hello|oke|ok|ya|iya|makasih|terima kasih)$/i.test(input)){
+  query=input;followup=true;
+ }else return null;
+ query=query.replace(/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|yang|yg|dari|judul|genre|tentang)\s+)+/i,"")
+  .replace(/\b(?:dong|nih|deh|ya|aja|saja|tolong|please)\s*$/i,"").trim()
+  .replace(/[?!.,;:]+$/g,"").trim().slice(0,100);
+ const recommendations=!query||vague.test(query);
+ const displayQuery=recommendations?"Rekomendasi lagu":query;
+ return {kind:"media",query:recommendations?"lagu Indonesia official music":query,
+  displayQuery,recommendations,followup};
+}
