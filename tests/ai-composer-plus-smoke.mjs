@@ -15,7 +15,9 @@ for(const id of ["aryAiComposerPlus","aryAiComposerPlusMenu","aryAiPlusCamera","
 assert.ok(html.includes("/ai-composer-plus.js?v=")&&html.includes("/ai-composer-plus.css?v="));
 assert.ok(worker.includes("/ai-composer-plus.js?v=")&&worker.includes("/ai-composer-plus.css?v="));
 assert.ok(plus.includes("createImageBitmap(file)")&&plus.includes("image/jpeg"),"Camera/gallery must compress images before send");
-assert.ok(plus.includes("await file.text()")&&plus.includes('raw.slice('),"UTF8 text files must actually become chat input");
+assert.ok(plus.includes("ARYANZZDocumentImport?.parse")&&plus.includes("fromUpload(parsed)"),"Selected files must be parsed and sent automatically to the unified AI chat");
+assert.ok(get("public/ai-document-import.js").includes("DecompressionStream")&&get("src/ai-pdf-extract.js").includes("application/pdf"),
+ "Office ZIP and PDF parsing must use real file readers rather than guessing the content");
 assert.ok(plus.includes("window.ARYANZZComposerAttachment=Object.freeze"),"Photo attachment must remain memory-only");
 assert.ok(plus.includes('control.dispatchEvent(new Event("change"'),"Thinking menu must use real effort selector");
 for(const level of ["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"])
