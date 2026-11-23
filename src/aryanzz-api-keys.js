@@ -1,4 +1,4 @@
-/* Owner-issued ARYANZZ API keys. Key hashes only are kept in D1; the secret
+/* Registered-user ARYANZZ API keys. Key hashes only are kept in D1; the secret
  * is returned once on creation. Upstream OpenAI/Claude API keys never pass
  * through this code path or a browser request.
  */
@@ -18,7 +18,7 @@ export async function ensureAryanzzKeys(db){
 }
 const publicRow=r=>({id:r.id,name:r.name,prefix:r.prefix,dailyLimit:Number(r.daily_limit),dailyUsed:r.usage_day===new Date().toISOString().slice(0,10)?Number(r.daily_used):0,createdAt:Number(r.created_at),lastUsedAt:r.last_used_at?Number(r.last_used_at):null,revoked:!!r.revoked_at});
 export async function manageAryanzzKeys(request,env,user){
- if(!isGatewayOwner(user))return reply({ok:false,code:"OWNER_ONLY",error:"Hanya pemilik website yang dapat membuat API key."},403);
+ if(!user||user.role==="guest")return reply({ok:false,code:"REGISTERED_ACCOUNT_REQUIRED",error:"Daftar atau masuk ke akun ARYANZZ untuk membuat API key pribadi."},403);
  const db=env.AUTH_DB;
  if(!db?.prepare)return reply({ok:false,error:"D1 belum dikonfigurasi."},503);
  if(request.method!=="GET"){
@@ -36,7 +36,7 @@ export async function manageAryanzzKeys(request,env,user){
   const name=String(body?.name||"Kunci ARYANZZ").trim().slice(0,60);
   if(!name||name.length<2)return reply({ok:false,error:"Nama API key minimal 2 karakter."},400);
   const count=await db.prepare("SELECT COUNT(*) AS total FROM ai_gateway_keys WHERE user_id=?1 AND revoked_at IS NULL").bind(user.id).first();
-  if(Number(count?.total||0)>=5)return reply({ok:false,error:"Maksimal lima API key aktif. Cabut kunci lama terlebih dahulu."},409);
+  if(Number(count?.total||0)>=3)return reply({ok:false,error:"Maksimal tiga API key aktif per akun. Cabut kunci lama untuk rotasi."},409);
   const bytes=crypto.getRandomValues(new Uint8Array(32));
   const secret="arz_live_"+[...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
   const id=crypto.randomUUID(),prefix=secret.slice(0,20);
@@ -56,7 +56,7 @@ async function authenticateKey(db,header){
  if(!match)return null;
  const hash=await toHash(match[1]);
  const r=await db.prepare("SELECT k.*,u.role FROM ai_gateway_keys k JOIN auth_users u ON u.id=k.user_id LEFT JOIN auth_user_bans b ON b.user_id=u.id WHERE k.key_hash=?1 AND k.revoked_at IS NULL AND b.user_id IS NULL LIMIT 1").bind(hash).first();
- if(!r||!isGatewayOwner({id:r.user_id,role:r.role}))return null;
+ if(!r||String(r.role).toLowerCase()==="guest")return null;
  return r;
 }
 async function reserveKeyCall(db,key){
