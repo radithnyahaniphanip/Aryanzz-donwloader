@@ -18,7 +18,7 @@ assert.ok(server.includes("turnstile/v0/siteverify")&&server.includes('result?.a
  "Backend must verify Siteverify result, required action and hostname");
 let lookups=0,siteverifyCalls=0,mode="invalid";
 const env={
- AUTH_DB:{prepare(){lookups++;return {bind(){return {first:async()=>null}}};}},
+ AUTH_DB:{prepare(sql){if(String(sql).includes("FROM auth_users WHERE email="))lookups++;return {bind(){return {first:async()=>null}}};}},
  AUTH_SESSION_SECRET:"s".repeat(48),
  AUTH_TURNSTILE_SITE_KEY:"0x4AAAAAAF3YBaqlVpejw9CO",
  TURNSTILE_SECRET_KEY:"private-qa-secret-only"
