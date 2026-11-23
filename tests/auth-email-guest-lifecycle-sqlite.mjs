@@ -57,7 +57,7 @@ try{
  assert.equal(sentEmails.length,1);
  const code=sentEmails[0].html.match(/>(\d{6})<\/div>/)?.[1];
  assert.match(code||"",/^\d{6}$/);
- const offDevice=await send("register/verify","POST",{email,code},new Map());
+ const offDevice=await send("register/verify","POST",{email,code,deviceHash:"f".repeat(64)},new Map());
  assert.equal(offDevice.status,401,"OTP cannot promote an ID without matching original session");
  const invalid=await send("register/verify","POST",{email,code:"000000"});
  assert.equal(invalid.status,400);
