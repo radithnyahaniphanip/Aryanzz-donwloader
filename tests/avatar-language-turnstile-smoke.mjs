@@ -18,9 +18,9 @@ for(const path of ["studio-avatar-language.js","studio-avatar-language.css"]){
 }
 assert.ok(html.includes('data-panel="avatarStudio" data-category="creative"'));
 assert.ok(html.includes('data-panel="languageStudio" data-category="utility"'));
-assert.ok(!auth.includes("loadCaptcha(")&&!auth.includes("checkLocalCaptcha("),"Login/register must be CAPTCHA free");
+assert.ok(auth.includes("setupLoginChallenge()")&&auth.includes("turnstileToken:loginCaptchaToken"),"Configured login uses Turnstile without blocking first visit");
 assert.ok(!html.includes('id="aryAuthCaptcha"'),"Old CAPTCHA widgets must be removed from account dialog");
-assert.ok(!server.includes("turnstile/v0/siteverify"),"Worker auth should not require Turnstile");
+assert.ok(server.includes("turnstile/v0/siteverify"),"Server must verify CAPTCHA and never trust only browser UI");
 assert.ok(ui.includes('const key="aryanzz.profile.design.v25"'),"Avatar must save using existing profile storage schema");
 assert.ok(ui.includes('aryanzz:profile-assets-updated'),"Profile should repaint with generated avatar");
 assert.ok(ui.includes("toDataURL(\"image/png\")"),"PNG generation must be a real local file");
@@ -30,4 +30,4 @@ assert.ok(ui.includes("document.createTreeWalker"),"Website panels must be trans
 assert.ok(ui.includes("new MutationObserver"),"Dynamic interface text must be translated");
 assert.ok(!ui.includes('const codes="id en'),"Do not ship a fake 120-item ISO-code catalog");
 assert.ok(html.includes('id="aryLanguageSelect" class="field" size="1"'),"Mobile language picker should use a compact dropdown");
-console.log("ARYANZZ CAPTCHA-free login, canonical profile ID, local avatar and verified-language selector smoke test passed.");
+console.log("ARYANZZ lazy login CAPTCHA, canonical profile ID, local avatar and verified-language selector smoke test passed.");
