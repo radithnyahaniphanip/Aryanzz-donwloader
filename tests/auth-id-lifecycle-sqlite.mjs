@@ -83,6 +83,41 @@ const newLogin=await send("login","POST",{identifier:id,password:newPassword,dev
 assert.equal(newLogin.status,200,JSON.stringify(newLogin.body));
 const restored=await send("me");
 assert.equal(restored.body.user.id,id,"Re-login after reset produces valid session");
+// A valid explicit logout must never be reversed by the guest bootstrap path.
+await send("logout","POST",{});
+const afterLogout=await send("guest/bootstrap");
+assert.equal(afterLogout.status,401,"Guest bootstrap must not silently reauthenticate logged-out members");
+assert.equal(afterLogout.body.code,"ACCOUNT_LOGIN_REQUIRED");
+assert.equal((await send("login","POST",{identifier:id,password:newPassword})).status,200);
+// New devices have an auto-issued guest ID. A successful member login must
+// rebind that guest's device lock, without creating a second member account.
+const secondJar=new Map();
+async function secondDevice(path,method="GET",body){
+ const headers={origin,"cf-connecting-ip":"198.51.100.73"};
+ if(secondJar.size)headers.cookie=[...secondJar].map(([k,v])=>k+"="+v).join("; ");
+ if(body!==undefined)headers["content-type"]="application/json";
+ const res=await handleAuthRequest(new Request(origin+"/api/auth/"+path,{
+  method,headers,...(body!==undefined?{body:JSON.stringify(body)}:{})
+ }),env);
+ for(const raw of res.headers.getSetCookie?.()||[]){
+  const [k,v]=raw.split(";")[0].split("=");
+  if(v)secondJar.set(k,v);else secondJar.delete(k);
+ }
+ return {status:res.status,body:await res.json()};
+}
+await secondDevice("config");
+const secondGuest=await secondDevice("guest/bootstrap");
+assert.equal(secondGuest.body.user.role,"guest");
+assert.notEqual(secondGuest.body.user.id,id);
+const secondLogin=await secondDevice("login","POST",{identifier:id,password:newPassword});
+assert.equal(secondLogin.status,200,JSON.stringify(secondLogin.body));
+assert.equal(secondLogin.body.user.id,id);
+const secondRefresh=await secondDevice("guest/bootstrap");
+assert.equal(secondRefresh.status,200,"Member login should survive subsequent guest bootstrap");
+assert.equal(secondRefresh.body.user.id,id);
+assert.equal(secondRefresh.body.user.role,"member");
+await secondDevice("logout","POST",{});
+assert.equal((await secondDevice("guest/bootstrap")).status,401,"Logout on second browser must remain logged out");
 const frontend=readFileSync(new URL("../public/auth-gate.js",import.meta.url),"utf8");
 const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
 const guestScript=readFileSync(new URL("../public/guest-access.js",import.meta.url),"utf8");

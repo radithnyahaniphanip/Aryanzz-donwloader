@@ -156,6 +156,24 @@ async function effectiveDeviceHash(request,supplied,env){
   if(lockToken)return await digest(lockToken.toLowerCase());
   return String(supplied||"");
 }
+/* After a verified password login, a temporary guest identity on this device
+ * may be replaced by the authenticated member. Never replace another
+ * registered account's device binding without a separate recovery flow.
+ */
+async function bindVerifiedLoginDevice(userId,request,env){
+  const lock=deviceLockTokenFrom(request);
+  if(!lock)return true;
+  const lockHash=await digest(lock.toLowerCase()),now=Date.now();
+  const mapped=await env.AUTH_DB.prepare("SELECT d.user_id,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id WHERE d.lock_hash=?1 LIMIT 1").bind(lockHash).first();
+  if(mapped&&mapped.user_id!==userId){
+    if(mapped.role!=="guest")return false;
+    const changed=await env.AUTH_DB.prepare("UPDATE auth_device_lock_accounts SET user_id=?1,last_seen_at=?2 WHERE lock_hash=?3 AND user_id=?4")
+      .bind(userId,now,lockHash,mapped.user_id).run();
+    return Number(changed?.meta?.changes||0)===1;
+  }
+  if(!mapped)return rememberDeviceLock(userId,request,env);
+  return true;
+}
 async function rememberDeviceLock(userId,request,env){
   const lockToken=deviceLockTokenFrom(request);
   if(!lockToken)return false;
@@ -333,6 +351,8 @@ async function guestBootstrap(request,env){
   }
   const adminAccount=user.id==="ARY-ZFTLQPEX92"||["owner","admin","developer"].includes(String(user.role||"").toLowerCase());
   if(adminAccount&&!activeSession)return reply({ok:false,code:"ADMIN_SESSION_REQUIRED",error:"Sesi administrator tidak aktif. Buka /?owner=1 untuk masuk kembali ke panel admin."},401);
+  if(user.role!=="guest"&&!activeSession)
+    return reply({ok:false,code:"ACCOUNT_LOGIN_REQUIRED",error:"Sesi akun berakhir atau sudah logout. Silakan masuk kembali dengan ID/email dan password."},401);
   let sessionToken=currentToken;
   if(!activeSession){
     sessionToken=randomHex(32);
@@ -441,6 +461,19 @@ async function logout(request, env) {
   }
   return reply({ ok: true }, 200, { "set-cookie": COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
 }
+/* Email signup upgrades the authenticated guest on this exact device.
+ * The account ID and device-lock mapping must not be replaced or guessed.
+ */
+async function guestForRegistration(request,env){
+  const lock=deviceLockTokenFrom(request),session=tokenFrom(request);
+  if(!lock||!/^[a-f0-9]{64}$/i.test(session))return null;
+  const lockHash=await digest(lock.toLowerCase()),sessionHash=await digest(session);
+  const row=await env.AUTH_DB.prepare(
+    "SELECT u.id,u.email,u.role FROM auth_device_lock_accounts d JOIN auth_users u ON u.id=d.user_id JOIN auth_sessions s ON s.user_id=u.id WHERE d.lock_hash=?1 AND s.token_hash=?2 AND s.expires_at>?3 LIMIT 1"
+  ).bind(lockHash,sessionHash,Date.now()).first();
+  if(!row||row.role!=="guest")return null;
+  return {...row,lockHash};
+}
 async function startRegister(request, env) {
   const b = await bodyOf(request), fullName = String(b?.fullName || "").trim().replace(/\s+/g, " ").slice(0, 80);
   const email = emailOf(b?.email), password = String(b?.password || "");
@@ -451,14 +484,18 @@ async function startRegister(request, env) {
   if (limited(request, "register", 5, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan pendaftaran." }, 429);
   const deviceHash = await effectiveDeviceHash(request,b.deviceHash,env);
   if (!validDeviceHash(deviceHash)) return reply({ok:false,error:"Identitas browser tidak valid. Muat ulang halaman dan coba lagi."},400);
-  const primary = await primaryDeviceOwner(deviceHash, env);
-  const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
-  if (primary || previouslyTrusted) return primaryAccountNotice();
+  const guest=await guestForRegistration(request,env);
+  if(!guest)return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Sesi ID pengunjung tidak cocok. Muat ulang ARYANZZ dan coba Daftar lagi."},401);
+  const primary=await primaryDeviceOwner(deviceHash,env);
+  const previouslyTrusted=await trustedDeviceOwner(deviceHash,env);
+  if((primary&&primary.user_id!==guest.id)||(previouslyTrusted&&previouslyTrusted.user_id!==guest.id))
+    return primaryAccountNotice();
   const exists = await env.AUTH_DB.prepare("SELECT id FROM auth_users WHERE email=?1 COLLATE NOCASE LIMIT 1").bind(email).first();
   if (exists) return reply({ ok: false, code: "EMAIL_EXISTS", error: "Email sudah terdaftar. Silakan masuk atau reset password." }, 409);
   const salt = randomHex(16), passwordHash = await passwordDigest(password, salt);
   const result = await issueCode(email, "register", {
-    fullName, email, salt, passwordHash, iterations: ITERATIONS, redeemCode: String(b.redeemCode || "").slice(0, 64)
+    fullName, email, salt, passwordHash, iterations: ITERATIONS, guestId:guest.id, lockHash:guest.lockHash,
+    redeemCode: String(b.redeemCode || "").slice(0, 64)
   }, env);
   if (!result.ok) return reply({ ok: false, error: result.error }, result.status);
   return reply({ ok: true, message: "Kode verifikasi 6 digit telah dikirim ke email kamu." });
@@ -467,26 +504,35 @@ async function verifyRegister(request, env) {
   const b = await bodyOf(request), email = emailOf(b?.email), code = String(b?.code || "").trim(), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
   if (!validEmail(email) || !/^\d{6}$/.test(code) || !validDeviceHash(deviceHash)) return reply({ ok: false, error: "Email, kode, atau identitas perangkat tidak valid." }, 400);
   if (await isDeviceBanned(deviceHash, env)) return reply({ok:false,code:"DEVICE_BANNED",error:"Pendaftaran ditolak. Perangkat ini terkait dengan akun yang diblokir permanen."},403);
-  if (await primaryDeviceOwner(deviceHash, env) || await trustedDeviceOwner(deviceHash, env)) return primaryAccountNotice();
+  const guest=await guestForRegistration(request,env);
+  if(!guest)return reply({ok:false,code:"GUEST_SESSION_REQUIRED",error:"Sesi perangkat berubah. Ulangi pendaftaran dari browser asal."},401);
+  const primary=await primaryDeviceOwner(deviceHash,env),trusted=await trustedDeviceOwner(deviceHash,env);
+  if((primary&&primary.user_id!==guest.id)||(trusted&&trusted.user_id!==guest.id))return primaryAccountNotice();
   if (limited(request, "register-verify", 12, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan kode." }, 429);
   const checked = await verifyCode(email, "register", code, env);
   if (checked.error) return reply({ ok: false, error: checked.error }, 400);
   let data;
   try { data = JSON.parse(checked.row.payload_json || "{}"); } catch { data = null; }
-  if (!data || data.email !== email || !data.passwordHash) return reply({ ok: false, error: "Data pendaftaran tidak dapat dipulihkan." }, 400);
-  const id = accountId(), now = Date.now();
-  try {
-    await env.AUTH_DB.prepare("INSERT INTO auth_users (id,email,full_name,password_salt,password_hash,password_iterations,role,redeem_code,created_at,updated_at) VALUES (?1,?2,?3,?4,?5,?6,'member',?7,?8,?8)")
-      .bind(id, email, data.fullName, data.salt, data.passwordHash, Number(data.iterations) || ITERATIONS, data.redeemCode || "", now).run();
-  } catch { return reply({ ok: false, error: "Email sudah terdaftar. Silakan masuk." }, 409); }
-  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(email, "register").run();
-  const user = await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(id).first();
-  if (!(await claimPrimaryDevice(id, deviceHash, env))) {
-    await env.AUTH_DB.prepare("DELETE FROM auth_users WHERE id=?1").bind(id).run();
-    return primaryAccountNotice();
+  if (!data || data.email !== email || !data.passwordHash || data.guestId!==guest.id || data.lockHash!==guest.lockHash)
+    return reply({ok:false,code:"GUEST_SESSION_MISMATCH",error:"Kode dan ID perangkat tidak cocok. Ulangi pendaftaran."},403);
+  const id=guest.id,now=Date.now();
+  if(!(await claimPrimaryDevice(id,deviceHash,env)))return primaryAccountNotice();
+  let changed;
+  try{
+    changed=await env.AUTH_DB.prepare(
+      "UPDATE auth_users SET email=?1,full_name=?2,password_salt=?3,password_hash=?4,password_iterations=?5,role='member',redeem_code=?6,updated_at=?7 WHERE id=?8 AND role='guest'"
+    ).bind(email,data.fullName,data.salt,data.passwordHash,Number(data.iterations)||ITERATIONS,
+      data.redeemCode||"",now,id).run();
+  }catch{
+    return reply({ok:false,code:"EMAIL_EXISTS",error:"Email sudah terdaftar. Silakan masuk."},409);
   }
-  await rememberTrustedDevice(id, deviceHash, env);
-  return createSession(user, env, {}, request);
+  if(Number(changed?.meta?.changes||0)!==1)
+    return reply({ok:false,code:"ACCOUNT_ALREADY_ACTIVATED",error:"ID sudah aktif. Silakan masuk menggunakan ID/email dan password."},409);
+  await env.AUTH_DB.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(email,"register").run();
+  await rememberTrustedDevice(id,deviceHash,env);
+  await env.AUTH_DB.prepare("DELETE FROM auth_sessions WHERE user_id=?1").bind(id).run();
+  const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(id).first();
+  return createSession(user,env,{message:"Email terverifikasi. ID ARYANZZ tetap sama dan akun berhasil diaktifkan."},request);
 }
 async function login(request, env) {
   const b = await bodyOf(request), identifier = String(b?.identifier || "").trim().slice(0, 254), password = String(b?.password || ""), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
@@ -507,6 +553,7 @@ async function login(request, env) {
   const previouslyTrusted = await trustedDeviceOwner(deviceHash, env);
   if ((primary && primary.user_id !== user.id) || (previouslyTrusted && previouslyTrusted.user_id !== user.id)) return primaryAccountNotice();
   if (!(await claimPrimaryDevice(user.id, deviceHash, env))) return primaryAccountNotice();
+  if(!(await bindVerifiedLoginDevice(user.id,request,env)))return primaryAccountNotice();
   await rememberTrustedDevice(user.id, deviceHash, env);
   const lastModeration=await env.AUTH_DB.prepare("SELECT action,created_at FROM auth_moderation_events WHERE user_id=?1 ORDER BY created_at DESC LIMIT 1").bind(user.id).first();
   const restored=lastModeration?.action==="unban"&&Date.now()-Number(lastModeration.created_at||0)<30*24*60*60*1000;
@@ -721,9 +768,11 @@ export async function handleAuthRequest(request, env) {
     if(!String(env.AUTH_EMAIL_FROM||"").trim())missingRegistration.push("AUTH_EMAIL_FROM");
     if(!registrationAllowed)missingRegistration.push("AUTH_PUBLIC_ACCOUNTS_ENABLED");
     const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
+    const emailSandboxMode=/onboarding@resend\.dev/i.test(String(env.AUTH_EMAIL_FROM||""));
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
-    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, publicAccess:true, moderationReady, schemaReady, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
+    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
+      publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, publicAccess:true, moderationReady, schemaReady, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
       message: loginReady ? (registrationReady ? "Login dan pendaftaran akun publik ARYANZZ siap." : "Login online siap. Pendaftaran online menunggu konfigurasi email verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
