@@ -508,7 +508,22 @@ export async function handleAIStudio(request,env){
      const number=index+offset+1,question="Foto "+number+" dari "+images.length+". Pertanyaan pengguna: "+prompt;
      let caption="",engine="";
      let cfError=null;
+     // First try a dedicated vision model without Meta's separate license
+     // acceptance. Cloudflare's moondream model takes a data URI + question.
      if(env.AI?.run){
+      try{
+       const result=await env.AI.run("@cf/moondream/moondream3.1-9B-A2B",{
+        task:"query",image,question:"Jawab akurat dalam Bahasa Indonesia. "+question,
+        max_tokens:900,reasoning:false
+       });
+       caption=String(result?.answer||result?.caption||responseText(result)||"").trim();
+       if(!caption)throw Error("AI_MOONDREAM_EMPTY_RESPONSE");
+       engine="@cf/moondream/moondream3.1-9B-A2B";
+      }catch(error){cfError=error;console.warn("[ARYANZZ_AI] vision_moondream_failed",aiErrorCategory(error));}
+     }
+     // Legacy Meta model remains a fallback for accounts that have already
+     // accepted its license. Never auto-accept a license on the user's behalf.
+     if(!caption&&env.AI?.run){
       try{
        const result=await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct",{
         messages:[{role:"system",content:"Jawab hanya berdasarkan isi foto. Jangan mengarang teks atau detail."},
@@ -563,7 +578,7 @@ export async function handleAIStudio(request,env){
    const refunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] vision_failed",aiErrorCategory(error));
    return reply({ok:false,code:"AI_VISION_UNAVAILABLE",creditsRefunded:refunded,refundPending:!refunded,
-    error:"Analisis foto gagal. Periksa lisensi Meta untuk model vision Cloudflare, kuota, dan API Gemini cadangan jika disetel. "+failedCreditsText(refunded)},503);
+    error:"Analisis foto belum berhasil diproses oleh penyedia vision yang aktif. Coba ulang; jika berulang, pemilik perlu memeriksa akses model Cloudflare atau Gemini. "+failedCreditsText(refunded)},503);
   }
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
