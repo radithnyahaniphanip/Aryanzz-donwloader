@@ -52,6 +52,10 @@ try{
  assert.equal(guest.data.user.role,"guest");
  const id=guest.data.user.id;
  const email="qa-approved@resend-example.test",password="EmailQA!Safe2026";
+ const publicAttempt=await send("register/start","POST",{email:"public-signup@example.com",fullName:"Public member",password,passwordConfirm:password});
+ assert.equal(publicAttempt.status,503);
+ assert.equal(publicAttempt.data.code,"EMAIL_SANDBOX_ONLY");
+ assert.equal(sentEmails.length,0,"Do not attempt Resend sandbox emails for unapproved public recipients");
  let start=await send("register/start","POST",{email,fullName:"QA email member",password,passwordConfirm:password});
  assert.equal(start.status,200,JSON.stringify(start.data));
  assert.equal(sentEmails.length,1);
