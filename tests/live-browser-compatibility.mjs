@@ -351,9 +351,41 @@ async function testDownload(page, test, deviceLabel) {
   assert.equal(detectedMode, test.mode, deviceLabel + " " + test.name + " selected the wrong media mode: " + detectedMode);
   const button = page.getByRole("button", { name: /Unduh file asli/i });
   await button.waitFor({ state: "visible", timeout: 30000 });
-  const downloadPromise = page.waitForEvent("download", { timeout: 90000 });
-  await button.click();
-  const download = await downloadPromise;
+  // A reported UI error must fail this regression immediately. Previously
+  // Chromium hung for 90s with no clue why a format (e.g. WebM) did not download.
+  // Preserve the strict requirement for an actual browser download event.
+  const mediaResponses=[];
+  const onMediaResponse=response=>{
+    try{
+      if(new URL(response.url()).pathname==="/api/direct-file")
+        mediaResponses.push({status:response.status(),type:response.headers()["content-type"]||"unknown"});
+    }catch{}
+  };
+  page.on("response",onMediaResponse);
+  const downloadPromise=page.waitForEvent("download",{timeout:90000});
+  const uiFailurePromise=page.waitForFunction(()=>{
+    const panel=document.querySelector("#downloadResult");
+    return panel?.querySelector(".is-failed") ? (panel.innerText||"Download failed").slice(0,550) : false;
+  },null,{timeout:90000}).then(async handle=>{
+    throw new Error("UI rejected download: "+await handle.jsonValue());
+  });
+  // Both watchers can remain outstanding if the other wins the race.
+  downloadPromise.catch(()=>{});
+  uiFailurePromise.catch(()=>{});
+  let download;
+  try{
+    await button.click();
+    download=await Promise.race([downloadPromise,uiFailurePromise]);
+  }catch(error){
+    const state=await page.evaluate(()=>{
+      const panel=document.querySelector("#downloadResult");
+      const progress=panel?.querySelector('[role="progressbar"]');
+      return {text:(panel?.innerText||"").slice(-700),progress:progress?.getAttribute("aria-valuenow")||null};
+    }).catch(()=>({text:"Page unavailable"}));
+    throw new Error(deviceLabel+" "+test.name+" browser download failed: "+String(error?.message||error).slice(0,750)+"; UI: "+JSON.stringify(state)+"; direct-file HTTP: "+JSON.stringify(mediaResponses.slice(-6)));
+  }finally{
+    page.off("response",onMediaResponse);
+  }
   const filename = download.suggestedFilename();
   assert.ok(filename.toLowerCase().endsWith("." + test.ext), deviceLabel + " " + test.name + " filename extension mismatch: " + filename);
   const path = await download.path();
