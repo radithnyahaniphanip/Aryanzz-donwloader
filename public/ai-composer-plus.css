@@ -11,7 +11,7 @@
 #aiStudio .ary-ai-composer-plus{animation:ary-ai-plus-breathe 3.8s ease-in-out infinite;transition:transform .18s ease,box-shadow .25s ease,background .2s ease}
 #aiStudio .ary-ai-composer-plus:active{animation:none;transform:scale(.84) rotate(90deg);box-shadow:0 0 0 7px #aa81f044}
 #aiStudio .ary-ai-composer-plus:focus-visible{outline:2px solid #d5b8ff;outline-offset:3px}
-@keyframes ary-ai-plus-breathe{0%,100%{box-shadow:0 0 0 0 #9f72e518;transform:scale(1)}50%{box-shadow:0 0 0 6px #9f72e52a;transform:scale(1.045)}}
+@keyframes ary-ai-plus-breathe{0%,100%{box-shadow:0 0 0 0 #9f72e518,0 0 0 0 #8558ca00}50%{box-shadow:0 0 0 6px #9f72e52a,0 0 16px 3px #8068f32b}}
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-composer-plus{animation:none!important;transition:none!important}}
 #aiStudio .ary-ai-plus-panel[hidden],#aiStudio .ary-ai-attachment-chip[hidden]{display:none!important}
 #aiStudio .ary-ai-plus-panel{
