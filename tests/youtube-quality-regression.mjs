@@ -77,7 +77,7 @@ const adaptive8k = { ...adaptive1440, height: 4320, bitrate: 40_000_000 };
 const selected8k = estimateQuality({ formats: [progressive1080, adaptive8k, audio], duration: 60 }, 4320);
 assert.equal(selected8k.actualHeight, 4320, "Selecting 8K must retain the actual 4320p stream");
 
-assert.ok(downloader.includes("candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted),2,3)"), "Instant MP4 download must retain exact-resolution, bitrate-aware order while limiting to three ready source URLs");
+assert.ok(downloader.includes("candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted)")&&downloader.includes("2,5)"), "Restored MP4 chooses exact-resolution sources and bounds both direct and adaptive attempts");
 assert.match(downloader, /function providerAudioForVideo\(/, "Social platforms must identify compatible separate audio streams");
 assert.match(downloader, /async function muxSocialVideo\(/, "Social adaptive video/audio streams must be muxed into one output file");
 assert.match(downloader, /!item\.videoOnly\|\|hasCompatibleProviderAudio\(item\)/, "Quality options must include adaptive video only when a compatible audio track exists");
@@ -105,10 +105,10 @@ assert.match(downloader, /Biarkan halaman ini tetap terbuka/, "The UI must expla
 assert.match(downloader, /if\(latest\.isLive\)/, "Live monitoring must keep the active stream state separate from archive-ready state");
 
 
-assert.ok(downloader.includes('youtubeInstantMp4Formats(info).filter(item=>Number(item.height)===wanted)'),
-  "Instant YouTube downloads must try only exact-resolution complete MP4 streams");
-assert.match(downloader,/Kualitas ini mungkin hanya berupa video tanpa audio/,
-  "Unavailable high-resolution adaptive-only media must produce an explicit failure, never a fake download");
+assert.ok(downloader.includes('youtubeRestoredMp4Formats(info).filter(item=>Number(item.height)===wanted)'),
+  "Restored YouTube MP4 must accept genuine progressive and adaptive+audio sources at exact resolution");
+assert.match(downloader,/belum memiliki file lengkap atau pasangan audio yang cocok dari sumber sama/,
+  "A video without a compatible source-matched audio stream must fail explicitly, never produce a fake MP4");
 assert.match(downloader,/orderedCandidates=orderedCandidates\.filter\(item=>Number\(item\.height\)===Number\(quality\)\)/,
   "The Public API/Cari Judul download route must also keep the requested YouTube resolution");
 assert.match(downloader,/const quickHeight=available\.filter\(height=>height>=720&&height<=1080\)/,

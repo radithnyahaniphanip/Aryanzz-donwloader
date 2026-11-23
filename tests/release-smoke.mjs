@@ -314,7 +314,14 @@ const checks = [
   ["Dedicated social providers fall back to safe public HTML media metadata when the API fails",worker.includes("genericPublicPageMediaInfo(canonicalUrl,requestUrl,entry,7500)")&&worker.includes('key!=="youtube"&&key!=="tiktok"&&key!=="snackvideo"')],
   ["TikTok and SnackVideo use bounded public-page media fallbacks after their provider cascades fail",worker.includes("TikTok public-page fallback")&&worker.includes("SnackVideo public-page fallback")],
   ["After a download, the same source keeps format and quality controls enabled for another download",downloaderJs.includes('start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1')&&downloaderJs.includes('box.querySelector(".v851-complete-panel")?.remove()')],
-  ["YouTube uses genuine exact-height single-file MP4 sources and disables adaptive-only quality claims",downloaderJs.includes("function youtubeCandidateQualityOrder")&&downloaderJs.includes("if(aExact!==bExact)")&&downloaderJs.includes("const aAbove=ah>target,bAbove=bh>target")&&downloaderJs.includes("function youtubeInstantMp4Formats(info)")&&downloaderJs.includes("option.disabled=!ready;")&&downloaderJs.includes("hanya video terpisah, MP4 instan belum tersedia")],
+  ["YouTube restores genuine exact-height MP4 with matching adaptive audio and Railway fallback",
+    downloaderJs.includes("function youtubeCandidateQualityOrder")&&
+    downloaderJs.includes("if(aExact!==bExact)")&&
+    downloaderJs.includes("function youtubeInstantMp4Formats(info)")&&
+    downloaderJs.includes("function youtubeRestoredMp4Formats(info)")&&
+    downloaderJs.includes("option.disabled=!ready;")&&
+    downloaderJs.includes("MP4 gabung audio")&&
+    downloaderJs.includes("addRailwayYoutubeMp4Panel(box,url.href")],
   ["TikTok Photo Mode routes bypass the video-only metadata filter and inspect hydration JSON", worker.includes("isTikTokPhotoRoute") && worker.includes("__UNIVERSAL_DATA_FOR_REHYDRATION__") && worker.includes("urlList") && worker.includes("images.length>=35")],
   ["Downloader checks photo galleries for image-capable and auto-detect platforms", downloaderJs.includes("shouldTryImageExtraction") && downloaderJs.includes("imageGallery") && downloaderJs.includes("isTikTokPhotoPost")],
   ["Photo extraction has bounded timeouts, skips ordinary dedicated video routes, keeps Quick Check under ten seconds, and allows longer complete-check retries", downloaderJs.includes("isPhotoRoute") && downloaderJs.includes("isExplicitVideoRoute") && downloaderJs.includes("const imageCheckTimeout=fast?9000") && downloaderJs.includes("isThreadsPlatform?16000") && downloaderJs.includes("slowSocialSource?20000") && downloaderJs.includes("requestImage(imageCheckTimeout)") && downloaderJs.includes("requestImage(22000)") && downloaderJs.includes("!fast&&error?.name===\"TimeoutError\"")],
