@@ -30,7 +30,7 @@ async function safeUrl(value){
  // Trust only the hostnames configured for actual video inference output.
  // Prevent the bridge from becoming a general-purpose URL fetcher.
  const configured=String(process.env.ARYANZZ_VIDEO_SOURCE_HOSTS||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
- const defaults=["r2.dev","cloudflarestorage.com","replicate.delivery","fal.media","fal.ai"];
+ const defaults=["r2.dev","cloudflarestorage.com","aig.cloudflare.com","replicate.delivery","fal.media","fal.ai"];
  const allowed=configured.length?configured:defaults;
  if(!allowed.some(d=>host===d||host.endsWith("."+d)))return null;
  const addresses=await dns.lookup(host,{all:true,verbatim:true}).catch(()=>[]);
