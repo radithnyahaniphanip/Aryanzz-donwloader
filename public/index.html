@@ -1032,13 +1032,13 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
    <button id="aryAiProviderSave" type="button">Simpan penyedia</button>
    <hr>
    <section id="aryAiOwnerLoginInfo" aria-live="polite">
-    <h4>API Key ARYANZZ · khusus Owner</h4>
-    <p>Panel pembuatan kunci hanya dibuka untuk akun yang diverifikasi sebagai Owner. Jika tidak muncul, masuk melalui akun Owner, bukan ID Pengunjung atau akun Member biasa.</p>
+    <h4>API Key ARYANZZ · pengguna terdaftar</h4>
+    <p>Buat akun ARYANZZ atau masuk untuk memperoleh API key pribadi. Kunci setiap pengguna dibatasi kuota dan saldo akun; secret asli penyedia tetap aman di server.</p>
     <a href="/?owner=1">Buka masuk akun Owner</a>
    </section>
-   <section id="aryAiKeyOwnerArea" hidden aria-label="Kunci API ARYANZZ milik pemilik">
-    <h4>API Key ARYANZZ · pemilik</h4>
-    <p>API key ARYANZZ dipakai aplikasi lain untuk meminta jawaban melalui gateway. Kunci upstream OpenAI/Claude tetap rahasia di Cloudflare.</p>
+   <section id="aryAiKeyOwnerArea" hidden aria-label="API key ARYANZZ milik akun ini">
+    <h4>API Key ARYANZZ · milik akunmu</h4>
+    <p>API key pribadi dapat dibuat dan dicabut kapan saja untuk rotasi. Kunci ini menghabiskan kredit akunmu sendiri, bukan kredit pengguna lain. Kunci rahasia Gemini, Groq, OpenAI, Claude dan penyedia lain tidak pernah ditampilkan.</p>
     <label for="aryAiKeyName">Nama aplikasi</label>
     <input id="aryAiKeyName" maxlength="60" placeholder="Contoh: Bot Telegram ARYANZZ" autocomplete="off">
     <button id="aryAiKeyCreate" type="button">Buat API key ARYANZZ</button>
@@ -1048,7 +1048,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      <button id="aryAiKeyCopy" type="button">Salin kunci</button>
     </div>
     <div id="aryAiKeyList" aria-live="polite"></div>
-    <p>Endpoint server-to-server: <code>POST /api/aryanzz/v1/chat/completions</code>, header <code>Authorization: Bearer YOUR_ARYANZZ_KEY</code>. Pilihan <code>model</code>: <code>auto</code>, <code>aryanzz</code>, <code>openai</code>, <code>anthropic</code>, atau <code>gemini</code>. Maksimal 30 permintaan per hari per kunci.</p>
+    <p>Endpoint server-to-server: <code>POST /api/aryanzz/v1/chat/completions</code>, header <code>Authorization: Bearer YOUR_ARYANZZ_KEY</code>. Pilihan <code>model</code>: <code>auto</code>, <code>aryanzz</code>, <code>openai</code>, <code>anthropic</code>, atau <code>gemini</code>. Maksimal 30 permintaan per hari per kunci, maksimal tiga kunci aktif per akun. Cabut kunci lama dan buat yang baru untuk rotasi.</p>
    </section>
    <details><summary>Cara menghubungkan penyedia AI</summary><p>Masuk ke Cloudflare Workers &amp; Pages → Worker ARYANZZ → Settings → Secrets. Tambahkan <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code> dan/atau <code>GEMINI_API_KEY</code>, lalu <code>ARYANZZ_EXTERNAL_AI_ENABLED=true</code>. Untuk gambar OpenAI milik Owner, aktifkan juga <code>ARYANZZ_EXTERNAL_IMAGE_ENABLED=true</code>. Jangan masukkan kunci rahasia ke kotak chat atau HTML publik.</p></details>
    <p id="aryAiGatewaySettingsStatus" role="status" aria-live="polite"></p>
