@@ -1093,6 +1093,23 @@ export class MembershipStore {
     // signed payment.success webhook or a recent expired status recheck.
     if (!order || !["pending", "expired"].includes(order.status)) return order;
     if (!order.transactionId) return order;
+    if(order.paymentProvider==="kaskuy"){
+      const verified=await readKaskuyPayment(this.env,order);
+      order.lastCheckError="";
+      order.lastCheckedAt=Date.now();
+      if(verified.status==="PAID"){
+        await this.activateMembership(order,{transaction_id:verified.paymentId});
+      }else if(verified.status==="EXPIRED"||verified.status==="FAILED"){
+        order.status=verified.status.toLowerCase();
+        order.note="Transaksi QRIS Kaskuy "+(verified.status==="EXPIRED"?"kedaluwarsa.":"gagal.");
+        await this.ctx.storage.put("order:"+order.id,order);
+        await this.saveOrderList(order.userId,order);
+      }else{
+        await this.ctx.storage.put("order:"+order.id,order);
+        await this.saveOrderList(order.userId,order);
+      }
+      return await this.ctx.storage.get("order:"+order.id)||order;
+    }
     if (this.paymentConfigError()) throw new Error(this.paymentConfigError());
 
     const endpoint = new URL("https://airpaygateway.site/api/qris/status");
@@ -1188,7 +1205,7 @@ export class MembershipStore {
     order.status = "paid";
     order.paidAt = now;
     order.providerTransactionId = String(paymentData.transaction_id || order.transactionId || "");
-    order.note = "Pembayaran QRIS terverifikasi oleh AirPay (webhook/status server).";
+    order.note = order.paymentProvider==="kaskuy"?"Pembayaran QRIS terverifikasi oleh Kaskuy (API server).":"Pembayaran QRIS terverifikasi oleh AirPay (webhook/status server).";
     order.lastCheckedAt = now;
 
     const membership = {
@@ -1320,6 +1337,7 @@ export class MembershipStore {
     const orderId = String(data.external_id || data.externalId || "").trim();
     const order = orderId ? await this.ctx.storage.get("order:" + orderId) : null;
     if (!order) return json({ ok: false, error: "Pesanan ARYANZZ tidak ditemukan." }, 404);
+    if (order.paymentProvider==="kaskuy") return json({ok:false,error:"Webhook provider tidak cocok dengan invoice."},409);
 
     const transactionId = String(data.transaction_id || data.id || "").trim();
     if (transactionId && order.transactionId && transactionId !== order.transactionId) {
