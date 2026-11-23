@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "../src/ai-study-verification.js";
+import {selectChatProvider,runFederatedChat} from "../src/aryanzz-provider-router.js";
+import {aryanzzSelfKnowledge} from "../src/ai-self-knowledge.js";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const slash=String.fromCharCode(92);
+assert.equal(schoolSubject("buatin soal mtk aljabar"),"matematika");
+assert.equal(schoolSubject("Jelaskan PAI tentang akhlak"),"pai");
+assert.equal(schoolSubject("Terangkan Hukum Newton, fisika kelas 10"),"ipa");
+assert.equal(schoolSubject("Majas dalam bahasa Indonesia"),"bahasa");
+assert.equal(schoolSubject("Sistem ekonomi dan IPS"),"ips");
+assert.equal(schoolSubject("Hai, apa kabar?"),null);
+assert.match(educationalGuidance("Jelaskan rumus matematika dan contohnya"),/substitusi/);
+assert.match(educationalGuidance("Sebut dalil PAI tentang shalat"),/jangan mengarang kutipan/);
+assert.match(educationalGuidance("Jelaskan IPA hukum Newton"),/satuan SI/);
+assert.match(educationalGuidance("Jelaskan makna fungsi dan manfaat ARYANZZ"),/pengertian\/makna/);
+const valid="Sistem Persamaan Linear Dua Variabel\n"+
+ slash+"begin{cases}\n2x + 3y = 13 "+slash+slash+"\n5x - y = 7\n"+slash+"end{cases}\n"+
+ "Jadi (x, y) = (2, 3).";
+const correct=verifyDisplayedSPLDV(valid);
+assert.equal(correct.checked,true,"Both linear equations and final answer should be parsed");
+assert.equal(correct.correct,true,"Independent substitution must accept x=2,y=3");
+const incorrect=verifyDisplayedSPLDV(valid.replace("(2, 3)","(2, 2)"));
+assert.equal(incorrect.checked,true);
+assert.equal(incorrect.correct,false,"Wrong algebra must not be sent as correct");
+assert.equal(verifyDisplayedSPLDV("Persamaan x² + y² = 2, jawaban (1,1)").checked,false);
+assert.equal(verifyDisplayedSPLDV("Materi IPA membahas gaya dan energi.").checked,false);
+const env={AI:{run:()=>({response:"ok"})},ARYANZZ_EXTERNAL_AI_ENABLED:"true",
+ GEMINI_API_KEY:"mock",OPENAI_API_KEY:"mock",GROQ_API_KEY:"mock"};
+const authorized=["aryanzz","gemini","openai","groq"];
+assert.equal(selectChatProvider(env,"auto","buat soal aljabar matematika",{allowed:authorized}),"openai");
+assert.equal(selectChatProvider(env,"auto","penjelasan fisika Newton",{allowed:authorized}),"gemini");
+assert.equal(selectChatProvider(env,"auto","jelaskan model ARYANZZ fungsi dan manfaatnya",{allowed:authorized}),"gemini");
+assert.equal(selectChatProvider(env,"auto","apa kabar?",{allowed:authorized}),"aryanzz");
+assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"gemini",
+ "Free accounts do not use OpenAI without entitlement");
+const short=aryanzzSelfKnowledge("Jelaskan fungsi dan manfaat model ARYANZZ");
+assert.ok(short.length<1900);
+assert.match(short,/bukan ulangi daftar model/i);
+assert.ok(!short.includes("Mesin utama konfigurasi"));
+const full=aryanzzSelfKnowledge("Daftar semua model ARYANZZ");
+assert.ok(full.length>short.length);
+assert.ok(!full.includes("@cf/"),"Never inject private engine ID into product explanation");
+const ctx={window:{}};
+runInNewContext(read("public/ai-rich-text.js"),ctx);
+const rich=ctx.window.ARYANZZRichText;
+assert.equal(rich.mathText(slash+"frac{8}{2}"),"8⁄2");
+assert.equal(rich.mathText(slash+"frac{"+slash+"frac{1}{2}}{3}"),"(1⁄2)⁄(3)");
+const cases=rich.mathText(slash+"begin{cases}\n2x+3y=13 "+slash+slash+"\n5x-y=7\n"+slash+"end{cases}");
+assert.match(cases,/⎧/);assert.match(cases,/⎩/);
+assert.ok(cases.includes("2x+3y=13")&&cases.includes("5x-y=7"));
+assert.ok(!cases.includes(slash+"begin")&&!cases.includes(slash+slash),
+ "Cases and alignment markers must not be shown as raw LaTeX");
+const aligned=rich.mathText(slash+"begin{aligned}2x=15-7 "+slash+slash+" 2x=8 "+slash+slash+" x=4"+slash+"end{aligned}");
+assert.ok(aligned.includes("2x=15-7\n")&&aligned.includes("x=4"));
+assert.ok(!aligned.includes(slash+slash)&&!aligned.includes(slash+"begin"));
+const mathSource=read("public/ai-rich-text.js");
+assert.ok(mathSource.includes("ary-ai-rich-divider"),"Markdown separators should be drawn as an HR rule");
+const studio=read("src/ai-studio.js");
+assert.ok(studio.includes("verifyDisplayedSPLDV(result.text)"),"SPLDV output must be checked before publishing");
+assert.ok(studio.includes("educationalGuidance(text)"),"Learning subjects must use domain-aware instruction");
+console.log("PASS study routing, concepts, PAI evidence rules, verified SPLDV, safe math cases/alignment and model descriptions");
