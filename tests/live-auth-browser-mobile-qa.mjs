@@ -1,0 +1,99 @@
+/* One-shot synthetic UI QA against the public ARYANZZ website in mobile Chromium.
+ * No real users, email OTP, purchases, credits, Owner privileges, or media calls.
+ * Requires ARYANZZ_AUTH_BROWSER_QA=yes. Creates one QA member in D1.
+ */
+import assert from "node:assert/strict";
+import {randomBytes} from "node:crypto";
+if(process.env.ARYANZZ_AUTH_BROWSER_QA!=="yes")throw Error("Explicit QA opt-in required");
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||"playwright");
+const origin=new URL(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").origin;
+const rand=()=>randomBytes(16).toString("hex");
+const password="Test!Qa"+rand()+"Zz1";
+const newPassword="Reset!Qa"+rand()+"Zz1";
+const log=(stage,message)=>console.log("[AUTH_BROWSER_QA]",stage,message);
+const browser=await chromium.launch({headless:true});
+const context=await browser.newContext({
+ viewport:{width:393,height:852},deviceScaleFactor:2,
+ isMobile:true,hasTouch:true,locale:"id-ID",
+ colorScheme:"dark",acceptDownloads:false,
+});
+const page=await context.newPage();
+const pageErrors=[];
+page.on("pageerror",error=>pageErrors.push(String(error?.name||"Error").slice(0,80)));
+const apiResponse=route=>page.waitForResponse(response=>
+ response.request().method()==="POST"&&new URL(response.url()).pathname==="/api/auth/"+route,
+ {timeout:45000});
+try{
+ await page.goto(origin+"/?auth-browser-qa=1",{waitUntil:"domcontentloaded",timeout:45000});
+ await page.waitForFunction(()=>document.querySelector("#aryAuthGate")?.hidden===false
+    &&document.querySelector("#aryRegisterForm")?.getAttribute("aria-hidden")==="false",
+  null,{timeout:30000});
+ assert.equal(await page.locator("#aryRegMethod").inputValue(),"id");
+ assert.equal(await page.locator("#aryRegEmail").isVisible(),false,"ID-only signup must not require email");
+ log("opening","PASS mobile first-visit ID/email signup/login tabs");
+ await page.locator("#aryRegName").fill("ARYANZZ MOBILE QA "+new Date().toISOString().slice(0,10));
+ await page.locator("#aryRegPassword").fill(password);
+ await page.locator("#aryRegPasswordConfirm").fill(password);
+ const claimPending=apiResponse("guest/claim");
+ await page.locator("#aryRegisterSubmit").click();
+ const claim=await claimPending;
+ let claimData=await claim.json().catch(()=>({}));
+ assert.equal(claim.status(),200,"Real UI account activation failed: "+(claimData.code||claimData.error||claim.status()));
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="member",null,{timeout:20000});
+ const id=await page.evaluate(()=>window.aryanzzAuthUser?.id||"");
+ assert.match(id,/^ARY-[A-Z0-9]{10}$/);
+ log("activation","PASS ID activation via real mobile form, D1 and workerd PBKDF2");
+ const logOut=async()=>{
+  const resp=apiResponse("logout");
+  await page.evaluate(()=>document.querySelector("#accountLogout")?.click());
+  assert.equal((await resp).status(),200,"Logout request must succeed");
+  await page.waitForFunction(()=>!window.aryanzzAuthUser,{timeout:12000});
+ };
+ const openLogin=async()=>{await page.evaluate(()=>window.ARYANZZAccount?.open("login"));await page.locator("#aryLoginForm").waitFor({state:"visible",timeout:10000});};
+ await logOut();
+ await openLogin();
+ await page.locator("#aryLoginIdentifier").fill(id);
+ await page.locator("#aryLoginPassword").fill(password);
+ let pending=apiResponse("login");
+ await page.locator("#aryLoginSubmit").click();
+ const firstLogin=await pending;
+ const firstData=await firstLogin.json().catch(()=>({}));
+ assert.equal(firstLogin.status(),200,"Real mobile login failed: "+(firstData.code||firstData.error||"unknown"));
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="member",null,{timeout:20000});
+ log("login","PASS login with registered ID/password");
+ await logOut();
+ await openLogin();
+ await page.locator("#aryForgotPassword").click();
+ await page.locator("#aryResetStartForm").waitFor({state:"visible",timeout:10000});
+ await page.locator("#aryResetEmail").fill(id);
+ pending=apiResponse("reset/id/start");
+ await page.locator("#aryResetStartSubmit").click();
+ const resetStart=await pending;
+ const startData=await resetStart.json().catch(()=>({}));
+ assert.equal(resetStart.status(),200,"Original-device reset check failed: "+(startData.code||startData.error||"unknown"));
+ await page.locator("#aryResetPasswordStage").waitFor({state:"visible",timeout:12000});
+ await page.locator("#aryResetPassword").fill(newPassword);
+ await page.locator("#aryResetPasswordConfirm").fill(newPassword);
+ pending=apiResponse("reset/id/verify");
+ await page.locator("#aryResetStartSubmit").click();
+ const resetDone=await pending;
+ const resetData=await resetDone.json().catch(()=>({}));
+ assert.equal(resetDone.status(),200,"UI password reset failed: "+(resetData.code||resetData.error||"unknown"));
+ await page.locator("#aryLoginForm").waitFor({state:"visible",timeout:10000});
+ log("reset","PASS original-device password reset through mobile UI");
+ await page.locator("#aryLoginIdentifier").fill(id);
+ await page.locator("#aryLoginPassword").fill(newPassword);
+ pending=apiResponse("login");
+ await page.locator("#aryLoginSubmit").click();
+ const relogin=await pending;
+ assert.equal(relogin.status(),200,"Login with new password failed");
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.id, null,{timeout:12000});
+ assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),id);
+ await logOut();
+ log("final","PASS complete mobile browser signup -> login -> logout -> reset -> login; synthetic QA account remains for admin cleanup");
+}catch(error){
+ const message=await page.locator("#aryAuthMessage").textContent().catch(()=>"");
+ console.error("[AUTH_BROWSER_QA] FAILED",String(error?.message||error).slice(0,440),
+  "UI:",String(message||"").slice(0,290),"pageErrors:",pageErrors.slice(-3));
+ process.exitCode=1;
+}finally{await context.close();await browser.close();}
