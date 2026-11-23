@@ -1,0 +1,49 @@
+name: "ARYANZZ — One-shot mobile auth browser QA"
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-auth-qa:
+    if: contains(github.event.head_commit.message, '[AUTH-MOBILE-QA]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install standalone Chromium test runner
+        run: |
+          npm install --prefix /tmp/aryanzz-auth-qa --no-save playwright@latest
+          /tmp/aryanzz-auth-qa/node_modules/.bin/playwright install chromium
+      - name: Wait until this commit has reached Cloudflare production
+        shell: bash
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          set -euo pipefail
+          expected="$(echo "$GITHUB_SHA" | cut -c1-8)"
+          for i in $(seq 1 30); do
+            deployed="$(curl -fsS --connect-timeout 8 --max-time 12 \
+              -H 'Cache-Control: no-cache' "$WORKER_URL/release.json?qa=$i" \
+              | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch{}})')"
+            if [ "$deployed" = "$expected" ]; then
+              echo "Confirmed production build $expected."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Production has not reached commit $expected. Refusing to test an older build."
+          exit 1
+      - name: Test signup login logout ID reset and login on Android-sized browser
+        env:
+          ARYANZZ_AUTH_BROWSER_QA: "yes"
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-auth-qa/node_modules/playwright/index.mjs
+        run: node tests/live-auth-browser-mobile-qa.mjs
