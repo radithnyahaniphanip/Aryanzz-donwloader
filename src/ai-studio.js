@@ -65,28 +65,29 @@ async function session(request,env){
  ).bind(hash,Date.now()).first();
  return row?{id:String(row.id),role:String(row.role||"guest").toLowerCase()}:null;
 }
-async function quota(db,subject,action,limit){
- const date=dayUTC();
+async function quota(db,subject,action,limit,date=dayUTC()){
+ // Snapshot UTC date at reservation time; never charge a later day.
+
  await db.prepare("INSERT OR IGNORE INTO ai_daily_usage (subject,day,action,used) VALUES (?1,?2,?3,0)").bind(subject,date,action).run();
  const changed=await db.prepare("UPDATE ai_daily_usage SET used=used+1 WHERE subject=?1 AND day=?2 AND action=?3 AND used<?4").bind(subject,date,action,limit).run();
  return Number(changed?.meta?.changes||0)>0;
 }
-async function releaseQuota(db,subject,action){
- await db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-1) WHERE subject=?1 AND day=?2 AND action=?3").bind(subject,dayUTC(),action).run();
+async function releaseQuota(db,subject,action,date=dayUTC()){
+ await db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-1) WHERE subject=?1 AND day=?2 AND action=?3").bind(subject,date,action).run();
 }
-async function charge(db,user,request,env,action){
+export async function charge(db,user,request,env,action,{day=dayUTC()}={}){
  const isGuest=user.role==="guest";
  const perUser=action==="video"?8:action==="music"?8:action==="voice"?40:action==="image"?50:400;
  const ip=String(request.headers.get("cf-connecting-ip")||"unknown").slice(0,100);
  const ipSubject="ip:"+await sha(String(env.AUTH_SESSION_SECRET||"aryanzz")+"|ai|"+ip);
  const person="user:"+user.id;
- if(!await quota(db,person,action,perUser))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai. Coba kembali besok."};
- if(!await quota(db,ipSubject,action,action==="video"?30:action==="music"?20:action==="voice"?90:action==="image"?150:700)){
-  await releaseQuota(db,person,action);
+ if(!await quota(db,person,action,perUser,day))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai. Coba kembali besok."};
+ if(!await quota(db,ipSubject,action,action==="video"?30:action==="music"?20:action==="voice"?90:action==="image"?150:700,day)){
+  await releaseQuota(db,person,action,day);
   return {ok:false,code:"AI_NETWORK_LIMIT",error:"Batas permintaan AI jaringan sementara tercapai."};
  }
  return {ok:true,refund:async()=>{
-  await Promise.allSettled([releaseQuota(db,person,action),releaseQuota(db,ipSubject,action)]);
+  await Promise.allSettled([releaseQuota(db,person,action,day),releaseQuota(db,ipSubject,action,day)]);
  }};
 }
 async function ensureAiModelSettings(db){
@@ -161,14 +162,12 @@ async function bodyOf(request){
  try{const v=await request.json();return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
 async function visibleAiCredits(db,user,membership){
- const paid=await creditBalance(db,user.id);
  if(membership?.testOnly){
-  // Show combined spendable trial + ordinary balance. Trial credits never
-  // enter the paid wallet, and disappear automatically on QA expiry.
-  const temporary=(await qaAiBalance(db,user.id))?.remaining??0;
-  return paid+temporary;
+  // Trial spend is strictly isolated from the real, paid wallet. Show only
+  // the QA allowance as spendable; paid credits are reported separately.
+  return (await qaAiBalance(db,user.id))?.remaining??0;
  }
- return paid;
+ return creditBalance(db,user.id);
 }
 async function memberForMode(db,user,body){
  const normal=await memberEntitlement(db,user.id);
@@ -179,12 +178,11 @@ async function memberForMode(db,user,body){
  return {tier:"max",period:"yearly",active:true,testOnly:true,expiresAt:QA_AI_END,sourceOrderId:null};
 }
 const qaDenied=()=>reply({ok:false,code:"QA_ACCOUNT_ONLY",error:"Pengujian MAX hanya diizinkan untuk akun QA yang diverifikasi server."},403);
-async function reserveAiRequest(db,user,membership,cost,kind,reason){
+export async function reserveAiRequest(db,user,membership,cost,kind,reason){
  if(membership?.testOnly){
-  // Exhaust disposable test credits first. Only then draw on separately
-  // earned/purchased account credits, never convert QA to paid wallet money.
-  const trial=await reserveQaAiCredits(db,user.id,cost,kind);
-  if(trial)return trial;
+  // Never fall back to the paid wallet when a QA action or daily test
+  // allowance is exhausted. A failed QA request must cost zero real credits.
+  return reserveQaAiCredits(db,user.id,cost,kind);
  }
  return reserveCredits(db,user.id,cost,reason);
 }
@@ -362,7 +360,7 @@ export async function handleAIStudio(request,env){
    membership,trialCredits:qaBalance?.remaining||0,realCredits,
    free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
    moderation:await aiModerationState(db,user.id),
-   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
+   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Hanya kredit uji yang bisa digunakan selama periode QA. Saldo biasa tetap utuh dan terpisah; kredit uji otomatis hilang saat trial berakhir.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
  }
  if(path==="/api/ai/profile"&&request.method==="GET"){
   const [persona,membership]=await Promise.all([personaFor(db,user.id),memberEntitlement(db,user.id)]);
