@@ -327,8 +327,10 @@
       }else hint.textContent="Lirik belum teridentifikasi. Menampilkan hasil judul/kata kunci terkait.";
      }catch{hint.textContent="Indeks lirik belum tersedia. Mencari rekaman terkait lewat judul/kata kunci.";}
     }
+    const isArtist=String(query||"").trim().split(/\s+/).length<=3&&intent.kind!=="lyrics";
     const searches=await Promise.allSettled([
      search("/api/search",query),
+     ...(isArtist?[search("/api/search",query+" official music video")]:[]),
      search("/api/social/search",query,{platform:"all",mediaType:"video"})
     ]);
     const sources=searches.filter(x=>x.status==="fulfilled").map(x=>x.value);
