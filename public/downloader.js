@@ -259,6 +259,15 @@
       !item.videoOnly&&Number(item.height)>0&&
       (providerNeedsDownloadUrl?!!item.downloadUrl:!!item.url));
   }
+  function youtubeRestoredMp4Formats(info){
+    // Restore V1: adaptive YouTube video is usable with a matching audio stream.
+    const formats=Array.isArray(info?.formats)?info.formats:[];
+    const publicProvider=info?.providerName==="Public API";
+    return formats.filter(item=>item?.mode==="video"&&
+      ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&
+      Number(item.height)>0&&(publicProvider?!!item.downloadUrl:!!item.url)&&
+      (!item.videoOnly||!!youtubeAudioForVideo(item,formats)));
+  }
   function youtubeInstantMp4Heights(info){
     return [...new Set(youtubeInstantMp4Formats(info).map(item=>Number(item.height)))].sort((a,b)=>a-b);
   }
@@ -1118,13 +1127,12 @@
       if(!candidates.length)candidates=selectProviderCandidates(all,2,8);
     }else{
       const wanted=Number(quality)||480;
-      const videoFormats=youtubeInstantMp4Formats(info).filter(item=>Number(item.height)===wanted);
-      if(!videoFormats.length)throw new Error("MP4 langsung "+wanted+"p tidak tersedia. Kualitas ini mungkin hanya berupa video tanpa audio; ARYANZZ tidak lagi menjalankan proses gabung MP4 di HP. Coba kualitas MP4 langsung yang tercantum atau sumber alternatif.");
-      // One complete MP4 from the provider, not video-only DASH or WebM.
-      // Use at most three real same-resolution links, then fail fast.
-      candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted),2,3);
-      progressText.textContent="Memeriksa tautan MP4 langsung "+wanted+"p…";
-      progressMeta.textContent="Tanpa FFmpeg, tanpa penggabungan video/audio, tanpa mengganti resolusi. Chrome menerima MP4 jika sumbernya merespons.";
+      const videoFormats=youtubeRestoredMp4Formats(info).filter(item=>Number(item.height)===wanted);
+      if(!videoFormats.length)throw new Error("MP4 "+wanted+"p belum memiliki file lengkap atau pasangan audio yang cocok dari sumber sama.");
+      candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted)
+        .sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)),2,5);
+      progressText.textContent="Memeriksa MP4 "+wanted+"p beserta audionya…";
+      progressMeta.textContent="Jika video/audio terpisah, ARYANZZ mencoba menggabungkannya. File yang gagal tidak dikirim sebagai MP4.";
     }
     const seen=new Set();
     candidates=candidates.filter(item=>{
@@ -1141,10 +1149,15 @@
       progressText.textContent="Menguji "+(selected.provider||"provider")+" · "+(selected.height?selected.height+"p":"audio")+"…";
       progressMeta.textContent="Jika provider menolak stream (403/429), ARYANZZ otomatis beralih ke provider lain yang menyediakan format setara.";
       try{
-        // Explicit instant MP4 mode: never launch the browser FFmpeg/muxing
-        // engine. Video-only streams are not complete downloadable MP4s.
-        if(mode==="video"&&(selected.videoOnly||!["mp4"].includes(String(selected.ext||"").toLowerCase())))
-          throw new Error("Provider tidak mengirim satu MP4 lengkap pada kualitas ini.");
+        if(mode==="video"&&selected.videoOnly){
+          if(ffmpegUnavailable)throw new Error("Mesin gabung MP4 di perangkat tidak tersedia. Pilih kualitas MP4 Railway.");
+          const audioItem=youtubeAudioForVideo(selected,info.formats);
+          if(!audioItem)throw new Error("Stream ini tidak mempunyai audio yang cocok dari provider yang sama.");
+          progressText.textContent="Menggabungkan video "+selected.height+"p dengan audio…";
+          return await muxYoutubeMp4(selected,audioItem,{...info,url},bar,progressText,progressMeta,speed);
+        }
+        if(mode==="video"&&String(selected.ext||"").toLowerCase()!=="mp4")
+          throw new Error("Sumber belum memberikan MP4 lengkap; pilih format/kualitas lain.");
         return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
@@ -1157,7 +1170,7 @@
         }
       }
     }
-    const retryable=mode==="audio"&&failures.some(item=>/HTTP (?:403|429|5\d\d)|koneksi browser|provider juga menolak|network|failed to fetch|ditolak|stream tidak tersedia/i.test(item));
+    const retryable=failures.some(item=>/HTTP (?:403|429|5\d\d)|koneksi browser|provider juga menolak|network|failed to fetch|ditolak|stream tidak tersedia/i.test(item));
     if(!retryState.refreshed&&retryable){
       progressText.textContent="Provider menolak stream · memperbarui daftar sumber…";
       progressMeta.textContent="ARYANZZ meminta ulang alamat stream agar tautan kedaluwarsa atau instance yang baru pulih bisa dicoba.";
@@ -1185,7 +1198,7 @@
         }
       }catch(error){failures.push("Provider publik alternatif: "+String(error.message||error).slice(0,150));}
     }
-    throw new Error((mode==="video"?"Tidak ada sumber MP4 instan yang bisa diunduh pada resolusi "+(Number(quality)||480)+"p. ":"Sumber audio belum tersedia. ")+(failures.slice(0,2).join(" | ")||"Provider menolak stream.")+" Gunakan MP4 langsung pada kualitas lain atau coba Scrapr Hub setelah terhubung.");
+    throw new Error((mode==="video"?"Belum berhasil menyiapkan MP4 "+(Number(quality)||480)+"p. ":"Sumber audio belum tersedia. ")+(failures.slice(0,2).join(" | ")||"Provider menolak stream.")+" Coba jalur MP4 Railway di halaman ini atau pilih kualitas lain.");
   }
   async function downloadFile(url, mode, quality, bar, progressText, info={}) {
     if(info.providerName!=="Hybrid"||!info.providerReady)throw new Error("Tidak ada stream gratis yang tersedia dari instance komunitas saat ini.");
