@@ -66,9 +66,10 @@ assert.ok(client.includes('text:voiceScript')&&client.includes("voiceText"),
 assert.ok(client.includes("progress?.complete()")&&client.includes("progress?.fail(error.message+refund)")&&
  client.includes("error.creditsRefunded")&&client.includes("error.refundPending"),
  "Media UI must only complete on success and surface failed requests with accurate credit refund state");
-assert.ok(client.includes("bukan progres render sebenarnya")&&
+assert.ok(client.includes("const timer=null; // Completion is verified by the server")&&
+ client.includes('set(100,"Selesai · hasil telah diverifikasi")')&&
  css.includes("#aiStudio .ary-ai-progress-percent"),
- "Media progress must be accessible and disclosed as an estimate, not fabricated provider telemetry");
+ "Media progress must not invent provider telemetry or reach 100 before verified completion");
 
 
 assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");
