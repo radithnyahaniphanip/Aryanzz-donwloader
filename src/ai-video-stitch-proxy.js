@@ -2,12 +2,20 @@
  * message IDs already stored inside the caller's own D1 conversation. */
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const validId=v=>/^[a-f0-9-]{36}$/i.test(String(v||""));
+const hex=bytes=>[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const sha=async value=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value))));
+const signable=(urls,ratio,duration)=>JSON.stringify([urls,ratio,Number(duration)]);
+const randomToken=()=>hex(crypto.getRandomValues(new Uint8Array(32)));
+const AUTH_TTL=120000;
+
 async function ensureJobs(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS ai_video_stitch_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,thread_id TEXT NOT NULL,created_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_video_stitch_authorizations(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,payload_hash TEXT NOT NULL,expires_at INTEGER NOT NULL,consumed_at INTEGER,created_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS ai_video_stitch_auth_by_user ON ai_video_stitch_authorizations(user_id,expires_at)").run();
 }
 function config(env){
  const url=String(env.SCRAPR_BRIDGE_URL||"").trim(),token=String(env.SCRAPR_BRIDGE_TOKEN||"");
- if(token.length<24)return null;
+ if(token.length>0&&token.length<24)return null;
  try{
   const u=new URL(url);
   if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash)return null;
@@ -22,7 +30,7 @@ export async function handleAiVideoStitch(request,env,user){
  const db=env.AUTH_DB;if(!db?.prepare)return json({ok:false,error:"Database akun tidak tersedia."},503);
  const cfg=config(env);
  if(!cfg)return json({ok:false,code:"AI_STITCH_BACKEND_NOT_CONFIGURED",
-  error:"Penyatuan MP4 memerlukan SCRAPR_BRIDGE_URL dan SCRAPR_BRIDGE_TOKEN yang aktif di Worker dan Railway."},503);
+  error:"Penyatuan MP4 memerlukan SCRAPR_BRIDGE_URL yang valid. Akses diamankan dengan otorisasi sekali pakai."},503);
  await ensureJobs(db);
  const url=new URL(request.url),method=request.method;
  if(method==="POST"){
@@ -56,10 +64,21 @@ export async function handleAiVideoStitch(request,env,user){
     return json({ok:false,error:"Ada klip yang tidak mempunyai URL video terverifikasi."},403);
    urls.push(parsed.href);
   }
+  // When the public media bridge has no shared token, mint an unguessable
+  // short-lived authorization bound to the precise server-verified clip URLs,
+  // aspect ratio and duration. The bridge must redeem it by calling Cloudflare.
+  // Neither this token nor provider API credentials are returned to browsers.
+  let authorizationToken="";
+  if(!cfg.token){
+   authorizationToken=randomToken();
+   const now=Date.now(),nonce=crypto.randomUUID();
+   await db.prepare("INSERT INTO ai_video_stitch_authorizations(id,user_id,token_hash,payload_hash,expires_at,consumed_at,created_at) VALUES (?1,?2,?3,?4,?5,NULL,?6)")
+    .bind(nonce,user.id,await sha(authorizationToken),await sha(signable(urls,body.ratio,duration)),now+AUTH_TTL,now).run();
+  }
   let response;
   try{response=await relay(cfg.origin+"/ai/video/stitch",{
-   method:"POST",headers:{"authorization":"Bearer "+cfg.token,"content-type":"application/json"},
-   body:JSON.stringify({urls,ratio:body.ratio,duration})
+   method:"POST",headers:{...(cfg.token?{"authorization":"Bearer "+cfg.token}:{}),"content-type":"application/json"},
+   body:JSON.stringify({urls,ratio:body.ratio,duration,...(authorizationToken?{authorizationToken}:{})})
   },25000);}catch{return json({ok:false,error:"Server penggabung MP4 tidak merespons."},503);}
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.ok===false||!validId(data.jobId))
@@ -77,7 +96,7 @@ export async function handleAiVideoStitch(request,env,user){
  const wantFile=url.searchParams.get("file")==="1";
  let response;
  try{response=await relay(cfg.origin+"/ai/video/stitch/"+id+(wantFile?"/file":""),{
-  headers:{"authorization":"Bearer "+cfg.token}
+  headers:cfg.token?{"authorization":"Bearer "+cfg.token}:{}
  },wantFile?30000:10000);}catch{return json({ok:false,error:"Tidak dapat menghubungi server penyatuan video."},503);}
  if(!wantFile){
   const data=await response.json().catch(()=>({}));
@@ -91,4 +110,33 @@ export async function handleAiVideoStitch(request,env,user){
   "content-disposition":(url.searchParams.get("inline")==="1"?"inline":"attachment")+'; filename="aryanzz-ai-video.mp4"'});
  const length=response.headers.get("content-length");if(length)headers.set("content-length",length);
  return new Response(response.body,{status:200,headers});
+}
+
+/* Called server-to-server by Railway. Auth is an unguessable one-use D1 token,
+ * NOT an unauthenticated request and NOT a shared upstream provider secret.
+ * A token cannot authorize different URLs or be replayed. */
+export async function verifyAiVideoStitchAuthorization(request,env){
+ if(request.method!=="POST")return json({ok:false,error:"Metode tidak diizinkan."},405);
+ const db=env.AUTH_DB;
+ if(!db?.prepare)return json({ok:false,error:"Layanan verifikasi tidak tersedia."},503);
+ let body;
+ try{
+  const raw=await request.text();
+  if(raw.length>17000)return json({ok:false,error:"Payload verifikasi terlalu besar."},413);
+  body=JSON.parse(raw);
+ }catch{return json({ok:false,error:"Permintaan verifikasi tidak valid."},400);}
+ const token=String(body?.authorizationToken||"");
+ const urls=body?.urls,ratio=body?.ratio,duration=body?.duration;
+ if(!/^[0-9a-f]{64}$/.test(token)||!Array.isArray(urls)||urls.length<2||urls.length>6||
+    urls.some(u=>typeof u!=="string"||u.length>2400)||!["9:16","16:9"].includes(ratio)||
+    !Number.isInteger(duration)||duration<2||duration>120)
+  return json({ok:false,authorized:false,code:"STITCH_AUTH_INVALID"},403);
+ await ensureJobs(db);
+ const now=Date.now();
+ // Single atomic UPDATE is essential: concurrent redemptions may never both
+ // succeed, even if they carry identical payloads.
+ const result=await db.prepare("UPDATE ai_video_stitch_authorizations SET consumed_at=?1 WHERE token_hash=?2 AND payload_hash=?3 AND consumed_at IS NULL AND expires_at>?1")
+  .bind(now,await sha(token),await sha(signable(urls,ratio,duration))).run();
+ const ok=Number(result?.meta?.changes||0)===1;
+ return json({ok,authorized:ok},ok?200:403);
 }
