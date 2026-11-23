@@ -231,3 +231,24 @@
  font-size:11px;font-variant-numeric:tabular-nums;line-height:1.3}
 #aiStudio .ary-ai-media-download-status{font-size:12px;line-height:1.5}
 #aiStudio .ary-ai-media-download-status .ary-native-audio-player{max-width:100%}
+
+
+/* Truthful chat timing and light answer-reveal animation. No fake chain of thought. */
+#aiStudio .ary-ai-thinking .ary-ai-bubble{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#aiStudio .ary-ai-thinking-dots{display:inline-flex;gap:4px;align-items:center;height:14px}
+#aiStudio .ary-ai-thinking-dots i{width:5px;height:5px;border-radius:50%;background:#76d8fb;opacity:.4;
+ animation:aryThinkDot 900ms ease-in-out infinite alternate}
+#aiStudio .ary-ai-thinking-dots i:nth-child(2){animation-delay:200ms}
+#aiStudio .ary-ai-thinking-dots i:nth-child(3){animation-delay:400ms}
+#aiStudio .ary-ai-thinking-clock{margin-left:auto;font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+#aiStudio .ary-ai-answer-fade{animation:aryAnswerFade .55s ease both}
+@keyframes aryThinkDot{to{opacity:1;transform:translateY(-4px)}}
+@keyframes aryAnswerFade{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+#aiStudio .ary-ai-generated-file,#aiStudio .ary-ai-enhanced-photo{display:grid;gap:9px;
+ margin-top:11px;padding:12px;border:1px solid #527a9b;border-radius:14px;
+ background:linear-gradient(155deg,#142840,#0b1d32);max-width:100%;overflow-wrap:anywhere}
+#aiStudio .ary-ai-generated-file strong{font-size:13px;line-height:1.45}
+#aiStudio .ary-ai-generated-file small,#aiStudio .ary-ai-enhanced-photo small{font-size:11px;line-height:1.5;color:#c0d4e9}
+#aiStudio .ary-ai-generated-file .ary-ai-download-link,#aiStudio .ary-ai-enhanced-photo .ary-ai-download-link{
+ display:flex;align-items:center;justify-content:center;min-height:42px;text-decoration:none}
+@media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-thinking-dots i,#aiStudio .ary-ai-answer-fade{animation:none!important}}
