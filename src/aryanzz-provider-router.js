@@ -85,7 +85,7 @@ async function upstreamJson(url,apiKey,headers,body,{bearer=true}={}){
  }
  return json;
 }
-export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300}={}){
+export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false}={}){
  const available=providerStatus(env);
  if(!["openai","anthropic","gemini","groq","openrouter"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
@@ -122,14 +122,14 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
  if(provider==="openrouter"){
   // Free Models Router never selects a paid model. Owner can override only
   // when explicitly configured with another model id in server environment.
-  const model=String(env.OPENROUTER_CHAT_MODEL||"openrouter/free");
-  if(!/^[\\w./:-]{3,100}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
+  const model=freeOnly?"openrouter/free":String(env.OPENROUTER_CHAT_MODEL||"openrouter/free");
+  if(!/^[A-Za-z0-9_./:-]{3,100}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
   const data=await upstreamJson("https://openrouter.ai/api/v1/chat/completions",String(env.OPENROUTER_API_KEY),
    {"HTTP-Referer":"https://aryanzz-donwloader.aryanz.workers.dev","X-Title":"ARYANZZ AI"},
    {model,messages:clean,max_tokens:limit,temperature:0.4});
   const value=data?.choices?.[0]?.message?.content;
   const text=typeof value==="string"?value.trim():Array.isArray(value)?
-   value.filter(x=>x?.type==="text"&&typeof x.text==="string").map(x=>x.text).join("\\n").trim():"";
+   value.filter(x=>x?.type==="text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim():"";
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openrouter"};
  }
@@ -165,7 +165,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
 /** Sequential cross-provider recovery: 429 must try another configured,
  * authorized provider, not hammer the exhausted upstream. */
 export async function runFederatedChat(env,preferred,conversation,{system="",maxTokens=1300,
- allowed=[],local=null,ensemble=false}={}){
+ allowed=[],local=null,ensemble=false,freeOnly=false}={}){
  const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
  const freeFirst=["groq","gemini","openrouter","aryanzz","openai","anthropic"];
@@ -173,7 +173,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
   configured.includes(x)&&a.indexOf(x)===i);
  const invoke=async id=>id==="aryanzz"?
   (typeof local==="function"?await local():Promise.reject(Object.assign(new Error("WORKERS_AI_MISSING"),{category:"AUTH"}))):
-  callExternalChat(env,id,conversation,{system,maxTokens});
+  callExternalChat(env,id,conversation,{system,maxTokens,freeOnly});
  let failures=[],completed=[];
  if(ensemble){
   const targets=ordered.filter(x=>x!=="aryanzz").slice(0,2);
@@ -190,7 +190,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
          "\\n\\nJawaban A:\\n"+completed[0].text.slice(0,3800)+
          "\\n\\nJawaban B:\\n"+completed[1].text.slice(0,3800)+
          "\\n\\nBuat SATU jawaban final yang akurat. Periksa perbedaan, pertahankan fakta yang didukung sumber, dan sebutkan ketidakpastian. Jangan mengklaim semua model sepakat kalau tidak."}
-      ],{system,maxTokens:Math.min(1900,maxTokens)});
+      ],{system,maxTokens:Math.min(1900,maxTokens),freeOnly});
      return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false};
     }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
     return {...completed[0],contributors:completed.map(x=>x.provider),fallback:true,
