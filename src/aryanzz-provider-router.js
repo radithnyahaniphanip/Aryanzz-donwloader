@@ -101,7 +101,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   // GroqCloud provides text generation. Video/image/audio creation routes to
   // dedicated ARYANZZ media engines and must never be falsely attributed here.
   const model=String(env.GROQ_CHAT_MODEL||"openai/gpt-oss-120b");
-  if(!/^[\\w./-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
+  if(!/^[\w./-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
   const data=await upstreamJson("https://api.groq.com/openai/v1/chat/completions",String(env.GROQ_API_KEY),
    {},{model,messages:clean,max_tokens:limit,temperature:0.4});
   const text=String(data?.choices?.[0]?.message?.content||"").trim();
