@@ -17,7 +17,7 @@ export const QA_AI_ACCOUNT_ID="ARY-CHGMF8JNUF";
 export const QA_AI_START=Date.parse("2026-11-23T00:00:00+07:00");
 export const QA_AI_END=Date.parse("2026-11-25T23:59:00+07:00");
 export const QA_AI_DAILY_CREDITS=900;
-export const QA_AI_LIMITS=Object.freeze({chat:24,image:2,video:1,voice:2,music:1});
+export const QA_AI_LIMITS=Object.freeze({chat:24,image:12,video:1,voice:2,music:1});
 // Trial credits reset at 00:00 WIB, matching the +07:00 start/end of the owner test period.
 // Indonesian Western Time is a fixed UTC+07:00 offset (no daylight-saving changes).
 const WIB_OFFSET_MS=7*60*60*1000;
@@ -29,6 +29,16 @@ export async function qaAiBalance(db,userId,now=Date.now()){
  const day=qaAiDayKey(now);
  const row=await db.prepare("SELECT used FROM ai_daily_usage WHERE subject=?1 AND day=?2 AND action='qa_budget' LIMIT 1").bind("qa:"+userId,day).first();
  return {remaining:Math.max(0,QA_AI_DAILY_CREDITS-Number(row?.used||0)),max:QA_AI_DAILY_CREDITS,expiresAt:QA_AI_END,testOnly:true};
+}
+// A trial's total remaining credits and per-feature daily allowance are
+// independent constraints. The UI must not disguise the latter as an empty wallet.
+export async function qaAiActionAllowance(db,userId,action,now=Date.now()){
+ if(!qaAiEligible(userId,now)||!Object.hasOwn(QA_AI_LIMITS,action))return null;
+ const max=QA_AI_LIMITS[action],day=qaAiDayKey(now);
+ const row=await db.prepare("SELECT used FROM ai_daily_usage WHERE subject=?1 AND day=?2 AND action=?3 LIMIT 1")
+  .bind("qa:"+userId,day,"qa_"+action).first();
+ const used=Math.max(0,Number(row?.used||0));
+ return {used,remaining:Math.max(0,max-used),max,resetsAt:Date.parse(day+"T00:00:00+07:00")+86400000};
 }
 export async function reserveQaAiCredits(db,userId,cost,action,now=Date.now()){
  if(!qaAiEligible(userId,now)||!Number.isSafeInteger(cost)||cost<=0||!QA_AI_LIMITS[action])return null;
