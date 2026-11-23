@@ -133,6 +133,13 @@ assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources re
 assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
+const reported=[];
+const repeated=await ctrl.downloadSmart({url:"https://www.youtube.com/watch?v="+goodId,platform:"youtube"},
+ button,status,192,details=>reported.push(details));
+assert.equal(repeated,true,"A verified MP3 job should complete in the test backend");
+assert.equal(reported[0]?.percent,0,"Actual MP3 progress starts at 0%");
+assert.equal(reported.at(-1)?.percent,100,"Only a ready file may report 100%");
+assert.equal(reported.at(-1)?.stage,"ready");
 const beforeBandcamp=downloads.length;
 const recovered=await ctrl.download(bandcampSource,null,null,192);
 assert.equal(recovered,true,"Bandcamp challenge should recover through a verified same-source MP3");
