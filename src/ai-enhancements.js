@@ -108,7 +108,20 @@ export function conversationContext(rows,maxChars=34000){
  // and making the model answer a previous question again.
  let count=0;const newest=[];
  for(const row of rows||[]){
-  const content=String(row.content||"").slice(0,4500);
+  let content=String(row.content||"").slice(0,4500);
+  if(row.role==="assistant"&&content.startsWith("ARYANZZ_MEDIA_V1:")){
+   try{
+    const item=JSON.parse(content.slice("ARYANZZ_MEDIA_V1:".length));
+    const types={image:"gambar",video:"video",voice:"suara MP3",music:"musik original"};
+    if(types[item.kind]){
+     // Same conversation context across chat and media, without exposing
+     // huge/expired URLs or mistaking serialized JSON for model instructions.
+     const prompt=String(item.prompt||"").slice(0,500);
+     content="Media "+types[item.kind]+" berhasil dibuat sebelumnya dengan permintaan: "+prompt+
+      ". Media ini tercatat dalam riwayat; hasil visual/audio tidak sedang dianalisis oleh model teks.";
+    }
+   }catch{content="[Riwayat media tidak terbaca]";}
+  }
   if(!content||!["user","assistant"].includes(row.role))continue;
   if(count+content.length>maxChars)break;
   newest.push({role:row.role,content});
