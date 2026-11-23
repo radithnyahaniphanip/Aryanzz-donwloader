@@ -46,6 +46,20 @@ export function isIncompleteAnswer(text,finishReason){
 // Moondream query defaults to streaming on Cloudflare. The AI binding
 // returns a ReadableStream unless stream:false is explicitly requested.
 // The chat endpoint needs a complete text result to persist the answer.
+export function groundedVisionSynthesisPrompt(question,captions){
+ const descriptions=(captions||[]).map((v,i)=>
+  "FOTO "+(i+1)+" — informasi hasil pembacaan gambar:\n"+String(v||"").slice(0,2200)).join("\n\n");
+ return [
+  "Tugas pengguna: "+String(question||"").slice(0,1000),
+  "ANALISIS GAMBAR YANG TELAH DIBACA:",
+  descriptions,
+  "Buat jawaban akhir dalam bahasa Indonesia yang benar-benar menjawab maksud pengguna, bukan sekadar mengulang label atau teks pada foto.",
+  "Jika diminta jelaskan model/kemampuan ARYANZZ: bedakan nama model, tingkat penalaran, fungsi, manfaat, cara memilih, batasan akses, dan contoh penggunaannya. Nama model dan tingkat kemampuan adalah pengaturan aplikasi, BUKAN bukti adanya mesin AI berbeda.",
+  "Jika ditanya definisi/fungsi/manfaat/cara pakai: gunakan paragraf terstruktur untuk setiap aspek dan contoh nyata. Sebut foto yang menjadi dasar tiap kesimpulan.",
+  "Bandingkan kedua foto bila ada hubungan dan terangkan perbedaannya. Hindari klaim yang tak tampak dari gambar. Jika teks tidak terbaca, akui bagian yang tidak pasti.",
+  "Jangan menambah detail teknis seperti harga atau kemampuan model yang tidak didukung bukti. Gunakan bahasa yang natural, ringkas tetapi substantif."
+ ].join("\n\n");
+}
 export function moondreamVisionRequest(image,question){
  return {task:"query",image,question,max_tokens:900,reasoning:false,stream:false};
 }
@@ -577,7 +591,25 @@ export async function handleAIStudio(request,env){
     }));
     captions.push(...batch);
    }
-   const answer=captions.join("\n\n");
+   let answer=captions.join("\n\n");
+   // Reading pixels and explaining their practical meaning are distinct tasks.
+   // The old route simply returned raw per-image captions, which repeated the
+   // user's screenshot instead of answering questions about functionality.
+   if(captions.length){
+    try{
+     const synthesized=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
+      messages:[
+       {role:"system",content:"Kamu menjelaskan beberapa gambar berdasarkan HANYA deskripsi yang dibaca dari gambar, bukan melihat piksel langsung. Jawab pertanyaan pengguna secara spesifik. Hindari halusinasi, kutipan palsu, dan rincian yang tidak terbaca."},
+       {role:"user",content:groundedVisionSynthesisPrompt(prompt,captions)}
+      ],max_completion_tokens:Math.min(1900,captions.length*450+700),temperature:0.25
+     },{fallback:"@cf/google/gemma-4-26b-a4b-it",fast:true});
+     const text=String(synthesized?.text||"").trim();
+     if(text.length>80)answer=text;
+    }catch(error){
+     console.warn("[ARYANZZ_AI] vision_explanation_fallback",aiErrorCategory(error));
+     // Return genuine image captions if text synthesis is unavailable.
+    }
+   }
    const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
    if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
     .bind(threadId,user.id,"Foto · "+prompt.slice(0,55),now).run();

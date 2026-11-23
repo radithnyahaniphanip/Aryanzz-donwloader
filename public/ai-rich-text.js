@@ -95,6 +95,12 @@
   raw=raw.replace(/\\\[([\s\S]*?)\\\]/g,(_,expr)=>{
    const index=formulas.push(expr)-1;return "\n\n\u0001MATH"+index+"\u0001\n\n";
   });
+  // Some AI providers emit an environment without $ delimiters. Capture the
+  // full multiline expression before splitting it into individual chat lines,
+  // otherwise \\begin{cases} and \\\\ leak into the visible conversation.
+  raw=raw.replace(/\\begin\s*\{(cases|aligned|align\*?|gathered|matrix|pmatrix|bmatrix)\}[\s\S]{0,4000}?\\end\s*\{\1\}/g,expr=>{
+   const index=formulas.push(expr)-1;return "\n\n\u0001MATH"+index+"\u0001\n\n";
+  });
   const fragment=document.createDocumentFragment();
   let needSpace=false;
   for(const sourceLine of raw.split(/\r?\n/)){

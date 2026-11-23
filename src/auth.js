@@ -125,6 +125,13 @@ async function bodyOf(request) {
   try { const value = await request.json(); return value && typeof value === "object" && !Array.isArray(value) ? value : null; }
   catch { return null; }
 }
+function isResendSandbox(env){
+ return /onboarding@resend\.dev/i.test(String(env.AUTH_EMAIL_FROM||""));
+}
+function sandboxRecipientAllowed(email,env){
+ const configured=String(env.AUTH_EMAIL_TEST_RECIPIENT||"").trim().toLowerCase();
+ return !!configured&&validEmail(configured)&&email===configured;
+}
 async function sendCode(email, code, purpose, env) {
   const reset = purpose === "reset";
   const subject = reset ? "Kode reset password ARYANZZ" : "Verifikasi email ARYANZZ";
@@ -522,6 +529,10 @@ async function startRegister(request, env) {
   const email = emailOf(b?.email), password = String(b?.password || "");
   if (!b || fullName.length < 2 || !validEmail(email)) return reply({ ok: false, error: "Nama dan email harus diisi dengan benar." }, 400);
   if(!String(env.RESEND_API_KEY||"").trim()||!String(env.AUTH_EMAIL_FROM||"").trim())return reply({ok:false,code:"EMAIL_SERVICE_NOT_CONFIGURED",error:"Pendaftaran email sementara belum tersedia. Pemilik website perlu mengaktifkan layanan email terverifikasi."},503);
+  // The resend.dev sender is only for verified test recipients. Do not hash
+  // passwords or attempt provider calls for an arbitrary public signup.
+  if(isResendSandbox(env)&&!sandboxRecipientAllowed(email,env))
+   return reply({ok:false,code:"EMAIL_SANDBOX_ONLY",error:"OTP email untuk publik belum diaktifkan karena alamat pengirim Resend masih mode uji. Pilih pendaftaran menggunakan ID ARYANZZ, atau minta pemilik memverifikasi domain email."},503);
   if (!validPassword(password)) return reply({ ok: false, error: "Password minimal 12 karakter, berisi huruf besar, huruf kecil, angka, dan simbol." }, 400);
   if (password !== String(b.passwordConfirm || "")) return reply({ ok: false, error: "Konfirmasi password belum sama." }, 400);
   if (limited(request, "register", 5, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan pendaftaran." }, 429);
@@ -821,13 +832,13 @@ export async function handleAuthRequest(request, env) {
     if(!String(env.AUTH_EMAIL_FROM||"").trim())missingRegistration.push("AUTH_EMAIL_FROM");
     if(!registrationAllowed)missingRegistration.push("AUTH_PUBLIC_ACCOUNTS_ENABLED");
     const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
-    const emailSandboxMode=/onboarding@resend\.dev/i.test(String(env.AUTH_EMAIL_FROM||""));
+    const emailSandboxMode=isResendSandbox(env);
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
       publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, publicAccess:true, moderationReady, schemaReady,
       schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
-      message: loginReady ? (registrationReady ? "Login dan pendaftaran akun publik ARYANZZ siap." : "Login online siap. Pendaftaran online menunggu konfigurasi email verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
+      message: loginReady ? (emailSandboxMode?"Login dan pendaftaran ID siap. OTP email publik masih mode pengujian dan memerlukan domain pengirim yang diverifikasi.":registrationReady?"Login dan pendaftaran email publik ARYANZZ siap.":"Login online siap. Pendaftaran email menunggu konfigurasi verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
   if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env);
