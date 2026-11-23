@@ -272,7 +272,11 @@
       say("Akun lokal berhasil dibuat pada browser ini. Untuk akun online lintas perangkat, aktifkan verifikasi email terlebih dahulu.");
     } catch (error) {
       const wait=Number(error.retryAfterSeconds||0);
-      say("Pendaftaran belum berhasil: "+error.message+(wait>0?" · Coba lagi dalam "+Math.ceil(wait/60)+" menit.":""),true);
+      if(error.code==="ACCOUNT_ALREADY_ACTIVATED"||error.code==="NOT_A_GUEST"||error.code==="PRIMARY_DEVICE_ACCOUNT"){
+        mode("login");
+        return say("ID di perangkat ini sudah pernah diaktifkan. Masuk memakai ID dan password akun yang ada, jangan mendaftar ulang.",true);
+      }
+      say("Pendaftaran belum berhasil ("+(error.code||"UNKNOWN")+"): "+error.message+(wait>0?" · Coba lagi dalam "+Math.ceil(wait/60)+" menit.":""),true);
     }
     finally { button.disabled = false; syncRegistrationMode(); }
   }
@@ -558,6 +562,13 @@
     if($("aryRegisterSubmit")){$("aryRegisterSubmit").disabled=false;syncRegistrationMode();}
     if ($("aryAuthFoot")) $("aryAuthFoot").textContent = "";
     say("");
+    // First-time visitors see the actual signup/login UI immediately.
+    // The guest bootstrap runs after auth initialization, so it cannot
+    // silently hide the modal before an account is established.
+    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen){
+      openAccount("register");
+      say("Buat akun dengan ID ARYANZZ, atau pilih Masuk jika sudah memiliki akun.");
+    }
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
   }
   const startAuthInit=()=>Promise.resolve(init()).catch(error=>{console.warn("[ARYANZZ_AUTH] init_failed",error?.message||"unknown");return null;});
