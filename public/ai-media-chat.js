@@ -265,7 +265,7 @@
 
  function resultCard(item,kind,threadId=null,featured=false){
   const url=validHttps(item?.url);
-  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","tiktok.com","www.tiktok.com","m.tiktok.com","vimeo.com","www.vimeo.com","player.vimeo.com","dailymotion.com","www.dailymotion.com","dai.ly","soundcloud.com","www.soundcloud.com","open.spotify.com","instagram.com","www.instagram.com"].includes(url.hostname.toLowerCase()))return null;
+  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","tiktok.com","www.tiktok.com","m.tiktok.com","vimeo.com","www.vimeo.com","player.vimeo.com","dailymotion.com","www.dailymotion.com","dai.ly","soundcloud.com","www.soundcloud.com","open.spotify.com","instagram.com","www.instagram.com","bandcamp.com","archive.org","audiomack.com","mixcloud.com","spreaker.com","podbean.com"].some(host=>url.hostname.toLowerCase()===host||url.hostname.toLowerCase().endsWith("."+host)))return null;
   const row=el("article","ary-ai-media-result"+(featured?" ary-ai-media-featured":""));
   const imageUrl=validHttps(item.thumbnail);
   const artwork=el("div","ary-ai-media-artwork");
@@ -386,6 +386,24 @@
    if(area.isConnected)hint.textContent="Konten belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
   }
  }
+ async function execute(card,action){
+  if(!card||!card.isConnected||action?.kind!=="download"||
+    !["mp3","mp4"].includes(action.format)||!validHttps(action.url))return false;
+  const src=validHttps(action.url);
+  const item={url:src.href,title:"Media pilihanmu · "+src.hostname,platform:src.hostname};
+  const row=resultCard(item,"media",card.dataset.threadId,true);
+  if(!row)return false;
+  const area=el("section","ary-ai-media-finder");
+  area.setAttribute("aria-label","Unduhan langsung dari permintaan chat");
+  area.append(el("strong","ary-ai-media-heading","↓ Menyiapkan "+action.format.toUpperCase()),row);
+  card.append(area);
+  const actions=row.querySelectorAll(".ary-ai-media-download");
+  const button=actions[action.format==="mp3"?0:1];
+  // The user explicitly requested a download in the current chat message.
+  // This invokes the same verified job as the ordinary MP3/MP4 button.
+  if(button)button.click();
+  return !!button;
+ }
  function restore(card,threadId){
   const selected=savedChoice(threadId);
   if(!selected||!card||!card.isConnected)return false;
@@ -399,5 +417,5 @@
   // Never load an embed on page load. Playback requires an explicit click on Putar.
   return true;
  }
- window.ARYANZZMediaChat=Object.freeze({attach,intentOf,restore});
+ window.ARYANZZMediaChat=Object.freeze({attach,intentOf,restore,execute});
 })();
