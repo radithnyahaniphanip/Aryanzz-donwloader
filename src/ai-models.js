@@ -91,8 +91,11 @@ export function priceForAI(profile,effort,kind){
  if(!profile||!effort)return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
  const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
- const factor=index>=0&&index<7?BUDGET_EFFORT_FACTORS[effort.id]:effort.factor;
- return Math.max(1,Math.ceil(base*(factor??effort.factor)));
+ const affordable=index>=0&&index<7;
+ const factor=affordable?BUDGET_EFFORT_FACTORS[effort.id]:effort.factor;
+ const effortIndex=Math.max(0,AI_EFFORTS.findIndex(e=>e.id===effort.id));
+ // Even a 1-credit base must rise by at least 1 between effort levels.
+ return Math.max(1,Math.ceil(base*(factor??effort.factor)),affordable?base+effortIndex:0);
 }
 export function publicAiCatalog(entitlement={active:false,tier:"free",period:"free"}){
  const state=typeof entitlement==="string"?
