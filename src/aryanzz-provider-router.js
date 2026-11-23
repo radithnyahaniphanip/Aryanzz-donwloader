@@ -52,7 +52,7 @@ function cleanedMessages(messages,system){
  if(system)out.push({role:"system",content:String(system).slice(0,5000)});
  for(const row of messages||[]){
   if(!["user","assistant"].includes(row?.role))continue;
-  const content=String(row?.content||"").slice(0,12000);
+  const content=String(row?.content||"").slice(0,20000);
   if(content.trim())out.push({role:row.role,content});
  }
  return out.slice(-18);
@@ -195,7 +195,8 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
          "\\n\\nJawaban A:\\n"+completed[0].text.slice(0,3800)+
          "\\n\\nJawaban B:\\n"+completed[1].text.slice(0,3800)+
          "\\n\\nBuat SATU jawaban final yang akurat. Periksa perbedaan, pertahankan fakta yang didukung sumber, dan sebutkan ketidakpastian. Jangan mengklaim semua model sepakat kalau tidak."}
-      ],{system,maxTokens:Math.min(1900,maxTokens),freeOnly});
+      ],{system,maxTokens:Math.min(5500,maxTokens),freeOnly});
+     if(typeof validate==="function"&&!validate(final))throw Object.assign(new Error("AI_SYNTHESIS_INCOMPLETE"),{category:"INFERENCE"});
      return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false};
     }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
     return {...completed[0],contributors:completed.map(x=>x.provider),fallback:true,
