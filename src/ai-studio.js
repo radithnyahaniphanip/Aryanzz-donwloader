@@ -379,8 +379,10 @@ export async function handleAIStudio(request,env){
   if(!selected.ok)return reply(selected,403);
   const provider=body?.provider===undefined?await getProviderPreference(db,user.id):providerOf(body.provider);
   if(!provider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  if(!["aryanzz","auto"].includes(provider)&&(!providerStatus(env)[provider]||!canUseExternal(user,membership)))
-   return reply({ok:false,code:"AI_PROVIDER_LOCKED",error:"Penyedia API belum dikonfigurasi atau membership tidak aktif."},403);
+  if(!["aryanzz","auto"].includes(provider)){
+   if(!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"API penyedia ini belum diaktifkan di Cloudflare."},503);
+   if(!canUseExternal(user,membership))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"API penyedia sudah tersambung, tetapi aksesnya memerlukan akun Owner terverifikasi atau membership aktif."},403);
+  }
   await putAiModelSettings(db,user.id,selected.profile.id,selected.effort.id);
   await saveProviderPreference(db,user.id,provider);
   return reply({ok:true,model:selected.profile.id,effort:selected.effort.id,provider});
@@ -432,8 +434,10 @@ export async function handleAIStudio(request,env){
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
   const provider=selectChatProvider(env,requestedProvider,text,{allowExternal:canUseExternal(user,membership)});
-  if(!provider||!providerStatus(env)[provider]||(provider!=="aryanzz"&&!canUseExternal(user,membership)))
-   return reply({ok:false,code:"AI_PROVIDER_LOCKED",error:"Penyedia AI belum terhubung. Aktifkan kunci API di Cloudflare atau pilih ARYANZZ AI."},403);
+  if(!provider||!providerStatus(env)[provider])
+   return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Penyedia AI belum diaktifkan di Cloudflare. Pilih ARYANZZ AI atau aktifkan API penyedia."},503);
+  if(provider!=="aryanzz"&&!canUseExternal(user,membership))
+   return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"API eksternal sudah tersambung ke server, tetapi akun ini belum memiliki akses. Masuk sebagai Owner atau aktifkan membership."},403);
   let {profile,effort}=selection;
   let cost=provider==="aryanzz"?priceForAI(profile,effort,"chat"):12,freeMode=false;
   const charged=await charge(db,user,request,env,"chat");

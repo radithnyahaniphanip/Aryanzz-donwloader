@@ -750,23 +750,27 @@ function refreshProviderOptions(){
  const names={auto:"Otomatis · pilih AI sesuai tugas",aryanzz:"ARYANZZ AI · Cloudflare",
   openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",gemini:"Gemini · Google API"};
  for(const opt of providerChoice.options){
-  const enabled=providers[opt.value]===true&&(["auto","aryanzz"].includes(opt.value)||permitted);
-  opt.disabled=!enabled;
-  opt.textContent=(names[opt.value]||opt.value)+(enabled?"":" · belum aktif");
+  const configured=providers[opt.value]===true;
+  const isExternal=!["auto","aryanzz"].includes(opt.value);
+  const allowed=configured&&(!isExternal||permitted);
+  opt.disabled=!allowed;
+  opt.textContent=(names[opt.value]||opt.value)+(!configured?" · API belum terhubung":
+   isExternal&&!permitted?" · tersambung, perlu Owner/Member":"");
  }
  if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value=providers.auto?"auto":"aryanzz";
  const external=["openai","anthropic","gemini"].filter(p=>providers[p]);
  const providerNames=external.map(p=>({openai:"ChatGPT",anthropic:"Claude",gemini:"Gemini"}[p]));
  const availability=$("aryAiProviderAvailability");
  if(availability)availability.textContent=providerNames.length?
-  "API terhubung di server: "+providerNames.join(", ")+". Pemilihan Otomatis menggunakan satu mesin sesuai tugas.":
+  "API terhubung di server: "+providerNames.join(", ")+
+   (permitted?". Kamu bisa memilih penyedia yang aktif.":" · untuk memakainya masuk dengan akun Owner atau membership aktif."):
   "API ChatGPT, Claude dan Gemini belum tersambung di server. Otomatis saat ini memakai ARYANZZ Cloudflare.";
  const noteEl=$("aryAiProviderNote");
- if(noteEl)noteEl.textContent="Semua jawaban teks tetap ada di riwayat ARYANZZ. Mode Otomatis memilih satu mesin aktif; bukan menggabungkan tiga jawaban secara diam-diam. API eksternal dapat dikenai hingga 12 kredit/pesan dan tagihan penyedia.";
+ if(noteEl)noteEl.textContent="Ketik perintah langsung di percakapan: script/website dijawab sebagai kode; permintaan gambar, video, voice MP3 dan musik original diarahkan ke generator yang benar-benar aktif. ChatGPT API untuk teks hanya tersedia bagi Owner/Member; media dapat memakai penyedia berbeda. API eksternal berbiaya hingga 12 kredit/pesan ditambah tagihan penyedia.";
  const media=$("aryAiExternalImageStatus");
  if(media)media.textContent=ownerExternalImages?
-  "Gambar Owner: OpenAI Image API dapat dipakai otomatis saat memilih Otomatis atau ChatGPT; jika perlu, mesin Cloudflare tetap tersedia. Video, voice MP3 dan musik memakai generator ARYANZZ yang aktif.":
-  "Gambar memakai Cloudflare. Agar Owner memakai OpenAI Image: aktifkan OPENAI_API_KEY dan ARYANZZ_EXTERNAL_IMAGE_ENABLED=true di Cloudflare. Video/MP3 tetap memakai penyedia media yang tersedia.";
+  "Untuk Owner, perintah gambar di percakapan dapat memakai OpenAI Image API saat penyedia ChatGPT atau Otomatis dipilih. Video, voice MP3 dan musik tetap memakai generator media Cloudflare, bukan ChatGPT teks.":
+  "Perintah gambar memakai Cloudflare. OpenAI Image untuk Owner memerlukan ARYANZZ_EXTERNAL_IMAGE_ENABLED=true di Cloudflare. Video, voice MP3 dan musik memakai generator ARYANZZ yang aktif.";
 }
 const gatewayStatus=(text,error=false)=>{
  const el=$("aryAiGatewaySettingsStatus");el.textContent=String(text||"");el.dataset.error=error?"true":"false";
