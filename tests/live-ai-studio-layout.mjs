@@ -157,14 +157,27 @@ async function check(browser,label,width,height,mobile){
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
    await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000",null,{timeout:10000});
    await page.locator("#aryAiMode").selectOption("video");
-   await page.locator("#aryAiAdvanced summary").click();
-   const options=await page.locator("#aryAiEffort option").evaluateAll(nodes=>nodes.map(x=>({value:x.value,disabled:x.disabled})));
-   assert.equal(options.length,7);assert.ok(options.every(x=>!x.disabled),"Free registered 1000-credit account must see all seven video abilities");
-   await page.locator("#aryAiEffort").selectOption("astra-max");
+   // Model and thinking controls were intentionally moved into the chat (+)
+   // composer; the old toolbar <details> summary is intentionally invisible.
+   // Test the same actual UI path customers use rather than a hidden selector.
+   await page.locator("#aryAiComposerPlus").click();
+   await page.locator("#aryAiPlusThink").click();
+   const efforts=page.locator("#aryAiEffortChoices .ary-ai-effort-option");
+   await efforts.first().waitFor({state:"visible",timeout:5000});
+   const choices=await efforts.evaluateAll(nodes=>nodes.map(x=>({
+    text:x.textContent.trim(),disabled:x.disabled
+   })));
+   assert.equal(choices.length,7,"Chat (+) thinking menu must list all seven video effort levels");
+   assert.ok(choices.every(x=>!x.disabled),
+    "Free registered 1000-credit account must see all seven video abilities: "+JSON.stringify(choices));
+   await efforts.filter({hasText:/Astra Max/i}).click();
+   assert.equal(await page.locator("#aryAiEffort").inputValue(),"astra-max",
+    "Selecting Astra Max from chat (+) must update the actual hidden effort control");
    assert.match(await page.locator("#aryAiCost").textContent(),/60 Credits \/ video 5 dtk/);
    await page.locator("#aryAiVideoDuration").selectOption("20");
    assert.match(await page.locator("#aryAiCost").textContent(),/240 Credits \/ video 20 dtk/);
-   await page.locator("#aryAiAdvanced summary").click();
+   await page.locator("#aryAiComposerPlus").click();
+   await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
    await page.locator("#aryAiSend").click();
    await page.waitForFunction(()=>/20 detik|9 menit/.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
