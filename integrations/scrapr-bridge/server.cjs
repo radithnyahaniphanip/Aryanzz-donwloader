@@ -128,8 +128,8 @@ function createApp({library,token="",now=Date.now}){
   return http.createServer(async(req,res)=>{
     const path=new URL(req.url||"/","http://internal").pathname;
     if(path==="/health"&&req.method==="GET")
-      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.4.0",
-        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length});
+      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.5.0",
+        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:!!token,ffmpegStitchModule:true}});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
     if(path.startsWith("/ai/video/stitch")){
       if(!token)return send(res,503,{ok:false,error:"Penggabungan video perlu token bridge internal."});
