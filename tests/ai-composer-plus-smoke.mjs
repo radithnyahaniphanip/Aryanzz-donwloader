@@ -27,7 +27,7 @@ assert.ok(client.includes('post("vision"')&&client.includes("ARYANZZComposerAtta
  "User-selected image must invoke real authenticated analysis and release memory afterward");
 assert.ok(server.includes('path==="/api/ai/vision"')&&server.includes('@cf/meta/llama-3.2-11b-vision-instruct'),
  "Vision endpoint must invoke real Cloudflare model, not text-only guess");
-assert.ok(server.includes('if(!/^data:image/')&&server.includes("await refundFailedAi(charged,reserved)"),
+assert.ok(server.includes("AI_IMAGE_INVALID")&&server.includes("await refundFailedAi(charged,reserved)"),
  "Vision route must validate image data and refund provider failures");
 const unauth=await handleAIStudio(new Request("https://aryanzz.test/api/ai/vision",{method:"POST",body:"{}"}),{
  AUTH_DB:{prepare(){throw Error("No unverified D1 access permitted before auth");}},
