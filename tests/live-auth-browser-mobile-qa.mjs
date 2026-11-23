@@ -34,6 +34,16 @@ try{
  assert.equal(await page.locator("#aryRegAssignedId").getAttribute("name"),"username",
    "Password manager must pair the password with ARYANZZ ID, not the full name");
  log("opening","PASS mobile first-visit ID/email signup/login tabs");
+ const firstGuest=await page.locator("#aryRegAssignedId").inputValue();
+ await page.reload({waitUntil:"domcontentloaded",timeout:45000});
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="guest",null,{timeout:20000});
+ await page.waitForFunction(()=>document.querySelector("#aryAuthGate")?.hidden===true,null,{timeout:20000});
+ assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),firstGuest,
+  "Returning guest must keep the exact server-backed device ID");
+ log("guest-refresh","PASS returning guest ID restored without automatic signup modal");
+ await page.evaluate(()=>window.ARYANZZAccount.open("register"));
+ await page.locator("#aryRegisterForm").waitFor({state:"visible",timeout:10000});
+ await page.waitForFunction(()=>/^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value||""),null,{timeout:16000});
  await page.locator("#aryRegName").fill("ARYANZZ MOBILE QA "+new Date().toISOString().slice(0,10));
  await page.locator("#aryRegPassword").fill(password);
  await page.locator("#aryRegPasswordConfirm").fill(password);
@@ -60,6 +70,29 @@ try{
  const walletAgain=await page.evaluate(async()=>{const r=await fetch("/api/ai/wallet",{credentials:"same-origin"});return r.json();});
  assert.equal(walletAgain.balance,1000,"Refreshing must never grant duplicate credits");
  log("refresh","PASS account session + exactly 1000 credits + 10 free messages persist across two reloads");
+ // Confirm the new Android + menu is an actual interaction, not a screenshot.
+ await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
+ await page.locator("#aryAiComposerPlus").waitFor({state:"visible",timeout:12000});
+ await page.locator("#aryAiComposerPlus").click();
+ await page.locator("#aryAiComposerPlusMenu").waitFor({state:"visible",timeout:10000});
+ await page.locator("#aryAiPlusThink").click();
+ await page.locator("#aryAiThinkingPanel").waitFor({state:"visible",timeout:10000});
+ assert.equal(await page.locator("#aryAiEffortChoices button").count(),7,"Seven reasoning efforts must be displayed");
+ assert.equal(await page.locator("#aryAiEffortChoices button").first().isDisabled(),false);
+ assert.equal(await page.locator("#aryAiEffortChoices button").nth(1).isDisabled(),true,"Premium thinking must remain locked for Free");
+ await page.locator("#aryAiFileInput").setInputFiles({
+  name:"aryanzz-qa.txt",mimeType:"text/plain",buffer:Buffer.from("UJI ARYANZZ: analisis file dari menu plus","utf8")
+ });
+ await page.waitForFunction(()=>document.querySelector("#aryAiPrompt")?.value.includes("UJI ARYANZZ: analisis file dari menu plus"),null,{timeout:12000});
+ log("plus-file","PASS real text-file attachment is read into chat; thinking options enforce membership");
+ await page.locator("#aryAiComposerPlus").click();
+ await page.locator("#aryAiPlusPlugin").click();
+ await page.locator("#aryAiPlugins").waitFor({state:"visible",timeout:10000});
+ assert.ok(await page.locator("#aryAiPlugins .ary-plugin-entry").count()>=5);
+ assert.equal(await page.locator("#aryAiPlugins .ary-plugin-text small").count(),0,
+  "Plugin directory must not show verbose subtitles");
+ await page.locator("#aryAiToolsClose").click();
+ log("plus-plugin","PASS Plugin directory opens from composer and rows have names only");
  const logOut=async()=>{
   const resp=apiResponse("logout");
   await page.evaluate(()=>document.querySelector("#accountLogout")?.click());
