@@ -26,6 +26,21 @@ async function check(browser,label,width,height,mobile){
   if(expected)assert.equal(await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content"),expected,"Stale build");
   await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
   await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:15000});
+  // Real guest UI is locked before any private AI interaction.
+  await page.locator("#aiStudio .ary-ai-access-gate").waitFor({state:"visible",timeout:15000});
+  assert.ok(await page.locator("#aiStudio .ary-ai-access-card").isVisible(),
+   label+" guests must see the AI registration gate");
+  assert.ok(await page.locator("#aiStudio .ary-ai-access-card button").count()>=2,
+   label+" gate should offer registration and login");
+  // Client-side mock only for geometry, previews, and UI controls. Server
+  // cookie remains a guest session: no real account or credits are changed.
+  await page.evaluate(()=>{
+   window.aryanzzAuthUser={...(window.aryanzzAuthUser||{}),role:"member",guest:false,localOnly:false};
+   window.dispatchEvent(new CustomEvent("aryanzz:auth-change",{
+    detail:{userId:window.aryanzzAuthUser.id,authenticated:true,guest:false,localOnly:false}
+   }));
+  });
+  await page.locator("#aiStudio .ary-ai-access-gate").waitFor({state:"hidden",timeout:10000});
   const dims=await page.evaluate(()=>{
    const rect=id=>{const el=document.querySelector(id),r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
    return {panel:rect("#aiStudio"),header:rect("#aiStudio .ary-ai-topbar"),messages:rect("#aryAiMessages"),
@@ -161,7 +176,8 @@ async function check(browser,label,width,height,mobile){
    assert.match(await page.locator("#aryAiPrompt").inputValue(),/game HTML5 satu berkas/i);
    assert.equal(await page.locator("#aryAiPlugins").isVisible(),false);
    const providers=await page.locator("#aryAiProvider option").allTextContents();
-   assert.equal(providers.length,1,"Mobile provider menu must show only unified ARYANZZ AI");
+   assert.ok(providers.length>=5&&providers.some(x=>/Gemini/i.test(x))&&providers.some(x=>/Groq/i.test(x)),
+    "Provider selector must expose supported options without bypassing server entitlements");
    console.log("PASS "+label+" +file automatic review and reply attachment, unified model and native Game HTML5 plugin");
 
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
@@ -206,9 +222,9 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
    await page.locator("#aryAiSend").click();
-   await page.waitForFunction(()=>/20 detik|9 menit/.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
-   assert.equal(generatedVideos,0,"Over-20-second video must be rejected before provider/credit request");
-   console.log("PASS new-user 1000-credit video UI: 7 effort levels, correct 5/20-second cost, 9-minute safe rejection");
+   await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
+   assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
+   console.log("PASS registered UI mock: 7 efforts, correct 5/20-second cost, 9-minute safe rejection");
 
 
 
