@@ -27,11 +27,11 @@
   if(/(?:buat|bikin|generate|ciptakan|produksi)\s+(?:aku\s+|saya\s+|sebuah\s+)?(?:musik|lagu|music|jingle|backsound)\b/i.test(input)
    &&!/cari\s+(?:lagu|musik|music)/i.test(input))return null;
   // Mentioning a song or video is not permission to search or start playback.
-  const explicitAction=/\b(?:cari|carikan|search|temukan|play|putar|puter|setel|nyetel|dengar|dengarkan|tonton|nonton|lihat|liat)\b/i.test(input);
+  const explicitAction=/\b(?:cariin|cari|carikan|search|temukan|play|putar|puter|setel|nyetel|dengar|dengarkan|tonton|nonton|lihat|liat)\b/i.test(input);
   if(!explicitAction)return null;
   const playlist=/\b(playlist|playlists|daftar putar|kumpulan video)\b/i.test(input);
   const lyrics=/\b(?:lirik|lyrics|potongan lirik|kata-kata lagu)\b/i.test(input);
-  const wantsMedia=/\b(cari|carikan|search|temukan|play|putar|puter|setel|nyetel|dengar|dengarkan|tonton|nonton|lihat|liat|lagu|musik|music|video|dj|remix|genre|artis|penyanyi)\b/i.test(input);
+  const wantsMedia=/\b(cariin|cari|carikan|search|temukan|play|putar|puter|setel|nyetel|dengar|dengarkan|tonton|nonton|lihat|liat|lagu|musik|music|video|dj|remix|genre|artis|penyanyi)\b/i.test(input);
   if(!playlist&&!wantsMedia)return null;
   let query="";
   const named=input.match(/(?:genre(?:\s*nya)?|judul(?:\s*(?:lagu|musik|video))?|lagu(?:\s*nya)?)\s*[:=-]\s*["'“]?([^"'”?.!]+)["'”]?/i);
@@ -40,10 +40,10 @@
    query=input.replace(/^.*?\b(?:playlist|playlists|daftar putar|kumpulan video)\b/i,"");
    query=query.replace(/^\s*(?:(?:dari|milik|punya|yang|si|channel|youtuber|akun|semua|seluruh)\s+)*/i,"");
   }else if(!query){
-   query=input.replace(/^(?:tolong|coba|bisa(?:kah)?|aku|saya|gue|gua|gw|mau|ingin|pengen|pingin|pengin|please|dong|yang|carikan|cari|search|temukan|play|putar|puter|setel|nyetel|dengarkan|dengar|tonton|nonton|lihat|liat|musik|music|lagu|video|dj|remix|artis|penyanyi|dari|judul|genrenya|\s|[:,"'“”?.!])+/i,"");
+   query=input.replace(/^(?:tolong|coba|bisa(?:kah)?|aku|saya|gue|gua|gw|mau|ingin|pengen|pingin|pengin|please|dong|yang|carikan|cariin|cari|search|temukan|play|putar|puter|setel|nyetel|dengarkan|dengar|tonton|nonton|lihat|liat|musik|music|lagu|video|dj|remix|artis|penyanyi|dari|judul|genrenya|\s|[:,"'“”?.!])+/i,"");
   }
   query=query.replace(/\b(?:bisa\s+(?:di)?play|bisa\s+di(?:putar|tonton)|langsung\s+di\s+sini|disini|di\s+sini|dong|ya|tolong|semuanya|semua\s+(?:platform|media\s+sosial)|semua\s+playlist)\b.*$/i,"");
-  query=query.replace(/[?!.,;:"'“”]+$/g,"").replace(/\s+/g," ").trim().slice(0,120);
+  query=query.replace(/[?!.,;:"'“”]+$/g,"").replace(/\b(?:dong|ya|nih|deh|aja|saja)\s*$/i,"").replace(/\s+/g," ").trim().slice(0,120);
   if(!query||/^(?:musik|lagu|music|video|playlist|genre|semua|apa|ini|itu)$/i.test(query)){
    return {kind:"media",query:"lagu Indonesia official music",displayQuery:"Rekomendasi lagu",recommendations:true};
   }
