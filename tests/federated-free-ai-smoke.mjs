@@ -62,7 +62,9 @@ try{
  assert.ok(!site.text.includes("lirik")&&!site.text.includes("transkrip lengkap"));
 }finally{globalThis.fetch=originalFetch;}
 const html=repoFile("public/index.html"),front=repoFile("public/ai-studio.js"),server=repoFile("src/ai-studio.js"),wrangler=repoFile("wrangler.toml");
-assert.ok(html.includes('option value="openrouter"')&&html.includes('option value="ensemble"'));
+assert.ok(html.includes('<select id="aryAiProvider" aria-label="Penyedia otomatis" hidden>')&&
+ !html.includes('option value="openrouter"')&&!html.includes('option value="ensemble"'),
+ "Public AI settings must expose only automatic provider while server keeps fallback routing");
 assert.ok(front.includes('allowedProviders')&&front.includes("↓ Periksa MP4 di Downloader"));
 assert.ok(server.includes("runFederatedChat")&&server.includes("AI_MODEL_UNAVAILABLE"));
 assert.ok(server.includes("refundFailedAi")&&server.includes("shared_external_ai"));
