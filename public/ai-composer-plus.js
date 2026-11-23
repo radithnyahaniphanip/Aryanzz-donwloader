@@ -34,6 +34,10 @@
    cell.append(img,x);thumbs.append(cell);
   });
   chip.append(thumbs);
+  const privacy=document.createElement("small");
+  privacy.className="ary-ai-photo-privacy";
+  privacy.textContent="Foto dikirim ke layanan analisis AI saat kamu menekan Kirim (Cloudflare atau Gemini cadangan bila tersedia). Foto tidak disimpan sebagai file permanen.";
+  chip.append(privacy);
  }
  const dataUrl=blob=>new Promise((resolve,reject)=>{
   const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));
