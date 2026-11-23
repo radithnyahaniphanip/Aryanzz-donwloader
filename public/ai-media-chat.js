@@ -128,11 +128,14 @@
   player.hidden=false;
   player.scrollIntoView?.({block:"nearest",behavior:"smooth"});
  }
- function openDownloader(item){
+ function openDownloader(item,desiredMode){
   const url=validHttps(item?.url);
-  if(!url)return;
+  if(!url||!["video","audio"].includes(desiredMode))return;
   const input=document.getElementById("url"),analyze=document.getElementById("analyze");
   if(!input||!analyze||typeof window.aryanzzShowPanel!=="function")return;
+  // The downloader must verify a real source format before triggering the
+  // browser download; this intent comes from an explicit user click.
+  window.ARYANZZChatDownloadIntent={url:url.href,mode:desiredMode};
   window.aryanzzShowPanel("home");
   input.value=url.href;input.dispatchEvent(new Event("input",{bubbles:true}));
   analyze.click();
@@ -156,10 +159,12 @@
   if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind,threadId));buttons.append(play);}
   else byline.textContent+=" · Pemutar tidak tersedia";
   if(kind!=="playlist"){
-   const download=el("button","ary-ai-media-download","⇩ Periksa MP4");download.type="button";
-   download.title="Memeriksa ketersediaan dari sumber yang diizinkan. Tidak menjamin semua video dapat diunduh.";
-   download.addEventListener("click",()=>openDownloader(item));
-   buttons.append(download);
+   for(const [desiredMode,label] of [["video","↓ Unduh MP4"],["audio","↓ Unduh MP3"]]){
+    const download=el("button","ary-ai-media-download",label);download.type="button";
+    download.title="Mulai unduh setelah sumber publik menyediakan format yang benar-benar tersedia.";
+    download.addEventListener("click",()=>openDownloader(item,desiredMode));
+    buttons.append(download);
+   }
   }
   const source=el("a","ary-ai-media-source","Sumber");source.href=url.href;source.rel="noopener noreferrer";source.target="_blank";
   buttons.append(source);
