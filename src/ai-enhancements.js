@@ -26,9 +26,12 @@ export async function creditBalance(db,userId){
  // account, including older members. The grant table prevents refresh abuse.
  await db.prepare("INSERT OR IGNORE INTO ai_credit_wallet(user_id,balance,updated_at) VALUES(?1,0,?2)").bind(userId,now).run();
  const owner=await db.prepare("SELECT created_at AS createdAt,role FROM auth_users WHERE id=?1").bind(userId).first();
- // Only activated identities qualify; old guest IDs receive their bonus when
- // upgraded into an account. Never award anonymous browser IDs repeatedly.
- if(["member","owner","admin","developer"].includes(String(owner?.role||"").toLowerCase())){
+ // Legacy visitor IDs that were actually stored before launch also qualify.
+ // Brand-new disposable guest IDs do NOT: otherwise clearing browser storage
+ // could mint unlimited credits. One grant per persisted D1 user ID only.
+ const role=String(owner?.role||"").toLowerCase();
+ const legacyGuest=role==="guest"&&Number(owner?.createdAt)>0&&Number(owner.createdAt)<WELCOME_BONUS_START;
+ if(["member","owner","admin","developer"].includes(role)||legacyGuest){
   // The grant record and balance update are committed in the same D1 transaction.
   // A partially failed database call is safe to retry; applied_at is the guard.
   await db.prepare("INSERT OR IGNORE INTO ai_welcome_grants(user_id,amount,created_at,applied_at) VALUES(?1,?2,?3,NULL)")
