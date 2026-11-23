@@ -187,10 +187,10 @@
     setUser(user, true); say("Berhasil masuk ke akun ARYANZZ pada browser ini.");
   }
   function selectedRegisterMethod(){
-    return $("aryRegMethod")?.value==="email"&&config.registrationReady?"email":"id";
+    return $("aryRegMethod")?.value==="email"&&config.publicEmailRegistrationReady===true?"email":"id";
   }
   function syncRegistrationMode(){
-    const method=$("aryRegMethod"),emailEnabled=config.registrationReady===true;
+    const method=$("aryRegMethod"),emailEnabled=config.publicEmailRegistrationReady===true;
     if(method){
       const emailOption=method.querySelector('option[value="email"]');
       if(emailOption)emailOption.disabled=!emailEnabled;
@@ -214,14 +214,14 @@
       hint.textContent=idOnly
         ?"Daftar tanpa email: ID pengunjung ARYANZZ di perangkat ini akan diaktifkan dengan password. Simpan ID dan password."
         :config.emailSandboxMode
-          ?"Mode email pengujian Resend: OTP hanya bisa dikirim ke alamat email terotorisasi di akun Resend. Untuk pelanggan umum, pilih daftar tanpa email."
+          ?"OTP email belum tersedia untuk pendaftaran umum karena pengirim masih mode uji Resend. Gunakan pendaftaran ID ARYANZZ; pemilik perlu memverifikasi domain email agar semua pengguna bisa menerima OTP."
           :config.registrationReady
             ?"Kode OTP dikirim ke email yang kamu gunakan. ID ARYANZZ di perangkat ini tetap dipertahankan."
             :"Akun lokal tersimpan pada browser ini; layanan email server belum aktif.";
       hint.hidden=false;
     }
     const button=$("aryRegisterSubmit");
-    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":config.registrationReady?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
+    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":emailEnabled?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
   }
   async function ensureAssignedId(){
     if(selectedRegisterMethod()!=="id")return;
@@ -263,7 +263,7 @@
         say(result.message||"ID ARYANZZ berhasil diaktifkan. Kamu sekarang dapat masuk dengan ID dan password.");
         return;
       }
-      if (config.ready && config.registrationReady && selectedRegisterMethod()==="email") {
+      if (config.ready && config.publicEmailRegistrationReady===true && selectedRegisterMethod()==="email") {
         const result = await post("/api/auth/register/start", {
           fullName, email, password, passwordConfirm: confirm,
           deviceHash
