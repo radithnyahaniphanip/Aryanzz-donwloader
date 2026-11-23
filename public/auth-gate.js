@@ -8,6 +8,75 @@
   const USERS_KEY = "aryanzz.local.accounts.v94", SESSION_KEY = "aryanzz.local.session.v94", DEVICE_KEY = "aryanzz.device.key.v1";
   let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false, verifiedPostResetLoginId = "";
 
+  // Lazy-load Turnstile ONLY while the Login form is actually visible.
+  // Never initialize an iframe beneath a hidden Android account dialog.
+  let loginCaptchaWidgetId=null,loginCaptchaToken="",loginCaptchaLoader=null;
+  function turnstileReady(){
+    return config.ready===true&&config.captchaRequired===true&&!!config.captchaSiteKey;
+  }
+  function loginCaptchaStatus(value){
+    const output=$("aryLoginCaptchaStatus");if(output)output.textContent=value;
+  }
+  function loadTurnstileApi(){
+    if(window.turnstile?.render)return Promise.resolve(window.turnstile);
+    if(loginCaptchaLoader)return loginCaptchaLoader;
+    loginCaptchaLoader=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async=true;script.defer=true;script.dataset.aryanzzTurnstile="login";
+      script.onload=()=>window.turnstile?.render?resolve(window.turnstile):reject(Error("Turnstile tidak siap"));
+      script.onerror=()=>reject(Error("Gagal memuat verifikasi Cloudflare"));
+      document.head.append(script);
+    }).catch(error=>{
+      loginCaptchaLoader=null;
+      document.querySelector('script[data-aryanzz-turnstile="login"]')?.remove();
+      throw error;
+    });
+    return loginCaptchaLoader;
+  }
+  async function setupLoginChallenge(){
+    const panel=$("aryLoginCaptchaPanel"),target=$("aryLoginCaptcha");
+    if(!panel||!target)return;
+    panel.hidden=!turnstileReady();
+    if(!turnstileReady()||gate?.hidden||$("aryLoginForm")?.hidden)return;
+    loginCaptchaStatus("Memuat CAPTCHA Cloudflare…");
+    target.setAttribute("aria-busy","true");
+    try{
+      const api=await loadTurnstileApi();
+      if(gate?.hidden||$("aryLoginForm")?.hidden)return;
+      if(loginCaptchaWidgetId===null){
+        loginCaptchaWidgetId=api.render(target,{
+          sitekey:config.captchaSiteKey,theme:"dark",size:"flexible",
+          action:"aryanzz_login",
+          callback:token=>{
+            loginCaptchaToken=String(token||"");
+            loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Verifikasi belum berhasil.");
+          },
+          "expired-callback":()=>{
+            loginCaptchaToken="";
+            loginCaptchaStatus("CAPTCHA kedaluwarsa. Ulangi verifikasi.");
+          },
+          "error-callback":()=>{
+            loginCaptchaToken="";
+            loginCaptchaStatus("CAPTCHA tidak dapat dimuat. Coba Muat ulang CAPTCHA.");
+          }
+        });
+      }
+      if(loginCaptchaWidgetId===undefined||loginCaptchaWidgetId===null)
+        throw Error("Widget CAPTCHA tidak terpasang.");
+      loginCaptchaStatus(loginCaptchaToken?"Verifikasi siap. Silakan masuk.":"Selesaikan verifikasi Cloudflare sebelum login.");
+    }catch{
+      loginCaptchaToken="";
+      loginCaptchaStatus("Gagal memuat CAPTCHA. Periksa jaringan, lalu tekan Muat ulang CAPTCHA.");
+    }finally{target.removeAttribute("aria-busy");}
+  }
+  function resetLoginChallenge(){
+    loginCaptchaToken="";
+    if(loginCaptchaWidgetId!==null&&window.turnstile?.reset){
+      try{window.turnstile.reset(loginCaptchaWidgetId);}catch{}
+    }
+    if(turnstileReady())loginCaptchaStatus("Selesaikan verifikasi Cloudflare sebelum login.");
+  }
   const say = (value, error = false) => { if (message) { message.textContent = value; message.classList.toggle("is-error", !!error); } };
   function showModerationBlock(reason){
     if(!gate)return;
@@ -130,6 +199,7 @@
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
     say("");
+    if(id==="aryLoginForm")void setupLoginChallenge();
   }
   function mode(value) {
     if (value !== "reset") resetVerifiedUserId = "";
@@ -324,11 +394,15 @@
     if (!identifier || !password) return say("Masukkan email/ID dan password.", true);
     if(!/^ARY-[A-Z0-9]{10}$/i.test(identifier)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier))
       return say("Kolom login harus memakai ID ARYANZZ (ARY-XXXXXXXXXX) atau email, bukan nama lengkap. Periksa autofill Chrome.",true);
+    if(turnstileReady()&&!loginCaptchaToken){
+      void setupLoginChallenge();
+      return say("Selesaikan verifikasi Cloudflare (CAPTCHA) sebelum masuk.",true);
+    }
     const button = $("aryLoginSubmit"); button.disabled = true; button.textContent = "Memeriksa…";
     try {
       if (config.ready) {
         try {
-          const result = await post("/api/auth/login", { identifier, password, deviceHash: await currentDeviceHash() });
+          const result = await post("/api/auth/login", { identifier, password, turnstileToken:loginCaptchaToken, deviceHash: await currentDeviceHash() });
           setUser(result.user, false); verifiedPostResetLoginId=""; $("aryLegacyMigrate").hidden = true;
           say(result.message || "Berhasil masuk. Akun ditemukan menggunakan email atau ID ARYANZZ.");
           return;
@@ -354,7 +428,10 @@
       }
       await localLogin(identifier, password);
     } catch (error) { if(error.code==="ACCOUNT_BANNED"||error.code==="DEVICE_BANNED")showModerationBlock(error.message);else say(error.message, true); }
-    finally { button.disabled = false; button.textContent = "Masuk ke ARYANZZ"; }
+    finally {
+      if(config.ready&&turnstileReady())resetLoginChallenge();
+      button.disabled = false; button.textContent = "Masuk ke ARYANZZ";
+    }
   }
   async function startLegacyMigration() {
     if (!pendingLegacy) return;
@@ -532,6 +609,11 @@
     initStrength("aryRegPassword","aryStrengthBar","aryStrengthLabel"); initStrength("aryResetPassword","aryResetStrengthBar","aryResetStrengthLabel");
     document.querySelectorAll("[data-auth-mode]").forEach(button => button.addEventListener("click", () => mode(button.dataset.authMode)));
     $("aryRegisterForm")?.addEventListener("submit", register); $("aryLoginForm")?.addEventListener("submit", login);
+    $("aryLoginCaptchaRetry")?.addEventListener("click",()=>{
+      if(window.turnstile&&loginCaptchaWidgetId!==null){
+        resetLoginChallenge();
+      }else void setupLoginChallenge();
+    });
     $("aryRegMethod")?.addEventListener("change",()=>{syncRegistrationMode();void ensureAssignedId();});
     $("aryRegisterVerifyForm")?.addEventListener("submit", verifyRegister); $("aryLegacyVerifyForm")?.addEventListener("submit", verifyLegacy);
     $("aryResetStartForm")?.addEventListener("submit", startReset); $("aryResetVerifyForm")?.addEventListener("submit", verifyReset);
@@ -549,11 +631,12 @@
       if(window.ARYANZZGuestAccess?.restoreGuest){try{await window.ARYANZZGuestAccess.restoreGuest()}catch{}}
       say("Kamu sudah keluar dari akun.");
     });
-    config = { ready:false, registrationReady:false, emailSandboxMode:false, moderationReady:false, missingLogin:[], missingRegistration:[] };
+    config = { ready:false, registrationReady:false, emailSandboxMode:false, moderationReady:false, captchaRequired:false, captchaSiteKey:"", missingLogin:[], missingRegistration:[] };
     try {
       const remoteConfig = await get("/api/auth/config");
       config = { ready: remoteConfig.loginReady === true || remoteConfig.ready === true, registrationReady: remoteConfig.registrationReady === true,
         emailSandboxMode:remoteConfig.emailSandboxMode===true, moderationReady:remoteConfig.moderationReady===true,
+        captchaRequired:remoteConfig.captchaRequired===true,captchaSiteKey:String(remoteConfig.captchaSiteKey||""),
         missingLogin:Array.isArray(remoteConfig.missingLogin)?remoteConfig.missingLogin:[],
         missingRegistration:Array.isArray(remoteConfig.missingRegistration)?remoteConfig.missingRegistration:[] };
     } catch(error) {
