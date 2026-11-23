@@ -105,8 +105,8 @@ assert.match(downloader, /Biarkan halaman ini tetap terbuka/, "The UI must expla
 assert.match(downloader, /if\(latest\.isLive\)/, "Live monitoring must keep the active stream state separate from archive-ready state");
 
 
-assert.ok(downloader.includes('youtubeInstantMp4Formats(info).filter(item=>Number(item.height)===wanted)'),
-  "Instant YouTube downloads must try only exact-resolution complete MP4 streams");
+assert.ok(downloader.includes('youtubeRestoredMp4Formats(info).filter(item=>Number(item.height)===wanted)'),
+  "Restored YouTube MP4 must accept genuine progressive and adaptive+audio sources at exact resolution");
 assert.match(downloader,/Kualitas ini mungkin hanya berupa video tanpa audio/,
   "Unavailable high-resolution adaptive-only media must produce an explicit failure, never a fake download");
 assert.match(downloader,/orderedCandidates=orderedCandidates\.filter\(item=>Number\(item\.height\)===Number\(quality\)\)/,
