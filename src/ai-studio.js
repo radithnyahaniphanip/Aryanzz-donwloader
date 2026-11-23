@@ -303,10 +303,14 @@ export async function handleAIStudio(request,env){
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET"){
   const aiReady=typeof env.AI?.run==="function";
+  const availableProviders=providerStatus(env);
+  // A deployment using only official external chat APIs can still answer
+  // text even if its Cloudflare Workers AI binding is temporarily missing.
+  const chatReady=aiReady||["openai","anthropic","gemini"].some(id=>availableProviders[id]);
   const flags={video:env.ARYANZZ_VIDEO_ENABLED==="true",
    voice:env.ARYANZZ_VOICE_ENABLED==="true",
    music:env.ARYANZZ_MUSIC_ENABLED==="true"};
-  return reply({ok:true,ready:aiReady,videoEnabled:aiReady&&flags.video,videoModel:"pruna/p-video",
+  return reply({ok:true,ready:chatReady,videoEnabled:aiReady&&flags.video,videoModel:"pruna/p-video",
    voiceEnabled:aiReady&&flags.voice,voiceModel:"xai/grok-tts",
    musicEnabled:aiReady&&flags.music,musicModel:"google/lyria-3",
    webSearchAvailable:typeof env.AI?.websearch==="function",
