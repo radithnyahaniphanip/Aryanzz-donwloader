@@ -9,7 +9,7 @@
   state=$("aryAiFileStatus"),chip=$("aryAiFileChip");
  if(!panel||!input||!editor||!state||!chip)return;
  const maxImport=256000,maxAttach=12000;
- const extPattern=/\.(?:txt|md|csv|json|js|ts|py|html|css|xml|sql|log|ya?ml)$/i;
+ const extPattern=/\.(?:txt|md|csv|json|js|ts|py|java|html|css|xml|sql|log|ya?ml)$/i;
  let buffer=null,attached=false;
  const notify=(s,isError=false)=>{state.textContent=s;state.dataset.error=isError?"true":"false";};
  const safeName=name=>{
