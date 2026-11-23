@@ -3,6 +3,7 @@
  * search results and lets a user play an official embedded player.
  */
 const starter=/^(?:(?:tolong|coba|please|aku|saya|gue|gw|mau|pengen|pingin|boleh|bisa)\s+){0,4}(?:cari(?:in|kan)?|carikan|setel|puter|putar|play|dengar(?:in|kan)?|nyetel|search|find)\s+(.+)$/i;
+const naturalWant=/^(?:(?:aku|saya|gue|gua|gw)\s+)?(?:mau|ingin|pengen|pingin|pengin|butuh)\s+((?:lagu|musik|music|song|playlist)\b.+)$/i;
 const mediaNoun=/\b(?:lagu|musik|music|song|songs|playlist|audio|mp3|artis|penyanyi)\b/i;
 const vague=/^(?:(?:lagu|musik|music|song|songs|audio|mp3|playlist|artis|penyanyi|yg|yang|dong|aja|saja|nih|deh|buat|untuk|aku|saya|gue|gw|rekomendasi|rekomendasikan|some|something|please)\s*)+$/i;
 const noFollowup=/^(?:apa|kenapa|mengapa|bagaimana|gimana|jelaskan|tolong|bantuan|error|gagal|tidak|nggak|ga|hapus|stop|berhenti|udah|sudah|lanjutkan|buat|bikin|unduh|download|putar|cari)\b/i;
@@ -12,8 +13,8 @@ export function musicLookupIntent(text,previousUserText=""){
  // A request for newly generated music is not a lookup, and discussing
  // a bug mentioning music is not a playback request.
  if(/^(?:buat(?:kan)?|bikin(?:kan)?|generate|ciptakan)\b/i.test(input))return null;
- const match=starter.exec(input);
- const previous=starter.exec(String(previousUserText||"").trim());
+ const match=starter.exec(input)||naturalWant.exec(input);
+ const previous=starter.exec(String(previousUserText||"").trim())||naturalWant.exec(String(previousUserText||"").trim());
  let query="",followup=false;
  if(match&&mediaNoun.test(match[1])){
   query=match[1];
