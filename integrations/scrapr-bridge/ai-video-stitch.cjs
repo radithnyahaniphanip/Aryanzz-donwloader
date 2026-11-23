@@ -13,6 +13,32 @@ const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
 const TTL=20*60*1000,MAX_CLIPS=6,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+// Railway never receives a user's cookie or the upstream AI provider key.
+// A Cloudflare-issued, single-use authorization must match the exact clip list.
+// No unverified browser-supplied URLs may reach the downloader/FFmpeg process.
+const VERIFY_URL="https://aryanzz-donwloader.aryanz.workers.dev/api/ai/video/stitch/verify";
+async function verifyWorkerProof(data,{fetcher=fetch}={}){
+ const authorizationToken=String(data?.authorizationToken||"");
+ if(!/^[a-f0-9]{64}$/.test(authorizationToken))return false;
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),10000);
+ try{
+  const response=await fetcher(VERIFY_URL,{
+   method:"POST",redirect:"error",cache:"no-store",signal:controller.signal,
+   headers:{"content-type":"application/json","accept":"application/json"},
+   body:JSON.stringify({
+    authorizationToken,
+    urls:data.urls,
+    duration:Number(data.duration),
+    ratio:data.ratio
+   })
+  });
+  if(!response.ok)return false;
+  const result=await response.json().catch(()=>null);
+  return result?.ok===true&&result.authorized===true;
+ }catch{return false;}finally{clearTimeout(timeout);}
+}
+
 function safePublicIp(ip){
  if(!net.isIP(ip))return false;
  if(net.isIP(ip)===4){
@@ -94,8 +120,8 @@ function runFfmpeg(files,target,ratio,job){
   child.on("close",code=>{clearTimeout(timeout);code===0?resolve():reject(Error("FFMPEG_FAILED_"+code+"_"+errors.slice(-150)));});
  });
 }
-function createVideoStitchService({now=Date.now}={}){
- const jobs=new Map();
+function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=verifyWorkerProof}={}){
+ const jobs=new Map(),attempts=new Map();
  let active=0;
  const sweep=()=>{
   for(const [id,job] of jobs){
@@ -135,12 +161,26 @@ function createVideoStitchService({now=Date.now}={}){
  async function handle(req,res,url){
   if(url.pathname==="/ai/video/stitch"&&req.method==="POST"){
    if(active>=1)return respond(res,429,{ok:false,error:"Penggabung video sedang sibuk; proses sebelumnya masih berjalan."});
+   // The tokenless bridge is still Internet-accessible: bound failed proof
+   // attempts per socket IP before making a Cloudflare verification request.
+   const ip=String(req.socket?.remoteAddress||"unknown").slice(0,80);
+   let attempt=attempts.get(ip)||{start:now(),count:0};
+   if(now()-attempt.start>60000)attempt={start:now(),count:0};
+   attempt.count++;attempts.set(ip,attempt);
+   if(attempts.size>1500)attempts.clear();
+   if(attempt.count>12)return respond(res,429,{ok:false,error:"Batas otorisasi video tercapai."});
    let raw="";for await(const chunk of req){raw+=chunk.toString();if(raw.length>19000)return respond(res,413,{ok:false,error:"Terlalu banyak data."});}
    let data;try{data=JSON.parse(raw);}catch{return respond(res,400,{ok:false,error:"JSON tidak valid."});}
    const urls=Array.isArray(data.urls)?data.urls:[];
    if(urls.length<2||urls.length>MAX_CLIPS||urls.some(x=>typeof x!=="string"))
     return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
    if(!["9:16","16:9"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
+   if(!trustedProxy){
+    if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
+     return respond(res,403,{ok:false,code:"STITCH_PROOF_REQUIRED",error:"Diperlukan otorisasi video satu kali dari akun ARYANZZ."});
+    if(!await verifyProof({authorizationToken:data.authorizationToken,urls,ratio:data.ratio,duration:Number(data.duration)}))
+     return respond(res,403,{ok:false,code:"STITCH_PROOF_DENIED",error:"Izin penggabungan video kedaluwarsa, salah, atau sudah digunakan."});
+   }
    if(!(await Promise.all(urls.map(safeUrl))).every(Boolean))
     return respond(res,400,{ok:false,error:"Domain video keluaran AI belum diizinkan di server penyatuan."});
    const id=randomUUID(),job={id,urls,ratio:data.ratio,expectedSeconds:Number(data.duration)||urls.length*20,
@@ -163,6 +203,6 @@ function createVideoStitchService({now=Date.now}={}){
   }
   return respond(res,job.status==="failed"?502:200,publicJob(job));
  }
- return {handle,publicJob};
+ return {handle,publicJob,proofEnabled:!trustedProxy};
 }
-module.exports={createVideoStitchService,safePublicIp};
+module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof};
