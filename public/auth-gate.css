@@ -120,3 +120,8 @@
 #aryAuthGate #aryLoginCaptchaRetry{justify-self:start;min-height:28px}
 @media(max-width:390px){#aryAuthGate .ary-auth-captcha-panel{padding:7px}
   #aryAuthGate #aryLoginCaptcha{overflow:auto}}
+
+/* Mobile Turnstile connection recovery: error helper is opt-in, never an iframe loop. */
+#aryAuthGate #aryLoginCaptchaHelp[hidden]{display:none!important}
+#aryAuthGate #aryLoginCaptchaHelp{display:inline-block;line-height:1.5;text-decoration:underline;text-underline-offset:3px;color:#9bdeff}
+#aryAuthGate #aryLoginCaptchaStatus{overflow-wrap:anywhere;word-break:normal}

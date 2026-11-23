@@ -286,6 +286,46 @@ jobs:
           printf '%s' "$secret" | wrangler secret put TURNSTILE_SECRET_KEY >/dev/null
           unset secret result
           echo "Turnstile Secret Key rotated and installed directly in Cloudflare without exposing its value."
+      - name: Audit Turnstile domain authorization (read-only, no secret output)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          SITEKEY="$(sed -nE 's/^[[:space:]]*AUTH_TURNSTILE_SITE_KEY[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' wrangler.toml | head -n 1)"
+          if [ -z "$SITEKEY" ]; then
+            echo "::warning::No public Turnstile site key; verify login CAPTCHA settings."
+            exit 0
+          fi
+          if ! RESPONSE="$(curl --silent --show-error --fail --max-time 16 \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/challenges/widgets/$SITEKEY")"; then
+            echo "::warning::Cloudflare API cannot inspect Turnstile domains. Grant Turnstile Sites Read and check hostnames manually."
+            exit 0
+          fi
+          if ! printf '%s' "$RESPONSE" | jq -e '.success==true and (.result.domains|type=="array")' >/dev/null; then
+            echo "::warning::Turnstile domain audit returned no accessible domain list."
+            exit 0
+          fi
+          # Never log full API response: it may contain the private widget secret.
+          DOMAINS="$(printf '%s' "$RESPONSE" | jq -r '.result.domains[]' | tr '[:upper:]' '[:lower:]')"
+          unset RESPONSE
+          for HOST in aryanzz-donwloader.aryanz.workers.dev aryanzz-backup.aryanz.workers.dev; do
+            ALLOWED=false
+            while IFS= read -r DOMAIN; do
+              [ -n "$DOMAIN" ] || continue
+              if [ "$HOST" = "$DOMAIN" ] || [[ "$HOST" == *".$DOMAIN" ]]; then
+                ALLOWED=true
+                break
+              fi
+            done <<< "$DOMAINS"
+            if [ "$ALLOWED" = true ]; then
+              echo "Turnstile widget authorizes $HOST."
+            else
+              echo "::warning::Turnstile widget does NOT authorize $HOST. Add it in Cloudflare Turnstile Hostname Management (possible error 110200)."
+            fi
+          done
+          unset DOMAINS
       - name: Deploy Worker and static assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
