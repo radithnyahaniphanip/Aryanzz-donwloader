@@ -55,6 +55,7 @@ jobs:
           node --check tests/live-browser-compatibility.mjs
           node --check tests/live-ai-studio-layout.mjs
           node --check tests/live-guest-membership-readiness.mjs
+          node --check tests/live-auth-e2e-qa.mjs
           node --check 'pages-alternate/functions/api/[[path]].js'
           node --check tests/pages-alternate-smoke.mjs
           node --check tests/live-platform-matrix.mjs
