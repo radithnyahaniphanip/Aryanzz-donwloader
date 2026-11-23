@@ -1,0 +1,51 @@
+/* ARYANZZ notification readability: compact rows, complete wrapping. */
+#aryNotifications,#aryNotifList,.ary-notifications,.ary-notif-list{
+ box-sizing:border-box;min-width:0;max-width:100%;
+}
+#aryNotifications[hidden]{display:none!important}
+#aryNotifications{
+ overflow-x:hidden!important;overscroll-behavior:contain;
+ width:min(96vw,540px)!important;max-width:calc(100vw - 20px)!important;
+}
+#aryNotifList{
+ display:flex!important;flex-direction:column!important;gap:10px!important;
+ padding:8px!important;margin:0!important;max-height:min(72dvh,720px)!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ list-style:none!important;
+}
+#aryNotifList .ary-notif-item{
+ box-sizing:border-box!important;min-width:0!important;max-width:100%!important;
+ height:auto!important;max-height:none!important;overflow:visible!important;
+ display:block!important;white-space:normal!important;overflow-wrap:anywhere!important;
+ background:rgba(20,42,57,.55)!important;border-radius:13px!important;
+ border:1px solid rgba(138,173,202,.3)!important;padding:12px 14px!important;
+ text-align:left!important;
+}
+#aryNotifList .ary-notif-item b{
+ display:block!important;line-height:1.35!important;margin:0 0 6px!important;
+ font-size:14px!important;word-break:normal!important;overflow-wrap:anywhere!important;
+}
+#aryNotifList .ary-notif-item p{
+ margin:0 0 8px!important;line-height:1.52!important;font-size:13px!important;
+ white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+ display:block!important;-webkit-line-clamp:unset!important;line-clamp:unset!important;
+ overflow-wrap:anywhere!important;
+}
+#aryNotifList .ary-notif-item small{display:block!important;line-height:1.35!important;opacity:.8!important}
+#aryNotifList .ary-notif-changelog{margin-top:9px!important;max-width:100%!important}
+#aryNotifList .ary-notif-changelog summary{cursor:pointer;padding:9px 0!important;font-size:13px!important}
+#aryNotifList .ary-notif-detail-list{
+ margin:5px 0 7px!important;padding-left:20px!important;
+ display:grid!important;gap:8px!important;list-style:disc outside!important;
+ overflow:visible!important;max-height:none!important;
+}
+#aryNotifList .ary-notif-detail-list li{
+ padding:0!important;margin:0!important;min-width:0!important;
+ font-size:13px!important;line-height:1.5!important;white-space:normal!important;
+ overflow-wrap:anywhere!important;word-break:normal!important;
+}
+@media(max-width:440px){
+ #aryNotifications{max-height:calc(100dvh - 130px)!important}
+ #aryNotifList{max-height:min(69dvh,690px)!important;padding:6px!important}
+ #aryNotifList .ary-notif-item{padding:10px 11px!important}
+}
