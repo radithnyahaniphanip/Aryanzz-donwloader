@@ -14,6 +14,16 @@ assert.ok(client.includes("script.dataset.aryanzzTurnstile")&&client.includes("i
 assert.ok(client.includes("turnstileToken:loginCaptchaToken"),"One-use CAPTCHA token must accompany password login");
 assert.ok(client.includes("resetLoginChallenge()"),"Solved tokens must be reset after login attempts");
 assert.ok(css.includes("#aryLoginCaptcha iframe"),"Mobile widget needs responsive layout");
+assert.ok(client.includes('retry:"never"')&&client.includes('turnstileFailureMessage(code')===false,
+ "Turnstile must never endlessly retry a failed challenge");
+assert.ok(client.includes('turnstileFailureMessage(loginCaptchaErrorCode)')&&client.includes('loginCaptchaErrorCode='),
+ "Turnstile error code must be visible for diagnosing domain mismatch vs iframe network failure");
+assert.ok(client.includes('resetLoginChallenge(true)')&&client.includes('window.turnstile.remove(loginCaptchaWidgetId)'),
+ "Manual retry must recreate a failed widget instead of resetting a stuck iframe");
+assert.ok(html.includes('id="aryLoginCaptchaHelp"')&&html.includes('id="aryLoginCaptchaRetry"'),
+ "Affected Android visitors must receive direct recovery controls");
+assert.ok(client.includes('if(code==="110200")')&&client.includes('if(code==="200500")'),
+ "Provide distinct diagnostics for unapproved hostname and blocked iframe");
 assert.ok(server.includes("turnstile/v0/siteverify")&&server.includes('result?.action!=="aryanzz_login"'),
  "Backend must verify Siteverify result, required action and hostname");
 let lookups=0,siteverifyCalls=0,mode="invalid";
