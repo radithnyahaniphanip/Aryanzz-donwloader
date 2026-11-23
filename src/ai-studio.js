@@ -1,5 +1,6 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
-import {providerOf,providerStatus,canUseExternal,callExternalChat} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
+import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
@@ -102,17 +103,21 @@ async function putAiModelSettings(db,userId,model,effort){
  await db.prepare("INSERT INTO ai_model_preferences(user_id,model_id,effort_id,updated_at) VALUES(?1,?2,?3,?4) ON CONFLICT(user_id) DO UPDATE SET model_id=excluded.model_id,effort_id=excluded.effort_id,updated_at=excluded.updated_at")
  .bind(userId,model,effort,Date.now()).run();
 }
+// New table is necessary because the legacy SQLite CHECK rejected auto/gemini.
+// Existing preferences are read as a fallback, but future writes use v2 only.
 async function ensureProviderPreferences(db){
- await db.prepare("CREATE TABLE IF NOT EXISTS ai_provider_preferences(user_id TEXT PRIMARY KEY,provider_id TEXT NOT NULL DEFAULT 'aryanzz' CHECK(provider_id IN ('aryanzz','openai','anthropic')),updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_provider_preferences_v2(user_id TEXT PRIMARY KEY,provider_id TEXT NOT NULL DEFAULT 'auto',updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
 }
 async function getProviderPreference(db,userId){
  await ensureProviderPreferences(db);
- const row=await db.prepare("SELECT provider_id AS provider FROM ai_provider_preferences WHERE user_id=?1").bind(userId).first();
- return providerOf(row?.provider)||"aryanzz";
+ const row=await db.prepare("SELECT provider_id AS provider FROM ai_provider_preferences_v2 WHERE user_id=?1").bind(userId).first();
+ if(row)return providerOf(row.provider)||"auto";
+ const legacy=await db.prepare("SELECT provider_id AS provider FROM ai_provider_preferences WHERE user_id=?1").bind(userId).first();
+ return providerOf(legacy?.provider)||"auto";
 }
 async function saveProviderPreference(db,userId,provider){
  await ensureProviderPreferences(db);
- await db.prepare("INSERT INTO ai_provider_preferences(user_id,provider_id,updated_at) VALUES(?1,?2,?3) ON CONFLICT(user_id) DO UPDATE SET provider_id=excluded.provider_id,updated_at=excluded.updated_at").bind(userId,provider,Date.now()).run();
+ await db.prepare("INSERT INTO ai_provider_preferences_v2(user_id,provider_id,updated_at) VALUES(?1,?2,?3) ON CONFLICT(user_id) DO UPDATE SET provider_id=excluded.provider_id,updated_at=excluded.updated_at").bind(userId,provider,Date.now()).run();
 }
 async function ownerThread(db,user,id){
  return db.prepare("SELECT id,user_id,title,created_at,updated_at FROM ai_threads WHERE id=?1 AND user_id=?2").bind(id,user.id).first();
@@ -352,9 +357,10 @@ export async function handleAIStudio(request,env){
   const featured=featuredAiProfile(membership);
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
   const provider=providers[preferred]&&
-   (preferred==="aryanzz"||canUseExternal(user,membership))?preferred:"aryanzz";
+   (["aryanzz","auto"].includes(preferred)||canUseExternal(user,membership))?preferred:"auto";
   return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,
    effort:saved.saved&&selected.ok?saved.effort:"low",provider,providers,
+   gatewayOwner:isGatewayOwner(user),externalImageAvailable:configuredOpenAIImage(env)&&isGatewayOwner(user),
    membership:membership.tier,featuredModel:featured,savedModel:saved.saved?saved.model:null,savedEffort:saved.saved?saved.effort:null,
    notice:saved.saved&&!selected.ok?"Model lama terkunci; model bawaan paket digunakan.":null});
  }
@@ -364,7 +370,7 @@ export async function handleAIStudio(request,env){
   if(!selected.ok)return reply(selected,403);
   const provider=body?.provider===undefined?await getProviderPreference(db,user.id):providerOf(body.provider);
   if(!provider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  if(provider!=="aryanzz"&&(!providerStatus(env)[provider]||!canUseExternal(user,membership)))
+  if(!["aryanzz","auto"].includes(provider)&&(!providerStatus(env)[provider]||!canUseExternal(user,membership)))
    return reply({ok:false,code:"AI_PROVIDER_LOCKED",error:"Penyedia API belum dikonfigurasi atau membership tidak aktif."},403);
   await putAiModelSettings(db,user.id,selected.profile.id,selected.effort.id);
   await saveProviderPreference(db,user.id,provider);
@@ -402,7 +408,7 @@ export async function handleAIStudio(request,env){
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
   const body=await bodyOf(request),text=String(body?.message||"").trim(),rawId=body?.threadId;
-  if((body?.provider||"aryanzz")==="aryanzz"&&!env.AI?.run)
+  if((body?.provider||"auto")==="aryanzz"&&!env.AI?.run)
    return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   if(!text||text.length>MAX_MESSAGE)return reply({ok:false,error:"Pesan harus 1–4.500 karakter."},400);
   const moderationError=await enforceContent(text);
@@ -414,10 +420,11 @@ export async function handleAIStudio(request,env){
   if(!membership)return qaDenied();
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
-  const provider=providerOf(body?.provider||"aryanzz");
-  if(!provider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  if(provider!=="aryanzz"&&(!providerStatus(env)[provider]||!canUseExternal(user,membership)))
-   return reply({ok:false,code:"AI_PROVIDER_LOCKED",error:"ChatGPT/Claude API belum diaktifkan atau membership tidak aktif."},403);
+  const requestedProvider=providerOf(body?.provider||"auto");
+  if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
+  const provider=selectChatProvider(env,requestedProvider,text,{allowExternal:canUseExternal(user,membership)});
+  if(!provider||!providerStatus(env)[provider]||(provider!=="aryanzz"&&!canUseExternal(user,membership)))
+   return reply({ok:false,code:"AI_PROVIDER_LOCKED",error:"Penyedia AI belum terhubung. Aktifkan kunci API di Cloudflare atau pilih ARYANZZ AI."},403);
   let {profile,effort}=selection;
   let cost=provider==="aryanzz"?priceForAI(profile,effort,"chat"):12,freeMode=false;
   const charged=await charge(db,user,request,env,"chat");
@@ -502,7 +509,7 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
-    provider:freeMode?"aryanzz":provider,engine:model.model,usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
+    provider:freeMode?"aryanzz":provider,requestedProvider,engine:model.model,usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,
     free:freeMode?await freeWindow(db,user.id):null});
   }catch(error){
@@ -519,8 +526,9 @@ export async function handleAIStudio(request,env){
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
-  if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
+  if(!env.AI?.run&&!configuredOpenAIImage(env))
+   return reply({ok:false,code:"AI_IMAGE_PROVIDER_MISSING",error:"Belum ada penyedia gambar yang aktif."},503);
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
   if(needsImageReference(prompt))return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Untuk membuat wajah atau foto dirimu yang sesuai, dibutuhkan foto referensi. Generator ini belum mendukung unggah foto referensi. Tidak ada kredit dipotong; gunakan deskripsi subjek fiktif jika ingin gambar baru."},422);
@@ -546,10 +554,27 @@ export async function handleAIStudio(request,env){
    // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
    // remains available if an individual image engine is unreachable.
    const premium=!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id);
-   const render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
+   const requestProvider=String(body?.imageProvider||"cloudflare");
+   const ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env);
+   const useExternal=ownerExternal&&["openai","auto"].includes(requestProvider);
+   let render;
+   if(useExternal){
+    try{render=await createOpenAIImage(env,imagePrompt);}
+    catch(error){
+     // Only recover temporary/provider-model failures; auth, quota or
+     // invalid input must not trigger duplicate paid upstream calls.
+     const reason=error?.category||aiErrorCategory(error);
+     if(!env.AI?.run||!["CAPACITY","MODEL","INFERENCE"].includes(reason))throw error;
+     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
+     render={...render,usingFallback:true,fallbackReason:reason};
+    }
+   }else{
+    if(!env.AI?.run)throw Object.assign(new Error("AI_IMAGE_BINDING_MISSING"),{category:"AUTH"});
+    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
+   }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
    return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
-    engine:render.engine,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,
+    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
