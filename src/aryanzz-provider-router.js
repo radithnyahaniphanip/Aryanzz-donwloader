@@ -2,6 +2,7 @@
  * Cloudflare secrets, never browser JS, D1, public responses or Git history.
  * Explicit owner enablement is required before paid upstream calls.
  */
+import {schoolSubject} from "./ai-study-verification.js";
 export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","openrouter","ensemble"]);
 export const providerOf=value=>PROVIDER_IDS.includes(String(value||"aryanzz"))?String(value||"aryanzz"):null;
 export function providerStatus(env={}){
@@ -25,9 +26,21 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
  if(!wanted)return null;
  if(wanted!=="auto")return wanted;
  const query=String(text||"");
- const coding=/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|debug|bug|program|fungsi|script|aplikasi|website|apk|game)\b/i.test(query);
+ const coding=/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|debug|bug|program|script|aplikasi|website|apk|game)\b/i.test(query)||
+  /\b(?:fungsi|function|method)\s+(?:javascript|python|koding|kode|program|js|api)\b/i.test(query);
+ // "fungsi dan manfaat model" is an explanation request, not coding.
  const analysis=/\b(analisis|analisa|riset|research|perbandingan|dokumen|dokumen panjang|data|bandingkan)\b/i.test(query);
+ const subject=schoolSubject(query);
+ const explainProduct=/\b(aryanzz|mode(?:l)?|tingkat kemampuan)\b/i.test(query)&&
+  /\b(jelaskan|fungsi|manfaat|pengertian|arti|makna|kelebihan|kegunaan|bagaimana)\b/i.test(query);
+ // Use an already authorized external model for schoolwork, with Gemini
+ // available for free-quota school tasks; never silently invoke paid
+ // OpenAI/Claude for users without membership/owner access.
  const order=coding?["anthropic","openai","groq","gemini","openrouter","aryanzz"]:
+  subject==="matematika"?["openai","gemini","groq","aryanzz","openrouter","anthropic"]:
+  subject==="ipa"?["gemini","openai","groq","aryanzz","openrouter","anthropic"]:
+  subject==="pai"||subject==="bahasa"||subject==="ips"||explainProduct?
+   ["gemini","openai","groq","aryanzz","openrouter","anthropic"]:
   analysis?["gemini","openai","groq","openrouter","anthropic","aryanzz"]:
   ["aryanzz","groq","gemini","openrouter","openai","anthropic"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
@@ -165,7 +178,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
 /** Sequential cross-provider recovery: 429 must try another configured,
  * authorized provider, not hammer the exhausted upstream. */
 export async function runFederatedChat(env,preferred,conversation,{system="",maxTokens=1300,
- allowed=[],local=null,ensemble=false,freeOnly=false,validate=null}={}){
+ allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6}={}){
  const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
  const freeFirst=["groq","gemini","openrouter","aryanzz","openai","anthropic"];
@@ -206,7 +219,10 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
     fallbackReason:"SECOND_PROVIDER_UNAVAILABLE"};
   }
  }
- for(const id of ordered.filter(id=>!completed.some(x=>x.provider===id))){
+ // Bound validation fallbacks for equations, so malformed upstream answers
+ // do not fan out through every configured (possibly billable) provider.
+ const attempts=Math.max(1,Math.min(6,Number(maxAttempts)||6));
+ for(const id of ordered.filter(id=>!completed.some(x=>x.provider===id)).slice(0,attempts)){
   try{const result=await invoke(id);return {...result,provider:id,
    contributors:[id],fallback:id!==preferred||failures.length>0,
    fallbackReason:failures.length?failures[0].category:null};}
