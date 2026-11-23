@@ -108,6 +108,23 @@ try{
  const openLogin=async()=>{await page.evaluate(()=>window.ARYANZZAccount?.open("login"));await page.locator("#aryLoginForm").waitFor({state:"visible",timeout:10000});};
  await logOut();
  await openLogin();
+ const liveCaptcha=await page.evaluate(async()=>{
+  const r=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});
+  const data=await r.json();return data.captchaRequired===true;
+ });
+ if(liveCaptcha){
+  assert.equal(await page.locator("#aryLoginCaptchaPanel").isVisible(),true,
+   "Login CAPTCHA must appear only when opening the login dialog");
+  const failure=await page.evaluate(async payload=>{
+   const response=await fetch("/api/auth/login",{
+    method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},
+    body:JSON.stringify(payload)});
+   return {status:response.status,data:await response.json()};
+  },{identifier:id,password,deviceHash:"a".repeat(64)});
+  assert.equal(failure.status,403,"Direct login without CAPTCHA must be denied");
+  assert.equal(failure.data.code,"LOGIN_CAPTCHA_REQUIRED");
+  log("captcha","PASS visible login widget and fail-closed server validation; human challenge not bypassed by QA");
+ }else{
  await page.locator("#aryLoginIdentifier").fill(id);
  await page.locator("#aryLoginPassword").fill(password);
  let pending=apiResponse("login");
@@ -160,6 +177,7 @@ try{
  assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),id);
  await logOut();
  log("final","PASS complete mobile browser signup -> login -> logout -> reset -> login; synthetic QA account remains for admin cleanup");
+ } // End no-CAPTCHA legacy QA; live CAPTCHA is never bypassed by automation.
 }catch(error){
  const message=await page.locator("#aryAuthMessage").textContent().catch(()=>"");
  console.error("[AUTH_BROWSER_QA] FAILED",String(error?.message||error).slice(0,440),

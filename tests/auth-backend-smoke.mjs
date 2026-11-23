@@ -7,7 +7,7 @@ const migration=fs.readFileSync(new URL("../migrations/0001_auth.sql",import.met
 const deviceMigration=fs.readFileSync(new URL("../migrations/0002_trusted_devices.sql",import.meta.url),"utf8");
 const moderationMigration=fs.readFileSync(new URL("../migrations/0003_account_moderation.sql",import.meta.url),"utf8");
 assert.ok(backend.includes("api.resend.com/emails"),"Email codes must be sent by the configured provider");
-assert.ok(!backend.includes("turnstile/v0/siteverify")&&!backend.includes("await captcha("),"Authentication must not require CAPTCHA");
+assert.ok(backend.includes("turnstile/v0/siteverify")&&backend.includes("validateLoginTurnstile(request,env,b?.turnstileToken)"),"Server login must verify Turnstile tokens with Cloudflare");
 assert.ok(backend.includes('limited(request, "login", 6, 600000)'),"Login must remain rate-limited");
 assert.ok(backend.includes("PBKDF2"),"Passwords must be hashed");
 assert.ok(backend.includes("HttpOnly; Secure; SameSite=Lax"),"Sessions must use secure HttpOnly cookies");
@@ -82,7 +82,9 @@ const aliasReady=await handleAuthRequest(new Request("https://aryanzz.example/ap
 const aliasBody=await aliasReady.json();
 assert.equal(aliasBody.loginReady,true);
 assert.equal(aliasBody.registrationReady,true);
-assert.equal(aliasBody.captchaRequired,false);
+assert.equal(aliasBody.captchaRequired,true,"Configured Turnstile must protect login");
+assert.equal(aliasBody.captchaSiteKey,"turnstile-site-alias","Expose only the public site key");
+assert.equal(aliasBody.captchaSetupNeeded,false);
 assert.ok(!aliasBody.missingLogin.some(item=>item.includes("TURNSTILE")));
 
 assert.ok(backend.includes("auth_device_accounts"),"Server registration must use a persistent primary-device registry");

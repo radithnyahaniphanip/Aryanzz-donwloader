@@ -13,10 +13,10 @@ assert.ok(!html.includes("aryAuthCaptcha")&&!html.includes("Pendaftaran online b
 assert.ok(auth.includes('form.style.setProperty("display", visible ? "grid" : "none", "important")'),"Only one auth form should be visible");
 assert.ok(auth.includes("form.inert = !visible"),"Inactive forms must not accept keyboard input");
 assert.ok(!auth.includes("loadCaptcha(")&&!auth.includes("checkLocalCaptcha("),"No CAPTCHA dependencies remain in auth client");
-assert.ok(!backend.includes("turnstile/v0/siteverify")&&!backend.includes("await captcha("),"No server-side CAPTCHA barrier remains");
+assert.ok(backend.includes("turnstile/v0/siteverify")&&backend.includes("validateLoginTurnstile"),"Configured account login verifies CAPTCHA server-side");
 assert.ok(backend.includes('limited(request, "login", 6, 600000)'),"Password attempts remain rate-limited");
 assert.ok(lang.includes("document.createTreeWalker"),"All UI panels require real DOM translation");
 assert.ok(lang.includes('fetch("/api/i18n/translate"'),"Translations must use a real service, not a partial label dictionary");
 assert.ok(!lang.includes("const display={...baseline,...(d||{})}"),"Incomplete one-panel language switching must be retired");
 assert.ok(pay.includes("AIRPAY_RATE_LIMITED")&&pay.includes("response.status === 429"),"Provider 429 must not be bypassed or turned into fake QRIS");
-console.log("Video-based regression: signup form, CAPTCHA-free login, localized navigation, and safe AirPay 429 passed.");
+console.log("Video-based regression: signup form, protected login, localized navigation, and safe AirPay 429 passed.");

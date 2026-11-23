@@ -44,6 +44,12 @@ try{
  assert.equal((await request("me")).data.user.id,id);
  assert.equal((await request("logout","POST",{})).status,200);
  assert.equal((await request("guest/bootstrap")).status,401,"Logout must remain logged out");
+ if(config.data.captchaRequired){
+  const missingToken=await request("login","POST",{identifier:id,password});
+  assert.equal(missingToken.status,403,"Turnstile must protect direct API login");
+  assert.equal(missingToken.data.code,"LOGIN_CAPTCHA_REQUIRED");
+  console.log("PASS: real D1 account activation and CAPTCHA requirement; automated QA did not bypass the human Turnstile challenge.");
+ }else{
  const login=await request("login","POST",{identifier:id,password});
  assert.equal(login.status,200,login.data.code||login.data.error);
  assert.equal(login.data.user.id,id);
@@ -62,6 +68,7 @@ try{
  assert.equal(relogin.data.user.id,id);
  await request("logout","POST",{});
  console.log("PASS: real Cloudflare D1 signup -> login -> logout -> device reset -> new login. Disposable QA account remains for owner cleanup.");
+ }
 }catch(error){
  console.error("LIVE_AUTH_E2E_FAILED",error?.message?.slice(0,320)||String(error));
  process.exitCode=1;

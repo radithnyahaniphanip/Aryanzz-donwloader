@@ -7,7 +7,8 @@ const library=read("public/workspace-library.css");
 const live=read("tests/live-browser-compatibility.mjs");
 const worker=read("src/index.js");
 assert.match(js,/gate\.hidden = true/,"Account panel must be hidden at initialization");
-assert.doesNotMatch(js,/loadCaptcha|captchaVisible|checkLocalCaptcha|takeCaptcha/,"No CAPTCHA must block mobile login");
+assert.match(js,/setupLoginChallenge\(\)/,"Configured login CAPTCHA must mount on demand, not at startup");
+assert.match(js,/if\(\!turnstileReady\(\)\|\|gate\?\.hidden\|\|\$\("aryLoginForm"\)\?\.hidden\)return/,"Never mount CAPTCHA in a hidden dialog");
 assert.match(js,/form\.inert = !visible/,"Inactive auth forms must be inert");
 assert.match(js,/form\.style\.setProperty\("display"/,"Mobile forms must have exclusive visibility");
 assert.match(css,/100dvh/,"Auth modal height must match mobile viewport");
@@ -20,4 +21,4 @@ assert.match(library,/padding-bottom:calc\(120px \+ env\(safe-area-inset-bottom,
  "Bottom dock must not obstruct the end of the Library");
 assert.match(live,/Pustaka search and filter borders are not aligned/);
 assert.match(live,/must not load CAPTCHA inside a hidden login dialog/);
-console.log("ARYANZZ mobile CAPTCHA-free auth flow and responsive Pustaka regression checks passed.");
+console.log("ARYANZZ lazy Turnstile login and responsive Pustaka regression checks passed.");
