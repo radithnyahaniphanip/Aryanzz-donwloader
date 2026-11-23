@@ -210,11 +210,32 @@
    throw Error("Sumber tidak menghasilkan MP4 asli.");
   return target.href;
  }
- async function downloadFromCard(item,mode,button,feedback){
+ async function downloadFromCard(item,mode,button,feedback,progressBar,progressLabel,progressWrap){
   const extension=mode==="audio"?"MP3":"MP4";
   if(button.disabled)return;
+  // Reuse ARYANZZ's real Railway yt-dlp/FFmpeg MP3 job rather than looking
+  // only for an existing MP3 when the source audio is actually M4A/AAC.
+  const mp3=window.ARYANZZAudioMP3;
+  if(mode==="audio"&&mp3?.canDownload?.(item?.url)){
+   progressWrap.hidden=false;progressBar.value=0;
+   progressLabel.textContent="0% · Antrean MP3";
+   const report=({percent,stage})=>{
+    const value=Math.max(0,Math.min(100,Number(percent)||0));
+    progressBar.value=value;
+    progressLabel.textContent=value+"% · "+(stage==="ready"?"File MP3 siap":stage==="queued"?"Antrean MP3":"Konversi MP3");
+   };
+   try{
+    const success=await mp3.downloadSmart({url:item.url},button,feedback,192,report);
+    if(!success)progressLabel.textContent="MP3 belum selesai — lihat keterangan";
+   }catch(error){
+    feedback.textContent=String(error?.message||"Mesin MP3 tidak tersedia.");
+    progressLabel.textContent="Konversi MP3 gagal";
+   }
+   return;
+  }
   button.disabled=true;button.textContent="Memeriksa "+extension+"…";
   feedback.textContent="Memeriksa format file asli…";
+  progressWrap.hidden=true;progressLabel.textContent="";
   try{
    const url=await directFileFor(item,mode);
    const link=el("a");link.href=url;
@@ -265,19 +286,24 @@
   const player=el("div","ary-ai-media-player");player.hidden=true;
   if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind,threadId));buttons.append(play);}
   else byline.textContent+=" · Pemutar tidak tersedia";
-  const feedback=el("small","ary-ai-media-download-status","");
+  const feedback=el("div","ary-ai-media-download-status","");
   feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+  const progressWrap=el("div","ary-ai-media-convert-progress");progressWrap.hidden=true;
+  const progressBar=el("progress","ary-ai-media-convert-bar");progressBar.max=100;progressBar.value=0;
+  progressBar.setAttribute("aria-label","Progres konversi MP3");
+  const progressLabel=el("small","ary-ai-media-convert-label","0%");
+  progressWrap.append(progressBar,progressLabel);
   if(kind!=="playlist"){
    for(const [desiredMode,label] of [["audio","↓ Unduh MP3"],["video","↓ Unduh MP4"]]){
     const download=el("button","ary-ai-media-download",label);download.type="button";
     download.title="Periksa file yang tersedia dan unduh lewat Chrome tanpa berpindah halaman.";
-    download.addEventListener("click",()=>downloadFromCard(item,desiredMode,download,feedback));
+    download.addEventListener("click",()=>downloadFromCard(item,desiredMode,download,feedback,progressBar,progressLabel,progressWrap));
     buttons.append(download);
    }
   }
   const source=el("a","ary-ai-media-source","Sumber");source.href=url.href;source.rel="noopener noreferrer";source.target="_blank";
   buttons.append(source);
-  info.append(title,byline,buttons,feedback,player);
+  info.append(title,byline,buttons,progressWrap,feedback,player);
   row.append(info);return row;
  }
  async function search(endpoint,query,extra={}){
