@@ -5,6 +5,7 @@ import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
+import {generatedMediaUrl,publicMediaErrorCode} from "./ai-generated-media.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
@@ -236,7 +237,8 @@ const mediaErrorNote=category=>({
  QUOTA:"Kuota atau saldo penagihan penyedia sedang habis.",
  MODEL:"Model yang diminta tidak tersedia.",
  CAPACITY:"Penyedia sedang sibuk atau waktu proses habis.",
- INFERENCE:"Penyedia tidak mengembalikan hasil media yang valid."
+ INFERENCE:"Penyedia tidak mengembalikan hasil media yang valid.",
+ MEDIA:"Penyedia memberi tautan, tetapi server belum bisa memastikan MP3/MP4 dapat diputar. Coba unduh kembali sesudah layanan pulih."
 })[category]||"Pemrosesan penyedia gagal.";
 
 function chooseVideoModel(input,entitlement){
@@ -338,7 +340,8 @@ export async function handleAIStudio(request,env){
  if(!path.startsWith("/api/ai/"))return reply({ok:false,error:"Endpoint AI tidak ditemukan."},404);
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET")
-  return reply({ok:true,ready:providerStatus(env).auto,videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
+  return reply({ok:true,ready:providerStatus(env).auto,videoEnabled:env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",voiceEnabled:env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",musicEnabled:env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",
+   mediaStatusMeaning:"Konfigurasi aktif bukan bukti penyedia telah menghasilkan file. Status MP3/MP4 diverifikasi saat permintaan nyata.",webSearchAvailable:typeof env.AI?.websearch==="function",chatModel:TEXT_MODEL,imageModel:IMAGE_MODEL,providers:providerStatus(env),
    storage:"Cloudflare D1",imagesPermanent:false,info:"Chat disimpan di akun D1. Gambar diunduh ke perangkat; R2 belum dikonfigurasi."});
  // Railway redeems a short-lived D1 proof; it does not possess a browser session.
  if(path==="/api/ai/video/stitch/verify")return verifyAiVideoStitchAuthorization(request,env);
@@ -954,7 +957,7 @@ export async function handleAIStudio(request,env){
    const output=await env.AI.run("google/lyria-3",{
     prompt:"Create an original 30-second music composition, not an imitation of an existing copyrighted recording or melody. Creative brief: "+musicPrompt
    });
-   const uri=String(output?.result?.audio||output?.audio||"");
+   const uri=generatedMediaUrl(output,"audio");
    const audio=validatePublicUrl(uri);
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
    await verifyGeneratedMediaReady(audio.href,"audio");
@@ -963,9 +966,9 @@ export async function handleAIStudio(request,env){
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   const category=error?.category||aiErrorCategory(error);
-   console.warn("[ARYANZZ_AI] music_failed",category);
-   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+   const category=error?.category||aiErrorCategory(error),diagnosticCode=publicMediaErrorCode(error);
+   console.warn("[ARYANZZ_AI] music_failed",category,diagnosticCode||"UPSTREAM");
+   return reply({ok:false,code:"AI_MUSIC_UNAVAILABLE",category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
     error:"Musik MP3 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
@@ -1000,7 +1003,7 @@ export async function handleAIStudio(request,env){
    const output=await env.AI.run("xai/grok-tts",{
     text,language:lang,voice_id:voice,output_format:{codec:"mp3",sample_rate:44100,bit_rate:192000}
    });
-   const uri=String(output?.result?.audio||output?.audio||"");
+   const uri=generatedMediaUrl(output,"audio");
    let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
    await verifyGeneratedMediaReady(audio.href,"audio");
@@ -1009,9 +1012,9 @@ export async function handleAIStudio(request,env){
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   const category=error?.category||aiErrorCategory(error);
-   console.warn("[ARYANZZ_AI] voice_failed",category);
-   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+   const category=error?.category||aiErrorCategory(error),diagnosticCode=publicMediaErrorCode(error);
+   console.warn("[ARYANZZ_AI] voice_failed",category,diagnosticCode||"UPSTREAM");
+   return reply({ok:false,code:"AI_VOICE_UNAVAILABLE",category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
     error:"Voice-over MP3 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
@@ -1055,7 +1058,7 @@ export async function handleAIStudio(request,env){
    const output=await env.AI.run("pruna/p-video",{
     prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,draft,disable_safety_filter:false,save_audio:true
    });
-   const uri=String(output?.result?.video||output?.video||"");
+   const uri=generatedMediaUrl(output,"video");
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    await verifyGeneratedMediaReady(video.href,"video");
@@ -1064,9 +1067,9 @@ export async function handleAIStudio(request,env){
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
-   const category=error?.category||aiErrorCategory(error);
-   console.error("[ARYANZZ_AI] video_failed",category);
-   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
+   const category=error?.category||aiErrorCategory(error),diagnosticCode=publicMediaErrorCode(error);
+   console.error("[ARYANZZ_AI] video_failed",category,diagnosticCode||"UPSTREAM");
+   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
     error:"Video MP4 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }

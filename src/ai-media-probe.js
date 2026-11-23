@@ -8,17 +8,19 @@ export async function verifyGeneratedMedia(rawUrl,kind,{fetcher=fetch,timeoutMs=
  const accepted=kind==="video"?/^(video\/|application\/octet-stream)/i:/^(audio\/|application\/octet-stream)/i;
  let current=validatePublicUrl(rawUrl);
  if(!current||current.protocol!=="https:")throw mediaError("AI_MEDIA_URL_INVALID");
- for(const method of ["HEAD","GET"]){
+ // Some signed provider links deny HEAD and Range requests yet permit normal GET.
+ // The last GET is cancelled as soon as headers arrive to avoid downloading the file.
+ for(const method of ["HEAD","GET_RANGE","GET"]){
   let url=current;
   for(let hop=0;hop<3;hop++){
    const controller=new AbortController();
    const timer=setTimeout(()=>controller.abort(),Math.max(1000,Math.min(8000,timeoutMs)));
    let response;
    try{
-    response=await fetcher(url.href,{method,redirect:"manual",signal:controller.signal,
-     ...(method==="GET"?{headers:{"range":"bytes=0-0"}}:{})});
+    response=await fetcher(url.href,{method:method==="HEAD"?"HEAD":"GET",redirect:"manual",signal:controller.signal,
+     ...(method==="GET_RANGE"?{headers:{"range":"bytes=0-0"}}:{})});
    }catch(error){
-    if(method==="HEAD")break;
+    if(method!=="GET")break;
     throw mediaError("AI_MEDIA_LINK_UNREACHABLE");
    }finally{clearTimeout(timer);}
    if(response.status>=300&&response.status<400){
@@ -33,7 +35,7 @@ export async function verifyGeneratedMedia(rawUrl,kind,{fetcher=fetch,timeoutMs=
    const ok=response.ok&&!badType(type)&&length!==0&&(!type||accepted.test(type));
    await response.body?.cancel?.().catch(()=>{});
    if(ok)return {ok:true,kind,contentType:type||"unknown"};
-   if(method==="HEAD")break;
+   if(method!=="GET")break;
    throw mediaError("AI_MEDIA_LINK_NOT_PLAYABLE");
   }
  }

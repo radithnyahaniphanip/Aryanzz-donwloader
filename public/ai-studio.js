@@ -41,6 +41,7 @@ async function api(path,options={}){
   const error=new Error(data.error||"Layanan AI tidak tersedia.");
   error.code=data.code||"AI_REQUEST_FAILED";
   error.category=data.category||"";
+  error.diagnosticCode=typeof data.diagnosticCode==="string"?data.diagnosticCode:"";
   error.creditsRefunded=data.creditsRefunded===true;
   error.refundPending=data.refundPending===true;
   throw error;
@@ -911,11 +912,13 @@ async function send(){
    pending.remove();
    const refund=error.creditsRefunded?" Kredit sudah dikembalikan.":error.refundPending?
     " Pengembalian kredit belum terkonfirmasi; periksa saldo sebelum mencoba lagi.":"";
-   progress?.fail(error.message+refund);
+   const diagnosis=(video||voice||music)&&error.diagnosticCode?
+    " Kode pemeriksaan: "+error.diagnosticCode+".":"";
+   progress?.fail(error.message+diagnosis+refund);
    if(!prompt.value)prompt.value=text;
    note(error.code==="AI_MODEL_UNAVAILABLE"?
     ("Penyedia AI sedang tidak tersedia."+refund+" Coba lagi saat layanan pulih."):
-    error.message+refund,true);
+    error.message+diagnosis+refund,true);
    if(voice)offerDeviceSpeech(voiceScript);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet();

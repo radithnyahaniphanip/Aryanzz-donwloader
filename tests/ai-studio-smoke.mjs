@@ -63,7 +63,7 @@ assert.ok(client.includes('duration:videoRequestedDuration(text)'),
  "Natural-language video duration must reach the actual video endpoint");
 assert.ok(client.includes('text:voiceScript')&&client.includes("voiceText"),
  "Voice media endpoint must receive the supplied script rather than spoken instructions");
-assert.ok(client.includes("progress?.complete()")&&client.includes("progress?.fail(error.message+refund)")&&
+assert.ok(client.includes("progress?.complete()")&&client.includes("progress?.fail(error.message+diagnosis+refund)")&&
  client.includes("error.creditsRefunded")&&client.includes("error.refundPending"),
  "Media UI must only complete on success and surface failed requests with accurate credit refund state");
 assert.ok(client.includes("const timer=null; // Completion is verified by the server")&&

@@ -34,13 +34,13 @@ await assert.rejects(verifyGeneratedMedia("https://media.example.com/a.mp4","vid
 let readinessCalls=0,readinessWaits=0;
 const lateFile=async(_url,options)=>{
  readinessCalls++;
- return readinessCalls<=2?new Response("not ready",{status:404,headers:{"content-type":"text/plain"}}):
+ return readinessCalls<=3?new Response("not ready",{status:404,headers:{"content-type":"text/plain"}}):
   new Response(null,{status:200,headers:{"content-type":"audio/mpeg","content-length":"4500"}});
 };
 assert.equal((await verifyGeneratedMediaReady("https://media.example.com/late-audio.mp3","audio",{
  fetcher:lateFile,attempts:2,delayMs:0,wait:async()=>{readinessWaits++;}
 })).ok,true,"Generated audio should survive a transient 404 before R2 object propagation");
-assert.equal(readinessCalls,3,"Retry must recheck the URL, not invoke generation");
+assert.equal(readinessCalls,4,"Retry must recheck the URL, not invoke generation");
 assert.equal(readinessWaits,1,"Only one retry for the default two-attempt budget");
 let unsafeCalls=0;
 await assert.rejects(verifyGeneratedMediaReady("http://127.0.0.1/private","audio",{
