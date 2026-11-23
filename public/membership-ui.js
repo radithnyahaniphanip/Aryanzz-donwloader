@@ -178,7 +178,10 @@
     const hasThrottle = state.rateLimitAttempts > 0;
     const retry = byId("membershipCheckoutRetry");
     const methods = document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]");
-    const blocked = remaining > 0;
+    // An AirPay-specific upstream cooldown must not lock an independently
+    // configured Kaskuy gateway; ARYANZZ's own anti-spam cooldown still applies.
+    const independentBackup=state.paymentConfig?.kaskuyFallbackReady===true&&state.rateLimitSource!=="aryanzz";
+    const blocked = remaining > 0 && !independentBackup;
     if (hasThrottle && retry) {
       retry.hidden = false;
       retry.disabled = blocked || state.checkoutBusy || !!state.activeOrderId;
@@ -250,7 +253,7 @@
         return;
       }
       if (!state.checkoutEnabled) {
-        setCheckoutError("Konfigurasi checkout belum siap. Periksa akun dan AirPay.", "AIRPAY_KEY_NOT_CONFIGURED");
+        setCheckoutError("Konfigurasi pembayaran belum siap. Periksa AirPay atau Kaskuy cadangan.", "AIRPAY_KEY_NOT_CONFIGURED");
         return;
       }
       state.rateLimitAttempts = 0;
@@ -697,7 +700,7 @@
       if (caption) caption.textContent = "Waktu checkout berakhir · menunggu status final penyedia pembayaran";
       setMessage("Checkout berakhir. Menunggu status akhir penyedia pembayaran.", "warning");
     } else {
-      setMessage("Menunggu pembayaran…", "pending");
+      setMessage(provider==="Kaskuy"?"Menunggu pembayaran QRIS cadangan Kaskuy…":"Menunggu pembayaran…", "pending");
     }
     byId("membershipPayment").scrollIntoView({ behavior: "smooth", block: "nearest" });
     startPolling(order.id);
