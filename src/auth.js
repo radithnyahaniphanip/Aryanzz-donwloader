@@ -588,12 +588,53 @@ async function verifyRegister(request, env) {
   const user=await env.AUTH_DB.prepare("SELECT id,email,full_name,role,created_at FROM auth_users WHERE id=?1").bind(id).first();
   return createSession(user,env,{message:"Email terverifikasi. ID ARYANZZ tetap sama dan akun berhasil diaktifkan."},request);
 }
+// Turnstile requires a private Secret and a public Site Key; never accept
+// the browser's CAPTCHA-success flag without verifying the one-use token.
+// Unconfigured installations keep existing login working until the merchant
+// has provisioned the private secret.  No secret is exposed in /auth/config.
+function loginTurnstileSettings(env){
+ const siteKey=String(env.AUTH_TURNSTILE_SITE_KEY||env.TURNSTILE_SITE_KEY||env.CF_TURNSTILE_SITE_KEY||"").trim();
+ const secret=String(env.TURNSTILE_SECRET_KEY||env.CF_TURNSTILE_SECRET_KEY||"").trim();
+ const optOut=String(env.AUTH_LOGIN_CAPTCHA_ENABLED||"true").trim().toLowerCase()==="false";
+ return {required:!optOut&&!!siteKey&&!!secret,siteKey,secret,
+  needsSetup:!optOut&&!!siteKey&&!secret};
+}
+async function validateLoginTurnstile(request,env,token){
+ const settings=loginTurnstileSettings(env);
+ if(!settings.required)return null;
+ const value=String(token||"").trim();
+ if(!value||value.length>2048)
+  return reply({ok:false,code:"LOGIN_CAPTCHA_REQUIRED",error:"Selesaikan verifikasi keamanan Cloudflare sebelum masuk."},403);
+ const body=new URLSearchParams({secret:settings.secret,response:value});
+ const remoteIp=String(request.headers.get("cf-connecting-ip")||"").trim();
+ if(remoteIp&&remoteIp.length<=64)body.set("remoteip",remoteIp);
+ let result;
+ try{
+  const response=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+   method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},
+   body,signal:AbortSignal.timeout(8000),cache:"no-store"});
+  if(!response.ok)throw Error("Cloudflare Siteverify unavailable");
+  result=await response.json();
+ }catch{
+  return reply({ok:false,code:"LOGIN_CAPTCHA_UNAVAILABLE",
+   error:"Verifikasi CAPTCHA sedang tidak tersedia. Periksa koneksi lalu ulangi verifikasi."},503);
+ }
+ // Protect against a real token issued on a different allowed site or action.
+ const hostname=String(result?.hostname||"").toLowerCase();
+ const requestedHost=new URL(request.url).hostname.toLowerCase();
+ if(result?.success!==true||hostname!==requestedHost||result?.action!=="aryanzz_login")
+  return reply({ok:false,code:"LOGIN_CAPTCHA_INVALID",
+   error:"Verifikasi CAPTCHA gagal atau sudah kedaluwarsa. Coba ulangi tantangannya."},403);
+ return null;
+}
 async function login(request, env) {
   const b = await bodyOf(request), identifier = String(b?.identifier || "").trim().slice(0, 254), password = String(b?.password || ""), deviceHash = await effectiveDeviceHash(request,b?.deviceHash,env);
   if (!identifier || !password || password.length > 128) return reply({ ok: false, error: "Masukkan email/ID dan password." }, 400);
   if (!validDeviceHash(deviceHash)) return reply({ok:false,error:"Identitas browser tidak valid. Muat ulang halaman dan coba lagi."},400);
   if (await isDeviceBanned(deviceHash, env)) return reply({ok:false,code:"DEVICE_BANNED",error:"Akses ditolak. Perangkat ini terkait dengan akun yang diblokir permanen."},403);
   if (limited(request, "login", 6, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan masuk. Tunggu beberapa menit." }, 429);
+  const turnstileError=await validateLoginTurnstile(request,env,b?.turnstileToken);
+  if(turnstileError)return turnstileError;
   const user = await env.AUTH_DB.prepare("SELECT id,email,full_name,password_salt,password_hash,password_iterations,role,created_at FROM auth_users WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE LIMIT 1")
     .bind(identifier, identifier).first();
   if (!user) return reply({ ok: false, code: "ACCOUNT_NOT_FOUND", error: "Akun belum ditemukan. Periksa email atau ID." }, 404);
@@ -837,7 +878,11 @@ export async function handleAuthRequest(request, env) {
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
       publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, publicAccess:true, moderationReady, schemaReady,
-      schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2", captchaRequired: false, missing, missingLogin, missingRegistration,
+      schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2",
+      captchaRequired: loginTurnstileSettings(env).required,
+      captchaSiteKey: loginTurnstileSettings(env).required?loginTurnstileSettings(env).siteKey:"",
+      captchaSetupNeeded: loginTurnstileSettings(env).needsSetup,
+      missing, missingLogin, missingRegistration,
       message: loginReady ? (emailSandboxMode?"Login dan pendaftaran ID siap. OTP email publik masih mode pengujian dan memerlukan domain pengirim yang diverifikasi.":registrationReady?"Login dan pendaftaran email publik ARYANZZ siap.":"Login online siap. Pendaftaran email menunggu konfigurasi verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
