@@ -105,14 +105,19 @@ export const personaInstruction=persona=>{
  const name=String(persona?.displayName||"").replace(/[<>]/g,"").slice(0,48);
  return (map[persona?.style]||map.adaptive)+(name?" Pengguna memilih dipanggil "+JSON.stringify(name)+".":"");
 };
-export function conversationContext(rows,maxChars=34000){
+export function conversationContext(rows,maxChars=34000,{codeTask=false}={}){
  // D1 query supplies newest-first. Select the most recent turns within the
  // token budget, then reverse ONCE so the model sees chronological dialogue.
  // Previously we reversed twice, sending newest messages ahead of old ones
  // and making the model answer a previous question again.
  let count=0;const newest=[];
  for(const row of rows||[]){
-  let content=String(row.content||"").slice(0,4500);
+  const original=String(row.content||"");
+  // Large generated game files must remain visible for a later "gabungkan
+  // kode yang tadi" request. Ordinary chat stays trimmed for low latency.
+  const perTurn=codeTask?20000:4500;
+  let content=original.length>perTurn?original.slice(0,perTurn)+
+   (codeTask?"\n[Bagian akhir berkas ini tidak tersedia di konteks; jangan mengarang potongannya.]":""):original;
   if(row.role==="assistant"&&content.startsWith("ARYANZZ_MEDIA_V1:")){
    try{
     const item=JSON.parse(content.slice("ARYANZZ_MEDIA_V1:".length));
