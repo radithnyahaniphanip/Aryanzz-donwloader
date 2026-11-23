@@ -487,6 +487,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-composer-plus.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/account-reset.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/notifications-readable.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-file-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
@@ -1759,7 +1760,24 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
         </dl>
       </div>
     </section>
-    <div class="ary-profile-account-actions ary-profile-signin-row">
+    <section class="ary-account-danger-zone" aria-label="Penghapusan akun">
+ <h3>Hapus dan reset akun</h3>
+ <p>Hapus permanen akun ARYANZZ, email, ID, riwayat AI, kredit, dan membership pada layanan ARYANZZ. Data transaksi yang diwajibkan secara hukum mungkin tetap tercatat terpisah.</p>
+ <button id="aryProfileDeleteAccount" class="ary-account-delete-button" type="button" hidden>Hapus dan reset akun</button>
+</section>
+<div id="aryAccountDeleteDialog" class="ary-account-delete-modal" role="dialog" aria-modal="true" aria-labelledby="aryAccountDeleteTitle" hidden>
+ <section class="ary-account-delete-content">
+  <h3 id="aryAccountDeleteTitle">Apakah kamu mau hapus data?</h3>
+  <p id="aryAccountDeleteStatus" role="status" aria-live="polite">Akun yang dihapus tidak dapat dipulihkan.</p>
+  <p id="aryAccountDeleteCountdown" class="ary-account-delete-countdown" role="timer" aria-live="assertive" hidden></p>
+  <div class="ary-account-delete-actions">
+   <button id="aryAccountDeleteNo" type="button">Tidak, batalkan</button>
+   <button id="aryAccountDeleteYes" type="button">Iya, hapus data</button>
+   <button id="aryAccountDeleteCancel" type="button" hidden>Batalkan penghapusan</button>
+  </div>
+ </section>
+</div>
+<div class="ary-profile-account-actions ary-profile-signin-row">
       <button id="aryAccountOpen" type="button" class="ary-profile2-primary">Masuk / Daftar</button>
       <button id="accountLogout" type="button" class="ary-profile2-secondary" hidden>Keluar akun</button>
       <span id="aryAccountStatus" role="status">Pengunjung</span>
@@ -1884,6 +1902,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/ai-media-chat.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-composer-plus.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/account-reset.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-document-import.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-file-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-tool-settings.js?v=__ARYANZZ_VERSION__" defer></script>
