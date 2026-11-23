@@ -433,8 +433,14 @@ function toCodeToApk(answer=lastAnswer){
  if(opened!=="codeToApk"){note("Kode diimpor, tetapi panel Code to APK belum terbuka.",true);return;}
 }
 function initTools(){
- const list=$("aryAiToolsList");
- for(const item of window.ARYANZZ_AI_TOOLS||[]){
+ const list=$("aryAiToolsList");list.replaceChildren();
+ const config=window.ARYANZZ_TOOL_CONFIG||[];
+ const override=id=>config.find(x=>x.id===id)||{};
+ const defaults=window.ARYANZZ_AI_TOOLS||[];
+ const tools=[...defaults.map((item,i)=>({...item,...override(item.id),_index:i})),
+   ...config.filter(x=>x.id.startsWith("custom-")).map((item,i)=>({...item,_index:defaults.length+i}))];
+ tools.sort((a,b)=>(a.order??a._index)-(b.order??b._index));
+ for(const item of tools.filter(x=>!x.hidden)){
   const b=document.createElement("button");b.type="button";
   const name=document.createElement("strong");name.textContent=item.icon+" "+item.name;
   const description=document.createElement("small");description.textContent=item.description;
@@ -465,8 +471,11 @@ function initTools(){
  }
  syncWebsiteTools();
 }
+window.addEventListener("aryanzz:tools-updated",initTools);
 function syncWebsiteTools(){
  const list=$("aryAiToolsList");
+ const overrides=window.ARYANZZ_TOOL_CONFIG||[];
+ const siteConfig=panel=>overrides.find(t=>t.id==="site-"+String(panel).toLowerCase())||{};
  // All tools can be inserted dynamically after initial page load.
  // Refresh when the user opens this panel, without creating duplicate cards.
  for(const card of list.querySelectorAll(".ary-ai-site-tool,.ary-ai-unified-tools-heading"))card.remove();
@@ -476,17 +485,19 @@ function syncWebsiteTools(){
    const panel=String(el.dataset.panel||"");
    if(!panel||panel==="aiStudio"||seen.has(panel))return false;
    seen.add(panel);return true;
-  });
+  }).sort((a,b)=>(siteConfig(a.dataset.panel).order??1000)-(siteConfig(b.dataset.panel).order??1000));
  if(!websiteTools.length)return;
  const heading=document.createElement("div");heading.className="ary-ai-unified-tools-heading";
  heading.textContent="Semua alat website ("+websiteTools.length+" menu) · dibuka sesuai membership";
  list.append(heading);
  for(const original of websiteTools){
   const panel=original.dataset.panel;
+  const config=siteConfig(panel);
+  if(config.hidden)continue;
   const item=document.createElement("button");item.type="button";item.className="ary-ai-site-tool";
   const strong=document.createElement("strong");
-  strong.textContent=(original.querySelector(".ico")?.textContent?.trim()||"✦")+" "+(original.querySelector("b")?.textContent||"Alat");
-  const desc=document.createElement("small");desc.textContent=original.querySelector("small")?.textContent||"Buka alat ARYANZZ";
+  strong.textContent=(config.icon??original.querySelector(".ico")?.textContent?.trim()??"✦")+" "+(config.name??original.querySelector("b")?.textContent??"Alat");
+  const desc=document.createElement("small");desc.textContent=config.description??original.querySelector("small")?.textContent??"Buka alat ARYANZZ";
   item.append(strong,desc);
   item.addEventListener("click",()=>{
    toggleTools(false);
@@ -870,7 +881,7 @@ async function init(){
   const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
   providers=info.providers||providers;refreshProviderOptions();
   videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
-  await Promise.all([listThreads(),wallet()]);
+  await Promise.all([listThreads(),wallet(),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);
   note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);
  }catch(e){note(e.message,true);}
 }

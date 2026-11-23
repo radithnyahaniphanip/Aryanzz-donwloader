@@ -11,6 +11,8 @@ import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.j
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
+import {handleToolConfig,listToolConfig} from "./ai-tool-config.js";
+import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "./ai-self-knowledge.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,featuredAiProfile,modelRunOptions} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
@@ -312,6 +314,8 @@ export async function handleAIStudio(request,env){
   const assessment=await verifyAiInput(db,user.id,value);
   return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
  };
+ if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
+ if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id))});
  if(path==="/api/ai/moderation"&&request.method==="GET")
   return reply({ok:true,...await aiModerationState(db,user.id)});
  if(path==="/api/ai/moderation/reset"&&request.method==="POST"){
@@ -489,14 +493,15 @@ export async function handleAIStudio(request,env){
     ).join("\n");
    }
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages;
-   const tools=toolBrainFor(text);
+   const tools=toolBrainFor(text,await listToolConfig(db).catch(()=>[]));
    const messages=[...conversationContext(prior,effort.id==="low"?10000:24000),{role:"user",content:text+context}];
+   const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge():"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const model=provider==="aryanzz"?
-    await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+latestDirective+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)}):
+    await runSmartText(env,profile,effort,messages,SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint,{codeTask:isCodingTask(text)}):
     await callExternalChat(env,provider,messages,{
-     system:SYSTEM_PROMPT+" "+latestDirective+" "+personaInstruction(persona)+styleHint,
+     system:SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint,
      maxTokens:Math.min(2100,Math.max(700,effort.output))
     });
    const answer=model.text;
