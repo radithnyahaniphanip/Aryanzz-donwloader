@@ -409,7 +409,7 @@ export async function handleAIStudio(request,env){
   const selected=chooseModel(saved,membership);
   const featured=featuredAiProfile(membership);
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
-  const allowed=allowedChatProviders(env,user,membership);
+  let allowed=allowedChatProviders(env,user,membership);
   const provider=(preferred==="auto"||allowed.includes(preferred)||
    (preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,
@@ -692,7 +692,7 @@ export async function handleAIStudio(request,env){
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
   const allowed=allowedChatProviders(env,user,membership);
-  const provider=selectChatProvider(env,requestedProvider,text,{
+  let provider=selectChatProvider(env,requestedProvider,text,{
    allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
   });
   if(!provider||!providerStatus(env)[provider])
@@ -715,14 +715,22 @@ export async function handleAIStudio(request,env){
    (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
    priceForAI(profile,effort,"chat"),freeMode=false;
   // Guard against burning through the owner's external free API limits.
-  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
+  // Only external-provider requests consume the external free daily quota.
+  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&
+   env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&provider!=="aryanzz"&&
    allowed.some(p=>p!=="aryanzz");
   let sharedQuotaReserved=false;
   if(sharedFree){
    sharedQuotaReserved=await quota(db,"user:"+user.id,"shared_external_ai",20);
-   if(!sharedQuotaReserved)return reply({ok:false,code:"AI_FREE_PROVIDER_DAILY_LIMIT",
-    error:"Jatah AI eksternal gratis akun hari ini (20 pesan) habis. Coba besok."},429);
+   if(!sharedQuotaReserved){
+    if(requestedProvider==="auto"&&allowed.includes("aryanzz")&&providerStatus(env).aryanzz){
+     provider="aryanzz";allowed=["aryanzz"];
+    }else return reply({ok:false,code:"AI_FREE_PROVIDER_DAILY_LIMIT",
+     error:"Jatah AI eksternal gratis hari ini habis. Gunakan penyedia internal yang tersedia."},429);
+   }
   }
+  // Internal inference cannot silently spill into an unreserved external call.
+  if(!canUseExternal(user,membership)&&provider==="aryanzz")allowed=["aryanzz"];
   const releaseShared=async()=>{if(sharedQuotaReserved)await releaseQuota(db,"user:"+user.id,"shared_external_ai").catch(()=>{});};
   let charged;
   try{charged=await charge(db,user,request,env,"chat");}
