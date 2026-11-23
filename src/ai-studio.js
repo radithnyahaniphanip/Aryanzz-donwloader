@@ -13,7 +13,7 @@ import {solveVerifiedElementaryMath,isQuickChatQuestion,isCodeMergeRequest,isSep
 import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
-import {musicLookupIntent} from "./ai-media-intent.js";
+import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -409,7 +409,7 @@ export async function handleAIStudio(request,env){
   const selected=chooseModel(saved,membership);
   const featured=featuredAiProfile(membership);
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
-  const allowed=allowedChatProviders(env,user,membership);
+  let allowed=allowedChatProviders(env,user,membership);
   const provider=(preferred==="auto"||allowed.includes(preferred)||
    (preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,
@@ -666,6 +666,25 @@ export async function handleAIStudio(request,env){
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
+  // Explicit "unduh MP3/MP4 <link>" executes via the real media engine.
+  const mediaAction=!file?mediaActionIntent(text):null;
+  if(mediaAction){
+   if(!await quota(db,"user:"+user.id,"media_action",40))
+    return reply({ok:false,code:"AI_MEDIA_ACTION_LIMIT",error:"Batas permintaan media hari ini tercapai."},429);
+   const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
+   const answer="Menyiapkan unduhan "+mediaAction.format.toUpperCase()+" dari tautanmu. Status tampil di bawah.";
+   if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
+    .bind(threadId,user.id,"Unduh "+mediaAction.format.toUpperCase(),now).run();
+   const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
+   await db.batch([
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
+    db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
+   ]);
+   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
+    mediaAction,credits:await visibleAiCredits(db,user,membership),spent:0,
+    provider:"media-action",sources:[],toolSuggestions:[]});
+  }
   // Music lookup uses the real public search API, not a paid generator or LLM tutorial.
    const priorMusicMessage=!file&&thread?(await db.prepare(
     "SELECT content FROM ai_messages WHERE thread_id=?1 AND role='user' ORDER BY created_at DESC LIMIT 1"
@@ -675,9 +694,10 @@ export async function handleAIStudio(request,env){
     if(!await quota(db,"user:"+user.id,"music_discovery",60))return reply({
      ok:false,code:"AI_MEDIA_SEARCH_RATE_LIMIT",error:"Batas pencarian musik tercapai. Coba kembali nanti."},429);
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
-    const answer=mediaLookup.recommendations?"Rekomendasi lagu dari hasil pencarian:":"Hasil musik untuk "+mediaLookup.displayQuery+":";
+    const noun=mediaLookup.kind==="video"?"video":mediaLookup.kind==="playlist"?"playlist":"lagu";
+    const answer=mediaLookup.recommendations?"Pilihan "+noun+" dari pencarian publik:":"Hasil "+noun+" untuk "+mediaLookup.displayQuery+":";
     if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
-     .bind(threadId,user.id,"Musik · "+mediaLookup.displayQuery.slice(0,55),now).run();
+     .bind(threadId,user.id,(mediaLookup.kind==="video"?"Video · ":mediaLookup.kind==="playlist"?"Playlist · ":"Musik · ")+mediaLookup.displayQuery.slice(0,55),now).run();
     const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
     await db.batch([
      db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
@@ -692,7 +712,7 @@ export async function handleAIStudio(request,env){
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
   const allowed=allowedChatProviders(env,user,membership);
-  const provider=selectChatProvider(env,requestedProvider,text,{
+  let provider=selectChatProvider(env,requestedProvider,text,{
    allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
   });
   if(!provider||!providerStatus(env)[provider])
@@ -715,14 +735,22 @@ export async function handleAIStudio(request,env){
    (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
    priceForAI(profile,effort,"chat"),freeMode=false;
   // Guard against burning through the owner's external free API limits.
-  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
+  // Only external-provider requests consume the external free daily quota.
+  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&
+   env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&provider!=="aryanzz"&&
    allowed.some(p=>p!=="aryanzz");
   let sharedQuotaReserved=false;
   if(sharedFree){
    sharedQuotaReserved=await quota(db,"user:"+user.id,"shared_external_ai",20);
-   if(!sharedQuotaReserved)return reply({ok:false,code:"AI_FREE_PROVIDER_DAILY_LIMIT",
-    error:"Jatah AI eksternal gratis akun hari ini (20 pesan) habis. Coba besok."},429);
+   if(!sharedQuotaReserved){
+    if(requestedProvider==="auto"&&allowed.includes("aryanzz")&&providerStatus(env).aryanzz){
+     provider="aryanzz";allowed=["aryanzz"];
+    }else return reply({ok:false,code:"AI_FREE_PROVIDER_DAILY_LIMIT",
+     error:"Jatah AI eksternal gratis hari ini habis. Gunakan penyedia internal yang tersedia."},429);
+   }
   }
+  // Internal inference cannot silently spill into an unreserved external call.
+  if(!canUseExternal(user,membership)&&provider==="aryanzz")allowed=["aryanzz"];
   const releaseShared=async()=>{if(sharedQuotaReserved)await releaseQuota(db,"user:"+user.id,"shared_external_ai").catch(()=>{});};
   let charged;
   try{charged=await charge(db,user,request,env,"chat");}

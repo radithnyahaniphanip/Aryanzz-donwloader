@@ -210,11 +210,32 @@
    throw Error("Sumber tidak menghasilkan MP4 asli.");
   return target.href;
  }
- async function downloadFromCard(item,mode,button,feedback){
+ async function downloadFromCard(item,mode,button,feedback,progressBar,progressLabel,progressWrap){
   const extension=mode==="audio"?"MP3":"MP4";
   if(button.disabled)return;
+  // Reuse ARYANZZ's real Railway yt-dlp/FFmpeg MP3 job rather than looking
+  // only for an existing MP3 when the source audio is actually M4A/AAC.
+  const mp3=window.ARYANZZAudioMP3;
+  if(mode==="audio"&&mp3?.canDownload?.(item?.url)){
+   progressWrap.hidden=false;progressBar.value=0;
+   progressLabel.textContent="0% · Antrean MP3";
+   const report=({percent,stage})=>{
+    const value=Math.max(0,Math.min(100,Number(percent)||0));
+    progressBar.value=value;
+    progressLabel.textContent=value+"% · "+(stage==="ready"?"File MP3 siap":stage==="queued"?"Antrean MP3":"Konversi MP3");
+   };
+   try{
+    const success=await mp3.downloadSmart({url:item.url},button,feedback,192,report);
+    if(!success)progressLabel.textContent="MP3 belum selesai — lihat keterangan";
+   }catch(error){
+    feedback.textContent=String(error?.message||"Mesin MP3 tidak tersedia.");
+    progressLabel.textContent="Konversi MP3 gagal";
+   }
+   return;
+  }
   button.disabled=true;button.textContent="Memeriksa "+extension+"…";
   feedback.textContent="Memeriksa format file asli…";
+  progressWrap.hidden=true;progressLabel.textContent="";
   try{
    const url=await directFileFor(item,mode);
    const link=el("a");link.href=url;
@@ -244,7 +265,7 @@
 
  function resultCard(item,kind,threadId=null,featured=false){
   const url=validHttps(item?.url);
-  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","tiktok.com","www.tiktok.com","m.tiktok.com","vimeo.com","www.vimeo.com","player.vimeo.com","dailymotion.com","www.dailymotion.com","dai.ly","soundcloud.com","www.soundcloud.com","open.spotify.com","instagram.com","www.instagram.com"].includes(url.hostname.toLowerCase()))return null;
+  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","tiktok.com","www.tiktok.com","m.tiktok.com","vimeo.com","www.vimeo.com","player.vimeo.com","dailymotion.com","www.dailymotion.com","dai.ly","soundcloud.com","www.soundcloud.com","open.spotify.com","instagram.com","www.instagram.com","bandcamp.com","archive.org","audiomack.com","mixcloud.com","spreaker.com","podbean.com"].some(host=>url.hostname.toLowerCase()===host||url.hostname.toLowerCase().endsWith("."+host)))return null;
   const row=el("article","ary-ai-media-result"+(featured?" ary-ai-media-featured":""));
   const imageUrl=validHttps(item.thumbnail);
   const artwork=el("div","ary-ai-media-artwork");
@@ -265,19 +286,24 @@
   const player=el("div","ary-ai-media-player");player.hidden=true;
   if(playerFor(item,kind)){play.addEventListener("click",()=>chooseResult(row,player,item,kind,threadId));buttons.append(play);}
   else byline.textContent+=" · Pemutar tidak tersedia";
-  const feedback=el("small","ary-ai-media-download-status","");
+  const feedback=el("div","ary-ai-media-download-status","");
   feedback.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+  const progressWrap=el("div","ary-ai-media-convert-progress");progressWrap.hidden=true;
+  const progressBar=el("progress","ary-ai-media-convert-bar");progressBar.max=100;progressBar.value=0;
+  progressBar.setAttribute("aria-label","Progres konversi MP3");
+  const progressLabel=el("small","ary-ai-media-convert-label","0%");
+  progressWrap.append(progressBar,progressLabel);
   if(kind!=="playlist"){
    for(const [desiredMode,label] of [["audio","↓ Unduh MP3"],["video","↓ Unduh MP4"]]){
     const download=el("button","ary-ai-media-download",label);download.type="button";
     download.title="Periksa file yang tersedia dan unduh lewat Chrome tanpa berpindah halaman.";
-    download.addEventListener("click",()=>downloadFromCard(item,desiredMode,download,feedback));
+    download.addEventListener("click",()=>downloadFromCard(item,desiredMode,download,feedback,progressBar,progressLabel,progressWrap));
     buttons.append(download);
    }
   }
   const source=el("a","ary-ai-media-source","Sumber");source.href=url.href;source.rel="noopener noreferrer";source.target="_blank";
   buttons.append(source);
-  info.append(title,byline,buttons,feedback,player);
+  info.append(title,byline,buttons,progressWrap,feedback,player);
   row.append(info);return row;
  }
  async function search(endpoint,query,extra={}){
@@ -290,7 +316,7 @@
   return data;
  }
  async function attach(card,userText,serverIntent=null){
-  const intent=serverIntent&&serverIntent.kind==="media"&&typeof serverIntent.query==="string"?
+  const intent=serverIntent&&["media","video","playlist"].includes(serverIntent.kind)&&typeof serverIntent.query==="string"?
    serverIntent:intentOf(userText);
   if(!intent||!card||!card.isConnected||card.querySelector(".ary-ai-media-finder"))return;
   // Replace previous discovery cards in this view when the user changes
@@ -298,7 +324,9 @@
   host.querySelectorAll(".ary-ai-media-finder").forEach(old=>old.remove());
   const area=el("section","ary-ai-media-finder");
   area.setAttribute("aria-label","Pencarian lagu, video dan playlist");area.setAttribute("aria-live","polite");
-  const title=el("strong","ary-ai-media-heading",intent.kind==="playlist"?"☷ Playlist":intent.recommendations?"♫ Pilihan lagu":"♫ "+String(intent.displayQuery||"Hasil lagu").slice(0,60));
+  const title=el("strong","ary-ai-media-heading",intent.kind==="playlist"?"☷ Playlist":
+   intent.kind==="video"?"▶ "+String(intent.displayQuery||"Video").slice(0,60):
+   intent.recommendations?"♫ Pilihan lagu":"♫ "+String(intent.displayQuery||"Hasil lagu").slice(0,60));
   const hint=el("p","ary-ai-media-hint","Mencari lagu di sumber publik…");
   const results=el("div","ary-ai-media-results");
   area.append(title,hint,results);card.append(area);
@@ -327,7 +355,7 @@
       }else hint.textContent="Lirik belum teridentifikasi. Menampilkan hasil judul/kata kunci terkait.";
      }catch{hint.textContent="Indeks lirik belum tersedia. Mencari rekaman terkait lewat judul/kata kunci.";}
     }
-    const isArtist=String(query||"").trim().split(/\s+/).length<=3&&intent.kind!=="lyrics";
+    const isArtist=intent.kind!=="video"&&String(query||"").trim().split(/\s+/).length<=3&&intent.kind!=="lyrics";
     const searches=await Promise.allSettled([
      search("/api/search",query),
      ...(isArtist?[search("/api/search",query+" official music video")]:[]),
@@ -349,13 +377,32 @@
     hint.textContent="Belum ditemukan "+(intent.kind==="playlist"?"playlist":"video atau lagu")+" yang dapat diputar dari hasil pencarian publik.";
     return;
    }
-   hint.textContent="Tekan Putar untuk mendengarkan. File unduhan hanya muncul bila formatnya terverifikasi.";
+   hint.textContent=intent.kind==="video"?"Pilih Putar untuk menonton di sini. Unduhan memakai format sumber yang tersedia.":
+    "Tekan Putar untuk mendengarkan. MP3 dibuat dari audio sumber jika mesin mengizinkan.";
    for(const item of clean.slice(0,intent.recommendations?3:4)){
     const result=resultCard(item,kind,card.dataset.threadId,results.childElementCount===0);if(result)results.append(result);
    }
   }catch(error){
-   if(area.isConnected)hint.textContent="Lagu belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
+   if(area.isConnected)hint.textContent="Konten belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
   }
+ }
+ async function execute(card,action){
+  if(!card||!card.isConnected||action?.kind!=="download"||
+    !["mp3","mp4"].includes(action.format)||!validHttps(action.url))return false;
+  const src=validHttps(action.url);
+  const item={url:src.href,title:"Media pilihanmu · "+src.hostname,platform:src.hostname};
+  const row=resultCard(item,"media",card.dataset.threadId,true);
+  if(!row)return false;
+  const area=el("section","ary-ai-media-finder");
+  area.setAttribute("aria-label","Unduhan langsung dari permintaan chat");
+  area.append(el("strong","ary-ai-media-heading","↓ Menyiapkan "+action.format.toUpperCase()),row);
+  card.append(area);
+  const actions=row.querySelectorAll(".ary-ai-media-download");
+  const button=actions[action.format==="mp3"?0:1];
+  // The user explicitly requested a download in the current chat message.
+  // This invokes the same verified job as the ordinary MP3/MP4 button.
+  if(button)button.click();
+  return !!button;
  }
  function restore(card,threadId){
   const selected=savedChoice(threadId);
@@ -370,5 +417,5 @@
   // Never load an embed on page load. Playback requires an explicit click on Putar.
   return true;
  }
- window.ARYANZZMediaChat=Object.freeze({attach,intentOf,restore});
+ window.ARYANZZMediaChat=Object.freeze({attach,intentOf,restore,execute});
 })();

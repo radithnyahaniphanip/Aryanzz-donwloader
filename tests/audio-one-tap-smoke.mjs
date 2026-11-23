@@ -91,6 +91,13 @@ assert.equal(spoofed,false,"Spotify-labelled result must not download a YouTube 
 assert.equal(requests.length,0,"Mismatched platform must be rejected before creating a job");
 assert.equal(ctrl.sameAudioPlatform("https://soundcloud.com/artist/creative-commons-track","soundcloud"),true);
 assert.equal(ctrl.sameAudioPlatform("https://soundcloud.com/artist/creative-commons-track","spotify"),false);
+assert.equal(ctrl.canDownload("https://www.tiktok.com/@creator/video/7250000000000000000"),true,
+ "Public TikTok video can use the bounded audio job (provider may still deny access)");
+assert.equal(ctrl.sameAudioPlatform("https://www.tiktok.com/@creator/video/7250000000000000000","tiktok"),true);
+assert.equal(ctrl.canDownload("https://www.instagram.com/reel/CABCDEFGH1/"),true,
+ "Public Instagram reel is an eligible audio input, not guaranteed accessible");
+assert.equal(ctrl.canDownload("https://evil.example/media.mp4"),false,
+ "Do not accept arbitrary media URLs for server-side conversion");
 const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"youtube"},button,status,192);
 assert.equal(ok,true);
 assert.ok(requests.some(r=>r.path==="/api/search"&&r.body.query==="DJ TABOLA BALE"));
@@ -126,6 +133,13 @@ assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources re
 assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
+const reported=[];
+const repeated=await ctrl.downloadSmart({url:"https://www.youtube.com/watch?v="+goodId,platform:"youtube"},
+ button,status,192,details=>reported.push(details));
+assert.equal(repeated,true,"A verified MP3 job should complete in the test backend");
+assert.equal(reported[0]?.percent,0,"Actual MP3 progress starts at 0%");
+assert.equal(reported.at(-1)?.percent,100,"Only a ready file may report 100%");
+assert.equal(reported.at(-1)?.stage,"ready");
 const beforeBandcamp=downloads.length;
 const recovered=await ctrl.download(bandcampSource,null,null,192);
 assert.equal(recovered,true,"Bandcamp challenge should recover through a verified same-source MP3");

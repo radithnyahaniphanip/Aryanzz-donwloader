@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {runInNewContext} from "node:vm";
 import {searchYouTubePlaylists} from "../src/ai-playlist-search.js";
-import {musicLookupIntent} from "../src/ai-media-intent.js";
+import {musicLookupIntent,mediaActionIntent} from "../src/ai-media-intent.js";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const client=read("public/ai-media-chat.js");
@@ -50,8 +50,22 @@ assert.equal(musicLookupIntent("buat musik original jazz"),null,"Generation must
 assert.ok(server.includes("mediaLookup,credits:await visibleAiCredits")&&server.includes("spent:0"),"Public music discovery must not debit AI inference credits");
 assert.equal(musicLookupIntent("aku mau lagu tulus")?.query.toLowerCase(),"tulus","Natural request should bypass 7-credit generic AI chat");
 assert.equal(musicLookupIntent("mau musik Tulus")?.query,"Tulus");
+assert.equal(mediaActionIntent("unduh mp3 https://youtu.be/ABCDEFGHIJK")?.format,"mp3");
+assert.equal(mediaActionIntent("download mp4 https://www.youtube.com/watch?v=ABCDEFGHIJK")?.format,"mp4");
+assert.equal(mediaActionIntent("bagaimana unduh mp3 https://youtu.be/ABCDEFGHIJK"),null,"Explanatory questions must not launch a download");
+assert.equal(mediaActionIntent("unduh mp3 https://other.example/file"),null,"Only known public media hosts allowed");
+assert.equal(mediaActionIntent("setel musik Tulus"),null,"Playing a song is not a download instruction");
+assert.ok(chat.includes('if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction)'),"Explicit user download prompt triggers real media action");
+assert.ok(client.includes('if(button)button.click();'),"Direct prompt uses the exact same button and verification as in-card action");
+assert.ok(server.includes('const mediaAction=!file?mediaActionIntent(text):null'),"Server routes explicit download before paid AI inference");
+
+assert.equal(musicLookupIntent("cariin video kucing lucu")?.kind,"video","Video search should route directly from chat");
+assert.equal(musicLookupIntent("cari playlist Tulus")?.kind,"playlist","Playlist requests should use the playlist search route");
+assert.equal(musicLookupIntent("mau video lucu")?.kind,"video","Natural video requests must not become unrelated chat");
+assert.equal(musicLookupIntent("kenapa video saya gagal diunduh"),null,"Error reports are questions, not video search");
+
 assert.equal(musicLookupIntent("Tulus","aku mau lagu dong")?.query,"Tulus");
-assert.ok(client.includes('downloadFromCard(item,desiredMode,download,feedback)'),"Both download buttons must initiate same-card checks");
+assert.ok(client.includes('downloadFromCard(item,desiredMode,download,feedback,progressBar,progressLabel,progressWrap)'),"Both download buttons must initiate same-card checks");
 assert.ok(client.includes('["audio","↓ Unduh MP3"]')&&client.includes('["video","↓ Unduh MP4"]'),"MP3 and MP4 actions must be visible before a file is available");
 assert.ok(client.includes("const direct=verifiedDirectFile(item,mode)")||client.includes("let direct=verifiedDirectFile(item,mode)"),"Direct files must be verified");
 assert.ok(client.includes('probe.searchParams.set("probe","1")'),"File signature must be probed before download");
@@ -60,6 +74,15 @@ assert.ok(!client.includes('window.aryanzzShowPanel("home")'),"Music download mu
 assert.ok(client.includes('ary-ai-media-featured'),"Featured album-art music card required");
 assert.ok(css.includes('ary-ai-music-bars')&&css.includes('aryAiWave'),"Active song card visual animation required");
 assert.ok(client.includes('scoreMatch(b,intent.query)-scoreMatch(a,intent.query)'),"Artist results must rank official channels above covers");
+assert.ok(client.includes("mp3.downloadSmart({url:item.url},button,feedback,192,report)"),"Song-card MP3 uses existing Railway job instead of searching only preexisting MP3 files");
+assert.ok(client.includes('progressWrap.hidden=false;progressBar.value=0;'),"MP3 card must show a real 0% progress bar");
+assert.ok(client.includes('progressLabel.textContent=value+"%'),"MP3 percentage must derive from the backend job");
+assert.ok(css.includes('ary-ai-media-convert-progress')&&css.includes('aria-ai-does-not-exist')===false,"Progress UI styles must be provided");
+const audioEngine=read("public/audio-direct-mp3.js");
+assert.ok(audioEngine.includes('onProgress({percent:100,stage:"ready"})'),"100% requires an actual ready MP3 job");
+assert.ok(audioEngine.includes('onProgress({percent,stage:String(state.status||"processing")})'),"Progress is based on true Railway job state");
+assert.ok(server.includes('provider!=="aryanzz"'),"Internal Workers AI must not consume external-free daily quota");
+assert.ok(server.includes('provider="aryanzz";allowed=["aryanzz"]'),"External quota exhaustion must use internal fallback when available");
 
 const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
  method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-invalid-2026"},
