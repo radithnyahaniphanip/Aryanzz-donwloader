@@ -78,8 +78,8 @@ assert.ok(ui.includes("websiteTools=[...document.querySelectorAll"),"AI tools me
 assert.ok(ui.includes('if(open)syncWebsiteTools()'),"AI must refresh late-loading website tools when opened");
 assert.ok(ui.includes('seen.has(panel)'),"AI tools list must not duplicate the same website panel");
 assert.ok(ui.includes("tidyProse"),"UI should not show raw markdown emphasis on normal text");
-assert.ok(read("public/index.html").includes('value="gaul"'),"AI must offer persistent Bahasa Gaul style");
-assert.ok(read("src/ai-enhancements.js").includes('gaul:"Gunakan bahasa Indonesia gaul'),"Server prompt must honor selected Bahasa Gaul style");
+assert.ok(read("public/index.html").includes('value="adaptive"')&&!read("public/index.html").includes('<option value="gaul">'),"AI UI must expose one combined adaptive style");
+assert.ok(read("src/ai-enhancements.js").includes('adaptive:"Gunakan satu gaya Adaptif')&&read("src/ai-enhancements.js").includes('bahasa gaul yang natural'),"Adaptive AI must include natural slang and context-aware formality");
 assert.ok(ui.includes('$1 $2'),"Removing repeated asterisks must preserve word spacing");
 assert.ok(apk.includes("ARYANZZPreviewRuntime"),"APK preview must report runtime errors");
 assert.ok(read("public/index.html").includes("/ai-preview-runtime.js"),"Live HTML must load preview inspector");

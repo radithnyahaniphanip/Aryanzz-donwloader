@@ -1,4 +1,5 @@
 import { ensureAuthD1Schema } from "./auth-d1-bootstrap.js";
+import {deleteOwnAccount} from "./account-deletion.js";
 import {recordVisitorDevice,visitorAnalytics} from "./visitor-analytics.js";
 const COOKIE = "aryanzz_session";
 // Workerd's native PBKDF2 implementation rejects iteration counts > 100,000.
@@ -829,6 +830,7 @@ export async function handleAuthRequest(request, env) {
       message: loginReady ? (registrationReady ? "Login dan pendaftaran akun publik ARYANZZ siap." : "Login online siap. Pendaftaran online menunggu konfigurasi email verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
+  if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env);
   if (path === "/api/auth/logout" && request.method === "POST") return logout(request, env);
   if (path === "/api/auth/guest/claim" && request.method === "POST") {
     if(!ready(env))return reply({ok:false,code:"AUTH_NOT_CONFIGURED",error:"Database akun belum siap."},503);

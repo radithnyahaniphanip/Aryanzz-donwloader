@@ -487,6 +487,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <link rel="stylesheet" href="/ai-studio.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-composer-plus.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/account-reset.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/ai-registration-gate.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/notifications-readable.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-file-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
@@ -937,10 +939,10 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       </select>
       <div id="aryAiVideoOptions" class="ary-ai-video-options" hidden>
        <label for="aryAiVideoDuration">Durasi klip video</label>
-       <select id="aryAiVideoDuration" aria-label="Durasi klip video"><option value="5">5 detik</option><option value="10">10 detik</option><option value="20">20 detik</option></select>
+       <select id="aryAiVideoDuration" aria-label="Durasi video"><option value="5">5 detik</option><option value="10">10 detik</option><option value="20">20 detik</option><option value="60">60 detik · otomatis</option><option value="120">120 detik · otomatis</option></select>
        <label for="aryAiVideoRatio">Rasio gambar</label>
        <select id="aryAiVideoRatio" aria-label="Rasio video"><option value="9:16">9:16 · Shorts / Reels</option><option value="16:9">16:9 · Horizontal</option><option value="1:1">1:1 · Persegi</option></select>
-       <p>Pruna mendukung satu klip 1–20 detik. Video 9 menit perlu beberapa klip, narasi dan penyatuan di editor; jangan membayar untuk 5 detik jika menginginkan 9 menit.</p>
+       <p>Untuk durasi 21–120 detik, ARYANZZ otomatis membuat beberapa klip 1–20 detik, lalu menyatukannya menjadi MP4 di server yang mendukung FFmpeg. Video hanya ditandai 100% bila file gabungan benar-benar selesai; kredit tiap klip digunakan saat berhasil dibuat.</p>
       </div>
       <p class="ary-ai-auto-internet" aria-label="Pencarian internet otomatis">🌐 Internet otomatis saat dibutuhkan · Tanpa tombol tambahan</p>
       <p>Semakin tinggi model dan kemampuan, semakin besar pemakaian kredit. Pembaca URL publik tersedia langsung lewat chat.</p>
@@ -984,7 +986,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      <input id="aryAiCameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
      <input id="aryAiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
      <input id="aryAiFileInput" type="file" accept=".pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv,.json,.js,.ts,.py,.java,.html,.css,.xml,.sql,.log,.yml,.yaml" hidden>
-     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file, plugin atau penalaran" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan" placeholder="Tanya ARYANZZ AI..."></textarea>
+     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file, plugin atau penalaran" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan; Enter baris baru, Ctrl Enter kirim" placeholder="Tanya ARYANZZ AI... (Enter = baris baru)"></textarea>
      <button type="submit" id="aryAiSend" aria-label="Kirim pesan">➤</button></form>
     <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite">Menghubungkan AI…</p><span id="aryAiCost">1 Credits / pesan</span></div>
    </div>
@@ -1030,13 +1032,13 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
    <button id="aryAiProviderSave" type="button">Simpan penyedia</button>
    <hr>
    <section id="aryAiOwnerLoginInfo" aria-live="polite">
-    <h4>API Key ARYANZZ · khusus Owner</h4>
-    <p>Panel pembuatan kunci hanya dibuka untuk akun yang diverifikasi sebagai Owner. Jika tidak muncul, masuk melalui akun Owner, bukan ID Pengunjung atau akun Member biasa.</p>
+    <h4>API Key ARYANZZ · pengguna terdaftar</h4>
+    <p>Buat akun ARYANZZ atau masuk untuk memperoleh API key pribadi. Kunci setiap pengguna dibatasi kuota dan saldo akun; secret asli penyedia tetap aman di server.</p>
     <a href="/?owner=1">Buka masuk akun Owner</a>
    </section>
-   <section id="aryAiKeyOwnerArea" hidden aria-label="Kunci API ARYANZZ milik pemilik">
-    <h4>API Key ARYANZZ · pemilik</h4>
-    <p>API key ARYANZZ dipakai aplikasi lain untuk meminta jawaban melalui gateway. Kunci upstream OpenAI/Claude tetap rahasia di Cloudflare.</p>
+   <section id="aryAiKeyOwnerArea" hidden aria-label="API key ARYANZZ milik akun ini">
+    <h4>API Key ARYANZZ · milik akunmu</h4>
+    <p>API key pribadi dapat dibuat dan dicabut kapan saja untuk rotasi. Kunci ini menghabiskan kredit akunmu sendiri, bukan kredit pengguna lain. Kunci rahasia Gemini, Groq, OpenAI, Claude dan penyedia lain tidak pernah ditampilkan.</p>
     <label for="aryAiKeyName">Nama aplikasi</label>
     <input id="aryAiKeyName" maxlength="60" placeholder="Contoh: Bot Telegram ARYANZZ" autocomplete="off">
     <button id="aryAiKeyCreate" type="button">Buat API key ARYANZZ</button>
@@ -1046,7 +1048,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      <button id="aryAiKeyCopy" type="button">Salin kunci</button>
     </div>
     <div id="aryAiKeyList" aria-live="polite"></div>
-    <p>Endpoint server-to-server: <code>POST /api/aryanzz/v1/chat/completions</code>, header <code>Authorization: Bearer YOUR_ARYANZZ_KEY</code>. Pilihan <code>model</code>: <code>auto</code>, <code>aryanzz</code>, <code>openai</code>, <code>anthropic</code>, atau <code>gemini</code>. Maksimal 30 permintaan per hari per kunci.</p>
+    <p>Endpoint server-to-server: <code>POST /api/aryanzz/v1/chat/completions</code>, header <code>Authorization: Bearer YOUR_ARYANZZ_KEY</code>. Pilihan <code>model</code>: <code>auto</code>, <code>aryanzz</code>, <code>openai</code>, <code>anthropic</code>, atau <code>gemini</code>. Maksimal 30 permintaan per hari per kunci, maksimal tiga kunci aktif per akun. Cabut kunci lama dan buat yang baru untuk rotasi.</p>
    </section>
    <details><summary>Cara menghubungkan penyedia AI</summary><p>Masuk ke Cloudflare Workers &amp; Pages → Worker ARYANZZ → Settings → Secrets. Tambahkan <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code> dan/atau <code>GEMINI_API_KEY</code>, lalu <code>ARYANZZ_EXTERNAL_AI_ENABLED=true</code>. Untuk gambar OpenAI milik Owner, aktifkan juga <code>ARYANZZ_EXTERNAL_IMAGE_ENABLED=true</code>. Jangan masukkan kunci rahasia ke kotak chat atau HTML publik.</p></details>
    <p id="aryAiGatewaySettingsStatus" role="status" aria-live="polite"></p>
@@ -1061,7 +1063,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   <p id="aryAiModerationStatus" role="status" aria-live="polite">Memeriksa status peringatan AI…</p>
   <button id="aryAiProfileTopUp" type="button">Lihat paket Membership dan kredit</button>
   <label for="aryAiProfileNickname">Nama panggilan pengguna (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
-  <label for="aryAiProfileStyle">Gaya bicara AI<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · mengikuti gaya percakapan</option><option value="friendly">Ramah dan santai</option><option value="gaul">Bahasa gaul · natural dan nggak kaku</option><option value="concise">Singkat dan langsung</option><option value="detailed">Mendetail dan analitis</option><option value="professional">Profesional dan formal</option></select></label>
+  <label for="aryAiProfileStyle">Gaya bicara AI<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · menyesuaikan nada, kedalaman, bahasa gaul atau formal sesuai percakapan</option></select></label>
   <button id="aryAiProfileSave" type="button">Simpan preferensi</button>
   <p>AI membaca bahasa dan gaya penulisan dari percakapan secara kontekstual; AI tidak dapat membaca pikiran atau memastikan emosi/kepribadian seseorang. Riwayat chat disimpan per akun di Cloudflare D1.</p>
  </div>
@@ -1759,7 +1761,24 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
         </dl>
       </div>
     </section>
-    <div class="ary-profile-account-actions ary-profile-signin-row">
+    <section class="ary-account-danger-zone" aria-label="Penghapusan akun">
+ <h3>Hapus dan reset akun</h3>
+ <p>Hapus permanen akun ARYANZZ, email, ID, riwayat AI, kredit, dan membership pada layanan ARYANZZ. Data transaksi yang diwajibkan secara hukum mungkin tetap tercatat terpisah.</p>
+ <button id="aryProfileDeleteAccount" class="ary-account-delete-button" type="button" hidden>Hapus dan reset akun</button>
+</section>
+<div id="aryAccountDeleteDialog" class="ary-account-delete-modal" role="dialog" aria-modal="true" aria-labelledby="aryAccountDeleteTitle" hidden>
+ <section class="ary-account-delete-content">
+  <h3 id="aryAccountDeleteTitle">Apakah kamu mau hapus data?</h3>
+  <p id="aryAccountDeleteStatus" role="status" aria-live="polite">Akun yang dihapus tidak dapat dipulihkan.</p>
+  <p id="aryAccountDeleteCountdown" class="ary-account-delete-countdown" role="timer" aria-live="assertive" hidden></p>
+  <div class="ary-account-delete-actions">
+   <button id="aryAccountDeleteNo" type="button">Tidak, batalkan</button>
+   <button id="aryAccountDeleteYes" type="button">Iya, hapus data</button>
+   <button id="aryAccountDeleteCancel" type="button" hidden>Batalkan penghapusan</button>
+  </div>
+ </section>
+</div>
+<div class="ary-profile-account-actions ary-profile-signin-row">
       <button id="aryAccountOpen" type="button" class="ary-profile2-primary">Masuk / Daftar</button>
       <button id="accountLogout" type="button" class="ary-profile2-secondary" hidden>Keluar akun</button>
       <span id="aryAccountStatus" role="status">Pengunjung</span>
@@ -1881,8 +1900,11 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/ai-tools-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-chat-intent.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-media-chat.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-composer-plus.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/account-reset.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-registration-gate.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-document-import.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-file-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-tool-settings.js?v=__ARYANZZ_VERSION__" defer></script>

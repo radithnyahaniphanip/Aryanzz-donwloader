@@ -20,7 +20,7 @@ export function requestedVideoSettings(input={}){
  if(askedSeconds!==null&&askedSeconds>20)return {ok:false,code:"AI_VIDEO_LONG_REQUEST",error:
   "Pruna P-Video hanya dapat membuat klip 1–20 detik sekali proses. Permintaan "+askedSeconds+
   " detik membutuhkan "+Math.ceil(askedSeconds/20)+
-  " klip (maksimal 20 detik tiap klip) dan penyatuan lewat Video Editor, termasuk narasi. Tidak ada kredit dipotong."};
+  " klip (maksimal 20 detik per klip). Permintaan lewat antarmuka ARYANZZ memakai penggabungan otomatis bila server FFmpeg aktif. Endpoint satu-klip ini tidak menyatukan video, dan permintaan yang ditolak tidak ditagih."};
  // An explicit length in the prompt overrides the UI default, never silently shorten.
  const duration=Number(askedSeconds??input.duration??5);
  if(!Number.isInteger(duration)||duration<1||duration>20)

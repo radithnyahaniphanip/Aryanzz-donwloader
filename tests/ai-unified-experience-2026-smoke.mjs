@@ -59,7 +59,7 @@ assert.ok(server.includes('const images=Array.isArray(body?.images)')&&server.in
 assert.ok(ui.includes("selectAllHistory")&&ui.includes('post("delete-bulk"'));
 assert.ok(server.includes('path==="/api/ai/delete-bulk"')&&server.includes('DELETE FROM ai_threads WHERE user_id=?1'));
 assert.ok(server.includes('const deepReview=effortRank>=2')&&server.includes('analysisInstructions'));
-assert.ok(ui.includes('if(option.value!=="auto")option.remove()'),"Only unified ARYANZZ provider should appear");
+assert.ok(!ui.includes('if(option.value!=="auto")option.remove()')&&ui.includes("opt.disabled=!configured||!allowed"),"Configured public providers must be selectable while server entitlements restrict access");
 assert.ok(notif.includes("digestLine")&&notif.includes("tidyReleaseItem"));
 assert.ok(style.includes("overflow-wrap:anywhere")&&style.includes("max-height:none!important"));
 console.log("PASS notification wrapping, Office parser, Gemini PDF, automatic file review/download, ten photos, real thinking, unified provider, account-scoped bulk delete");

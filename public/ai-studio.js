@@ -156,7 +156,7 @@ function updateCost(){
  const cost=window.ARYANZZComposerAttachment?.current()?.kind==="images"?5*window.ARYANZZComposerAttachment.current().photos.length:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):
   deeper?24:providerChoice.value==="ensemble"?24:autoMayUseExternal?12:providerChoice.value!=="aryanzz"&&providerChoice.value!=="auto"?12:(listed?.chat??COST.chat);
- $("aryAiCost").textContent=video&&isLongVideoRequest(prompt.value)?"Durasi >20 detik · tidak ditagih":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
+ $("aryAiCost").textContent=hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
@@ -165,7 +165,7 @@ function updateCost(){
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
- busy=value;const lockNavigation=value&&mode.value!=="chat";
+ busy=value;root.classList.toggle("ai-generating",!!value);const lockNavigation=value&&mode.value!=="chat";
  $("aryAiSend").disabled=value||!!moderation.blocked;$("aryAiNew").disabled=lockNavigation;
  $("aryAiNewTop").disabled=lockNavigation;$("aryAiDelete").disabled=value;
  updateThreadSelection();
@@ -209,11 +209,17 @@ function officialMediaPlayer(value){
  const host=url.hostname.toLowerCase();
  let embed=null,label=null;
  if(host==="youtu.be"||host==="youtube.com"||host==="www.youtube.com"||host==="m.youtube.com"){
+  const playlistId=url.searchParams.get("list")||"";
+  if((url.pathname==="/playlist"||!url.searchParams.has("v"))&&/^[A-Za-z0-9_-]{10,80}$/.test(playlistId)){
+   embed="https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(playlistId);
+   label="YouTube · playlist resmi";
+  }else{
   const id=host==="youtu.be"?url.pathname.split("/")[1]:
    url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/live/")?url.pathname.split("/")[2]:
    url.searchParams.get("v");
   if(!/^[A-Za-z0-9_-]{11}$/.test(String(id||"")))return null;
   embed="https://www.youtube-nocookie.com/embed/"+id;label="YouTube · pemutar resmi";
+  }
  }else if(host==="open.spotify.com"){
   const match=url.pathname.match(/\/(track|album|playlist)\/([a-zA-Z0-9]{22})(?:\/|$)/);
   if(!match)return null;embed="https://open.spotify.com/embed/"+match[1]+"/"+match[2];label="Spotify · pemutar resmi";
@@ -397,7 +403,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   wrap.setMessageId=(id,thread)=>{wrap.dataset.messageId=id;wrap.dataset.threadId=thread;deleteButton.disabled=false;};
   wrap.append(actions);
  }
- if(role==="user"){const media=firstOfficialMediaFromText(content);if(media)wrap.append(media);}
+ if(content&&!media){const player=firstOfficialMediaFromText(content);if(player)wrap.append(player);}
  messages.append(wrap);messages.scrollTop=messages.scrollHeight;
  return wrap;
 }
@@ -706,13 +712,14 @@ function createMediaProgress(kind){
   bar.value=next;number.textContent=next+"%";
   if(label)description.textContent=label;
  };
- const timer=window.setInterval(()=>{
+ const timer=kind==="video"?null:window.setInterval(()=>{
   if(finished)return;
   const elapsed=Date.now()-begun;
   set(Math.min(90,Math.floor(10+80*(1-Math.exp(-elapsed/duration)))),"Penyedia sedang memproses "+(labels[kind]||"media")+"…");
  },900);
  return {
   start(){set(5,"Permintaan dikirim ke mesin AI…");},
+  stage(percent,description){set(Math.min(99,Math.max(0,Number(percent)||0)),description);},
   complete(){if(finished)return;window.clearInterval(timer);set(100,"Selesai · hasil telah diverifikasi");finished=true;},
   fail(message){if(finished)return;window.clearInterval(timer);finished=true;
    description.textContent="Gagal: "+String(message||"Penyedia tidak merespons.").slice(0,160);
@@ -741,6 +748,62 @@ function offerDeviceSpeech(text){
  });
  bubble.append(explanation,play);
 }
+function videoContinuityPrompt(text,index,total){
+ const basic=String(text||"")
+  .replace(/\b(?:durasi|selama|sepanjang|panjang)\s*\d{1,3}\s*(?:detik|menit|seconds?|minutes?)\b/gi," ")
+  .replace(/\b\d{1,3}\s*(?:detik|menit|seconds?|minutes?)\b/gi," ")
+  .replace(/\b(?:ukuran|rasio|format|aspect ratio)\s*(?:video\s*)?\d+\s*:\s*\d+\b/gi," ")
+  .replace(/\b(?:buatkan|buat|bikinkan|bikin)\s+(?:aku\s+)?video\s*/i,"")
+  .replace(/\s+/g," ").trim().slice(0,750);
+ return (basic||"Pemandangan sinematik")+"; Cinematic continuous visual sequence. "+
+  "Part "+(index+1)+" of "+total+". "+(index?
+   "Maintain the same subjects, environment, lighting, weather, visual style and camera movement as the previous segment. ":
+   "Introduce the scene naturally with smooth motion. ")+
+  "Use realistic motion, no text, no transitions to unrelated scenes.";
+}
+async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
+ const duration=videoRequestedDuration(text),count=Math.ceil(duration/20);
+ let targetThread=requestedThread;const clips=[];
+ for(let i=0;i<count;i++){
+  const seconds=Math.min(20,duration-i*20);
+  progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
+  const part=await post("video",{prompt:videoContinuityPrompt(text,i,count),
+   threadId:targetThread,model:modelChoice.value,effort:effortChoice.value,duration:seconds,aspectRatio:ratio});
+  if(!part.history?.saved||!part.history.message?.id)
+   throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
+  targetThread=part.history.threadId;
+  clips.push({url:part.video,messageId:part.history.message.id,userMessageId:part.history.userMessageId});
+  updateCredits(part.credits);
+  progress?.stage(5+Math.round((i+1)/count*55),"Klip "+(i+1)+"/"+count+" selesai · seluruh klip siap: "+(i+1)+"/"+count);
+ }
+ progress?.stage(63,"Seluruh "+count+" klip selesai · menyiapkan satu MP4…");
+ const joined=await post("video/stitch",{threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration});
+ if(!joined.jobId)throw Error("Server penggabung belum mengembalikan ID pekerjaan.");
+ progress?.stage(68,"Menyatukan klip otomatis di server FFmpeg…");
+ let ready=null;
+ for(let attempt=0;attempt<340;attempt++){
+  const next=await api("video/stitch?job="+encodeURIComponent(joined.jobId));
+  if(next.status==="failed")throw Error(next.error||"Penggabungan video tidak berhasil.");
+  const actual=Math.min(99,70+Math.round(Math.min(100,Number(next.progress)||0)*.29));
+  progress?.stage(actual,next.stage||"Menggabungkan MP4…");
+  if(next.status==="ready"&&next.fileReady){ready=next;break;}
+  await new Promise(resolve=>window.setTimeout(resolve,2200));
+ }
+ if(!ready)throw Error("Penggabungan video belum selesai. Periksa pekerjaan di server; MP4 belum siap.");
+ if(requestedView===viewVersion){
+  threadId=targetThread;pending.setMessageId?.(clips[0].userMessageId,targetThread);
+  const src="/api/ai/video/stitch?job="+encodeURIComponent(joined.jobId)+"&file=1&inline=1";
+  addVideo(src,text+" — MP4 gabungan "+duration+" detik · "+ratio);
+  const card=messages.lastElementChild,bubble=card?.querySelector(".ary-ai-bubble");
+  const download=document.createElement("a");download.className="ary-ai-download-link";
+  download.href="/api/ai/video/stitch?job="+encodeURIComponent(joined.jobId)+"&file=1";
+  download.textContent="↓ Unduh MP4 gabungan ("+duration+" detik)";
+  bubble?.append(download);
+  note("Video gabungan "+duration+" detik siap. Persentase 100% menandakan file MP4 selesai dirender. Unduh sebelum tautan kedaluwarsa.");
+  await listThreads();
+ }else note("Video gabungan siap. Hasil sementara ada di server, unduh sebelum kedaluwarsa.");
+ return {ready:true,threadId:targetThread,jobId:joined.jobId};
+}
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
@@ -760,7 +823,7 @@ async function send(){
  if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
  if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
  if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(voiceScript.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
- if(video&&isLongVideoRequest(text)){note("Permintaan video panjang melebihi batas satu klip (20 detik). Untuk 9 menit, buat storyboard dan beberapa klip lalu gabungkan di Video Editor. Kredit tidak dipotong.",true);return;}
+ if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
  if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoRequestedDuration(text)+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
  // Credits and model restrictions are validated on the server for all accounts.
  const requestedView=viewVersion,requestedThread=threadId;
@@ -802,6 +865,9 @@ async function send(){
   }else if(voice){
    const data=await post("voice",{text:voiceScript,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"});
    showMediaOutput(data,"voice",text,data.audio,pending,requestedView);updateCredits(data.credits);
+  }else if(video&&isLongVideoRequest(text)){
+   const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
+   await generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio:aspectRatio});
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
@@ -814,6 +880,7 @@ async function send(){
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text);
     if(file)window.ARYANZZFileWorkspace?.clear();
     if(data.freeMode&&data.free)free=data.free;
     note(data.provider&&data.provider!=="aryanzz"?"Jawaban dari "+({openai:"OpenAI · ChatGPT API",anthropic:"Anthropic · Claude API",gemini:"Google · Gemini API",groq:"GroqCloud API",openrouter:"OpenRouter",ensemble:"Gabungan 2 AI"}[data.provider]||"penyedia API")+" · "+data.engine+".":
@@ -868,21 +935,20 @@ async function showProfile(){
  try{
   const data=await api("profile");
   $("aryAiProfileNickname").value=data.persona?.displayName||"";
-  $("aryAiProfileStyle").value=data.persona?.style||"adaptive";
+  $("aryAiProfileStyle").value="adaptive";
   membership=data.membership||membership;updateCredits(data.balance);
  }catch(e){note(e.message,true);}
  $("aryAiProfileDialog").hidden=false;toggleHistory(false);
 }
 async function saveProfile(){
  try{
-  await post("profile",{displayName:$("aryAiProfileNickname").value,style:$("aryAiProfileStyle").value});
+  await post("profile",{displayName:$("aryAiProfileNickname").value,style:"adaptive"});
   $("aryAiProfileDialog").hidden=true;note("Preferensi gaya AI disimpan di akun.");
  }catch(e){note(e.message,true);}
 }
 function refreshProviderOptions(){
- for(const option of [...providerChoice.options]){
-  if(option.value!=="auto")option.remove();
- }
+ // Keep the actual provider options. Entitlements are enforced by server
+ // and each option's disabled state is updated from providerStatus.
  const only=providerChoice.querySelector('option[value="auto"]');
  if(only){only.disabled=false;only.textContent="ARYANZZ AI · Terpadu";providerChoice.value="auto";}
  const permitted=!!membership.active||ownerGatewayAccess;
@@ -926,7 +992,7 @@ function closeGatewaySettings(){
 }
 async function refreshGatewayKeys(){
  const data=await api("gateway/keys");
- ownerGatewayAccess=true;providers=data.providers||providers;refreshProviderOptions();
+ providers=data.providers||providers;refreshProviderOptions();
  $("aryAiKeyOwnerArea").hidden=false;$("aryAiOwnerLoginInfo").hidden=true;
  const list=$("aryAiKeyList");list.replaceChildren();
  for(const item of data.keys||[]){
@@ -956,11 +1022,12 @@ async function openGatewaySettings(){
   accountProviders=Array.isArray(settings.allowedProviders)?settings.allowedProviders:accountProviders;
   freeExternalChatEnabled=settings.freeExternalEnabled===true;
   refreshProviderOptions();
-  $("aryAiOwnerLoginInfo").hidden=ownerGatewayAccess;
-  if(ownerGatewayAccess)await refreshGatewayKeys();
+  const registered=!!window.aryanzzAuthUser&&window.aryanzzAuthUser.role!=="guest"&&!window.aryanzzAuthUser.localOnly;
+  $("aryAiOwnerLoginInfo").hidden=registered;
+  if(registered)await refreshGatewayKeys();
   else{
    $("aryAiKeyOwnerArea").hidden=true;
-   gatewayStatus("Akun ini belum terverifikasi sebagai Owner. Masuk dengan akun Owner untuk membuat API key ARYANZZ.");
+   gatewayStatus("API key pribadi tersedia setelah pendaftaran atau login akun ARYANZZ.");
   }
  }catch(error){
   $("aryAiKeyOwnerArea").hidden=true;$("aryAiOwnerLoginInfo").hidden=false;
@@ -981,7 +1048,7 @@ document.addEventListener("aryanzz:file-ready",()=>{
  if(busy){note("File siap, tetapi AI masih memproses permintaan sebelumnya. Kirim setelah selesai.",true);return;}
  void send();
 });
-prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();void send();}});
+prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send();}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
 videoDuration?.addEventListener("change",updateCost);

@@ -85,18 +85,18 @@ export async function reserveCredits(db,userId,cost,reason){
 export async function personaFor(db,userId){
  await ensureCreditSchema(db);
  const row=await db.prepare("SELECT display_name,style FROM ai_persona_settings WHERE user_id=?1").bind(userId).first();
- const style=allowedStyles.has(row?.style)?row.style:"adaptive";
+ const style="adaptive"; // Legacy styles converge to one context-adaptive experience.
  return {displayName:String(row?.display_name||""),style};
 }
 export async function savePersona(db,userId,body){
- const style=String(body?.style||"adaptive"),displayName=String(body?.displayName||"").trim().slice(0,48);
+ const style="adaptive",displayName=String(body?.displayName||"").trim().slice(0,48);
  if(!allowedStyles.has(style))return null;
  await ensureCreditSchema(db);
  await db.prepare("INSERT INTO ai_persona_settings(user_id,display_name,style,updated_at) VALUES(?1,?2,?3,?4) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,style=excluded.style,updated_at=excluded.updated_at").bind(userId,displayName,style,Date.now()).run();
  return {style,displayName};
 }
 export const personaInstruction=persona=>{
- const map={adaptive:"Sesuaikan tingkat formalitas, panjang jawaban, dan nada bicara dengan cara pengguna menulis tanpa mengasumsikan identitas, kondisi kesehatan, atau kepribadiannya.",
+ const map={adaptive:"Gunakan satu gaya Adaptif yang menggabungkan keramahan, bahasa gaul yang natural bila cocok, ringkas untuk pertanyaan sederhana, mendetail dan analitis untuk persoalan kompleks, serta profesional ketika konteks formal. Ikuti pilihan bahasa dan sapaan pengguna, jangan mengarang fakta, dan jangan menebak kepribadian, kondisi kesehatan atau emosi pengguna.",
  friendly:"Gunakan bahasa yang santai, hangat, dan tidak menggurui.",
  gaul:"Gunakan bahasa Indonesia gaul yang alami dan konsisten sepanjang percakapan ini, tidak kaku atau birokratis. Ikuti pilihan sapaan pengguna (aku/kamu atau gue/lo), jangan memaksakan slang dan jangan mengorbankan ketepatan fakta atau kode.",
  concise:"Jawab singkat, jelas, langsung ke tindakan yang berguna.",
