@@ -225,7 +225,12 @@
     bindNavigation();
     goto("home");
     setupToolSearch();setupDownloader();setupImageLab();setupTextExtras();
-    if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(r=>r.update().catch(()=>{})).catch(()=>{});
+    // A sandboxed iframe may expose the property but throw when accessed.
+    // Only the top-level ARYANZZ page should check for a PWA update.
+    if(window.self===window.top&&"serviceWorker" in navigator){
+      try{navigator.serviceWorker.ready.then(r=>r.update().catch(()=>{})).catch(()=>{});}
+      catch(error){console.warn("[ARYANZZ_PWA] unavailable in this context",String(error?.name||"Blocked"));}
+    }
     document.querySelector(".pill")?.setAttribute("title","ARYANZZ V25 Premium Experience");
   }
   init();
