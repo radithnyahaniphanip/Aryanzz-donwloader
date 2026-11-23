@@ -864,6 +864,8 @@ async function send(){
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const vision=attachment?.kind==="images";
+ const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
+ const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
  if(vision&&file){note("Kirim foto atau file teks secara terpisah agar analisis keduanya tidak tertukar.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
  const automatic=!vision&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
@@ -895,13 +897,23 @@ async function send(){
  progress?.start();
  prompt.value="";
  try{
-  if(vision){
+  if(enhancePhoto){
+   const resultCard=addMessage("assistant","Foto disesuaikan kualitasnya secara lokal.");
+   for(let i=0;i<attachment.photos.length;i++){
+    if(requestedView!==viewVersion)break;
+    const photo=attachment.photos[i],result=await window.ARYANZZPhotoEnhance.enhance(photo);
+    window.ARYANZZPhotoEnhance.render(resultCard,result,photo.name,i===0);
+   }
+   window.ARYANZZComposerAttachment?.clear();
+   note("Pemrosesan foto lokal selesai tanpa kredit AI. Simpan hasil di perangkat; gambar tidak diarsipkan pada server.");
+  }else if(vision){
    const data=await post("vision",{images:attachment.photos.map(x=>x.dataUrl),message:text,threadId:requestedThread});
    window.ARYANZZComposerAttachment?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    revealReply(answerCard);
     updateCredits(data.credits);note("Analisis foto selesai · tersimpan pada percakapan.");
    }
    await listThreads();
@@ -929,7 +941,12 @@ async function send(){
     pending.setMessageId?.(data.userMessageId,data.threadId);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
     if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
+    if(outputFormat){
+     try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
+     catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
+    }
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    revealReply(response);
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
     if(file)window.ARYANZZFileWorkspace?.clear();
