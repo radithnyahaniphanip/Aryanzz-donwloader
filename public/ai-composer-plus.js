@@ -17,6 +17,23 @@
   photos=[];renderPhotos();
   for(const id of ["aryAiCameraInput","aryAiPhotoInput"]){if($(id))$(id).value="";}
  }
+ function previewPhoto(photo){
+  const existing=document.getElementById("aryAiPhotoPreview");existing?.remove();
+  const overlay=document.createElement("div");overlay.id="aryAiPhotoPreview";
+  overlay.className="ary-ai-photo-preview";overlay.setAttribute("role","dialog");
+  overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Pratinjau foto");
+  const closeButton=document.createElement("button");closeButton.type="button";
+  closeButton.className="ary-ai-photo-preview-close";closeButton.textContent="✕ Tutup";
+  closeButton.setAttribute("aria-label","Tutup pratinjau foto");
+  const image=document.createElement("img");image.src=photo.dataUrl;
+  image.alt=photo.name||"Foto yang dipilih";
+  const closePreview=()=>{overlay.remove();document.removeEventListener("keydown",onKey);};
+  const onKey=event=>{if(event.key==="Escape")closePreview();};
+  closeButton.addEventListener("click",closePreview);
+  overlay.addEventListener("click",event=>{if(event.target===overlay)closePreview();});
+  overlay.append(closeButton,image);document.body.append(overlay);
+  document.addEventListener("keydown",onKey);closeButton.focus({preventScroll:true});
+ }
  function renderPhotos(){
   if(!chip)return;
   chip.replaceChildren();chip.hidden=!photos.length;
@@ -28,16 +45,16 @@
   const thumbs=document.createElement("div");thumbs.className="ary-ai-photo-grid";
   photos.forEach((photo,i)=>{
    const cell=document.createElement("div");cell.className="ary-ai-photo-tile";
+   const view=document.createElement("button");view.type="button";
+   view.className="ary-ai-photo-view";view.setAttribute("aria-label","Lihat foto "+(i+1));
    const img=document.createElement("img");img.src=photo.dataUrl;img.alt="Foto "+(i+1)+": "+photo.name;
-   const x=document.createElement("button");x.type="button";x.textContent="×";x.setAttribute("aria-label","Hapus foto "+(i+1));
+   view.append(img);view.addEventListener("click",()=>previewPhoto(photo));
+   const x=document.createElement("button");x.type="button";x.className="ary-ai-photo-remove";
+   x.textContent="×";x.setAttribute("aria-label","Hapus foto "+(i+1));
    x.addEventListener("click",()=>{photos.splice(i,1);renderPhotos();});
-   cell.append(img,x);thumbs.append(cell);
+   cell.append(view,x);thumbs.append(cell);
   });
   chip.append(thumbs);
-  const privacy=document.createElement("small");
-  privacy.className="ary-ai-photo-privacy";
-  privacy.textContent="Foto dikirim ke layanan analisis AI saat kamu menekan Kirim (Cloudflare atau Gemini cadangan bila tersedia). Foto tidak disimpan sebagai file permanen.";
-  chip.append(privacy);
  }
  const dataUrl=blob=>new Promise((resolve,reject)=>{
   const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));
