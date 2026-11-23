@@ -222,7 +222,7 @@ function chooseVideoModel(input,entitlement){
 function chooseModel(input,entitlement){
  const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Pilihan model atau tingkat kemampuan AI tidak dikenal."};
- if(!canUseProfile(profile,entitlement)||(!entitlement.active&&effort.id!=="low")){
+ if(!canUseProfile(profile,entitlement)){
   return {ok:false,code:"AI_MODEL_LOCKED",error:"Model atau tingkat kemampuan ini memerlukan membership yang sesuai dan masih aktif."};
  }
  return {ok:true,profile,effort};
@@ -551,7 +551,12 @@ export async function handleAIStudio(request,env){
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",
     error:"Penyedia ini tidak tersedia pada akses akun saat ini. API berbayar tidak digunakan otomatis untuk akun gratis."},403);
   let {profile,effort}=selection;
-  let cost=provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12,freeMode=false;
+  const effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
+  const externalModels=allowed.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p));
+  // Actual cross-review for high and above, not just a cosmetic slider.
+  // Never fan out to separately billed OpenAI for free user accounts.
+  const deepReview=effortRank>=2&&externalModels.length>=2;
+  let cost=deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12,freeMode=false;
   // Guard against burning through the owner's external free API limits.
   const sharedFree=!canUseExternal(user,membership)&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&
    allowed.some(p=>p!=="aryanzz");
@@ -633,10 +638,20 @@ export async function handleAIStudio(request,env){
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const codeInstruction=codeTask?
     " TUGAS KODING: Hasilkan kode lengkap yang bisa dijalankan. Untuk game/website gunakan SATU blok kode html dengan <!doctype html>, CSS dan JavaScript inline, semua tag ditutup dan kontrol sentuh berfungsi. Jika pengguna melampirkan file dan meminta revisi, tampilkan isi file lengkap versi baru; jangan potong kode atau ganti dengan placeholder.":"";
-   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction;
-   const model=await runFederatedChat(env,provider,messages,{
-    allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(2100,Math.max(700,effort.output)),
-    freeOnly:!canUseExternal(user,membership),ensemble:provider==="ensemble",
+   const analysisInstructions=[
+    "Jawab langsung dan singkat; jangan mengarang fakta.",
+    "Jelaskan alasan dan contoh yang relevan sebelum menyimpulkan.",
+    "Analisis pertanyaan, periksa asumsi, berikan alasan yang dapat diverifikasi, dan cek solusi.",
+    "Pertimbangkan alternatif, uji konsistensi jawaban dan periksa risiko kesalahan.",
+    "Bandingkan solusi dari sudut berbeda, kritisi kekurangan, dan perbaiki kesimpulan.",
+    "Susun solusi mendalam, lakukan audit asumsi serta ketidakpastian, dan berikan langkah implementasi.",
+    "Utamakan ketelitian; bandingkan bukti, periksa alternatif dan keterbatasan sebelum hasil akhir."
+   ];
+   const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
+   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand;
+   const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
+    allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
+    freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",
     validate:result=>!!result?.text&&!hasIncompleteCode(result.text)&&
      !isIncompleteAnswer(result.text,result.finishReason),
     local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask})
