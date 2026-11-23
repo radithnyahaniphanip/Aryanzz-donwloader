@@ -171,8 +171,11 @@ function updateCost(){
  const deeper=premiumPricing&&effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
  const chatCost=premiumPricing?(deeper?24:autoMayUseExternal?12:(listed?.chat??COST.chat)):
   (listed?.chat??COST.chat);
+ const exactMath=!image&&!video&&!voice&&!music&&
+  !window.ARYANZZComposerAttachment?.current()?.kind&&
+  !window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZRichText?.isElementaryEquation?.(text)===true;
  const cost=window.ARYANZZComposerAttachment?.current()?.kind==="images"?5*window.ARYANZZComposerAttachment.current().photos.length:video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
-  image?(listed?.image??COST.image):chatCost;
+  image?(listed?.image??COST.image):exactMath?1:chatCost;
  $("aryAiCost").textContent=hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
