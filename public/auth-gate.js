@@ -456,11 +456,15 @@
         users[index].salt = salt; users[index].iterations = 100000;
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
       }
+      // Preserve the verified, server-issued account identifier before clearing
+      // reset state. Using normalizedEmail() here lowercased ID accounts and
+      // could leave the login form pointing at the wrong identity.
+      const verifiedLoginIdentity = resetUsesIdAccount ? String(resetVerifiedUserId||"").toUpperCase() : email;
       resetVerifiedUserId = ""; resetDeviceToken = ""; resetUsesLocalAccount = false; resetUsesIdAccount = false;
       $("aryResetPassword").value = ""; $("aryResetPasswordConfirm").value = "";
       $("aryResetPassword").disabled = true; $("aryResetPasswordConfirm").disabled = true;
       $("aryLoginPassword").value = "";
-      mode("login"); $("aryLoginIdentifier").value = email;
+      mode("login"); $("aryLoginIdentifier").value = verifiedLoginIdentity;
       say("✓ Reset password berhasil. Silakan masuk menggunakan ID/email dan password baru.");
     } catch (error) { say(error.message, true); }
     finally { button.disabled = false; if (resetVerifiedUserId) button.textContent = "Simpan Password Baru"; }

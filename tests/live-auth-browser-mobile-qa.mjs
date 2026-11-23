@@ -80,13 +80,21 @@ try{
  const resetData=await resetDone.json().catch(()=>({}));
  assert.equal(resetDone.status(),200,"UI password reset failed: "+(resetData.code||resetData.error||"unknown"));
  await page.locator("#aryLoginForm").waitFor({state:"visible",timeout:10000});
+ const autoIdentity=await page.locator("#aryLoginIdentifier").inputValue();
+ assert.equal(autoIdentity.toUpperCase(),id,"Password reset must prefill the exact verified account ID");
  log("reset","PASS original-device password reset through mobile UI");
  await page.locator("#aryLoginIdentifier").fill(id);
  await page.locator("#aryLoginPassword").fill(newPassword);
  pending=apiResponse("login");
  await page.locator("#aryLoginSubmit").click();
  const relogin=await pending;
- assert.equal(relogin.status(),200,"Login with new password failed");
+ const lastSent=JSON.parse(relogin.request().postData()||"{}");
+ const lastData=await relogin.json().catch(()=>({}));
+ log("relogin","HTTP "+relogin.status()+" code="+(lastData.code||"ok")+
+  " accountIdMatches="+(String(lastSent.identifier||"").toUpperCase()===id));
+ assert.equal(String(lastSent.identifier||"").toUpperCase(),id,
+  "Browser sent the wrong account ID after reset");
+ assert.equal(relogin.status(),200,"Login with new password failed: "+(lastData.code||lastData.error||"unknown"));
  await page.waitForFunction(()=>window.aryanzzAuthUser?.id, null,{timeout:12000});
  assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),id);
  await logOut();
