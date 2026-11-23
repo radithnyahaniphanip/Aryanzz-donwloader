@@ -316,7 +316,7 @@
   return data;
  }
  async function attach(card,userText,serverIntent=null){
-  const intent=serverIntent&&serverIntent.kind==="media"&&typeof serverIntent.query==="string"?
+  const intent=serverIntent&&["media","video","playlist"].includes(serverIntent.kind)&&typeof serverIntent.query==="string"?
    serverIntent:intentOf(userText);
   if(!intent||!card||!card.isConnected||card.querySelector(".ary-ai-media-finder"))return;
   // Replace previous discovery cards in this view when the user changes
@@ -324,7 +324,9 @@
   host.querySelectorAll(".ary-ai-media-finder").forEach(old=>old.remove());
   const area=el("section","ary-ai-media-finder");
   area.setAttribute("aria-label","Pencarian lagu, video dan playlist");area.setAttribute("aria-live","polite");
-  const title=el("strong","ary-ai-media-heading",intent.kind==="playlist"?"☷ Playlist":intent.recommendations?"♫ Pilihan lagu":"♫ "+String(intent.displayQuery||"Hasil lagu").slice(0,60));
+  const title=el("strong","ary-ai-media-heading",intent.kind==="playlist"?"☷ Playlist":
+   intent.kind==="video"?"▶ "+String(intent.displayQuery||"Video").slice(0,60):
+   intent.recommendations?"♫ Pilihan lagu":"♫ "+String(intent.displayQuery||"Hasil lagu").slice(0,60));
   const hint=el("p","ary-ai-media-hint","Mencari lagu di sumber publik…");
   const results=el("div","ary-ai-media-results");
   area.append(title,hint,results);card.append(area);
@@ -353,7 +355,7 @@
       }else hint.textContent="Lirik belum teridentifikasi. Menampilkan hasil judul/kata kunci terkait.";
      }catch{hint.textContent="Indeks lirik belum tersedia. Mencari rekaman terkait lewat judul/kata kunci.";}
     }
-    const isArtist=String(query||"").trim().split(/\s+/).length<=3&&intent.kind!=="lyrics";
+    const isArtist=intent.kind!=="video"&&String(query||"").trim().split(/\s+/).length<=3&&intent.kind!=="lyrics";
     const searches=await Promise.allSettled([
      search("/api/search",query),
      ...(isArtist?[search("/api/search",query+" official music video")]:[]),
@@ -375,12 +377,13 @@
     hint.textContent="Belum ditemukan "+(intent.kind==="playlist"?"playlist":"video atau lagu")+" yang dapat diputar dari hasil pencarian publik.";
     return;
    }
-   hint.textContent="Tekan Putar untuk mendengarkan. File unduhan hanya muncul bila formatnya terverifikasi.";
+   hint.textContent=intent.kind==="video"?"Pilih Putar untuk menonton di sini. Unduhan memakai format sumber yang tersedia.":
+    "Tekan Putar untuk mendengarkan. MP3 dibuat dari audio sumber jika mesin mengizinkan.";
    for(const item of clean.slice(0,intent.recommendations?3:4)){
     const result=resultCard(item,kind,card.dataset.threadId,results.childElementCount===0);if(result)results.append(result);
    }
   }catch(error){
-   if(area.isConnected)hint.textContent="Lagu belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
+   if(area.isConnected)hint.textContent="Konten belum ditemukan: "+String(error?.message||"sumber tidak tersedia").slice(0,110);
   }
  }
  function restore(card,threadId){
