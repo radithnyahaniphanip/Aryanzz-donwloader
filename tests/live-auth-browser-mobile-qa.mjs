@@ -34,6 +34,16 @@ try{
  assert.equal(await page.locator("#aryRegAssignedId").getAttribute("name"),"username",
    "Password manager must pair the password with ARYANZZ ID, not the full name");
  log("opening","PASS mobile first-visit ID/email signup/login tabs");
+ const firstGuest=await page.locator("#aryRegAssignedId").inputValue();
+ await page.reload({waitUntil:"domcontentloaded",timeout:45000});
+ await page.waitForFunction(()=>window.aryanzzAuthUser?.role==="guest",null,{timeout:20000});
+ await page.waitForFunction(()=>document.querySelector("#aryAuthGate")?.hidden===true,null,{timeout:20000});
+ assert.equal(await page.evaluate(()=>window.aryanzzAuthUser.id),firstGuest,
+  "Returning guest must keep the exact server-backed device ID");
+ log("guest-refresh","PASS returning guest ID restored without automatic signup modal");
+ await page.evaluate(()=>window.ARYANZZAccount.open("register"));
+ await page.locator("#aryRegisterForm").waitFor({state:"visible",timeout:10000});
+ await page.waitForFunction(()=>/^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value||""),null,{timeout:16000});
  await page.locator("#aryRegName").fill("ARYANZZ MOBILE QA "+new Date().toISOString().slice(0,10));
  await page.locator("#aryRegPassword").fill(password);
  await page.locator("#aryRegPasswordConfirm").fill(password);
