@@ -30,23 +30,6 @@ function localizeAutomaticNote(note){
 }
 // Older persisted messages lack a reliable delivery timestamp. Clear those
 // one time rather than falsely granting them a new 20-minute lifetime.
-items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)&&!String(x.id||"").startsWith("v2-auto-"))
- .map(x=>tidyReleaseItem(localizeAutomaticNote(x)))
- .filter(x=>Number(x.createdAt)>Date.now()-NOTIFICATION_TTL_MS&&Number(x.createdAt)<=Date.now()+5000)
- .slice(0,80);
-let seenRelease=getJSON(SEEN_KEY,[]);if(!Array.isArray(seenRelease))seenRelease=[];
-const safeWrite=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
-const store=()=>safeWrite(KEY,items.slice(0,80));
-function pruneExpired(){
- const fresh=items.filter(item=>Number(item.createdAt)>Date.now()-NOTIFICATION_TTL_MS);
- if(fresh.length===items.length)return false;
- items=fresh;store();return true;
-}
-function countdownText(ms){
- const seconds=Math.max(0,Math.ceil(ms/1000));
- return "Hapus otomatis dalam "+String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
-}
-store(); // Persist removal of retired advertising-release notifications.
 // Old release-feed text contains raw internal filenames and duplicate
 // phrases. Keep useful changes readable on small Android displays.
 const shorten=(value,max=180)=>{
@@ -76,6 +59,23 @@ function tidyReleaseItem(item){
  const body="Rangkuman perbaikan terbaru. Ketuk rincian untuk membaca setiap perubahan.";
  return {...item,title,body,details:[...new Set(details)]};
 }
+items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)&&!String(x.id||"").startsWith("v2-auto-"))
+ .map(x=>tidyReleaseItem(localizeAutomaticNote(x)))
+ .filter(x=>Number(x.createdAt)>Date.now()-NOTIFICATION_TTL_MS&&Number(x.createdAt)<=Date.now()+5000)
+ .slice(0,80);
+let seenRelease=getJSON(SEEN_KEY,[]);if(!Array.isArray(seenRelease))seenRelease=[];
+const safeWrite=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
+const store=()=>safeWrite(KEY,items.slice(0,80));
+function pruneExpired(){
+ const fresh=items.filter(item=>Number(item.createdAt)>Date.now()-NOTIFICATION_TTL_MS);
+ if(fresh.length===items.length)return false;
+ items=fresh;store();return true;
+}
+function countdownText(ms){
+ const seconds=Math.max(0,Math.ceil(ms/1000));
+ return "Hapus otomatis dalam "+String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+}
+store(); // Persist removal of retired advertising-release notifications.
 const node=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e};
 const unread=()=>items.filter(x=>!x.read).length;
 const updateBadge=()=>{const n=unread();badge.hidden=!enabled()||!n;badge.textContent=n>99?"99+":String(n)};
