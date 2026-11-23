@@ -48,9 +48,18 @@ assert.equal(musicLookupIntent("cariin lagu Tulus")?.query,"Tulus");
 assert.equal(musicLookupIntent("kenapa lagu muncul sendiri saat refresh"),null);
 assert.equal(musicLookupIntent("buat musik original jazz"),null,"Generation must not trigger music search");
 assert.ok(server.includes("mediaLookup,credits:await visibleAiCredits")&&server.includes("spent:0"),"Public music discovery must not debit AI inference credits");
-assert.ok(client.includes("verifiedDirectFile(item,desiredMode)"),"Direct MP3/MP4 links require verified real files");
+assert.equal(musicLookupIntent("aku mau lagu tulus")?.query.toLowerCase(),"tulus","Natural request should bypass 7-credit generic AI chat");
+assert.equal(musicLookupIntent("mau musik Tulus")?.query,"Tulus");
+assert.equal(musicLookupIntent("Tulus","aku mau lagu dong")?.query,"Tulus");
+assert.ok(client.includes('downloadFromCard(item,desiredMode,download,feedback)'),"Both download buttons must initiate same-card checks");
+assert.ok(client.includes('["audio","↓ Unduh MP3"]')&&client.includes('["video","↓ Unduh MP4"]'),"MP3 and MP4 actions must be visible before a file is available");
+assert.ok(client.includes("const direct=verifiedDirectFile(item,mode)")||client.includes("let direct=verifiedDirectFile(item,mode)"),"Direct files must be verified");
+assert.ok(client.includes('probe.searchParams.set("probe","1")'),"File signature must be probed before download");
+assert.ok(client.includes('document.body.append(link);link.click();link.remove();'),"Authorized downloads go to Chrome without a homepage hop");
 assert.ok(!client.includes('window.aryanzzShowPanel("home")'),"Music download must never jump to the homepage");
-assert.ok(client.includes('download.href=file'),"Authorized downloads must go straight to Chrome");
+assert.ok(client.includes('ary-ai-media-featured'),"Featured album-art music card required");
+assert.ok(css.includes('ary-ai-music-bars')&&css.includes('aryAiWave'),"Active song card visual animation required");
+assert.ok(client.includes('scoreMatch(b,intent.query)-scoreMatch(a,intent.query)'),"Artist results must rank official channels above covers");
 
 const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
  method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-invalid-2026"},
