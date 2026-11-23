@@ -747,7 +747,7 @@ export async function handleAuthRequest(request, env) {
     if(!String(env.AUTH_EMAIL_FROM||"").trim())missingRegistration.push("AUTH_EMAIL_FROM");
     if(!registrationAllowed)missingRegistration.push("AUTH_PUBLIC_ACCOUNTS_ENABLED");
     const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
-    const emailSandboxMode=/onboarding@resend\\.dev/i.test(String(env.AUTH_EMAIL_FROM||""));
+    const emailSandboxMode=/onboarding@resend\.dev/i.test(String(env.AUTH_EMAIL_FROM||""));
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
