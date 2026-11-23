@@ -95,8 +95,8 @@ assert.ok(costBlock.includes('image?(listed?.image??COST.image)'),
  "An image request typed into chat must display the image price, not the chat price");
 assert.ok(!costBlock.includes('if(voice&&!voiceScript){note('),
  "An unfinished voice command must not crash or block the UI during typing");
-assert.ok(client.includes("data.usingFallback")&&client.includes("data.engine"),
- "When an engine falls back, disclose which provider served the answer");
+assert.ok(client.includes("data.usingFallback")&&!client.includes("data.engine"),
+ "Fallbacks should be disclosed without revealing internal model identifiers in chat");
 assert.ok(client.includes("offerDeviceSpeech(voiceScript)")&&client.includes("bukan file MP3"),
  "Failed online TTS should offer honest local phone playback, not fake an MP3");
 for(const official of ["https://www.youtube-nocookie.com/embed/","https://open.spotify.com/embed/",
