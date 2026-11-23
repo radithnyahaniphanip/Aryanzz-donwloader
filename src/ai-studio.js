@@ -178,11 +178,11 @@ async function memberForMode(db,user,body){
  return {tier:"max",period:"yearly",active:true,testOnly:true,expiresAt:QA_AI_END,sourceOrderId:null};
 }
 const qaDenied=()=>reply({ok:false,code:"QA_ACCOUNT_ONLY",error:"Pengujian MAX hanya diizinkan untuk akun QA yang diverifikasi server."},403);
-export async function reserveAiRequest(db,user,membership,cost,kind,reason){
+export async function reserveAiRequest(db,user,membership,cost,kind,reason,{now=Date.now()}={}){
  if(membership?.testOnly){
   // Never fall back to the paid wallet when a QA action or daily test
   // allowance is exhausted. A failed QA request must cost zero real credits.
-  return reserveQaAiCredits(db,user.id,cost,kind);
+  return reserveQaAiCredits(db,user.id,cost,kind,now);
  }
  return reserveCredits(db,user.id,cost,reason);
 }
