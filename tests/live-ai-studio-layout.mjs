@@ -138,25 +138,21 @@ async function check(browser,label,width,height,mobile){
    // regular chat/media composer with temporary account-scoped credits.
    await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
    await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:10000});
-   // Exercise the exact phone composer (+) file workflow, without sending
-   // user file contents to any provider or charging credits.
-   await page.waitForFunction(()=>!!window.ARYANZZFileWorkspace,null,{timeout:7000});
+   // The customer selects a file directly; AI sends it automatically and
+   // returns a downloadable revised file, without opening a manual editor.
+   await page.waitForFunction(()=>!!window.ARYANZZFileWorkspace&&!!window.ARYANZZDocumentImport,null,{timeout:7000});
    await page.locator("#aryAiComposerPlus").click();
-   await page.locator("#aryAiPlusNewFile").click();
-   await page.locator("#aryAiFileWorkspace").waitFor({state:"visible",timeout:5000});
-   await page.locator("#aryAiFileName").fill("game-contoh.html");
-   await page.locator("#aryAiFileContent").fill("<!doctype html><html><body><h1>Game lokal</h1></body></html>");
-   await page.locator("#aryAiFileAttach").click();
-   await page.locator("#aryAiFileWorkspace").waitFor({state:"hidden",timeout:5000});
-   await page.locator("#aryAiFileChip").waitFor({state:"visible",timeout:5000});
-   const localFile=await page.evaluate(()=>window.ARYANZZFileWorkspace.current());
-   assert.equal(localFile.name,"game-contoh.html");
-   assert.match(localFile.content,/Game lokal/);
-   await page.locator("#aryAiComposerPlus").click();
-   await page.locator("#aryAiPlusEditFile").click();
-   assert.match(await page.locator("#aryAiFileContent").inputValue(),/Game lokal/,
-    "Opening File Editor must not discard local HTML source");
-   await page.locator("#aryAiFileClose").click();
+   await page.locator("#aryAiPlusFile").waitFor({state:"visible",timeout:5000});
+   assert.equal(await page.locator("#aryAiPlusNewFile").isVisible(),false);
+   assert.equal(await page.locator("#aryAiPlusEditFile").isVisible(),false);
+   await page.locator("#aryAiFileInput").setInputFiles({
+    name:"game-contoh.html",mimeType:"text/html",
+    buffer:Buffer.from("<!doctype html><html><body><h1>Game lokal</h1></body></html>")
+   });
+   const revised=page.locator("#aryAiMessages .ary-ai-result-file").last();
+   await revised.locator("a[download]").waitFor({state:"visible",timeout:15000});
+   assert.match(await revised.locator("a[download]").getAttribute("download"),/game-contoh-revisi\\.html/);
+   assert.equal(await page.locator("#aryAiFileWorkspace").isVisible(),false);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiPlusPlugin").click();
    await page.locator("#aryAiPlugins").waitFor({state:"visible",timeout:5000});
@@ -164,9 +160,9 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiToolsList .ary-plugin-entry").filter({hasText:"Game HTML5"}).click();
    assert.match(await page.locator("#aryAiPrompt").inputValue(),/game HTML5 satu berkas/i);
    assert.equal(await page.locator("#aryAiPlugins").isVisible(),false);
-   await page.evaluate(()=>window.ARYANZZFileWorkspace.clear());
-   assert.equal(await page.locator("#aryAiFileChip").isVisible(),false);
-   console.log("PASS "+label+" +file workspace edit/attach and real native Game HTML5 plugin routing");
+   const providers=await page.locator("#aryAiProvider option").allTextContents();
+   assert.equal(providers.length,1,"Mobile provider menu must show only unified ARYANZZ AI");
+   console.log("PASS "+label+" +file automatic review and reply attachment, unified model and native Game HTML5 plugin");
 
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
    assert.equal(await page.locator("#aryAiQaToggle").count(),0,"No owner-only testing button in public AI Studio");
