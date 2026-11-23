@@ -933,7 +933,7 @@ function closeGatewaySettings(){
 }
 async function refreshGatewayKeys(){
  const data=await api("gateway/keys");
- ownerGatewayAccess=true;providers=data.providers||providers;refreshProviderOptions();
+ providers=data.providers||providers;refreshProviderOptions();
  $("aryAiKeyOwnerArea").hidden=false;$("aryAiOwnerLoginInfo").hidden=true;
  const list=$("aryAiKeyList");list.replaceChildren();
  for(const item of data.keys||[]){
@@ -963,11 +963,12 @@ async function openGatewaySettings(){
   accountProviders=Array.isArray(settings.allowedProviders)?settings.allowedProviders:accountProviders;
   freeExternalChatEnabled=settings.freeExternalEnabled===true;
   refreshProviderOptions();
-  $("aryAiOwnerLoginInfo").hidden=ownerGatewayAccess;
-  if(ownerGatewayAccess)await refreshGatewayKeys();
+  const registered=!!window.aryanzzAuthUser&&window.aryanzzAuthUser.role!=="guest"&&!window.aryanzzAuthUser.localOnly;
+  $("aryAiOwnerLoginInfo").hidden=registered;
+  if(registered)await refreshGatewayKeys();
   else{
    $("aryAiKeyOwnerArea").hidden=true;
-   gatewayStatus("Akun ini belum terverifikasi sebagai Owner. Masuk dengan akun Owner untuk membuat API key ARYANZZ.");
+   gatewayStatus("API key pribadi tersedia setelah pendaftaran atau login akun ARYANZZ.");
   }
  }catch(error){
   $("aryAiKeyOwnerArea").hidden=true;$("aryAiOwnerLoginInfo").hidden=false;
