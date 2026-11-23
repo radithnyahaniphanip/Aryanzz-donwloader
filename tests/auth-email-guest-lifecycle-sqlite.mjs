@@ -89,7 +89,7 @@ try{
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  assert.ok(ui.includes('function selectedRegisterMethod()'));
  assert.ok(ui.includes('config.emailSandboxMode'));
- assert.ok(ui.includes('selectedRegisterMethod()==="email"'));
+ assert.ok(ui.includes('config.publicEmailRegistrationReady===true'));
  assert.ok(html.includes('id="aryRegMethod"'));
  console.log("PASS: Resend OTP email signup keeps guest ID, blocks forged device, login, device reset, password rotation, and login again");
 }finally{globalThis.fetch=fetchOriginal;db.close();}
