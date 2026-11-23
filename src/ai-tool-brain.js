@@ -37,7 +37,9 @@ export function toolBrainFor(message,overrides=[]){
   // The model handles first-party writing, coding, translation, tutoring, data
   // reasoning and troubleshooting in the conversation itself. A list of
   // unrelated site panels is not an executable plugin.
-  recommendations:recommendations.filter(x=>/^(codeToApk|audioStudio|editor|imageTools|qrTools|mediaStudio)$/.test(x.panel)),
+  // Local file processors remain discoverable when actual file input is
+  // necessary. Text-only tasks are still completed directly in conversation.
+  recommendations,
   context:"ARYANZZ AI adalah pusat kemampuan bawaan. Permintaan teks seperti membuat kode, program, analisis data CSV/JSON, terjemahan, review kode, menulis dokumen, belajar, troubleshooting, HTML/game dan rancangan UI harus langsung DIKERJAKAN di jawaban chat; jangan menyuruh pengguna memilih menu Alat & Plugin. "+
    "Daftar kemampuan bawaan untuk pemahaman (sebagian editor memerlukan file dari perangkat): "+
    directory.map(t=>t.name+": "+t.description).join("; ").slice(0,2600)+
