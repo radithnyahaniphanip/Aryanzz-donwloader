@@ -78,8 +78,14 @@ try{
  await page.locator("#aryAiPlusThink").click();
  await page.locator("#aryAiThinkingPanel").waitFor({state:"visible",timeout:10000});
  assert.equal(await page.locator("#aryAiEffortChoices button").count(),7,"Seven reasoning efforts must be displayed");
+ // Test the fail-closed initial rendering and then the fully reconciled D1
+ // membership. Neither state may expose Medium to a Free account.
  assert.equal(await page.locator("#aryAiEffortChoices button").first().isDisabled(),false);
- assert.equal(await page.locator("#aryAiEffortChoices button").nth(1).isDisabled(),true,"Premium thinking must remain locked for Free");
+ assert.equal(await page.locator("#aryAiEffortChoices button").nth(1).isDisabled(),true,
+  "Premium thinking must not unlock before wallet entitlements load");
+ await page.waitForFunction(()=>window.ARYANZZAiWalletReady===true,null,{timeout:20000});
+ assert.equal(await page.locator("#aryAiEffortChoices button").nth(1).isDisabled(),true,
+  "Premium thinking must remain locked after Free entitlement loads");
  await page.locator("#aryAiFileInput").setInputFiles({
   name:"aryanzz-qa.txt",mimeType:"text/plain",buffer:Buffer.from("UJI ARYANZZ: analisis file dari menu plus","utf8")
  });
