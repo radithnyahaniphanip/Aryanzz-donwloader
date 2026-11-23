@@ -17,8 +17,10 @@ const auth=await parse(authResponse);
 assert.equal(auth.ok,true);
 assert.equal(auth.schemaReady,true,"Production D1 schema must be initialized, not merely bound");
 assert.deepEqual(auth.missingTables,[],"All required auth tables must exist");
-assert.equal(auth.captchaRequired,false,
-  "Live account login and registration must not require CAPTCHA");
+assert.equal(auth.captchaRequired,true,
+  "Production login must require configured Cloudflare Turnstile verification");
+assert.equal(auth.captchaSetupNeeded,false,"Turnstile site key and private server secret must both be configured");
+assert.ok(typeof auth.captchaSiteKey==="string"&&auth.captchaSiteKey.startsWith("0x4"),"Only the public Turnstile site key is exposed to login UI");
 assert.equal(auth.loginReady,true,
   "Login should be available when production D1 and session secret are present");
 assert.deepEqual(auth.missingLogin,[],
