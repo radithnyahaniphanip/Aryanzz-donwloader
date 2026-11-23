@@ -4,7 +4,7 @@ import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
-import {verifyGeneratedMedia} from "./ai-media-probe.js";
+import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
@@ -642,7 +642,7 @@ export async function handleAIStudio(request,env){
    const uri=String(output?.result?.audio||output?.audio||"");
    const audio=validatePublicUrl(uri);
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
-   await verifyGeneratedMedia(audio.href,"audio");
+   await verifyGeneratedMediaReady(audio.href,"audio");
    const history=await savedMediaSafe(db,user,body,"music",prompt,audio.href);
    return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"google/lyria-3",effort:effort.id,duration:30,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
@@ -688,7 +688,7 @@ export async function handleAIStudio(request,env){
    const uri=String(output?.result?.audio||output?.audio||"");
    let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
-   await verifyGeneratedMedia(audio.href,"audio");
+   await verifyGeneratedMediaReady(audio.href,"audio");
    const history=await savedMediaSafe(db,user,body,"voice",text,audio.href);
    return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"xai/grok-tts",effort:effort.id,language:lang,voice,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
@@ -743,7 +743,7 @@ export async function handleAIStudio(request,env){
    const uri=String(output?.result?.video||output?.video||"");
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
-   await verifyGeneratedMedia(video.href,"video");
+   await verifyGeneratedMediaReady(video.href,"video");
    const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
    return reply({ok:true,video:video.href,format:"mp4",prompt,model:profile.id,engine:"pruna/p-video",effort:effort.id,duration,aspectRatio:ratio,
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});

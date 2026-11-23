@@ -39,3 +39,25 @@ export async function verifyGeneratedMedia(rawUrl,kind,{fetcher=fetch,timeoutMs=
  }
  throw mediaError("AI_MEDIA_LINK_UNVERIFIED");
 }
+
+
+/* Generated R2 object URLs can become readable shortly AFTER inference returns.
+ * Retry only HEAD/one-byte GET verification, never env.AI.run itself (which can
+ * incur a second upstream charge). Keep retries bounded and do not retry unsafe
+ * destinations or redirects. The calling route still refunds internal credits
+ * on the final failure. */
+export async function verifyGeneratedMediaReady(rawUrl,kind,{
+ fetcher=fetch,timeoutMs=3500,attempts=2,delayMs=650,
+ wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+}={}){
+ const count=Math.max(1,Math.min(3,Number.isInteger(attempts)?attempts:2));
+ for(let attempt=0;attempt<count;attempt++){
+  try{return await verifyGeneratedMedia(rawUrl,kind,{fetcher,timeoutMs});}
+  catch(error){
+   const temporary=["AI_MEDIA_LINK_UNREACHABLE","AI_MEDIA_LINK_NOT_PLAYABLE","AI_MEDIA_LINK_UNVERIFIED"].includes(String(error?.code||""));
+   if(!temporary||attempt===count-1)throw error;
+   await wait(Math.max(0,Math.min(2000,delayMs*(attempt+1))));
+  }
+ }
+ throw mediaError("AI_MEDIA_LINK_UNVERIFIED");
+}

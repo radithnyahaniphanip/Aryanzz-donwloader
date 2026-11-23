@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {AI_EFFORTS,videoCostForEffort,publicAiCatalog,profileOf} from "../src/ai-models.js";
-import {verifyGeneratedMedia} from "../src/ai-media-probe.js";
+import {verifyGeneratedMedia,verifyGeneratedMediaReady} from "../src/ai-media-probe.js";
 import {deviceSummaryFromHeaders} from "../src/visitor-analytics.js";
 import {hasIncompleteCode,isIncompleteAnswer} from "../src/ai-studio.js";
 import {handleAuthRequest} from "../src/auth.js";
@@ -30,6 +30,24 @@ await assert.rejects(verifyGeneratedMedia("https://media.example.com/a.mp4","vid
  fetcher:async()=>new Response(null,{status:302,headers:{location:"https://127.0.0.1/private"}})
 }),/AI_MEDIA_REDIRECT_UNSAFE/);
 
+
+let readinessCalls=0,readinessWaits=0;
+const lateFile=async(_url,options)=>{
+ readinessCalls++;
+ return readinessCalls<=2?new Response("not ready",{status:404,headers:{"content-type":"text/plain"}}):
+  new Response(null,{status:200,headers:{"content-type":"audio/mpeg","content-length":"4500"}});
+};
+assert.equal((await verifyGeneratedMediaReady("https://media.example.com/late-audio.mp3","audio",{
+ fetcher:lateFile,attempts:2,delayMs:0,wait:async()=>{readinessWaits++;}
+})).ok,true,"Generated audio should survive a transient 404 before R2 object propagation");
+assert.equal(readinessCalls,3,"Retry must recheck the URL, not invoke generation");
+assert.equal(readinessWaits,1,"Only one retry for the default two-attempt budget");
+let unsafeCalls=0;
+await assert.rejects(verifyGeneratedMediaReady("http://127.0.0.1/private","audio",{
+ fetcher:async()=>{unsafeCalls++;throw Error("No network");},attempts:3,wait:async()=>{}
+}),/AI_MEDIA_URL_INVALID/);
+assert.equal(unsafeCalls,0,"Unsafe URLs are rejected without retries");
+
 const ua="Mozilla/5.0 (Linux; Android 13; itel A666LN Build/TP1A.220624.014) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
 const device=deviceSummaryFromHeaders(new Headers({"user-agent":ua}));
 assert.equal(device.deviceType,"HP");assert.equal(device.operatingSystem,"Android");assert.equal(device.browser,"Chrome");
@@ -47,8 +65,8 @@ assert.equal(hasIncompleteCode("<html><body><h1>Hai</h1></body></html>"),false);
 
 const code=read("src/ai-studio.js"),browser=read("public/ai-studio.js"),auth=read("src/auth.js"),
  owner=read("public/owner.js"),html=read("public/index.html"),schema=read("src/auth-d1-bootstrap.js");
-assert.ok(code.includes("await verifyGeneratedMedia(audio.href,\"audio\")"),"Music/voice media must be verified");
-assert.ok(code.includes("await verifyGeneratedMedia(video.href,\"video\")"),"Video URL must be verified before success");
+assert.ok(code.includes("await verifyGeneratedMediaReady(audio.href,\"audio\")"),"Music/voice media must be verified");
+assert.ok(code.includes("await verifyGeneratedMediaReady(video.href,\"video\")"),"Video URL must be verified before success");
 assert.ok(code.includes("refundFailedAi(charged,reserved)"),"Provider failures must retry credit restoration");
 assert.ok(code.includes("creditsRefunded")&&code.includes("refundPending"),"Refund status must not be falsely reported as successful");
 assert.ok(browser.includes("const videoPriceMap={low:20,medium:24,high:28"),"Front-end video price must match server");
