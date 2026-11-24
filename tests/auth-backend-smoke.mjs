@@ -199,10 +199,10 @@ assert.doesNotMatch(authUI,/checkLocalCaptcha|takeCaptcha|loadCaptcha/,
   "Local signup and login must not require CAPTCHA");
 assert.match(authUI,/password !== confirm/,
   "Local-only signup must reject mismatched password confirmation");
-assert.match(authUI,/localOnly:true/,
-  "Local account must carry an explicit local-only flag and must not impersonate verified online identity");
-assert.match(authUI,/Buat akun lokal di HP ini/,
-  "Registration mode must clearly label local-only account creation");
-assert.ok(backend.includes("EMAIL_DELIVERY_NOT_CONFIGURED"),
-  "Online signup must continue to require a verified transactional email provider");
-console.log("ARYANZZ V2 public account backend, email verification and fail-closed security checks passed.");
+assert.ok(authUI.includes('post("/api/auth/guest/claim"'),
+  "Public signup must create a real server-backed ID instead of a local-only placeholder");
+assert.ok(authUI.includes("Daftar langsung dengan nama dan password"),
+  "Signup mode must clearly state that no OTP or phone is needed");
+assert.ok(backend.includes("SIGNUP_OTP_RETIRED")&&backend.includes("REGISTRATION_DISABLED"),
+  "Retired OTP routes must fail closed while owner can disable new registration");
+console.log("ARYANZZ V2 public ID/password account backend, device binding and fail-closed security checks passed.");
