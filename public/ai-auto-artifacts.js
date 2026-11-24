@@ -10,10 +10,13 @@
  const safeName=s=>String(s||"aryanzz-file").normalize("NFKD").replace(/[^\w .-]+/g,"")
   .trim().replace(/[ .]+/g,"-").slice(0,70)||"aryanzz-file";
  function intent(prompt){
-  const text=String(prompt||"").trim().slice(0,400);
-  if(/^(?:bagaimana|gimana|kenapa|apa itu|why|how|cara)\b/i.test(text))return null;
-  if(!/^(?:(?:tolong|coba|please|aku|saya|mohon)\s+){0,3}(?:buat(?:kan)?|bikin(?:in)?|susun|hasilkan|generate|export|ekspor|jadikan|ubah|konversi)\b/i.test(text))
-   return null;
+  const text=String(prompt||"").trim().slice(0,600);
+  if(/^(?:(?:tolong|coba|please)\s+)?(?:bagaimana|gimana|kenapa|apa itu|why|how|cara|jelaskan|analisis)\b/i.test(text))return null;
+  const command=text.replace(/^(?:(?:aku|saya|gue|gua|gw|kami)\s+(?:mau|ingin|pengen|pengin|pingin|minta|butuh)\s+|(?:tolong|coba|please|mohon|bantu\s+(?:aku|saya))\s+){0,4}/i,"");
+  if(!/^(?:buat(?:kan)?|buatin|bikin(?:in)?|susun|tulis(?:kan)?|hasilkan|generate|export|ekspor|jadikan|ubah|konversi|simpan)\b/i.test(command))return null;
+  // Do not turn an audio/video creation request into a document simply
+  // because the subject mentions a file format.
+  if(/^(?:buat(?:kan)?|buatin|bikin(?:in)?|hasilkan|generate)\s+(?:(?:sebuah|satu|a|an)\s+)?(?:video|musik|lagu|voice[\s-]*over|audio|animasi)\b/i.test(command))return null;
   const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b|\b(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b/i);
   const kind=String(match?.[1]||match?.[2]||"").toLowerCase();
   return ["pdf","docx","word","xlsx","excel","txt","text","md","markdown","csv","html","htm","json","svg","js","javascript","css","py","python","java","sql","xml","yaml","yml"].includes(kind)?
