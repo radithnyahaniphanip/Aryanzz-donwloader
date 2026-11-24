@@ -81,3 +81,6 @@ console.log("PASS three limited free profiles with paid advanced chat, media pri
 for(const [q,format] of [["Aku mau buatin file PDF tentang fisika","pdf"],["Tolong buatkan file Excel anggaran","xlsx"],["Buatkan file Word laporan","docx"],["Buatkan gambar ke file SVG","svg"],["Buat video tentang file PDF",null],["Tolong jelaskan cara membuat PDF",null]])assert.equal(artifacts.intent(q),format,q);
 assert.ok(client.includes('||file||outputFormat?"chat"'),"Explicit document format takes priority over generic image mode");
 console.log("PASS conversational file intent and media isolation");
+
+assert.equal(formulaContext.window.ARYANZZFormulaPoster.intent("Buatin gambar MTK tentang integral"),true);
+assert.equal(formulaContext.window.ARYANZZFormulaPoster.intent("Bagaimana cara membuat gambar rumus matematika?"),false);
