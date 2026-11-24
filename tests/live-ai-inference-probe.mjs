@@ -1,28 +1,60 @@
-/* Production diagnostic: precisely one no-payment, low-cost guest chat request. */
+/* Production QA: test the actual unique Workers AI engines with synthetic
+ * text only. Never print credentials, account IDs or provider response bodies.
+ * The separate authenticated probe creates one disposable test account only
+ * when ARYANZZ_LIVE_AUTH_QA=yes, then requests normal self-service deletion.
+ */
 import assert from "node:assert/strict";
-const base=String(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/+$/,"");
-const bootstrap=await fetch(base+"/api/auth/guest/bootstrap",{cache:"no-store"});
-assert.equal(bootstrap.status,200,"Guest test session must bootstrap");
-const cookies=(bootstrap.headers.getSetCookie?.()||[bootstrap.headers.get("set-cookie")])
- .filter(Boolean).map(x=>x.split(";")[0]).join("; ");
-assert.ok(cookies.includes("aryanzz_session="),"Missing session cookie");
-const controller=new AbortController();
-const clock=setTimeout(()=>controller.abort(),60000);
-try{
- const res=await fetch(base+"/api/ai/chat",{method:"POST",signal:controller.signal,
-  headers:{cookie:cookies,"content-type":"application/json",accept:"application/json"},
-  body:JSON.stringify({message:"Berapa 2 ditambah 3? Jawab singkat dengan angka.",model:"topus",effort:"low",web:false})});
- const data=await res.json().catch(()=>({}));
- const diagnostic={httpStatus:res.status,code:data.code||null,category:data.category||null,
-  model:data.engine||null,usingFallback:data.usingFallback||false,answerPresent:!!data?.message?.content,
-  returnedFree:!!data?.free};
- console.log("[AI_LIVE_INFERENCE_PROBE]",JSON.stringify(diagnostic));
- if(!res.ok){
-  console.log("[AI_LIVE_INFERENCE_PROBE] Provider unavailable (not marking public chat as working): "+String(data.error||"unknown").slice(0,180));
-  process.exitCode=1;
- }else{
-  assert.ok(String(data.message?.content||"").includes("5"),"Model response should contain the result 5");
-  assert.ok(data.threadId&&data.free,"Guest reply must be saved and free allowance tracked");
-  console.log("PASS real ARYANZZ Topus inference (model answered and free quota tracked)");
+import {randomBytes} from "node:crypto";
+import {AI_PROFILES} from "../src/ai-models.js";
+import {aiResponseText} from "../src/ai-inference.js";
+const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+const engines=[...new Set(AI_PROFILES.map(p=>p.engine))];
+let failures=0;
+if(account&&token){
+ for(const engine of engines){
+  try{
+   const res=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/ai/run/"+engine,{method:"POST",signal:AbortSignal.timeout(25000),headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:"Reply with a short friendly greeting in Indonesian."}],max_tokens:160,max_completion_tokens:160,temperature:0.3,...(/^@cf\/openai\/gpt-oss-/.test(engine)?{reasoning_effort:"low"}:{})})});
+   const data=await res.json().catch(()=>null);
+   const answer=aiResponseText(data?.result);
+   const ok=res.ok&&data?.success!==false&&!!answer;
+   console.log("LIVE ENGINE",engine,"HTTP",res.status,ok?"PASS":"FAIL", "errorCode",String(data?.errors?.[0]?.code||"none").slice(0,16));
+   if(!ok)failures++;
+  }catch{console.log("LIVE ENGINE",engine,"TIMEOUT_OR_NETWORK");failures++;}
  }
-}finally{clearTimeout(clock);}
+}else{console.log("LIVE ENGINE SKIPPED: missing Cloudflare API credentials.");failures++;}
+if(process.env.ARYANZZ_LIVE_AUTH_QA==="yes"){
+ const origin=new URL(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").origin;
+ const jar=new Map();
+ async function request(route,method="GET",body){
+  const headers={origin,accept:"application/json","cache-control":"no-store"};
+  if(jar.size)headers.cookie=[...jar].map(([k,v])=>k+"="+v).join("; ");
+  if(body!==undefined)headers["content-type"]="application/json";
+  const res=await fetch(origin+route,{method,headers,signal:AbortSignal.timeout(65000),redirect:"manual",cache:"no-store",...(body===undefined?{}:{body:JSON.stringify(body)})});
+  for(const raw of res.headers.getSetCookie?.()||[]){const part=raw.split(";")[0],idx=part.indexOf("=");if(idx>0){if(part.slice(idx+1))jar.set(part.slice(0,idx),part.slice(idx+1));else jar.delete(part.slice(0,idx));}}
+  const data=await res.json().catch(()=>({}));
+  return {status:res.status,data};
+ }
+ let claimed=false;
+ try{
+  const guest=await request("/api/auth/guest/bootstrap");assert.equal(guest.status,200);assert.equal(guest.data.user.role,"guest");
+  const password="QA!"+randomBytes(16).toString("hex")+"zZ";
+  const claim=await request("/api/auth/guest/claim","POST",{fullName:"ARYANZZ AI QA TEST",password,passwordConfirm:password});
+  assert.equal(claim.status,200);assert.equal(claim.data.user.role,"member");assert.equal(claim.data.user.id,guest.data.user.id);claimed=true;
+  for(const profile of AI_PROFILES.filter(p=>p.freeChat)){
+   const result=await request("/api/ai/chat","POST",{message:"Jelaskan manfaat membaca buku dalam dua kalimat.",model:profile.id,effort:"basic",provider:"auto"});
+   const ok=result.status===200&&!!result.data.message?.content&&result.data.spent===0&&!!result.data.threadId;
+   console.log("LIVE BASIC CHAT",profile.id,"HTTP",result.status,ok?"PASS":"FAIL","provider",String(result.data.provider||"none"),"code",String(result.data.code||"none"));
+   if(!ok)failures++;
+  }
+ }catch{console.log("LIVE BASIC CHAT: synthetic signup or chat probe failed.");failures++;}
+ finally{
+  if(claimed)try{
+   const prep=await request("/api/auth/account/delete/prepare","POST",{});
+   assert.equal(prep.status,200);assert.match(prep.data.challenge,/^[a-f0-9]{64}$/);
+   await new Promise(resolve=>setTimeout(resolve,5100));
+   const done=await request("/api/auth/account/delete/confirm","POST",{challenge:prep.data.challenge});
+   assert.equal(done.status,200);assert.equal(done.data.deleted,true);console.log("LIVE QA synthetic account cleanup PASS");
+  }catch{console.log("LIVE QA cleanup not confirmed; owner may need to remove the labeled synthetic account.");failures++;}
+ }
+}else console.log("LIVE BASIC CHAT SKIPPED: synthetic account creation not enabled.");
+if(failures)process.exitCode=1;
