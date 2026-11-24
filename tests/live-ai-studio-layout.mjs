@@ -223,16 +223,16 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator("#aryAiEffort").inputValue(),"astra-max",
     "Selecting Astra Max from chat (+) must update the actual hidden effort control");
    await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
-   assert.match(await page.locator("#aryAiCost").textContent(),/60 Credits \/ video 5 dtk/);
+   assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiVideoDuration").selectOption("20");
-   assert.match(await page.locator("#aryAiCost").textContent(),/240 Credits \/ video 20 dtk/);
+   assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
    await page.locator("#aryAiSend").click();
    await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
-   console.log("PASS registered UI mock: 7 efforts, correct 5/20-second cost, 9-minute safe rejection");
+   console.log("PASS registered UI mock: 7 efforts, local-only zero-credit cost, 9-minute safe rejection");
    // Free visual creation must be routed directly to the zero-credit renderer,
    // never to the paid video provider. Keep all requests mocked in this guest QA.
    let freeJobs=0;
