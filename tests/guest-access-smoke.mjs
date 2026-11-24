@@ -12,7 +12,7 @@ assert.ok(auth.includes("/api/auth/guest/bootstrap")&&auth.includes("async funct
 assert.ok(auth.includes('limited(request,"guest-bootstrap",60,60000)'),"Automatic guest ID creation must be rate-limited");
 assert.ok(auth.includes("INSERT INTO auth_device_lock_accounts")&&auth.includes("role,created_at,updated_at"),"Guest IDs must be linked to a server-side device lock and persistent auth row");
 assert.ok(!auth.includes("PUBLIC_LOGIN_DISABLED")&&auth.includes("AUTH_PUBLIC_ACCOUNTS_ENABLED"),"Public account login is enabled when configured and registration has a server-side kill switch");
-assert.ok(auth.includes("REGISTRATION_DISABLED")&&auth.includes("registrationReady"),"Public registration must remain gated by verified email configuration");
+assert.ok(auth.includes("REGISTRATION_DISABLED")&&auth.includes("registrationReady")&&auth.includes("const registrationReady=loginReady&&registrationAllowed"),"Public ID/password registration must be gated by the account server and registration kill switch, not a mail provider");
 assert.ok(auth.includes("auth_user_bans")&&auth.includes("ID kamu telah di-banned"),"Moderation must block the guest ID and show the banned state");
 assert.ok(auth.includes("Akunmu telah dipulihkan. Silakan buka kembali website ARYANZZ."),"Restoration must tell the visitor public access has returned");
 assert.ok(gate.includes("const ownerMode = false;")&&gate.includes("function openAccount")&&gate.includes("function closeAccount"),"Public account dialog must be optional and the retired admin-only route must stay disabled");
