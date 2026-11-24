@@ -4,6 +4,7 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
+const micButton=$("aryAiMic");
 const modeTrigger=$("aryAiModeTrigger"),modeMenu=$("aryAiModeMenu");
 const MODE_LABELS={chat:"✦ Percakapan",image:"🎨 Buat gambar",video:"🎬 Buat video",voice:"🎙️ Voice-over MP3",music:"🎹 Musik original MP3"};
 function syncModeChooser(){
@@ -52,6 +53,14 @@ let membership={active:false,tier:"free"},free={mode:"basic",windowLimit:false},
 let productMatrixRendered=false;
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
+const DRAFT_STORAGE_PREFIX="aryanzz:ai:draft:v1:";
+const draftKey=id=>DRAFT_STORAGE_PREFIX+(id||"new");
+function saveLocalDraft(id=threadId){
+ try{const value=String(prompt.value||"").slice(0,4500),key=draftKey(id);if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);}catch{}
+}
+function restoreLocalDraft(id=threadId){
+ try{const value=localStorage.getItem(draftKey(id))||"";if(value&&!prompt.value){prompt.value=value;prompt.dispatchEvent(new Event("input",{bubbles:true}));}}catch{}
+}
 const rememberedThread=()=>{
  try{const id=localStorage.getItem(LAST_THREAD_STORAGE)||"";return /^[a-f0-9-]{36}$/i.test(id)?id:null;}catch{return null;}
 };
@@ -418,6 +427,7 @@ function setBusy(value){
  busy=value;root.classList.toggle("ai-generating",!!value);const lockNavigation=value&&mode.value!=="chat";
  $("aryAiSend").disabled=value||!!moderation.blocked;$("aryAiNew").disabled=lockNavigation;
  $("aryAiNewTop").disabled=lockNavigation;$("aryAiDelete").disabled=value;
+  if(micButton)micButton.disabled=value;
  updateThreadSelection();
  mode.disabled=value;prompt.disabled=false;
  modelChoice.disabled=value;effortChoice.disabled=value;
@@ -650,6 +660,27 @@ function renderAssistantReply(body,content,{live=false}={}){
   pre.append(code);section.append(header,pre);body.append(section);
  }
 }
+let activeSpeechButton=null;
+function stopSpeechPlayback(){
+ if("speechSynthesis" in window)window.speechSynthesis.cancel();
+ if(activeSpeechButton){activeSpeechButton.textContent="🔊 Dengarkan";activeSpeechButton.setAttribute("aria-pressed","false");}
+ activeSpeechButton=null;
+}
+function speechPlainText(value){
+ return String(value||"").replace(/```[\\s\\S]*?```/g," blok kode dilewati ").replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g,"$1")
+  .replace(/https?:\\/\\/\\S+/g,"").replace(/^\\s{0,3}#{1,6}\\s*/gm,"").replace(/^\\s*[-*+]\\s+/gm,"")
+  .replace(/[*_~`]/g,"").replace(/\\s+/g," ").trim();
+}
+function readAloud(value,button){
+ if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance!=="function"){note("Pembacaan suara tidak didukung browser ini. Coba Chrome terbaru atau fitur pembaca layar perangkat.",true);return;}
+ if(activeSpeechButton===button){stopSpeechPlayback();return;}
+ stopSpeechPlayback();const plain=speechPlainText(value).slice(0,12000);
+ if(!plain){note("Tidak ada teks yang dapat dibacakan.",true);return;}
+ const utterance=new SpeechSynthesisUtterance(plain);utterance.lang="id-ID";utterance.rate=1;
+ utterance.onend=()=>{if(activeSpeechButton===button){activeSpeechButton=null;button.textContent="🔊 Dengarkan";button.setAttribute("aria-pressed","false");}};
+ utterance.onerror=()=>{if(activeSpeechButton===button){activeSpeechButton=null;button.textContent="🔊 Dengarkan";button.setAttribute("aria-pressed","false");}};
+ activeSpeechButton=button;button.textContent="⏹ Hentikan";button.setAttribute("aria-pressed","true");window.speechSynthesis.speak(utterance);
+}
 function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false){
  const content=asText(text),media=role==="assistant"?parseSavedMedia(content):null;
  const textToCopy=media?media.prompt+(media.url?"\n"+media.url:""):content;
@@ -671,8 +702,9 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false)
    b.addEventListener("click",handler);actions.append(b);return b;
   };
   action("Salin",()=>void copyChatText(textToCopy));
+  if(role==="assistant"&&!media){let speaker;speaker=action("🔊 Dengarkan",()=>readAloud(content,speaker));speaker.classList.add("ary-ai-speak");}
   if(role==="user")action("Edit & kirim ulang",()=>{
-   prompt.value=content;prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
+   prompt.value=content;prompt.dispatchEvent(new Event("input",{bubbles:true}));prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
   });
   const artifact=role==="assistant"&&!media?codeArtifactFrom(content):null;
   if(artifact){
@@ -1060,12 +1092,13 @@ async function deleteSelectedThreads(){
 }
 
 async function openThread(id){
+  saveLocalDraft();stopSpeechPlayback();
  if(busy&&mode.value!=="chat")return;
  const requestedView=++viewVersion;openingThread=true;
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
   if(requestedView!==viewVersion)return;
-  threadId=data.thread.id;rememberThread(threadId);followReply=true;messages.replaceChildren();lastAnswer="";lastImage="";
+  threadId=data.thread.id;rememberThread(threadId);followReply=true;messages.replaceChildren();lastAnswer="";lastImage="";prompt.value="";restoreLocalDraft(threadId);
   for(const msg of data.messages||[]){
    addMessage(msg.role,msg.content,msg.id,threadId);
    if(msg.role==="assistant")lastAnswer=msg.content;
@@ -1078,9 +1111,11 @@ async function openThread(id){
  finally{if(requestedView===viewVersion)openingThread=false;}
 }
 function newChat(){
+  saveLocalDraft();stopSpeechPlayback();
+  if(!threadId){try{localStorage.removeItem(draftKey(null));}catch{}}
  if(busy&&mode.value!=="chat")return;
  viewVersion++;openingThread=false;
- threadId=null;rememberThread(null);followReply=true;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
+ threadId=null;rememberThread(null);followReply=true;lastAnswer="";lastImage="";prompt.value="";restoreLocalDraft(null);showEmpty();toggleHistory(false);
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
  note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");
 }
@@ -1662,7 +1697,7 @@ document.addEventListener("aryanzz:file-ready",()=>{
  void send();
 });
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send();}});
-prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
+prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";saveLocalDraft();updateCost();});
 mode.addEventListener("change",()=>{
  buildChoices();syncModeChooser();
  note(mode.value==="chat"?"Chat siap: tanya, unggah foto/file, atau tulis perintah untuk gambar, video, voice-over dan musik.":MODE_LABELS[mode.value]+" dipilih. Pemrosesan media hanya ditagih bila benar-benar berhasil.");
@@ -1748,6 +1783,7 @@ async function init(){
   await Promise.all([listThreads(),wallet(),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);
   const previous=rememberedThread();
   if(previous&&threadRows.some(row=>row.id===previous))await openThread(previous);
+   else restoreLocalDraft(null);
   note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);
  }catch(e){note(e.message,true);}
 }
