@@ -43,7 +43,7 @@ try{
  assert.equal(health.realFiles,true);
  assert.equal(health.premiumVideoAI,false);
  assert.deepEqual(health.modes,["voice","music","video"]);
- assert.equal(health.landscapeAnimation,true);assert.equal(health.studio3dAnimation,true);
+ assert.equal(health.landscapeAnimation,true);assert.equal(health.studio3dAnimation,true);assert.deepEqual(health.videoDurationRange,{min:1,max:120});
  const malformed=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({kind:"invalid",prompt:"x"})});
  assert.equal(malformed.status,400);
@@ -60,7 +60,7 @@ try{
  }else{
   const renderDir=mkdtempSync(path.join(tmpdir(),"aryanzz-render-test-"));
   try{
-   const created=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"Buat video pemandangan pantai saat senja",ratio:"9:16"})});
+   const created=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"Buat video pemandangan pantai saat senja",ratio:"9:16",duration:17})});
    assert.equal(created.status,202);
    const job=await created.json();let state;
    for(let i=0;i<110;i++){
@@ -84,13 +84,13 @@ try{
    const media=JSON.parse(inspection.stdout);
    const v=media.streams.find(x=>x.codec_type==="video"),audio=media.streams.find(x=>x.codec_type==="audio");
    assert.equal(v.codec_name,"h264");assert.equal(v.width,480);assert.equal(v.height,854);
-   assert.equal(audio.codec_name,"aac");assert.ok(Math.abs(Number(media.format.duration)-12)<.3);
+   assert.equal(audio.codec_name,"aac");assert.ok(Math.abs(Number(media.format.duration)-17)<.3);
    const frameHash=seconds=>spawnSync("ffmpeg",["-v","error","-ss",String(seconds),"-i",dest,"-frames:v","1","-f","framemd5","-"],{encoding:"utf8"});
    const first=frameHash(1),last=frameHash(9);
    assert.equal(first.status,0);assert.equal(last.status,0);
    const hash=out=>out.stdout.trim().split("\n").at(-1).split(",").at(-1).trim();
    assert.notEqual(hash(first),hash(last),"Rendered video frames must change across scenes");
-   console.log("PASS actual 12s 480x854 H264/AAC landscape MP4 with different rendered frames: "+bytes.length+" bytes");
+   console.log("PASS actual 17s 480x854 H264/AAC landscape MP4 with different rendered frames: "+bytes.length+" bytes");
   }finally{rmSync(renderDir,{recursive:true,force:true});}
  }
 }finally{await new Promise(resolve=>server.close(resolve));}
@@ -118,16 +118,18 @@ try{
  assert.equal(csrf.status,403);
  assert.equal(reserved,1);
  globalThis.fetch=async(u,options)=>{
-  if(String(u).endsWith("/creative/health"))return Response.json({ok:true,landscapeAnimation:true,studio3dAnimation:true});
+  if(String(u).endsWith("/creative/health"))return Response.json({ok:true,landscapeAnimation:true,studio3dAnimation:true,videoDurationRange:{min:1,max:120}});
   if(String(u).endsWith("/creative/jobs")){
-   const input=JSON.parse(options.body);assert.equal(input.kind,"video");assert.equal(input.ratio,"9:16");
+   const input=JSON.parse(options.body);assert.equal(input.kind,"video");assert.equal(input.ratio,"9:16");assert.equal(input.duration,37);
    return Response.json({ok:true,id:"22222222-2222-4222-8222-222222222222",status:"queued"},{status:202});
   }
   assert.equal(options.headers.range,"bytes=0-1023");
   return new Response(new Uint8Array(1024),{status:206,headers:{"content-type":"video/mp4","content-range":"bytes 0-1023/40000","content-length":"1024"}});
  };
- const landscape=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{origin:"https://aryanzz.local","content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pemandangan pantai",ratio:"9:16"})}),env,hooks);
+ const landscape=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{origin:"https://aryanzz.local","content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pemandangan pantai",ratio:"9:16",duration:37})}),env,hooks);
  assert.equal(landscape.status,202);assert.equal(reserved,2);
+ const invalidDuration=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pantai",duration:121})}),env,hooks);
+ assert.equal(invalidDuration.status,422);assert.equal(reserved,2);
  const range=await creativeFallbackRoute(new Request(url+"/22222222-2222-4222-8222-222222222222/file",{headers:{range:"bytes=0-1023"}}),env,hooks);
  assert.equal(range.status,206);
  const foreign=await creativeFallbackRoute(new Request(url+"/22222222-2222-4222-8222-222222222222/file"),env,{...hooks,ownsJob:async()=>false});
