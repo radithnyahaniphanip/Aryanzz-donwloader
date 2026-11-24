@@ -3,6 +3,7 @@ import {readFileSync,statSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import {createRequire} from "node:module";
+import {spawnSync} from "node:child_process";
 import {creativeFallbackRoute} from "../src/ai-creative-backup.js";
 const require=createRequire(import.meta.url);
 const {createCreativeFallbackService,makeMusicWav,landscapePlan,paintLandscape}=require("../integrations/scrapr-bridge/creative-fallback.cjs");
@@ -46,6 +47,45 @@ try{
  assert.equal(unsupported.status,422);
  const unknown=await fetch(origin+"/creative/jobs/00000000-0000-4000-8000-000000000099");
  assert.equal(unknown.status,404);
+ // Run the real generator in CI, not merely assertions on labels or image bytes.
+ const encoder=spawnSync("ffmpeg",["-version"],{encoding:"utf8"});
+ const probe=spawnSync("ffprobe",["-version"],{encoding:"utf8"});
+ if(encoder.status!==0||probe.status!==0){
+  assert.ok(!process.env.CI,"CI must have FFmpeg and FFprobe for the actual MP4 render test");
+  console.log("SKIP actual MP4 render locally: install ffmpeg and ffprobe");
+ }else{
+  const renderDir=mkdtempSync(path.join(tmpdir(),"aryanzz-render-test-"));
+  try{
+   const created=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"Buat video pemandangan pantai saat senja",ratio:"9:16"})});
+   assert.equal(created.status,202);
+   const job=await created.json();let state;
+   for(let i=0;i<110;i++){
+    await new Promise(resolve=>setTimeout(resolve,500));
+    state=await(await fetch(origin+"/creative/jobs/"+job.id)).json();
+    if(state.status==="ready"||state.status==="failed")break;
+   }
+   assert.equal(state?.status,"ready",state?.error||"MP4 renderer failed or timed out");
+   const binary=await fetch(origin+"/creative/jobs/"+job.id+"/file");
+   assert.equal(binary.status,200);
+   assert.match(binary.headers.get("content-type"),/video\/mp4/);
+   const bytes=Buffer.from(await binary.arrayBuffer());
+   assert.ok(bytes.length>30000,"MP4 contains actual media");
+   const dest=path.join(renderDir,"video.mp4");
+   const {writeFileSync}=await import("node:fs");writeFileSync(dest,bytes);
+   const inspection=spawnSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",dest],{encoding:"utf8"});
+   assert.equal(inspection.status,0,inspection.stderr);
+   const media=JSON.parse(inspection.stdout);
+   const v=media.streams.find(x=>x.codec_type==="video"),audio=media.streams.find(x=>x.codec_type==="audio");
+   assert.equal(v.codec_name,"h264");assert.equal(v.width,480);assert.equal(v.height,854);
+   assert.equal(audio.codec_name,"aac");assert.ok(Math.abs(Number(media.format.duration)-12)<.3);
+   const frameHash=seconds=>spawnSync("ffmpeg",["-v","error","-ss",String(seconds),"-i",dest,"-frames:v","1","-f","framemd5","-"],{encoding:"utf8"});
+   const first=frameHash(1),last=frameHash(9);
+   assert.equal(first.status,0);assert.equal(last.status,0);
+   const hash=out=>out.stdout.trim().split("\n").at(-1).split(",").at(-1).trim();
+   assert.notEqual(hash(first),hash(last),"Rendered video frames must change across scenes");
+   console.log("PASS actual 12s 480x854 H264/AAC landscape MP4 with different rendered frames: "+bytes.length+" bytes");
+  }finally{rmSync(renderDir,{recursive:true,force:true});}
+ }
 }finally{await new Promise(resolve=>server.close(resolve));}
 const url="https://aryanzz.local/api/ai/creative/jobs",env={SCRAPR_BRIDGE_URL:"https://scrapr.example.org"};
 let reserved=0,released=0;
