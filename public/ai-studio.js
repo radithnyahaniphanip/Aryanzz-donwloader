@@ -247,6 +247,18 @@ function nativeMediaMime(source){
 function mediaBase64(file){
  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(Error("Berkas media tidak dapat dibaca."));reader.readAsDataURL(file);});
 }
+// Resize references locally for FLUX.2's input limit. Do not persist the
+// original attachment on the server or change the user's text prompt.
+async function prepareImageReference(source){
+ const image=new Image();
+ await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error("Foto referensi tidak dapat dibaca."));image.src=source;});
+ if(!image.naturalWidth||!image.naturalHeight)throw Error("Ukuran foto referensi tidak valid.");
+ const scale=Math.min(1,512/Math.max(image.naturalWidth,image.naturalHeight));
+ const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+ const ctx=canvas.getContext("2d");if(!ctx)throw Error("Pemrosesan foto tidak tersedia.");
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+ return canvas.toDataURL("image/jpeg",0.9);
+}
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
@@ -258,7 +270,8 @@ function updateCost(){
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
  const selectedMode=formulaPoster||localMedia||photoAttachment||documentIntent?"chat":automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":mode.value);
- const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
+ const referenceEdit=!enhanceLocal&&!localMedia&&!window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:photoAttachment?.kind==="images",previous:!!lastImage})===true;
+ const image=referenceEdit||selectedMode==="image",video=!referenceEdit&&selectedMode==="video",voice=!referenceEdit&&selectedMode==="voice",music=!referenceEdit&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const externalReady=ownerGatewayAccess||membership.active||freeExternalChatEnabled;
@@ -274,7 +287,7 @@ function updateCost(){
   !window.ARYANZZFileWorkspace?.current?.()&&(window.ARYANZZRichText?.isElementaryEquation?.(text)===true||!!window.ARYANZZRichText?.solveVerifiedArithmetic?.(text));
  const nativeMime=nativeMediaMime(localMedia);
  const cost=localMedia?(localMedia.kind==="video"?15:nativeMime?5:0):
-  photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
+  referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?((localVisualOnly||freeVisualIntent(text))?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
  const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
@@ -1095,7 +1108,8 @@ async function send(){
  // diffusion image model. First solve as text, then render a PNG in-browser.
  const automatic=!formulaPoster&&!vision&&!localMedia&&!file?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=formulaPoster||vision||localMedia||file||outputFormat?"chat":automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":mode.value);
- const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
+ const referenceEdit=!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
+ const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if((music||voice)&&freeMediaIntent(text)&&!attachment&&!file&&!localMedia){
@@ -1144,7 +1158,7 @@ async function send(){
   }
   bubble?.append(grid);
  }
- const progress=(image||video||music||voice)?createMediaProgress(selectedMode):null;
+ const progress=(image||video||music||voice)?createMediaProgress(image?"image":selectedMode):null;
  const stopThinking=progress?()=>{}:thinkingIndicator();
  progress?.start();
  prompt.value="";
@@ -1185,7 +1199,7 @@ async function send(){
    }
    window.ARYANZZComposerAttachment?.clear();
    note("Pemrosesan foto lokal selesai tanpa kredit AI. Simpan hasil di perangkat; gambar tidak diarsipkan pada server.");
-  }else if(vision){
+  }else if(vision&&!referenceEdit){
    const data=await post("vision",{images:attachment.photos.map(x=>x.dataUrl),message:text,threadId:requestedThread});
    window.ARYANZZComposerAttachment?.clear();
    if(requestedView===viewVersion){
@@ -1197,8 +1211,12 @@ async function send(){
    }
    await listThreads();
   }else if(image){
-   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:localVisualOnly?"cloudflare":providerChoice.value});
-   lastImage=data.image;showMediaOutput(data,"image",text,data.image,pending,requestedView);
+   const sources=referenceEdit?(vision?attachment.photos.map(x=>x.dataUrl):[lastImage]):[];
+   if(sources.length>4)throw Error("Maksimal 4 foto referensi dalam satu permintaan.");
+   const referenceImages=await Promise.all(sources.map(prepareImageReference));
+   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:localVisualOnly?"cloudflare":providerChoice.value,referenceImages});
+   if(requestedView===viewVersion){lastImage=data.image;if(referenceEdit&&vision)window.ARYANZZComposerAttachment?.clear();}
+   showMediaOutput(data,"image",text,data.image,pending,requestedView);
    updateCredits(data.credits);
   }else if(music){
    const data=await post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
