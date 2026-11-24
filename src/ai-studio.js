@@ -11,7 +11,7 @@ import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
-import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV} from "./ai-study-verification.js";
+import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningDepthGuidance} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
@@ -28,7 +28,7 @@ const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
-const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source)\b/i.test(String(text||""));
+const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source|typescript|rust|golang|kotlin|swift|cpp|shader|glsl|webgl|three.js|blender|unity|unreal|godot|modelling|modeling|tekstur)\b/i.test(String(text||""));
 const wantsCasual=text=>/\b(gaul|santai|nggak|gak|kagak|gue|gua|gw|lu|lo|woy|jir|bro|sumpah|kek|nih)\b/i.test(String(text||""));
 export function hasIncompleteCode(text){
  const value=String(text||"");
@@ -395,6 +395,15 @@ export async function handleAIStudio(request,env){
  if(path.startsWith("/api/ai/creative/"))
   return creativeFallbackRoute(request,env,{
    moderate:enforceContent,
+   rememberJob:async id=>{
+    await db.prepare("CREATE TABLE IF NOT EXISTS ai_creative_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL)").run();
+    await db.prepare("DELETE FROM ai_creative_jobs WHERE expires_at<?1").bind(Date.now()).run();
+    await db.prepare("INSERT INTO ai_creative_jobs(id,user_id,expires_at) VALUES(?1,?2,?3)").bind(id,user.id,Date.now()+15*60*1000).run();
+   },
+   ownsJob:async id=>{
+    await db.prepare("CREATE TABLE IF NOT EXISTS ai_creative_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL)").run();
+    return !!await db.prepare("SELECT id FROM ai_creative_jobs WHERE id=?1 AND user_id=?2 AND expires_at>?3").bind(id,user.id,Date.now()).first();
+   },
    reserve:()=>quota(db,"user:"+user.id,"creative-fallback",3),
    release:()=>releaseQuota(db,"user:"+user.id,"creative-fallback"),
    scriptFromIdea:async idea=>{
@@ -1021,7 +1030,7 @@ export async function handleAIStudio(request,env){
    // Use subject-specific standards for math, sciences, PAI, languages,
    // and humanities. They guide verification without asserting that every
    // open-ended factual claim can be checked by software.
-   const mathHelp=educationalGuidance(text)+domainTaskGuidance(taskText)+(taskText!==text?educationalGuidance(taskText):"");
+   const mathHelp=learningDepthGuidance(taskText)+educationalGuidance(text)+domainTaskGuidance(taskText)+(taskText!==text?educationalGuidance(taskText):"");
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
