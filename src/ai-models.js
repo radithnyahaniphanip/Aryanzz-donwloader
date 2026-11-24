@@ -162,7 +162,7 @@ export function responseFormattingGuidance(profile,question=""){
 export function classifyReasoningProfile(prompt="",{hasFile=false,codeTask=false,careful=false}={}){
  const text=String(prompt||"").trim();
  const deep=hasFile||codeTask||careful||text.length>750||/```[\\s\\S]*```/.test(text)||
-  /\b(?:audit|arsitektur|refactor|debug|patch|diff|algoritma|analisis mendalam|buktikan|integral|diferensial|strategi|rencana bisnis|dokumen lengkap)\b/i.test(text);
+  /\b(?:audit|arsitektur|refactor|debug|patch|diff|algoritma|analisis mendalam|buktikan|integral|diferensial|strategi|rencana bisnis|dokumen lengkap|hitung detail|buatkan aplikasi|full code)\b/i.test(text);
  if(deep)return {id:"deep",directive:"Tentukan hasil yang diminta dan batasannya. Pecah tugas menjadi bagian yang perlu dikerjakan. Periksa asumsi, konsistensi, sumber, kasus tepi dan keterbatasan. Berikan hasil konkret; jangan sekadar mengulang tugas. Jangan mengaku telah menjalankan pengujian atau alat tanpa bukti."};
  const fast=/^(?:halo|hai|hi|apa kabar|terima kasih|makasih|ok|oke)[!.? ]*$/i.test(text);
  if(fast)return {id:"fast",directive:"Balas secara alami, singkat, dan langsung."};
