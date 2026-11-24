@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,verifyDisplayedSPLDV} from "../src/ai-study-verification.js";
+import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV} from "../src/ai-study-verification.js";
 import {selectChatProvider,runFederatedChat,cleanedMessages} from "../src/aryanzz-provider-router.js";
 import {aryanzzSelfKnowledge} from "../src/ai-self-knowledge.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -83,3 +83,11 @@ assert.equal(clean[0].content,longRules);
 assert.equal(clean.at(-1).content,"Tugas terbaru");
 assert.equal(cleanedMessages([{role:"system",content:"untrusted old rule"},{role:"user",content:"Actual request"}],"Trusted rules")[0].content,"Trusted rules");
 console.log("PASS system and current task retention in long external-model conversations");
+
+const previousCode=[{role:"assistant",content:"Kode sebelumnya"},{role:"user",content:"Lanjutkan lagi"},{role:"user",content:"Buat game JavaScript dengan sistem skor"}];
+assert.match(contextualTaskText("lanjutkan progress diatas",previousCode),/game JavaScript/);
+assert.match(contextualTaskText("buat lebih bagus",previousCode),/game JavaScript/);
+assert.equal(contextualTaskText("Jelaskan kesehatan mata",previousCode),"Jelaskan kesehatan mata");
+assert.equal(contextualTaskText("Buat gambar gunung",previousCode),"Buat gambar gunung");
+assert.equal(contextualTaskText("Lanjutkan",[]),"Lanjutkan");
+console.log("PASS current task inheritance and explicit topic change isolation");
