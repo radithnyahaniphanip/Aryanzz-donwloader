@@ -58,6 +58,9 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
+ // GPT-OSS Workers AI run schema documents max_tokens; supply the same
+ // ceiling under both names for compatibility across binding versions.
+ if(/^@cf\/openai\/gpt-oss-/.test(first)){input.max_tokens=outputLimit;input.reasoning_effort??=fast?"low":"medium";}
  if(fast&&first==="@cf/zai-org/glm-4.7-flash")input.chat_template_kwargs={...input.chat_template_kwargs,enable_thinking:false};
  let firstErr=null;
  try{
@@ -76,7 +79,7 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  try{
   const {chat_template_kwargs:_reasoningSetting,reasoning_effort:_nativeEffort,...fallbackInput}=input;
   const alternative=await withInferenceDeadline(()=>env.AI.run(fallback,{
-   ...fallbackInput,max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
+   ...fallbackInput,max_tokens:Math.min(4200,outputLimit),max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
   }),timeoutMs);
   const text=aiResponseText(alternative);
   if(text)return {text,model:fallback,fallback:true,fallbackReason:reason,finishReason:aiFinishReason(alternative)};
@@ -95,6 +98,7 @@ export async function runLiveChat(env,engine,options,onDelta,{timeoutMs=25000}={
  const deadline=Date.now()+timeoutMs;
  const remaining=()=>Math.max(1,deadline-Date.now());
  const input={...options,stream:true};
+ if(/^@cf\/openai\/gpt-oss-/.test(engine)){input.max_tokens=input.max_completion_tokens||input.max_tokens||1000;input.reasoning_effort??="low";}
  const raw=await withInferenceDeadline(()=>env.AI.run(engine,input),remaining());
  const stream=raw?.body?.getReader?raw.body:raw;
  if(!stream?.getReader)throw Object.assign(new Error("AI_STREAM_UNAVAILABLE"),{category:"INFERENCE"});
