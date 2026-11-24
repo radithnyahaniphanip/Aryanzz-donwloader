@@ -4,7 +4,7 @@
  */
 (function(root){
  "use strict";
- const creation=/^(?:(?:aku|saya|gue|gua|gw|kami|lu|i)\s+(?:mau|ingin|pengen|pingin|pengin|butuh|minta|want|need|would\s+like)(?:\s+to)?\s+|(?:tolong|coba|mohon|please|bisa|bisakah|bantu\s+(?:aku|saya))\s+){0,3}(?:buatkan|buatin|buat|dibuatkan|bikinkan|bikinin|bikin|hasilkan|ciptakan|generate|render|gambarkan|gambarin|desainkan|desain|cetak|create|make|draw)\s+([\s\S]+)$/i;
+ const creation=/^(?:(?:aku|saya|gue|gua|gw|kami|lu|i)\s+(?:mau|ingin|pengen|pingin|pengin|butuh|minta|want|need|would\s+like)(?:\s+to)?\s+|(?:tolong|coba|mohon|please|bisa|bisakah|bantu\s+(?:aku|saya))\s+){0,3}(?:buatkan|buatin|buat|dibuatkan|bikinkan|bikinin|bikin|hasilkan|ciptakan|generate|render|gambarkan|gambarin|visualisasikan|desainkan|desain|cetak|create|make|draw)\s+([\s\S]+)$/i;
  const voiceStart=/^(?:tolong\s+|coba\s+|please\s+)?(?:bacakan|ucapkan|narasikan|suarakan|read\s+aloud)\b([\s\S]*)$/i;
  const forbidden=/^(?:kode|coding|script|program|aplikasi|website|web|api|tutorial|cara|panduan|penjelasan|contoh|ide|daftar|rencana|naskah|prompt|storyboard|teks\s+untuk|skrip)\b/i;
  const mediaHeader=/^(?:(?:sebuah|satu|1|an|a|aku|saya|dong|yang|original|orisinal|seperti)\s+){0,3}/i;
@@ -21,7 +21,7 @@
   if(/^(?:voice[\s-]*over|suara\s*narasi|audio\s*narasi|tts|text.to.speech|rekaman\s*suara|pembacaan\s*teks|audio\s*mp3\s*(?:narasi|voice)|narasi\s*(?:mp3|audio))\b/i.test(head))return "voice";
   if(/^(?:musik|lagu|komposisi\s*musik|music|instrumental|backsound|jingle|musik\s*mp3)\b/i.test(head))return "music";
   if(/^(?:video|klip|clip|film\s*pendek|animasi|video\s*mp4|shorts|reels|video\s*animasi)\b/i.test(head))return "video";
-  if(/^(?:gambar|foto|potret|ilustrasi|poster|logo|stiker|avatar|image|picture|drawing|lukisan|wallpaper|thumbnail|cover|banner)\b/i.test(head))return "image";
+  if(/^(?:gambar|foto|potret|ilustrasi|poster|logo|stiker|avatar|image|picture|drawing|lukisan|wallpaper|thumbnail|cover|banner|infografis|infographic|diagram|flowchart)\b/i.test(head))return "image";
   return null;
  }
  function detect(message){
