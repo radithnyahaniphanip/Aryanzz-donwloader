@@ -60,5 +60,5 @@ assert.ok(server.includes("file.content.length>12000")&&server.includes("AI_FILE
 assert.ok(server.includes("file.name")&&server.includes("konten tidak disimpan"));
 assert.ok(plugin.includes("Alat ARYANZZ · langsung dipakai")&&plugin.includes("openNative(item)"));
 assert.ok(plugin.includes("OpenRouter")&&plugin.includes("GitLab")&&plugin.includes("Notion"));
-assert.ok(server.includes("codeTask?5500:")&&server.includes("validate:result=>"));
+assert.ok(server.includes("tierGenerationBudget(profile,effort,{quickTask,codeTask})")&&server.includes("validate:result=>"));
 console.log("PASS: image binary stream/response/jpeg/webp/base64, broken game recovery, longer tokens, local files, native plugin routing");
