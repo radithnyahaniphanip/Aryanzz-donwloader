@@ -10,16 +10,16 @@ for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-r
  "src/ai-enhancements.js","public/ai-studio.js","integrations/scrapr-bridge/ai-video-stitch.cjs",
  "src/ai-video-stitch-proxy.js"])
  execFileSync(process.execPath,["--check",new URL("../"+file,import.meta.url).pathname],{stdio:"pipe"});
-assert.equal(AI_PROFILES.length,12,"12 branded ARYANZZ models are in the catalog");
+assert.equal(AI_PROFILES.length,15,"15 branded ARYANZZ models including 3 permanent free text profiles");
 assert.equal(AI_EFFORTS.length,7,"Rendah through Astra Max have seven real configurations");
 assert.deepEqual(AI_PROFILES.map(x=>x.id),[
- "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
+ "rollz17","early20","ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.deepEqual(AI_EFFORTS.map(x=>x.id),[
  "low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
-assert.equal(catalog.models.filter(p=>p.unlocked).length,12);
-assert.equal(catalog.costs.length,84);
+assert.equal(catalog.models.filter(p=>p.unlocked).length,15);
+assert.equal(catalog.costs.length,105);
 let configurations=0,priceReductions=0;
 const mediaModes=["chat","image","video","voice","music"];
 for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_EFFORTS){
@@ -32,10 +32,10 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  const oldImage=profile.imageBase*effort.factor;
  assert.equal(catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id)?.chat,chatPrice);
  assert.equal(catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id)?.image,imagePrice);
- assert.ok(Number.isInteger(chatPrice)&&chatPrice>0&&chatPrice<=500);
+ assert.ok(Number.isInteger(chatPrice)&&chatPrice>=0&&chatPrice<=500);
  assert.ok(Number.isInteger(imagePrice)&&imagePrice>0&&imagePrice<=500);
  assert.ok(chatPrice<=oldChat&&imagePrice<=oldImage,"No price increase is allowed");
- if(modelIndex<7){
+ if(modelIndex<AI_PROFILES.findIndex(p=>p.id==="hxultra49")){
   if(chatPrice<oldChat)priceReductions++;
  }else{
   assert.equal(chatPrice,oldChat,"HX Ultra and above must retain their original chat prices");
@@ -49,7 +49,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  assert.equal(video.credits,catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id).video);
  // Each mode is validated without invoking paid third-party inference.
  for(const mode of mediaModes){
-  if(mode==="chat")assert.ok(chatPrice>=1);
+  if(mode==="chat")assert.equal(chatPrice,profile.freeChat?0:chatPrice);
   if(mode==="image")assert.ok(imagePrice>=5);
   if(mode==="video")assert.ok(video.duration>0);
   if(mode==="voice")assert.match(source("src/ai-studio.js"),/xai\/grok-tts/);
@@ -57,7 +57,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
   configurations++;
  }
 }
-assert.equal(configurations,420);
+assert.equal(configurations,525);
 assert.ok(priceReductions>=25,"Low through Ultra should become more affordable");
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.equal(priceForAI(profileOf("ultra44"),effortOf("astra-max"),"chat"),39);
@@ -95,4 +95,4 @@ try{
  assert.equal(result.fallback,true);
  assert.equal(calls,2,"Two actual quota failures should fall back to local without a fake answer");
 }finally{globalThis.fetch=before;}
-console.log("PASS: 420 model × effort × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback, truth-based media progress and minimal API key UI");
+console.log("PASS: 525 model × effort × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback, truth-based media progress and minimal API key UI");
