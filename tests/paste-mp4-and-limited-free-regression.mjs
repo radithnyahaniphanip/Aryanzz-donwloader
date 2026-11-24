@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {priceForAI,profileOf,effortOf} from "../src/ai-models.js";
+import {priceForAI,profileOf,effortOf,canUseChatEffort} from "../src/ai-models.js";
 const download=readFileSync(new URL("../public/downloader.js",import.meta.url),"utf8");
 const ui=readFileSync(new URL("../public/ai-studio.js",import.meta.url),"utf8");
 const backend=readFileSync(new URL("../src/ai-studio.js",import.meta.url),"utf8");
@@ -19,14 +19,12 @@ assert.ok(download.includes('const direct=qualityFormats.filter('),
  "Use actual provider formats, never invented 720p/1080p");
 for(const id of ["rollz17","early20","ary22"]){
  const p=profileOf(id);
- assert.equal(priceForAI(p,effortOf("low"),"chat"),0,"Low trial uses 10 shared free messages");
+ assert.equal(priceForAI(p,effortOf("basic"),"chat"),0,"Basic is free without a rolling window");
+ assert.equal(priceForAI(p,effortOf("low"),"chat"),1,"Low requires paid access");
+ assert.equal(canUseChatEffort(p,effortOf("low"),{active:false}),false);
  assert.equal(priceForAI(p,effortOf("medium"),"chat"),2,"Medium uses paid credits");
  assert.equal(priceForAI(p,effortOf("high"),"chat"),3,"High uses paid credits");
 }
-assert.ok(backend.includes('reserved=await reserveFreeMessage(db,user.id)'),
- "Free allowance must be atomically reserved by the backend");
-assert.ok(backend.includes('limitedPaid=!!reserved'),
- "After 10 messages, bill exactly one credit for a successful Low chat");
-assert.ok(ui.includes('data.limitedPaid')&&!ui.includes('unmeteredSelected?"∞"'),
- "Never advertise unlimited chat or hide spent credits");
-console.log("PASS pasted link MP4 source choice+legacy fallback, real formats, 10/5h free then paid model abilities");
+assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true})'));
+assert.ok(ui.includes("basicFree")&&ui.includes("Dasar gratis"));
+console.log("PASS pasted link MP4 source choice, actual formats, Basic free and paid reasoning access");
