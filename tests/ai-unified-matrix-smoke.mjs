@@ -19,7 +19,7 @@ assert.deepEqual(AI_EFFORTS.map(x=>x.id),[
  "low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
 assert.equal(catalog.models.filter(p=>p.unlocked).length,15);
-assert.equal(catalog.costs.length,105);
+assert.equal(catalog.costs.length,108);
 let configurations=0,priceReductions=0;
 const mediaModes=["chat","image","video","voice","music"];
 for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_EFFORTS){
@@ -49,7 +49,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  assert.equal(video.credits,catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id).video);
  // Each mode is validated without invoking paid third-party inference.
  for(const mode of mediaModes){
-  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,effort.id==="low"?0:Math.min(8,AI_EFFORTS.indexOf(effort)+1));
+  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,Math.min(8,AI_EFFORTS.indexOf(effort)+1));
   if(mode==="image")assert.ok(imagePrice>=5);
   if(mode==="video")assert.ok(video.duration>0);
   if(mode==="voice")assert.match(source("src/ai-studio.js"),/xai\/grok-tts/);
