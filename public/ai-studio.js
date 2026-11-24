@@ -703,6 +703,60 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
 }
+// Genuine but deliberately modest, free creative recovery. User confirms the
+// fallback; we never silently swap a premium AI video for a title-card clip.
+function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVersion){
+ if(!["video","voice","music"].includes(kind)||requestedView!==viewVersion)return;
+ const names={video:"MP4 tipografi 12 detik + musik sintetis",voice:"MP3 voice-over sintetis",music:"MP3 instrumental original sederhana"};
+ const card=addMessage("assistant","Penyedia media premium belum berhasil membuat file. Alternatif yang bisa dicoba: "+names[kind]+
+  ". Ini generator cadangan lokal Railway, bukan kualitas model video/musik AI premium. Maksimal 3 file gratis per akun setiap hari.");
+ const bubble=card.querySelector(".ary-ai-bubble");
+ const panel=document.createElement("div");panel.className="ary-ai-recovery";
+ const button=document.createElement("button");button.type="button";
+ button.textContent="Buat "+names[kind]+" (gratis, tanpa kredit)";
+ const info=document.createElement("small");info.setAttribute("role","status");info.setAttribute("aria-live","polite");
+ info.textContent="File asli baru ditawarkan setelah server selesai merender.";
+ panel.append(button,info);bubble?.append(panel);
+ button.addEventListener("click",async()=>{
+  if(button.disabled)return;button.disabled=true;
+  info.textContent="Menyiapkan pekerjaan media cadangan…";
+  try{
+   const job=await post("creative/jobs",{kind,prompt:String(source||"").slice(0,900),
+    text:kind==="voice"?String(voiceScript||"").slice(0,1100):""});
+   if(!/^[a-f0-9-]{36}$/.test(String(job.id||"")))throw Error("Server tidak memberikan ID pekerjaan valid.");
+   let ready=null;
+   for(let attempt=0;attempt<90;attempt++){
+    if(requestedView!==viewVersion)return;
+    await new Promise(resolve=>setTimeout(resolve,1400));
+    const state=await api("creative/jobs/"+job.id);
+    if(state.status==="failed")throw Error(state.error||"Generator cadangan gagal.");
+    if(state.status==="ready"&&state.fileReady){ready=state;break;}
+    info.textContent="Membuat file "+kind.toUpperCase()+" asli di server…";
+   }
+   if(!ready)throw Error("Batas waktu generator cadangan tercapai. File belum siap.");
+   const url="/api/ai/creative/jobs/"+job.id+"/file";
+   const player=document.createElement(kind==="video"?"video":"audio");
+   player.controls=true;player.preload="metadata";player.src=url;player.style.maxWidth="100%";
+   if(kind==="video"){player.playsInline=true;player.style.width="100%";}
+   else player.style.width="100%";
+   const link=document.createElement("a");link.className="ary-ai-download-link";
+   link.href=url;link.download="aryanzz-cadangan-"+kind+"."+(kind==="video"?"mp4":"mp3");
+   link.textContent="⬇ Simpan "+(kind==="video"?"MP4":"MP3")+" hasil cadangan";
+   panel.append(player,link);
+   if(kind==="voice"&&job.script){
+    const details=document.createElement("details"),summary=document.createElement("summary");
+    summary.textContent="Baca naskah yang dibuat";
+    const paragraph=document.createElement("p");paragraph.textContent=job.script;
+    details.append(summary,paragraph);panel.append(details);
+   }
+   info.textContent="File sudah selesai dibuat. Simpan sebelum tautan kedaluwarsa (10 menit).";
+   button.hidden=true;note("Media cadangan siap diunduh. Tidak ada kredit AI yang dipotong.");
+  }catch(error){
+   info.textContent="Cadangan belum berhasil: "+String(error?.message||error).slice(0,220);
+   button.disabled=false;note(info.textContent,true);
+  }
+ });
+}
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
  threadRows=Array.isArray(data.threads)?data.threads:[];
@@ -950,10 +1004,19 @@ async function send(){
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
- if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
- if(voice&&(!voiceEnabled||credits<(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
+ if(music&&(!musicEnabled||credits<60)){
+  note("Musik premium memerlukan 60 kredit dan penyedia aktif. Alternatif instrumental MP3 sederhana tersedia tanpa kredit.",true);
+  offerCreativeFallback("music",text,"",viewVersion);return;
+ }
+ if(voice&&(!voiceEnabled||credits<(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24))){
+  note("Voice premium memerlukan kredit dan penyedia aktif. Suara sintetis MP3 cadangan dapat dicoba tanpa kredit.",true);
+  offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
+ }
  if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
- if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoRequestedDuration(text)+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
+ if(video&&(!videoEnabled||credits<videoCostNow())){
+  note("Video generatif premium memerlukan kredit dan penyedia aktif. Tersedia MP4 tipografi 12 detik sebagai alternatif gratis.",true);
+  offerCreativeFallback("video",text,"",viewVersion);return;
+ }
  // Credits and model restrictions are validated on the server for all accounts.
  const requestedView=viewVersion,requestedThread=threadId;
  setBusy(true);
@@ -1098,6 +1161,7 @@ async function send(){
     ("Penyedia AI sedang tidak tersedia."+refund+" Coba lagi saat layanan pulih."):
     error.message+diagnosis+refund,true);
    if(voice)offerDeviceSpeech(voiceScript);
+   if(video||voice||music)offerCreativeFallback(video?"video":voice?"voice":"music",text,voiceScript,requestedView);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet();
  }finally{stopThinking();setBusy(false);if(requestedView===viewVersion)prompt.focus();}
