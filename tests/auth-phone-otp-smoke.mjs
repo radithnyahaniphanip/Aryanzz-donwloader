@@ -59,40 +59,35 @@ async function send(path,method="GET",body,jar=cookies){
 }
 try{
  const config=await send("config");
- assert.equal(config.data.phoneOtpReady,true);
+ assert.equal(config.status,200);
+ assert.equal(config.data.phoneOtpReady,false,"No phone OTP signup option even with Twilio credentials");
+ assert.equal(config.data.publicEmailRegistrationReady,false);
  const guest=await send("guest/bootstrap");
  assert.equal(guest.status,200,JSON.stringify(guest.data));
- const id=guest.data.user.id;
- const phone="081234567890",password="PhoneQA!Safe2026";
- const payload={fullName:"SMS member",phone,password,passwordConfirm:password};
- const started=await send("phone/register/start","POST",payload);
- assert.equal(started.status,200,JSON.stringify(started.data));
- assert.equal(sent,1,"provider must receive one send call");
- const repeated=await send("phone/register/start","POST",payload);
- assert.equal(repeated.status,429,"server must enforce resend cooldown");
- assert.equal(sent,1);
- const foreign=await send("phone/register/verify","POST",{phone,code:"123456"},new Map());
- assert.ok([401,403].includes(foreign.status),"unbound device cannot approve code");
- assert.equal(checked,0,"unbound device must not call provider");
- const wrong=await send("phone/register/verify","POST",{phone,code:"000000"});
- assert.equal(wrong.status,400);assert.equal(checked,1);
- const approved=await send("phone/register/verify","POST",{phone,code:"123456"});
- assert.equal(approved.status,200,JSON.stringify(approved.data));
- assert.equal(approved.data.user.id,id,"same guest ID must be promoted");
- assert.equal(approved.data.user.role,"member");
- const entry=db.prepare("SELECT user_id,phone_e164 FROM auth_verified_phones").get();
- assert.equal(entry.user_id,id);assert.equal(entry.phone_e164,"+6281234567890");
- assert.equal((await send("me")).data.user.id,id);
+ const originalId=guest.data.user.id;
+ const phone="081234567890",password="Manual!Safe2026";
+ const retiredPaths=["phone/register/start","phone/register/verify","register/start","register/verify"];
+ for(const path of retiredPaths){
+  const out=await send(path,"POST",{fullName:"Manual Account",phone,email:"manual@example.test",code:"123456",password,passwordConfirm:password});
+  assert.equal(out.status,410,path+" must be retired");
+  assert.equal(out.data.code,"SIGNUP_OTP_RETIRED");
+ }
+ assert.equal(sent,0,"SMS provider must never receive a signup OTP request");
+ assert.equal(checked,0,"No SMS verification requests remain");
+ const active=await send("guest/claim","POST",{
+  fullName:"Manual Account",password,passwordConfirm:password
+ });
+ assert.equal(active.status,200,JSON.stringify(active.data));
+ assert.equal(active.data.user.id,originalId,"Manual signup must promote the same existing guest ID");
+ assert.equal(active.data.user.role,"member");
+ assert.equal((await send("me")).data.user.id,originalId);
  await send("logout","POST",{});
- const logged=await send("login","POST",{identifier:phone,password});
- assert.equal(logged.status,200,JSON.stringify(logged.data));
- assert.equal(logged.data.user.id,id);
- assert.ok([401,403].includes((await send("phone/register/verify","POST",{phone,code:"123456"})).status),"approved code is not reusable");
+ const login=await send("login","POST",{identifier:originalId,password});
+ assert.equal(login.status,200,JSON.stringify(login.data));
  const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  const ui=readFileSync(new URL("../public/auth-gate.js",import.meta.url),"utf8");
- assert.ok(html.includes('value="phone"')&&html.includes('id="aryRegPhone"'));
- assert.ok(ui.includes('remoteConfig.publicEmailRegistrationReady===true'),"email OTP availability must come from server config");
- assert.ok(ui.includes('remoteConfig.phoneOtpReady===true'),"SMS OTP only enabled by server");
- assert.ok(ui.includes("/api/auth/phone/register/start")&&ui.includes("/api/auth/phone/register/verify"));
- console.log("PASS: phone OTP real provider API shape (mocked), cooldown, original-device binding, 1-use approval, phone login, email OTP flag");
+ for(const id of ["aryRegMethod","aryRegEmail","aryRegPhone","aryRegisterVerifyForm"])
+  assert.ok(!html.includes('id="'+id+'"'),"Signup OTP/phone control must be removed: "+id);
+ assert.ok(ui.includes('post("/api/auth/guest/claim"'),"Client must use ID+password signup");
+ console.log("PASS: OTP-free ID signup, original guest ID promotion, existing ID-password login, retired SMS/email registration endpoints");
 }finally{globalThis.fetch=originalFetch;db.close();}
