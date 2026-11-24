@@ -1908,7 +1908,8 @@ function socialNetworkPlan(selected=0){
     if(!response.ok)throw new Error(data.error||"Worker YouTube gagal memeriksa tautan (HTTP "+response.status+").");
     if(data.isLive||data.isUpcoming||(data.isLiveArchive&&!(Array.isArray(data.formats)&&data.formats.length)))return {...data,videoId:data.videoId||match,liveEmbedUrl:"https://www.youtube-nocookie.com/embed/"+match};
     if(!data.providerReady||!Array.isArray(data.formats)||!data.formats.length){
-      throw new Error(data.providerMessage||"YouTube mengenali tautan, tetapi belum menyediakan stream MP4/WebM yang dapat diunduh. Coba lagi nanti atau gunakan arsip siaran setelah diproses.");
+      // A recognized title/thumbnail is useful even if file access is unavailable.
+      return {...data,videoId:data.videoId||match,providerName:"Hybrid",providerReady:false,formats:[]};
     }
     return {...data,videoId:data.videoId||match};
   }
@@ -1921,13 +1922,13 @@ function socialNetworkPlan(selected=0){
       :parsed.searchParams.get("v")||parsed.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1];
     if(!/^[A-Za-z0-9_-]{11}$/.test(String(id||"")))return;
     const panel=make("section","ary-railway-mp4-panel");
-    panel.style.cssText="margin-top:14px;padding:14px;border:1px solid var(--border,#667a9366);border-radius:14px;display:grid;gap:10px";
+    panel.style.cssText="margin-top:12px;padding:12px;border:1px solid var(--border,#667a9366);border-radius:14px;display:grid;gap:10px;min-width:0;max-width:100%;overflow-wrap:anywhere";
     panel.append(make("b","","MP4 HD · Railway Server"));
-    const guide=make("p","muted","Memeriksa video asli: resolusi 480p–8K hanya tampil bila sumber mengizinkan akses dan server memverifikasi file video+audio. Mengganti label tidak akan meningkatkan kualitas video.");
+    const guide=make("p","muted","MP4 dengan audio · pilih resolusi yang tersedia.");
     const check=make("button","tag","Periksa ulang kualitas HD");
     check.type="button";
-    const select=make("select","field");select.setAttribute("aria-label","Kualitas YouTube MP4 dari server");select.disabled=true;select.hidden=!!controls;
-    const loadingOption=make("option","","Belum ada kualitas MP4 terverifikasi");loadingOption.value="";select.append(loadingOption);
+    const select=make("select","field");select.setAttribute("aria-label","Kualitas YouTube MP4 dari server");select.disabled=true;select.hidden=!!controls;select.style.cssText="width:100%;max-width:100%;min-width:0;font-size:14px";
+    const loadingOption=make("option","","Memeriksa kualitas…");loadingOption.value="";select.append(loadingOption);
     const download=make("button","primary","⬇ Unduh MP4 melalui server");download.type="button";download.disabled=true;download.hidden=!!controls;
     const stop=make("button","tag","Hentikan pemantauan");stop.type="button";stop.hidden=true;
     const status=make("small","muted","Memeriksa ketersediaan kualitas HD yang asli…");status.setAttribute("aria-live","polite");
@@ -1957,7 +1958,7 @@ function socialNetworkPlan(selected=0){
     };
     check.addEventListener("click",async()=>{
       check.disabled=true;download.disabled=true;select.disabled=true;
-      status.textContent="Mendeteksi kualitas asli YouTube dari Railway…";
+      loadingOption.textContent="Memeriksa kualitas…";status.textContent="Mendeteksi kualitas asli YouTube dari Railway…";
       try{
         const data=await getJSON("/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(id),{
           signal:AbortSignal.timeout(45000)});
@@ -1967,11 +1968,11 @@ function socialNetworkPlan(selected=0){
           [360,480,720,1080,1440,2160,4320].includes(height)))]:[];
         for(const height of heights.sort((a,b)=>b-a)){
           const label=height===1440?"2K":height===2160?"4K":height===4320?"8K":height+"p";
-          const opt=make("option","",height+"p · "+label+" · server");
+          const opt=make("option","",height+"p"+(height>=1440?" ("+label+")":"")+" · MP4");
           opt.value=String(height);select.append(opt);
         }
         if(!heights.length){
-          select.replaceChildren(loadingOption);
+          loadingOption.textContent="Kualitas belum tersedia";select.replaceChildren(loadingOption);
           status.textContent="File MP4 belum terverifikasi dari sumber ini. "+
             String(data.reason||"Server tidak menemukan pasangan video dan audio yang valid.").slice(0,220)+
             " Tidak ada pilihan kualitas palsu.";
@@ -2019,7 +2020,7 @@ function socialNetworkPlan(selected=0){
         }
       }catch(error){
         if(runIsCurrent()){
-          select.replaceChildren(loadingOption);
+          loadingOption.textContent="Kualitas belum tersedia";select.replaceChildren(loadingOption);
           const isServerBlock=error?.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED";
           status.textContent=isServerBlock?
             String(error.message||error).slice(0,420):
@@ -2248,7 +2249,7 @@ function socialNetworkPlan(selected=0){
         info=isDirectMediaUrl
           ?await directMediaInfo(url,directMediaDescriptor)
           :isYouTube
-            ?await browserHybridYoutubeInfo(url.href,fast?9000:25000).catch(error=>({
+            ?await browserHybridYoutubeInfo(url.href,fast?28000:40000).catch(error=>({
               ok:true,providerName:"Hybrid",providerReady:false,formats:[],
               title:"Video YouTube",providerMessage:String(error.message||error).slice(0,240)
             }))
@@ -2291,11 +2292,11 @@ function socialNetworkPlan(selected=0){
            item?.mode==="video"&&(item.downloadUrl||item.url)))){
         intro.textContent="Jalur YouTube utama belum menyediakan MP4 · mencoba sumber cadangan yang dulu stabil…";
         try{
-          const recovered=await postJson("/api/info",{url:url.href},fast?12000:18000);
+          const recovered=await postJson("/api/info",{url:url.href},fast?22000:30000);
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
           if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
               ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase()))){
-            info={...recovered,providerName:"Public API",providerReady:true};
+            info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,providerName:"Public API",providerReady:true};
           }
         }catch(error){
           info={...info,publicFallbackError:String(error?.message||error).slice(0,120)};
@@ -2740,13 +2741,13 @@ function socialNetworkPlan(selected=0){
         if(isYouTube){
           const audioRequested=requestedMediaMode==="audio";
           box.replaceChildren(
-            make("b","youtube-title",audioRequested?"Audio masih diperiksa":"Mencari kualitas MP4 lewat server"),
+            make("b","youtube-title",info.title&&info.title!=="Video YouTube"?info.title:(audioRequested?"Audio masih diperiksa":"Mencari kualitas MP4 lewat server")),
             make("p","warning",audioRequested
               ?"Pemeriksa belum menerima URL file audio yang diizinkan untuk video ini. Ini bukan kegagalan MP4, dan metadata playlist saja tidak menyediakan MP3."
-              :"Jalur utama belum mengembalikan MP4. ARYANZZ melanjutkan pemeriksaan di server Railway untuk mencari kualitas asli dan menggabungkan video+audio jika tersedia."),
+              :"Tautan dikenali. Memeriksa format MP4 dan audio yang tersedia di server."),
             make("p","muted",audioRequested
               ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
-              :"Kualitas 2K/4K/8K hanya akan ditawarkan bila server memverifikasi resolusi asli. Jangan pilih resolusi palsu; untuk video milikmu, YouTube Studio juga menyediakan unduhan sumber.")
+              :"Resolusi yang tersedia akan muncul di menu kualitas di bawah.")
           );
           const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
           original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
