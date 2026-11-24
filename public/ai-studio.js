@@ -1087,10 +1087,10 @@ async function send(){
  const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
  // A follow-up like "PDF" or "jadikan narasi tadi DOCX" exports the actual
  // previous answer locally, without invoking or billing the model again.
- const previousFormat=(text.match(/\b(pdf|docx|word|xlsx|excel|txt|markdown|md|csv)\b/i)||[])[1]?.toLowerCase();
- const formatAlias={word:"docx",excel:"xlsx",markdown:"md"};
+ const previousFormat=(text.match(/\b(pdf|docx|word|xlsx|excel|pptx|powerpoint|txt|markdown|md|csv)\b/i)||[])[1]?.toLowerCase();
+ const formatAlias={word:"docx",excel:"xlsx",powerpoint:"pptx",markdown:"md"};
  const reusePrevious=!!lastAnswer&&!vision&&!file&&!localMedia&&!!previousFormat&&
-  (/^(?:pdf|docx|word|xlsx|excel|txt|markdown|md|csv)$/i.test(text)||
+  (/^(?:pdf|docx|word|xlsx|excel|pptx|powerpoint|txt|markdown|md|csv)$/i.test(text)||
    /\b(?:narasi|hasil|jawaban|teks)\s+(?:tadi|sebelumnya)\b/i.test(text));
  if(reusePrevious){
   const exportFormat=formatAlias[previousFormat]||previousFormat;
@@ -1234,7 +1234,7 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
+   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
    let liveCard=null,liveText="",liveDelivered=false,liveTimer=null;
    const drawLive=()=>{
     liveTimer=null;
