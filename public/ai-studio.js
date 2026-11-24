@@ -249,7 +249,7 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
- const selectedMode=formulaPoster||localMedia||photoAttachment?"chat":automatic?.kind||(documentIntent||window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":mode.value);
+ const selectedMode=formulaPoster||localMedia||photoAttachment||documentIntent?"chat":automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":mode.value);
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -1082,7 +1082,7 @@ async function send(){
  // Math graphics must show a real solution, not unverified text from a
  // diffusion image model. First solve as text, then render a PNG in-browser.
  const automatic=!formulaPoster&&!vision&&!localMedia&&!file?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=formulaPoster||vision||localMedia||file?"chat":automatic?.kind||(outputFormat||window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":mode.value);
+ const selectedMode=formulaPoster||vision||localMedia||file||outputFormat?"chat":automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":mode.value);
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
