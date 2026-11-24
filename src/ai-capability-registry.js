@@ -63,7 +63,7 @@ const definitions=[
   "research",
   "Deep Research",
   "partial",
-  "Rancangan riset dan sintesis sumber; belum ada agent riset mandiri",
+  "Riset sinkron 1–3 pencarian dan pembacaan 1–4 halaman, sintesis sumber; belum ada agent riset mandiri",
   "Susun rencana riset dan bandingkan bukti",
   "Bedakan rencana penelitian dari riset yang benar-benar selesai."
  ],
