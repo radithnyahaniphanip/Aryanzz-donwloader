@@ -967,7 +967,7 @@ export async function handleAuthRequest(request, env) {
     const phoneOtpReady=false;
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
-    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
+    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:registrationReady, emailSandboxMode,
       publicEmailRegistrationReady:false, phoneOtpReady, publicAccess:true, moderationReady, schemaReady,
       schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2",
       captchaRequired: loginTurnstileSettings(env).required,
@@ -980,6 +980,8 @@ export async function handleAuthRequest(request, env) {
   if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env);
   if (path === "/api/auth/logout" && request.method === "POST") return logout(request, env);
   if (path === "/api/auth/guest/claim" && request.method === "POST") {
+    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")
+      return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun baru sedang dinonaktifkan."},410);
     if(!ready(env))return reply({ok:false,code:"AUTH_NOT_CONFIGURED",error:"Database akun belum siap."},503);
     try{return await claimGuestAccount(request,env)}catch(error){
       const category=publicAuthFailureClass(error);
