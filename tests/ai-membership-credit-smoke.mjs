@@ -119,7 +119,7 @@ assert.equal(await retries.refund(),true,"Retry should confirm the credit restor
 assert.equal(await creditBalance(fake,"account-A"),WELCOME+888);
 await retries.refund();assert.equal(await creditBalance(fake,"account-A"),WELCOME+888,"Repeated refund must never double-credit");
 for(const [period,tier,expectedCount] of [
- ["free","free",1],
+ ["free","free",0],
  ["weekly","starter",1],["weekly","pro",2],["weekly","ultra",3],["weekly","max",4],
  ["monthly","starter",5],["monthly","pro",6],["monthly","ultra",7],["monthly","max",8],
  ["yearly","starter",9],["yearly","pro",10],["yearly","ultra",11],["yearly","max",12]]){
@@ -127,7 +127,7 @@ for(const [period,tier,expectedCount] of [
  const catalog=publicAiCatalog(entitlement);
  assert.equal(catalog.models.filter(p=>p.unlocked).length,expectedCount+3,
   period+"/"+tier+" should have exactly "+(expectedCount+3)+" unlocked AI models");
- const featured=period==="free"?"topux":AI_PLAN_MODELS[period][tier];
+ const featured=period==="free"?"ary22":AI_PLAN_MODELS[period][tier];
  assert.equal(featuredAiProfile(entitlement),featured,"Correct model featured for "+period+"/"+tier);
  assert.equal(catalog.access.featuredModelId,featured);
  assert.equal(catalog.models.find(p=>p.id===featured).unlocked,true);
