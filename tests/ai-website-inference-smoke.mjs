@@ -32,7 +32,7 @@ for(const id of ["aryAiAdvanced","aryAiAdvancedSummary","aryAiToolsToggle","aryA
 }
 assert.ok(aiHtml.includes("/ai-tools-catalog.js")&&aiHtml.includes("/ai-chat-modern.css"));
 assert.ok(css.includes("#aiStudio .ary-ai-compact-toolbar"));
-assert.ok(client.includes('post("chat"')&&client.includes("aryAiCodePreview"));
+assert.ok(client.includes('postLiveChat({')&&client.includes('application/x-ndjson')&&client.includes("aryAiCodePreview"));
 const context={window:{}};vm.runInNewContext(read("public/ai-tools-catalog.js"),context);
 const tools=context.window.ARYANZZ_AI_TOOLS;
 assert.ok(tools.length>=12,"At least 12 genuine first-party tool workflows required");
