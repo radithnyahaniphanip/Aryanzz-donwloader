@@ -140,3 +140,16 @@ export function modelRunOptions(profile,effort,system,messages){
  return {messages:[{role:"system",content:system+" "+instruction+" "+(profile.specialty||"")},...messages],
   max_tokens:effort.output,temperature:effort.id==="low"?.45:.50};
 }
+
+
+// Adaptive response planning is separate from entitlement and billing.
+// It cannot upgrade a model, select an unauthorized provider, or debit credits.
+export function classifyReasoningProfile(prompt="",{hasFile=false,codeTask=false,careful=false}={}){
+ const text=String(prompt||"").trim();
+ const deep=hasFile||codeTask||careful||text.length>900||
+  /\b(?:audit|arsitektur|refactor|debug|patch|diff|algoritma|analisis mendalam|buktikan|integral|diferensial|strategi|rencana bisnis|dokumen lengkap)\b/i.test(text);
+ if(deep)return {id:"deep",directive:"Tentukan hasil yang diminta dan batasannya. Pecah tugas menjadi bagian yang perlu dikerjakan. Periksa asumsi, konsistensi, sumber, kasus tepi dan keterbatasan. Berikan hasil konkret; jangan sekadar mengulang tugas. Jangan mengaku telah menjalankan pengujian atau alat tanpa bukti."};
+ const fast=/^(?:halo|hai|hi|apa kabar|terima kasih|makasih|ok|oke)[!.? ]*$/i.test(text);
+ if(fast)return {id:"fast",directive:"Balas secara alami, singkat, dan langsung."};
+ return {id:"balanced",directive:"Jawab sesuai kebutuhan dengan hasil inti, penjelasan dan contoh praktis bila relevan. Jangan memberi tutorial jika pengguna meminta hasil jadi."};
+}
