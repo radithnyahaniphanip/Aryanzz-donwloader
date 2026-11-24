@@ -158,7 +158,7 @@ const checks=[
   ["legacy competing downloader handler removed",!v15.includes("button.onclick=async()=>{")],
   ["owner navigation controls are semantic buttons",html.includes('<nav class="nav" aria-label="Navigasi utama"><button class="active" data-nav="home">')&&html.includes('<button data-nav="owner">')&&html.includes('<button data-nav="profile">')],
   ["owner view hides home and uses dark palette",ownerCss.includes('body[data-view="owner"] #home{display:none!important}')&&ownerCss.includes("background:linear-gradient(145deg,#13223a,#0d1728)")],
-  ["owner social cards use requested contacts",ownerJs.includes("https://wa.me/6282110767071")&&ownerJs.includes("https://www.tiktok.com/@azazeuu?_r=1&_t=ZS-9B2FU0QemSi")],
+  ["owner social cards use requested contacts",ownerJs.includes("https://wa.me/6283163637190")&&ownerJs.includes("https://www.tiktok.com/@azazeuu?_r=1&_t=ZS-9B2FU0QemSi")],
   ["profile background removal clears stored and applied background",file("../public/v25.js").includes('d.background="";if(!write(DESIGN_KEY,d))')&&file("../public/v25.js").includes('applyDesign();setSurface("aurora")')],
   ["profile banner can be removed from storage and all previews",html.includes('id="clearProfileBanner"')&&file("../public/v25.js").includes('d.banner="";if(!write(DESIGN_KEY,d))')&&file("../public/owner.js").includes("validImage(design.banner)")],
   ["profile photo can be removed from storage and owner view refreshes",html.includes('id="clearProfilePhoto"')&&file("../public/v25.js").includes('d.avatar="";if(!write(DESIGN_KEY,d))')&&file("../public/owner.js").includes("aryanzz:profile-assets-updated")],
