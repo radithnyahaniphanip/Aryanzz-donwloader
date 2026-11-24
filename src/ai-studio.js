@@ -1097,7 +1097,7 @@ export async function handleAIStudio(request,env){
   try{
    // Subject-lock: never paraphrase or hallucinate a different person/scene
    // via a higher-tier reasoning model. Rendering receives the user's text.
-   const imagePrompt=visualRequest.prompt;
+   const imagePrompt=prepareImagePrompt(prompt);
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
    // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
    // remains available if an individual image engine is unreachable.
