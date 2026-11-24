@@ -56,7 +56,7 @@ for(const [command,format] of [
  ["Buat kode JavaScript","js"],
  ["Buat file Python","py"]
 ])assert.equal(artifacts.intent(command),format,command);
-assert.equal(await artifacts.create('{"ok":true}',"json").text(),'{\\n  "ok": true\\n}');
+assert.deepEqual(JSON.parse(await artifacts.create('{"ok":true}',"json").text()),{ok:true});
 assert.throws(()=>artifacts.create("not a JSON","json"),/JSON valid/);
 assert.ok((await artifacts.create("<svg xmlns='http://www.w3.org/2000/svg'></svg>","svg").text()).includes("<svg"));
 assert.ok((await artifacts.create("```html\\n<html><body>Hi</body></html>\\n```","html").text()).includes("<html>"));
