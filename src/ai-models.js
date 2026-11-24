@@ -39,7 +39,7 @@ export const AI_PROFILES=Object.freeze([
   "Ide dan belajar: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
  create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
   "Narasi dan penalaran: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
- create("topux","ARYANZZ 2.4 Topux","free",1,5,"@cf/zai-org/glm-4.7-flash",
+ create("topux","ARYANZZ 2.4 Topux","weekly",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
   "Analisis umum, belajar dan perencanaan"),
@@ -91,7 +91,7 @@ export function canUseProfile(profile,entitlement={}){
 export function featuredAiProfile(entitlement={}){
  const period=entitlement?.active?entitlement.period:null;
  const tier=entitlement?.tier;
- return AI_PLAN_MODELS[period]?.[tier]||"topux";
+ return AI_PLAN_MODELS[period]?.[tier]||"ary22";
 }
 export const VIDEO_AI_CREDITS=Object.freeze({low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60});
 export const videoCostForEffort=effort=>VIDEO_AI_CREDITS[typeof effort==="string"?effort:effort?.id]??null;
