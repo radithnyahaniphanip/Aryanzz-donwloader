@@ -100,12 +100,13 @@ async function postLiveChat(data,onDelta,onRecover,onStatus){
   const data=await res.json().catch(()=>({}));if(!res.ok||data.ok===false)fail(data);return data;
  }
  const reader=res.body.getReader(),decoder=new TextDecoder();
- let buffer="",final=null;
+ let buffer="",final=null,artifact=null;
  const consume=line=>{
   if(!line.trim())return;
   const event=JSON.parse(line);
   if(event.type==="delta"&&typeof event.text==="string")onDelta(event.text);
   else if(event.type==="status"&&Object.hasOwn(chatStageLabels,event.stage))onStatus?.(chatStageLabels[event.stage]);
+  else if(event.type==="artifact"&&["document","code","text"].includes(event.data?.kind))artifact=event.data;
   else if(event.type==="recovering")onRecover?.();
   else if(event.type==="done")final=event.data;
   else if(event.type==="error")fail(event.data||{});
@@ -118,7 +119,7 @@ async function postLiveChat(data,onDelta,onRecover,onStatus){
   }
   buffer+=decoder.decode();if(buffer.trim())consume(buffer);
   if(!final?.ok)throw Error("Aliran jawaban terputus. Periksa riwayat dan saldo sebelum mencoba lagi.");
-  return final;
+  return artifact?{...final,artifact}:final;
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 
@@ -1278,6 +1279,12 @@ async function send(){
     stopThinking();const localReply=["ARYANZZ Product Knowledge","ARYANZZ Math"].includes(data.engine);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered&&!localReply);
     if(file&&!data.partial)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
+    if(data.artifact?.kind==="text"&&!data.partial&&!file){
+     const savedText=data.message.content,edit=document.createElement("button");
+     edit.type="button";edit.className="ary-ai-download-link";edit.textContent="✎ Buka di editor";
+     edit.addEventListener("click",()=>window.ARYANZZFileWorkspace?.applyAnswer(savedText));
+     response.querySelector(".ary-ai-bubble")?.append(edit);
+    }
     if(data.partial){const warning=document.createElement("small");warning.className="ary-ai-stream-interrupted";warning.textContent="Jawaban belum lengkap; ekspor otomatis dinonaktifkan.";response.append(warning);}
     if(outputFormat&&!data.partial){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
