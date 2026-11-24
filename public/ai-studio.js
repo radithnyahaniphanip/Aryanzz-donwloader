@@ -760,6 +760,7 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
   a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
   bubble.prepend(img,a);
+  img.addEventListener("load",()=>{if(!data.requestedDimensions)return;const {width,height}=data.requestedDimensions;const label=document.createElement("small");label.textContent="Ukuran hasil: "+img.naturalWidth+" × "+img.naturalHeight+" px"+(Math.abs(img.naturalWidth/img.naturalHeight-width/height)>.025?" · Rasio hasil berbeda dari permintaan.":"");bubble.append(label);},{once:true});
  }
  const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
  const engine=""; // Provider/model implementation names are not public chat UI.
@@ -1214,7 +1215,7 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata.":formulaPoster?text+"\\nTuliskan rumus, data diketahui, penyelesaian langkah demi langkah, satuan, dan jawaban akhir. Periksa perhitungan sebelum memberikan hasil. Jangan mengaku telah membuat gambar; gambar akan disusun lokal dari jawaban ini.":text;
+   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
    let liveCard=null,liveText="",liveDelivered=false,liveTimer=null;
    const drawLive=()=>{
     liveTimer=null;
