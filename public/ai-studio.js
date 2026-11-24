@@ -500,6 +500,24 @@ function renderSavedMedia(bubble,media){
  const notice=document.createElement("small");notice.textContent="Tautan penyedia bisa kedaluwarsa. Simpan file ke perangkat agar tidak hilang.";
  bubble.append(notice);
 }
+function renderAssistantReply(body,content,{live=false}={}){
+ const parts=window.ARYANZZRichText?.splitReply?.(content);
+ if(!parts){appendRichProse(body,content);return;}
+ for(const part of parts){
+  if(part.kind==="prose"){appendRichProse(body,part.text);continue;}
+  const section=document.createElement("div");section.className="ary-ai-codeblock";
+  const header=document.createElement("div");header.className="ary-ai-codeblock-header";
+  const lang=document.createElement("small");lang.textContent=part.language||"kode";
+  header.append(lang);
+  if(!part.complete){const state=document.createElement("small");state.textContent=live?"Sedang menulis kode…":"Kode belum lengkap";header.append(state);}
+  else if(!live){
+   const copy=document.createElement("button");copy.type="button";copy.textContent="Salin kode";
+   copy.addEventListener("click",()=>void copyChatText(part.text));header.append(copy);
+  }
+  const pre=document.createElement("pre"),code=document.createElement("code");code.textContent=part.text;
+  pre.append(code);section.append(header,pre);body.append(section);
+ }
+}
 function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false){
  const content=asText(text),media=role==="assistant"?parseSavedMedia(content):null;
  const textToCopy=media?media.prompt+(media.url?"\n"+media.url:""):content;
@@ -512,25 +530,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false)
  const body=document.createElement("div");body.className="ary-ai-bubble";
  if(media)renderSavedMedia(body,media);
  else if(role==="user")appendPublicLinks(body,content);
- else{
-  const matcher=/\x60{3}\s*([a-zA-Z0-9+#._-]*)\s*\r?\n([\s\S]*?)\x60{3}/g;
-  let last=0,count=0;
-  for(const m of content.matchAll(matcher)){
-   count++;
-   if(m.index>last)appendRichProse(body,content.slice(last,m.index));
-   const section=document.createElement("div");section.className="ary-ai-codeblock";
-   const header=document.createElement("div");header.className="ary-ai-codeblock-header";
-   const lang=document.createElement("small");lang.textContent=m[1]||"kode";
-   const copy=document.createElement("button");copy.type="button";copy.textContent="Salin kode";
-   copy.addEventListener("click",()=>void copyChatText(m[2]));
-   header.append(lang,copy);
-   const pre=document.createElement("pre"),code=document.createElement("code");code.textContent=m[2];
-   pre.append(code);section.append(header,pre);body.append(section);
-   last=m.index+m[0].length;
-  }
-  if(!count)appendRichProse(body,content);
-  else if(last<content.length)appendRichProse(body,content.slice(last));
- }
+ else renderAssistantReply(body,content);
  wrap.append(name,body);
  if(content){
   const actions=document.createElement("div");actions.className="ary-ai-message-actions";
@@ -1201,7 +1201,15 @@ async function send(){
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata.":formulaPoster?text+"\\nTuliskan rumus, data diketahui, penyelesaian langkah demi langkah, satuan, dan jawaban akhir. Periksa perhitungan sebelum memberikan hasil. Jangan mengaku telah membuat gambar; gambar akan disusun lokal dari jawaban ini.":text;
-   let liveCard=null,liveText="",liveDelivered=false;
+   let liveCard=null,liveText="",liveDelivered=false,liveTimer=null;
+   const drawLive=()=>{
+    liveTimer=null;
+    if(requestedView!==viewVersion||!liveCard?.isConnected)return;
+    const body=liveCard.querySelector(".ary-ai-bubble"),fragment=document.createDocumentFragment();
+    renderAssistantReply(fragment,liveText,{live:true});
+    body.replaceChildren(fragment);
+    followLiveEdge();
+   };
    let data;
    try{
     data=await postLiveChat({threadId:requestedThread,message:modelText,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"},delta=>{
@@ -1212,12 +1220,19 @@ async function send(){
       note("AI sedang menulis jawaban langsung…");
      }
      liveDelivered=true;liveText+=delta;
-     liveCard.querySelector(".ary-ai-bubble").textContent=liveText;
-     followLiveEdge();
+     if(liveTimer===null)liveTimer=setTimeout(drawLive,80);
     });
    }catch(error){
-    liveCard?.remove();throw error;
+    if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}
+    if(liveCard?.isConnected&&requestedView===viewVersion&&liveText){
+     drawLive();liveCard.querySelector(".ary-ai-bubble").removeAttribute("aria-busy");
+     const notice=document.createElement("small");notice.className="ary-ai-stream-interrupted";
+     notice.textContent="Jawaban sementara: aliran terputus. Periksa riwayat untuk memastikan apakah jawaban tersimpan.";
+     liveCard.append(notice);
+    }else liveCard?.remove();
+    throw error;
    }
+   if(liveTimer!==null)clearTimeout(liveTimer);
    liveCard?.remove();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
