@@ -103,3 +103,7 @@ assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basic",a
 assert.ok(backend.includes('effortOf(requestedEffort==="basic"?"low":requestedEffort)'));
 assert.ok(read("public/ai-studio.js").includes("effort:videoEffortNow(),duration:"));
 console.log("PASS free Basic text selector maps to paid lowest video render, never a free premium render");
+
+assert.ok(read("public/ai-studio.js").includes('select.setAttribute("aria-label","Pilih kolom statistik")'));
+assert.ok(read("public/ai-studio.js").includes('select.addEventListener("change",draw)'));
+assert.ok(read("public/ai-studio.css").includes(".ary-ai-stat-chart"));
