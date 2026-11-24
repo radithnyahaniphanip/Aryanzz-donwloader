@@ -593,7 +593,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <button class="tool ary-guide-hub-card" type="button" data-guide-open="all" data-category="guide"><div class="ico">✦</div><b>Pusat Panduan Interaktif</b><small>Pelajari 21 fitur, cari tutorial, dan tandai progres belajarmu.</small><span class="v674-tool-category">PANDUAN · 21 FITUR</span></button>
 <button class="tool" data-panel="avatarStudio" data-category="creative"><div class="ico">◕</div><b>Avatar Studio</b><small>Buat avatar anime, voxel, pixel, komik, robot, dan lainnya. Ekspor PNG lokal.</small><span class="v674-tool-category">KREATIF · GRATIS</span></button>
 <button class="tool" type="button" data-panel="aiStudio" data-category="creative"><div class="ico">✦</div><b>ARYANZZ AI</b><small>Chat cerdas, sambung percakapan, buat gambar AI, dan ekspor jawaban jadi file.</small><span class="v674-tool-category">AI · CHAT · GAMBAR · FILE</span></button>
-<button class="tool" data-panel="languageStudio" data-category="utility"><div class="ico">🌐</div><b>Language Studio</b><small>Pilih bahasa resmi dan terjemahkan tampilan seluruh website melalui layanan penerjemah.</small><span class="v674-tool-category">BAHASA · MULTILINGUAL</span></button>
+<button class="tool" data-panel="aiBrain" data-category="creative"><div class="ico">🧠</div><b>Otak AI / Kemampuan AI</b><small>Model gratis, penalaran, curhat, bahasa, narasi dan file langsung dari percakapan.</small><span class="v674-tool-category">AI · KEMAMPUAN</span></button>
 <button class="tool" type="button" data-panel="privacy" data-category="personal"><div class="ico">♧</div><b>Privasi & Notifikasi</b><small>Matikan seluruh notifikasi, periksa keamanan, dan kelola data lokal.</small><span class="v674-tool-category">PRIVASI · PENGATURAN</span></button>
 <button class="tool" data-panel="speed" data-category="utility"><div class="ico">ϟ</div><b>Internet Speed Test</b><small>Ukur kecepatan jaringan dan latensi.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="checker" data-category="utility"><div class="ico">◎</div><b>Website Checker</b><small>Validasi format tautan dan buka situs.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -1074,22 +1074,23 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </div>
   </div>
 </div>
-<div class="panel card ary-language-studio" id="languageStudio">
-  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / LANGUAGE</span><h2>Language Studio</h2><p>Ubah bahasa menu yang sedang digunakan. Terjemahan disimpan otomatis di perangkat agar lebih cepat dan hemat kuota.</p></header>
-  <div class="ary-language-popular"><span>Pilihan cepat</span><div id="aryLanguageQuick" class="ary-language-quick" role="group" aria-label="Pilih bahasa populer">
-    <button type="button" data-language-code="id" translate="no">Indonesia</button>
-    <button type="button" data-language-code="en" translate="no">English</button>
-    <button type="button" data-language-code="ms" translate="no">Melayu</button>
-    <button type="button" data-language-code="ja" translate="no">日本語</button>
-    <button type="button" data-language-code="ar" translate="no">العربية</button>
-  </div></div>
-  <label class="ary-language-label" for="aryLanguageSearch">Cari bahasa<input id="aryLanguageSearch" type="search" class="field" placeholder="Cari bahasa, misalnya English, Melayu, 日本語..."></label>
-  <label class="ary-language-label" for="aryLanguageSelect">Bahasa pilihan<select id="aryLanguageSelect" class="field" size="1" aria-describedby="aryLanguageStatus"></select></label>
-  <div class="ary-studio-action-row"><button type="button" class="primary" id="aryLanguageApply">Terapkan bahasa</button><button type="button" id="aryLanguageReset">Bahasa Indonesia</button></div>
-  <button type="button" class="ary-language-retry" id="aryLanguageRetry" hidden>↻ Lengkapi terjemahan yang tertunda</button>
-  <p id="aryLanguageStatus" role="status" aria-live="polite">Memuat daftar bahasa.</p>
-  <p class="ary-studio-note">Penerjemahan berjalan bertahap hanya pada menu yang dibuka. Koneksi ke penyedia gratis dapat dibatasi sementara; teks yang sudah diterjemahkan tetap tersimpan. Nama file, identitas akun, dan konten pribadi tidak dikirim.</p>
-</div>
+<section class="panel card ary-language-studio" id="aiBrain" aria-labelledby="aryAiBrainTitle">
+  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / AI BRAIN</span>
+   <h2 id="aryAiBrainTitle">Otak AI / Kemampuan AI</h2>
+   <p>Gunakan kemampuan ARYANZZ langsung lewat percakapan. Tidak perlu membuka penerjemah terpisah.</p>
+  </header>
+  <div class="ary-studio-action-row">
+   <button type="button" class="primary" data-ai-brain-prompt="English">🌐 Jadikan website English</button>
+   <button type="button" data-ai-brain-prompt="normal">↺ Kembalikan bahasa normal</button>
+  </div>
+  <div class="ary-studio-action-row">
+   <button type="button" data-ai-brain-prompt="Aku ingin curhat tentang hubungan dan perasaanku. Dengarkan dulu dan bantu aku memahaminya.">❤ Curhat &amp; percintaan</button>
+   <button type="button" data-ai-brain-prompt="Buat narasi original yang menarik dalam file PDF, bertema: ">📝 Narasi → PDF</button>
+  </div>
+  <p class="ary-studio-note">Model teks gratis: ARYANZZ 1.7 Rollz, 2.0 Early, dan 2.2. Tidak memotong kredit atau kuota 10 pertanyaan / 5 jam; pengamanan dan ketersediaan penyedia tetap berlaku.</p>
+  <p class="ary-studio-note">Perintah seperti “English”, “bahasa Jepang”, atau “normal” mengganti bahasa antarmuka di situs ini. Pilihan tersimpan untuk halaman lain dalam origin yang sama. Penerjemahan membutuhkan layanan yang tersedia; isi percakapan pribadi tidak diterjemahkan otomatis.</p>
+  <p class="ary-studio-note">Minta “buatkan narasi dalam PDF”, DOCX, XLSX, atau teks untuk mendapatkan berkas dari jawaban AI. Format hasil sesuai dukungan generator dokumen.</p>
+ </section>
 <div class="panel card speed-panel" id="speed">
   <div class="speed-heading">
     <div><span class="section-kicker">NETWORK DIAGNOSTICS</span><h2>Internet Speed Test</h2><p class="muted">Uji kecepatan koneksi HP melalui jaringan yang sedang aktif.</p></div>

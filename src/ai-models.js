@@ -27,7 +27,15 @@ const tierForProfile=(id,period)=>{
 };
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
+export const UNMETERED_CHAT_MODELS=Object.freeze(["rollz17","early20","ary22"]);
+export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
+ create("rollz17","ARYANZZ 1.7 Rollz","free",1,5,"@cf/zai-org/glm-4.7-flash",
+  "Percakapan santai, teman cerita dan pertanyaan sehari-hari tanpa kredit",{freeChat:true}),
+ create("early20","ARYANZZ 2.0 Early","free",1,5,"@cf/google/gemma-4-26b-a4b-it",
+  "Penjelasan ringan, ide kreatif dan bantuan belajar tanpa kredit",{freeChat:true}),
+ create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
+  "Menulis narasi, analisis teks dan percakapan personal tanpa kredit",{freeChat:true}),
  create("topux","ARYANZZ 2.4 Topux","free",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
@@ -90,8 +98,10 @@ const BUDGET_EFFORT_FACTORS=Object.freeze({
 export function priceForAI(profile,effort,kind){
  if(!profile||!effort)return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
+ if(kind==="chat"&&isUnmeteredChatProfile(profile))return 0;
  const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
- const affordable=index>=0&&index<7;
+ const premiumStart=AI_PROFILES.findIndex(item=>item.id==="hxultra49");
+ const affordable=index>=0&&index<premiumStart;
  const factor=affordable?BUDGET_EFFORT_FACTORS[effort.id]:effort.factor;
  const effortIndex=Math.max(0,AI_EFFORTS.findIndex(e=>e.id===effort.id));
  // Even a 1-credit base must rise by at least 1 between effort levels.

@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {AI_PROFILES,AI_EFFORTS,priceForAI,profileOf,publicAiCatalog,isUnmeteredChatProfile} from "../src/ai-models.js";
+import {handleTranslationApi} from "../src/i18n-translate.js";
+import "../public/ai-auto-artifacts.js";
+const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
+const freeIds=["rollz17","early20","ary22"];
+const freeCatalog=publicAiCatalog({tier:"free",period:null,active:false});
+for(const id of freeIds){
+ const profile=profileOf(id);
+ assert.ok(profile?.freeChat);
+ assert.equal(isUnmeteredChatProfile(id),true);
+ assert.equal(freeCatalog.models.find(x=>x.id===id)?.unlocked,true);
+ for(const effort of AI_EFFORTS){
+  assert.equal(priceForAI(profile,effort,"chat"),0);
+  assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
+ }
+}
+assert.equal(AI_PROFILES.length,15);
+assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
+ "The former credit-priced Topux must remain credit-priced");
+const server=read("src/ai-studio.js");
+assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
+assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
+assert.ok(server.includes("reserved={refund:async()=>true}"),"Free models must not reserve D1 wallet or free quota");
+assert.ok(server.includes('if(!reserved&&!unmeteredChat&&!body?.qaTest&&internalAvailable)'));
+assert.ok(server.includes("unmetered:unmeteredChat"),"Backend must label actual free responses");
+const client=read("public/ai-studio.js");
+assert.ok(client.includes("data.unmetered")&&client.includes("unmeteredSelected"));
+assert.ok(client.includes("ARYANZZLanguageStudio.applyCommand"));
+const html=read("public/index.html");
+assert.ok(html.includes('id="aiBrain"')&&html.includes('data-panel="aiBrain"'));
+assert.ok(!html.includes('id="languageStudio"'));
+assert.ok(!html.includes('data-panel="languageStudio"'));
+const lang=read("public/studio-avatar-language.js");
+assert.ok(lang.includes("matchCommand:commandLanguage"));
+assert.ok(lang.includes("whenReady:()=>languageCatalogReady"));
+const catalogResponse=await handleTranslationApi(new Request("https://example.test/api/i18n/languages"),{});
+const languages=(await catalogResponse.json()).languages;
+assert.ok(languages.length>=120,"Existing catalog must cover 120+ languages");
+const artifacts=globalThis.ARYANZZAutoArtifacts;
+assert.ok(artifacts);
+for(const [command,kind] of [
+ ["Buat narasi dalam PDF","pdf"],
+ ["Buat narasi dalam DOCX","docx"],
+ ["Buat tabel dalam XLSX","xlsx"],
+ ["Buat cerita ke file TXT","txt"],
+ ["Buat narasi ke format Markdown","md"],
+ ["Buat hasil CSV","csv"]
+])assert.equal(artifacts.intent(command),kind,command);
+const content="Judul Narasi\\n\\nPada pagi itu, hujan mulai reda.";
+for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
+ const blob=artifacts.create(content,kind);
+ assert.ok(blob.size>20,kind+" must contain actual nonempty bytes");
+ const bytes=new Uint8Array(await blob.arrayBuffer());
+ const header=String.fromCharCode(...bytes.slice(0,4));
+ if(kind==="pdf")assert.equal(header,"%PDF");
+ if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
+}
+console.log("PASS three truly free text profiles, preserved paid media, 120+ languages, AI Brain, 6 real document formats");

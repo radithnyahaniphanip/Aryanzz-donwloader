@@ -50,9 +50,10 @@ async function api(path,options={}){
 }
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
 function updateCredits(value){
+ const unmeteredSelected=mode.value==="chat"&&!!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
  if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiProfileBalance").textContent=credits;}
- $("aryAiBalance").textContent=hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
- $("aryAiCreditLabel").textContent=hasCredits()?"Credits":"Gratis";
+ $("aryAiBalance").textContent=unmeteredSelected?"∞":hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
+ $("aryAiCreditLabel").textContent=unmeteredSelected?"Gratis 0 kredit":hasCredits()?"Credits":"Gratis";
 }
 function resetLabel(){
  if(hasCredits())return "Saldo "+credits+" Credits. Saat habis, chat otomatis memakai jatah gratis 10 pesan / 5 jam.";
@@ -65,18 +66,19 @@ function buildChoices(){
  modelChoice.replaceChildren();
  for(const model of catalog.models||[]){
   const option=document.createElement("option");option.value=model.id;
-  option.textContent=model.name+(model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
+  option.textContent=model.name+(model.freeChat?" · GRATIS tanpa kuota":model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
   option.disabled=!model.unlocked;modelChoice.append(option);
  }
- const preferred=catalog.access?.featuredModelId||"topux";
+ const preferred=credits===0&&!membership.active?"ary22":catalog.access?.featuredModelId||"topux";
  const chosen=preferencesLoaded&&(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
   (catalog.models||[]).some(p=>p.id===preferred&&p.unlocked)?preferred:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
+ updateCredits(credits);
  const video=mode.value==="video";
  for(const option of effortChoice.options){
   const effortCost=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===option.value);
-  option.disabled=!video&&!membership.active&&option.value!=="low"&&credits<Number(effortCost?.chat||12);
+  option.disabled=!video&&!membership.active&&option.value!=="low"&&credits<Number(effortCost?.chat??12);
  }
  if(effortChoice.selectedOptions[0]?.disabled)effortChoice.value="low";
  if(videoControls)videoControls.hidden=!video;
@@ -119,7 +121,7 @@ async function wallet(){
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
-   hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
+   hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Atau pilih model gratis Rollz, Early, atau 2.2 untuk chat tanpa batas 10 pesan. Model premium tetap terkunci.";
  }catch(error){
   // Wallet was already verified; a later preferences error must not revoke
   // the wallet UI. Only errors before verification leave it in locked mode.
@@ -174,7 +176,7 @@ function updateCost(){
  const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
  const autoMayUseExternal=externalReady&&anyExternal;
  const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
- const premiumPricing=(catalog.models||[]).findIndex(p=>p.id===modelChoice.value)>=7;
+ const premiumPricing=(catalog.models||[]).findIndex(p=>p.id===modelChoice.value)>=(catalog.models||[]).findIndex(p=>p.id==="hxultra49");
  const deeper=premiumPricing&&effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
  const chatCost=premiumPricing?(deeper?24:autoMayUseExternal?12:(listed?.chat??COST.chat)):
   (listed?.chat??COST.chat);
@@ -185,11 +187,13 @@ function updateCost(){
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const cheapChat=credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
- const displayedCost=cheapChat?1:cost;
- $("aryAiCost").textContent=localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
+ const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
+  !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
+ const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
+ const displayedCost=unmeteredChat?0:cheapChat?1:cost;
+ $("aryAiCost").textContent=unmeteredChat?"Gratis · 0 kredit · tanpa kuota 10 pesan":localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
- $("aryAiSend").title=cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
+ $("aryAiSend").title=unmeteredChat?"Kirim chat gratis tanpa mengurangi saldo atau jatah 10 pertanyaan":cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -870,12 +874,46 @@ async function send(){
   localMedia?.kind==="video"?"Jelaskan apa yang terlihat dalam beberapa frame video ini.":
   localMedia?.kind==="audio"?"Periksa format dan metadata audio ini.":
   file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
+ // Site language belongs to the local UI translator, not a billable AI call.
+ // The catalog is loaded before interpreting commands (English, 日本語, normal).
+ if(text&&!attachment&&!file&&!localMedia&&window.ARYANZZLanguageStudio){
+  await window.ARYANZZLanguageStudio.whenReady?.();
+  const languageCode=window.ARYANZZLanguageStudio.matchCommand(text);
+  if(languageCode){
+   const changed=await window.ARYANZZLanguageStudio.applyCommand(text);
+   messages.querySelector(".ary-ai-empty")?.remove();
+   addMessage("user",text);
+   addMessage("assistant",changed?.available?
+    "Tampilan ARYANZZ sedang menggunakan "+changed.language+
+     ". Pengaturan berlaku di halaman-halaman situs ini dan tersimpan setelah refresh. Untuk kembali ke Bahasa Indonesia, ketik normal.":
+    "Bahasa dikenali, tetapi layanan terjemahan belum dapat menerapkannya. Coba kembali saat layanan tersedia.");
+   prompt.value="";note(changed?.available?"Bahasa antarmuka diperbarui tanpa memakai kredit.":"Penerjemahan belum dapat diaktifkan.",!changed?.available);
+   return;
+  }
+ }
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  const vision=attachment?.kind==="images";
  const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
+ // A follow-up like "PDF" or "jadikan narasi tadi DOCX" exports the actual
+ // previous answer locally, without invoking or billing the model again.
+ const previousFormat=(text.match(/\b(pdf|docx|word|xlsx|excel|txt|markdown|md|csv)\b/i)||[])[1]?.toLowerCase();
+ const formatAlias={word:"docx",excel:"xlsx",markdown:"md"};
+ const reusePrevious=!!lastAnswer&&!vision&&!file&&!localMedia&&!!previousFormat&&
+  (/^(?:pdf|docx|word|xlsx|excel|txt|markdown|md|csv)$/i.test(text)||
+   /\b(?:narasi|hasil|jawaban|teks)\s+(?:tadi|sebelumnya)\b/i.test(text));
+ if(reusePrevious){
+  const exportFormat=formatAlias[previousFormat]||previousFormat;
+  messages.querySelector(".ary-ai-empty")?.remove();
+  const card=addMessage("assistant","Berkas "+exportFormat.toUpperCase()+" dari jawaban sebelumnya siap disimpan.");
+  try{
+   window.ARYANZZAutoArtifacts.render(card,lastAnswer,exportFormat,"hasil-narasi-aryanzz",true);
+   prompt.value="";note("File "+exportFormat.toUpperCase()+" dibuat dari jawaban sebelumnya tanpa memotong kredit.");
+  }catch(error){note("Gagal membuat berkas: "+String(error?.message||error),true);}
+  return;
+ }
  if((vision&&file)||(localMedia&&(vision||file))){note("Kirim satu jenis lampiran pada tiap permintaan untuk menghindari salah pemrosesan.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
  const automatic=!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
@@ -965,7 +1003,7 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto"});
+   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"});
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
@@ -983,6 +1021,7 @@ async function send(){
     if(data.freeMode&&data.free)free=data.free;
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
+     data.unmetered?"Chat gratis "+((catalog.models||[]).find(p=>p.id===data.model)?.name||"ARYANZZ")+" · tanpa potongan kredit maupun jatah 10 pesan.":
      data.freeMode?"Kredit habis: sekarang memakai jatah gratis Topux Rendah. Tersisa "+(data.free?.remaining??"?")+"/10 pertanyaan setiap 5 jam.":
      data.creditDowngraded?"Kredit masih ada tetapi kurang untuk model pilihan, jadi dijawab menggunakan Topux Rendah (1 kredit). Sisa saldo: "+data.credits+" kredit. Kuota gratis belum terpakai.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
@@ -1172,7 +1211,7 @@ prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.hei
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
-modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
+modelChoice.addEventListener("change",()=>{updateCredits(credits);updateCost();void saveAiSettings();});
 providerChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 $("aryAiProviderSave").addEventListener("click",()=>void saveAiSettings());
 $("aryAiSettingsOpen").addEventListener("click",()=>void openGatewaySettings());
@@ -1215,6 +1254,13 @@ $("aryAiSaveCode").addEventListener("click",()=>downloadCode());
 $("aryAiRunCode").addEventListener("click",()=>previewCode());
 $("aryAiToApk").addEventListener("click",()=>toCodeToApk());
 $("aryAiPreviewClose").addEventListener("click",closeCodePreview);
+document.querySelectorAll("[data-ai-brain-prompt]").forEach(button=>button.addEventListener("click",()=>{
+ if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("aiStudio");
+ mode.value="chat";buildChoices();
+ prompt.value=button.getAttribute("data-ai-brain-prompt")||"";
+ prompt.focus();updateCost();
+ note("Perintah dari Otak AI siap. Kirim untuk menjalankannya.");
+}));
 $("aryAiToolsToggle").addEventListener("click",()=>toggleTools($("aryAiPlugins").hidden));
 $("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
 $("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});
