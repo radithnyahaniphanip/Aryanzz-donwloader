@@ -29,4 +29,27 @@ try {
   assert.equal(captured.url,"https://api.resend.com/emails");
   assert.deepEqual(JSON.parse(captured.opts.body).to,["verified@example.com"]);
 } finally{globalThis.fetch=originalFetch;}
+
+// Readiness must fail closed for sandbox until a verified recipient is set.
+const {handleAuthRequest}=await import("../src/auth.js");
+const tables=["auth_users","auth_sessions","auth_verifications","auth_trusted_devices","auth_user_bans","auth_banned_devices","auth_device_accounts","auth_moderation_events","auth_device_lock_accounts"];
+const db={prepare(){return {all:async()=>({results:tables.map(name=>({name}))})}}};
+const base={AUTH_DB:db,AUTH_SESSION_SECRET:"s".repeat(40),MAILTARGET_API_KEY:"fake-test-token"};
+async function configFor(env){
+  const response=await handleAuthRequest(new Request("https://aryanzz.example/api/auth/config"),env);
+  assert.equal(response.status,200);
+  return response.json();
+}
+const noTester=await configFor(base);
+assert.equal(noTester.registrationReady,false);
+assert.ok(noTester.missingRegistration.includes("AUTH_EMAIL_TEST_RECIPIENT"));
+const tester=await configFor({...base,AUTH_EMAIL_TEST_RECIPIENT:"verified@example.com"});
+assert.equal(tester.registrationReady,true);
+assert.equal(tester.emailSandboxMode,true);
+assert.equal(tester.publicEmailRegistrationReady,false);
+const production=await configFor({...base,MAILTARGET_FROM_EMAIL:"otp@aryanzz.example"});
+assert.equal(production.registrationReady,true);
+assert.equal(production.emailSandboxMode,false);
+assert.equal(production.publicEmailRegistrationReady,true);
+
 console.log("Mailtarget OTP sender and fallback tests passed.");
