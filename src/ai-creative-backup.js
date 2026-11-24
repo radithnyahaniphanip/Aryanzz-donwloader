@@ -47,7 +47,7 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
  try{
   const upstream=await fetch(base.origin+"/creative/"+suffix,{
    method:create?"POST":"GET",cache:"no-store",headers,
-   body:create?JSON.stringify({kind:input.kind,prompt:input.prompt||"",text:input.text||"",language:"id"}):undefined,
+   body:create?JSON.stringify({kind:input.kind,prompt:input.prompt||"",text:input.text||"",language:"id",ratio:["9:16","16:9","1:1"].includes(input.ratio)?input.ratio:"16:9"}):undefined,
    ...(suffix.endsWith("/file")?{}:{signal:AbortSignal.timeout(20000)})
   });
   if(suffix.endsWith("/file")&&upstream.ok&&upstream.body){
@@ -62,7 +62,7 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   }
   const raw=(await upstream.text()).slice(0,2500);
   let body;try{body=JSON.parse(raw)}catch{throw Error("JSON_INVALID");}
-  if(debited&&upstream.status>=500)await release();
+  if(debited&&!upstream.ok)await release();
   if(create&&input?.kind==="voice"&&input.text&&upstream.ok)
    body={...body,script:input.text.slice(0,1000)};
   return response(body,[200,202,400,401,403,404,409,413,422,429,502,503].includes(upstream.status)?upstream.status:502);
