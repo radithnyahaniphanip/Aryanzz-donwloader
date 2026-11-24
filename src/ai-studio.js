@@ -836,11 +836,11 @@ export async function handleAIStudio(request,env){
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
   let allowed=allowedChatProviders(env,user,membership);
-  let provider=unmeteredChat?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{
+  let provider=capabilityAnswer||unmeteredChat?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{
    allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
   });
-  // Free ARYANZZ profiles never call separately billed external providers.
-  if(unmeteredChat)allowed=["aryanzz"];
+  // Free chat and product-capability explanations never call separately billed providers.
+  if(capabilityAnswer||unmeteredChat)allowed=["aryanzz"];
   const greeting=unmeteredChat&&!file&&!codeTask?basicGreeting(text):null;
   const localBasic=!!(capabilityAnswer||verifiedMath||greeting);
   // The existing owner opt-in may authorize a strictly free OpenRouter model
