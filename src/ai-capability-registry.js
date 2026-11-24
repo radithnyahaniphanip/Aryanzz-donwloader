@@ -191,7 +191,7 @@ const definitions=[
   "visualization",
   "Interactive Visualization",
   "partial",
-  "HTML preview sandbox, diagram, grafik konseptual; widget native terbatas",
+  "HTML preview sandbox, grafik statistik CSV dengan pilihan kolom; diagram dan widget native lain terbatas",
   "Buat kode HTML grafik interaktif",
   "Pisahkan visual konseptual dari data aktual dan kode dari eksekusi."
  ],
