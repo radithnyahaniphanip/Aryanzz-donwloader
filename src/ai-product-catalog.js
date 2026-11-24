@@ -132,6 +132,10 @@ export function buildAiProductBrainContext({question="",env={},membership={},pro
  const full=wantsFullMatrix(q);
  const asksModels=/\b(model|penalaran|reasoning|rollz|early|topux|arzrall|hour fix|astra|throls|zoux|throx)\b/i.test(q);
  const asksUpgrade=/\b(upgrade|membership|paket|berlangganan|terkunci|lock|gratis|batas|tidak bisa|gak bisa|nggak bisa|kenapa|mengapa)\b/i.test(q);
+ const selectedGuide=profile&&effort?modelCapabilityGuide(profile,effort,membership):null;
+ const complexFreeTask=effort?.id==="basic"&&/\b(website|aplikasi|game|full code|kode lengkap|proyek|arsitektur|debug|refactor|laporan lengkap|analisis mendalam|multi.?file|dashboard)\b/i.test(q);
+ const featureUnavailable=relevant.some(item=>["planned","disabled","unconfigured","local-only"].includes(item.status));
+ const shouldShowUpgrade=(asksUpgrade||selectedGuide?.allowed===false||complexFreeTask)&&!featureUnavailable;
  const lines=[PRODUCT_POLICY];
  if(isProductQuestion(q)||relevant.length){
   lines.push("STATUS AKSES AKTUAL UNTUK PERCAKAPAN INI:");
@@ -153,7 +157,7 @@ export function buildAiProductBrainContext({question="",env={},membership={},pro
    }
    lines.push("TINGKAT PENALARAN: Dasar gratis hanya pada 1.7 Rollz, 2.0 Early dan 2.2; tujuh tingkat berbayar adalah Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme dan Astra Max. Tingkat berbayar memerlukan membership aktif dan kredit sesuai operasi. Token adalah batas permintaan, bukan jaminan panjang atau akurasi.");
   }
-  if(asksUpgrade){
+  if(shouldShowUpgrade){
    lines.push("PILIHAN MEMBERSHIP DAN MANFAAT RESMI:");
    for(const plan of catalog.upgradePlans){
     lines.push("- "+plan.planName+" "+plan.periodLabel+" ("+plan.durationDays+" hari): "+plan.credits+" AI Credits; model unggulan "+plan.featuredModel+". Manfaat: "+plan.benefits.join("; ")+".");
