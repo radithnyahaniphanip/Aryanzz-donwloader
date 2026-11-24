@@ -72,3 +72,19 @@ export function domainTaskGuidance(question){
  const selected=DOMAINS.filter(([,re])=>re.test(text)).map(([, ,guide])=>guide).slice(0,4);
  return " Tuntaskan hasil inti sesuai permintaan terbaru. Untuk tugas lintas bidang, gabungkan konsep yang relevan tanpa memaksakan bidang yang tidak diminta. Jangan mengulang pertanyaan atau menawarkan kemampuan yang tidak ada. Bila ada data hilang, buat asumsi eksplisit jika aman, atau tanyakan hanya detail yang benar-benar esensial. Jangan menyatakan suatu perhitungan, sumber, atau tindakan telah diverifikasi jika pemeriksaan itu tidak benar-benar dilakukan. "+selected.join(" ");
 }
+
+
+// Inherit only a tightly scoped, dependent follow-up, within the same
+// authorized thread. An explicit new question always overrides old topics.
+export function contextualTaskText(message,prior=[]){
+ const text=String(message||"").trim();
+ const continuation=/^(?:(?:tolong|coba|please)\s+)?(?:lanjut(?:kan|in)?|teruskan|continue|perbaiki(?:lah)?|revisi|sempurnakan|ulang(?:i)?|buat lebih (?:baik|bagus|lengkap|rinci|singkat|panjang|jelas)|tambah(?:kan)? (?:detail|contoh|penjelasan))(?:(?:\s+(?:lagi|yang tadi|yang di atas|yg diatas|yang sebelumnya|di atas|diatas|itu|progress|progres|dong|ya|semuanya|sampai selesai|lebih lengkap|lebih bagus|lebih baik|lebih rinci|lebih jelas)))*[.!? ]*$/i;
+ if(!continuation.test(text))return text;
+ const users=(Array.isArray(prior)?prior:[]).filter(r=>r?.role==="user").slice(0,5);
+ for(const row of users){
+  const previous=String(row.content||"").trim();
+  if(!previous||continuation.test(previous)||/^(?:ok|oke|ya|iya|sip|makasih|terima kasih)[.! ]*$/i.test(previous))continue;
+  return text+"\nKonteks tugas sebelumnya: "+previous.slice(0,1800);
+ }
+ return text;
+}
