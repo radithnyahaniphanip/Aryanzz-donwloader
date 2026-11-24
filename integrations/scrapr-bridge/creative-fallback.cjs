@@ -31,6 +31,7 @@ function makeMusicWav(output,prompt,duration=20){
  const bpm=/(?:cepat|enerjik|upbeat|edm|dance|semangat)/i.test(words)?132:
   /(?:tenang|sedih|santai|slow|relax|ambient|romantis)/i.test(words)?84:108;
  const beat=60/bpm,roots=[220,164.81,196,146.83],offset=seed%7;
+ const ambient=/ambient|tenang|santai|cinematic|relax/i.test(words);
  for(let i=0;i<count;i++){
   const t=i/rate,b=t/beat,step=Math.floor(b),bar=Math.floor(b/4)%4;
   const root=roots[bar]*Math.pow(2,offset/12);
@@ -45,7 +46,7 @@ function makeMusicWav(output,prompt,duration=20){
   const kick=Math.sin(2*Math.PI*(58+32*Math.exp(-within*30))*within)*Math.exp(-within*15)*.27;
   const shaker=Math.sin(i*83.11)*Math.exp(-within*25)*.025;
   const fade=Math.min(1,t/.45,(duration-t)/1.15);
-  const sample=Math.max(-1,Math.min(1,(chord+sub+lead+kick+shaker)*Math.max(0,fade)));
+  const sample=Math.max(-1,Math.min(1,(ambient?chord*.85+sub*.52+lead*.5+kick*.08+shaker*.05:chord+sub+lead+kick+shaker)*Math.max(0,fade)));
   pcm.writeInt16LE(Math.round(sample*24500),44+i*2);
  }
  fs.writeFileSync(output,pcm,{mode:0o600});
@@ -148,7 +149,8 @@ function createCreativeFallbackService(){
     const args=["-hide_banner","-loglevel","error","-nostdin","-y"];
     for(let i=0;i<3;i++){const frame=path.join(job.dir,"scene-"+i+".ppm");paintLandscape(frame,plan,i);args.push("-i",frame);}
     const output=path.join(job.dir,"result.mp4"),size=job.ratio==="9:16"?"480x854":job.ratio==="1:1"?"540x540":"854x480";
-    const filters=[0,1,2].map(i=>"["+i+":v]scale=1280:-1,zoompan=z='1.0+0.0018*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=96:s="+size+":fps=24,setsar=1,fade=t=in:st=0:d=0.35,fade=t=out:st=3.65:d=0.35[v"+i+"]").join(";")+";[v0][v1][v2]concat=n=3:v=1:a=0[v]";
+    const crop=job.ratio==="9:16"?"crop=ih*9/16:ih,":job.ratio==="1:1"?"crop=ih:ih,":"";
+    const filters=[0,1,2].map(i=>"["+i+":v]scale=1280:-1,"+crop+"zoompan=z='1.0+0.0018*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=96:s="+size+":fps=24,setsar=1,fade=t=in:st=0:d=0.35,fade=t=out:st=3.65:d=0.35[v"+i+"]").join(";")+";[v0][v1][v2]concat=n=3:v=1:a=0[v]";
     await command("ffmpeg",[...args,"-i",mp3,"-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","3:a:0","-c:v","libx264","-threads","2","-preset","veryfast","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-t","12","-movflags","+faststart",output],100000);
     job.file=output;job.mime="video/mp4";job.duration=12;
    }else{job.file=mp3;job.mime="audio/mpeg";job.duration=job.kind==="music"?20:null;}
