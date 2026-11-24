@@ -61,29 +61,32 @@ async function imageBytes(output){
  const header=Uint8Array.from(atob(raw.slice(0,Math.ceil(20/4)*4)),c=>c.charCodeAt(0));
  return {...imageMime(header),base64:raw};
 }
-async function renderCloudflareImage(ai,engine,prompt,steps){
+async function renderCloudflareImage(ai,engine,prompt,steps,dimensions=null){
  if(engine===FAST_IMAGE_MODEL){
   const result=await ai.run(engine,{prompt,steps});
   return imageBytes(result);
  }
  const form=new FormData();
- form.append("prompt",prompt);form.append("width","1024");form.append("height","768");
+ form.append("prompt",prompt);form.append("width",String(dimensions?.width||1024));form.append("height",String(dimensions?.height||768));
  const request=new Response(form);
  const result=await ai.run(engine,{multipart:{body:request.body,contentType:request.headers.get("content-type")}});
  return imageBytes(result);
 }
-export async function generateImageWithFallback(ai,prompt,{premium=false,steps=4}={}){
+export async function generateImageWithFallback(ai,prompt,{premium=false,steps=4,dimensions=null}={}){
  if(!ai?.run)throw Error("AI_BINDING_MISSING");
- const primary=premium?IMAGE_PREMIUM_MODEL:FAST_IMAGE_MODEL;
- const fallback=premium?FAST_IMAGE_MODEL:IMAGE_FALLBACK_MODEL;
+ const primary=premium?IMAGE_PREMIUM_MODEL:dimensions?IMAGE_FALLBACK_MODEL:FAST_IMAGE_MODEL;
+ // Schnell cannot accept dimensions. Never silently substitute its default
+ // aspect ratio for an explicit requested ratio, or escalate to premium.
+ const fallback=dimensions?(premium?IMAGE_FALLBACK_MODEL:null):premium?FAST_IMAGE_MODEL:IMAGE_FALLBACK_MODEL;
  try{
-  const output=await renderCloudflareImage(ai,primary,prompt,steps);
+  const output=await renderCloudflareImage(ai,primary,prompt,steps,dimensions);
   return {...output,engine:primary,usingFallback:false};
  }catch(error){
   const category=aiErrorCategory(error);
   if(category==="QUOTA")throw Object.assign(new Error("AI_IMAGE_QUOTA"),{category});
+  if(!fallback||!["CAPACITY","MODEL","INFERENCE"].includes(category))throw Object.assign(new Error("AI_IMAGE_UNAVAILABLE"),{category});
   try{
-   const output=await renderCloudflareImage(ai,fallback,prompt,steps);
+   const output=await renderCloudflareImage(ai,fallback,prompt,steps,dimensions);
    return {...output,engine:fallback,usingFallback:true,fallbackReason:category};
   }catch(other){
    const second=aiErrorCategory(other);
