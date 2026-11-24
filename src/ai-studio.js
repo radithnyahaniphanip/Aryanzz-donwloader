@@ -938,7 +938,10 @@ export async function handleAIStudio(request,env){
    // open-ended factual claim can be checked by software.
    const mathHelp=educationalGuidance(text);
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
-   const sharedSystem=SYSTEM_PROMPT+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
+   const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
+   const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
+    " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
+   const sharedSystem=SYSTEM_PROMPT+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
