@@ -79,3 +79,18 @@ assert.equal((await handlePersonalSkills(skillReq("POST",{...state,customSkills:
 assert.ok(server.includes("readPersonalSkills(db,user.id)")&&server.includes("content:skillPreferences+text+context+fileContext"));
 assert.ok(html.includes('id="aryAiPluginTabs"'));
 console.log("PASS personal skills: authenticated isolation, bounded input, no fake connector authorization, active preferences in chat");
+
+const memoryState={activeSkills:[],customSkills:[{id:"custom-tutor",name:"Tutor",instruction:"Gunakan contoh",enabled:true}],activeAssistant:"custom-tutor",memory:{enabled:true,items:[{id:"mem-project",note:"Proyek kebun hidroponik"}]}};
+assert.equal(normalizePersonalSkills({...memoryState,memory:{enabled:true,items:Array(13).fill({id:"mem-project",note:"x"})}}),null);
+assert.equal(normalizePersonalSkills({...memoryState,activeAssistant:"custom-missing"}),null);
+assert.equal((await handlePersonalSkills(skillReq("POST",memoryState),skillsEnv,guest)).status,200);
+const memoryRead=(await (await handlePersonalSkills(skillReq("GET"),skillsEnv,guest)).json()).state;
+assert.deepEqual(memoryRead,memoryState);
+assert.match(personalSkillContext(memoryRead,"Lanjutkan proyek kebun"),/hidroponik/);
+assert.doesNotMatch(personalSkillContext(memoryRead,"Apa kabar"),/hidroponik/);
+assert.doesNotMatch(personalSkillContext({...memoryRead,memory:{...memoryRead.memory,enabled:false}},"ingat"),/hidroponik/);
+assert.ok(personalSkillContext(memoryRead,"belajar").includes('"assistant":{"name":"Tutor"'));
+assert.equal((await (await handlePersonalSkills(skillReq("GET"),skillsEnv,owner)).json()).state.memory,undefined);
+assert.equal((await handlePersonalSkills(skillReq("POST",{...memoryState,memory:{enabled:false,items:[]}}),skillsEnv,guest)).status,200);
+assert.doesNotMatch(personalSkillContext((await (await handlePersonalSkills(skillReq("GET"),skillsEnv,guest)).json()).state,"ingat"),/hidroponik/);
+console.log("PASS explicit cross-chat memory opt-in, scoped storage, disable/delete and active custom assistant");
