@@ -12,7 +12,7 @@ for(const id of freeIds){
  assert.equal(isUnmeteredChatProfile(id),true);
  assert.equal(freeCatalog.models.find(x=>x.id===id)?.unlocked,true);
  for(const effort of AI_EFFORTS){
-  assert.equal(priceForAI(profile,effort,"chat"),effort.id==="low"?0:Math.min(8,AI_EFFORTS.indexOf(effort)+1));
+  assert.equal(priceForAI(profile,effort,"chat"),Math.min(8,AI_EFFORTS.indexOf(effort)+1));
   assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
  }
 }
@@ -22,11 +22,11 @@ assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
 const server=read("src/ai-studio.js");
 assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
 assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
-assert.ok(server.includes("reserved=await reserveFreeMessage(db,user.id)"),"Free trial must atomically reserve one of 10 messages from D1");
-assert.ok(server.includes('if(!reserved&&!unmeteredChat&&!body?.qaTest&&internalAvailable)'));
+assert.ok(!server.includes("reserveFreeMessage(db,user.id)"),"Basic does not use rolling quota");
+assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'));
 assert.ok(server.includes("unmetered:freeMode&&unmeteredChat"),"Only actually free responses may claim zero-credit use");
 const client=read("public/ai-studio.js");
-assert.ok(client.includes("data.unmetered")&&client.includes("unmeteredSelected"));
+assert.ok(client.includes("data.unmetered")&&client.includes("basicFree"));
 assert.ok(client.includes("ARYANZZLanguageStudio.applyCommand"));
 const html=read("public/index.html");
 assert.ok(html.includes('id="aiStudio"')&&!html.includes('id="aiBrain"')&&!html.includes('data-panel="aiBrain"'),"AI Brain is unified into ARYANZZ AI");
