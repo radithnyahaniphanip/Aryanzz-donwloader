@@ -897,11 +897,11 @@ async function send(){
  const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
  // A follow-up like "PDF" or "jadikan narasi tadi DOCX" exports the actual
  // previous answer locally, without invoking or billing the model again.
- const previousFormat=(text.match(/\\b(pdf|docx|word|xlsx|excel|txt|markdown|md|csv)\\b/i)||[])[1]?.toLowerCase();
+ const previousFormat=(text.match(/\b(pdf|docx|word|xlsx|excel|txt|markdown|md|csv)\b/i)||[])[1]?.toLowerCase();
  const formatAlias={word:"docx",excel:"xlsx",markdown:"md"};
  const reusePrevious=!!lastAnswer&&!vision&&!file&&!localMedia&&!!previousFormat&&
   (/^(?:pdf|docx|word|xlsx|excel|txt|markdown|md|csv)$/i.test(text)||
-   /\\b(?:narasi|hasil|jawaban|teks)\\s+(?:tadi|sebelumnya)\\b/i.test(text));
+   /\b(?:narasi|hasil|jawaban|teks)\s+(?:tadi|sebelumnya)\b/i.test(text));
  if(reusePrevious){
   const exportFormat=formatAlias[previousFormat]||previousFormat;
   messages.querySelector(".ary-ai-empty")?.remove();
