@@ -14,7 +14,7 @@
   if(/^(?:bagaimana|gimana|kenapa|apa itu|why|how|cara)\b/i.test(text))return null;
   if(!/^(?:(?:tolong|coba|please|aku|saya|mohon)\s+){0,3}(?:buat(?:kan)?|bikin(?:in)?|susun|hasilkan|generate|export|ekspor|jadikan|ubah|konversi)\b/i.test(text))
    return null;
-  const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b|\b(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv)\b/i);
+  const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b|\b(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b/i);
   const kind=String(match?.[1]||match?.[2]||"").toLowerCase();
   return ["pdf","docx","word","xlsx","excel","txt","text","md","markdown","csv","html","htm","json","svg","js","javascript","css","py","python","java","sql","xml","yaml","yml"].includes(kind)?
    ({word:"docx",excel:"xlsx",text:"txt",markdown:"md",htm:"html",javascript:"js",python:"py"}[kind]||kind):null;
@@ -143,16 +143,16 @@
   const raw=String(answer||"").trim();
   const alias={js:"javascript",py:"python",html:"html",json:"json",svg:"svg",css:"css",java:"java",sql:"sql",xml:"xml",yaml:"yaml",yml:"yaml"};
   const languages=[format,alias[format]].filter(Boolean);
-  const blocks=[...raw.matchAll(/```([a-zA-Z0-9_-]*)\\s*\\r?\\n([\\s\\S]*?)```/g)];
+  const blocks=[...raw.matchAll(/```([a-zA-Z0-9_-]*)\s*\r?\n([\s\S]*?)```/g)];
   const matched=blocks.find(m=>languages.includes(String(m[1]||"").toLowerCase()));
   const candidate=matched?matched[2].trim():blocks.length===1?blocks[0][2].trim():raw;
   if(format==="json"){
    let parsed;try{parsed=JSON.parse(candidate);}catch{throw Error("Jawaban AI belum berupa JSON valid. Minta AI menulis JSON valid terlebih dahulu.");}
    return JSON.stringify(parsed,null,2);
   }
-  if(format==="svg"&&!/^<svg\\b[\\s\\S]*<\\/svg>\\s*$/i.test(candidate))
+  if(format==="svg"&&!/^<svg\b[\s\S]*<\/svg>\s*$/i.test(candidate))
    throw Error("Jawaban belum memuat SVG lengkap yang valid secara struktur.");
-  if(format==="html"&&!/<!doctype\\s+html|<html\\b/i.test(candidate))
+  if(format==="html"&&!/<!doctype\s+html|<html\b/i.test(candidate))
    return '<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><body><pre style="white-space:pre-wrap;font:16px system-ui">'+xml(candidate)+'</pre></body></html>';
   return candidate;
  }
