@@ -89,8 +89,14 @@
     const code=document.createElement("code");code.textContent=token.slice(1,-1);node.append(code);
    }else if(token.startsWith("*")&&token.endsWith("*")){
     const emphasis=document.createElement("em");emphasis.textContent=mathText(token.slice(1,-1));node.append(emphasis);
-   }else if(typeof appendLinks==="function")appendLinks(node,formatInlineToken(token));
-   else node.append(document.createTextNode(formatInlineToken(token)));
+   }else{
+    const chunks=token.split(/(<br\s*\/?\s*>)/gi);
+    for(const chunk of chunks){
+     if(/^<br\s*\/?\s*>$/i.test(chunk))node.append(document.createElement("br"));
+     else if(typeof appendLinks==="function")appendLinks(node,formatInlineToken(chunk));
+     else node.append(document.createTextNode(formatInlineToken(chunk)));
+    }
+   }
   }
  }
 
@@ -138,7 +144,7 @@
   // Only explicit pipe tables with a Markdown delimiter row. Use text
   // nodes and existing link handling rather than inserting generated HTML.
   const tables=[];
-  const tableCells=line=>line.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());
+  const tableCells=line=>line.trim().replace(/^\|/,"").replace(/(?<!\\)\|$/,"").split(/(?<!\\)\|/).map(x=>x.trim().replace(/\\\|/g,"|"));
   const tableLines=raw.split(/\r?\n/),prepared=[];
   for(let i=0;i<tableLines.length;i++){
    const header=tableLines[i].trim(),delimiter=(tableLines[i+1]||"").trim();
@@ -147,7 +153,11 @@
     if(columns.length>=2&&columns.length<=16&&separator.length===columns.length&&separator.every(c=>/^:?-{3,}:?$/.test(c))){
      const rows=[];
      while(i+2<tableLines.length&&tableLines[i+2].trim().startsWith("|")&&rows.length<200){
-      const row=tableCells(tableLines[i+2]);if(row.length!==columns.length)break;
+      const row=tableCells(tableLines[i+2]);
+      // A streamed final row may not yet have every cell. Preserve the
+      // visible cells without falling back to a raw pipe paragraph.
+      if(row.length>columns.length){row.splice(columns.length-1,row.length-columns.length+1,row.slice(columns.length-1).join(" | "));}
+      while(row.length<columns.length)row.push("");
       rows.push(row);tableLines.splice(i+2,1);
      }
      prepared.push("", "\u0001TABLE"+(tables.push({columns,rows})-1)+"\u0001","");i++;continue;
@@ -164,7 +174,7 @@
   const flush=()=>{if(paragraph.length){joined.push(paragraph.join(" "));paragraph=[];}};
   for(const sourceLine of raw.split(/\r?\n/)){
    const trimmed=sourceLine.trim();
-   const standalone=!trimmed||/^(?:#{1,4}\s|[-•]\s|\d{1,2}[.)]\s|\u0001MATH|---+|___+|\*\*\*+|(?:Diketahui|Ditanya|Rumus|Langkah|Pembahasan|Penyelesaian|Jawaban akhir|Kesimpulan)\s*:)/i.test(trimmed)||
+   const standalone=!trimmed||trimmed.startsWith("|")||/^(?:#{1,4}\s|[-•]\s|\d{1,2}[.)]\s|\u0001MATH|---+|___+|\*\*\*+|(?:Diketahui|Ditanya|Rumus|Langkah|Pembahasan|Penyelesaian|Jawaban akhir|Kesimpulan)\s*:)/i.test(trimmed)||
     /^(?:[a-zA-Z0-9()^+\- ×÷]+\s*=|\\frac|\\sqrt)/.test(trimmed);
    if(standalone){flush();joined.push(sourceLine);}
    else paragraph.push(trimmed);
@@ -188,7 +198,7 @@
     const data=tables[Number(tableMatch[1])];
     if(data){
      const wrap=document.createElement("div");wrap.className="ary-ai-rich-table-wrap";
-     const table=document.createElement("table");table.className="ary-ai-rich-table";
+     const table=document.createElement("table");table.className="ary-ai-rich-table";table.style.minWidth=Math.max(320,data.columns.length*155)+"px";wrap.tabIndex=0;wrap.setAttribute("aria-label","Tabel jawaban, geser untuk melihat kolom lainnya");
      const thead=document.createElement("thead"),tbody=document.createElement("tbody"),tr=document.createElement("tr");
      for(const column of data.columns){const cell=document.createElement("th");cell.setAttribute("scope","col");writeInline(cell,column,appendLinks);tr.append(cell);}
      thead.append(tr);
