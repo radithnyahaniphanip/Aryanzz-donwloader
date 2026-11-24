@@ -33,6 +33,7 @@ function videoRequestedDuration(text){
  return seconds?Number(seconds[1]):Number(videoDuration?.value||5);
 }
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
+const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
@@ -186,7 +187,7 @@ function updateCost(){
  const automatic=!formulaPoster&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=formulaPoster||localMedia?"chat":automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
- const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
+ const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const externalReady=ownerGatewayAccess||membership.active||freeExternalChatEnabled;
  const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
@@ -201,7 +202,7 @@ function updateCost(){
   !window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZRichText?.isElementaryEquation?.(text)===true;
  const cost=localMedia?(localMedia.kind==="video"?15:0):
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
-  video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
+  video?videoCostNow():music?60:voice?(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
  const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
@@ -691,6 +692,12 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
  }
  const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
  const engine=""; // Provider/model implementation names are not public chat UI.
+ if(kind==="voice"&&data.script){
+  const details=document.createElement("details");details.className="ary-ai-voice-script";
+  const summary=document.createElement("summary");summary.textContent="Lihat naskah voice-over";
+  const content=document.createElement("p");content.textContent=data.script;
+  details.append(summary,content);card.querySelector(".ary-ai-bubble")?.append(details);
+ }
  note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+
   (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
   ". Simpan file sebelum tautan kedaluwarsa.");
@@ -941,10 +948,10 @@ async function send(){
  const automatic=!formulaPoster&&!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=formulaPoster||vision||localMedia?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
- const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
- if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
+ const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
+ if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if(music&&(!musicEnabled||credits<60)){note(musicEnabled?"Musik MP3 membutuhkan 60 Credits.":"Generator musik MP3 belum diaktifkan oleh penyedia.",true);return;}
- if(voice&&(!voiceEnabled||credits<Math.max(8,Math.ceil(voiceScript.length/200)*8))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
+ if(voice&&(!voiceEnabled||credits<(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24))){note(voiceEnabled?"Credits voice over kurang.":"Voice-over MP3 belum diaktifkan oleh penyedia.",true);return;}
  if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
  if(video&&(!videoEnabled||credits<videoCostNow())){note(videoEnabled?"Credits video kurang untuk "+videoRequestedDuration(text)+" detik · "+effortChoice.selectedOptions[0]?.textContent+". Pilih durasi atau kemampuan lebih rendah.":"Video AI belum diaktifkan penyedia.",true);return;}
  // Credits and model restrictions are validated on the server for all accounts.
@@ -1015,7 +1022,8 @@ async function send(){
    const data=await post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
    showMediaOutput(data,"music",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(voice){
-   const data=await post("voice",{text:voiceScript,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"});
+   const data=await post("voice",{text:voiceScript,prompt:voiceScript?undefined:text,
+    threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"});
    showMediaOutput(data,"voice",text,data.audio,pending,requestedView);updateCredits(data.credits);
   }else if(video&&isLongVideoRequest(text)){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
