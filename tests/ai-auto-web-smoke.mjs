@@ -40,7 +40,7 @@ const client=read("public/ai-studio.js"),html=read("public/index.html"),api=read
 assert.ok(!html.includes('id="aryAiWeb"'),"Web search checkbox must be removed");
 assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidden client-side search toggle allowed");
 assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit web flag");
-assert.ok(api.includes("autoLookup(searchCurrentWeb,env,text,prior)"),"Web auto lookup must route into chat");
+assert.ok(api.includes("researchLookup(searchCurrentWeb,env,text,effort,prior)"),"Web auto lookup must route into chat");
 assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
 assert.ok(!html.includes("pencarian web opsional"),"Web search is automatic, not an optional manual setting");
 assert.ok(html.includes('id="aryAiAdvancedSummary">2.2 · Dasar'),"Initial AI summary must not advertise locked models");
