@@ -273,3 +273,18 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-math-block{font-family:"Cambria Math", "STIX Two Math",ui-sans-serif,system-ui,sans-serif;
  white-space:pre-wrap;line-height:1.85;tab-size:4;letter-spacing:.01em}
 #aiStudio .ary-ai-rich-line{white-space:pre-wrap}
+
+/* ARYANZZ unified media chooser: prevent Android's fullscreen native select.
+   Keep the real select off-screen for the existing model/mode state machine. */
+#aiStudio .ary-ai-mode-switch{position:relative;display:inline-flex;flex:0 0 auto;min-width:0;max-width:100%}
+#aiStudio .ary-ai-mode-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;inset:auto!important;left:-9999px!important;max-width:1px!important;padding:0!important}
+#aiStudio .ary-ai-mode-trigger{background:#101d34;border:1px solid #426184;color:#f1f7ff;border-radius:11px;padding:9px 11px;display:inline-flex;gap:10px;align-items:center;justify-content:space-between;min-width:130px;font-size:12px;font-weight:700;cursor:pointer}
+#aiStudio .ary-ai-mode-trigger:focus-visible,#aiStudio .ary-ai-mode-menu button:focus-visible{outline:2px solid #8cafff;outline-offset:2px}
+#aiStudio .ary-ai-mode-menu[hidden]{display:none!important}
+#aiStudio .ary-ai-mode-menu{position:absolute;z-index:95;top:calc(100% + 9px);left:0;width:min(355px,calc(100vw - 42px));max-height:min(370px,60dvh);overflow-y:auto;padding:9px;background:#111c32;border:1px solid #49638a;border-radius:15px;box-shadow:0 18px 42px #000b;display:grid;gap:5px;overscroll-behavior:contain}
+#aiStudio .ary-ai-mode-menu p{margin:2px 5px 8px;font-size:11px;line-height:1.5;color:#adbedb}
+#aiStudio .ary-ai-mode-menu button{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;background:#192942;border:1px solid #304d70;border-radius:10px;color:#f3f7ff;padding:9px 11px;cursor:pointer}
+#aiStudio .ary-ai-mode-menu button[aria-pressed="true"]{background:#2c3865;border-color:#936ee7}
+#aiStudio .ary-ai-mode-menu button strong{font-size:12px;font-weight:750}
+#aiStudio .ary-ai-mode-menu button small{color:#b3c4df;font-size:10px;line-height:1.35}
+@media(max-width:380px){#aiStudio .ary-ai-mode-menu{width:min(320px,calc(100vw - 35px));max-height:50dvh}}
