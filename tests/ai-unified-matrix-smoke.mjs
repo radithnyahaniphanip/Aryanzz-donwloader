@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,priceForAI,profileOf,effortOf,
   canUseProfile,modelRunOptions,tierGenerationBudget,resolveTierExecutionPlan,TIER_OUTPUT_CAPS} from "../src/ai-models.js";
 import {requestedVideoSettings} from "../src/ai-video-options.js";
+import {evaluateCapabilityAccess,capabilityRequestAnswer} from "../src/ai-product-catalog.js";
 import {selectChatProvider,runFederatedChat,providerStatus} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-router.js",
@@ -17,6 +18,23 @@ assert.deepEqual(AI_PROFILES.map(x=>x.id),[
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.deepEqual(AI_EFFORTS.map(x=>x.id),[
  "low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
+const free={active:false,period:"free",tier:"free"};
+const weeklyStarter={active:true,period:"weekly",tier:"starter"};
+const visionFree=evaluateCapabilityAccess("vision",profileOf("ary22"),{id:"basic",label:"Dasar"},free,"configured");
+assert.equal(visionFree.unlocked,false,"Vision must be locked on ARYANZZ 2.2 Basic");
+assert.equal(evaluateCapabilityAccess("vision",profileOf("topux"),effortOf("low"),weeklyStarter,"configured").unlocked,true,
+ "A qualifying model alone must unlock an OR-gated capability");
+assert.equal(evaluateCapabilityAccess("vision",profileOf("ary22"),effortOf("medium"),weeklyStarter,"configured").unlocked,true,
+ "A qualifying reasoning tier alone must unlock an OR-gated capability");
+assert.equal(evaluateCapabilityAccess("speech",profileOf("ary22"),{id:"basic",label:"Dasar"},free,"partial").unlocked,true,
+ "Browser dictation/read-aloud remains available on the free base model");
+const videoNotConfigured=evaluateCapabilityAccess("video",profileOf("throls37"),effortOf("extreme"),
+ {active:true,period:"monthly",tier:"starter"},"disabled");
+assert.equal(videoNotConfigured.technicalAvailable,false,"A higher model must not unlock a disabled provider");
+assert.match(capabilityRequestAnswer("Debug kode aplikasi ini",{},free,profileOf("ary22"),{id:"basic",label:"Dasar"}),/terkunci/i,
+ "Advanced software tasks must receive a free lock explanation on Basic");
+assert.match(capabilityRequestAnswer("Analisis dan perbaiki file terlampir",{},free,profileOf("ary22"),{id:"basic",label:"Dasar"}),/terkunci/i,
+ "Advanced file processing must be gated in normal chat");
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
 assert.equal(catalog.models.filter(p=>p.unlocked).length,13);
 assert.equal(catalog.costs.length,92);
