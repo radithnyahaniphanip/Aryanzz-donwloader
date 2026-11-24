@@ -2153,8 +2153,20 @@ function socialNetworkPlan(selected=0){
         return;
       }
       if(isDirectMediaUrl)intro.textContent="File media langsung terdeteksi · memeriksa isi file sebelum menampilkan unduhan…";
-      // A chosen platform is a strict filter, never an auto-switch suggestion.
-      // "Semua platform" is the only selection that may infer from the URL.
+      // Pasted links must be routed by the ACTUAL hostname, not the platform
+      // last used for a title search. Preserve the URL/result during the
+      // silent switch; never fake a supported provider or bypass validation.
+      if(isDirectMediaUrl){
+        selectedPlatform="all";
+        window.aryanzzAutoSelectPlatform?.("all");
+      }else if(detectedKey&&selectedPlatform!==detectedKey){
+        selectedPlatform=detectedKey;
+        window.aryanzzAutoSelectPlatform?.(detectedKey);
+        intro.textContent="Tautan dikenali sebagai "+(selectedNames[detectedKey]||detectedPlatform)+
+          " · memeriksa MP4 dari platform asli…";
+      }
+      // Unknown platforms are still rejected above. Keep mismatch fallback
+      // only if a future picker refuses the silent verified-source switch.
       if(selectedPlatform!=="all"&&(isDirectMediaUrl||detectedKey!==selectedPlatform)){
         const actualName=selectedNames[detectedKey]||detectedEntry?.name||detectedPlatform;
         box.replaceChildren(
@@ -2251,6 +2263,24 @@ function socialNetworkPlan(selected=0){
         if(shouldTryImageExtraction)info={ok:false,error:String(error?.message||error),title:"",formats:[],type:"image"};
         else if(fast&&!isYouTube&&!isDirectMediaUrl)info={ok:false,error:String(error?.message||error),title:"",formats:[]};
         else throw error;
+      }
+      // Restore the stable two-source MP4 path: when the community YouTube
+      // hybrid only returns metadata, check the older public extraction route.
+      // Do not substitute HTML/embed-only responses for a playable MP4 file.
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&
+         !(Array.isArray(info?.formats)&&info.formats.some(item=>
+           item?.mode==="video"&&(item.downloadUrl||item.url)))){
+        intro.textContent="Jalur YouTube utama belum menyediakan MP4 · mencoba sumber cadangan yang dulu stabil…";
+        try{
+          const recovered=await postJson("/api/info",{url:url.href},fast?12000:18000);
+          const files=Array.isArray(recovered?.formats)?recovered.formats:[];
+          if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
+              ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase()))){
+            info={...recovered,providerName:"Public API",providerReady:true};
+          }
+        }catch(error){
+          info={...info,publicFallbackError:String(error?.message||error).slice(0,120)};
+        }
       }
       if(runId!==analysisRunId)return;
       // Cached audio metadata is not a current, verified download source. Media

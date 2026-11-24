@@ -146,7 +146,7 @@ for(const profile of AI_PROFILES){
  let previousChat=0,previousImage=0;
  for(const effort of AI_EFFORTS){
   const chat=priceForAI(profile,effort,"chat"),image=priceForAI(profile,effort,"image");
-  assert.ok((profile.freeChat?chat===0:chat>previousChat)&&image>previousImage,
+  assert.ok((profile.freeChat?(effort.id==="low"?chat===0:chat>previousChat):chat>previousChat)&&image>previousImage,
    "Free chat stays zero credits; higher media/paid efforts still cost more");
   previousChat=chat;previousImage=image;
  }

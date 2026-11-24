@@ -12,7 +12,7 @@ for(const id of freeIds){
  assert.equal(isUnmeteredChatProfile(id),true);
  assert.equal(freeCatalog.models.find(x=>x.id===id)?.unlocked,true);
  for(const effort of AI_EFFORTS){
-  assert.equal(priceForAI(profile,effort,"chat"),0);
+  assert.equal(priceForAI(profile,effort,"chat"),effort.id==="low"?0:Math.min(8,AI_EFFORTS.indexOf(effort)+1));
   assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
  }
 }
@@ -22,9 +22,9 @@ assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
 const server=read("src/ai-studio.js");
 assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
 assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
-assert.ok(server.includes("reserved={refund:async()=>true}"),"Free models must not reserve D1 wallet or free quota");
+assert.ok(server.includes("reserved=await reserveFreeMessage(db,user.id)"),"Free trial must atomically reserve one of 10 messages from D1");
 assert.ok(server.includes('if(!reserved&&!unmeteredChat&&!body?.qaTest&&internalAvailable)'));
-assert.ok(server.includes("unmetered:unmeteredChat"),"Backend must label actual free responses");
+assert.ok(server.includes("unmetered:freeMode&&unmeteredChat"),"Only actually free responses may claim zero-credit use");
 const client=read("public/ai-studio.js");
 assert.ok(client.includes("data.unmetered")&&client.includes("unmeteredSelected"));
 assert.ok(client.includes("ARYANZZLanguageStudio.applyCommand"));
@@ -76,4 +76,4 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(kind==="pdf")assert.equal(header,"%PDF");
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
-console.log("PASS three truly free text profiles, preserved paid media, 120+ languages, unified AI Brain and real document formats");
+console.log("PASS three limited free profiles with paid advanced chat, media pricing, 120+ languages, AI Brain and real document formats");
