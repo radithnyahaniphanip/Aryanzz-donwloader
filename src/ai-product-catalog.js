@@ -186,7 +186,7 @@ const featureMatchers={
  design:/\b(desain|poster|logo|storyboard|thumbnail|ilustrasi)\b/i,
  video:/\b(video|mp4|animasi|klip)\b/i,
  voice:/\b(voice.?over|suara|narasi audio|tts|mp3 suara)\b/i,
-  speech:/\b(dikte|mikrofon|microphone|speech recognition|bacakan suara|pembacaan suara|read aloud)\b/i,
+  speech:/\b(dikte|mic|mikrofon|microphone|speech recognition|bacakan|baca jawaban|bacakan suara|pembacaan suara|read aloud)\b/i,
  music:/\b(musik|lagu original|komposisi|audio musik|mp3 musik)\b/i,
  files:/\b(file|pdf|docx|xlsx|pptx|csv|dokumen|spreadsheet|presentasi)\b/i,
  processing:/\b(olah file|konversi file|edit file|baca file)\b/i,
