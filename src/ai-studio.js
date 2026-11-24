@@ -12,7 +12,7 @@ import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-s
 import {needsImageReference,prepareImagePrompt,buildVisualRequest} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
 import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningDepthGuidance} from "./ai-study-verification.js";
-import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
+import {generateImageWithFallback,FAST_IMAGE_MODEL,parseImageReferences} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
@@ -1070,14 +1070,17 @@ export async function handleAIStudio(request,env){
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
-  const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
+  const body=await bodyOf(request,{maxBytes:4*1024*1024}),prompt=String(body?.prompt||"").trim();
   if(!env.AI?.run&&!configuredOpenAIImage(env))
    return reply({ok:false,code:"AI_IMAGE_PROVIDER_MISSING",error:"Belum ada penyedia gambar yang aktif."},503);
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
   const visualRequest=buildVisualRequest(prompt);
   if(visualRequest.aspectRatio==="unsupported")return reply({ok:false,code:"AI_IMAGE_RATIO_UNSUPPORTED",error:"Rasio gambar belum didukung. Pilih 16:9, 9:16, 1:1, 4:3, 3:4, 3:2 atau 2:3. Tidak ada kredit dipotong."},422);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
-  if(needsImageReference(prompt))return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Untuk membuat wajah atau foto dirimu yang sesuai, dibutuhkan foto referensi. Generator ini belum mendukung unggah foto referensi. Tidak ada kredit dipotong; gunakan deskripsi subjek fiktif jika ingin gambar baru."},422);
+  let references;
+  try{references=parseImageReferences(body?.referenceImages);}
+  catch{return reply({ok:false,code:"AI_IMAGE_REFERENCE_INVALID",error:"Gunakan maksimal 4 foto PNG, JPEG atau WebP, masing-masing maksimal 512 × 512 piksel dan 512 KB. Tidak ada kredit dipotong."},422);}
+  if(needsImageReference(prompt)&&!references.length)return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Lampirkan foto referensi melalui tombol + lalu kirim perintah membuat atau mengedit foto. Tidak ada kredit dipotong."},422);
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
@@ -1104,7 +1107,7 @@ export async function handleAIStudio(request,env){
    const premium=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id));
    const requestProvider=String(body?.imageProvider||"cloudflare");
    const ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env);
-   const useExternal=!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
+   const useExternal=!references.length&&!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
    let render;
    if(useExternal){
     try{render=await createOpenAIImage(env,imagePrompt);}
@@ -1113,16 +1116,16 @@ export async function handleAIStudio(request,env){
      // invalid input must not trigger duplicate paid upstream calls.
      const reason=error?.category||aiErrorCategory(error);
      if(!env.AI?.run||!["CAPACITY","MODEL","INFERENCE"].includes(reason))throw error;
-     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions});
+     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
      render={...render,usingFallback:true,fallbackReason:reason};
     }
    }else{
     if(!env.AI?.run)throw Object.assign(new Error("AI_IMAGE_BINDING_MISSING"),{category:"AUTH"});
-    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions});
+    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
    }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
    return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
-    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,
+    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
