@@ -4,6 +4,7 @@ import {runInNewContext} from "node:vm";
 import {handleAIStudio,moondreamVisionRequest,moondreamVisionText} from "../src/ai-studio.js";
 import {runChatInference,aiErrorCategory} from "../src/ai-inference.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PREMIUM_MODEL} from "../src/ai-image-providers.js";
+import {buildVisualRequest,needsImageReference} from "../src/ai-image-intent.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js"),css=read("public/ai-studio.css"),api=read("src/index.js");
 const wrangler=read("wrangler.toml"),mig=read("migrations/0009_ai_studio.sql");
@@ -170,3 +171,34 @@ await assert.rejects(generateImageWithFallback({run:async()=>{
 assert.equal(imageQuotaCalls,1);
 
 console.log("ARYANZZ AI Studio secure D1 integration and menu smoke PASS");
+
+for(const [prompt,domain,ratio] of [
+ ["buatin gambar mtk lengkap dengan rumus persamaan kuadrat","math_science",null],
+ ["buat diagram database 4:3","tech_architecture","4:3"],
+ ["buatkan infografis strategi marketing bisnis 2026","business_finance",null],
+ ["buatkan foto pemandangan gunung Bromo 16:9","photorealistic_scene","16:9"],
+ ["buat logo gaming 9:16","creative_illustration","9:16"]]){
+ const request=buildVisualRequest(prompt);
+ assert.equal(request.prompt,prompt);
+ assert.equal(request.domain,domain);
+ assert.equal(request.aspectRatio,ratio);
+}
+assert.equal(buildVisualRequest("buat foto dengan rasio 5:7").aspectRatio,"unsupported");
+assert.ok(needsImageReference("buatkan foto saya"));
+for(const [ratio,width,height] of [["16:9",1024,576],["9:16",576,1024],["1:1",1024,1024],["4:3",1024,768],["3:4",768,1024],["3:2",1152,768],["2:3",768,1152]]){
+ const prompt="Buat foto gunung "+ratio;
+ const request=buildVisualRequest(prompt);
+ const result=await generateImageWithFallback({run:async(model,input)=>{
+  assert.equal(model,IMAGE_FALLBACK_MODEL,"Explicit aspect ratio must not use premium or Schnell");
+  const form=await new Response(input.multipart.body,{headers:{"content-type":input.multipart.contentType}}).formData();
+  assert.equal(form.get("prompt"),prompt);
+  assert.equal(form.get("width"),String(width));
+  assert.equal(form.get("height"),String(height));
+  return {image:png};
+ }},prompt,{dimensions:request.dimensions});
+ assert.equal(result.format,"png");
+}
+let ratioCalls=0;
+await assert.rejects(generateImageWithFallback({run:async()=>{ratioCalls++;throw Error("Temporary provider failure");}},"Foto gunung 16:9",{dimensions:{width:1024,height:576}}));
+assert.equal(ratioCalls,1,"Do not silently change ratio or escalate to premium");
+console.log("PASS visual topic classification, all seven ratio payloads, subject preservation and honest fallback");
