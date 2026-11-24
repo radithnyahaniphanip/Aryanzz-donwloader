@@ -18,7 +18,7 @@ import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
-import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext} from "./ai-tool-config.js";
+import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan} from "./ai-models.js";
@@ -419,6 +419,7 @@ export async function handleAIStudio(request,env){
     return String(draft?.text||"").slice(0,900);
    }
   });
+ if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload()}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id))});
