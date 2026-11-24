@@ -268,16 +268,16 @@ const mediaErrorNote=category=>({
 })[category]||"Pemrosesan penyedia gagal.";
 
 function chooseVideoModel(input,entitlement){
- const profile=profileOf(String(input?.model||"topux")),effort=effortOf(String(input?.effort||"low"));
+ const profile=profileOf(String(input?.model||(!entitlement.active?"ary22":"topux"))),effort=effortOf(String(input?.effort||"low"));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Model atau tingkat kemampuan video tidak dikenal."};
  // Video effort changes rendering quality, not access to the chat reasoning tier.
  // Keep actual model-profile membership limits; accept all 7 video efforts.
  if(!canUseProfile(profile,entitlement))
-  return {ok:false,code:"AI_MODEL_LOCKED",error:"Model ARYANZZ ini memerlukan paket yang sesuai. Coba 2.4 Topux atau aktifkan membership."};
+  return {ok:false,code:"AI_MODEL_LOCKED",error:"Model ARYANZZ ini memerlukan paket yang sesuai. Pilih model gratis yang tersedia atau aktifkan membership."};
  return {ok:true,profile,effort};
 }
 function chooseModel(input,entitlement,{chatAccess=false}={}){
- const profile=profileOf(String(input?.model||(chatAccess&&!entitlement.active?"ary22":"topux"))),effort=effortOf(String(input?.effort||(chatAccess&&!entitlement.active?"basic":"low")));
+ const profile=profileOf(String(input?.model||(!entitlement.active?"ary22":"topux"))),effort=effortOf(String(input?.effort||(chatAccess&&!entitlement.active?"basic":"low")));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Pilihan model atau tingkat kemampuan AI tidak dikenal."};
  if(!canUseProfile(profile,entitlement)){
   return {ok:false,code:"AI_MODEL_LOCKED",error:"Model atau tingkat kemampuan ini memerlukan membership yang sesuai dan masih aktif."};
