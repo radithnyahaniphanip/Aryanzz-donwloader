@@ -134,7 +134,7 @@ export function personalSkillContext(state,prompt=""){
  const clean=normalizePersonalSkills(state);
  if(!clean)return "";
  const builtin=PERSONAL_SKILLS.filter(s=>clean.activeSkills.includes(s.id)).map(s=>s.instruction);
- const custom=clean.customSkills.filter(s=>s.enabled).map(s=>({name:s.name,instruction:s.instruction}));
+ const custom=clean.customSkills.filter(s=>s.enabled&&(!clean.activeAssistant||s.id===clean.activeAssistant)).map(s=>({name:s.name,instruction:s.instruction}));
  const assistant=clean.customSkills.find(x=>x.enabled&&x.id===clean.activeAssistant);
  const tokens=text=>new Set(String(text||"").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]);
  const query=tokens(prompt);
