@@ -58,7 +58,8 @@ async function exercise(fallbackWorks){
     }else{
       assert.equal(response.status,502);
       assert.equal(body.code,"YOUTUBE_METADATA_UNAVAILABLE");
-      assert.match(body.error,/Dua jalur metadata YouTube gagal/);
+      assert.match(body.error,/Server belum mendapatkan format MP4 yang valid/);
+       assert.equal(body.retryable,true,"Temporary server-source failures should be retriable without leaking upstream URLs");
     }
   }finally{app.close();await new Promise(resolve=>server.close(resolve))}
 }
