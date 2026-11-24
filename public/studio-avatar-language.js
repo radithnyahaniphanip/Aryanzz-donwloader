@@ -1,4 +1,4 @@
-/* ARYANZZ Avatar + Language Studio V2; no AI model or paid external endpoint. */
+/* ARYANZZ Avatar + headless AI-language engine; no separate Language Studio UI. */
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -185,13 +185,14 @@
    * verified list, not a hand-written collection of abbreviated ISO codes.
    * The Worker owns the translation key; the browser never receives it.
    */
-  const lselect=$("aryLanguageSelect");
-  const search=$("aryLanguageSearch");
-  const info=$("aryLanguageStatus");
-  const apply=$("aryLanguageApply");
-  const reset=$("aryLanguageReset");
-  const retry=$("aryLanguageRetry");
-  if(!lselect||!search||!info||!apply||!reset)return;
+  // Language commands now live inside ARYANZZ AI. Detached DOM controls
+  // preserve the existing translation/caching machinery without a settings UI.
+  const lselect=$("aryLanguageSelect")||document.createElement("select");
+  const search=$("aryLanguageSearch")||document.createElement("input");
+  const info=$("aryLanguageStatus")||document.createElement("output");
+  const apply=$("aryLanguageApply")||document.createElement("button");
+  const reset=$("aryLanguageReset")||document.createElement("button");
+  const retry=$("aryLanguageRetry")||document.createElement("button");
   const quick=[...document.querySelectorAll("#aryLanguageQuick [data-language-code]")];
   function updateQuick(lang){
     for(const button of quick){
@@ -314,6 +315,7 @@
     "script","style","noscript","svg","canvas","code","pre","textarea",
     "[translate='no']",".notranslate","[data-i18n-ignore]",
     "[contenteditable]","#aryLanguageSelect","#aryLanguageStatus",
+    "#aryAiMessages","#aryAiPrompt","#aryAiThreads",
     "#profileAvatar","#profileAccountEmail","#profileRandomId",
     "#profileName","#profileDisplayName","#membershipQrCode","#membershipQrImage",
     ".ary-library-file-name",".download-filename",
@@ -669,9 +671,45 @@
     search.value="";renderOptions();lselect.value="id";setLanguage("id");
   });
   initializeLanguages();
+  const normalizeLanguageName=s=>String(s||"").trim().toLocaleLowerCase("id")
+    .normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+/g," ");
+  const aliases=Object.freeze({
+   english:"en",inggris:"en",indonesia:"id",indonesian:"id",normal:"id",
+   bebas:"id",default:"id",asli:"id",jepang:"ja",japanese:"ja",
+   china:"zh-cn",chinese:"zh-cn",mandarin:"zh-cn",korea:"ko",korean:"ko",
+   arab:"ar",arabic:"ar",spanyol:"es",spanish:"es",prancis:"fr",
+   french:"fr",jerman:"de",german:"de",italia:"it",italian:"it",
+   portugal:"pt",portuguese:"pt",melayu:"ms",malay:"ms",
+   thailand:"th",thai:"th",rusia:"ru",russian:"ru"
+  });
+  function commandLanguage(message){
+   const input=normalizeLanguageName(message).replace(/[.!?]+$/,"");
+   if(!input||input.length>110||input.includes("\\n"))return null;
+   // A short single language name is a direct command. A longer sentence
+   // requires an explicit *website/UI language* instruction, not translation
+   // of a paragraph, to avoid hijacking normal translation questions.
+   let candidate=input;
+   const explicit=input.match(/^(?:(?:tolong|coba|please)\\s+)?(?:(?:ubah|ganti|set|switch|change|pakai|gunakan|jadikan|atur|balikkan|kembalikan)\\s+)?(?:bahasa|language|website|situs|tampilan|semua halaman)(?:\\s+(?:website|situs|tampilan|ke|to|jadi|menjadi))?\\s+(.+)$/i);
+   if(explicit)candidate=explicit[1];
+   else if(input.split(" ").length>3)return null;
+   const restore=/^(?:bebas|normal|default|asli|reset|balik normal|kembali normal|bahasa indonesia|indonesia)$/i.test(candidate);
+   if(restore)return "id";
+   const target=normalizeLanguageName(candidate);
+   const alias=aliases[target]||target;
+   const found=availableLanguages.find(item=>[item.code,item.name,item.nativeName].some(name=>normalizeLanguageName(name)===alias));
+   return found?.code||null;
+  }
+  async function applyCommand(message){
+   // The catalog must be confirmed before accepting an arbitrary language.
+   const code=commandLanguage(message);
+   if(!code)return null;
+   await setLanguage(code);
+   return {code,language:labelFor(code),current:selected,available:selected===code};
+  }
   window.ARYANZZLanguageStudio=Object.freeze({
-    getCurrent:()=>selected,
-    isAvailable:()=>serviceReady,
-    languageCount:()=>availableLanguages.length
+    getCurrent:()=>selected,isAvailable:()=>serviceReady,
+    languageCount:()=>availableLanguages.length,
+    matchCommand:commandLanguage,applyCommand,
+    setLanguage:code=>setLanguage(code),languages:()=>availableLanguages.map(v=>({code:v.code,name:v.name,nativeName:v.nativeName}))
   });
 })();
