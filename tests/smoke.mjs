@@ -24,7 +24,7 @@ const v677js=file("../public/v677.js");
 const editor=file("../public/editor.js");
 const v59css=file("../public/v59.css");
 const editorProCss=file("../public/editor-pro.css");
-const musicJs=file("../public/music-recognition.js");
+const musicJs=file("../public/music-lyrics-finder.js");
 const musicCss=file("../public/music-recognition.css");
 const serverSource=file("../server/index.js");
 const ownerJs=file("../public/owner.js");
@@ -183,15 +183,15 @@ const checks=[
   ["V65.0 animated captions",html.includes('id="editorTextAnimation"')&&editor.includes("function textAnimationState")&&editor.includes("overlay.dataset.animation")],
   ["Music Finder panel and tool card",html.includes('id="musicFinder"')&&html.includes('data-panel="musicFinder"')],
   ["Music Finder assets and PWA cache",html.includes("/music-recognition.css?v=__ARYANZZ_VERSION__")&&html.includes("/music-time-utils.js?v=__ARYANZZ_VERSION__")&&html.includes("/music-lyrics-finder.js?v=__ARYANZZ_VERSION__")&&html.includes("/music-finder-players.js?v=__ARYANZZ_VERSION__")&&sw.includes("/music-recognition.css?v=__ARYANZZ_VERSION__")&&sw.includes("/music-time-utils.js?v=__ARYANZZ_VERSION__")&&sw.includes("/music-lyrics-finder.js?v=__ARYANZZ_VERSION__")&&sw.includes("/music-finder-players.js?v=__ARYANZZ_VERSION__")],
-  ["DJ mix scan uses AudD Enterprise endpoint",html.includes('id="musicFileScanButton"')&&html.includes('id="musicScanSkip"')&&musicJs.includes('/api/music/scan-video')&&workerSource.includes("enterprise.audd.io")],
-  ["Music Finder supports file, video URL and microphone",musicJs.includes("captureMediaSample")&&musicJs.includes("getUserMedia")&&musicJs.includes("/api/music/recognize")&&musicJs.includes("musicVideoUrl")],
+  ["Music Finder uses local Whisper transcription and lyrics search",html.includes('id="musicFile"')&&html.includes('id="musicLocalAnalyze"')&&html.includes('id="musicLyricsInput"')&&html.includes('id="musicLyricSearch"')&&musicJs.includes("Xenova/whisper-tiny")&&musicJs.includes("Xenova/whisper-base")&&musicJs.includes('/api/music/lyrics-search')&&workerSource.includes('url.pathname==="/api/music/lyrics-search"')],
+  ["Music Finder supports file selection, time-segment sampling and model selection",html.includes('id="musicFileOffset"')&&html.includes('id="musicSpeechQuality"')&&musicJs.includes("timeTools.parseSegment")&&musicJs.includes("musicLocalAnalyze")&&musicJs.includes("musicSpeechQuality")],
   ["AudD errors expose provider code and actionable quota guidance",workerSource.includes("function auddFailure")&&workerSource.includes("providerErrorCode")&&workerSource.includes("kode 901")&&workerSource.includes("kode 902")],
   ["V93.0 runs without a self-hosted or paid extractor",workerSource.includes('version:"93.0"')&&workerSource.includes('mode:"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:"public-free-community-api"')&&!workerSource.includes("DOWNLOADER_CONTAINER")],
   ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("providerErrorCode")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
   ["DJ mix scans fall back to Shazam when AudD Enterprise errors",workerSource.includes("shazamScan(fallbackSource")&&serverSource.includes("/api/music/scan")&&serverSource.includes("scanShazamMedia")],
   ["Docker backend includes yt-dlp, FFmpeg and ShazamIO",file("../Dockerfile").includes("yt-dlp")&&file("../Dockerfile").includes("shazamio==0.9.0")&&serverSource.includes("ffprobe")],
   ["Music Finder responsive styling",musicCss.includes(".music-grid")&&musicCss.includes("@media(max-width:620px)")],
-  ["Video URL DJ scanning goes directly through AudD Enterprise",workerSource.includes('fetch("https://enterprise.audd.io/"')&&!musicJs.includes("identifyVideoUrl(url,startSeconds)")],
+  ["Worker retains a direct AudD Enterprise video-scan endpoint for integrations",workerSource.includes('fetch("https://enterprise.audd.io/"')&&workerSource.includes('url.pathname==="/api/music/scan-video"')&&workerSource.includes("recognizeMusicVideo")],
   ["tool hub remains available",html.includes('id="allTools"')],
   ["PWA manifest version",manifest.name==="ARYANZZ Downloader — Pengunduh Video, Audio & Gambar"&&manifest.version==="93.0.0"],
   ["V67.7 visual assets are loaded",html.includes("/v677.css?v=85.3")&&html.includes("/v677.js?v=67.7")&&sw.includes("/v677.css?v=85.3")&&sw.includes("/v677.js?v=67.7")],
