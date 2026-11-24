@@ -1,5 +1,5 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
-import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,streamGeminiChat} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory} from "./ai-inference.js";
@@ -1018,9 +1018,11 @@ export async function handleAIStudio(request,env){
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
    const sharedSystem=SYSTEM_PROMPT+" "+adaptive.directive+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
+   const thinking=effortRank>=4?"high":effortRank>=2?"medium":adaptive.id==="fast"?"minimal":"low";
+   const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
    const bufferedModel=()=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
-    freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",
+    freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",thinking,toolUse,
     maxAttempts:subject==="matematika"?2:undefined,
     validate:result=>{
      if(!result?.text||hasIncompleteCode(result.text)||isIncompleteAnswer(result.text,result.finishReason))return false;
@@ -1058,7 +1060,7 @@ export async function handleAIStudio(request,env){
    // Real model streaming for normal internal conversation. Keep verified math,
    // code, attachments, web research and multi-model review on the audited path.
    const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
-   const liveEligible=adaptive.id!=="deep"&&liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
+   const liveEligible=adaptive.id!=="deep"&&liveRequested&&["aryanzz","gemini"].includes(provider)&&!toolUse&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&(provider==="gemini"?allowed.includes("gemini"):!!env.AI?.run);
    if(liveEligible){
     const enc=new TextEncoder();let disconnected=false;
     const stream=new ReadableStream({
@@ -1069,14 +1071,15 @@ export async function handleAIStudio(request,env){
        emit({type:"start"});
        let model;
        try{
-        model=await runLiveChat(env,profile.engine||TEXT_MODEL,{
+        const onDelta=delta=>{sent=true;emit({type:"delta",text:delta});};
+        model=provider==="gemini"?await streamGeminiChat(env,messages,{system:sharedSystem,maxTokens:Math.min(3200,Math.max(1000,effort.output||1000)),thinking},onDelta):await runLiveChat(env,profile.engine||TEXT_MODEL,{
          messages:[{role:"system",content:sharedSystem},...messages],
          max_completion_tokens:Math.min(3200,Math.max(1000,effort.output||1000)),
          temperature:0.5
-        },delta=>{sent=true;emit({type:"delta",text:delta});});
+        },onDelta);
        }catch(error){
         // Once visible content exists, do not generate a second competing answer.
-        if(sent||aiErrorCategory(error)==="QUOTA")throw error;
+        if(sent||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
         model=await bufferedModel();
        }
        const final=await completeChat(model);
