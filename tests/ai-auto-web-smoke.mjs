@@ -70,3 +70,17 @@ assert.equal(shouldAutoSearch("Jangan gunakan internet, jelaskan berita terbaru"
 assert.equal(contextualSearchQuery("Cek harga sekarang",[{role:"user",content:"Cari harga akun dengan password rahasia"}]),"Cek harga sekarang");
 assert.equal(contextualSearchQuery("Jelaskan fotosintesis",priorProduct),"Jelaskan fotosintesis");
 console.log("PASS context-aware public research follow-up and explicit offline preference");
+
+const {researchQueries,researchLookup}=await import("../src/ai-auto-web.js");
+assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"basic"}).length,1);
+assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"high"}).length,2);
+assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"astra-max"}).length,3);
+assert.deepEqual(researchQueries("Riset mendalam tentang token rahasia",{id:"astra-max"}),[]);
+assert.deepEqual(researchQueries("Riset mendalam tanpa internet tentang energi",{id:"astra-max"}),[]);
+let researchCalls=0;
+const researchResult=await researchLookup(async()=>{researchCalls++;return [{url:"https://example.com/research#fragment",title:"Example"}];},{AI:{websearch(){}}},"Riset mendalam tentang energi",{id:"astra-max"});
+assert.equal(researchCalls,3);
+assert.equal(researchResult.sources.length,1);
+assert.deepEqual(researchResult.research,{requested:3,completed:3});
+assert.equal((await researchLookup(async()=>{throw Error("offline");},{AI:{websearch(){}}},"Riset mendalam tentang energi",{id:"high"})).reason,"WEB_UNAVAILABLE");
+console.log("PASS bounded explicit multi-query research, deduplication, privacy guard and truthful failure status");
