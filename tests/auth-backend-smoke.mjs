@@ -56,17 +56,19 @@ assert.equal(schemaMissingBody.schemaReady,false);
 assert.ok(schemaMissingBody.missingLogin.includes("AUTH_DB_MIGRATIONS"));
 assert.ok(schemaMissingBody.missingTables.includes("auth_device_lock_accounts"));
 
-assert.equal(loginBody.registrationReady,false,"Online registration must wait for the email sender");
-assert.equal(loginBody.registrationEnabled,false);
+assert.equal(loginBody.registrationReady,true,"Server-backed ID/password registration must not require an email sender");
+assert.equal(loginBody.registrationEnabled,true);
+assert.equal(loginBody.publicEmailRegistrationReady,false,"Email OTP signup must not be advertised");
+assert.equal(loginBody.phoneOtpReady,false,"SMS OTP signup must not be advertised");
 assert.equal(loginBody.publicAccess,true);
-assert.ok(loginBody.missingRegistration.some(value=>value.includes("MAILTARGET_API_KEY")),"Missing email provider must be reported");
+assert.deepEqual(loginBody.missingRegistration,[],"No missing email or SMS provider should block ID signup");
 
 const fullReady=await handleAuthRequest(new Request("https://aryanzz.example/api/auth/config"),{
   ...readyEnv,RESEND_API_KEY:"resend-secret",AUTH_EMAIL_FROM:"ARYANZZ <auth@example.com>"
 });
 const fullBody=await fullReady.json();
 assert.equal(fullBody.loginReady,true);
-assert.equal(fullBody.registrationReady,true,"Adding Resend and a sender address should enable verified public registration");
+assert.equal(fullBody.registrationReady,true,"Email provider configuration must not be needed for ID signup");
 assert.equal(fullBody.registrationEnabled,true);
 assert.deepEqual(fullBody.missingRegistration,[]);
 
