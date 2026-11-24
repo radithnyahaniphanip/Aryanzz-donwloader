@@ -21,7 +21,7 @@ import {toolBrainFor} from "./ai-tool-brain.js";
 import {handleToolConfig,listToolConfig} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
@@ -290,7 +290,7 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false,q
  const codeTokens=effort.id==="basic"?1200:effort.id==="low"?4300:Math.max(5200,effort.output);
  const options=modelRunOptions(profile,effort,system,messages);
  if(quickTask&&!codeTask)options.max_tokens=Math.min(1150,options.max_tokens);
- if(codeTask)options.max_tokens=Math.min(8100,codeTokens);
+ if(codeTask)options.max_tokens=tierGenerationBudget(profile,effort,{codeTask:true,quickTask});
  if(codeTask)options.messages[0].content+=" Permintaan kode: berikan hasil lengkap tanpa placeholder, elipsis atau TODO. "+(separateCode?
   "Jika diminta file terpisah, buat blok lengkap dengan nama file index.html, style.css dan script.js. Pastikan jalur referensi antarfile benar.":
   "Untuk web/game berikan satu blok HTML lengkap yang menyatukan CSS dan JavaScript, kecuali permintaan pengguna secara eksplisit ingin file terpisah.")+
@@ -975,11 +975,12 @@ export async function handleAIStudio(request,env){
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
    const sharedSystem=SYSTEM_PROMPT+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
-   const thinking=effortRank>=4?"high":effortRank>=2?"medium":adaptive.id==="fast"?"minimal":"low";
+   const execution=resolveTierExecutionPlan(profile,effort,membership,{quickTask,codeTask,fast:adaptive.id==="fast"});
+   const thinking=execution?.thinking||"low";
    const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
    const boundedSystem=recover=>sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":unmeteredChat&&!codeTask?" Jawab dengan ringkas dan tuntas; hindari tabel lebar, maksimal sekitar 350 kata bila tidak diminta panjang.":"");
    const bufferedModel=(recover=false)=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
-    allowed,system:boundedSystem(recover),maxTokens:unmeteredChat?(codeTask?1200:1000):codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
+    allowed,system:boundedSystem(recover),maxTokens:execution?.maxTokens||tierGenerationBudget(profile,effort,{quickTask,codeTask}),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",thinking,toolUse,
     maxAttempts:recover||subject==="matematika"?2:undefined,
     validate:result=>{
@@ -1044,7 +1045,8 @@ export async function handleAIStudio(request,env){
        }catch(error){
         // A single bounded recovery in the same request and reservation.
         // Do not retry quota errors or make a new request from the browser.
-        if(disconnected||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
+        if(disconnected)throw error;
+        if((error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")&&allowed.length<2)throw error;
         if(sent)emit({type:"recovering"});
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
