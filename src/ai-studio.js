@@ -948,7 +948,7 @@ export async function handleAIStudio(request,env){
    }
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages;
    const tools=toolBrainFor(text,await listToolConfig(db).catch(()=>[]));
-   const skillPreferences=personalSkillContext(await readPersonalSkills(db,user.id).catch(()=>null));
+   const skillPreferences=personalSkillContext(await readPersonalSkills(db,user.id).catch(()=>null),text);
    const importedPdf=isPdf?await readPdfWithGemini(env,file.base64,text):null;
    const actualFileText=importedPdf||file?.content||"";
    const dataAnalysis=analysisCSVResult(file,text);
