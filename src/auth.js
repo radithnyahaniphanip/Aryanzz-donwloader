@@ -1,4 +1,5 @@
 import { ensureAuthD1Schema } from "./auth-d1-bootstrap.js";
+import { emailProviderConfig,sendAuthEmail } from "./auth-email-provider.js";
 import {deleteOwnAccount} from "./account-deletion.js";
 import {recordVisitorDevice,visitorAnalytics} from "./visitor-analytics.js";
 import {normalizeIdPhone,smsOtpConfigured,ensureVerifiedPhonesTable,sendPhoneOtp,checkPhoneOtp} from "./phone-otp.js";
@@ -126,9 +127,6 @@ async function bodyOf(request) {
   try { const value = await request.json(); return value && typeof value === "object" && !Array.isArray(value) ? value : null; }
   catch { return null; }
 }
-function isResendSandbox(env){
- return /onboarding@resend\.dev/i.test(String(env.AUTH_EMAIL_FROM||""));
-}
 function sandboxRecipientAllowed(email,env){
  const configured=String(env.AUTH_EMAIL_TEST_RECIPIENT||"").trim().toLowerCase();
  return !!configured&&validEmail(configured)&&email===configured;
@@ -141,15 +139,7 @@ async function sendCode(email, code, purpose, env) {
     '<b style="letter-spacing:2px;color:#7fdcf1">ARYANZZ · V1 FULL RELEASE</b><h2>Verifikasi akun</h2><p style="color:#b9c8df">' + intro + '</p>' +
     '<div style="margin:24px 0;padding:18px;text-align:center;border:1px solid #38547b;border-radius:12px;background:#111f38;font-size:32px;font-weight:900;letter-spacing:9px">' + code + '</div>' +
     '<p style="color:#9eafc8;font-size:12px;line-height:1.6">Kode berlaku 10 menit dan hanya dapat digunakan sekali. Jangan bagikan kode ini. Jika kamu tidak meminta kode ini, abaikan email ini.</p></div>';
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: "Bearer " + String(env.RESEND_API_KEY), "content-type": "application/json" },
-    body: JSON.stringify({ from: String(env.AUTH_EMAIL_FROM), to: [email], subject, html })
-  });
-  if (!response.ok) {
-    console.error("[ARYANZZ_AUTH] email_provider_error", response.status);
-    throw new Error("Email provider gagal mengirim kode.");
-  }
+  await sendAuthEmail(env, {to:email,subject,text:intro+" Kode OTP: "+code+". Berlaku selama 10 menit. Jangan bagikan kode ini.",html});
 }
 async function issueCode(email, purpose, payload, env) {
   const db = env.AUTH_DB, now = Date.now();
@@ -162,7 +152,7 @@ async function issueCode(email, purpose, payload, env) {
     .bind(email, purpose, codeHash, payload ? JSON.stringify(payload) : null, now, now + OTP_TTL).run();
   try { await sendCode(email, code, purpose, env); return { ok: true }; }
   catch {
-    await db.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2").bind(email, purpose).run();
+    await db.prepare("DELETE FROM auth_verifications WHERE email=?1 AND purpose=?2 AND code_hash=?3").bind(email, purpose, codeHash).run();
     return { status: 502, error: "Kode email belum berhasil dikirim. Periksa konfigurasi layanan email." };
   }
 }
@@ -529,11 +519,11 @@ async function startRegister(request, env) {
   const b = await bodyOf(request), fullName = String(b?.fullName || "").trim().replace(/\s+/g, " ").slice(0, 80);
   const email = emailOf(b?.email), password = String(b?.password || "");
   if (!b || fullName.length < 2 || !validEmail(email)) return reply({ ok: false, error: "Nama dan email harus diisi dengan benar." }, 400);
-  if(!String(env.RESEND_API_KEY||"").trim()||!String(env.AUTH_EMAIL_FROM||"").trim())return reply({ok:false,code:"EMAIL_SERVICE_NOT_CONFIGURED",error:"Pendaftaran email sementara belum tersedia. Pemilik website perlu mengaktifkan layanan email terverifikasi."},503);
-  // The resend.dev sender is only for verified test recipients. Do not hash
-  // passwords or attempt provider calls for an arbitrary public signup.
-  if(isResendSandbox(env)&&!sandboxRecipientAllowed(email,env))
-   return reply({ok:false,code:"EMAIL_SANDBOX_ONLY",error:"OTP email untuk publik belum diaktifkan karena alamat pengirim Resend masih mode uji. Pilih pendaftaran menggunakan ID ARYANZZ, atau minta pemilik memverifikasi domain email."},503);
+  const emailDelivery=emailProviderConfig(env);
+  if(!emailDelivery.ready)return reply({ok:false,code:"EMAIL_SERVICE_NOT_CONFIGURED",error:"Pendaftaran email belum tersedia. Pengelola perlu mengaktifkan layanan email verifikasi."},503);
+  // A sandbox sender may only email the approved, verified test recipient.
+  if(emailDelivery.sandbox&&!sandboxRecipientAllowed(email,env))
+   return reply({ok:false,code:"EMAIL_SANDBOX_ONLY",error:"OTP email masih mode pengujian. Gunakan email penguji yang sudah disetujui, atau daftar dengan ID ARYANZZ."},403);
   if (!validPassword(password)) return reply({ ok: false, error: "Password minimal 12 karakter, berisi huruf besar, huruf kecil, angka, dan simbol." }, 400);
   if (password !== String(b.passwordConfirm || "")) return reply({ ok: false, error: "Konfirmasi password belum sama." }, 400);
   if (limited(request, "register", 5, 600000)) return reply({ ok: false, error: "Terlalu banyak percobaan pendaftaran." }, 429);
@@ -807,12 +797,7 @@ async function verifyLegacy(request, env) {
 }
 async function sendResetLink(email, resetUrl, env) {
   const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;background:#0b1222;color:#edf4ff;border-radius:16px"><b style="color:#7fdcf1;letter-spacing:2px">ARYANZZ · V1</b><h2>Atur ulang password</h2><p style="color:#b9c8df;line-height:1.6">Buka tautan aman berikut untuk memverifikasi email dan membuat password baru.</p><p style="margin:26px 0"><a href="' + resetUrl + '" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#398cff;color:#fff;text-decoration:none;font-weight:800">Verifikasi email & reset password</a></p><p style="color:#9eafc8;font-size:12px;line-height:1.6">Tautan hanya dapat digunakan sekali dan berlaku 15 menit. Abaikan email ini jika kamu tidak meminta reset password.</p></div>';
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: "Bearer " + String(env.RESEND_API_KEY), "content-type": "application/json" },
-    body: JSON.stringify({ from: String(env.AUTH_EMAIL_FROM), to: [email], subject: "Tautan reset password ARYANZZ", html })
-  });
-  if (!response.ok) throw new Error("Email reset gagal dikirim.");
+  await sendAuthEmail(env,{to:email,subject:"Tautan reset password ARYANZZ",text:"Buka tautan aman berikut untuk mengatur ulang password ARYANZZ (berlaku 15 menit): "+resetUrl,html});
 }
 async function resetLinkRow(token, env) {
   const hash = await digest(String(env.AUTH_SESSION_SECRET) + "|reset-link|" + token);
@@ -974,12 +959,14 @@ export async function handleAuthRequest(request, env) {
     const registrationAllowed = String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()!=="false";
     const missingLogin = missing.filter(item => ["Cloudflare D1 (AUTH_DB)","AUTH_DB_MIGRATIONS","AUTH_SESSION_SECRET"].includes(item));
     const missingRegistration = [...missingLogin];
-    if(!String(env.RESEND_API_KEY||"").trim())missingRegistration.push("RESEND_API_KEY");
-    if(!String(env.AUTH_EMAIL_FROM||"").trim())missingRegistration.push("AUTH_EMAIL_FROM");
+    const emailDelivery=emailProviderConfig(env);
+    if(!emailDelivery.ready)missingRegistration.push("MAILTARGET_API_KEY atau RESEND_API_KEY");
+    if(emailDelivery.ready&&emailDelivery.sandbox&&!validEmail(String(env.AUTH_EMAIL_TEST_RECIPIENT||"").trim().toLowerCase()))
+      missingRegistration.push("AUTH_EMAIL_TEST_RECIPIENT");
     if(!registrationAllowed)missingRegistration.push("AUTH_PUBLIC_ACCOUNTS_ENABLED");
     const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
     const phoneOtpReady=loginReady&&registrationAllowed&&smsOtpConfigured(env);
-    const emailSandboxMode=isResendSandbox(env);
+    const emailSandboxMode=emailDelivery.sandbox;
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
     return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
@@ -989,7 +976,7 @@ export async function handleAuthRequest(request, env) {
       captchaSiteKey: loginTurnstileSettings(env).required?loginTurnstileSettings(env).siteKey:"",
       captchaSetupNeeded: loginTurnstileSettings(env).needsSetup,
       missing, missingLogin, missingRegistration,
-      message: loginReady ? (emailSandboxMode?"Login dan pendaftaran ID siap. OTP email publik masih mode pengujian dan memerlukan domain pengirim yang diverifikasi.":registrationReady?"Login dan pendaftaran email publik ARYANZZ siap.":"Login online siap. Pendaftaran email menunggu konfigurasi verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
+      message: loginReady ? (emailSandboxMode?"Login dan pendaftaran ID siap. OTP email terbatas pada penerima pengujian. Verifikasi domain pengirim untuk publik.":registrationReady?"Login dan pendaftaran email publik ARYANZZ siap.":"Login online siap. Pendaftaran email menunggu konfigurasi verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
   if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env);
@@ -1016,7 +1003,7 @@ export async function handleAuthRequest(request, env) {
     if (request.method !== "POST") return reply({ ok: false, error: "Metode tidak diizinkan." }, 405);
     if (path === "/api/auth/register/start") {
       if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun publik sedang dinonaktifkan."},410);
-      if (!String(env.RESEND_API_KEY || "").trim() || !String(env.AUTH_EMAIL_FROM || "").trim()) return reply({ok:false,code:"EMAIL_DELIVERY_NOT_CONFIGURED",error:"Pendaftaran online menunggu konfigurasi email verifikasi. Kamu masih dapat menggunakan akun lokal pada browser ini."},503);
+      if (!emailProviderConfig(env).ready) return reply({ok:false,code:"EMAIL_DELIVERY_NOT_CONFIGURED",error:"Pendaftaran email menunggu konfigurasi Mailtarget atau provider email. ID ARYANZZ tetap tersedia."},503);
       return startRegister(request, env);
     }
     if (path === "/api/auth/register/verify") {
