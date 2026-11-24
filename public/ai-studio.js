@@ -1235,6 +1235,13 @@ $("aryAiSaveCode").addEventListener("click",()=>downloadCode());
 $("aryAiRunCode").addEventListener("click",()=>previewCode());
 $("aryAiToApk").addEventListener("click",()=>toCodeToApk());
 $("aryAiPreviewClose").addEventListener("click",closeCodePreview);
+document.querySelectorAll("[data-ai-brain-prompt]").forEach(button=>button.addEventListener("click",()=>{
+ if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("aiStudio");
+ mode.value="chat";buildChoices();
+ prompt.value=button.getAttribute("data-ai-brain-prompt")||"";
+ prompt.focus();updateCost();
+ note("Perintah dari Otak AI siap. Kirim untuk menjalankannya.");
+}));
 $("aryAiToolsToggle").addEventListener("click",()=>toggleTools($("aryAiPlugins").hidden));
 $("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
 $("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});
