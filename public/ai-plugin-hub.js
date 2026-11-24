@@ -83,6 +83,23 @@
   }catch(error){if(epoch===skillEpoch)info(error.message||"Skill gagal disimpan.");}
   finally{savingSkills=false;if(! $("aryAiPlugins")?.hidden)render();}
  }
+ function drawMemory(list,q){
+  section(list,"Memori lintas percakapan");
+  const memory=personalState.memory||{enabled:false,items:[]};
+  const explanation=document.createElement("p");explanation.textContent="Catatan disimpan hanya jika kamu menambahkannya. Jangan simpan password, token atau data rahasia. Catatan aktif yang relevan dapat dikirim ke penyedia AI saat chat. Nonaktifkan atau hapus kapan saja.";list.append(explanation);
+  entry(list,{name:"Gunakan memori",icon:"✦"},memory.enabled?"Aktif":"Nonaktif",memory.enabled?"✓":"＋",()=>void saveSkills({...personalState,memory:{...memory,enabled:!memory.enabled}}));
+  for(const item of memory.items.filter(item=>norm(item.note).includes(q))){
+   const row=document.createElement("p");row.textContent=item.note;list.append(row);
+   const remove=document.createElement("button");remove.type="button";remove.className="ary-skill-remove";remove.textContent="Hapus catatan";
+   remove.addEventListener("click",()=>void saveSkills({...personalState,memory:{...memory,items:memory.items.filter(x=>x.id!==item.id)}}));list.append(remove);
+  }
+  if(memory.items.length){const clear=document.createElement("button");clear.type="button";clear.className="ary-skill-remove";clear.textContent="Hapus semua catatan memori";clear.addEventListener("click",()=>{if(window.confirm("Hapus semua catatan memori yang disimpan? Riwayat chat tidak ikut dihapus."))void saveSkills({...personalState,memory:{enabled:false,items:[]}});});list.append(clear);}
+  if(memory.items.length>=12)return;
+  const form=document.createElement("form");form.className="ary-skill-form";
+  const note=document.createElement("textarea");note.maxLength=240;note.required=true;note.rows=3;note.placeholder="Contoh: Proyek saya adalah website toko roti";note.setAttribute("aria-label","Catatan memori");
+  const submit=document.createElement("button");submit.type="submit";submit.textContent="+ Simpan catatan";
+  form.append(note,submit);form.addEventListener("submit",event=>{event.preventDefault();if(!note.value.trim())return;void saveSkills({...personalState,memory:{...memory,items:[...memory.items,{id:"mem-"+crypto.randomUUID(),note:note.value.trim()}]}});});list.append(form);
+ }
  function drawSkills(list,q){
   section(list,"Skill percakapan");
   if(loadingSkills){const p=document.createElement("p");p.textContent="Memuat skill akun…";list.append(p);return;}
@@ -95,13 +112,16 @@
     void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
    });
   }
-  section(list,"Skill kustom");
+  drawMemory(list,q);
+  section(list,"Asisten kustom · pilih satu profil aktif");
   for(const item of personalState.customSkills.filter(matches)){
    entry(list,{...item,icon:"★"},item.instruction,item.enabled?"✓":"＋",()=>{
-    void saveSkills({...personalState,customSkills:personalState.customSkills.map(x=>x.id===item.id?{...x,enabled:!x.enabled}:x)});
+    void saveSkills({...personalState,activeAssistant:personalState.activeAssistant===item.id?null:personalState.activeAssistant||null,customSkills:personalState.customSkills.map(x=>x.id===item.id?{...x,enabled:!x.enabled}:x)});
    });
+   const choose=document.createElement("button");choose.type="button";choose.className="ary-skill-remove";choose.disabled=!item.enabled;choose.textContent=personalState.activeAssistant===item.id?"Lepas asisten aktif":"Jadikan asisten aktif: "+item.name;
+   choose.addEventListener("click",()=>void saveSkills({...personalState,activeAssistant:personalState.activeAssistant===item.id?null:item.id}));list.append(choose);
    const remove=document.createElement("button");remove.type="button";remove.className="ary-skill-remove";remove.textContent="Hapus "+item.name;
-   remove.addEventListener("click",()=>void saveSkills({...personalState,customSkills:personalState.customSkills.filter(x=>x.id!==item.id)}));list.append(remove);
+   remove.addEventListener("click",()=>void saveSkills({...personalState,activeAssistant:personalState.activeAssistant===item.id?null:personalState.activeAssistant||null,customSkills:personalState.customSkills.filter(x=>x.id!==item.id)}));list.append(remove);
   }
   if(personalState.customSkills.length>=8)return;
   const form=document.createElement("form");form.className="ary-skill-form";
