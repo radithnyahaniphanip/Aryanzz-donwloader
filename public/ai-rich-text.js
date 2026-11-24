@@ -117,8 +117,8 @@
   const flush=()=>{if(paragraph.length){joined.push(paragraph.join(" "));paragraph=[];}};
   for(const sourceLine of raw.split(/\r?\n/)){
    const trimmed=sourceLine.trim();
-   const standalone=!trimmed||/^(?:#{1,4}\\s|[-•]\\s|\\d{1,2}[.)]\\s|\\u0001MATH|---+|___+|\\*\\*\\*+|(?:Diketahui|Ditanya|Rumus|Langkah|Pembahasan|Penyelesaian|Jawaban akhir|Kesimpulan)\\s*:)/i.test(trimmed)||
-    /^(?:[a-zA-Z0-9()^+\\- ×÷]+\\s*=|\\\\frac|\\\\sqrt)/.test(trimmed);
+   const standalone=!trimmed||/^(?:#{1,4}\s|[-•]\s|\d{1,2}[.)]\s|\u0001MATH|---+|___+|\*\*\*+|(?:Diketahui|Ditanya|Rumus|Langkah|Pembahasan|Penyelesaian|Jawaban akhir|Kesimpulan)\s*:)/i.test(trimmed)||
+    /^(?:[a-zA-Z0-9()^+\- ×÷]+\s*=|\\frac|\\sqrt)/.test(trimmed);
    if(standalone){flush();joined.push(sourceLine);}
    else paragraph.push(trimmed);
   }
