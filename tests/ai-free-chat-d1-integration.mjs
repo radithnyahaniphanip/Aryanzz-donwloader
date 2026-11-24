@@ -1,3 +1,4 @@
+import {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT,priceForAI,canUseChatEffort,nativeReasoningOptions} from "../src/ai-models.js";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {createHash} from "node:crypto";
@@ -40,14 +41,14 @@ const env={AUTH_DB:db,AUTH_SESSION_SECRET:"test-only-long-random-secret-not-real
   return {response:"Aku siap mendengarkan ceritamu dengan empati, membantumu melihat situasi dengan tenang, dan memberikan saran praktis jika kamu menginginkannya."};
  }}};
 const url="https://aryanzz.example/api/ai/chat";
-async function ask(model,effort="basic"){
+async function ask(model,effort="basic",message="Aku ingin curhat tentang hubungan dan perasaanku.",provider="auto"){
  const response=await handleAIStudio(new Request(url,{
   method:"POST",headers:{
    cookie:"aryanzz_session="+cookieValue,
    origin:"https://aryanzz.example",
    "cf-connecting-ip":"192.0.2.8","content-type":"application/json"
   },
-  body:JSON.stringify({message:"Aku ingin curhat tentang hubungan dan perasaanku.",model,effort,provider:"auto"})
+  body:JSON.stringify({message,model,effort,provider})
  }),env);
  return {status:response.status,body:await response.json()};
 }
@@ -124,4 +125,52 @@ try{
  assert.equal(await creditBalance(db,userId),0);
  console.log("PASS D1 capability answer and real simulated truncated stream recovery with no extra debit");
 
+ // Exhaustive actual handler + in-memory SQLite/D1 adapter. The inference
+ // binding is intentionally mocked: no production account or paid API is used.
+ sqlite.prepare("UPDATE ai_membership_access SET tier=?,period=?,expires_at=? WHERE user_id=?").run("max","yearly",now+86400000,userId);
+ sqlite.prepare("UPDATE ai_credit_wallet SET balance=100000 WHERE user_id=?").run(userId);
+ const entitlement={active:true,tier:"max",period:"yearly"};
+ let passed=0,locked=0;
+ const requested=[];
+ env.AI.run=async(engine,options)=>{
+  requested.push({engine,options});
+  const system=String(options.messages?.[0]?.content||"");
+  if(system.includes("Audit mutu jawaban"))return {response:"OK"};
+  if(system.includes("Buat kerangka tugas"))return {response:"Susun penjelasan, manfaat, dan contoh."};
+  return {response:"Menjaga konsistensi sebuah kebiasaan membutuhkan tujuan yang jelas, langkah sederhana, serta evaluasi berkala. Mulailah dari kegiatan kecil dan sesuaikan dengan kebutuhan."};
+ };
+ for(const profile of AI_PROFILES){
+  let profilePass=0;
+  for(const effort of [BASIC_EFFORT,...AI_EFFORTS]){
+   const before=await creditBalance(db,userId),calls=requested.length;
+   const result=await ask(profile.id,effort.id,"Uraikan strategi menjaga kebiasaan membaca dan evaluasi hasilnya secara mendalam.","aryanzz");
+   if(!canUseChatEffort(profile,effort,entitlement)){
+    assert.equal(result.status,403,profile.id+"/"+effort.id);
+    assert.equal(requested.length,calls);
+    assert.equal(await creditBalance(db,userId),before);
+    locked++;continue;
+   }
+   assert.equal(result.status,200,profile.id+"/"+effort.id+" "+JSON.stringify(result.body));
+   assert.equal(result.body.model,profile.id);assert.equal(result.body.effort,effort.id);
+   assert.equal(result.body.spent,priceForAI(profile,effort,"chat"));
+   assert.equal(await creditBalance(db,userId),before-result.body.spent);
+   assert.ok(requested.slice(calls).some(x=>x.engine===profile.engine),profile.id+" did not call its mapped engine");
+   const main=requested.slice(calls).find(x=>x.engine===profile.engine);
+   const native=nativeReasoningOptions(profile.engine,effort);
+   if(native.reasoning_effort)assert.equal(main.options.reasoning_effort,native.reasoning_effort);
+   assert.ok(main.options.max_completion_tokens>0);
+   assert.ok(result.body.message.content.length>20);
+   profilePass++;passed++;
+  }
+  console.log("MODEL MATRIX "+profile.id+": "+profilePass+" valid chat combinations PASS");
+ }
+ assert.equal(passed,108);assert.equal(locked,12);
+ // Force all upstream calls to fail. A paid failure must release the actual wallet reservation.
+ let failedCalls=0;env.AI.run=async()=>{failedCalls++;throw Object.assign(Error("Quota exhausted"),{status:429});};
+ const beforeFailure=await creditBalance(db,userId);
+ const failed=await ask("hourfix","astra-max","Uraikan strategi menjaga kebiasaan membaca dan evaluasi hasilnya secara mendalam.","aryanzz");
+ assert.equal(failed.status,429);assert.equal(failed.body.creditsRefunded,true);
+ assert.equal(await creditBalance(db,userId),beforeFailure);
+ assert.ok(failedCalls>=1);
+ console.log("PASS exhaustive 108 valid + 12 denied chat combinations, provider mapping, native effort and credit refund");
 }finally{sqlite.close();}

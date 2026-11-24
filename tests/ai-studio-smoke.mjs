@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {handleAIStudio,moondreamVisionRequest,moondreamVisionText} from "../src/ai-studio.js";
 import {runChatInference,aiErrorCategory} from "../src/ai-inference.js";
-import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PREMIUM_MODEL} from "../src/ai-image-providers.js";
+import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PREMIUM_MODEL,parseImageReferences} from "../src/ai-image-providers.js";
 import {buildVisualRequest,needsImageReference} from "../src/ai-image-intent.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js"),css=read("public/ai-studio.css"),api=read("src/index.js");
@@ -222,3 +222,26 @@ await assert.rejects(generateImageWithFallback({run:async()=>({image:png})},"Fot
 const binaryImage=await generateImageWithFallback({run:async()=>new Response(sizedPng(576,1024))},"Foto 9:16",{dimensions:{width:576,height:1024}});
 assert.deepEqual(binaryImage.actualDimensions,{width:576,height:1024});
 console.log("PASS actual header dimension verification and wrong-size rejection");
+
+assert.equal(intent.referenceEdit("edit foto ini",{attached:true}),true);
+assert.equal(intent.referenceEdit("buat gambar mirip foto ini",{attached:true}),true);
+assert.equal(intent.referenceEdit("jelaskan foto ini",{attached:true}),false);
+assert.equal(intent.referenceEdit("bagaimana cara edit foto",{attached:true}),false);
+assert.equal(intent.referenceEdit("ubah gambar tadi jadi anime",{previous:true}),true);
+assert.equal(intent.referenceEdit("ubah gambar tadi jadi anime",{previous:false}),false);
+const referenceUrl="data:image/png;base64,"+sizedPng(512,400).toString("base64");
+const references=parseImageReferences([referenceUrl]);
+assert.equal(references.length,1);
+assert.throws(()=>parseImageReferences(["https://example.org/a.png"]));
+assert.throws(()=>parseImageReferences(Array(5).fill(referenceUrl)));
+assert.throws(()=>parseImageReferences(["data:image/png;base64,"+sizedPng(513,400).toString("base64")]));
+const editResult=await generateImageWithFallback({run:async(model,input)=>{
+ assert.equal(model,IMAGE_FALLBACK_MODEL);
+ const form=await new Response(input.multipart.body,{headers:{"content-type":input.multipart.contentType}}).formData();
+ assert.equal(form.get("prompt"),"ubah gambar tadi jadi anime");
+ assert.equal(form.get("input_image_0").type,"image/png");
+ assert.deepEqual(Buffer.from(await form.get("input_image_0").arrayBuffer()),sizedPng(512,400));
+ return {image:sizedPng(1024,768).toString("base64")};
+}},"ubah gambar tadi jadi anime",{references});
+assert.equal(editResult.actualDimensions.width,1024);
+console.log("PASS reference edit intent, bounded reference validation and real multipart payload");

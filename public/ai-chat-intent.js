@@ -44,7 +44,17 @@
   return /^(?:(?:tolong|coba|please)\s+)?(?:apa|apakah|kenapa|mengapa|gimana|bagaimana|jelaskan|terangkan|analisis|bandingkan|berapa|siapa|kapan|cara|why|how|what|explain|analyze)\b/i.test(value)||
    /^(?:buat(?:kan)?|buatin|bikin(?:in)?|susun|tulis(?:kan)?)\s+(?:kode|script|program|website|aplikasi|naskah|prompt|storyboard|dokumen|file|makalah|laporan|proposal)\b/i.test(value);
  }
- const api=Object.freeze({detect,voiceText,isConversation});
+ // Only explicit edits or image creation with an actual attachment are routed
+ // to image inference. Questions and analysis remain vision chat.
+ function referenceEdit(text,{attached=false,previous=false}={}){
+  const value=String(text||"").trim();
+  if(!value||isConversation(value))return false;
+  const edit=/^(?:(?:tolong|coba|mohon|please)\s+)?(?:edit|ubah|ganti|hapus|hilangkan|tambahkan|tambah|perbaiki|revisi|remove|replace|add|change)\b/i;
+  const past=/\b(?:gambar|foto|hasil|image|picture)\s+(?:tadi|sebelumnya|terakhir|di atas|yang tadi|above|previous|last)\b/i;
+  if(attached)return edit.test(value)||detect(value)?.kind==="image";
+  return previous&&past.test(value)&&(edit.test(value)||/^(?:(?:tolong|coba|please)\s+)?(?:buat|bikin|generate|regenerate|create)\b/i.test(value));
+ }
+ const api=Object.freeze({detect,voiceText,isConversation,referenceEdit});
  if(root)root.ARYANZZChatMediaIntent=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:null);

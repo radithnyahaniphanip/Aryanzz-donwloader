@@ -148,6 +148,17 @@ export function resolveTierExecutionPlan(profile,effort,entitlement,task={}){
  const thinking=task.quickTask?"minimal":rank>=4||advanced&&rank>=2?"high":rank>=2?"medium":task.fast?"minimal":"low";
  return {profileId:profile.id,maxTokens:tierGenerationBudget(profile,effort,task),thinking,advanced};
 }
+// Map branded levels to actual native provider settings where documented.
+// Unsupported engines keep the existing prompt-based instructions.
+export function nativeReasoningOptions(engine,effort,{quickTask=false}={}){
+ const id=typeof effort==="string"?effort:effort?.id;
+ const rank=AI_EFFORTS.findIndex(e=>e.id===id);
+ if(engine==="@cf/deepseek-ai/deepseek-v4.1-flash-1017")
+  return {reasoning_effort:quickTask||id==="basic"?"none":rank<2?"low":rank<5?"high":"max"};
+ if(engine==="@cf/zai-org/glm-5.3")
+  return {reasoning_effort:quickTask||rank<2?"low":rank<5?"high":"max"};
+ return {};
+}
 export function modelRunOptions(profile,effort,system,messages){
  const intensity=Math.max(0,AI_EFFORTS.findIndex(v=>v.id===effort.id));
  const instruction=[
@@ -160,7 +171,7 @@ export function modelRunOptions(profile,effort,system,messages){
   "Pecah masalah kompleks ke komponen, validasi solusi dan berikan rekomendasi implementasi teruji tanpa mengklaim langkah yang belum dikerjakan."
  ][intensity];
  return {messages:[{role:"system",content:system+" "+instruction+" "+(profile.specialty||"")},...messages],
-  max_tokens:tierGenerationBudget(profile,effort),temperature:effort.id==="low"?.45:.50};
+  max_tokens:tierGenerationBudget(profile,effort),temperature:effort.id==="low"?.45:.50,...nativeReasoningOptions(profile.engine,effort)};
 }
 
 

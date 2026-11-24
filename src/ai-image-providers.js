@@ -114,32 +114,50 @@ function verifyImageDimensions(output,requested){
  return {...output,actualDimensions,dimensionsVerified:!!actualDimensions};
 }
 
-async function renderCloudflareImage(ai,engine,prompt,steps,dimensions=null){
+// References are supplied as bounded data URLs, never fetched from remote URLs.
+export function parseImageReferences(value){
+ if(value===undefined||value===null)return [];
+ if(!Array.isArray(value)||value.length>4)throw Error("AI_IMAGE_REFERENCE_COUNT");
+ return value.map(raw=>{
+  if(typeof raw!=="string"||raw.length>750000)throw Error("AI_IMAGE_REFERENCE_SIZE");
+  const m=raw.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+  if(!m)throw Error("AI_IMAGE_REFERENCE_FORMAT");
+  const bytes=Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0));
+  const type=imageMime(bytes);
+  const size=readImageDimensions(bytes,type.format);
+  if(type.format!==m[1]||!size||size.width>512||size.height>512||bytes.length>512*1024)
+   throw Error("AI_IMAGE_REFERENCE_SIZE");
+  return {bytes,...type};
+ });
+}
+async function renderCloudflareImage(ai,engine,prompt,steps,dimensions=null,references=[]){
  if(engine===FAST_IMAGE_MODEL){
   const result=await ai.run(engine,{prompt,steps});
   return imageBytes(result);
  }
  const form=new FormData();
  form.append("prompt",prompt);form.append("width",String(dimensions?.width||1024));form.append("height",String(dimensions?.height||768));
+ references.forEach((ref,index)=>form.append("input_image_"+index,new Blob([ref.bytes],{type:ref.mimeType}),"reference-"+index+"."+ref.format));
  const request=new Response(form);
  const result=await ai.run(engine,{multipart:{body:request.body,contentType:request.headers.get("content-type")}});
  return imageBytes(result);
 }
-export async function generateImageWithFallback(ai,prompt,{premium=false,steps=4,dimensions=null}={}){
+export async function generateImageWithFallback(ai,prompt,{premium=false,steps=4,dimensions=null,references=[]}={}){
  if(!ai?.run)throw Error("AI_BINDING_MISSING");
- const primary=premium?IMAGE_PREMIUM_MODEL:dimensions?IMAGE_FALLBACK_MODEL:FAST_IMAGE_MODEL;
+ const constrained=!!dimensions||references.length>0;
+ const primary=premium?IMAGE_PREMIUM_MODEL:constrained?IMAGE_FALLBACK_MODEL:FAST_IMAGE_MODEL;
  // Schnell cannot accept dimensions. Never silently substitute its default
  // aspect ratio for an explicit requested ratio, or escalate to premium.
- const fallback=dimensions?(premium?IMAGE_FALLBACK_MODEL:null):premium?FAST_IMAGE_MODEL:IMAGE_FALLBACK_MODEL;
+ const fallback=constrained?(premium?IMAGE_FALLBACK_MODEL:null):premium?FAST_IMAGE_MODEL:IMAGE_FALLBACK_MODEL;
  try{
-  const output=await renderCloudflareImage(ai,primary,prompt,steps,dimensions);
+  const output=await renderCloudflareImage(ai,primary,prompt,steps,dimensions,references);
   return {...verifyImageDimensions(output,dimensions),engine:primary,usingFallback:false};
  }catch(error){
   const category=aiErrorCategory(error);
   if(category==="QUOTA")throw Object.assign(new Error("AI_IMAGE_QUOTA"),{category});
   if(!fallback||!["CAPACITY","MODEL","INFERENCE"].includes(category))throw Object.assign(new Error("AI_IMAGE_UNAVAILABLE"),{category});
   try{
-   const output=await renderCloudflareImage(ai,fallback,prompt,steps,dimensions);
+   const output=await renderCloudflareImage(ai,fallback,prompt,steps,dimensions,references);
    return {...verifyImageDimensions(output,dimensions),engine:fallback,usingFallback:true,fallbackReason:category};
   }catch(other){
    const second=aiErrorCategory(other);

@@ -1,3 +1,4 @@
+import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
 import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
@@ -12,13 +13,13 @@ import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-s
 import {needsImageReference,prepareImagePrompt,buildVisualRequest} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
 import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningDepthGuidance} from "./ai-study-verification.js";
-import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
+import {generateImageWithFallback,FAST_IMAGE_MODEL,parseImageReferences} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
-import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext} from "./ai-tool-config.js";
+import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan} from "./ai-models.js";
@@ -282,13 +283,14 @@ function chooseModel(input,entitlement,{chatAccess=false}={}){
  if(!canUseProfile(profile,entitlement)){
   return {ok:false,code:"AI_MODEL_LOCKED",error:"Model atau tingkat kemampuan ini memerlukan membership yang sesuai dan masih aktif."};
  }
- if(chatAccess&&!canUseChatEffort(profile,effort,entitlement))return {ok:false,code:"AI_EFFORT_LOCKED",error:effort.id==="basic"?"Mode Dasar gratis tersedia pada Rollz, Early dan 2.2.":"Tingkat Rendah hingga Astra Max memerlukan membership aktif. Gunakan mode Dasar gratis atau aktifkan membership."};
+ if((effort.id==="basic"&&!isUnmeteredChatProfile(profile))||(chatAccess&&!canUseChatEffort(profile,effort,entitlement)))return {ok:false,code:"AI_EFFORT_LOCKED",error:effort.id==="basic"?"Mode Dasar gratis tersedia pada Rollz, Early dan 2.2.":"Tingkat Rendah hingga Astra Max memerlukan membership aktif. Gunakan mode Dasar gratis atau aktifkan membership."};
  return {ok:true,profile,effort};
 }
 async function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
  const faster=quickTask||["basic","low","medium"].includes(effort.id);
  const codeTokens=effort.id==="basic"?1200:effort.id==="low"?4300:Math.max(5200,effort.output);
  const options=modelRunOptions(profile,effort,system,messages);
+ if(quickTask&&options.reasoning_effort)options.reasoning_effort=profile.engine==="@cf/deepseek-ai/deepseek-v4.1-flash-1017"?"none":"low";
  if(quickTask&&!codeTask)options.max_tokens=Math.min(1150,options.max_tokens);
  if(codeTask)options.max_tokens=tierGenerationBudget(profile,effort,{codeTask:true,quickTask});
  if(codeTask)options.messages[0].content+=" Permintaan kode: berikan hasil lengkap tanpa placeholder, elipsis atau TODO. "+(separateCode?
@@ -419,6 +421,7 @@ export async function handleAIStudio(request,env){
     return String(draft?.text||"").slice(0,900);
    }
   });
+ if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload()}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id))});
@@ -1031,9 +1034,7 @@ export async function handleAIStudio(request,env){
       let sent=false;
       try{
        emit({type:"start"});
-       emit({type:"status",stage:"perceive"});
-       emit({type:"status",stage:"plan"});
-       emit({type:"status",stage:"generate",streaming:!!liveEligible});
+       await runAryanzzUnifiedPipeline({prompt:text,codeTask,liveEligible,emit,generate:async()=>{
        let model;
        if(!liveEligible){model=await bufferedModel();}
        else try{
@@ -1041,7 +1042,7 @@ export async function handleAIStudio(request,env){
         model=provider==="gemini"?await streamGeminiChat(env,messages,{system:liveSystem,maxTokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),thinking},onDelta):await runLiveChat(env,profile.engine||TEXT_MODEL,{
          messages:[{role:"system",content:liveSystem},...messages],
          max_completion_tokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),
-         temperature:0.5
+         temperature:0.5,...(modelRunOptions(profile,effort,"",[]).reasoning_effort?{reasoning_effort:"low"}:{})
         },onDelta);
         if(isIncompleteAnswer(model.text,model.finishReason))throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }catch(error){
@@ -1052,10 +1053,8 @@ export async function handleAIStudio(request,env){
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }
-       emit({type:"status",stage:"verify"});
-       const final=await completeChat(model);
-       emit({type:"status",stage:"finalize"});
-       emit({type:"done",data:await final.json()});
+        return model;
+       },complete:model=>completeChat(model)});
       }catch(error){
        const failed=await failChat(error);
        emit({type:"error",data:await failed.json()});
@@ -1070,14 +1069,17 @@ export async function handleAIStudio(request,env){
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
-  const body=await bodyOf(request),prompt=String(body?.prompt||"").trim();
+  const body=await bodyOf(request,{maxBytes:4*1024*1024}),prompt=String(body?.prompt||"").trim();
   if(!env.AI?.run&&!configuredOpenAIImage(env))
    return reply({ok:false,code:"AI_IMAGE_PROVIDER_MISSING",error:"Belum ada penyedia gambar yang aktif."},503);
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
   const visualRequest=buildVisualRequest(prompt);
   if(visualRequest.aspectRatio==="unsupported")return reply({ok:false,code:"AI_IMAGE_RATIO_UNSUPPORTED",error:"Rasio gambar belum didukung. Pilih 16:9, 9:16, 1:1, 4:3, 3:4, 3:2 atau 2:3. Tidak ada kredit dipotong."},422);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
-  if(needsImageReference(prompt))return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Untuk membuat wajah atau foto dirimu yang sesuai, dibutuhkan foto referensi. Generator ini belum mendukung unggah foto referensi. Tidak ada kredit dipotong; gunakan deskripsi subjek fiktif jika ingin gambar baru."},422);
+  let references;
+  try{references=parseImageReferences(body?.referenceImages);}
+  catch{return reply({ok:false,code:"AI_IMAGE_REFERENCE_INVALID",error:"Gunakan maksimal 4 foto PNG, JPEG atau WebP, masing-masing maksimal 512 × 512 piksel dan 512 KB. Tidak ada kredit dipotong."},422);}
+  if(needsImageReference(prompt)&&!references.length)return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Lampirkan foto referensi melalui tombol + lalu kirim perintah membuat atau mengedit foto. Tidak ada kredit dipotong."},422);
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
@@ -1104,7 +1106,7 @@ export async function handleAIStudio(request,env){
    const premium=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id));
    const requestProvider=String(body?.imageProvider||"cloudflare");
    const ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env);
-   const useExternal=!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
+   const useExternal=!references.length&&!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
    let render;
    if(useExternal){
     try{render=await createOpenAIImage(env,imagePrompt);}
@@ -1113,16 +1115,16 @@ export async function handleAIStudio(request,env){
      // invalid input must not trigger duplicate paid upstream calls.
      const reason=error?.category||aiErrorCategory(error);
      if(!env.AI?.run||!["CAPACITY","MODEL","INFERENCE"].includes(reason))throw error;
-     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions});
+     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
      render={...render,usingFallback:true,fallbackReason:reason};
     }
    }else{
     if(!env.AI?.run)throw Object.assign(new Error("AI_IMAGE_BINDING_MISSING"),{category:"AUTH"});
-    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions});
+    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
    }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
    return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
-    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,
+    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);

@@ -45,14 +45,14 @@
  const MODELS=Object.freeze([
   {name:"ARYANZZ AI Terpadu",icon:"✦",id:"auto",desc:"Cloudflare + Groq + Gemini + OpenRouter; pemilihan otomatis dan pemeriksaan silang pada High+"}
  ]);
- let states={aryanzz:true};
+ let states={aryanzz:true},serverConnectors=null,serverSections=null;
  let tab="discover",skillCatalog=[],personalState=null,loadingSkills=false,savingSkills=false,skillEpoch=0;
  const accountKey=()=>String(window.aryanzzAuthUser?.id||"");
  let stateAccount="";
  function tabs(){
   const host=$("aryAiPluginTabs");if(!host)return;
   host.replaceChildren();
-  for(const [id,label] of [["discover","Discover"],["connectors","Connectors"],["skills","Skills"]]){
+  for(const [id,label] of (serverSections||[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}]).map(x=>[x.id,x.label])){
    const button=document.createElement("button");button.type="button";button.textContent=label;
    button.setAttribute("aria-pressed",String(tab===id));
    button.addEventListener("click",()=>{tab=id;render();if(id==="skills")void loadSkills();});
@@ -180,7 +180,7 @@
   }
   if(tab==="discover"){section(list,"Personalisasi");entry(list,{name:"Skills",icon:"✦"},"Atur cara AI membantu kamu","›",()=>{tab="skills";render();void loadSkills();});}
   for(const group of ["Populer","Baru & patut dicoba","Usaha kecil","Produktivitas","Developer","Bisnis","Media"]){
-   const items=OPTIONAL_PLUGINS.filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
+   const items=(serverConnectors||OPTIONAL_PLUGINS).filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
    if(!items.length)continue;
    section(list,group);
    for(const item of items)entry(list,item,item.desc+" · Belum terhubung","＋",()=>{
@@ -199,10 +199,21 @@
   btn.setAttribute("aria-expanded",String(open));
   if(open){
    if(stateAccount!==accountKey()){personalState=null;skillCatalog=[];}
-   render();if(tab==="skills")void loadSkills();
+   render();void syncCustomiseCatalog();if(tab==="skills")void loadSkills();
    if($("aryAiAdvanced"))$("aryAiAdvanced").open=false;
    $("aryAiPluginSearch")?.focus({preventScroll:true});
   }
+ }
+ async function syncCustomiseCatalog(){
+  try{
+   const res=await fetch("/api/ai/customise-catalog",{credentials:"same-origin",cache:"no-store"});
+   if(!res.ok)return;
+   const data=await res.json();
+   if(!data.ok||!Array.isArray(data.connectors)||!Array.isArray(data.sections))return;
+   serverConnectors=data.connectors;
+   serverSections=data.sections.filter(item=>["discover","connectors","skills"].includes(item.id));
+   if(! $("aryAiPlugins")?.hidden)render();
+  }catch{} // Local directory remains visible; no connection is inferred.
  }
  async function syncModelStatus(){
   try{
