@@ -40,34 +40,66 @@ const env={AUTH_DB:db,AUTH_SESSION_SECRET:"test-only-long-random-secret-not-real
   return {response:"Aku siap mendengarkan ceritamu dengan empati, membantumu melihat situasi dengan tenang, dan memberikan saran praktis jika kamu menginginkannya."};
  }}};
 const url="https://aryanzz.example/api/ai/chat";
-async function ask(model){
+async function ask(model,effort="low"){
  const response=await handleAIStudio(new Request(url,{
   method:"POST",headers:{
    cookie:"aryanzz_session="+cookieValue,
    origin:"https://aryanzz.example",
    "cf-connecting-ip":"192.0.2.8","content-type":"application/json"
   },
-  body:JSON.stringify({message:"Aku ingin curhat tentang hubungan dan perasaanku.",model,effort:"low",provider:"auto"})
+  body:JSON.stringify({message:"Aku ingin curhat tentang hubungan dan perasaanku.",model,effort,provider:"auto"})
  }),env);
  return {status:response.status,body:await response.json()};
 }
 try{
  assert.equal(await creditBalance(db,userId),1000);
  await freeWindow(db,userId);
- sqlite.prepare("INSERT INTO ai_free_windows(user_id,window_started_at,used) VALUES(?,?,10)").run(userId,now);
+ sqlite.prepare("INSERT INTO ai_free_windows(user_id,window_started_at,used) VALUES(?,?,9)").run(userId,now);
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=37 WHERE user_id=?").run(userId);
+ let balance=37;
  for(const model of ["rollz17","early20","ary22"]){
-  const response=await ask(model);
-  assert.equal(response.status,200,JSON.stringify(response.body));
-  assert.equal(response.body.model,model);
-  assert.equal(response.body.provider,"aryanzz");
-  assert.equal(response.body.unmetered,true);
-  assert.equal(response.body.spent,0);
-  assert.equal(response.body.freeMode,false);
-  assert.equal(response.body.credits,37);
+  sqlite.prepare("UPDATE ai_free_windows SET used=9 WHERE user_id=?").run(userId);
+  const trial=await ask(model);
+  assert.equal(trial.status,200,JSON.stringify(trial.body));
+  assert.equal(trial.body.model,model);
+  assert.equal(trial.body.provider,"aryanzz");
+  assert.equal(trial.body.unmetered,true);
+  assert.equal(trial.body.spent,0);
+  assert.equal(trial.body.freeMode,true);
+  assert.equal(trial.body.credits,balance);
+  assert.equal(trial.body.free.remaining,0);
   assert.equal(sqlite.prepare("SELECT used FROM ai_free_windows WHERE user_id=?").get(userId).used,10);
-  assert.equal(sqlite.prepare("SELECT balance FROM ai_credit_wallet WHERE user_id=?").get(userId).balance,37);
+  const charged=await ask(model);
+  assert.equal(charged.status,200,JSON.stringify(charged.body));
+  assert.equal(charged.body.spent,1,"After 10 trial messages charge exactly one credit");
+  assert.equal(charged.body.limitedPaid,true);
+  assert.equal(charged.body.freeMode,false);
+  assert.equal(charged.body.unmetered,false);
+  balance-=1;
+  assert.equal(charged.body.credits,balance);
+  assert.equal(sqlite.prepare("SELECT used FROM ai_free_windows WHERE user_id=?").get(userId).used,10);
  }
- assert.equal(aiCalls,3,"Each free model must generate an actual Workers AI reply");
- console.log("PASS: 3 free models do real text inference, spend zero credits, and ignore exhausted 10/5h window");
+ const advanced=await ask("ary22","high");
+ assert.equal(advanced.status,200,JSON.stringify(advanced.body));
+ assert.equal(advanced.body.spent,3,"High reasoning requires 3 credits immediately");
+ balance-=3;
+ assert.equal(advanced.body.credits,balance);
+ sqlite.prepare("UPDATE ai_credit_wallet SET balance=0 WHERE user_id=?").run(userId);
+ const exhausted=await ask("rollz17");
+ assert.equal(exhausted.status,429);
+ assert.equal(exhausted.body.code,"AI_FREE_QUOTA_EXHAUSTED");
+ assert.equal(exhausted.body.free.remaining,0);
+ const advancedDenied=await ask("ary22","high");
+ assert.equal(advancedDenied.status,402);
+ assert.equal(advancedDenied.body.code,"AI_PREMIUM_EFFORT_CREDITS_REQUIRED");
+ // A five-hour boundary renews free usage; only real completed responses count.
+ sqlite.prepare("UPDATE ai_free_windows SET window_started_at=? WHERE user_id=?")
+  .run(now-5*60*60*1000-1000,userId);
+ const renewed=await ask("early20");
+ assert.equal(renewed.status,200,JSON.stringify(renewed.body));
+ assert.equal(renewed.body.spent,0);
+ assert.equal(renewed.body.freeMode,true);
+ assert.equal(renewed.body.free.remaining,9);
+ assert.equal(aiCalls,8,"Only the 8 successful chats invoke a model");
+ console.log("PASS: 3 legacy models 10/5h limited, 1-credit continuation, paid High effort, 429 at zero, and timer renewal");
 }finally{sqlite.close();}
