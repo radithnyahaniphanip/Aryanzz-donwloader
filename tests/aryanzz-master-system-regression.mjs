@@ -36,3 +36,24 @@ await assert.rejects(runAryanzzUnifiedPipeline({prompt:"Buat PDF",emit:e=>failur
  generate:async()=>({text:"x"}),complete:async()=>{throw Error("storage failure");}}));
 assert.ok(!failureEvents.some(e=>e.type==="artifact"||e.type==="done"));
 console.log("PASS unified pipeline persists before artifact metadata or final completion");
+
+const {capabilityCatalog,capabilityTaskGuidance}=await import("../src/ai-capability-registry.js");
+const {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT}=await import("../src/ai-models.js");
+const capabilities=capabilityCatalog({AI:{run(){},websearch(){}}});
+assert.equal(capabilities.length,37);
+assert.equal(new Set(capabilities.map(x=>x.id)).size,37);
+assert.ok(capabilities.every(x=>x.liveVerified===false));
+assert.equal(capabilities.find(x=>x.id==="plugins").status,"planned");
+assert.equal(capabilities.find(x=>x.id==="image").status,"configured");
+assert.equal(capabilityCatalog().find(x=>x.id==="image").status,"unconfigured");
+assert.equal(capabilityCatalog({OPENAI_API_KEY:"fake-secret"}).find(x=>x.id==="language").status,"unconfigured");
+assert.equal(capabilityCatalog({OPENAI_API_KEY:"fake-secret",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}).find(x=>x.id==="language").status,"configured");
+assert.ok(!JSON.stringify(capabilityCatalog({OPENAI_API_KEY:"fake-secret"})).includes("fake-secret"));
+assert.deepEqual(getCustomiseCatalogPayload().capabilities,capabilityCatalog());
+assert.match(capabilityTaskGuidance("Buat presentasi PPTX"),/heading Markdown/);
+assert.match(capabilityTaskGuidance("Aku ingin curhat"),/empati/);
+assert.equal(capabilityTaskGuidance("Halo"),"");
+assert.ok(backend.includes("capabilityTaskGuidance(taskText)"));
+assert.ok(hub.includes("serverCapabilities"));
+assert.equal(AI_PROFILES.length,15);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
+console.log("PASS 37 universal intelligence groups, truthful status and shared task guidance");
