@@ -1093,6 +1093,7 @@ async function deleteSelectedThreads(){
 }
 
 async function openThread(id){
+  stopVoiceDictation();
   saveLocalDraft();stopSpeechPlayback();
  if(busy&&mode.value!=="chat")return;
  const requestedView=++viewVersion;openingThread=true;
@@ -1112,6 +1113,7 @@ async function openThread(id){
  finally{if(requestedView===viewVersion)openingThread=false;}
 }
 function newChat(){
+  stopVoiceDictation();
   saveLocalDraft();stopSpeechPlayback();
   if(!threadId){try{localStorage.removeItem(draftKey(null));}catch{}}
  if(busy&&mode.value!=="chat")return;
@@ -1246,6 +1248,7 @@ function namedTool(text){
  return unique.length===1?unique[0]:null;
 }
 async function send(){
+  stopVoiceDictation();
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
   if(speechRecognition){stopVoiceDictation();note("Dikte dihentikan. Periksa hasil transkripsi, lalu tekan Kirim sekali lagi.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
