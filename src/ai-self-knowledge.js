@@ -8,13 +8,13 @@ const periodLabel={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tah
 const tierLabel={free:"Gratis",starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
 export function asksAboutAryanzzModels(text){
  const s=String(text||"").toLowerCase();
- const product=/\\b(aryanzz|model(?:-model)?|kemampuan|capabilit|fitur ai|membership|upgrade|paket|batas akses)\\b/i.test(s);
- const intent=/\\b(jelaskan|pengertian|apa itu|apa saja|apa aja|fungsi|manfaat|daftar|urutan|semua|seluruh|tertinggi|terendah|perbedaan|bedanya|kemampuan|model|bisa apa|siapa kamu|kenapa|mengapa|tidak bisa|gak bisa|nggak bisa|terkunci|upgrade|gratis)\\b/i.test(s);
+ const product=/\b(aryanzz|model(?:-model)?|kemampuan|capabilit|fitur ai|membership|upgrade|paket|batas akses)\b/i.test(s);
+ const intent=/\b(jelaskan|pengertian|apa itu|apa saja|apa aja|fungsi|manfaat|daftar|urutan|semua|seluruh|tertinggi|terendah|perbedaan|bedanya|kemampuan|model|bisa apa|siapa kamu|kenapa|mengapa|tidak bisa|gak bisa|nggak bisa|terkunci|upgrade|gratis)\b/i.test(s);
  return product&&intent;
 }
 export function aryanzzSelfKnowledge(question="",options={}){
  return buildAiProductBrainContext({...options,question})+
-  "\\nINSTRUKSI JAWABAN PRODUK: Terangkan model sebagai profil layanan yang diarahkan ke engine provider; bedakan profil, effort, membership, kredit, provider, dan integrasi. Untuk pertanyaan umum, rangkum dulu lalu berikan contoh. Untuk daftar lengkap, gunakan seluruh baris katalog yang tersedia. Jangan mengklaim konfigurasi sebagai uji live.";
+  "\nINSTRUKSI JAWABAN PRODUK: Terangkan model sebagai profil layanan yang diarahkan ke engine provider; bedakan profil, effort, membership, kredit, provider, dan integrasi. Untuk pertanyaan umum, rangkum dulu lalu berikan contoh. Untuk daftar lengkap, gunakan seluruh baris katalog yang tersedia. Jangan mengklaim konfigurasi sebagai uji live.";
 }
 export function publicAryanzzCapabilities(entitlement){
  return {identity:"ARYANZZ AI",definition:"Asisten digital ARYANZZ berbasis Cloudflare Worker dan penyedia AI yang dikonfigurasi",independentFoundationModels:false,
@@ -25,20 +25,20 @@ export function publicAryanzzCapabilities(entitlement){
 // Answer explicit product capability questions from the actual product
 // configuration rather than letting a foundation model describe itself.
 export function directCapabilityAnswer(question,env={},membership={},profile=null,effort=null){
- const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\\s+/g," ");
+ const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ");
  const identity=/^(?:(?:kamu|lu|lo|anda) (?:adalah )?(?:ai aryanzz|aryanzz(?: ai)?)(?: kan| ya| bukan)?|siapa (?:kamu|lu|lo|anda)|(?:kamu|lu|lo|anda) siapa)$/;
  if(identity.test(q))return "Iya, aku ARYANZZ AI, asisten digital untuk membantu belajar, bekerja, menganalisis, menulis, coding, dan membuat karya sesuai alat yang benar-benar tersedia.";
  const catalog=buildAiProductCatalog(env,membership);
- const why=/\\b(kenapa|mengapa|kok|gak bisa|nggak bisa|tidak bisa|belum bisa|terkunci|locked|upgrade|gratis|batas)\\b/i.test(q);
+ const why=/\b(kenapa|mengapa|kok|gak bisa|nggak bisa|tidak bisa|belum bisa|terkunci|locked|upgrade|gratis|batas)\b/i.test(q);
  const featurePatterns=[
-  ["video",/\\b(video|mp4|animasi|klip)\\b/i],
-  ["voice",/\\b(voice.?over|tts|suara|narasi audio)\\b/i],
-  ["music",/\\b(musik|lagu original|komposisi musik)\\b/i],
-  ["image",/\\b(gambar|image|ilustrasi|poster|logo|edit foto)\\b/i],
-  ["vision",/\\b(foto|screenshot|analisis gambar|analisis foto)\\b/i],
-  ["search",/\\b(internet|web search|pencarian web|cari informasi terbaru)\\b/i],
-  ["plugins",/\\b(plugin|connector|konektor|integrasi oauth)\\b/i],
-  ["work",/\\b(agent|otomatis|automasi|computer use|kendali komputer)\\b/i]
+  ["video",/\b(video|mp4|animasi|klip)\b/i],
+  ["voice",/\b(voice.?over|tts|suara|narasi audio)\b/i],
+  ["music",/\b(musik|lagu original|komposisi musik)\b/i],
+  ["image",/\b(gambar|image|ilustrasi|poster|logo|edit foto)\b/i],
+  ["vision",/\b(foto|screenshot|analisis gambar|analisis foto)\b/i],
+  ["search",/\b(internet|web search|pencarian web|cari informasi terbaru)\b/i],
+  ["plugins",/\b(plugin|connector|konektor|integrasi oauth)\b/i],
+  ["work",/\b(agent|otomatis|automasi|computer use|kendali komputer)\b/i]
  ];
  const matched=featurePatterns.find(([id,pattern])=>pattern.test(q));
  if(why&&matched){
@@ -54,7 +54,7 @@ export function directCapabilityAnswer(question,env={},membership={},profile=nul
   }
  }
  const direct=/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?))|(?:(?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:apa(?: saja| aja)?|ada apa aja))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?|kemampuan apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|lu|lo|dong|ya))?$/;
- const broad=direct.test(q)||(/\\b(semua|seluruh|apa saja|apa aja)\\b/i.test(q)&&/\\b(fitur|kemampuan|model|bisa)\\b/i.test(q));
+ const broad=direct.test(q)||(/\b(semua|seluruh|apa saja|apa aja)\b/i.test(q)&&/\b(fitur|kemampuan|model|bisa)\b/i.test(q));
  if(!broad)return null;
  const freeModels=catalog.models.filter(m=>m.freeChat).map(m=>m.name).join(", ");
  const active=catalog.capabilities.filter(x=>["implemented","configured"].includes(x.status)).map(x=>x.name);
@@ -63,9 +63,9 @@ export function directCapabilityAnswer(question,env={},membership={},profile=nul
  const modelNames=catalog.models.map(m=>m.name).join(" → ");
  const current=profile&&effort?" Pilihan saat ini: "+profile.name+" · "+effort.label+".":"";
  const benefits=" Membership Starter, Pro, Ultra dan Max memberi kredit AI serta model unggulan yang berbeda menurut periode; paket juga membuka alat sesuai tingkatnya. Contohnya Pro membuka Media Studio dan Smart Queue, Ultra membuka Video Editor dan MP4 ke MP3 Converter, sedangkan Max membuka Emote Studio dan Image Studio.";
- return "Aku ARYANZZ AI. Aku bisa membantu percakapan dan curhat, terjemahan, belajar, soal, ringkasan, ide, penulisan, coding, review kode, analisis file yang didukung, dokumen PDF/DOCX, spreadsheet XLSX/CSV, presentasi PPTX, serta analisis foto dan pembuatan media jika provider tersedia.\\n\\n"+
-  "Model gratis untuk chat Dasar: "+freeModels+". Dasar dapat dipakai untuk tanya jawab, curhat, terjemahan, belajar, ringkasan, ide, kode dan dokumen singkat tanpa biaya chat kredit. Ada pembatasan anti-spam/kuota harian; media dan generator bukan otomatis gratis.\\n"+
-  "Urutan 15 profil: "+modelNames+". Tingkat penalaran: Dasar, Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme dan Astra Max. Tujuh tingkat setelah Dasar memerlukan membership aktif dan kredit; model berjenjang juga mengikuti masa dan tier paket.\\n"+
-  "Status katalog: terpasang/terkonfigurasi — "+active.slice(0,12).join(", ")+". Sebagian — "+partial.join(", ")+". Belum tersedia atau belum dikonfigurasi — "+planned.join(", ")+". Status terkonfigurasi bukan jaminan hasil live; tabel lengkap ada di menu Model & Kemampuan.\\n"+
+ return "Aku ARYANZZ AI. Aku bisa membantu percakapan dan curhat, terjemahan, belajar, soal, ringkasan, ide, penulisan, coding, review kode, analisis file yang didukung, dokumen PDF/DOCX, spreadsheet XLSX/CSV, presentasi PPTX, serta analisis foto dan pembuatan media jika provider tersedia.\n\n"+
+  "Model gratis untuk chat Dasar: "+freeModels+". Dasar dapat dipakai untuk tanya jawab, curhat, terjemahan, belajar, ringkasan, ide, kode dan dokumen singkat tanpa biaya chat kredit. Ada pembatasan anti-spam/kuota harian; media dan generator bukan otomatis gratis.\n"+
+  "Urutan 15 profil: "+modelNames+". Tingkat penalaran: Dasar, Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme dan Astra Max. Tujuh tingkat setelah Dasar memerlukan membership aktif dan kredit; model berjenjang juga mengikuti masa dan tier paket.\n"+
+  "Status katalog: terpasang/terkonfigurasi — "+active.slice(0,12).join(", ")+". Sebagian — "+partial.join(", ")+". Belum tersedia atau belum dikonfigurasi — "+planned.join(", ")+". Status terkonfigurasi bukan jaminan hasil live; tabel lengkap ada di menu Model & Kemampuan.\n"+
   benefits+current+" Upgrade tidak memperbaiki provider atau integrasi yang belum dikonfigurasi.";
 }
