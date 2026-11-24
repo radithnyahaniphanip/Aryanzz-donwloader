@@ -283,13 +283,14 @@ function chooseModel(input,entitlement,{chatAccess=false}={}){
  if(!canUseProfile(profile,entitlement)){
   return {ok:false,code:"AI_MODEL_LOCKED",error:"Model atau tingkat kemampuan ini memerlukan membership yang sesuai dan masih aktif."};
  }
- if(chatAccess&&!canUseChatEffort(profile,effort,entitlement))return {ok:false,code:"AI_EFFORT_LOCKED",error:effort.id==="basic"?"Mode Dasar gratis tersedia pada Rollz, Early dan 2.2.":"Tingkat Rendah hingga Astra Max memerlukan membership aktif. Gunakan mode Dasar gratis atau aktifkan membership."};
+ if((effort.id==="basic"&&!isUnmeteredChatProfile(profile))||(chatAccess&&!canUseChatEffort(profile,effort,entitlement)))return {ok:false,code:"AI_EFFORT_LOCKED",error:effort.id==="basic"?"Mode Dasar gratis tersedia pada Rollz, Early dan 2.2.":"Tingkat Rendah hingga Astra Max memerlukan membership aktif. Gunakan mode Dasar gratis atau aktifkan membership."};
  return {ok:true,profile,effort};
 }
 async function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
  const faster=quickTask||["basic","low","medium"].includes(effort.id);
  const codeTokens=effort.id==="basic"?1200:effort.id==="low"?4300:Math.max(5200,effort.output);
  const options=modelRunOptions(profile,effort,system,messages);
+ if(quickTask&&options.reasoning_effort)options.reasoning_effort=profile.engine==="@cf/deepseek-ai/deepseek-v4.1-flash-1017"?"none":"low";
  if(quickTask&&!codeTask)options.max_tokens=Math.min(1150,options.max_tokens);
  if(codeTask)options.max_tokens=tierGenerationBudget(profile,effort,{codeTask:true,quickTask});
  if(codeTask)options.messages[0].content+=" Permintaan kode: berikan hasil lengkap tanpa placeholder, elipsis atau TODO. "+(separateCode?
@@ -1041,7 +1042,7 @@ export async function handleAIStudio(request,env){
         model=provider==="gemini"?await streamGeminiChat(env,messages,{system:liveSystem,maxTokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),thinking},onDelta):await runLiveChat(env,profile.engine||TEXT_MODEL,{
          messages:[{role:"system",content:liveSystem},...messages],
          max_completion_tokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),
-         temperature:0.5
+         temperature:0.5,...(modelRunOptions(profile,effort,"",[]).reasoning_effort?{reasoning_effort:"low"}:{})
         },onDelta);
         if(isIncompleteAnswer(model.text,model.finishReason))throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }catch(error){
