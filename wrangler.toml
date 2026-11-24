@@ -45,6 +45,7 @@ migrations_dir = "migrations"
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "true"
 # Owner opt-in (2026-11-23): premium video requests allowed for eligible members; provider billing still applies.
 ARYANZZ_VIDEO_ENABLED = "true"
+ARYANZZ_LOCAL_VISUAL_ONLY = "true"
 # Owner opt-in: xAI Grok TTS requests require active membership and credits; failures refund credits.
 ARYANZZ_VOICE_ENABLED = "true"
 # Owner opt-in: original Lyria 3 music requests require active membership and credits.
