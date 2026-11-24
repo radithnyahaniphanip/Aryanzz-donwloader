@@ -6,6 +6,7 @@ const {spawn}=require("node:child_process");
 const {randomUUID,createHash}=require("node:crypto");
 const ROOT=path.join(os.tmpdir(),"aryanzz-original-fallback");
 const TTL=10*60*1000,MAX_BYTES=28*1024*1024;
+const MAX_VIDEO_SECONDS=120;
 const UUID=/^[a-f0-9-]{36}$/;
 const success=(res,code,data)=>{res.writeHead(code,{"content-type":"application/json; charset=utf-8",
   "cache-control":"no-store","x-content-type-options":"nosniff"});res.end(JSON.stringify(data));return true;};
@@ -174,19 +175,25 @@ function createCreativeFallbackService(){
     fs.writeFileSync(textPath,job.text,{encoding:"utf8",mode:0o600});
     await command("espeak-ng",["-v",job.lang,"-s","150","-f",textPath,"-w",wav],15000);
    }else{
-    makeMusicWav(wav,job.kind==="video"?"ambient tenang cinematic "+job.prompt:job.prompt,job.kind==="video"?12:20);
+    makeMusicWav(wav,job.kind==="video"?"ambient tenang cinematic "+job.prompt:job.prompt,job.kind==="video"?job.duration:20);
    }
    await command("ffmpeg",["-hide_banner","-loglevel","error","-nostdin",
     "-y","-i",wav,"-codec:a","libmp3lame","-b:a","128k",mp3],25000);
    if(job.kind==="video"){
     const plan=visualPlan(job.prompt);if(!plan)throw Error("Adegan tidak didukung mesin lokal. Pilih pemandangan alam atau studi bentuk 3D abstrak.");
     const args=["-hide_banner","-loglevel","error","-nostdin","-y"];
-    for(let i=0;i<3;i++){const frame=path.join(job.dir,"scene-"+i+".ppm");(plan.theme==="studio3d"?paintStudio:paintLandscape)(frame,plan,i);args.push("-i",frame);}
+    const count=Math.max(1,Math.min(12,Math.ceil(job.duration/4)));
+    const totalFrames=job.duration*24;
+    const sceneFrames=Array.from({length:count},(_,i)=>Math.floor(totalFrames*(i+1)/count)-Math.floor(totalFrames*i/count));
+    for(let i=0;i<count;i++){const frame=path.join(job.dir,"scene-"+i+".ppm");(plan.theme==="studio3d"?paintStudio:paintLandscape)(frame,plan,count===1?0:i*2/(count-1));args.push("-i",frame);}
     const output=path.join(job.dir,"result.mp4"),size=job.ratio==="9:16"?"480x854":job.ratio==="1:1"?"540x540":"854x480";
     const crop=job.ratio==="9:16"?"crop=ih*9/16:ih,":job.ratio==="1:1"?"crop=ih:ih,":"";
-    const filters=[0,1,2].map(i=>"["+i+":v]scale=1280:-1,"+crop+"zoompan=z='1.0+0.0018*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=96:s="+size+":fps=24,setsar=1,fade=t=in:st=0:d=0.35,fade=t=out:st=3.65:d=0.35[v"+i+"]").join(";")+";[v0][v1][v2]concat=n=3:v=1:a=0[v]";
-    await command("ffmpeg",[...args,"-i",mp3,"-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map","3:a:0","-c:v","libx264","-threads","2","-preset","veryfast","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-t","12","-movflags","+faststart",output],100000);
-    job.file=output;job.mime="video/mp4";job.duration=12;
+    const filters=sceneFrames.map((frames,i)=>{
+     const seconds=frames/24,fade=Math.min(.35,seconds/4);
+     return "["+i+":v]scale=1280:-1,"+crop+"zoompan=z='1.0+0.15*on/"+Math.max(1,frames-1)+"':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d="+frames+":s="+size+":fps=24,setsar=1,fade=t=in:st=0:d="+fade+",fade=t=out:st="+(seconds-fade)+":d="+fade+"[v"+i+"]";
+    }).join(";")+";"+sceneFrames.map((_,i)=>"[v"+i+"]").join("")+"concat=n="+count+":v=1:a=0[v]";
+    await command("ffmpeg",[...args,"-i",mp3,"-filter_complex_threads","1","-filter_complex",filters,"-map","[v]","-map",count+":a:0","-c:v","libx264","-threads","2","-preset","veryfast","-crf","24","-maxrate","1250k","-bufsize","2500k","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-t",String(job.duration),"-movflags","+faststart",output],Math.max(100000,job.duration*1800));
+    job.file=output;job.mime="video/mp4";
    }else{job.file=mp3;job.mime="audio/mpeg";job.duration=job.kind==="music"?20:null;}
    const stat=fs.statSync(job.file);
    if(!stat.isFile()||stat.size<1000||stat.size>MAX_BYTES)throw Error("File hasil tidak valid.");
@@ -199,7 +206,7 @@ function createCreativeFallbackService(){
  async function handle(req,res,url){
   if(url.pathname==="/creative/health"&&req.method==="GET")
    return success(res,200,{ok:true,engine:"ffmpeg/espeak-ng",realFiles:true,premiumVideoAI:false,
-    modes:["voice","music","video"],landscapeAnimation:true,studio3dAnimation:true,activeJobs:active});
+    modes:["voice","music","video"],landscapeAnimation:true,studio3dAnimation:true,videoDurationRange:{min:1,max:MAX_VIDEO_SECONDS},activeJobs:active});
   if(url.pathname==="/creative/jobs"&&req.method==="POST"){
    const ip=String(req.socket?.remoteAddress||"unknown");
    const bucket=buckets.get(ip)||{start:Date.now(),uses:0};
@@ -216,8 +223,10 @@ function createCreativeFallbackService(){
    if(!["voice","music","video"].includes(kind)||prompt.length>950||text.length>1200||
       !(prompt||text)||!/^(?:id|en)$/.test(lang))
     return success(res,400,{ok:false,code:"CREATIVE_INVALID",error:"Jenis, bahasa, atau teks tidak didukung."});
+   const duration=input?.duration===undefined?12:Number(input.duration);
+   if(kind==="video"&&(!Number.isInteger(duration)||duration<1||duration>MAX_VIDEO_SECONDS))return success(res,422,{ok:false,code:"CREATIVE_DURATION_INVALID",error:"Durasi video lokal harus 1–120 detik."});
    if(kind==="video"&&!visualPlan(prompt))return success(res,422,{ok:false,code:"CREATIVE_VIDEO_UNSUPPORTED",error:"Mode lokal mendukung pemandangan dan studi bentuk 3D abstrak; belum mendukung semua objek atau adegan."});
-   const job={id:randomUUID(),kind,prompt,text:text||prompt,lang,ratio:["9:16","16:9","1:1"].includes(input.ratio)?input.ratio:"16:9",createdAt:Date.now(),
+   const job={id:randomUUID(),kind,prompt,text:text||prompt,lang,duration:kind==="video"?duration:null,ratio:["9:16","16:9","1:1"].includes(input.ratio)?input.ratio:"16:9",createdAt:Date.now(),
     status:"queued",error:null,file:null,dir:null,bytes:0};
    jobs.set(job.id,job);
    if(jobs.size>80){
