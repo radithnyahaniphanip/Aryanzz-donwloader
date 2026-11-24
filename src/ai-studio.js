@@ -368,12 +368,12 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/status"&&request.method==="GET"){
   const aiBindingReady=typeof env.AI?.run==="function";
   return reply({ok:true,ready:providerStatus(env).auto,
-   videoEnabled:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true",videoModel:"pruna/p-video",
+   localVisualOnly:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true",videoEnabled:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true",videoModel:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"?"railway-procedural":"pruna/p-video",
    voiceEnabled:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",voiceModel:"xai/grok-tts",
    musicEnabled:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true",musicModel:"google/lyria-3",
    mediaSetup:{aiBindingReady,
     image:aiBindingReady||configuredOpenAIImage(env),
-    video:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true",
+    video:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"?!!env.SCRAPR_BRIDGE_URL:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true",
     voice:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
     music:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true"},
 
@@ -462,7 +462,7 @@ export async function handleAIStudio(request,env){
    (preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,
    effort:saved.saved&&selected.ok?saved.effort:"low",provider,providers,allowedProviders:allowed,
-   freeExternalEnabled:env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true",gatewayOwner:isGatewayOwner(user),externalImageAvailable:configuredOpenAIImage(env)&&isGatewayOwner(user),
+   freeExternalEnabled:env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true",gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&configuredOpenAIImage(env)&&isGatewayOwner(user),
    membership:membership.tier,featuredModel:featured,savedModel:saved.saved?saved.model:null,savedEffort:saved.saved?saved.effort:null,
    notice:saved.saved&&!selected.ok?"Model lama terkunci; model bawaan paket digunakan.":null});
  }
@@ -1137,10 +1137,10 @@ export async function handleAIStudio(request,env){
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
    // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
    // remains available if an individual image engine is unreachable.
-   const premium=!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id);
+   const premium=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id));
    const requestProvider=String(body?.imageProvider||"cloudflare");
    const ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env);
-   const useExternal=ownerExternal&&["openai","auto"].includes(requestProvider);
+   const useExternal=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
    let render;
    if(useExternal){
     try{render=await createOpenAIImage(env,imagePrompt);}
@@ -1287,6 +1287,7 @@ export async function handleAIStudio(request,env){
  }
  if(path==="/api/ai/video"&&request.method==="POST"){
   // Video provider charges the Cloudflare account: explicit owner activation.
+  if(env.ARYANZZ_LOCAL_VISUAL_ONLY==="true")return reply({ok:false,code:"AI_PREMIUM_VIDEO_DISABLED",error:"Mode video premium dinonaktifkan. Gunakan generator video lokal tanpa kredit."},403);
   if(env.ARYANZZ_VIDEO_ENABLED!=="true")return reply({ok:false,code:"AI_VIDEO_DISABLED",
    error:"Generator MP4 belum diaktifkan. Perlu izin model Pruna AI dan anggaran Cloudflare."},503);
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
