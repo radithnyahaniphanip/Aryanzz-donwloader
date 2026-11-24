@@ -210,7 +210,7 @@ assert.equal(needsImageReference("Buat ilustrasi wajah tokoh fiksi"),false);
 const imageEndpoint=aiServer.slice(aiServer.indexOf('if(path==="/api/ai/image"'),aiServer.indexOf('if(path==="/api/ai/music"'));
 assert.ok(imageEndpoint.includes('const imagePrompt=prepareImagePrompt(prompt)'),
  "Image endpoint must use user prompt directly, not rewritten premium reasoning output");
-assert.ok(imageEndpoint.includes('if(needsImageReference(prompt))return reply('),
+assert.ok(imageEndpoint.includes('if(needsImageReference(prompt)&&!references.length)return reply('),
  "Unreferenced own-face requests must fail before any credits are charged");
 assert.ok(!imageEndpoint.includes('imagePrompt=enhancer.text'),
  "Higher AI tiers must never replace image subject based on an invented text rewrite");
