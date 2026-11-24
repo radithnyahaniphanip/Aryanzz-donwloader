@@ -14,10 +14,10 @@
   if(/^(?:bagaimana|gimana|kenapa|apa itu|why|how|cara)\b/i.test(text))return null;
   if(!/^(?:(?:tolong|coba|please|aku|saya|mohon)\s+){0,3}(?:buat(?:kan)?|bikin(?:in)?|susun|hasilkan|generate|export|ekspor|jadikan|ubah|konversi)\b/i.test(text))
    return null;
-  const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel)\b|\b(pdf|docx|word|xlsx|excel)\b/i);
+  const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv)\b|\b(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv)\b/i);
   const kind=String(match?.[1]||match?.[2]||"").toLowerCase();
-  return ["pdf","docx","word","xlsx","excel"].includes(kind)?
-   ({word:"docx",excel:"xlsx"}[kind]||kind):null;
+  return ["pdf","docx","word","xlsx","excel","txt","text","md","markdown","csv"].includes(kind)?
+   ({word:"docx",excel:"xlsx",text:"txt",markdown:"md"}[kind]||kind):null;
  }
  function crc32(bytes){
   let crc=0xffffffff;
@@ -145,10 +145,21 @@
   if(format==="docx")return docx(answer);
   if(format==="xlsx")return xlsx(answer);
   if(format==="pdf")return pdf(answer);
+  if(format==="txt")return new Blob([String(answer)],{type:"text/plain;charset=utf-8"});
+  if(format==="md")return new Blob([String(answer)],{type:"text/markdown;charset=utf-8"});
+  if(format==="csv"){
+   const lines=tableRows(answer).map(row=>row.map(value=>{
+    const text=String(value??"");
+    // RFC4180 escaping; prefix formula sigils to prevent spreadsheet execution.
+    const safe=/^[=+@-]/.test(text.trim())?"'"+text:text;
+    return '"'+safe.replace(/"/g,'""')+'"';
+   }).join(",")).join("\r\n");
+   return new Blob(["\uFEFF",lines],{type:"text/csv;charset=utf-8"});
+  }
   throw Error("Format file tidak didukung.");
  }
  function render(card,answer,format,prompt,auto=false){
-  if(!card||!["pdf","docx","xlsx"].includes(format))return false;
+  if(!card||!["pdf","docx","xlsx","txt","md","csv"].includes(format))return false;
   const blob=create(answer,format),name=safeName(prompt||"hasil-aryanzz")+"."+format;
   const url=URL.createObjectURL(blob);
   const target=card.querySelector(".ary-ai-bubble")||card;
