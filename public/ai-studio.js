@@ -260,6 +260,26 @@ async function prepareImageReference(source){
  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
  return canvas.toDataURL("image/jpeg",0.9);
 }
+function renderTierGuide(){
+ const current=$("aryAiTierCurrent"),comparison=$("aryAiTierCompare"),upgrade=$("aryAiTierUpgrade");
+ if(!current||!comparison||!upgrade)return;
+ const model=(catalog.models||[]).find(p=>p.id===modelChoice.value);
+ const rows=(catalog.guides||[]).filter(g=>g.model===modelChoice.value);
+ const selected=rows.find(g=>g.effort===effortChoice.value);
+ if(!selected||!model){current.textContent="Memuat batas kemampuan…";comparison.replaceChildren();upgrade.hidden=true;return;}
+ const label=id=>(catalog.efforts||[]).find(e=>e.id===id)?.label||id;
+ current.textContent=model.name+" · "+label(selected.effort)+": "+selected.use+" Batas: "+selected.limit+" Anggaran chat "+selected.outputBudget+" token (kode "+selected.codeBudget+"); maksimum "+selected.researchPages+" halaman sumber otomatis bila tersedia.";
+ comparison.replaceChildren();
+ for(const item of rows){
+  const entry=document.createElement("section"),title=document.createElement("strong"),body=document.createElement("p"),limits=document.createElement("small");
+  title.textContent=label(item.effort)+(item.allowed?" · Dapat dipilih":" · Terkunci");
+  body.textContent=item.use+" "+item.limit;
+  limits.textContent="Anggaran "+item.outputBudget+" token · kode "+item.codeBudget+" · sumber "+item.researchPages+" halaman"+(item.chatCredits===null?"":" · tarif chat dasar "+item.chatCredits+" kredit");
+  entry.append(title,body,limits);comparison.append(entry);
+ }
+ const foot=document.createElement("p");foot.textContent="Anggaran adalah batas permintaan, bukan jaminan panjang jawaban. Fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
+ upgrade.hidden=!!membership.active;
+}
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
@@ -302,6 +322,7 @@ function updateCost(){
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
+ renderTierGuide();
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
@@ -1579,6 +1600,7 @@ $("aryAiSelectAll")?.addEventListener("click",()=>{
 $("aryAiDeleteSelected")?.addEventListener("click",()=>void deleteSelectedThreads());
 const openMembership=()=>{if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("membership");};
 $("aryAiBuyCredits").addEventListener("click",openMembership);
+$("aryAiTierUpgrade")?.addEventListener("click",openMembership);
 $("aryAiProfileTopUp").addEventListener("click",openMembership);
 $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
