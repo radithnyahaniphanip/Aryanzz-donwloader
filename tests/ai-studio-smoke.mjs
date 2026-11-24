@@ -257,3 +257,7 @@ await assert.rejects(runLiveChat({AI:{run:async()=>new ReadableStream({start(){}
 const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\n\ndata: [DONE]\n\n'));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
 assert.equal(doneStream.text,"Halo!");
 console.log("PASS greeting bypass, inference deadlines and terminal stream event without waiting for upstream EOF");
+
+let ossPayload;
+await runChatInference({AI:{run:async(_engine,input)=>{ossPayload=input;return {response:"Jawaban lengkap."};}}},"@cf/openai/gpt-oss-20b",{messages:[],max_tokens:1000},{fast:true,strictBudget:true});
+assert.equal(ossPayload.max_tokens,1000);assert.equal(ossPayload.max_completion_tokens,1000);assert.equal(ossPayload.reasoning_effort,"low");
