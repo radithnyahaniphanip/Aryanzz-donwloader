@@ -46,6 +46,74 @@
   {name:"ARYANZZ AI Terpadu",icon:"✦",id:"auto",desc:"Cloudflare + Groq + Gemini + OpenRouter; pemilihan otomatis dan pemeriksaan silang pada High+"}
  ]);
  let states={aryanzz:true};
+ let tab="discover",skillCatalog=[],personalState=null,loadingSkills=false,savingSkills=false,skillEpoch=0;
+ const accountKey=()=>String(window.aryanzzAuthUser?.id||"");
+ let stateAccount="";
+ function tabs(){
+  const host=$("aryAiPluginTabs");if(!host)return;
+  host.replaceChildren();
+  for(const [id,label] of [["discover","Discover"],["connectors","Connectors"],["skills","Skills"]]){
+   const button=document.createElement("button");button.type="button";button.textContent=label;
+   button.setAttribute("aria-pressed",String(tab===id));
+   button.addEventListener("click",()=>{tab=id;render();if(id==="skills")void loadSkills();});
+   host.append(button);
+  }
+ }
+ async function loadSkills(){
+  const epoch=++skillEpoch,key=accountKey();stateAccount=key;
+  loadingSkills=true;personalState=null;skillCatalog=[];render();
+  try{
+   const response=await fetch("/api/ai/tools/skills",{credentials:"same-origin",cache:"no-store"});
+   const data=await response.json();
+   if(epoch!==skillEpoch||key!==accountKey())return;
+   if(!response.ok||!data.ok)throw Error(data.error||"Skill belum tersedia.");
+   personalState=data.state;skillCatalog=data.skills||[];
+  }catch(error){if(epoch===skillEpoch)info(error.message||"Gagal memuat skill.");}
+  finally{if(epoch===skillEpoch){loadingSkills=false;if(! $("aryAiPlugins")?.hidden)render();}}
+ }
+ async function saveSkills(next){
+  if(savingSkills||!personalState||stateAccount!==accountKey())return;
+  const epoch=skillEpoch,key=stateAccount;savingSkills=true;
+  try{
+   const response=await fetch("/api/ai/tools/skills",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(next)});
+   const data=await response.json();
+   if(epoch!==skillEpoch||key!==accountKey())return;
+   if(!response.ok||!data.ok)throw Error(data.error||"Skill gagal disimpan.");
+   personalState=data.state;info("Preferensi skill tersimpan pada akun ARYANZZ.");
+  }catch(error){if(epoch===skillEpoch)info(error.message||"Skill gagal disimpan.");}
+  finally{savingSkills=false;if(! $("aryAiPlugins")?.hidden)render();}
+ }
+ function drawSkills(list,q){
+  section(list,"Skill percakapan");
+  if(loadingSkills){const p=document.createElement("p");p.textContent="Memuat skill akun…";list.append(p);return;}
+  if(!personalState||stateAccount!==accountKey()){const p=document.createElement("p");p.textContent="Masuk ke akun terdaftar untuk mengatur skill.";list.append(p);return;}
+  const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
+  for(const item of skillCatalog.filter(matches)){
+   const enabled=personalState.activeSkills.includes(item.id);
+   entry(list,{...item,icon:"✦"},item.description,enabled?"✓":"＋",()=>{
+    const ids=personalState.activeSkills;
+    void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
+   });
+  }
+  section(list,"Skill kustom");
+  for(const item of personalState.customSkills.filter(matches)){
+   entry(list,{...item,icon:"★"},item.instruction,item.enabled?"✓":"＋",()=>{
+    void saveSkills({...personalState,customSkills:personalState.customSkills.map(x=>x.id===item.id?{...x,enabled:!x.enabled}:x)});
+   });
+   const remove=document.createElement("button");remove.type="button";remove.className="ary-skill-remove";remove.textContent="Hapus "+item.name;
+   remove.addEventListener("click",()=>void saveSkills({...personalState,customSkills:personalState.customSkills.filter(x=>x.id!==item.id)}));list.append(remove);
+  }
+  if(personalState.customSkills.length>=8)return;
+  const form=document.createElement("form");form.className="ary-skill-form";
+  const name=document.createElement("input");name.placeholder="Nama skill";name.maxLength=60;name.required=true;name.setAttribute("aria-label","Nama skill");
+  const instruction=document.createElement("textarea");instruction.placeholder="Cara AI membantu kamu";instruction.maxLength=1000;instruction.required=true;instruction.rows=4;instruction.setAttribute("aria-label","Instruksi skill");
+  const submit=document.createElement("button");submit.type="submit";submit.textContent="+ Buat skill baru";
+  form.append(name,instruction,submit);
+  form.addEventListener("submit",event=>{event.preventDefault();if(!name.value.trim()||!instruction.value.trim())return;
+   void saveSkills({...personalState,customSkills:[...personalState.customSkills,{id:"custom-"+crypto.randomUUID(),name:name.value.trim(),instruction:instruction.value.trim(),enabled:true}]});
+  });list.append(form);
+ }
+
  const norm=v=>String(v||"").toLocaleLowerCase("id-ID");
  function section(list,name){
   const title=document.createElement("h4");title.className="ary-plugin-group";title.textContent=name;list.append(title);
@@ -55,7 +123,8 @@
   const glyph=document.createElement("span");glyph.className="ary-plugin-icon";glyph.textContent=item.icon;
   const label=document.createElement("span");label.className="ary-plugin-text";
   const name=document.createElement("strong");name.textContent=item.name;
-  label.append(name); // Compact plugin rows: names and icons only.
+  label.append(name);
+  if(detail){const description=document.createElement("small");description.textContent=detail;label.append(description);}
   const end=document.createElement("span");end.className="ary-plugin-action";end.textContent=flag;
   row.append(glyph,label,end);row.addEventListener("click",onClick);
   list.append(row);
@@ -90,9 +159,10 @@
  function render(){
   const list=$("aryAiToolsList");if(!list)return;
   const q=norm($("aryAiPluginSearch")?.value.trim());
-  list.replaceChildren();
+  list.replaceChildren();tabs();
+  if(tab==="skills"){drawSkills(list,q);return;}
   const models=MODELS.filter(x=>norm(x.name+" "+x.desc).includes(q));
-  if(models.length){
+  if(tab==="discover"&&models.length){
    section(list,"Mesin AI di ARYANZZ");
    for(const model of models){
     const available=states[model.id]===true;
@@ -104,15 +174,16 @@
   }
   const builtin=(window.ARYANZZ_AI_TOOLS||[]).filter(x=>
    norm(x.name+" "+x.description).includes(q));
-  if(builtin.length){
+  if(tab==="discover"&&builtin.length){
    section(list,"Alat ARYANZZ · langsung dipakai");
    for(const item of builtin)entry(list,item,"","✓",()=>openNative(item));
   }
+  if(tab==="discover"){section(list,"Personalisasi");entry(list,{name:"Skills",icon:"✦"},"Atur cara AI membantu kamu","›",()=>{tab="skills";render();void loadSkills();});}
   for(const group of ["Populer","Baru & patut dicoba","Usaha kecil","Produktivitas","Developer","Bisnis","Media"]){
    const items=OPTIONAL_PLUGINS.filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
    if(!items.length)continue;
    section(list,group);
-   for(const item of items)entry(list,item,"","＋",()=>{
+   for(const item of items)entry(list,item,item.desc+" · Belum terhubung","＋",()=>{
     info(item.name+": "+item.need+
       " Saat ini belum ada koneksi akun. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ. Fitur internal ARYANZZ sudah digunakan melalui percakapan.");
    });
@@ -127,7 +198,8 @@
   panel.hidden=!open;
   btn.setAttribute("aria-expanded",String(open));
   if(open){
-   render();
+   if(stateAccount!==accountKey()){personalState=null;skillCatalog=[];}
+   render();if(tab==="skills")void loadSkills();
    if($("aryAiAdvanced"))$("aryAiAdvanced").open=false;
    $("aryAiPluginSearch")?.focus({preventScroll:true});
   }
