@@ -194,11 +194,31 @@ for(const [ratio,width,height] of [["16:9",1024,576],["9:16",576,1024],["1:1",10
   assert.equal(form.get("prompt"),prompt);
   assert.equal(form.get("width"),String(width));
   assert.equal(form.get("height"),String(height));
-  return {image:png};
+  const header=Buffer.from(png,"base64");
+  header.writeUInt32BE(13,8);header.write("IHDR",12);header.writeUInt32BE(width,16);header.writeUInt32BE(height,20);
+  return {image:header.toString("base64")};
  }},prompt,{dimensions:request.dimensions});
  assert.equal(result.format,"png");
+ assert.deepEqual(result.actualDimensions,{width,height});
+ assert.equal(result.dimensionsVerified,true);
 }
 let ratioCalls=0;
 await assert.rejects(generateImageWithFallback({run:async()=>{ratioCalls++;throw Error("Temporary provider failure");}},"Foto gunung 16:9",{dimensions:{width:1024,height:576}}));
 assert.equal(ratioCalls,1,"Do not silently change ratio or escalate to premium");
 console.log("PASS visual topic classification, all seven ratio payloads, subject preservation and honest fallback");
+
+const sizedPng=(width,height)=>{
+ const header=Buffer.from(png,"base64");
+ header.writeUInt32BE(13,8);header.write("IHDR",12);
+ header.writeUInt32BE(width,16);header.writeUInt32BE(height,20);
+ return header;
+};
+let wrongSizeCalls=0;
+await assert.rejects(generateImageWithFallback({run:async()=>{
+ wrongSizeCalls++;return {image:sizedPng(1024,1024).toString("base64")};
+}},"Foto gunung 16:9",{dimensions:{width:1024,height:576}}),error=>error.category==="INFERENCE");
+assert.equal(wrongSizeCalls,1,"Wrong size must not escalate to premium");
+await assert.rejects(generateImageWithFallback({run:async()=>({image:png})},"Foto 16:9",{dimensions:{width:1024,height:576}}));
+const binaryImage=await generateImageWithFallback({run:async()=>new Response(sizedPng(576,1024))},"Foto 9:16",{dimensions:{width:576,height:1024}});
+assert.deepEqual(binaryImage.actualDimensions,{width:576,height:1024});
+console.log("PASS actual header dimension verification and wrong-size rejection");

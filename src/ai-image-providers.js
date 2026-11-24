@@ -61,6 +61,59 @@ async function imageBytes(output){
  const header=Uint8Array.from(atob(raw.slice(0,Math.ceil(20/4)*4)),c=>c.charCodeAt(0));
  return {...imageMime(header),base64:raw};
 }
+// Read dimensions from the returned file header, not the requested payload.
+export function readImageDimensions(bytes,format){
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ let width=0,height=0;
+ const tag=(i,n)=>String.fromCharCode(...bytes.subarray(i,i+n));
+ if(format==="png"&&bytes.length>=24&&v.getUint32(8)===13&&tag(12,4)==="IHDR"){
+  width=v.getUint32(16);height=v.getUint32(20);
+ }else if(format==="jpeg"){
+  let i=2;
+  while(i+3<bytes.length){
+   if(bytes[i++]!==255)break;
+   while(bytes[i]===255)i++;
+   const marker=bytes[i++];
+   if(marker===217||marker===218)break;
+   if(marker===1||(marker>=208&&marker<=215))continue;
+   if(i+2>bytes.length)break;
+   const length=v.getUint16(i);
+   if(length<2||i+length>bytes.length)break;
+   if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)&&length>=8){
+    height=v.getUint16(i+3);width=v.getUint16(i+5);break;
+   }
+   i+=length;
+  }
+ }else if(format==="webp"){
+  let i=12;
+  while(i+8<=bytes.length){
+   const kind=tag(i,4),length=v.getUint32(i+4,true),start=i+8;
+   if(length>bytes.length-start)break;
+   if(kind==="VP8X"&&length>=10){
+    width=1+bytes[start+4]+256*bytes[start+5]+65536*bytes[start+6];
+    height=1+bytes[start+7]+256*bytes[start+8]+65536*bytes[start+9];break;
+   }
+   if(kind==="VP8L"&&length>=5&&bytes[start]===47){
+    const bits=v.getUint32(start+1,true);
+    width=1+(bits&16383);height=1+((bits>>>14)&16383);break;
+   }
+   if(kind==="VP8 "&&length>=10&&bytes[start+3]===157&&bytes[start+4]===1&&bytes[start+5]===42){
+    width=v.getUint16(start+6,true)&16383;height=v.getUint16(start+8,true)&16383;break;
+   }
+   i=start+length+(length%2);
+  }
+ }
+ return width>0&&height>0?{width,height}:null;
+}
+function verifyImageDimensions(output,requested){
+ const bytes=Uint8Array.from(atob(output.base64),c=>c.charCodeAt(0));
+ const actualDimensions=readImageDimensions(bytes,output.format);
+ if(requested&&(!actualDimensions||actualDimensions.width!==requested.width||actualDimensions.height!==requested.height)){
+  throw Object.assign(new Error("AI_IMAGE_DIMENSION_MISMATCH"),{category:"INFERENCE"});
+ }
+ return {...output,actualDimensions,dimensionsVerified:!!actualDimensions};
+}
+
 async function renderCloudflareImage(ai,engine,prompt,steps,dimensions=null){
  if(engine===FAST_IMAGE_MODEL){
   const result=await ai.run(engine,{prompt,steps});
@@ -80,14 +133,14 @@ export async function generateImageWithFallback(ai,prompt,{premium=false,steps=4
  const fallback=dimensions?(premium?IMAGE_FALLBACK_MODEL:null):premium?FAST_IMAGE_MODEL:IMAGE_FALLBACK_MODEL;
  try{
   const output=await renderCloudflareImage(ai,primary,prompt,steps,dimensions);
-  return {...output,engine:primary,usingFallback:false};
+  return {...verifyImageDimensions(output,dimensions),engine:primary,usingFallback:false};
  }catch(error){
   const category=aiErrorCategory(error);
   if(category==="QUOTA")throw Object.assign(new Error("AI_IMAGE_QUOTA"),{category});
   if(!fallback||!["CAPACITY","MODEL","INFERENCE"].includes(category))throw Object.assign(new Error("AI_IMAGE_UNAVAILABLE"),{category});
   try{
    const output=await renderCloudflareImage(ai,fallback,prompt,steps,dimensions);
-   return {...output,engine:fallback,usingFallback:true,fallbackReason:category};
+   return {...verifyImageDimensions(output,dimensions),engine:fallback,usingFallback:true,fallbackReason:category};
   }catch(other){
    const second=aiErrorCategory(other);
    throw Object.assign(new Error("AI_IMAGE_BOTH_PROVIDERS_FAILED"),{category:second});
