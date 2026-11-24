@@ -17,10 +17,20 @@ const heightValid=h=>HEIGHTS.includes(Number(h));
 function actualHeights(info){
   if(!info||typeof info!=="object")return [];
   const formats=Array.isArray(info.formats)?info.formats:[];
-  const hasAudio=formats.some(f=>f&&f.acodec&&f.acodec!=="none"&&["m4a","mp4"].includes(String(f.ext||"")));
+  const playable=f=>f&&typeof f==="object"&&
+    String(f.format_id||"")!=="storyboard"&&!/storyboard|mhtml/i.test(String(f.ext||""));
+  // YouTube often serves MP4, WebM, AV1 and DASH tracks separately.
+  // The old filter required MP4 video AND an M4A stream and incorrectly
+  // declared no qualities when an otherwise valid Opus/WebM audio existed.
+  const video=f=>playable(f)&&f.vcodec&&f.vcodec!=="none"&&
+    ["mp4","m4v","webm"].includes(String(f.ext||"").toLowerCase())&&
+    Number(f.height)>0;
+  const audio=f=>playable(f)&&f.acodec&&f.acodec!=="none"&&
+    ["m4a","mp4","webm","opus","ogg","mp3"].includes(String(f.ext||"").toLowerCase());
+  const hasSeparateAudio=formats.some(audio);
   return HEIGHTS.filter(height=>formats.some(f=>
-    f&&Number(f.height)===height&&f.vcodec&&f.vcodec!=="none"&&String(f.ext)==="mp4"
-    &&(hasAudio||(f.acodec&&f.acodec!=="none"))));
+    video(f)&&Number(f.height)===height&&
+    (audio(f)||hasSeparateAudio)));
 }
 function sanitizedTitle(title){
   return String(title||"ARYANZZ YouTube").replace(/[\u0000-\u001f\\/:*?"<>|]+/g," ")
