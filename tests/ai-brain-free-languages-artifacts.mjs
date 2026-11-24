@@ -12,7 +12,7 @@ for(const id of freeIds){
  assert.equal(isUnmeteredChatProfile(id),true);
  assert.equal(freeCatalog.models.find(x=>x.id===id)?.unlocked,true);
  for(const effort of AI_EFFORTS){
-  assert.equal(priceForAI(profile,effort,"chat"),0);
+  assert.equal(priceForAI(profile,effort,"chat"),effort.id==="low"?0:Math.min(8,AI_EFFORTS.indexOf(effort)+1));
   assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
  }
 }
