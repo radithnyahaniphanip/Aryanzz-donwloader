@@ -172,5 +172,45 @@
   const values=[coefficient,Number(linear[2]||0),Number(linear[3])];
   return coefficient!==0&&values.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000);
  }
- window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,formatInlineToken});
+function solveVerifiedArithmetic(question){
+ let expression=String(question||"").trim();
+ if(!expression||expression.length>180)return null;
+ if(/^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}$/.test(expression)||/^\+\d{7,}$/.test(expression))return null;
+ expression=expression.replace(/^(?:(?:tolong|coba)\s+)?(?:hitung(?:kan)?|berapa(?:\s+hasil(?:nya)?)?|calculate|what is)\s*:?\s*/i,"")
+  .replace(/\s*(?:=\s*\?|[?=])\s*$/,"").replace(/[×·]/g,"*").replace(/[÷]/g,"/").replace(/−/g,"-").replace(/\s+/g,"");
+ if(!/^[\d.+*/()%-]+$/.test(expression)||!/[+*/%-]/.test(expression)||expression.length>120)return null;
+ const tokens=expression.match(/\d+(?:\.\d+)?|[+*/()%\-]/g)||[];
+ if(tokens.join("")!==expression||tokens.length>80)return null;
+ let pos=0,depth=0;
+ const abs=x=>x<0n?-x:x;
+ const gcd=(a,b)=>{a=abs(a);b=abs(b);while(b){[a,b]=[b,a%b];}return a||1n;};
+ const rational=(n,d=1n)=>{if(!d)throw Error("zero denominator");if(d<0n){n=-n;d=-d;}const g=gcd(n,d);n/=g;d/=g;if(abs(n).toString().length>80||d.toString().length>80)throw Error("bound");return [n,d];};
+ const combine=(a,op,b)=>op==="+"?rational(a[0]*b[1]+b[0]*a[1],a[1]*b[1]):op==="-"?rational(a[0]*b[1]-b[0]*a[1],a[1]*b[1]):op==="*"?rational(a[0]*b[0],a[1]*b[1]):rational(a[0]*b[1],a[1]*b[0]);
+ function primary(){
+  if(++depth>24)throw Error("depth");
+  try{
+   const t=tokens[pos++];let v;
+   if(t==="+"||t==="-"){v=primary();if(t==="-")v=rational(-v[0],v[1]);}
+   else if(t==="("){v=sum();if(tokens[pos++]!==")")throw Error("paren");}
+   else if(/^\d+(?:\.\d+)?$/.test(t||"")){const [whole,frac=""]=t.split(".");if(whole.length+frac.length>24)throw Error("digits");v=rational(BigInt(whole+frac),10n**BigInt(frac.length));}
+   else throw Error("number");
+   if(tokens[pos]==="%"){pos++;v=rational(v[0],v[1]*100n);}
+   return v;
+  }finally{depth--;}
+ }
+ function product(){let a=primary();while(tokens[pos]==="*"||tokens[pos]==="/"){const op=tokens[pos++];a=combine(a,op,primary());}return a;}
+ function sum(){let a=product();while(tokens[pos]==="+"||tokens[pos]==="-"){const op=tokens[pos++];a=combine(a,op,product());}return a;}
+ try{
+  const [n,d]=sum();if(pos!==tokens.length)return null;
+  const exact=d===1n?String(n):String(n)+"/"+String(d);
+  let extra="";
+  if(d!==1n){
+   let rest=d;while(rest%2n===0n)rest/=2n;while(rest%5n===0n)rest/=5n;
+   if(rest===1n){const sign=n<0n?"-":"",mag=abs(n);let rem=mag%d,decimal="";while(rem&&decimal.length<80){rem*=10n;decimal+=String(rem/d);rem%=d;}if(!rem)extra=" = "+sign+String(mag/d)+(decimal?"."+decimal:"");}
+  }
+  return "Hasil: "+expression+" = "+exact+extra+"\n\nDihitung dengan urutan operasi matematika dan aritmetika pecahan eksak (bukan tebakan model).";
+ }catch{return null;}
+}
+
+ window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,solveVerifiedArithmetic,formatInlineToken});
 })();
