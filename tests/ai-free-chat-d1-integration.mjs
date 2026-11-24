@@ -103,6 +103,21 @@ try{
   }
  }finally{env.AI=originalAI;}
  assert.equal(aiCalls,callsBefore);
+ const greetingAI=env.AI;
+ try{delete env.AI;const hello=await ask("ary22","basic","halo ai");assert.equal(hello.status,200);assert.equal(hello.body.engine,"ARYANZZ Quick Greeting");assert.equal(hello.body.spent,0);assert.match(hello.body.message.content,/Halo/);}finally{env.AI=greetingAI;}
+ assert.equal(aiCalls,callsBefore);
+
+ // Owner-enabled free backup must never select paid OpenRouter overrides.
+ const savedFetch=globalThis.fetch,savedAI=env.AI;
+ try{
+  env.ARYANZZ_EXTERNAL_AI_ENABLED="true";env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED="true";env.OPENROUTER_API_KEY="fake-test-key";env.OPENROUTER_CHAT_MODEL="paid/override";
+  env.AI={run:async()=>{throw Object.assign(Error("Quota exhausted"),{status:429});}};
+  let backupCalls=0;
+  globalThis.fetch=async(url,init)=>{backupCalls++;assert.equal(String(url),"https://openrouter.ai/api/v1/chat/completions");assert.equal(JSON.parse(init.body).model,"openrouter/free");return Response.json({choices:[{message:{content:"Membaca buku memperluas wawasan dan melatih konsentrasi."},finish_reason:"stop"}]});};
+  const backup=await ask("ary22","basic","Apa manfaat membaca buku?");assert.equal(backup.status,200,JSON.stringify(backup.body));assert.equal(backup.body.provider,"openrouter");assert.equal(backup.body.spent,0);assert.equal(backup.body.usingFallback,true);assert.equal(backupCalls,1);
+  const privateRequest=await ask("ary22","basic","Jelaskan token rahasia");assert.equal(privateRequest.status,429);assert.equal(backupCalls,1);
+  assert.equal(await creditBalance(db,userId),0);
+ }finally{globalThis.fetch=savedFetch;env.AI=savedAI;delete env.ARYANZZ_EXTERNAL_AI_ENABLED;delete env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED;delete env.OPENROUTER_API_KEY;delete env.OPENROUTER_CHAT_MODEL;}
 
  let streamCalls=0,bufferCalls=0;
  env.AI.run=async(_model,options)=>{

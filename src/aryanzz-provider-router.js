@@ -223,7 +223,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
   try{const result=await invoke(id);return {...result,provider:id,
    contributors:[id],fallback:id!==preferred||failures.length>0,
    fallbackReason:failures.length?failures[0].category:null};}
-  catch(error){failures.push({provider:id,category:error?.category||"INFERENCE"});}
+  catch(error){if(error?.code==="AI_INFERENCE_TIMEOUT")throw error;failures.push({provider:id,category:error?.category||"INFERENCE"});}
  }
  const category=failures.some(x=>x.category==="QUOTA")?"QUOTA":
   failures.some(x=>x.category==="AUTH")?"AUTH":"CAPACITY";

@@ -95,7 +95,9 @@ async function api(path,options={}){
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
 const chatStageLabels=Object.freeze({perceive:"Konteks siap",plan:"Strategi pemrosesan dipilih",generate:"Menyusun jawaban…",verify:"Memeriksa kelengkapan jawaban…",finalize:"Jawaban tersimpan · menyiapkan tampilan…"});
 async function postLiveChat(data,onDelta,onRecover,onStatus){
- const res=await fetch("/api/ai/chat",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","accept":"application/x-ndjson, application/json"},body:JSON.stringify(data)});
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),120000);
+ try{
+ const res=await fetch("/api/ai/chat",{signal:controller.signal,method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","accept":"application/x-ndjson, application/json"},body:JSON.stringify(data)});
  const fail=data=>{const error=new Error(data.error||"Layanan AI tidak tersedia.");Object.assign(error,{code:data.code||"AI_REQUEST_FAILED",category:data.category||"",creditsRefunded:data.creditsRefunded===true,refundPending:data.refundPending===true});throw error;};
  if(!res.ok||!res.headers.get("content-type")?.includes("application/x-ndjson")){
   const data=await res.json().catch(()=>({}));if(!res.ok||data.ok===false)fail(data);return data;
@@ -117,11 +119,13 @@ async function postLiveChat(data,onDelta,onRecover,onStatus){
    const {done,value}=await reader.read();if(done)break;
    buffer+=decoder.decode(value,{stream:true});
    let split;while((split=buffer.indexOf("\n"))>=0){consume(buffer.slice(0,split));buffer=buffer.slice(split+1);}
+   if(final?.ok)break;
   }
-  buffer+=decoder.decode();if(buffer.trim())consume(buffer);
+  buffer+=decoder.decode();if(buffer.trim()&&!final?.ok)consume(buffer);
   if(!final?.ok)throw Error("Aliran jawaban terputus. Periksa riwayat dan saldo sebelum mencoba lagi.");
   return artifact?{...final,artifact}:final;
- }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
+ }catch(error){if(controller.signal.aborted)throw Object.assign(Error("Koneksi chat melewati 120 detik. Periksa riwayat dan saldo sebelum mengirim ulang."),{code:"AI_CLIENT_TIMEOUT"});throw error;}finally{clearTimeout(timer);}
 }
 
 function updateCredits(value){
@@ -1346,7 +1350,7 @@ async function send(){
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    stopThinking();const localReply=["ARYANZZ Product Knowledge","ARYANZZ Math"].includes(data.engine);
+    stopThinking();const localReply=["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(data.engine);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered&&!localReply);
     if(file&&!data.partial)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     if(data.artifact?.kind==="text"&&!data.partial&&!file){
@@ -1391,6 +1395,7 @@ async function send(){
      data.unmetered?"Chat Dasar gratis · tersimpan dalam riwayat.":
      data.freeMode?"Chat Dasar gratis.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
+     data.fallbackReason==="FREE_BACKUP_CURRENT_MESSAGE_ONLY"?"Jawaban tersimpan. Model cadangan gratis hanya menerima pesan saat ini, tanpa riwayat atau memori.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
      data.webSearched?"Jawaban dengan sumber internet tersimpan.":
      data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
@@ -1409,7 +1414,7 @@ async function send(){
    progress?.fail(error.message+diagnosis+refund);
    if(!prompt.value)prompt.value=text;
    note(error.code==="AI_MODEL_UNAVAILABLE"?
-    ("Penyedia AI sedang tidak tersedia."+refund+" Coba lagi saat layanan pulih."):
+    (error.message):
     error.message+diagnosis+refund,true);
    if(voice)offerDeviceSpeech(voiceScript);
    if(video||voice||music)offerCreativeFallback(video?"video":voice?"voice":"music",text,voiceScript,requestedView);
@@ -1421,7 +1426,7 @@ const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&
 function exportFile(){
  if(!lastAnswer){note("Belum ada jawaban teks untuk dijadikan file.",true);return;}
  const kind=$("aryAiFileFormat").value;
- if(["pdf","docx","xlsx"].includes(kind)){
+ if(["pdf","docx","xlsx","pptx"].includes(kind)){
   try{
    const blob=window.ARYANZZAutoArtifacts?.create?.(lastAnswer,kind);
    if(!blob)throw Error("Modul ekspor belum tersedia.");

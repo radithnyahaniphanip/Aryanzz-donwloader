@@ -33,7 +33,22 @@ export function aiErrorCategory(error){
 // A specific model may be disabled even when other Cloudflare Workers AI
 // models on the same account remain available. Do not retry account-wide quota.
 const RETRYABLE=new Set(["CAPACITY","MODEL","INFERENCE","AUTH"]);
-export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false,strictBudget=false}={}){
+// A deadline bounds the application wait, not the provider's remote work.
+// Do not retry an expired invocation: the upstream may still incur cost.
+export async function withInferenceDeadline(work,ms=25000){
+ let timer;
+ try{return await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(Object.assign(Error("AI_INFERENCE_TIMEOUT"),{code:"AI_INFERENCE_TIMEOUT",category:"CAPACITY"})),ms);
+ })]);}finally{clearTimeout(timer);}
+}
+export function isInferenceTimeout(error){return error?.code==="AI_INFERENCE_TIMEOUT";}
+export function basicGreeting(text){
+ const value=String(text||"").trim().toLowerCase().replace(/[!?.]+$/,"").trim();
+ if(/^(?:halo|hai|haii|hallo|hello|hi|hey|hei)(?:\s+(?:ai|aryanzz|aryanzz ai))?$/.test(value))
+  return /^(?:hello|hi|hey)\b/.test(value)?"Hello! I'm ARYANZZ AI. How can I help you today?":"Halo! Aku ARYANZZ AI. Ada yang bisa kubantu hari ini?";
+ return null;
+}
+export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false,strictBudget=false,timeoutMs=25000}={}){
  if(!env?.AI?.run)throw Object.assign(new Error("AI_BINDING_MISSING"),{code:"AI_BINDING_MISSING",category:"AUTH"});
  const requested=Math.max(200,Number(options?.max_completion_tokens||options?.max_tokens||700));
  // Avoid unnecessarily huge output reservations that some supported engines
@@ -43,14 +58,18 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
+ // GPT-OSS Workers AI run schema documents max_tokens; supply the same
+ // ceiling under both names for compatibility across binding versions.
+ if(/^@cf\/openai\/gpt-oss-/.test(first)){input.max_tokens=outputLimit;input.reasoning_effort??=fast?"low":"medium";}
  if(fast&&first==="@cf/zai-org/glm-4.7-flash")input.chat_template_kwargs={...input.chat_template_kwargs,enable_thinking:false};
  let firstErr=null;
  try{
-  const raw=await env.AI.run(first,input);
+  const raw=await withInferenceDeadline(()=>env.AI.run(first,input),timeoutMs);
   const text=aiResponseText(raw);
   if(text)return {text,model:first,fallback:false,finishReason:aiFinishReason(raw)};
   firstErr=new Error("MODEL_EMPTY_OUTPUT");
  }catch(error){firstErr=error;}
+ if(isInferenceTimeout(firstErr))throw firstErr;
  const reason=aiErrorCategory(firstErr);
  if(!fallback||first===fallback||!RETRYABLE.has(reason)){
   const error=new Error("AI_PRIMARY_"+reason);error.category=reason;throw error;
@@ -59,13 +78,14 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  // model. Never scrape a website, fake premium output, or retry account quota.
  try{
   const {chat_template_kwargs:_reasoningSetting,reasoning_effort:_nativeEffort,...fallbackInput}=input;
-  const alternative=await env.AI.run(fallback,{
-   ...fallbackInput,max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
-  });
+  const alternative=await withInferenceDeadline(()=>env.AI.run(fallback,{
+   ...fallbackInput,max_tokens:Math.min(4200,outputLimit),max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
+  }),timeoutMs);
   const text=aiResponseText(alternative);
   if(text)return {text,model:fallback,fallback:true,fallbackReason:reason,finishReason:aiFinishReason(alternative)};
   const err=new Error("AI_EMPTY_AFTER_FALLBACK");err.category="INFERENCE";throw err;
  }catch(error){
+  if(isInferenceTimeout(error))throw error;
   const err=new Error("AI_FALLBACK_"+aiErrorCategory(error));
   err.category=aiErrorCategory(error);
   throw err;
@@ -74,9 +94,12 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
 
 
 // Stream only public answer deltas, never provider reasoning or metadata.
-export async function runLiveChat(env,engine,options,onDelta){
+export async function runLiveChat(env,engine,options,onDelta,{timeoutMs=25000}={}){
+ const deadline=Date.now()+timeoutMs;
+ const remaining=()=>Math.max(1,deadline-Date.now());
  const input={...options,stream:true};
- const raw=await env.AI.run(engine,input);
+ if(/^@cf\/openai\/gpt-oss-/.test(engine)){input.max_tokens=input.max_completion_tokens||input.max_tokens||1000;input.reasoning_effort??="low";}
+ const raw=await withInferenceDeadline(()=>env.AI.run(engine,input),remaining());
  const stream=raw?.body?.getReader?raw.body:raw;
  if(!stream?.getReader)throw Object.assign(new Error("AI_STREAM_UNAVAILABLE"),{category:"INFERENCE"});
  const reader=stream.getReader(),decoder=new TextDecoder();
@@ -98,13 +121,14 @@ export async function runLiveChat(env,engine,options,onDelta){
  };
  try{
   while(true){
-   const {done,value}=await reader.read();if(done)break;
+   const {done,value}=await withInferenceDeadline(()=>reader.read(),remaining());if(done)break;
    buffer+=decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw Error("AI_STREAM_BUFFER_LIMIT");
    let split;while((split=buffer.indexOf("\n"))>=0){const next=buffer.slice(0,split).replace(/\r$/,"");buffer=buffer.slice(split+1);await line(next);}
+   if(completed)break;
   }
-  buffer+=decoder.decode();if(buffer.trim())await line(buffer.trim());
+  buffer+=decoder.decode();if(buffer.trim()&&!completed)await line(buffer.trim());
   if(!answer.trim()||!completed)throw Error("AI_STREAM_INCOMPLETE");
   return {text:answer.trim(),model:engine,provider:"aryanzz",fallback:false,finishReason};
- }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ }finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
 }
