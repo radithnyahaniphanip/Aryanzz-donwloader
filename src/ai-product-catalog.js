@@ -193,6 +193,25 @@ const featureMatchers={
  plugins:/\b(plugin|connector|konektor|oauth|integrasi)\b/i,
  work:/\b(agent|otomatis|automasi|computer use|kendali komputer|kerjakan sendiri)\b/i
 };
+export function detectCapabilityRequest(question=""){
+ const q=String(question||"");
+ const rules=[
+  ["music",/\b(buat|generate|ciptakan|hasilkan|bikin)\b.{0,70}\b(musik|lagu original|instrumental|soundtrack)\b/i],
+  ["video",/\b(buat|generate|hasilkan|bikin)\b.{0,70}\b(video|mp4|animasi|klip)\b/i],
+  ["voice",/\b(buat|generate|hasilkan|bikin)\b.{0,70}\b(voice.?over|tts|narasi audio|suara)\b/i],
+  ["image",/\b(buat|generate|hasilkan|bikin|edit)\b.{0,70}\b(gambar|image|poster|logo|ilustrasi|foto)\b/i],
+  ["vision",/\b(analisis|jelaskan|baca|identifikasi)\b.{0,70}\b(foto|gambar|screenshot|lampiran visual)\b/i],
+  ["research",/\b(riset mendalam|deep research|kajian literatur|telaah sistematis|laporan riset)\b/i],
+  ["search",/\b(cari|telusuri|temukan)\b.{0,60}\b(berita|informasi|sumber|referensi|artikel|terkini|terbaru)\b/i],
+  ["software",/\b(debug|refactor|arsitektur|deploy|build|buat aplikasi lengkap|buat website lengkap|database)\b/i],
+  ["data",/\b(analisis data|olah dataset|regresi|korelasi|statistik data|forecast)\b/i],
+  ["visualization",/\b(buat grafik|buat diagram interaktif|buat dashboard|visualisasi data)\b/i],
+  ["spreadsheet",/\b(buat|hasilkan|olah)\b.{0,60}\b(xlsx|excel|spreadsheet|csv)\b/i],
+  ["presentation",/\b(buat|hasilkan)\b.{0,60}\b(pptx|powerpoint|presentasi|slide)\b/i],
+  ["document",/\b(buat|hasilkan|susun)\b.{0,60}\b(pdf|docx|dokumen|proposal|laporan|surat)\b/i]
+ ];
+ return rules.find(([,pattern])=>pattern.test(q))?.[0]||null;
+}
 const PRODUCT_POLICY=
  "KEBIJAKAN PENJELASAN KEMAMPUAN ARYANZZ: Kamu memiliki katalog kemampuan dan status akses yang diberikan oleh server. Saat permintaan tidak dapat diselesaikan, jelaskan penyebab yang tepat: (1) model/tingkat penalaran terkunci oleh membership; (2) kredit/kuota tidak cukup; (3) provider atau secret belum dikonfigurasi/nonaktif; (4) integrasi/alat belum dibangun atau belum dihubungkan; (5) format/ukuran file atau tugas memang tidak didukung. Jangan menyamakan kelima sebab tersebut. Jangan menjanjikan upgrade akan mengaktifkan provider atau integrasi yang belum tersedia. Jika membership memang menjadi penghalang, sebut paket/periode minimum dan manfaat yang benar-benar tercatat, lalu tawarkan upgrade secara wajar tanpa memaksa. Jelaskan apa yang masih dapat dilakukan pada model Dasar gratis dan tawarkan alternatif yang benar-benar tersedia. Jangan mengarang fitur, harga, kuota, hasil generator atau status live. Upgrade tidak boleh mengubah pilihan, hak akses, atau memotong kredit otomatis.";
 function isProductQuestion(q){
@@ -212,9 +231,9 @@ export function buildAiProductBrainContext({question="",env={},membership={},pro
  const asksUpgrade=/\b(upgrade|membership|paket|berlangganan|terkunci|lock|gratis|batas|tidak bisa|gak bisa|nggak bisa|kenapa|mengapa)\b/i.test(q);
  const selectedGuide=profile&&effort?modelCapabilityGuide(profile,effort,membership):null;
  const complexFreeTask=effort?.id==="basic"&&/\b(website|aplikasi|game|full code|kode lengkap|proyek|arsitektur|debug|refactor|laporan lengkap|analisis mendalam|multi.?file|dashboard)\b/i.test(q);
- const featureUnavailable=relevant.some(item=>["planned","disabled","unconfigured","local-only"].includes(item.status));
+ const allRequestedUnavailable=relevant.length>0&&relevant.every(item=>["planned","disabled","unconfigured","local-only"].includes(item.status));
  const gateLocked=relevant.some(item=>item.accessGate&&!item.accessGate.unlocked&&item.accessGate.technicalAvailable);
- const shouldShowUpgrade=(asksUpgrade||selectedGuide?.allowed===false||complexFreeTask||gateLocked)&&!featureUnavailable;
+ const shouldShowUpgrade=(asksUpgrade||selectedGuide?.allowed===false||complexFreeTask||gateLocked)&&!allRequestedUnavailable;
  const lines=[PRODUCT_POLICY];
  if(isProductQuestion(q)||relevant.length){
   lines.push("STATUS AKSES AKTUAL UNTUK PERCAKAPAN INI:");
