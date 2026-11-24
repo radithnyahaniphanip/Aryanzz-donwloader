@@ -296,15 +296,15 @@
   }
   function selectedRegisterMethod(){
     const selected=$("aryRegMethod")?.value;
-    if(selected==="email"&&config.publicEmailRegistrationReady===true)return "email";
+    if(selected==="email"&&(config.publicEmailRegistrationReady===true||(config.registrationReady===true&&config.emailSandboxMode===true)))return "email";
     if(selected==="phone"&&config.phoneOtpReady===true)return "phone";
     return "id";
   }
   function syncRegistrationMode(){
-    const method=$("aryRegMethod"),emailEnabled=config.publicEmailRegistrationReady===true,phoneEnabled=config.phoneOtpReady===true;
+    const method=$("aryRegMethod"),emailEnabled=config.publicEmailRegistrationReady===true||(config.registrationReady===true&&config.emailSandboxMode===true),phoneEnabled=config.phoneOtpReady===true;
     if(method){
       const emailOption=method.querySelector('option[value="email"]'),phoneOption=method.querySelector('option[value="phone"]');
-      if(emailOption)emailOption.disabled=!emailEnabled;
+      if(emailOption){emailOption.disabled=!emailEnabled;emailOption.textContent=config.emailSandboxMode?"Verifikasi email · OTP (khusus penguji)":"Verifikasi email · kode OTP";}
       if(phoneOption){phoneOption.disabled=!phoneEnabled;phoneOption.textContent=phoneEnabled?"Verifikasi nomor HP · SMS OTP":"Verifikasi nomor HP · SMS OTP (belum aktif)";}
       if((method.value==="email"&&!emailEnabled)||(method.value==="phone"&&!phoneEnabled))method.value="id";
       method.disabled=!config.ready;
@@ -328,7 +328,7 @@
         ?"Daftar tanpa email: ID pengunjung ARYANZZ di perangkat ini akan diaktifkan dengan password. Simpan ID dan password."
         :selected==="phone"?"Kami mengirim SMS OTP ke nomor HP kamu untuk memverifikasi kepemilikan nomor. ID ARYANZZ tetap sama."
         :config.emailSandboxMode
-          ?"OTP email untuk umum memerlukan domain pengirim Resend yang telah diverifikasi. Sementara, pilih pendaftaran ID atau SMS jika tersedia."
+          ?"OTP email masih dalam mode uji. Hanya alamat penguji yang diizinkan dapat menerima kode; pengiriman publik memerlukan domain pengirim terverifikasi."
           :emailEnabled?"Kode OTP dikirim ke email aktif kamu. ID ARYANZZ tetap sama.":"Gunakan pendaftaran ID; OTP email belum dikonfigurasi.";
       hint.hidden=false;
     }
@@ -398,7 +398,7 @@
         say(result.message||"SMS OTP dikirim ke nomor kamu.");
         return;
       }
-      if (config.ready && config.publicEmailRegistrationReady===true && selected==="email") {
+      if (config.ready && (config.publicEmailRegistrationReady===true || (config.registrationReady===true && config.emailSandboxMode===true)) && selected==="email") {
         const result = await post("/api/auth/register/start", {
           fullName, email, password, passwordConfirm: confirm,
           deviceHash
