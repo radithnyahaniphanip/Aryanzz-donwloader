@@ -60,15 +60,22 @@ export const isGatewayOwner=user=>!!user&&(user.id==="ARY-ZFTLQPEX92"||user.role
 export const canUseExternal=(user,membership)=>isGatewayOwner(user)||membership?.active===true;
 export const externalCreditCost=base=>Math.max(6,Math.min(500,Math.ceil(Number(base||1)*3)));
 
-function cleanedMessages(messages,system){
- const out=[];
- if(system)out.push({role:"system",content:String(system).slice(0,5000)});
+export function cleanedMessages(messages,system){
+ // Preserve system directions and current task; never drop the system when
+ // trimming long conversations to the last 18 messages.
+ const history=[];
  for(const row of messages||[]){
   if(!["user","assistant"].includes(row?.role))continue;
-  const content=String(row?.content||"").slice(0,20000);
-  if(content.trim())out.push({role:row.role,content});
+  const content=String(row?.content||"");
+  // The last user message can include source/file context. Preserve the
+  // question at the start and closing context at the end of oversized input.
+  const bounded=content.length>20000?content.slice(0,17000)+"\n[Bagian tengah konteks dipangkas]\n"+content.slice(-3000):content;
+  if(bounded.trim())history.push({role:row.role,content:bounded});
  }
- return out.slice(-18);
+ const rules=String(system||"");
+ const instructions=rules.length>24000?rules.slice(0,12000)+"\n"+rules.slice(-12000):rules;
+ const recent=history.slice(system?-17:-18);
+ return system?[{role:"system",content:instructions},...recent]:recent;
 }
 function providerProblem(response){
  const error=new Error("AI_UPSTREAM_FAILED");
