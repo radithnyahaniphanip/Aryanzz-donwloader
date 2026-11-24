@@ -87,7 +87,8 @@ async function api(path,options={}){
  return data;
 }
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
-async function postLiveChat(data,onDelta,onRecover){
+const chatStageLabels=Object.freeze({perceive:"Konteks siap",plan:"Strategi pemrosesan dipilih",generate:"Menyusun jawaban…",verify:"Memeriksa kelengkapan jawaban…",finalize:"Jawaban tersimpan · menyiapkan tampilan…"});
+async function postLiveChat(data,onDelta,onRecover,onStatus){
  const res=await fetch("/api/ai/chat",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","accept":"application/x-ndjson, application/json"},body:JSON.stringify(data)});
  const fail=data=>{const error=new Error(data.error||"Layanan AI tidak tersedia.");Object.assign(error,{code:data.code||"AI_REQUEST_FAILED",category:data.category||"",creditsRefunded:data.creditsRefunded===true,refundPending:data.refundPending===true});throw error;};
  if(!res.ok||!res.headers.get("content-type")?.includes("application/x-ndjson")){
@@ -99,6 +100,7 @@ async function postLiveChat(data,onDelta,onRecover){
   if(!line.trim())return;
   const event=JSON.parse(line);
   if(event.type==="delta"&&typeof event.text==="string")onDelta(event.text);
+  else if(event.type==="status"&&Object.hasOwn(chatStageLabels,event.stage))onStatus?.(chatStageLabels[event.stage]);
   else if(event.type==="recovering")onRecover?.();
   else if(event.type==="done")final=event.data;
   else if(event.type==="error")fail(event.data||{});
@@ -1225,6 +1227,8 @@ async function send(){
     },()=>{
      if(requestedView!==viewVersion)return;
      note("Jawaban terpotong. AI sedang menyusun ulang jawaban lengkap…");
+    },label=>{
+     if(requestedView===viewVersion)note(label);
     });
    }catch(error){
     if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}
