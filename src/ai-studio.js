@@ -1,5 +1,5 @@
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
-import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,streamGeminiChat} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory} from "./ai-inference.js";
@@ -556,15 +556,17 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run&&!(env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&env.GEMINI_API_KEY))
   return reply({ok:false,code:"AI_VISION_NOT_READY",error:"Analisis foto memerlukan Workers AI atau Gemini Vision yang diaktifkan di server."},503);
   const length=Number(request.headers.get("content-length")||0);
-  if(length>2850000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Foto terlalu besar. Coba foto dengan resolusi lebih kecil."},413);
+  if(length>8500000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Lampiran terlalu besar."},413);
   const raw=await request.text();
-  if(raw.length>2850000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Foto maksimal sekitar 2 MB setelah dikompresi."},413);
+  if(raw.length>8500000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Lampiran terlalu besar."},413);
   let body;try{body=JSON.parse(raw);}catch{return reply({ok:false,error:"Berkas foto tidak terbaca."},400);}
   const images=Array.isArray(body?.images)?body.images:
    typeof body?.image==="string"?[body.image]:[];
-  const prompt=String(body?.message||"Jelaskan isi foto ini.").trim().slice(0,1000);
-  if(!images.length||images.length>10||images.some(image=>
-   typeof image!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>460000))
+  const prompt=String(body?.message||"Jelaskan isi lampiran ini.").trim().slice(0,1000);
+  const media=body?.media??null;
+  if(media&&(!providerStatus(env).gemini||images.length||typeof media.data!=="string"||media.data.length>8*1024*1024||!/^[A-Za-z0-9+/]+={0,2}$/.test(media.data)||!/^(?:video\/(?:mp4|webm|quicktime)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/.test(media.mimeType||"")))return reply({ok:false,code:"AI_MEDIA_INVALID",error:"Analisis audio/video memerlukan Gemini aktif dan file MP4, WebM, MOV atau audio yang didukung hingga 6 MB."},422);
+  if(!media&&(raw.length>2850000||!images.length||images.length>10||images.some(image=>
+   typeof image!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>460000)))
    return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Pilih 1–10 foto JPG/PNG/WebP, maksimal sekitar 330 KB per foto setelah dikompresi dan total 2,85 MB."},400);
   const moderationError=await enforceContent(prompt);
   if(moderationError)return moderationError;
@@ -578,7 +580,7 @@ export async function handleAIStudio(request,env){
   if(!membership)return qaDenied();
   const charged=await charge(db,user,request,env,"image");
   if(!charged.ok)return reply(charged,429);
-  const cost=5*images.length;
+  const cost=media?(media.mimeType.startsWith("video/")?15:5):5*images.length;
   let reserved;
   try{reserved=await reserveAiRequest(db,user,membership,cost,"image","vision_image_analysis");}
   catch(error){await charged.refund();throw error;}
@@ -598,10 +600,18 @@ export async function handleAIStudio(request,env){
   try{
    const captions=[];
    const visionEngines=new Set();
+   let answer="",visionProvider="aryanzz";
+   if(media||allowedChatProviders(env,user,membership).includes("gemini")){
+    try{
+     const parts=media?[{mimeType:media.mimeType,data:media.data}]:images.map(image=>{const m=image.match(/^data:([^;]+);base64,(.+)$/);return {mimeType:m[1],data:m[2]};});
+     const understood=await analyzeGeminiMedia(env,parts,prompt);
+     answer=understood.text;visionEngines.add(understood.model);visionProvider="gemini";
+    }catch(error){if(media)throw error;console.warn("[ARYANZZ_AI] gemini_joint_vision_failed",aiErrorCategory(error));}
+   }
    // Try the configured Workers AI vision model first. A different configured
    // provider can recover from unavailable models or unaccepted Meta terms.
    // Photo bytes are request-only and are never persisted to D1.
-   for(let index=0;index<images.length;index+=2){
+   for(let index=0;!answer&&index<images.length;index+=2){
     const batch=await Promise.all(images.slice(index,index+2).map(async(image,offset)=>{
       const number=index+offset+1,question="Foto "+number+" dari "+images.length+
        ". Pahami dulu objek, tampilan dan teks yang benar-benar terlihat; lalu cocokkan dengan pertanyaan/judul pengguna: "+prompt+
@@ -659,10 +669,9 @@ export async function handleAIStudio(request,env){
     }));
     captions.push(...batch);
    }
-   let answer="";
    // Images are not just captions. Respond to the requested question and
    // use one independent reasoning-model fallback if the first is unavailable.
-   if(captions.length){
+   if(!answer&&captions.length){
     const messages=[
      {role:"system",content:"Jawab langsung permintaan pengguna berdasarkan hasil pembacaan foto. Jangan hanya menyalin ulang screenshot. Jelaskan rumus, solusi, fungsi atau langkah perbaikan yang diminta. Tidak boleh mengarang teks yang tidak terbaca."},
      {role:"user",content:groundedVisionSynthesisPrompt(prompt,captions)}
@@ -687,21 +696,21 @@ export async function handleAIStudio(request,env){
    }
    const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
    if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
-    .bind(threadId,user.id,"Foto · "+prompt.slice(0,55),now).run();
+    .bind(threadId,user.id,(media?"Media · ":"Foto · ")+prompt.slice(0,55),now).run();
    const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
    await db.batch([
-    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,"["+images.length+" foto dilampirkan] "+prompt,now),
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,(media?"[Media dilampirkan; berkas tidak disimpan] ":"["+images.length+" foto dilampirkan] ")+prompt,now),
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
-    provider:"aryanzz",engine:[...visionEngines].join(" + "),spent:cost,credits:await visibleAiCredits(db,user,membership),
+    provider:visionProvider,engine:[...visionEngines].join(" + "),spent:cost,credits:await visibleAiCredits(db,user,membership),
     sources:[],toolSuggestions:[]});
   }catch(error){
    const refunded=await refundFailedAi(charged,reserved);
    console.error("[ARYANZZ_AI] vision_failed",aiErrorCategory(error));
    return reply({ok:false,code:"AI_VISION_UNAVAILABLE",creditsRefunded:refunded,refundPending:!refunded,
-    error:"Analisis foto belum tersedia dari mesin vision. Coba lagi setelah koneksi penyedia dipulihkan.",providerIssue:aiErrorCategory(error)},503);
+    error:media?"Analisis audio/video Gemini gagal. Kredit dikembalikan bila reservasi berhasil dibatalkan.":"Analisis foto belum tersedia dari mesin vision. Coba lagi setelah koneksi penyedia dipulihkan.",providerIssue:aiErrorCategory(error)},503);
   }
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
