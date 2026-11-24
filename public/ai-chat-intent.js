@@ -4,7 +4,7 @@
  */
 (function(root){
  "use strict";
- const creation=/^(?:(?:aku|saya|gue|gua|gw|kami|i)\s+(?:mau|ingin|pengen|pingin|pengin|butuh|want|need|would\s+like)(?:\s+to)?\s+|(?:tolong|coba|mohon|please|bisa|bisakah|bantu\s+(?:aku|saya))\s+){0,3}(?:buatkan|buatin|buat|dibuatkan|bikinkan|bikinin|bikin|hasilkan|ciptakan|generate|render|gambarkan|gambarin|desainkan|desain|create|make|draw)\s+([\s\S]+)$/i;
+ const creation=/^(?:(?:aku|saya|gue|gua|gw|kami|lu|i)\s+(?:mau|ingin|pengen|pingin|pengin|butuh|minta|want|need|would\s+like)(?:\s+to)?\s+|(?:tolong|coba|mohon|please|bisa|bisakah|bantu\s+(?:aku|saya))\s+){0,3}(?:buatkan|buatin|buat|dibuatkan|bikinkan|bikinin|bikin|hasilkan|ciptakan|generate|render|gambarkan|gambarin|desainkan|desain|cetak|create|make|draw)\s+([\s\S]+)$/i;
  const voiceStart=/^(?:tolong\s+|coba\s+|please\s+)?(?:bacakan|ucapkan|narasikan|suarakan|read\s+aloud)\b([\s\S]*)$/i;
  const forbidden=/^(?:kode|coding|script|program|aplikasi|website|web|api|tutorial|cara|panduan|penjelasan|contoh|ide|daftar|rencana|naskah|prompt|storyboard|teks\s+untuk|skrip)\b/i;
  const mediaHeader=/^(?:(?:sebuah|satu|1|an|a|aku|saya|dong|yang|original|orisinal|seperti)\s+){0,3}/i;
@@ -39,7 +39,12 @@
   if(!kind)return null;
   return {kind,text:original,voiceText:kind==="voice"?voiceText(original):"",automatic:true};
  }
- const api=Object.freeze({detect,voiceText});
+ function isConversation(text){
+  const value=String(text||"").trim();
+  return /^(?:(?:tolong|coba|please)\s+)?(?:apa|apakah|kenapa|mengapa|gimana|bagaimana|jelaskan|terangkan|analisis|bandingkan|berapa|siapa|kapan|cara|why|how|what|explain|analyze)\b/i.test(value)||
+   /^(?:buat(?:kan)?|buatin|bikin(?:in)?|susun|tulis(?:kan)?)\s+(?:kode|script|program|website|aplikasi|naskah|prompt|storyboard|dokumen|file|makalah|laporan|proposal)\b/i.test(value);
+ }
+ const api=Object.freeze({detect,voiceText,isConversation});
  if(root)root.ARYANZZChatMediaIntent=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:null);
