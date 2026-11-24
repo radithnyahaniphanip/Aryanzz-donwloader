@@ -31,7 +31,7 @@ export function requestedVideoSettings(input={}){
  }
  if(!VIDEO_RATIOS.includes(ratio))return {ok:false,code:"AI_VIDEO_RATIO_INVALID",error:"Rasio video yang tersedia: "+VIDEO_RATIOS.join(", ")+ "."};
  const effort=typeof input.effort==="string"?effortOf(input.effort):input.effort;
- const base=videoCostForEffort(effort);
+ const base=videoCostForEffort(effort?.id==="basic"?"low":effort);
  if(base===null)return {ok:false,code:"AI_VIDEO_EFFORT_INVALID",error:"Kemampuan video tidak valid."};
  return {ok:true,duration,ratio,credits:Math.ceil(base*duration/5)};
 }
