@@ -670,9 +670,9 @@
   reset.addEventListener("click",()=>{
     search.value="";renderOptions();lselect.value="id";setLanguage("id");
   });
-  initializeLanguages();
+  const languageCatalogReady=initializeLanguages();
   const normalizeLanguageName=s=>String(s||"").trim().toLocaleLowerCase("id")
-    .normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+/g," ");
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
   const aliases=Object.freeze({
    english:"en",inggris:"en",indonesia:"id",indonesian:"id",normal:"id",
    bebas:"id",default:"id",asli:"id",jepang:"ja",japanese:"ja",
@@ -684,12 +684,12 @@
   });
   function commandLanguage(message){
    const input=normalizeLanguageName(message).replace(/[.!?]+$/,"");
-   if(!input||input.length>110||input.includes("\\n"))return null;
+   if(!input||input.length>110||input.includes("\n"))return null;
    // A short single language name is a direct command. A longer sentence
    // requires an explicit *website/UI language* instruction, not translation
    // of a paragraph, to avoid hijacking normal translation questions.
    let candidate=input;
-   const explicit=input.match(/^(?:(?:tolong|coba|please)\\s+)?(?:(?:ubah|ganti|set|switch|change|pakai|gunakan|jadikan|atur|balikkan|kembalikan)\\s+)?(?:bahasa|language|website|situs|tampilan|semua halaman)(?:\\s+(?:website|situs|tampilan|ke|to|jadi|menjadi))?\\s+(.+)$/i);
+   const explicit=input.match(/^(?:(?:tolong|coba|please)\s+)?(?:(?:ubah|ganti|set|switch|change|pakai|gunakan|jadikan|atur|balikkan|kembalikan)\s+)?(?:bahasa|language|website|situs|tampilan|semua halaman)(?:\s+(?:website|situs|tampilan|ke|to|jadi|menjadi))?\s+(.+)$/i);
    if(explicit)candidate=explicit[1];
    else if(input.split(" ").length>3)return null;
    const restore=/^(?:bebas|normal|default|asli|reset|balik normal|kembali normal|bahasa indonesia|indonesia)$/i.test(candidate);
@@ -709,7 +709,7 @@
   window.ARYANZZLanguageStudio=Object.freeze({
     getCurrent:()=>selected,isAvailable:()=>serviceReady,
     languageCount:()=>availableLanguages.length,
-    matchCommand:commandLanguage,applyCommand,
+    matchCommand:commandLanguage,applyCommand,whenReady:()=>languageCatalogReady,
     setLanguage:code=>setLanguage(code),languages:()=>availableLanguages.map(v=>({code:v.code,name:v.name,nativeName:v.nativeName}))
   });
 })();
