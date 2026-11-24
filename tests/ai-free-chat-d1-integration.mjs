@@ -103,6 +103,9 @@ try{
   }
  }finally{env.AI=originalAI;}
  assert.equal(aiCalls,callsBefore);
+ const greetingAI=env.AI;
+ try{delete env.AI;const hello=await ask("ary22","basic","halo ai");assert.equal(hello.status,200);assert.equal(hello.body.engine,"ARYANZZ Quick Greeting");assert.equal(hello.body.spent,0);assert.match(hello.body.message.content,/Halo/);}finally{env.AI=greetingAI;}
+ assert.equal(aiCalls,callsBefore);
 
  let streamCalls=0,bufferCalls=0;
  env.AI.run=async(_model,options)=>{
