@@ -228,8 +228,9 @@ function updateCost(){
  const limitedFreeChat=unmeteredChat&&effortChoice.value==="low";
  const freeRemaining=Number(free.remaining??10);
  const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
+ const freeVisualVideo=video&&!localMedia&&!photoAttachment&&freeLandscapeIntent(text);
  const displayedCost=limitedFreeChat?(freeRemaining>0?0:1):cheapChat?1:cost;
- $("aryAiCost").textContent=formulaPoster?(limitedFreeChat&&freeRemaining>0?"Gambar rumus PNG · memakai 1 dari 10 chat gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):limitedFreeChat?
+ $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Animasi pemandangan 12 dtk":formulaPoster?(limitedFreeChat&&freeRemaining>0?"Gambar rumus PNG · memakai 1 dari 10 chat gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):limitedFreeChat?
   (freeRemaining>0?"Gratis tersisa "+freeRemaining+"/10 chat · reset tiap 5 jam":credits>0?"Jatah gratis habis · 1 kredit per pesan":"Jatah gratis habis · tunggu reset atau isi kredit"):localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=limitedFreeChat?(freeRemaining>0?"Gunakan 1 dari 10 chat gratis / 5 jam":"Chat setelah jatah gratis: potong 1 kredit jika tersedia"):cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -1067,8 +1068,10 @@ async function send(){
   if(localMedia?.kind==="video"){
    const samples=await window.ARYANZZLocalMedia.frames(localMedia);
    const times=samples.frames.map(x=>x.second+" dtk").join(", ");
+   const referenceIntent=/(?:buat|bikin|generate|hasilkan|ciptakan).{0,55}(?:video|klip|seperti|mirip)|(?:video|klip).{0,35}(?:seperti|mirip)/i.test(text);
    const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
-    ". Ini hanya frame pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video.";
+    ". Ini hanya frame pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video."+
+    (referenceIntent?" Pengguna meminta membuat video dari referensi, bukan sekadar deskripsi. Susun konsep visual baru yang terinspirasi gaya frame, storyboard, arah kamera, pencahayaan, musik original dan prompt video siap pakai. Jelaskan bahwa ini rancangan; file video belum dirender. Jangan mengklaim hasil MP4.":"");
    const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
    window.ARYANZZLocalMedia.clear();
    if(requestedView===viewVersion){
@@ -1076,7 +1079,7 @@ async function send(){
     pending.setMessageId?.(data.userMessageId,data.threadId);
     stopThinking();const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);
     revealReply(answerCard);updateCredits(data.credits);
-    note("Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
+    note(referenceIntent?"Konsep video dari frame referensi siap. Belum ada file MP4 yang dibuat.":"Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
    }
    await listThreads();
   }else if(localMedia?.kind==="audio"){
