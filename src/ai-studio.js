@@ -1258,17 +1258,17 @@ export async function handleAIStudio(request,env){
    const draft=effort.id==="low"||effort.id==="medium";
    const resolution=["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p";
    let videoPrompt=prompt;
-   if(profile.review){
+   if(profile.review||prompt.length<240){
     try{
      const guide=await runChatInference(env,profile.engine,{
-      messages:[{role:"system",content:"Rewrite as a compact, coherent single-shot video prompt with subject, motion, scene, lighting and camera direction. Preserve the user's original intent. Output only the prompt, at most 550 characters."},{role:"user",content:prompt}],
+      messages:[{role:"system",content:"Act as a film director. Turn even a brief request into a coherent visually specific single-shot video prompt. Choose reasonable defaults without questions: subject, setting, foreground and background, physical motion, camera movement, framing, cinematic lighting, color grading and original soundtrack mood. Preserve explicit user requirements; do not merely show their words as text, add captions, or invent a title card unless requested. No existing copyrighted soundtrack. Output only the ready-to-render prompt, at most 750 characters."},{role:"user",content:prompt}],
       max_completion_tokens:600,temperature:0.3
      },{fallback:null});
      videoPrompt=guide.text.slice(0,780)||prompt;
     }catch(error){console.warn("[ARYANZZ_AI] video_prompt_refinement_skipped",aiErrorCategory(error));}
    }
    const output=await env.AI.run("pruna/p-video",{
-    prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,draft,disable_safety_filter:false,save_audio:true
+    prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,fps:24,prompt_upsampling:true,draft,disable_safety_filter:false,save_audio:true
    });
    const uri=generatedMediaUrl(output,"video");
    let video;try{video=new URL(uri);}catch{throw Error("AI_VIDEO_NO_URL");}
