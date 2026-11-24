@@ -23,6 +23,10 @@ globalThis.fetch=async (url,opt)=>{
  const address=String(url);
  const body=JSON.parse(opt?.body||"{}");
  calls.push({url:address,body});
+ if(address.includes("api.openai.com")){
+  const synthesis=body.input.at(-1)?.content?.includes("Jawaban A");
+  return Response.json({output_text:synthesis?"Hasil sintesis OpenAI dan Gemini":"Jawaban OpenAI",model:"test-model"});
+ }
  if(address.includes("groq.com")){
   if(behavior==="quota")return new Response('{"error":"quota"}',{status:429});
   return Response.json({choices:[{message:{content:body.messages.at(-1)?.content?.includes("Jawaban A")?
@@ -56,6 +60,17 @@ try{
  assert.equal(combined.provider,"ensemble");
  assert.deepEqual(combined.contributors,["groq","gemini"]);
  assert.match(combined.text,/sintesis/i);
+ const start=calls.length;
+ const ownerAllowed=allowedChatProviders(env,{id:"ARY-TESTOWNER",role:"owner"},freeTier);
+ const paired=await runFederatedChat(env,"ensemble",[{role:"user",content:"Audit dua alternatif"}],{
+  allowed:ownerAllowed,system:"Beri jawaban akhir.",maxTokens:900,freeOnly:false,ensemble:true});
+ assert.equal(paired.provider,"ensemble");
+ assert.deepEqual(paired.contributors,["openai","gemini"]);
+ assert.match(paired.text,/sintesis OpenAI dan Gemini/i);
+ assert.equal(calls.slice(start).filter(c=>c.url.includes("api.openai.com")).length,2);
+ assert.equal(calls.slice(start).filter(c=>c.url.includes("generativelanguage")).length,1);
+ assert.equal(calls.slice(start).length,3,"Existing ensemble call budget must not increase");
+
  const site=await readPublicWebsite({}, "https://youtu.be/dQw4w9WgXcQ");
  assert.equal(site.kind,"youtube-metadata");
  assert.match(site.text,/Transkrip.*TIDAK diakses/i);
