@@ -70,6 +70,9 @@ try{
    assert.match(binary.headers.get("content-type"),/video\/mp4/);
    const bytes=Buffer.from(await binary.arrayBuffer());
    assert.ok(bytes.length>30000,"MP4 contains actual media");
+   const partial=await fetch(origin+"/creative/jobs/"+job.id+"/file",{headers:{range:"bytes=0-1023"}});
+   assert.equal(partial.status,206);assert.match(partial.headers.get("content-range"),/^bytes 0-1023\//);
+   assert.equal((await partial.arrayBuffer()).byteLength,1024);
    const dest=path.join(renderDir,"video.mp4");
    const {writeFileSync}=await import("node:fs");writeFileSync(dest,bytes);
    const inspection=spawnSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",dest],{encoding:"utf8"});
@@ -109,6 +112,22 @@ try{
   body:JSON.stringify({kind:"music",prompt:"testing"})}),env,hooks);
  assert.equal(csrf.status,403);
  assert.equal(reserved,1);
+ globalThis.fetch=async(u,options)=>{
+  if(String(u).endsWith("/creative/health"))return Response.json({ok:true,landscapeAnimation:true});
+  if(String(u).endsWith("/creative/jobs")){
+   const input=JSON.parse(options.body);assert.equal(input.kind,"video");assert.equal(input.ratio,"9:16");
+   return Response.json({ok:true,id:"22222222-2222-4222-8222-222222222222",status:"queued"},{status:202});
+  }
+  assert.equal(options.headers.range,"bytes=0-1023");
+  return new Response(new Uint8Array(1024),{status:206,headers:{"content-type":"video/mp4","content-range":"bytes 0-1023/40000","content-length":"1024"}});
+ };
+ const landscape=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{origin:"https://aryanzz.local","content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pemandangan pantai",ratio:"9:16"})}),env,hooks);
+ assert.equal(landscape.status,202);assert.equal(reserved,2);
+ const range=await creativeFallbackRoute(new Request(url+"/22222222-2222-4222-8222-222222222222/file",{headers:{range:"bytes=0-1023"}}),env,hooks);
+ assert.equal(range.status,206);assert.equal((await range.arrayBuffer()).byteLength,1024);
+ globalThis.fetch=async()=>Response.json({ok:true,landscapeAnimation:false});
+ const notReady=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pemandangan"})}),env,hooks);
+ assert.equal(notReady.status,503);assert.equal(reserved,2,"Old title-card renderer must not consume quota");
 }finally{globalThis.fetch=originalFetch;}
 const backend=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),docker=read("integrations/scrapr-bridge/Dockerfile");
 assert.ok(backend.includes('if(path.startsWith("/api/ai/creative/"))'));
