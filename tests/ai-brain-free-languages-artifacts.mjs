@@ -84,3 +84,25 @@ console.log("PASS conversational file intent and media isolation");
 
 assert.equal(formulaContext.window.ARYANZZFormulaPoster.intent("Buatin gambar MTK tentang integral"),true);
 assert.equal(formulaContext.window.ARYANZZFormulaPoster.intent("Bagaimana cara membuat gambar rumus matematika?"),false);
+
+for(const q of ["Buat presentasi tentang energi","Tolong buat PPTX tentang energi","Buatkan PowerPoint tentang energi"])assert.equal(artifacts.intent(q),"pptx",q);
+assert.equal(artifacts.intent("Bagaimana cara membuat presentasi PPTX?"),null);
+assert.equal(artifacts.intent("Buat video tentang presentasi PPTX"),null);
+const presentation=artifacts.create("## Energi & perubahan\n- Energi kinetik\n- Energi potensial\n## Kesimpulan\n- Energi dapat berubah bentuk.","pptx");
+assert.equal(presentation.type,"application/vnd.openxmlformats-officedocument.presentationml.presentation");
+const zipBytes=new Uint8Array(await presentation.arrayBuffer()),view=new DataView(zipBytes.buffer);
+const parts=new Map();let off=0;
+while(off+30<=zipBytes.length&&view.getUint32(off,true)===0x04034b50){
+ const n=view.getUint16(off+26,true),extra=view.getUint16(off+28,true),size=view.getUint32(off+18,true);
+ const name=new TextDecoder().decode(zipBytes.slice(off+30,off+30+n)),start=off+30+n+extra;
+ parts.set(name,new TextDecoder().decode(zipBytes.slice(start,start+size)));off=start+size;
+}
+assert.ok(parts.has("ppt/slideMasters/slideMaster1.xml"));
+assert.ok(parts.has("ppt/slideLayouts/slideLayout1.xml"));
+assert.ok(parts.has("ppt/theme/theme1.xml"));
+assert.match(parts.get("ppt/slides/slide1.xml"),/Energi &amp; perubahan/);
+assert.match(parts.get("ppt/slides/slide2.xml"),/Energi dapat berubah bentuk/);
+assert.equal([...parts.keys()].filter(x=>/^ppt\/slides\/slide\d+\.xml$/.test(x)).length,2);
+assert.ok(![...parts.values()].some(x=>/TargetMode="External"/.test(x)));
+assert.ok(client.includes('powerpoint:"pptx"'));
+console.log("PASS editable PPTX package, slide structure, escaped text and intent routing");

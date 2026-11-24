@@ -7,8 +7,8 @@ export function describeVerifiedArtifact(prompt,{codeTask=false,partial=false}={
  const text=String(prompt||"").trim();
  const explicit=/^(?:(?:tolong|coba|please|aku mau|saya ingin)\s+){0,2}(?:buat(?:kan)?|buatin|bikin(?:in)?|susun|tulis(?:kan)?|hasilkan|create|make|edit|ubah|revisi)\b/i.test(text);
  if(!explicit)return null;
- const format=text.match(/\b(pdf|docx|word|xlsx|excel|csv|markdown|txt)\b/i)?.[1]?.toLowerCase();
- const alias={word:"docx",excel:"xlsx",markdown:"md"};
+ const format=text.match(/\b(pdf|docx|word|xlsx|excel|pptx|powerpoint|csv|markdown|txt)\b/i)?.[1]?.toLowerCase();
+ const alias={word:"docx",excel:"xlsx",powerpoint:"pptx",markdown:"md"};
  if(format)return {kind:"document",format:alias[format]||format,ready:false};
  if(codeTask)return {kind:"code",format:null,ready:false};
  if(/\b(?:canvas|kanvas|dokumen|artikel|laporan|proposal)\b/i.test(text))return {kind:"text",format:"md",ready:false};

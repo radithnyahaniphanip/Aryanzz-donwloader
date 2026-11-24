@@ -17,7 +17,7 @@ export function contextualSearchQuery(message,prior=[]){
 }
 export function shouldAutoSearch(message,prior=[]){
  const input=String(message||"").trim();
- if(!input||input.length<4||explicitNoWeb(input))return false;
+ if(!input||input.length<4||explicitNoWeb(input)||privateLooking(input))return false;
  const latest=String(prior.find?.(r=>r.role==="user")?.content||"");
  if(/https?:\/\/[^\s]+/i.test(input))return false; // direct website reader handles explicit URLs
  return /\b(terbaru|hari ini|sekarang|minggu ini|bulan ini|tahun ini|berita|update|terkini|harga saat ini|jadwal|cuaca|hasil pertandingan|online|internet|cari di web|cek web|cek sumber|sumber terkini|realtime|real-time|search|news|latest|today|current|recent|browse|look up|google|youtube|spotify|tiktok|instagram|facebook|soundcloud|lagu apa|putar musik|cari lagu|video musik)\b/i.test(input)||
@@ -34,4 +34,35 @@ export async function autoLookup(searchFn,env,message,prior=[]){
   console.warn("[ARYANZZ_AI] auto_web_unavailable",String(error?.message||"lookup_failed").slice(0,50));
   return {searched:false,sources:[],reason:"WEB_UNAVAILABLE"};
  }
+}
+
+// Explicit, synchronous research only. No scheduled task, memory or private
+// file contents are passed to the search provider.
+export function researchQueries(message,effort){
+ const text=String(message||"").trim();
+ if(!text||text.length>400||privateLooking(text)||explicitNoWeb(text))return [];
+ if(!/^(?:(?:tolong|coba|please)\s+)?(?:deep research|riset mendalam|penelitian mendalam|research in depth)\b/i.test(text))return [];
+ const topic=text.replace(/^(?:(?:tolong|coba|please)\s+)?(?:deep research|riset mendalam|penelitian mendalam|research in depth)(?:\s+(?:tentang|mengenai|on|about))?\s*[:\-]?\s*/i,"").trim();
+ if(topic.length<4)return [];
+ const queries=[topic];
+ if(["high","extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort?.id))queries.push(topic.slice(0,320)+" bukti sumber primer studi data");
+ if(["ultra-extreme","astra-max"].includes(effort?.id))queries.push(topic.slice(0,320)+" keterbatasan kritik bukti alternatif");
+ return queries;
+}
+export async function researchLookup(searchFn,env,message,effort,prior=[]){
+ const queries=researchQueries(message,effort);
+ if(!queries.length)return autoLookup(searchFn,env,message,prior);
+ if(typeof env?.AI?.websearch!=="function")return {searched:false,sources:[],reason:"WEB_UNAVAILABLE",research:{requested:queries.length,completed:0}};
+ const outcomes=await Promise.allSettled(queries.map(q=>searchFn(env,q,[])));
+ const sources=[],seen=new Set();
+ for(const outcome of outcomes){
+  if(outcome.status!=="fulfilled"||!Array.isArray(outcome.value))continue;
+  for(const item of outcome.value){
+   try{const url=new URL(item.url);if(!["https:","http:"].includes(url.protocol)||url.username||url.password)continue;url.hash="";
+    if(seen.has(url.href))continue;seen.add(url.href);sources.push({...item,url:url.href});
+   }catch{}
+  }
+ }
+ const completed=outcomes.filter(x=>x.status==="fulfilled").length;
+ return {searched:completed>0,sources:sources.slice(0,8),reason:completed?null:"WEB_UNAVAILABLE",research:{requested:queries.length,completed}};
 }

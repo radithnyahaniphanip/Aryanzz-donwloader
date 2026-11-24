@@ -43,7 +43,8 @@ const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|a
 const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
 const genericVideoIntent=text=>/^(?:(?:tolong|coba|please|aku mau|aku ingin|saya mau)\s+)*(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|create)\s+(?:sebuah\s+)?video(?:\s+(?:dong|ya|aja|gratis|free|untukku|durasi|selama|\d{1,3}\s*(?:detik|menit|seconds?|minutes?|secs?)|(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)))*[.!?]*$/i.test(String(text||"").trim());
 const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text)||genericVideoIntent(text);
-const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
+const videoEffortNow=()=>effortChoice.value==="basic"?"low":effortChoice.value;
+const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
@@ -260,6 +261,27 @@ async function prepareImageReference(source){
  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
  return canvas.toDataURL("image/jpeg",0.9);
 }
+function renderTierGuide(){
+ const current=$("aryAiTierCurrent"),comparison=$("aryAiTierCompare"),upgrade=$("aryAiTierUpgrade");
+ if(!current||!comparison||!upgrade)return;
+ const model=(catalog.models||[]).find(p=>p.id===modelChoice.value);
+ const rows=(catalog.guides||[]).filter(g=>g.model===modelChoice.value);
+ const selected=rows.find(g=>g.effort===effortChoice.value);
+ if(!selected||!model){current.textContent="Memuat batas kemampuan…";comparison.replaceChildren();upgrade.hidden=true;return;}
+ const label=id=>(catalog.efforts||[]).find(e=>e.id===id)?.label||id;
+ current.textContent=model.name+" · "+label(selected.effort)+": "+selected.use+" Batas: "+selected.limit+" Anggaran chat "+selected.outputBudget+" token (kode "+selected.codeBudget+"); maksimum "+selected.researchPages+" halaman sumber otomatis bila tersedia.";
+ comparison.replaceChildren();
+ for(const item of rows){
+  const entry=document.createElement("section"),title=document.createElement("strong"),body=document.createElement("p"),limits=document.createElement("small");
+  title.textContent=label(item.effort)+(item.allowed?" · Dapat dipilih":" · Terkunci");
+  body.textContent=item.use+" "+item.limit;
+  limits.textContent="Anggaran "+item.outputBudget+" token · kode "+item.codeBudget+" · sumber "+item.researchPages+" halaman"+(item.chatCredits===null?"":" · tarif chat dasar "+item.chatCredits+" kredit");
+  entry.append(title,body,limits);comparison.append(entry);
+ }
+ const foot=document.createElement("p");foot.textContent="Anggaran adalah batas permintaan, bukan jaminan panjang jawaban. Fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
+ upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
+ upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
+}
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
@@ -302,6 +324,7 @@ function updateCost(){
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
+ renderTierGuide();
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
@@ -579,6 +602,53 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false)
   // Do not turn links in an assistant answer into unsolicited media embeds.
  messages.append(wrap);if(!animate)followLiveEdge();
  return wrap;
+}
+function addVerifiedDataSummary(card,data){
+ if(!data?.ok||!Array.isArray(data.columns))return;
+ const details=document.createElement("details");details.className="ary-ai-generated-file";
+ const summary=document.createElement("summary");
+ summary.textContent="Statistik terhitung · "+data.rowCount+" baris × "+data.columnCount+" kolom";
+ details.append(summary);
+ const table=document.createElement("table");
+ const header=document.createElement("tr");
+ const fields=[["Kolom","name"],["Isi","nonempty"],["Kosong","missing"],["Unik","unique"],["Jumlah","sum"],["Rata-rata","mean"],["Median","median"],["Min","min"],["Max","max"],["SD sampel","sampleStdDev"]];
+ for(const [label] of fields){const th=document.createElement("th");th.textContent=label;header.append(th);}
+ const head=document.createElement("thead");head.append(header);table.append(head);
+ const body=document.createElement("tbody");
+ for(const col of data.columns.slice(0,24)){const row=document.createElement("tr");for(const [,key] of fields){const td=document.createElement("td");td.textContent=String(col[key]??"—");row.append(td);}body.append(row);}
+ table.append(body);
+ const wrap=document.createElement("div");wrap.style.overflowX="auto";wrap.append(table);details.append(wrap);
+ const numeric=data.columns.filter(col=>col.type==="numeric"&&Number.isFinite(col.mean)&&Number.isFinite(col.min)&&Number.isFinite(col.max));
+ if(numeric.length){
+  const label=document.createElement("label");label.textContent="Grafik statistik kolom";
+  const select=document.createElement("select");select.setAttribute("aria-label","Pilih kolom statistik");
+  numeric.forEach((col,i)=>{const option=document.createElement("option");option.value=String(i);option.textContent=col.name;select.append(option);});
+  label.append(select);details.append(label);
+  const chart=document.createElement("div");chart.className="ary-ai-stat-chart";chart.setAttribute("role","img");details.append(chart);
+  const draw=()=>{
+   const col=numeric[Number(select.value)]||numeric[0];
+   const points=[["Minimum",col.min],["Median",col.median],["Rata-rata",col.mean],["Maksimum",col.max]].filter(([,v])=>Number.isFinite(v));
+   const lo=Math.min(0,...points.map(x=>x[1])),hi=Math.max(0,...points.map(x=>x[1])),span=hi-lo||1,zero=(0-lo)/span*100;
+   chart.replaceChildren();chart.setAttribute("aria-label",col.name+": "+points.map(([k,v])=>k+" "+v).join(", "));
+   for(const [name,value] of points){
+    const row=document.createElement("div");row.className="ary-ai-stat-row";
+    const text=document.createElement("span");text.textContent=name+": "+value;
+    const track=document.createElement("div");track.className="ary-ai-stat-track";
+    const bar=document.createElement("div");bar.className="ary-ai-stat-bar";bar.style.left=Math.min(zero,(value-lo)/span*100)+"%";bar.style.width=Math.abs(value/span*100)+"%";
+    track.append(bar);row.append(text,track);chart.append(row);
+   }
+  };
+  select.addEventListener("change",draw);draw();
+ }
+
+ const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
+ (card.querySelector(".ary-ai-bubble")||card).append(details);
+}
+function addResearchStatus(card,research){
+ if(!research)return;
+ const status=document.createElement("small");status.className="ary-ai-research-status";
+ status.textContent="Riset publik · "+research.completed+"/"+research.requested+" pencarian selesai · "+research.found+" hasil · "+research.read+"/"+research.attempted+" halaman berhasil dibaca. Hasil pencarian bukan verifikasi semua klaim.";
+ (card.querySelector(".ary-ai-bubble")||card).append(status);
 }
 function addSources(card,sources){
  if(!Array.isArray(sources)||!sources.length)return;
@@ -999,7 +1069,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   const seconds=Math.min(20,duration-i*20);
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(text,i,count),
-   threadId:targetThread,model:modelChoice.value,effort:effortChoice.value,duration:seconds,aspectRatio:ratio});
+   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
@@ -1087,10 +1157,10 @@ async function send(){
  const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
  // A follow-up like "PDF" or "jadikan narasi tadi DOCX" exports the actual
  // previous answer locally, without invoking or billing the model again.
- const previousFormat=(text.match(/\b(pdf|docx|word|xlsx|excel|txt|markdown|md|csv)\b/i)||[])[1]?.toLowerCase();
- const formatAlias={word:"docx",excel:"xlsx",markdown:"md"};
+ const previousFormat=(text.match(/\b(pdf|docx|word|xlsx|excel|pptx|powerpoint|txt|markdown|md|csv)\b/i)||[])[1]?.toLowerCase();
+ const formatAlias={word:"docx",excel:"xlsx",powerpoint:"pptx",markdown:"md"};
  const reusePrevious=!!lastAnswer&&!vision&&!file&&!localMedia&&!!previousFormat&&
-  (/^(?:pdf|docx|word|xlsx|excel|txt|markdown|md|csv)$/i.test(text)||
+  (/^(?:pdf|docx|word|xlsx|excel|pptx|powerpoint|txt|markdown|md|csv)$/i.test(text)||
    /\b(?:narasi|hasil|jawaban|teks)\s+(?:tadi|sebelumnya)\b/i.test(text));
  if(reusePrevious){
   const exportFormat=formatAlias[previousFormat]||previousFormat;
@@ -1231,10 +1301,10 @@ async function send(){
    await generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio:aspectRatio});
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
-   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
+   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
+   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
    let liveCard=null,liveText="",liveDelivered=false,liveTimer=null;
    const drawLive=()=>{
     liveTimer=null;
@@ -1310,7 +1380,7 @@ async function send(){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
@@ -1561,6 +1631,7 @@ $("aryAiSelectAll")?.addEventListener("click",()=>{
 $("aryAiDeleteSelected")?.addEventListener("click",()=>void deleteSelectedThreads());
 const openMembership=()=>{if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("membership");};
 $("aryAiBuyCredits").addEventListener("click",openMembership);
+$("aryAiTierUpgrade")?.addEventListener("click",openMembership);
 $("aryAiProfileTopUp").addEventListener("click",openMembership);
 $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});

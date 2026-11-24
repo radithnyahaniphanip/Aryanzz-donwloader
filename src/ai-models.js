@@ -125,7 +125,7 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
  return {models:AI_PROFILES.map(({engine,twoPass,review,specialty,...p})=>({...p,
    unlocked:canUseProfile(profileOf(p.id),state)&&(state.active===true||p.freeChat===true),
    pipeline:review?"Perencanaan + pemeriksaan hasil":twoPass?"Dua tahap":"Satu tahap"})),
-  efforts:[BASIC_EFFORT,...AI_EFFORTS].map(e=>({...e,unlocked:e.id==="basic"||state.active===true})),costs:AI_PROFILES.flatMap(p=>(p.freeChat?[BASIC_EFFORT,...AI_EFFORTS]:AI_EFFORTS).map(e=>({model:p.id,effort:e.id,
+  efforts:[BASIC_EFFORT,...AI_EFFORTS].map(e=>({...e,guide:EFFORT_GUIDE[e.id],unlocked:e.id==="basic"||state.active===true})),guides:AI_PROFILES.flatMap(p=>[BASIC_EFFORT,...AI_EFFORTS].map(e=>modelCapabilityGuide(p,e,state))),costs:AI_PROFILES.flatMap(p=>(p.freeChat?[BASIC_EFFORT,...AI_EFFORTS]:AI_EFFORTS).map(e=>({model:p.id,effort:e.id,
    chat:priceForAI(p,e,"chat"),image:priceForAI(p,e,"image"),video:videoCostForEffort(e)}))),
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
    featuredModelId:state.active?featuredAiProfile(state):"ary22",cumulative:true}};
@@ -194,4 +194,39 @@ export function classifyReasoningProfile(prompt="",{hasFile=false,codeTask=false
  const fast=/^(?:halo|hai|hi|apa kabar|terima kasih|makasih|ok|oke)[!.? ]*$/i.test(text);
  if(fast)return {id:"fast",directive:"Balas secara alami, singkat, dan langsung."};
  return {id:"balanced",directive:"Jawab sesuai kebutuhan dengan hasil inti, penjelasan dan contoh praktis bila relevan. Jangan memberi tutorial jika pengguna meminta hasil jadi."};
+}
+
+// Shared plan guidance is descriptive. Never reject an ordinary question by
+// subject or guessed difficulty; enforce only actual entitlement and quotas.
+export const EFFORT_GUIDE=Object.freeze({
+ basic:{use:"Chat, curhat, terjemahan, belajar, soal sederhana, ide, ringkasan, kode dan dokumen singkat.",limit:"Keluaran pendek, mesin internal, tanpa peninjauan multi-model berbayar; media tidak otomatis gratis.",next:"low"},
+ low:{use:"Tanya jawab praktis, penjelasan ringkas, kode kecil dan perbaikan sederhana.",limit:"Anggaran rendah; tidak cocok untuk laporan panjang atau audit kompleks.",next:"medium"},
+ medium:{use:"Materi dengan contoh, tulisan terstruktur, tabel data, kode menengah.",limit:"Penalaran dan pemeriksaan mendalam masih terbatas.",next:"high"},
+ high:{use:"Analisis asumsi, soal bertahap, debugging dan perbandingan solusi.",limit:"Audit lintas provider hanya jika profil, izin dan konfigurasi mendukung.",next:"extreme"},
+ extreme:{use:"Rencana proyek, studi kasus, evaluasi alternatif dan kode lebih kompleks.",limit:"Tidak menjamin eksekusi kode, akses web atau kebenaran semua fakta.",next:"hard-extreme"},
+ "hard-extreme":{use:"Arsitektur, kritik solusi, revisi dan investigasi bug sulit.",limit:"Perencanaan tambahan mengikuti jenis tugas; batas provider tetap berlaku.",next:"ultra-extreme"},
+ "ultra-extreme":{use:"Analisis panjang, audit asumsi, sintesis dan pemeriksaan tambahan.",limit:"Pemeriksaan tambahan dapat gagal; fallback memiliki anggaran lebih kecil.",next:"astra-max"},
+ "astra-max":{use:"Anggaran tertinggi profil terpilih untuk sintesis, penalaran dan proyek sulit.",limit:"Bukan akses tanpa batas; alat yang belum terhubung tetap tidak tersedia.",next:null}
+});
+export function researchPageBudget(effort){
+ return ({basic:1,low:1,medium:2,high:2,extreme:3,"hard-extreme":3,"ultra-extreme":4,"astra-max":4})[effort?.id]||1;
+}
+export function modelCapabilityGuide(profile,effort,entitlement={}){
+ if(!profile||!effort)return null;
+ const guide=EFFORT_GUIDE[effort.id];if(!guide)return null;
+ const allowed=canUseChatEffort(profile,effort,entitlement);
+ const requested=tierGenerationBudget(profile,effort);
+ return {model:profile.id,effort:effort.id,allowed,use:guide.use,limit:guide.limit,
+  nextEffort:guide.next,chatCredits:priceForAI(profile,effort,"chat"),
+  outputBudget:requested,codeBudget:tierGenerationBudget(profile,effort,{codeTask:true}),
+  researchPages:researchPageBudget(effort),requiresMembership:effort.id!=="basic"||!isUnmeteredChatProfile(profile),
+  minimumPlan:{period:profile.minPeriod,tier:profile.minTier},
+  mediaSeparate:true,providerDependent:true};
+}
+export function tierUpgradeHint(profile,effort,entitlement){
+ if(!profile||!effort)return null;
+ if(!canUseProfile(profile,entitlement))return {kind:"membership",period:profile.minPeriod,tier:profile.minTier,model:profile.id,effort:effort.id};
+ if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return {kind:"selection",model:profile.id,effort:"low"};
+ if(!canUseChatEffort(profile,effort,entitlement))return {kind:"membership",period:"weekly",tier:"starter",model:profile.id,effort:effort.id};
+ return null;
 }

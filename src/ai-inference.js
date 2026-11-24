@@ -33,12 +33,13 @@ export function aiErrorCategory(error){
 // A specific model may be disabled even when other Cloudflare Workers AI
 // models on the same account remain available. Do not retry account-wide quota.
 const RETRYABLE=new Set(["CAPACITY","MODEL","INFERENCE","AUTH"]);
-export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false}={}){
+export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false,strictBudget=false}={}){
  if(!env?.AI?.run)throw Object.assign(new Error("AI_BINDING_MISSING"),{code:"AI_BINDING_MISSING",category:"AUTH"});
  const requested=Math.max(200,Number(options?.max_completion_tokens||options?.max_tokens||700));
  // Avoid unnecessarily huge output reservations that some supported engines
  // reject; original high effort was asking for 8,550 tokens on every response.
- const outputLimit=Math.max(1000,Math.min(fast?3200:6000,requested+(fast?180:350)));
+ // Explicit tier budgets are honored on the primary path; legacy callers retain conservative limits.
+ const outputLimit=strictBudget?Math.max(200,Math.min(12000,requested)):Math.max(1000,Math.min(fast?3200:6000,requested+(fast?180:350)));
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
