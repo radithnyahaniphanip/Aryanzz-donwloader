@@ -88,6 +88,21 @@ try{
  assert.equal(capability.status,200);assert.equal(product.spent,0);
  assert.match(product.message.content,/PDF, DOCX, dan XLSX/);
  assert.equal(aiCalls,callsBefore,"Product knowledge must not need a provider request");
+ // Use the exact question reported on mobile and simulate an unavailable binding.
+ const originalAI=env.AI;
+ try{
+  delete env.AI;
+  for(const question of ["kemampuan lu apa aja?","kamu AI Aryanzz kan?","apa kemampuan lo?"]){
+   const response=await handleAIStudio(makeRequest(question),env);
+   const data=await response.json();
+   assert.equal(response.status,200,JSON.stringify(data));
+   assert.equal(data.engine,"ARYANZZ Product Knowledge");
+   assert.equal(data.spent,0);
+   assert.match(data.message.content,/ARYANZZ AI/);
+  }
+ }finally{env.AI=originalAI;}
+ assert.equal(aiCalls,callsBefore);
+
  let streamCalls=0,bufferCalls=0;
  env.AI.run=async(_model,options)=>{
   if(options.stream){
