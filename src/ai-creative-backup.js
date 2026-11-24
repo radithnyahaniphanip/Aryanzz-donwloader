@@ -34,13 +34,18 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   const kind=String(input?.kind||""),prompt=String(input?.prompt||"").trim(),text=String(input?.text||"").trim();
   if(!["voice","music","video"].includes(kind)||(!prompt&&!text)||prompt.length>950||text.length>1200)
    return response({ok:false,code:"CREATIVE_INVALID",error:"Gunakan deskripsi maksimal 950 karakter atau naskah suara 1.200 karakter."},400);
+  if(kind==="video"){
+   const duration=input.duration===undefined?12:Number(input.duration);
+   if(!Number.isInteger(duration)||duration<1||duration>120)return response({ok:false,code:"CREATIVE_DURATION_INVALID",error:"Durasi video lokal harus 1–120 detik."},422);
+   input.duration=duration;
+  }
   const denied=await moderate(text||prompt);if(denied)return denied;
   if(kind==="video"){
    // Never dispatch a visual job to an old title-card engine during rolling deployments.
    try{
     const check=await fetch(base.origin+"/creative/health",{headers,cache:"no-store",signal:AbortSignal.timeout(5000)});
     const capability=await check.json();
-    if(!check.ok||capability.landscapeAnimation!==true||capability.studio3dAnimation!==true)throw Error("old renderer");
+    if(!check.ok||capability.landscapeAnimation!==true||capability.studio3dAnimation!==true||capability.videoDurationRange?.min!==1||capability.videoDurationRange?.max<input.duration||!Number.isFinite(capability.videoDurationRange?.max))throw Error("old renderer");
    }catch{return response({ok:false,code:"CREATIVE_VISUAL_NOT_READY",error:"Mesin animasi visual belum aktif. Tidak ada kredit atau kuota yang dipotong."},503);}
   }
   if(!await reserve())return response({ok:false,code:"CREATIVE_DAILY_LIMIT",error:"Jatah 3 file cadangan gratis hari ini telah habis."},429);
@@ -62,7 +67,7 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
  try{
   const upstream=await fetch(base.origin+"/creative/"+suffix,{
    method:create?"POST":"GET",cache:"no-store",headers,
-   body:create?JSON.stringify({kind:input.kind,prompt:input.prompt||"",text:input.text||"",language:"id",ratio:["9:16","16:9","1:1"].includes(input.ratio)?input.ratio:"16:9"}):undefined,
+   body:create?JSON.stringify({kind:input.kind,prompt:input.prompt||"",text:input.text||"",language:"id",...(input.kind==="video"?{duration:input.duration}:{}),ratio:["9:16","16:9","1:1"].includes(input.ratio)?input.ratio:"16:9"}):undefined,
    ...(suffix.endsWith("/file")?{}:{signal:AbortSignal.timeout(20000)})
   });
   if(suffix.endsWith("/file")&&upstream.ok&&upstream.body){
