@@ -1,4 +1,4 @@
-/* Shared capability registry for all 15 ARYANZZ profiles.
+/* Shared capability registry for the ARYANZZ 2.2 base and its paid model upgrades.
  * Availability describes implementation/configuration, not proof of live provider success.
  * This registry cannot grant permissions or execute arbitrary tools.
  */
@@ -130,6 +130,14 @@ const definitions=[
   "Voice-over MP3 jika aktif, analisis audio terbatas; live duplex belum ada",
   "Buat voice over MP3 tentang semangat belajar",
   "Bedakan transkripsi, naskah, pemutaran lokal dan file audio yang benar-benar dibuat."
+ ],
+ [
+  "music",
+  "Original Music Generation",
+  "partial",
+  "Musik original MP3 jika generator diaktifkan; bukan kloning atau pengunduhan lagu berhak cipta",
+  "Buat musik original instrumental untuk video pendek",
+  "Hasil musik harus dibuat oleh provider yang diaktifkan dan diverifikasi sebelum disebut selesai."
  ],
  [
   "video",
