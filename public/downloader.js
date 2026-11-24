@@ -1923,10 +1923,11 @@ function socialNetworkPlan(selected=0){
     const panel=make("section","ary-railway-mp4-panel");
     panel.style.cssText="margin-top:14px;padding:14px;border:1px solid var(--border,#667a9366);border-radius:14px;display:grid;gap:10px";
     panel.append(make("b","","MP4 HD · Railway Server"));
-    const guide=make("p","muted","Kualitas 480p, 720p, 1080p, 2K, 4K, atau 8K akan masuk ke pilihan KUALITAS di atas jika benar-benar ditemukan. Video dan audio digabung di Railway, bukan di HP.");
+    const guide=make("p","muted","Memeriksa video asli: resolusi 480p–8K hanya tampil bila sumber mengizinkan akses dan server memverifikasi file video+audio. Mengganti label tidak akan meningkatkan kualitas video.");
     const check=make("button","tag","Periksa ulang kualitas HD");
     check.type="button";
     const select=make("select","field");select.setAttribute("aria-label","Kualitas YouTube MP4 dari server");select.disabled=true;select.hidden=!!controls;
+    const loadingOption=make("option","","Belum ada kualitas MP4 terverifikasi");loadingOption.value="";select.append(loadingOption);
     const download=make("button","primary","⬇ Unduh MP4 melalui server");download.type="button";download.disabled=true;download.hidden=!!controls;
     const stop=make("button","tag","Hentikan pemantauan");stop.type="button";stop.hidden=true;
     const status=make("small","muted","Memeriksa ketersediaan kualitas HD yang asli…");status.setAttribute("aria-live","polite");
@@ -1947,10 +1948,10 @@ function socialNetworkPlan(selected=0){
       }
       if(!response.ok||data.ok===false){
         const code=String(data.code||"");
-        const reason=code==="YOUTUBE_SOURCE_RESTRICTED"
-          ?"YouTube membatasi video ini; resolusi HD tidak bisa dipastikan dari sumber publik."
-          :String(data.error||"Pemeriksaan server gagal.").slice(0,220);
-        throw new Error("HTTP "+response.status+" · "+reason);
+        const reason=code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
+          ?"Tautan dikenali, tetapi YouTube meminta pemeriksaan keamanan dari server Railway. Ini bukan bukti video kamu privat. Jangan klik ulang berkali-kali; unduh dari sumber resmi jika kamu punya hak akses."
+          :String(data.error||"Pemeriksaan server gagal.").slice(0,300);
+        const err=new Error("HTTP "+response.status+" · "+reason);err.code=code;throw err;
       }
       return data;
     };
@@ -1970,6 +1971,7 @@ function socialNetworkPlan(selected=0){
           opt.value=String(height);select.append(opt);
         }
         if(!heights.length){
+          select.replaceChildren(loadingOption);
           status.textContent="File MP4 belum terverifikasi dari sumber ini. "+
             String(data.reason||"Server tidak menemukan pasangan video dan audio yang valid.").slice(0,220)+
             " Tidak ada pilihan kualitas palsu.";
@@ -2015,7 +2017,16 @@ function socialNetworkPlan(selected=0){
         }else{
           status.textContent=heights.length+" kualitas tersedia. Pilih resolusi lalu unduh.";
         }
-      }catch(error){if(runIsCurrent())status.textContent="Kualitas HD belum bisa diverifikasi: "+String(error.message||error).slice(0,220)+". MP4 langsung tetap dapat dipakai jika tersedia."; }
+      }catch(error){
+        if(runIsCurrent()){
+          select.replaceChildren(loadingOption);
+          const isServerBlock=error?.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED";
+          status.textContent=isServerBlock?
+            String(error.message||error).slice(0,420):
+            "Kualitas HD belum bisa diverifikasi: "+String(error.message||error).slice(0,340)+
+            ". MP4 langsung hanya tersedia jika sumber menyediakan file yang bisa diakses.";
+        }
+      }
       finally{if(runIsCurrent())check.disabled=false}
     });
     stop.addEventListener("click",()=>{
