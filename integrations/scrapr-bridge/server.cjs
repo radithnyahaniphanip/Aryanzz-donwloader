@@ -6,6 +6,7 @@ const {URL}=require("node:url");
 const {isIP}=require("node:net");
 const {timingSafeEqual}=require("node:crypto");
 const {createYoutubeMp4Service}=require("./youtube-mp4.cjs");
+const {createCreativeFallbackService}=require("./creative-fallback.cjs");
 const {createYoutubeAudioService}=require("./youtube-audio.cjs");
 const {createVideoStitchService}=require("./ai-video-stitch.cjs");
 const HOSTS={
@@ -118,6 +119,7 @@ function createApp({library,token="",now=Date.now}){
   const methods=catalogue(library),allowed=new Set(methods.map(x=>x.method));
   const buckets=new Map();let active=0;
   const youtubeMp4=createYoutubeMp4Service();
+  const creative=createCreativeFallbackService();
   const youtubeAudio=createYoutubeAudioService({trustedProxy:!!token});
   const videoStitch=createVideoStitchService({trustedProxy:!!token});
   const send=(res,code,data)=>{
@@ -131,6 +133,10 @@ function createApp({library,token="",now=Date.now}){
       return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.6.0",
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"cloudflare-one-time-proof"}});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
+    if(path.startsWith("/creative/")){
+      const result=await creative.handle(req,res,new URL(req.url,"http://internal"));
+      if(result!==false)return;
+    }
     if(path.startsWith("/ai/video/stitch")){
       const result=await videoStitch.handle(req,res,new URL(req.url,"http://internal"));
       if(result!==false)return;

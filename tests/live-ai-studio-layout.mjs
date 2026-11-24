@@ -114,7 +114,9 @@ async function check(browser,label,width,height,mobile){
       message:{id:uuid(103),role:"assistant",content:generated,createdAt:Date.now()},
       credits:0,sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false})});
    });
-   await page.locator("#aryAiMode").selectOption("chat");
+   await page.locator("#aryAiModeTrigger").click();
+   await page.locator('#aryAiModeMenu [data-ai-mode="chat"]').click();
+   assert.equal(await page.locator("#aryAiMode").inputValue(),"chat","Chooser must select conversation");
    await page.locator("#aryAiPrompt").fill("Buat game HTML satu halaman yang berfungsi");
    await page.locator("#aryAiSend").click();
    await page.locator("#aryAiMessages .ary-ai-thinking").waitFor({state:"visible",timeout:7000});
@@ -198,7 +200,12 @@ async function check(browser,label,width,height,mobile){
     status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
    await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000"&&window.ARYANZZAiWalletReady===true,null,{timeout:10000});
-   await page.locator("#aryAiMode").selectOption("video");
+   await page.locator("#aryAiModeTrigger").click();
+   assert.ok(await page.locator("#aryAiModeMenu").isVisible(),"Compact mobile AI mode chooser visible");
+   const popup=await page.locator("#aryAiModeMenu").boundingBox();
+   assert.ok(popup&&popup.width<width&&popup.height<height*.8,"Android AI chooser must not fill the screen");
+   await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
+   assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Chooser must select video");
    // Model and thinking controls were intentionally moved into the chat (+)
    // composer; the old toolbar <details> summary is intentionally invisible.
    // Test the same actual UI path customers use rather than a hidden selector.

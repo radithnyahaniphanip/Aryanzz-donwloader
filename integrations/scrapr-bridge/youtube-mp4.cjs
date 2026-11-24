@@ -14,6 +14,19 @@ const MAX_DURATION=1800;
 const TTL=15*60*1000;
 const idValid=id=>/^[A-Za-z0-9_-]{11}$/.test(String(id||""));
 const heightValid=h=>HEIGHTS.includes(Number(h));
+// Distinguish server reputation/bot checks from a genuinely restricted user
+// video. A public browser thumbnail does not imply Railway can fetch bytes.
+function metadataAccessIssue(error){
+ const msg=String(error?.message||error||"");
+ if(/confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
+  return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,
+   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Link videomu mungkin normal dan bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4."};
+ if(/private|members.only|age.restrict|unavailable in your|login required|video is unavailable|not available in your country/i.test(msg))
+  return {status:422,code:"YOUTUBE_SOURCE_RESTRICTED",retryable:false,
+   error:"Video ini memang memerlukan izin, login, atau memiliki pembatasan akses dari YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
+ return {status:502,code:"YOUTUBE_METADATA_UNAVAILABLE",retryable:true,
+  error:"Server belum mendapatkan format MP4 yang valid untuk tautan ini. Sumber mungkin sedang menolak pemeriksaan. Coba lagi setelah jeda, bukan berkali-kali langsung."};
+}
 function actualHeights(info){
   if(!info||typeof info!=="object")return [];
   const formats=Array.isArray(info.formats)?info.formats:[];
@@ -107,9 +120,11 @@ function createYoutubeMp4Service(options={}){
         output=await command([...common,input],17000);
       }catch(firstError){
         const message=String(firstError?.message||firstError);
-        // Do not retry private, age-gated, unavailable or login-gated videos.
-        if(/private|members.only|age.restrict|not available|unavailable in your|sign in|confirm you.re not a bot|login required/i.test(message))
-          throw new Error("YouTube menolak akses publik ke video ini: "+message.slice(0,170));
+        // Do not retry privacy, membership or provider bot-verification
+        // barriers with disguised clients. Give users an accurate cause.
+        const issue=metadataAccessIssue(message);
+        if(issue.code==="YOUTUBE_SOURCE_RESTRICTED"||issue.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED")
+          throw Object.assign(new Error(issue.error),{metadataIssue:issue});
         try{
           output=await command([...common,"--extractor-args","youtube:player_client=web,android",input],17000);
         }catch(secondError){
@@ -255,10 +270,9 @@ function createYoutubeMp4Service(options={}){
         const data=await infoFor(videoId);
         return send(res,200,{ok:true,...data,serverMux:true,maximumHeight:Math.max(0,...data.heights)});
       }catch(error){
-        const message=String(error?.message||error).slice(0,300);
-        const denied=/menolak akses publik|private|sign in|not available|age.restrict|login required/i.test(message);
-        return send(res,denied?422:502,{ok:false,code:denied?"YOUTUBE_SOURCE_RESTRICTED":"YOUTUBE_METADATA_UNAVAILABLE",
-          retryable:!denied,error:denied?"Video ini dibatasi oleh YouTube dan tidak dapat diperiksa sebagai sumber publik.":message});
+        const issue=error?.metadataIssue||metadataAccessIssue(error);
+        return send(res,issue.status,{ok:false,code:issue.code,retryable:issue.retryable,
+          error:issue.error,sourceId:videoId,diagnostic:"server-source-access"});
       }
     }
     if(pathname==="/youtube/mp4/jobs"&&req.method==="POST"){
@@ -313,4 +327,4 @@ function createYoutubeMp4Service(options={}){
   }
   return {handle,idValid,heightValid,actualHeights,close:()=>clearInterval(sweepTimer)};
 }
-module.exports={createYoutubeMp4Service,idValid,heightValid,actualHeights};
+module.exports={createYoutubeMp4Service,idValid,heightValid,actualHeights,metadataAccessIssue};

@@ -924,7 +924,20 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
   </aside>
   <div class="ary-ai-main">
    <div class="ary-ai-toolbar ary-ai-compact-toolbar">
-    <select id="aryAiMode" aria-label="Pilih mode"><option value="chat">Percakapan</option><option value="image">Buat gambar</option><option value="video" disabled>Video AI · perlu aktivasi</option><option value="voice">Voice over MP3</option><option value="music">Musik original MP3</option></select>
+    <div class="ary-ai-mode-switch" id="aryAiModeSwitch">
+      <button type="button" id="aryAiModeTrigger" class="ary-ai-mode-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="aryAiModeMenu">
+        <span id="aryAiModeLabel">✦ Percakapan</span><span aria-hidden="true">⌄</span>
+      </button>
+      <div id="aryAiModeMenu" class="ary-ai-mode-menu" role="group" aria-label="Pilih jenis tugas AI" hidden>
+        <p>Semua kemampuan dalam ARYANZZ AI. Kamu juga bisa mengetik perintah langsung.</p>
+        <button type="button" data-ai-mode="chat"><strong>✦ Percakapan</strong><small>Tanya, curhat, nalar, soal, file, coding</small></button>
+        <button type="button" data-ai-mode="image"><strong>🎨 Buat gambar</strong><small>Deskripsikan gambar yang diinginkan</small></button>
+        <button type="button" data-ai-mode="video"><strong>🎬 Buat video</strong><small>MP4 · hanya jika penyedia aktif</small></button>
+        <button type="button" data-ai-mode="voice"><strong>🎙️ Voice-over MP3</strong><small>Masukkan teks atau ide narasi</small></button>
+        <button type="button" data-ai-mode="music"><strong>🎹 Musik original MP3</strong><small>Deskripsikan genre, suasana, instrumen</small></button>
+      </div>
+      <select id="aryAiMode" class="ary-ai-mode-native" aria-label="Mode ARYANZZ internal" tabindex="-1" aria-hidden="true"><option value="chat">Percakapan</option><option value="image">Buat gambar</option><option value="video" disabled>Video AI · perlu aktivasi</option><option value="voice">Voice over MP3</option><option value="music">Musik original MP3</option></select>
+    </div>
     <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">Plugin <span aria-hidden="true">⌄</span></button>
     <details id="aryAiAdvanced" class="ary-ai-advanced">
      <summary id="aryAiAdvancedSummary">2.4 Topux · Rendah <span aria-hidden="true">⌄</span></summary>
