@@ -29,7 +29,7 @@ const client=read("public/ai-studio.js");
 assert.ok(client.includes("data.unmetered")&&client.includes("unmeteredSelected"));
 assert.ok(client.includes("ARYANZZLanguageStudio.applyCommand"));
 const html=read("public/index.html");
-assert.ok(html.includes('id="aiBrain"')&&html.includes('data-panel="aiBrain"'));
+assert.ok(html.includes('id="aiStudio"')&&!html.includes('id="aiBrain"')&&!html.includes('data-panel="aiBrain"'),"AI Brain is unified into ARYANZZ AI");
 assert.ok(!html.includes('id="languageStudio"'));
 assert.ok(!html.includes('data-panel="languageStudio"'));
 const lang=read("public/studio-avatar-language.js");
@@ -57,4 +57,4 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(kind==="pdf")assert.equal(header,"%PDF");
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
-console.log("PASS three truly free text profiles, preserved paid media, 120+ languages, AI Brain, 6 real document formats");
+console.log("PASS three truly free text profiles, preserved paid media, 120+ languages, unified AI Brain and real document formats");
