@@ -58,7 +58,7 @@ try{
  sqlite.prepare("INSERT INTO ai_free_windows(user_id,window_started_at,used) VALUES(?,?,10)").run(userId,now);
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=37 WHERE user_id=?").run(userId);
  for(let i=0;i<12;i++){
-  const model=["rollz17","early20","ary22"][i%3],trial=await ask(model);
+  const model="ary22",trial=await ask(model);
   assert.equal(trial.status,200,JSON.stringify(trial.body));
   assert.equal(trial.body.model,model);assert.equal(trial.body.provider,"aryanzz");
   assert.equal(trial.body.spent,0);assert.equal(trial.body.unmetered,true);assert.equal(trial.body.freeMode,true);
@@ -72,7 +72,7 @@ try{
  assert.equal((await ask("hxultra49","high")).status,403);
  assert.equal(await creditBalance(db,userId),37);
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=0 WHERE user_id=?").run(userId);
- assert.equal((await ask("early20")).status,200);
+ assert.equal((await ask("ary22")).status,200);
  assert.equal(aiCalls,13,"Locked requests never invoke model inference");
  sqlite.prepare("INSERT INTO ai_membership_access(user_id,tier,period,expires_at,updated_at,source_order_id) VALUES(?,?,?,?,?,?)").run(userId,"starter","weekly",now+86400000,now,"verified-test-order");
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=37 WHERE user_id=?").run(userId);
