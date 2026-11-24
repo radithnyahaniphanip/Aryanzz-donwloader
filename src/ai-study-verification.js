@@ -50,3 +50,25 @@ export function verifyDisplayedSPLDV(answer){
  const correct=checked.every(row=>Math.abs(row.a*x+row.b*y-row.c)<=1e-8);
  return {checked:true,correct,x,y,reason:correct?"VALIDATED_SUBSTITUTION":"SUBSTITUTION_MISMATCH"};
 }
+
+
+// Multiple domains can apply to a request; don't force a one-label classification.
+const DOMAINS=[
+ ["health",/\b(kesehatan|medis|diagnosis|gejala|obat|dosis|penyakit|farmasi|farmakologi|medical|symptom|medicine|terapi|gizi|nutrisi)\b/i,"KESEHATAN: Bedakan edukasi umum dari diagnosis individual, jelaskan bukti dan ketidakpastian, tandai kondisi gawat bila relevan. Jangan mengarang dosis, interaksi, hasil tes, atau kepastian klinis."],
+ ["finance",/\b(keuangan|investasi|saham|obligasi|anggaran|pajak|akuntansi|profit|margin|cash flow|bisnis|usaha|modal|laba|finance)\b/i,"KEUANGAN/BISNIS: Pisahkan asumsi dari data aktual, hitung dengan satuan dan periode yang konsisten, jelaskan risiko dan skenario. Jangan menjanjikan keuntungan. Jika diminta rencana, sertakan langkah, biaya, dan metrik yang relevan."],
+ ["law",/\b(hukum|legal|undang.undang|peraturan|kontrak|pidana|perdata|gugatan|hak cipta|regulasi|izin usaha|visa)\b/i,"HUKUM: Identifikasi yurisdiksi dan tanggal aturan, bedakan ketentuan hukum dari saran umum. Jangan menciptakan pasal, kutipan, atau kepastian hasil; gunakan sumber resmi bila tersedia."],
+ ["research",/\b(riset|penelitian|research|jurnal|skripsi|tesis|disertasi|metodologi|literatur|statistik|studi|hipotesis|artikel ilmiah)\b/i,"RISET: Rumuskan pertanyaan, metode, bukti, batasan dan kesimpulan. Bedakan sumber primer, sekunder dan interpretasi. Referensi harus nyata; jangan mengarang DOI, judul atau hasil penelitian."],
+ ["technology",/\b(teknologi|server|database|debug|bug|jaringan|deployment|komputer|software|hardware|api|programming|kode|coding|keamanan siber)\b/i,"TEKNOLOGI: Tunjukkan diagnosis, perubahan nyata, cara uji, keamanan dan kasus gagal. Jangan mengaku menjalankan kode atau menerbitkan aplikasi bila alat tidak mengonfirmasi keberhasilan."],
+ ["creative",/\b(cerita|naskah|narasi|novel|puisi|skenario|storyboard|desain|kreatif|konten|copywriting|promosi)\b/i,"KREATIF: Hasilkan karya yang diminta secara lengkap, bukan daftar nasihat membuatnya. Jaga gaya, audiens, alur, batasan, dan kontinuitas."],
+ ["practical",/\b(rencana|strategi|proyek|jadwal|perbaiki|pecahkan|implementasi|solusi|evaluasi|analisis|bandingkan)\b/i,"TUGAS PRAKTIS: Tentukan tujuan dan batasan, berikan hasil konkret, langkah berurutan dan cara mengecek keberhasilannya. Untuk perbandingan gunakan kriteria dan trade-off yang relevan."]
+];
+export function requiresCarefulReview(question){
+ const text=String(question||"");
+ return DOMAINS.some(([id,re])=>["health","finance","law","research","technology"].includes(id)&&re.test(text))||
+ /\b(verifikasi|audit|bukti|sumber|mendalam|analisis kompleks|langkah demi langkah)\b/i.test(text);
+}
+export function domainTaskGuidance(question){
+ const text=String(question||"");
+ const selected=DOMAINS.filter(([,re])=>re.test(text)).map(([, ,guide])=>guide).slice(0,4);
+ return " Tuntaskan hasil inti sesuai permintaan terbaru. Untuk tugas lintas bidang, gabungkan konsep yang relevan tanpa memaksakan bidang yang tidak diminta. Jangan mengulang pertanyaan atau menawarkan kemampuan yang tidak ada. Bila ada data hilang, buat asumsi eksplisit jika aman, atau tanyakan hanya detail yang benar-benar esensial. Jangan menyatakan suatu perhitungan, sumber, atau tindakan telah diverifikasi jika pemeriksaan itu tidak benar-benar dilakukan. "+selected.join(" ");
+}
