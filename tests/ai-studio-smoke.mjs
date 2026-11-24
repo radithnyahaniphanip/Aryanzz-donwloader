@@ -245,3 +245,15 @@ const editResult=await generateImageWithFallback({run:async(model,input)=>{
 }},"ubah gambar tadi jadi anime",{references});
 assert.equal(editResult.actualDimensions.width,1024);
 console.log("PASS reference edit intent, bounded reference validation and real multipart payload");
+
+const {withInferenceDeadline,isInferenceTimeout,basicGreeting,runLiveChat}=await import("../src/ai-inference.js");
+assert.equal(basicGreeting("halo ai"),"Halo! Aku ARYANZZ AI. Ada yang bisa kubantu hari ini?");
+assert.equal(basicGreeting("halo ai tolong analisis foto"),null);
+await assert.rejects(withInferenceDeadline(()=>new Promise(()=>{}),10),isInferenceTimeout);
+let stalledCalls=0;
+await assert.rejects(runChatInference({AI:{run:async()=>{stalledCalls++;return new Promise(()=>{});}}},"primary",{messages:[]},{fallback:"backup",timeoutMs:10}),isInferenceTimeout);
+assert.equal(stalledCalls,1,"Timeout must not start an additional potentially billable request");
+await assert.rejects(runLiveChat({AI:{run:async()=>new ReadableStream({start(){}})}},"primary",{messages:[]},()=>{},{timeoutMs:10}),isInferenceTimeout);
+const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\\n\\ndata: [DONE]\\n\\n'.replaceAll("\\\\n","\\n")));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
+assert.equal(doneStream.text,"Halo!");
+console.log("PASS greeting bypass, inference deadlines and terminal stream event without waiting for upstream EOF");
