@@ -9,7 +9,7 @@ import {creativeFallbackRoute} from "./ai-creative-backup.js";
 import {generatedMediaUrl,publicMediaErrorCode} from "./ai-generated-media.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
-import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
+import {needsImageReference,prepareImagePrompt,buildVisualRequest} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
 import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningDepthGuidance} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
@@ -1074,6 +1074,8 @@ export async function handleAIStudio(request,env){
   if(!env.AI?.run&&!configuredOpenAIImage(env))
    return reply({ok:false,code:"AI_IMAGE_PROVIDER_MISSING",error:"Belum ada penyedia gambar yang aktif."},503);
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
+  const visualRequest=buildVisualRequest(prompt);
+  if(visualRequest.aspectRatio==="unsupported")return reply({ok:false,code:"AI_IMAGE_RATIO_UNSUPPORTED",error:"Rasio gambar belum didukung. Pilih 16:9, 9:16, 1:1, 4:3, 3:4, 3:2 atau 2:3. Tidak ada kredit dipotong."},422);
   {const denied=await enforceContent(prompt);if(denied)return denied;}
   if(needsImageReference(prompt))return reply({ok:false,code:"AI_IMAGE_REFERENCE_REQUIRED",error:"Untuk membuat wajah atau foto dirimu yang sesuai, dibutuhkan foto referensi. Generator ini belum mendukung unggah foto referensi. Tidak ada kredit dipotong; gunakan deskripsi subjek fiktif jika ingin gambar baru."},422);
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
@@ -1095,14 +1097,14 @@ export async function handleAIStudio(request,env){
   try{
    // Subject-lock: never paraphrase or hallucinate a different person/scene
    // via a higher-tier reasoning model. Rendering receives the user's text.
-   const imagePrompt=prepareImagePrompt(prompt);
+   const imagePrompt=visualRequest.prompt;
    const renderSteps=Math.min(8,Math.max(1,Number(effort.steps)||4));
    // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
    // remains available if an individual image engine is unreachable.
    const premium=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id));
    const requestProvider=String(body?.imageProvider||"cloudflare");
    const ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env);
-   const useExternal=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
+   const useExternal=!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
    let render;
    if(useExternal){
     try{render=await createOpenAIImage(env,imagePrompt);}
@@ -1111,16 +1113,16 @@ export async function handleAIStudio(request,env){
      // invalid input must not trigger duplicate paid upstream calls.
      const reason=error?.category||aiErrorCategory(error);
      if(!env.AI?.run||!["CAPACITY","MODEL","INFERENCE"].includes(reason))throw error;
-     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
+     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions});
      render={...render,usingFallback:true,fallbackReason:reason};
     }
    }else{
     if(!env.AI?.run)throw Object.assign(new Error("AI_IMAGE_BINDING_MISSING"),{category:"AUTH"});
-    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps});
+    render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions});
    }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
    return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
-    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,
+    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
