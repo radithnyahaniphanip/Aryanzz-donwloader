@@ -185,9 +185,11 @@ function updateCost(){
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- $("aryAiCost").textContent=localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?cost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":"pesan"):
+ const cheapChat=credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
+ const displayedCost=cheapChat?1:cost;
+ $("aryAiCost").textContent=localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
- $("aryAiSend").title=hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
+ $("aryAiSend").title=cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -981,7 +983,8 @@ async function send(){
     if(data.freeMode&&data.free)free=data.free;
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
-     data.freeMode?"Saldo kurang: pertanyaan dijawab gratis oleh Topux · Rendah. Jatah "+(data.free?.remaining??"?")+"/10 per 5 jam.":
+     data.freeMode?"Kredit habis: sekarang memakai jatah gratis Topux Rendah. Tersisa "+(data.free?.remaining??"?")+"/10 pertanyaan setiap 5 jam.":
+     data.creditDowngraded?"Kredit masih ada tetapi kurang untuk model pilihan, jadi dijawab menggunakan Topux Rendah (1 kredit). Sisa saldo: "+data.credits+" kredit. Kuota gratis belum terpakai.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
      data.webSearched?"Jawaban dengan sumber internet tersimpan.":

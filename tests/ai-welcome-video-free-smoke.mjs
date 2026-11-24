@@ -92,8 +92,8 @@ assert.equal(requestedVideoSettings({prompt:"Video 9:16 10 detik",effort:"low"})
 const server=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),html=read("public/index.html");
 assert.ok(server.includes("chooseVideoModel(body,membership)")&&!server.includes('code:"AI_VIDEO_MEMBER_ONLY"'),
  "Video must be available to all membership tiers when credits suffice");
-assert.ok(server.includes('reserveFreeMessage(db,user.id)')&&server.includes('freeMode=true;profile=profileOf("topux")'),
- "Credit exhaustion must switch chat only to free Topux Low");
+assert.ok(server.includes('reserveFreeMessage(db,user.id)')&&server.includes('freeMode=true;')&&server.includes('currentBalance>0'),
+ "Only a zero-credit balance may consume free Topux Low chat; partial credit balances downgrade to the 1-credit model");
 assert.ok(server.includes("duration,resolution,aspect_ratio:ratio"),"Backend must pass duration and 9:16 ratio to Pruna");
 assert.ok(server.includes('["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p"'),
  "Ultra Extreme and Astra Max must not reduce resolution below Extreme");
