@@ -6,7 +6,8 @@ const backend=fs.readFileSync(new URL("../src/auth.js",import.meta.url),"utf8");
 const migration=fs.readFileSync(new URL("../migrations/0001_auth.sql",import.meta.url),"utf8");
 const deviceMigration=fs.readFileSync(new URL("../migrations/0002_trusted_devices.sql",import.meta.url),"utf8");
 const moderationMigration=fs.readFileSync(new URL("../migrations/0003_account_moderation.sql",import.meta.url),"utf8");
-assert.ok(backend.includes("api.resend.com/emails"),"Email codes must be sent by the configured provider");
+const emailProviderSource=fs.readFileSync(new URL("../src/auth-email-provider.js",import.meta.url),"utf8");
+assert.ok(emailProviderSource.includes("transmission.mailtarget.co/v1/layang/transmissions")&&emailProviderSource.includes("api.resend.com/emails"),"Email codes must be sent by Mailtarget or configured fallback");
 assert.ok(backend.includes("turnstile/v0/siteverify")&&backend.includes("validateLoginTurnstile(request,env,b?.turnstileToken)"),"Server login must verify Turnstile tokens with Cloudflare");
 assert.ok(backend.includes('limited(request, "login", 6, 600000)'),"Login must remain rate-limited");
 assert.ok(backend.includes("PBKDF2"),"Passwords must be hashed");
@@ -58,7 +59,7 @@ assert.ok(schemaMissingBody.missingTables.includes("auth_device_lock_accounts"))
 assert.equal(loginBody.registrationReady,false,"Online registration must wait for the email sender");
 assert.equal(loginBody.registrationEnabled,false);
 assert.equal(loginBody.publicAccess,true);
-assert.ok(loginBody.missingRegistration.includes("RESEND_API_KEY")&&loginBody.missingRegistration.includes("AUTH_EMAIL_FROM"));
+assert.ok(loginBody.missingRegistration.some(value=>value.includes("MAILTARGET_API_KEY")),"Missing email provider must be reported");
 
 const fullReady=await handleAuthRequest(new Request("https://aryanzz.example/api/auth/config"),{
   ...readyEnv,RESEND_API_KEY:"resend-secret",AUTH_EMAIL_FROM:"ARYANZZ <auth@example.com>"
