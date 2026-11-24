@@ -28,8 +28,7 @@ const tierForProfile=(id,period)=>{
 };
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
-// Legacy-branded profiles have a shared 10-message / 5-hour free trial;
- // advanced effort and requests beyond the allowance use ordinary credits.
+// Basic chat is free; advanced efforts require active membership and credits.
 export const UNMETERED_CHAT_MODELS=Object.freeze(["rollz17","early20","ary22"]);
 export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
@@ -106,8 +105,7 @@ export function priceForAI(profile,effort,kind){
  if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
  if(kind==="chat"&&isUnmeteredChatProfile(profile)){
-  // Only Low can use the shared trial quota. High reasoning is paid from
-  // the first request; the paid low fallback costs one credit after 10 uses.
+  // Basic is free; all other effort levels require membership and credits.
   if(effort.id==="basic")return 0;
   if(effort.id==="low")return 1;
   const effortIndex=Math.max(1,AI_EFFORTS.findIndex(e=>e.id===effort.id));
@@ -132,6 +130,24 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
    featuredModelId:state.active?featuredAiProfile(state):"ary22",cumulative:true}};
 }
+// The branded tiers share the real provider models. These budgets are ceilings,
+// not guarantees of output length, upstream quota, or successful verification.
+export const TIER_OUTPUT_CAPS=Object.freeze({throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
+export function tierGenerationBudget(profile,effort,{quickTask=false,codeTask=false}={}){
+ if(!profile||!effort)return 0;
+ if(effort.id==="basic")return codeTask?1200:1000;
+ if(quickTask&&!codeTask)return Math.min(1150,effort.output);
+ const cap=TIER_OUTPUT_CAPS[profile.id],rank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
+ if(!cap||rank<2)return codeTask?(rank===0?4300:Math.max(5200,effort.output)):Math.min(6200,effort.output);
+ const ratio=[0,0,.48,.60,.76,.9,1][rank]||0;
+ return Math.min(cap,Math.max(effort.output,codeTask?5500:0,Math.round(cap*ratio)));
+}
+export function resolveTierExecutionPlan(profile,effort,entitlement,task={}){
+ if(!canUseChatEffort(profile,effort,entitlement))return null;
+ const rank=AI_EFFORTS.findIndex(e=>e.id===effort.id),advanced=!!TIER_OUTPUT_CAPS[profile.id];
+ const thinking=task.quickTask?"minimal":rank>=4||advanced&&rank>=2?"high":rank>=2?"medium":task.fast?"minimal":"low";
+ return {profileId:profile.id,maxTokens:tierGenerationBudget(profile,effort,task),thinking,advanced};
+}
 export function modelRunOptions(profile,effort,system,messages){
  const intensity=Math.max(0,AI_EFFORTS.findIndex(v=>v.id===effort.id));
  const instruction=[
@@ -144,7 +160,7 @@ export function modelRunOptions(profile,effort,system,messages){
   "Pecah masalah kompleks ke komponen, validasi solusi dan berikan rekomendasi implementasi teruji tanpa mengklaim langkah yang belum dikerjakan."
  ][intensity];
  return {messages:[{role:"system",content:system+" "+instruction+" "+(profile.specialty||"")},...messages],
-  max_tokens:effort.output,temperature:effort.id==="low"?.45:.50};
+  max_tokens:tierGenerationBudget(profile,effort),temperature:effort.id==="low"?.45:.50};
 }
 
 
