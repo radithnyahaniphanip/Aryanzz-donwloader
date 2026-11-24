@@ -396,7 +396,14 @@ export async function handleAIStudio(request,env){
   return creativeFallbackRoute(request,env,{
    moderate:enforceContent,
    reserve:()=>quota(db,"user:"+user.id,"creative-fallback",3),
-   release:()=>releaseQuota(db,"user:"+user.id,"creative-fallback")
+   release:()=>releaseQuota(db,"user:"+user.id,"creative-fallback"),
+   scriptFromIdea:async idea=>{
+    const draft=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
+     messages:[{role:"system",content:"Buat naskah asli voice-over Bahasa Indonesia dari ide ini. 150–600 karakter. Naskah siap dibacakan: tanpa judul, daftar, Markdown, atau pertanyaan balik."},{role:"user",content:idea}],
+     max_completion_tokens:600,temperature:0.5
+    },{fallback:"@cf/google/gemma-4-26b-a4b-it",fast:true});
+    return String(draft?.text||"").slice(0,900);
+   }
   });
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id))});
