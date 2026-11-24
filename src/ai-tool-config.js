@@ -1,3 +1,4 @@
+import {capabilityCatalog} from "./ai-capability-registry.js";
 /* Owner-managed ARYANZZ AI menu metadata. Never execute code or arbitrary URLs
  * from database values; the actual tool dispatcher stays in the frontend allowlist.
  */
@@ -180,6 +181,6 @@ const CUSTOMISE_CONNECTORS=Object.freeze([
   {name:"Google Photos",icon:"🌼",group:"Media",desc:"Album foto",need:"Membutuhkan Google Photos OAuth dan izin media."},
   {name:"Adobe Express",icon:"🖼️",group:"Media",desc:"Desain dan media",need:"Membutuhkan integrasi Adobe resmi."}
  ]);
-export function getCustomiseCatalogPayload(){
- return {sections:[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}],connectors:CUSTOMISE_CONNECTORS.map(item=>({...item,connected:false,available:false})),skills:PERSONAL_SKILLS.map(({instruction,...item})=>item)};
+export function getCustomiseCatalogPayload(env={}){
+ return {capabilities:capabilityCatalog(env),sections:[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}],connectors:CUSTOMISE_CONNECTORS.map(item=>({...item,connected:false,available:false})),skills:PERSONAL_SKILLS.map(({instruction,...item})=>item)};
 }
