@@ -1075,7 +1075,8 @@ export async function handleAIStudio(request,env){
         // Do not retry quota errors or make a new request from the browser.
         if(disconnected||isInferenceTimeout(error)||((error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")&&!freeBackupReady))throw error;
         if(sent)emit({type:"recovering"});
-        model=(error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")?await freeBackup(error):await bufferedModel(true);
+        if(error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")model=await freeBackup(error);
+        else model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }
         return model;
