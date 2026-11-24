@@ -4,8 +4,10 @@
  "use strict";
  const intent=prompt=>{
   const t=String(prompt||"").toLowerCase();
-  return /\b(?:gambar|poster|infografis|visualisasi|diagram|image|picture)\b/i.test(t)&&
-   /\b(?:rumus|soal|matematika|persamaan|fisika|kimia|aljabar|geometri|formula|equation|math)\b/i.test(t);
+  // An explicit request for a formula sheet, not a question about making one.
+  const create=/^(?:(?:tolong|coba|please|bisa|bisakah|aku mau|aku ingin|saya mau)\s+){0,3}(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|gambarkan|gambarin|visualisasikan|desain|create)\s+/i;
+  return create.test(t)&&/\b(?:gambar|poster|infografis|visualisasi|diagram|image|picture)\b/i.test(t)&&
+   /\b(?:rumus|soal|matematika|mtk|persamaan|fisika|kimia|aljabar|geometri|formula|equation|math|trigonometri|integral|turunan)\b/i.test(t);
  };
  const clean=text=>String(text||"").replace(/\*\*|__|^#{1,5}\s+/gm,"")
   .replace(/\\\[|\\\]|\\\(|\\\)/g,"").trim();
