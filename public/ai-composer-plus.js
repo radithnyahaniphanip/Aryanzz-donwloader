@@ -150,7 +150,7 @@
     const choice=document.createElement("button");choice.type="button";choice.className="ary-ai-effort-option";
     // Do not show premium thinking enabled before the authenticated wallet
     // confirms the account's entitlement. A slow mobile network must fail closed.
-    const locked=opt.disabled||(window.ARYANZZAiWalletReady!==true&&opt.value!=="low");
+    const locked=opt.disabled||(window.ARYANZZAiWalletReady!==true&&opt.value!=="basic");
     choice.textContent=opt.textContent+(locked?" · 🔒":"");
     choice.disabled=locked;
     choice.setAttribute("aria-pressed",String(control.value===opt.value));
