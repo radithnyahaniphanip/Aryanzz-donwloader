@@ -57,7 +57,7 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  // Fail over once to the explicitly authorized, documented Workers AI text
  // model. Never scrape a website, fake premium output, or retry account quota.
  try{
-  const {chat_template_kwargs:_reasoningSetting,...fallbackInput}=input;
+  const {chat_template_kwargs:_reasoningSetting,reasoning_effort:_nativeEffort,...fallbackInput}=input;
   const alternative=await env.AI.run(fallback,{
    ...fallbackInput,max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
   });
