@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "../src/ai-math-verified.js";
 import {conversationContext} from "../src/ai-enhancements.js";
-import {classifyReasoningProfile,AI_PROFILES,AI_EFFORTS,priceForAI,profileOf,effortOf} from "../src/ai-models.js";
+import {classifyReasoningProfile,responseFormattingGuidance,AI_PROFILES,AI_EFFORTS,priceForAI,profileOf,effortOf} from "../src/ai-models.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const answer=solveVerifiedElementaryMath("Tentukan nilai x dari 2x + 7 = 15");
 assert.match(answer,/x = 4/);
@@ -73,3 +73,9 @@ assert.equal(AI_PROFILES.length,15);assert.equal(AI_EFFORTS.length,7);
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.ok(server.includes("adaptive.directive")&&server.includes('const liveEligible=adaptive.id!=="deep"'));
 console.log("PASS adaptive planning, existing credit pricing and audited complex-task path");
+
+for(const q of ["Tolong buatkan aplikasi","hitung detail luas","\x60\x60\x60js\nlet x=1;\n\x60\x60\x60"])assert.equal(classifyReasoningProfile(q).id,"deep",q);
+assert.match(responseFormattingGuidance({id:"deep"},"matematika"),/tabel Markdown/);
+assert.match(responseFormattingGuidance({id:"fast"},"halo"),/paragraf alami/);
+assert.match(responseFormattingGuidance({id:"deep"},"video"),/benar-benar mengonfirmasi hasil/);
+console.log("PASS adaptive formatting and verified artifact claims");
