@@ -6,7 +6,7 @@ import {createRequire} from "node:module";
 import {spawnSync} from "node:child_process";
 import {creativeFallbackRoute} from "../src/ai-creative-backup.js";
 const require=createRequire(import.meta.url);
-const {createCreativeFallbackService,makeMusicWav,landscapePlan,paintLandscape}=require("../integrations/scrapr-bridge/creative-fallback.cjs");
+const {createCreativeFallbackService,makeMusicWav,landscapePlan,paintLandscape,visualPlan,paintStudio}=require("../integrations/scrapr-bridge/creative-fallback.cjs");
 const {createApp}=require("../integrations/scrapr-bridge/server.cjs");
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const temp=mkdtempSync(path.join(tmpdir(),"aryanzz-creative-test-"));
@@ -23,6 +23,10 @@ try{
  assert.equal(landscapePlan("pantai malam").theme,"coast");
  assert.equal(landscapePlan("pantai malam").night,true);
  assert.equal(landscapePlan("kucing menari"),null);
+ const studio=visualPlan("buatkan video cinematic dong, harus ada tekstur dan model juga");
+ assert.equal(studio.theme,"studio3d");assert.equal(visualPlan("video 3D kucing"),null);
+ const studioFile=path.join(temp,"studio.ppm");paintStudio(studioFile,studio,1,160,90);
+ assert.ok(new Set(readFileSync(studioFile).subarray(14)).size>80);
  const first=path.join(temp,"scene1.ppm"),second=path.join(temp,"scene2.ppm");
  paintLandscape(first,plan,0,160,90);paintLandscape(second,plan,2,160,90);
  const image=readFileSync(first),other=readFileSync(second);
@@ -39,7 +43,7 @@ try{
  assert.equal(health.realFiles,true);
  assert.equal(health.premiumVideoAI,false);
  assert.deepEqual(health.modes,["voice","music","video"]);
- assert.equal(health.landscapeAnimation,true);
+ assert.equal(health.landscapeAnimation,true);assert.equal(health.studio3dAnimation,true);
  const malformed=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({kind:"invalid",prompt:"x"})});
  assert.equal(malformed.status,400);
@@ -92,7 +96,8 @@ try{
 }finally{await new Promise(resolve=>server.close(resolve));}
 const url="https://aryanzz.local/api/ai/creative/jobs",env={SCRAPR_BRIDGE_URL:"https://scrapr.example.org"};
 let reserved=0,released=0;
-const hooks={moderate:async()=>null,reserve:async()=>{reserved++;return true;},release:async()=>{released++;},
+const owned=new Set();
+const hooks={rememberJob:async id=>owned.add(id),ownsJob:async id=>owned.has(id),moderate:async()=>null,reserve:async()=>{reserved++;return true;},release:async()=>{released++;},
  scriptFromIdea:async()=> "Selamat datang. Semoga kisah hari ini membawamu menemukan semangat baru dan rasa percaya diri."};
 const originalFetch=globalThis.fetch;
 try{
@@ -113,7 +118,7 @@ try{
  assert.equal(csrf.status,403);
  assert.equal(reserved,1);
  globalThis.fetch=async(u,options)=>{
-  if(String(u).endsWith("/creative/health"))return Response.json({ok:true,landscapeAnimation:true});
+  if(String(u).endsWith("/creative/health"))return Response.json({ok:true,landscapeAnimation:true,studio3dAnimation:true});
   if(String(u).endsWith("/creative/jobs")){
    const input=JSON.parse(options.body);assert.equal(input.kind,"video");assert.equal(input.ratio,"9:16");
    return Response.json({ok:true,id:"22222222-2222-4222-8222-222222222222",status:"queued"},{status:202});
@@ -124,7 +129,9 @@ try{
  const landscape=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{origin:"https://aryanzz.local","content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pemandangan pantai",ratio:"9:16"})}),env,hooks);
  assert.equal(landscape.status,202);assert.equal(reserved,2);
  const range=await creativeFallbackRoute(new Request(url+"/22222222-2222-4222-8222-222222222222/file",{headers:{range:"bytes=0-1023"}}),env,hooks);
- assert.equal(range.status,206);assert.equal((await range.arrayBuffer()).byteLength,1024);
+ assert.equal(range.status,206);
+ const foreign=await creativeFallbackRoute(new Request(url+"/22222222-2222-4222-8222-222222222222/file"),env,{...hooks,ownsJob:async()=>false});
+ assert.equal(foreign.status,404,"another account cannot download private media");assert.equal((await range.arrayBuffer()).byteLength,1024);
  globalThis.fetch=async()=>Response.json({ok:true,landscapeAnimation:false});
  const notReady=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"pemandangan"})}),env,hooks);
  assert.equal(notReady.status,503);assert.equal(reserved,2,"Old title-card renderer must not consume quota");
