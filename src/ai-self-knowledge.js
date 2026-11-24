@@ -35,7 +35,7 @@ export function directCapabilityAnswer(question,env={},membership={},profile=nul
  const featurePatterns=[
   ["video",/\b(video|mp4|animasi|klip)\b/i],
   ["voice",/\b(voice.?over|tts|suara|narasi audio)\b/i],
-  ["speech",/\b(dikte|mikrofon|microphone|speech recognition|bacakan suara|pembacaan suara|read aloud)\b/i],
+  ["speech",/\b(dikte|mic|mikrofon|microphone|speech recognition|bacakan|baca jawaban|bacakan suara|pembacaan suara|read aloud)\b/i],
   ["music",/\b(musik|lagu original|komposisi musik)\b/i],
   ["image",/\b(gambar|image|ilustrasi|poster|logo|edit foto)\b/i],
   ["vision",/\b(foto|screenshot|analisis gambar|analisis foto)\b/i],
