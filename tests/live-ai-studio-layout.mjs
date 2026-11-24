@@ -222,6 +222,7 @@ async function check(browser,label,width,height,mobile){
    await efforts.filter({hasText:/Astra Max/i}).click();
    assert.equal(await page.locator("#aryAiEffort").inputValue(),"astra-max",
     "Selecting Astra Max from chat (+) must update the actual hidden effort control");
+   await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
    assert.match(await page.locator("#aryAiCost").textContent(),/60 Credits \/ video 5 dtk/);
    await page.locator("#aryAiVideoDuration").selectOption("20");
    assert.match(await page.locator("#aryAiCost").textContent(),/240 Credits \/ video 20 dtk/);
@@ -232,6 +233,27 @@ async function check(browser,label,width,height,mobile){
    await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
    console.log("PASS registered UI mock: 7 efforts, correct 5/20-second cost, 9-minute safe rejection");
+   // Free visual creation must be routed directly to the zero-credit renderer,
+   // never to the paid video provider. Keep all requests mocked in this guest QA.
+   let freeJobs=0;
+   const creativeId=uuid(501);
+   await page.route("**/api/ai/creative/jobs",async route=>{
+    const body=route.request().postDataJSON();freeJobs++;
+    assert.equal(body.kind,"video");assert.match(body.prompt,/pemandangan/i);
+    assert.equal(body.ratio,"9:16");
+    await route.fulfill({status:202,contentType:"application/json",body:JSON.stringify({ok:true,id:creativeId,status:"queued"})});
+   });
+   await page.route("**/api/ai/creative/jobs/"+creativeId,route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:creativeId,status:"ready",fileReady:true,duration:12})}));
+   await page.route("**/api/ai/creative/jobs/"+creativeId+"/file",route=>route.fulfill({status:404,body:"mock file: binary is tested separately"}));
+   await page.locator("#aryAiPrompt").fill("Buat video pemandangan pantai 9:16");
+   assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*12 dtk/);
+   await page.locator("#aryAiSend").click();
+   const freeResult=page.locator("#aryAiMessages .ary-ai-recovery").last();
+   await freeResult.locator("a[download]").waitFor({state:"visible",timeout:15000});
+   assert.equal(freeJobs,1);assert.equal(generatedVideos,0);
+   assert.equal(await page.locator("#aryAiPrompt").inputValue(),"");
+   assert.equal(await page.evaluate(()=>document.activeElement?.id==="aryAiPrompt"),false,"Completion must not reopen the mobile keyboard");
+   console.log("PASS free landscape prompt automatically submits one zero-credit job; no paid provider or forced keyboard focus");
 
 
 
