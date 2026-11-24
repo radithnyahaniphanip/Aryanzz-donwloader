@@ -1245,7 +1245,8 @@ async function send(){
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    stopThinking();const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered);
+    stopThinking();const localReply=["ARYANZZ Product Knowledge","ARYANZZ Math"].includes(data.engine);
+    const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered&&!localReply);
     if(file&&!data.partial)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     if(data.partial){const warning=document.createElement("small");warning.className="ary-ai-stream-interrupted";warning.textContent="Jawaban belum lengkap; ekspor otomatis dinonaktifkan.";response.append(warning);}
     if(outputFormat&&!data.partial){
@@ -1273,7 +1274,7 @@ async function send(){
      if(imported)response.dataset.codeTransferred="true";
     }
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
-    if(!liveDelivered)revealReply(response);else followLiveEdge();
+    if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
     if(file)window.ARYANZZFileWorkspace?.clear();
