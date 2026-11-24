@@ -115,13 +115,31 @@ function createYoutubeMp4Service(options={}){
             "; alternatif: "+String(secondError?.message||secondError).slice(0,120));
         }
       }
-      const info=JSON.parse(output);
+      let info=JSON.parse(output);
       if(String(info.id||"")!==id)throw Error("ID video tidak cocok.");
+      // A 200 metadata response can still lack downloadable formats because
+      // the default YouTube player client did not expose any. Attempt the
+      // documented alternative player once before declaring the list empty.
+      if(actualHeights(info).length===0){
+        try{
+          const alternative=JSON.parse(await command([
+            ...common,"--extractor-args","youtube:player_client=android,web",input
+          ],17000));
+          if(String(alternative.id||"")===id&&actualHeights(alternative).length)
+            info=alternative;
+        }catch(error){console.warn("[MP4] alternate_metadata_unavailable",String(error?.name||"Error").slice(0,40));}
+      }
       if(info.is_live||info.live_status==="is_live"||info.live_status==="is_upcoming")
         throw Error("LIVE dan video terjadwal belum didukung.");
       if(!Number.isFinite(Number(info.duration))||Number(info.duration)<=0||Number(info.duration)>MAX_DURATION)
         throw Error("Video dibatasi maksimal 30 menit untuk mengontrol sumber daya server.");
-      const result={id,title:sanitizedTitle(info.title),duration:Number(info.duration),heights:actualHeights(info)};
+      const formats=Array.isArray(info.formats)?info.formats:[];
+      const result={id,title:sanitizedTitle(info.title),duration:Number(info.duration),heights:actualHeights(info),
+        sourceVideoTracks:formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&Number(f.height)>0).length,
+        sourceAudioTracks:formats.filter(f=>f.acodec&&f.acodec!=="none").length};
+      if(!result.heights.length)result.reason=result.sourceVideoTracks&&result.sourceAudioTracks
+        ?"Sumber mengirim stream, tetapi pasangan format video/audio yang kompatibel belum ditemukan."
+        :"Sumber tidak menyediakan stream video+audio publik yang bisa disimpan; judul dan thumbnail saja bukan file MP4.";
       if(catalog.size>60)catalog.clear();
       catalog.set(id,{info:result,expires:now()+60000});
       return result;
