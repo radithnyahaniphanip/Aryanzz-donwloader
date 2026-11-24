@@ -99,5 +99,5 @@ console.log("PASS streaming-safe Markdown headings and exact code whitespace, pa
 
 assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('type:"recovering"'));
 assert.ok(browser.includes('event.type==="recovering"'));
-assert.ok(server.includes("directCapabilityAnswer(text,env)"));
+assert.ok(server.includes("directCapabilityAnswer(text,env,membership,capabilityProfile,capabilityEffort)"),"Capability answers must use current membership and selected model context.");
 console.log("PASS capability reply bypass and bounded stream recovery wiring");
