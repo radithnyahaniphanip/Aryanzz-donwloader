@@ -112,7 +112,7 @@ export function evaluateCapabilityAccess(id,profile,effort,entitlement={},status
  const unlocked=thresholdUnlocked&&technicalAvailable;
  let reason="";
  if(!technicalAvailable)reason="Fitur belum tersedia secara teknis ("+status+"); upgrade saja tidak akan mengaktifkannya.";
- else if(!thresholdUnlocked)reason="Perlu "+requiredModel.name+" atau model lebih tinggi, atau tingkat "+requiredEffort.label+" ke atas dengan membership aktif.";
+ else if(!thresholdUnlocked)reason=rule.mode==="both"?"Perlu "+requiredModel.name+" DAN tingkat "+requiredEffort.label+" atau lebih tinggi.":"Perlu "+requiredModel.name+" atau model lebih tinggi, ATAU tingkat "+requiredEffort.label+" ke atas dengan membership aktif.";
  return {minModelId:rule.minModel,minModelName:requiredModel.name,minModelRank:MODEL_RANK.get(rule.minModel)??0,
   minEffortId:rule.minEffort,minEffortLabel:requiredEffort.label,minEffortRank:EFFORT_RANK.get(rule.minEffort)??0,
   mode:rule.mode,modelEligible,effortEligible,thresholdUnlocked,technicalAvailable,unlocked,reason,
