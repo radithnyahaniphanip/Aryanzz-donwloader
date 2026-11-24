@@ -27,15 +27,17 @@ const tierForProfile=(id,period)=>{
 };
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
+// Legacy-branded profiles have a shared 10-message / 5-hour free trial;
+ // advanced effort and requests beyond the allowance use ordinary credits.
 export const UNMETERED_CHAT_MODELS=Object.freeze(["rollz17","early20","ary22"]);
 export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
  create("rollz17","ARYANZZ 1.7 Rollz","free",1,5,"@cf/zai-org/glm-4.7-flash",
-  "Percakapan santai, teman cerita dan pertanyaan sehari-hari tanpa kredit",{freeChat:true}),
+  "Obrolan santai dan curhat: 10 pesan gratis per 5 jam, lalu 1 kredit",{freeChat:true,freeWindowLimit:10}),
  create("early20","ARYANZZ 2.0 Early","free",1,5,"@cf/google/gemma-4-26b-a4b-it",
-  "Penjelasan ringan, ide kreatif dan bantuan belajar tanpa kredit",{freeChat:true}),
+  "Ide dan belajar: 10 pesan gratis per 5 jam, lalu 1 kredit",{freeChat:true,freeWindowLimit:10}),
  create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
-  "Menulis narasi, analisis teks dan percakapan personal tanpa kredit",{freeChat:true}),
+  "Narasi dan penalaran: 10 pesan gratis per 5 jam, lalu 1 kredit",{freeChat:true,freeWindowLimit:10}),
  create("topux","ARYANZZ 2.4 Topux","free",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
@@ -98,7 +100,13 @@ const BUDGET_EFFORT_FACTORS=Object.freeze({
 export function priceForAI(profile,effort,kind){
  if(!profile||!effort)return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
- if(kind==="chat"&&isUnmeteredChatProfile(profile))return 0;
+ if(kind==="chat"&&isUnmeteredChatProfile(profile)){
+  // Only Low can use the shared trial quota. High reasoning is paid from
+  // the first request; the paid low fallback costs one credit after 10 uses.
+  if(effort.id==="low")return 0;
+  const effortIndex=Math.max(1,AI_EFFORTS.findIndex(e=>e.id===effort.id));
+  return Math.min(8,effortIndex+1);
+ }
  const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
  const premiumStart=AI_PROFILES.findIndex(item=>item.id==="hxultra49");
  const affordable=index>=0&&index<premiumStart;
