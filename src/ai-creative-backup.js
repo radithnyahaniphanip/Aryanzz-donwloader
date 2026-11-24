@@ -15,6 +15,11 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
    /^(localhost|127\.|10\.|192\.168\.)|\.internal$|\.local$/i.test(base.hostname))throw Error("host");
  }catch{return response({ok:false,code:"CREATIVE_BACKEND_MISSING",error:"Mesin cadangan FFmpeg belum terhubung."},503);}
  const headers={accept:suffix.endsWith("/file")?"video/mp4, audio/mpeg":"application/json"};
+ // Forward a single bounded byte range for inline playback and seeking.
+ if(suffix.endsWith("/file")){
+  const range=request.headers.get("range");
+  if(range&&/^bytes=\d+-\d*$/.test(range))headers.range=range;
+ }
  const token=String(env.SCRAPR_BRIDGE_TOKEN||"");
  if(token)headers.authorization="Bearer "+token;
  let input,debited=false;
@@ -73,7 +78,7 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   if(debited&&!upstream.ok)await release();
   if(create&&input?.kind==="voice"&&input.text&&upstream.ok)
    body={...body,script:input.text.slice(0,1000)};
-  return response(body,[200,202,400,401,403,404,409,413,422,429,502,503].includes(upstream.status)?upstream.status:502);
+  return response(body,[200,202,400,401,403,404,409,413,416,422,429,502,503].includes(upstream.status)?upstream.status:502);
  }catch{
   if(debited)await release();
   return response({ok:false,code:"CREATIVE_BACKEND_UNAVAILABLE",
