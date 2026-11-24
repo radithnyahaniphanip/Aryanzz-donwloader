@@ -347,7 +347,7 @@
       if(["ACCOUNT_ALREADY_ACTIVATED","NOT_A_GUEST","PRIMARY_DEVICE_ACCOUNT"].includes(error.code)){
         mode("login");return say("Akun di perangkat ini sudah aktif. Silakan masuk dengan ID ARYANZZ dan password.",true);
       }
-      say("Pendaftaran belum berhasil: "+error.message,true);
+      say("Pendaftaran belum berhasil ("+(error.code||"UNKNOWN")+"): "+error.message,true);
     }finally{button.disabled=false;syncRegistrationMode();}
   }
   async function verifyRegister(event) {
