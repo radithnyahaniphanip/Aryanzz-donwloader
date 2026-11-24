@@ -3,6 +3,8 @@
  * Explicit owner enablement is required before paid upstream calls.
  */
 import {schoolSubject} from "./ai-study-verification.js";
+import {solveVerifiedArithmetic,solveVerifiedElementaryMath} from "./ai-math-verified.js";
+import {FIRST_PARTY_TOOL_DIRECTORY} from "./ai-tool-brain.js";
 export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","openrouter","ensemble"]);
 export const providerOf=value=>PROVIDER_IDS.includes(String(value||"aryanzz"))?String(value||"aryanzz"):null;
 export function providerStatus(env={}){
@@ -105,7 +107,7 @@ async function upstreamJson(url,apiKey,headers,body,{bearer=true}={}){
  }
  return json;
 }
-export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false}={}){
+export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false,thinking="low",toolUse=false}={}){
  const available=providerStatus(env);
  if(!["openai","anthropic","gemini","groq","openrouter"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
@@ -153,22 +155,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openrouter",finishReason:data?.choices?.[0]?.finish_reason||null};
  }
- if(provider==="gemini"){
-  const model=String(env.GEMINI_CHAT_MODEL||"gemini-3.1-flash-lite");
-  if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
-  const body={
-   contents:clean.filter(x=>x.role!=="system").map(x=>({role:x.role==="assistant"?"model":"user",parts:[{text:x.content}]})),
-   systemInstruction:{parts:[{text:clean.filter(x=>x.role==="system").map(x=>x.content).join("\n")||"Kamu ARYANZZ AI."}]},
-   generationConfig:{maxOutputTokens:limit,temperature:0.4}
-  };
-  const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent";
-  const data=await upstreamJson(url,String(env.GEMINI_API_KEY),{"x-goog-api-key":String(env.GEMINI_API_KEY)},body,{bearer:false});
-  const text=(Array.isArray(data.candidates)?data.candidates:[])
-   .flatMap(x=>Array.isArray(x?.content?.parts)?x.content.parts:[])
-   .filter(x=>typeof x?.text==="string").map(x=>x.text).join("\n").trim();
-  if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
-  return {text,model,provider:"gemini",fallback:false,finishReason:data.candidates?.[0]?.finishReason==="MAX_TOKENS"?"max_tokens":null};
- }
+ if(provider==="gemini")return runGeminiChat(env,conversation,{system,maxTokens:limit,thinking,toolUse:toolUse&&!freeOnly});
  const model=String(env.ANTHROPIC_CHAT_MODEL||"claude-sonnet-4-6");
  if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
  const messages=clean.filter(x=>x.role!=="system");
@@ -185,7 +172,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
 /** Sequential cross-provider recovery: 429 must try another configured,
  * authorized provider, not hammer the exhausted upstream. */
 export async function runFederatedChat(env,preferred,conversation,{system="",maxTokens=1300,
- allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6}={}){
+ allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6,thinking="low",toolUse=false}={}){
  const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
  const freeFirst=["groq","gemini","openrouter","aryanzz","openai","anthropic"];
@@ -194,7 +181,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
  const invoke=async id=>{
   const result=id==="aryanzz"?
    (typeof local==="function"?await local():Promise.reject(Object.assign(new Error("WORKERS_AI_MISSING"),{category:"AUTH"}))):
-   await callExternalChat(env,id,conversation,{system,maxTokens,freeOnly});
+   await callExternalChat(env,id,conversation,{system,maxTokens,freeOnly,thinking,toolUse:toolUse&&!ensemble});
   if(typeof validate==="function"&&!validate(result))
    throw Object.assign(new Error("AI_INCOMPLETE_PROVIDER_REPLY"),{category:"INFERENCE"});
   return result;
@@ -241,4 +228,87 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
  const category=failures.some(x=>x.category==="QUOTA")?"QUOTA":
   failures.some(x=>x.category==="AUTH")?"AUTH":"CAPACITY";
  throw Object.assign(new Error("AI_PROVIDERS_EXHAUSTED"),{category,attempts:failures.length});
+}
+
+
+// Gemini native REST integration. Only read-only, deterministic local tools
+// are callable here. Media, payments and account actions retain their own APIs.
+export function geminiThinkingConfig(model,level="low"){
+ const chosen=["minimal","low","medium","high"].includes(level)?level:"low";
+ if(/^gemini-3(?:[.-]|$)/.test(model))return {thinkingLevel:chosen.toUpperCase(),includeThoughts:false};
+ if(/^gemini-2\.5-flash(?:[.-]|$)/.test(model))return {thinkingBudget:{minimal:0,low:512,medium:1024,high:2048}[chosen],includeThoughts:false};
+ return undefined;
+}
+function geminiBody(env,conversation,system,maxTokens,thinking){
+ const model=String(env.GEMINI_CHAT_MODEL||"gemini-3.1-flash-lite");
+ if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
+ const clean=cleanedMessages(conversation,system);
+ const config=geminiThinkingConfig(model,thinking);
+ const limit=Math.max(250,Math.min(6200,Number(maxTokens)||1300));
+ return {model,body:{
+  contents:clean.filter(x=>x.role!=="system").map(x=>({role:x.role==="assistant"?"model":"user",parts:[{text:x.content}]})),
+  systemInstruction:{parts:[{text:clean.filter(x=>x.role==="system").map(x=>x.content).join("\n")||"Kamu ARYANZZ AI."}]},
+  generationConfig:{maxOutputTokens:limit,temperature:0.4,...(config?{thinkingConfig:config}:{})}
+ }};
+}
+function geminiPublicText(parts){return (Array.isArray(parts)?parts:[]).filter(p=>p?.thought!==true&&typeof p?.text==="string").map(p=>p.text).join("");}
+const geminiFunctions=[
+ {name:"calculate_exact",description:"Calculate explicit arithmetic or a supported linear equation using the deterministic ARYANZZ calculator.",parameters:{type:"OBJECT",properties:{expression:{type:"STRING"}},required:["expression"]}},
+ {name:"find_local_tool",description:"Find relevant existing ARYANZZ tool names. Returns information only; does not open a panel or change account settings.",parameters:{type:"OBJECT",properties:{query:{type:"STRING"}},required:["query"]}}
+];
+export function executeGeminiFunction(call){
+ const args=call?.args||{};
+ if(call?.name==="calculate_exact"&&typeof args.expression==="string"){
+  const result=solveVerifiedArithmetic(args.expression)||solveVerifiedElementaryMath(args.expression);
+  return result?{ok:true,result}:{ok:false,error:"Expression not supported by the exact calculator"};
+ }
+ if(call?.name==="find_local_tool"&&typeof args.query==="string"&&args.query.length<=200){
+  const query=args.query.toLowerCase();
+  return {ok:true,tools:FIRST_PARTY_TOOL_DIRECTORY.filter(x=>x.pattern.test(query)).slice(0,3).map(({name,description})=>({name,description})),executed:false};
+ }
+ return {ok:false,error:"Unsupported or invalid read-only tool"};
+}
+export async function runGeminiChat(env,conversation,{system="",maxTokens=1300,thinking="low",toolUse=false}={}){
+ if(!providerStatus(env).gemini)throw Object.assign(Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
+ const {model,body}=geminiBody(env,conversation,system,maxTokens,thinking);
+ const url="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent";
+ const request=()=>upstreamJson(url,String(env.GEMINI_API_KEY),{"x-goog-api-key":String(env.GEMINI_API_KEY)},body,{bearer:false});
+ if(toolUse)body.tools=[{functionDeclarations:geminiFunctions}];
+ let data=await request();
+ const candidate=data.candidates?.[0],parts=candidate?.content?.parts||[];
+ const calls=parts.filter(p=>p?.functionCall);
+ if(calls.length){
+  if(!toolUse||calls.length>4)throw Object.assign(Error("AI_TOOL_CALL_LIMIT"),{category:"INFERENCE"});
+  // Preserve original model content, including opaque thought signatures.
+  body.contents.push(candidate.content,{role:"user",parts:calls.map(p=>({functionResponse:{name:p.functionCall.name,...(p.functionCall.id?{id:p.functionCall.id}:{}),response:executeGeminiFunction(p.functionCall)}}))});
+  body.toolConfig={functionCallingConfig:{mode:"NONE"}};
+  data=await request();
+  if(data.candidates?.[0]?.content?.parts?.some(p=>p?.functionCall))throw Object.assign(Error("AI_TOOL_CALL_LIMIT"),{category:"INFERENCE"});
+ }
+ const text=geminiPublicText(data.candidates?.[0]?.content?.parts).trim();
+ if(!text)throw Object.assign(Error("AI_PROVIDER_EMPTY"),{category:"INFERENCE"});
+ return {text,model,provider:"gemini",fallback:false,finishReason:data.candidates?.[0]?.finishReason==="MAX_TOKENS"?"max_tokens":null};
+}
+export async function streamGeminiChat(env,conversation,{system="",maxTokens=1300,thinking="low"}={},onDelta){
+ if(!providerStatus(env).gemini)throw Object.assign(Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
+ const {model,body}=geminiBody(env,conversation,system,maxTokens,thinking);
+ const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":streamGenerateContent?alt=sse",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":String(env.GEMINI_API_KEY)},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(60000)});
+ if(!response.ok)throw providerProblem(response);
+ if(!response.body)throw Error("AI_STREAM_UNAVAILABLE");
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",answer="",finish="";
+ const consume=async line=>{
+  if(!line.startsWith("data:"))return;
+  const value=line.slice(5).trim();if(!value||value==="[DONE]")return;
+  const event=JSON.parse(value);if(event.error)throw Error("AI_STREAM_PROVIDER_FAILED");
+  const candidate=event.candidates?.[0];
+  if(candidate?.finishReason)finish=candidate.finishReason;
+  const delta=geminiPublicText(candidate?.content?.parts);
+  if(delta){if(answer.length+delta.length>60000)throw Error("AI_OUTPUT_TOO_LONG");answer+=delta;await onDelta(delta);}
+ };
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});if(buffer.length>1000000)throw Error("AI_STREAM_BUFFER_LIMIT");let i;while((i=buffer.indexOf("\n"))>=0){await consume(buffer.slice(0,i).replace(/\r$/,""));buffer=buffer.slice(i+1);}}
+  buffer+=decoder.decode();if(buffer.trim())await consume(buffer.trim());
+  if(!answer.trim()||!["STOP","MAX_TOKENS"].includes(finish))throw Error("AI_STREAM_INCOMPLETE");
+  return {text:answer.trim(),model,provider:"gemini",fallback:false,finishReason:finish==="MAX_TOKENS"?"max_tokens":null};
+ }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
