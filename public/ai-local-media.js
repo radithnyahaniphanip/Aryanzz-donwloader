@@ -32,14 +32,13 @@
    const remove=document.createElement("button");remove.type="button";remove.textContent="✕ Hapus";
    remove.addEventListener("click",clear);
    const media=document.createElement(kind==="video"?"video":"audio");
-   media.controls=true;media.preload="metadata";media.src=active.url;
+   media.controls=true;media.preload="metadata";media.playsInline=true;media.src=active.url;
    media.style.cssText="display:block;width:100%;max-height:185px;margin-top:7px";
-   chip.append(label,remove,media);
+   const details=document.createElement("details"),summary=document.createElement("summary");
+   summary.textContent=kind==="video"?"Pratinjau video":"Pratinjau audio";
+   details.append(summary,media);chip.append(label,remove,details);
   }
-  if(prompt&&!prompt.value.trim())
-   prompt.value=kind==="video"?
-    "Jelaskan isi video ini berdasarkan beberapa frame yang dapat dibaca. Beri catatan bagian yang tidak dapat diverifikasi.":
-    "Periksa format dan informasi berkas audio ini.";
+  // Keep attachments like photos: choose your own question, no prefilled prompt.
   prompt?.dispatchEvent(new Event("input",{bubbles:true}));
   return active;
  }
