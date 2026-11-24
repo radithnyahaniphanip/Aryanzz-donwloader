@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {solveVerifiedElementaryMath,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "../src/ai-math-verified.js";
+import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "../src/ai-math-verified.js";
 import {conversationContext} from "../src/ai-enhancements.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const answer=solveVerifiedElementaryMath("Tentukan nilai x dari 2x + 7 = 15");
@@ -43,7 +43,7 @@ assert.equal(rich.hideInternalTags("@cf/deepseek-ai/deepseek-v4.1-flash-1017").i
 assert.equal(rich.hideInternalTags("@deepseek").includes("@deepseek"),false);
 assert.ok(rich.hideInternalTags("@teman halo").includes("@teman"),"Never remove normal public mentions");
 const server=read("src/ai-studio.js"),browser=read("public/ai-studio.js"),html=read("public/index.html");
-assert.ok(server.includes("const verifiedMath=!codeTask&&!file?solveVerifiedElementaryMath(text):null"));
+assert.ok(server.includes("const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null"));
 assert.ok(server.includes("const quickTask=!verifiedMath&&isQuickChatQuestion(text"));
 assert.ok(server.includes("if(verifiedMath){"),"Math must bypass extra model turns and persist result");
 assert.ok(server.includes('if(!faster&&!mergeCode&&'),"Merging old code cannot waste time on a new plan");
@@ -57,3 +57,7 @@ assert.ok(browser.includes("image?(listed?.image??COST.image):exactMath?1:chatCo
 assert.ok(html.indexOf("/ai-rich-text.js")<html.indexOf("/ai-studio.js"),"Load renderer before chat app");
 assert.ok(!browser.includes('data.engine+" karena mesin pilihan gagal'),"Never display internal model path in status");
 console.log("PASS: instant exact linear math, quick chat, previous-code merge, safe math rendering and private provider labels");
+
+for(const [q,expected] of [["Hitung (2+3)*4","20"],["0.1+0.2","3/10 = 0.3"],["1/3+1/6","1/2 = 0.5"],["25%*800","200"],["-5+2","-3"]]){const answer=solveVerifiedArithmetic(q);assert.ok(answer?.split("\n")[0].endsWith(" = "+expected),q+": "+answer);assert.equal(rich.solveVerifiedArithmetic(q),answer,"UI pricing detector must match actual solver");}
+for(const q of ["1/0","2+alert(1)","2**3","24-11-2026","Apa itu 2+2?","(2+3"]){assert.equal(solveVerifiedArithmetic(q),null,q);assert.equal(rich.solveVerifiedArithmetic(q),null);}
+console.log("PASS exact rational arithmetic with browser/server parity");
