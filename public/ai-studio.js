@@ -895,6 +895,23 @@ async function send(){
  const vision=attachment?.kind==="images";
  const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const outputFormat=!vision?window.ARYANZZAutoArtifacts?.intent?.(text):null;
+ // A follow-up like "PDF" or "jadikan narasi tadi DOCX" exports the actual
+ // previous answer locally, without invoking or billing the model again.
+ const previousFormat=(text.match(/\\b(pdf|docx|word|xlsx|excel|txt|markdown|md|csv)\\b/i)||[])[1]?.toLowerCase();
+ const formatAlias={word:"docx",excel:"xlsx",markdown:"md"};
+ const reusePrevious=!!lastAnswer&&!vision&&!file&&!localMedia&&!!previousFormat&&
+  (/^(?:pdf|docx|word|xlsx|excel|txt|markdown|md|csv)$/i.test(text)||
+   /\\b(?:narasi|hasil|jawaban|teks)\\s+(?:tadi|sebelumnya)\\b/i.test(text));
+ if(reusePrevious){
+  const exportFormat=formatAlias[previousFormat]||previousFormat;
+  messages.querySelector(".ary-ai-empty")?.remove();
+  const card=addMessage("assistant","Berkas "+exportFormat.toUpperCase()+" dari jawaban sebelumnya siap disimpan.");
+  try{
+   window.ARYANZZAutoArtifacts.render(card,lastAnswer,exportFormat,"hasil-narasi-aryanzz",true);
+   prompt.value="";note("File "+exportFormat.toUpperCase()+" dibuat dari jawaban sebelumnya tanpa memotong kredit.");
+  }catch(error){note("Gagal membuat berkas: "+String(error?.message||error),true);}
+  return;
+ }
  if((vision&&file)||(localMedia&&(vision||file))){note("Kirim satu jenis lampiran pada tiap permintaan untuk menghindari salah pemrosesan.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
  const automatic=!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
