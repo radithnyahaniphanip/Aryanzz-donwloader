@@ -2,7 +2,7 @@
  * not independent proprietary foundation models. Only claim runtime readiness
  * from the actual provider status, never from catalog marketing.
  */
-import {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT,AI_PLAN_MODELS,publicAiCatalog} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT,AI_PLAN_MODELS,publicAiCatalog,profileOf,effortOf} from "./ai-models.js";
 import {buildAiProductCatalog,buildAiProductBrainContext,evaluateCapabilityAccess} from "./ai-product-catalog.js";
 const periodLabel={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
 const tierLabel={free:"Gratis",starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
