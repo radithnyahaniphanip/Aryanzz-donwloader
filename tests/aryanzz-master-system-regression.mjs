@@ -21,3 +21,18 @@ assert.ok(hub.includes("serverConnectors||OPTIONAL_PLUGINS"));
 assert.ok(backend.includes("runFederatedChat(env"));
 assert.ok(backend.includes("visibleAiCredits"));
 console.log("PASS Master System catalog synchronization and existing entitlement integration");
+
+const {runAryanzzUnifiedPipeline}=await import("../src/ai-unified-core.js");
+const events=[];
+let persisted=false;
+const final=await runAryanzzUnifiedPipeline({prompt:"Buat artikel untuk canvas",emit:e=>events.push(e),
+ generate:async()=>({text:"Artikel lengkap"}),
+ complete:async model=>{persisted=true;return Response.json({ok:true,message:{content:model.text}});}});
+assert.equal(persisted,true);assert.equal(final.message.content,"Artikel lengkap");
+assert.deepEqual(events.map(e=>e.type==="status"?e.stage:e.type),["perceive","plan","generate","verify","artifact","finalize","done"]);
+assert.equal(events.find(e=>e.type==="artifact").data.ready,false);
+const failureEvents=[];
+await assert.rejects(runAryanzzUnifiedPipeline({prompt:"Buat PDF",emit:e=>failureEvents.push(e),
+ generate:async()=>({text:"x"}),complete:async()=>{throw Error("storage failure");}}));
+assert.ok(!failureEvents.some(e=>e.type==="artifact"||e.type==="done"));
+console.log("PASS unified pipeline persists before artifact metadata or final completion");
