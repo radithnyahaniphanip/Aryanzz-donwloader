@@ -1425,7 +1425,7 @@ const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&
 function exportFile(){
  if(!lastAnswer){note("Belum ada jawaban teks untuk dijadikan file.",true);return;}
  const kind=$("aryAiFileFormat").value;
- if(["pdf","docx","xlsx"].includes(kind)){
+ if(["pdf","docx","xlsx","pptx"].includes(kind)){
   try{
    const blob=window.ARYANZZAutoArtifacts?.create?.(lastAnswer,kind);
    if(!blob)throw Error("Modul ekspor belum tersedia.");
