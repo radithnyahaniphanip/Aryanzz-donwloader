@@ -167,8 +167,9 @@ function updateCost(){
  const localMedia=window.ARYANZZLocalMedia?.current?.();
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
  const enhanceLocal=photoAttachment?.kind==="images"&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
- const automatic=!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=localMedia?"chat":automatic?.kind||mode.value;
+ const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
+ const automatic=!formulaPoster&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=formulaPoster||localMedia?"chat":automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -191,7 +192,7 @@ function updateCost(){
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
  const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
  const displayedCost=unmeteredChat?0:cheapChat?1:cost;
- $("aryAiCost").textContent=unmeteredChat?"Gratis · 0 kredit · tanpa kuota 10 pesan":localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
+ $("aryAiCost").textContent=formulaPoster?(unmeteredChat?"Gambar rumus PNG · gratis (model chat)":"Gambar rumus PNG · "+displayedCost+" Credits chat"):unmeteredChat?"Gratis · 0 kredit · tanpa kuota 10 pesan":localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=unmeteredChat?"Kirim chat gratis tanpa mengurangi saldo atau jatah 10 pertanyaan":cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
