@@ -192,9 +192,9 @@ async function check(browser,label,width,height,mobile){
    await page.route("**/api/ai/wallet",async route=>route.fulfill({
     status:200,contentType:"application/json",
     body:JSON.stringify({ok:true,balance:1000,membership:{tier:"free",active:false,period:null},
-      qaTestAvailable:false,free:{remaining:10,max:10,resetsAt:Date.now()+5*3600000,active:true},
-      catalog:{models:[{id:"topux",name:"ARYANZZ 2.4 Topux",minPeriod:"free",unlocked:true}],
-      efforts:[{id:"low"},{id:"medium"},{id:"high"},{id:"extreme"},{id:"hard-extreme"},{id:"ultra-extreme"},{id:"astra-max"}],costs:[]}})
+      qaTestAvailable:false,free:{mode:"basic",windowLimit:false,active:true},
+      catalog:{models:[{id:"ary22",name:"ARYANZZ 2.2",minPeriod:"free",freeChat:true,unlocked:true},{id:"topux",name:"ARYANZZ 2.4 Topux",minPeriod:"weekly",unlocked:false}],
+      efforts:["basic","low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>({id,label:id==="basic"?"Dasar (Gratis)":id,unlocked:id==="basic"})),costs:[]}})
    }));
    await page.route("**/api/ai/video",async route=>{generatedVideos++;await route.fulfill({
     status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
@@ -216,12 +216,11 @@ async function check(browser,label,width,height,mobile){
    const choices=await efforts.evaluateAll(nodes=>nodes.map(x=>({
     text:x.textContent.trim(),disabled:x.disabled
    })));
-   assert.equal(choices.length,7,"Chat (+) thinking menu must list all seven video effort levels");
-   assert.ok(choices.every(x=>!x.disabled),
-    "Free registered 1000-credit account must see all seven video abilities: "+JSON.stringify(choices));
-   await efforts.filter({hasText:/Astra Max/i}).click();
-   assert.equal(await page.locator("#aryAiEffort").inputValue(),"astra-max",
-    "Selecting Astra Max from chat (+) must update the actual hidden effort control");
+   assert.equal(choices.length,8,"Basic plus seven paid effort levels");
+   assert.equal(choices.filter(x=>!x.disabled).length,1,"Free account may use Basic only, even with bonus credit");
+   assert.match(choices.find(x=>!x.disabled).text,/Dasar/);
+   assert.equal(await page.locator("#aryAiEffort").inputValue(),"basic");
+   assert.equal(await page.locator('#aryAiModel option[value="topux"]').isDisabled(),true);
    await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiVideoDuration").selectOption("20");
@@ -232,7 +231,7 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiSend").click();
    await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
-   console.log("PASS registered UI mock: 7 efforts, local-only zero-credit cost, 9-minute safe rejection");
+   console.log("PASS registered UI mock: Basic only plus 7 locked efforts, local-only zero-credit cost, 9-minute safe rejection");
    // Free visual creation must be routed directly to the zero-credit renderer,
    // never to the paid video provider. Keep all requests mocked in this guest QA.
    let freeJobs=0;
