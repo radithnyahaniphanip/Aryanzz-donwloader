@@ -244,7 +244,7 @@ const checks=[
   ["V80.0 platform picker uses a five-column CSS grid with no horizontal scroll",downloaderCss.includes("grid-template-columns:repeat(5,minmax(0,1fr))!important")&&downloaderCss.includes("overflow:visible!important")&&downloaderCss.includes("min-width:0!important")],
   ["V80.0 narrow-screen overrides no longer force 74px platform cards or nowrap labels",v674Css.includes(".v736-platform{min-width:0}")&&v674Css.includes(".v736-platform span:last-child{white-space:normal}")&&!v674Css.includes("min-width:74px")],
   ["V93.0 platform logos use branded icon tiles and responsive labels",downloaderCss.includes(".v736-logo{")&&downloaderCss.includes(".v736-instagram{")&&downloaderCss.includes("overflow-wrap:anywhere")&&(html.match(/data-platform=/g)||[]).length===21&&html.includes('data-platform="all"')],
-  ["V80.0 Reddit short video host v.redd.it routes through the Reddit provider",workerSource.includes('"v.redd.it":"reddit"')&&workerSource.includes('id:"reddit",domains:["reddit.com","redd.it","v.redd.it"]')],
+  ["V80.0 Reddit short video host v.redd.it routes through the shared Reddit provider catalog",platformCatalog.includes('"id":"reddit"')&&platformCatalog.includes('"domains":["reddit.com","redd.it","v.redd.it"]')&&workerSource.includes("function platformIdForUrl(raw)")&&workerSource.includes("platformForHost(new URL(raw).hostname)?.id")],
 
 
   ["V80.1 Image Studio editor controls and client-side export are present",html.includes('id="imageStudioFile"')&&html.includes('id="imageEditorCanvas"')&&html.includes('id="imageExport"')&&imageStudioJs.includes("createImageBitmap")&&imageStudioJs.includes("canvas.toBlob")],
