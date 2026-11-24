@@ -88,3 +88,35 @@ export function contextualTaskText(message,prior=[]){
  }
  return text;
 }
+
+
+// Educational depth and vocational context are independent from subject.
+export function learningLevel(question){
+ const t=String(question||"");
+ // Avoid confusing D3 vitamins, S2 model names or scientific variables with degrees.
+ if(/\b(?:s3|doktoral|doktor|ph\.?d\.?|disertasi)\b/i.test(t)&&/\b(?:kuliah|jenjang|mahasiswa|riset|penelitian|tingkat|program|disertasi|doktoral|ph\.?d\.?|s3)\b/i.test(t))return "doctoral";
+ if(/\b(?:s2|magister|pascasarjana|tesis|master degree)\b/i.test(t))return "graduate";
+ if(/\b(?:d[1-4]|diploma|vokasi|politeknik)\b/i.test(t)&&/\b(?:jurusan|kuliah|mahasiswa|jenjang|tingkat|semester|diploma|vokasi|politeknik)\b/i.test(t))return "vocational";
+ if(/\b(?:s1|sarjana|universitas|perguruan tinggi|kuliah|mahasiswa|skripsi)\b/i.test(t))return "undergraduate";
+ if(/\b(?:smk|mak|sekolah menengah kejuruan)\b/i.test(t))return "vocational";
+ if(/\b(?:sma|madrasah aliyah|kelas\s*(?:10|11|12|x|xi|xii))\b/i.test(t))return "upper-secondary";
+ if(/\b(?:smp|mts|kelas\s*(?:7|8|9|vii|viii|ix))\b/i.test(t))return "lower-secondary";
+ if(/\b(?:sd|sekolah dasar|madrasah ibtidaiyah|kelas\s*(?:[1-6]|i|ii|iii|iv|v|vi))\b/i.test(t))return "primary";
+ if(/\b(?:pekerjaan|tempat kerja|profesional|industri|karier|karir|teknisi|operator|karyawan|wawancara kerja)\b/i.test(t))return "professional";
+ return "adaptive";
+}
+export function learningDepthGuidance(question){
+ const level=learningLevel(question);
+ const detail={
+  primary:"SD: gunakan bahasa konkret, langkah pendek, ilustrasi sederhana dan contoh keseharian.",
+  "lower-secondary":"SMP: jelaskan hubungan sebab-akibat, istilah dasar, latihan dan pemeriksaan jawaban.",
+  "upper-secondary":"SMA: gunakan teori, notasi, model dan penalaran konseptual sesuai materi; hubungkan dengan praktik.",
+  vocational:"SMK/Diploma: gabungkan teori, SOP, alat/bahan, toleransi, keselamatan kerja, troubleshooting dan contoh industri sesuai jurusan.",
+  undergraduate:"S1: jelaskan landasan teori, derivasi jika relevan, metode, asumsi, penerapan dan batasan.",
+  graduate:"S2: bandingkan pendekatan, evaluasi bukti dan metodologi, analisis kritis dan alternatif; jangan menciptakan referensi.",
+  doctoral:"S3: kaji kesenjangan pengetahuan, kontribusi, validitas metode, ketidakpastian, replikasi dan batas inferensi; jangan mengklaim kebaruan tanpa bukti.",
+  professional:"PROFESIONAL: hasil yang dapat dipakai, langkah implementasi, risiko, kontrol mutu, keselamatan dan kriteria keberhasilan.",
+  adaptive:"Sesuaikan kedalaman dengan kemampuan yang tampak dari pertanyaan; jangan mengarang jenjang pengguna."
+ }[level];
+ return " "+detail+" Untuk semua mata pelajaran, program studi, dan profesi: tentukan apa yang diminta, bedakan konsep, data, asumsi dan metode; jawab persoalan sampai hasil akhir. Bila diminta visual, susun label, rumus, satuan dan hubungan antarkomponen secara konsisten. Untuk bidang teknik/koding/3D, jelaskan struktur aset, geometri, material, tekstur, dependensi, pengujian dan batasan runtime sesuai tugas. Jangan mengaku menjalankan MCP, membuat model 3D, merender atau menguji perangkat jika belum tersedia alat yang mengonfirmasi. ";
+}
