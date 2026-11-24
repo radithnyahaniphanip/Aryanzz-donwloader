@@ -311,3 +311,9 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio #aryAiTierCompare{max-height:40dvh;overflow:auto;display:grid;gap:8px;padding:6px 0}
 #aiStudio #aryAiTierCompare section{padding:8px;border:1px solid rgba(140,160,190,.28);border-radius:8px}
 #aiStudio #aryAiTierCompare small{display:block;opacity:.85}
+
+#aiStudio .ary-ai-stat-chart{display:grid;gap:8px;margin:12px 0;min-width:0}
+#aiStudio .ary-ai-stat-row{display:grid;gap:4px;font-size:12px}
+#aiStudio .ary-ai-stat-track{position:relative;height:10px;border-radius:6px;background:rgba(140,160,190,.2);overflow:hidden}
+#aiStudio .ary-ai-stat-bar{position:absolute;height:100%;border-radius:6px;background:#4c97b6}
+#aiStudio .ary-ai-research-status{display:block;margin-top:8px;font-size:11px;opacity:.85}
