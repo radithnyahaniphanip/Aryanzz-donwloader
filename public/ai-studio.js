@@ -34,6 +34,7 @@ function videoRequestedDuration(text){
 }
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
+const freeLandscapeIntent=text=>/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/\bpremium\b|fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""));
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
@@ -220,7 +221,7 @@ function updateCost(){
   !window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZRichText?.isElementaryEquation?.(text)===true;
  const cost=localMedia?(localMedia.kind==="video"?15:0):
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
-  video?videoCostNow():music?60:voice?(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
+  video?(freeLandscapeIntent(text)?0:videoCostNow()):music?60:voice?(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
  const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
@@ -723,10 +724,10 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
 }
 // Genuine but deliberately modest, free creative recovery. User confirms the
 // fallback; we never silently swap a premium AI video for a title-card clip.
-function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVersion){
+function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVersion,automatic=false){
  if(!["video","voice","music"].includes(kind)||requestedView!==viewVersion)return;
- const names={video:"MP4 tipografi 12 detik + musik sintetis",voice:"MP3 voice-over sintetis",music:"MP3 instrumental original sederhana"};
- const card=addMessage("assistant","Penyedia media premium belum berhasil membuat file. Alternatif yang bisa dicoba: "+names[kind]+
+ const names={video:"Animasi pemandangan sinematik 12 detik + musik original",voice:"MP3 voice-over sintetis",music:"MP3 instrumental original sederhana"};
+ const card=addMessage("assistant",(automatic?"Aku akan membuat animasi visual pemandangan dengan tiga adegan, gerakan kamera dan musik original. ":"Penyedia media premium belum berhasil membuat file. Alternatif yang bisa dicoba: ")+names[kind]+
   ". Ini generator cadangan lokal Railway, bukan kualitas model video/musik AI premium. Maksimal 3 file gratis per akun setiap hari.");
  const bubble=card.querySelector(".ary-ai-bubble");
  const panel=document.createElement("div");panel.className="ary-ai-recovery";
@@ -740,7 +741,7 @@ function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVers
   info.textContent="Menyiapkan pekerjaan media cadangan…";
   try{
    const job=await post("creative/jobs",{kind,prompt:String(source||"").slice(0,900),
-    text:kind==="voice"?String(voiceScript||"").slice(0,1100):""});
+    text:kind==="voice"?String(voiceScript||"").slice(0,1100):"",ratio:/\b9\s*:\s*16\b/.test(source)?"9:16":/\b1\s*:\s*1\b/.test(source)?"1:1":/\b16\s*:\s*9\b/.test(source)?"16:9":videoRatio?.value||"16:9"});
    if(!/^[a-f0-9-]{36}$/.test(String(job.id||"")))throw Error("Server tidak memberikan ID pekerjaan valid.");
    let ready=null;
    for(let attempt=0;attempt<90;attempt++){
@@ -749,7 +750,7 @@ function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVers
     const state=await api("creative/jobs/"+job.id);
     if(state.status==="failed")throw Error(state.error||"Generator cadangan gagal.");
     if(state.status==="ready"&&state.fileReady){ready=state;break;}
-    info.textContent="Membuat file "+kind.toUpperCase()+" asli di server…";
+    info.textContent=kind==="video"?"Merender adegan, gerakan kamera, dan soundtrack MP4…":"Membuat file "+kind.toUpperCase()+" asli di server…";
    }
    if(!ready)throw Error("Batas waktu generator cadangan tercapai. File belum siap.");
    const url="/api/ai/creative/jobs/"+job.id+"/file";
@@ -768,12 +769,13 @@ function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVers
     details.append(summary,paragraph);panel.append(details);
    }
    info.textContent="File sudah selesai dibuat. Simpan sebelum tautan kedaluwarsa (10 menit).";
-   button.hidden=true;note("Media cadangan siap diunduh. Tidak ada kredit AI yang dipotong.");
+   button.hidden=true;followLiveEdge();note("Media cadangan siap diunduh. Tidak ada kredit AI yang dipotong.");
   }catch(error){
    info.textContent="Cadangan belum berhasil: "+String(error?.message||error).slice(0,220);
    button.disabled=false;note(info.textContent,true);
-  }
+  }finally{if(automatic)setBusy(false);}
  });
+ if(automatic)button.click();
 }
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
@@ -1030,9 +1032,15 @@ async function send(){
   note("Voice premium memerlukan kredit dan penyedia aktif. Suara sintetis MP3 cadangan dapat dicoba tanpa kredit.",true);
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
+ if(video&&!attachment&&!file&&!localMedia&&freeLandscapeIntent(text)){
+  if(document.activeElement===prompt)prompt.blur();
+  followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
+  addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
+  offerCreativeFallback("video",text,"",viewVersion,true);return;
+ }
  if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
  if(video&&(!videoEnabled||credits<videoCostNow())){
-  note("Video generatif premium memerlukan kredit dan penyedia aktif. Tersedia MP4 tipografi 12 detik sebagai alternatif gratis.",true);
+  note("Video generatif premium memerlukan kredit dan penyedia aktif. Alternatif gratis mendukung animasi pemandangan 12 detik.",true);
   offerCreativeFallback("video",text,"",viewVersion);return;
  }
  // Credits and model restrictions are validated on the server for all accounts.
