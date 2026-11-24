@@ -46,6 +46,24 @@ const rememberedThread=()=>{
 const rememberThread=id=>{
  try{if(id)localStorage.setItem(LAST_THREAD_STORAGE,id);else localStorage.removeItem(LAST_THREAD_STORAGE);}catch{}
 };
+// Follow new content only while the reader is at the live edge.
+let followReply=true,programmaticTop=null,lastTouchY=null;
+messages.style.overflowAnchor="none";
+const nearLiveEdge=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<=56;
+function followLiveEdge(force=false){
+ if(force)followReply=true;
+ if(!followReply)return;
+ const top=Math.max(0,messages.scrollHeight-messages.clientHeight);
+ if(Math.abs(messages.scrollTop-top)>1){programmaticTop=top;messages.scrollTop=top;programmaticTop=messages.scrollTop;}
+}
+messages.addEventListener("scroll",()=>{
+ if(programmaticTop!==null&&Math.abs(messages.scrollTop-programmaticTop)<=2){programmaticTop=null;return;}
+ programmaticTop=null;followReply=nearLiveEdge();
+},{passive:true});
+messages.addEventListener("wheel",e=>{if(e.deltaY<0){followReply=false;programmaticTop=null;}},{passive:true});
+messages.addEventListener("touchstart",e=>{lastTouchY=e.touches[0]?.clientY??null;},{passive:true});
+messages.addEventListener("touchmove",e=>{const y=e.touches[0]?.clientY;if(y!=null&&lastTouchY!=null&&y-lastTouchY>4){followReply=false;programmaticTop=null;}lastTouchY=y??null;},{passive:true});
+messages.addEventListener("touchend",()=>{lastTouchY=null;},{passive:true});
 const asText=v=>String(v??"");
 function note(message,bad=false){status.textContent=message;status.dataset.error=bad?"true":"false";}
 async function api(path,options={}){
@@ -370,7 +388,7 @@ function thinkingIndicator(){
  const dots=document.createElement("span");dots.className="ary-ai-thinking-dots";dots.setAttribute("aria-hidden","true");
  for(let i=0;i<3;i++)dots.append(document.createElement("i"));
  const timerText=document.createElement("small");timerText.className="ary-ai-thinking-clock";timerText.textContent="0 dtk";
- bubble.append(phrase,dots,timerText);wrap.append(label,bubble);messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ bubble.append(phrase,dots,timerText);wrap.append(label,bubble);messages.append(wrap);followLiveEdge();
  const started=Date.now();
  const ticker=setInterval(()=>{if(wrap.isConnected)timerText.textContent=Math.floor((Date.now()-started)/1000)+" dtk";},1000);
  return ()=>{clearInterval(ticker);wrap.remove();};
@@ -378,7 +396,8 @@ function thinkingIndicator(){
 // This shows real elapsed time, never fabricated private reasoning traces.
 // Finished answer text is revealed smoothly, without delaying file outputs.
 function revealReply(card){
- if(!card?.isConnected||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)return;
+ if(!card?.isConnected)return;
+ if(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){followLiveEdge();return;}
  const bubble=card.querySelector(".ary-ai-bubble");if(!bubble)return;
  const walker=document.createTreeWalker(bubble,NodeFilter.SHOW_TEXT),nodes=[];let node;
  while((node=walker.nextNode())){
@@ -386,11 +405,10 @@ function revealReply(card){
   if(node.textContent?.length)nodes.push({node,original:node.textContent});
  }
  const total=nodes.reduce((n,item)=>n+item.original.length,0);
- if(!total)return;
- if(total>9000){bubble.classList.add("ary-ai-answer-fade");return;}
+ if(!total){followLiveEdge();return;}
  for(const item of nodes)item.node.textContent="";
  bubble.setAttribute("aria-busy","true");
- const duration=Math.min(2300,Math.max(480,total*2.1)),started=performance.now();
+ const duration=Math.min(14000,Math.max(650,total*5)),started=performance.now();
  let previous=-1;
  const frame=now=>{
   if(!card.isConnected){bubble.removeAttribute("aria-busy");return;}
@@ -399,12 +417,12 @@ function revealReply(card){
    let remaining=shown;
    for(const item of nodes){const count=Math.min(remaining,item.original.length);
     item.node.textContent=item.original.slice(0,count);remaining-=count;}
-   previous=shown;messages.scrollTop=messages.scrollHeight;
+   previous=shown;followLiveEdge();
   }
   if(shown<total)requestAnimationFrame(frame);
   else bubble.removeAttribute("aria-busy");
  };
- requestAnimationFrame(frame);
+ followLiveEdge();requestAnimationFrame(frame);
 }
 const MEDIA_MARKER="ARYANZZ_MEDIA_V1:";
 function parseSavedMedia(content){
@@ -437,7 +455,7 @@ function renderSavedMedia(bubble,media){
  const notice=document.createElement("small");notice.textContent="Tautan penyedia bisa kedaluwarsa. Simpan file ke perangkat agar tidak hilang.";
  bubble.append(notice);
 }
-function addMessage(role,text,messageId="",ownerThreadId=threadId){
+function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false){
  const content=asText(text),media=role==="assistant"?parseSavedMedia(content):null;
  const textToCopy=media?media.prompt+(media.url?"\n"+media.url:""):content;
  const wrap=document.createElement("article");
@@ -492,7 +510,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId){
   wrap.append(actions);
  }
   // Do not turn links in an assistant answer into unsolicited media embeds.
- messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ messages.append(wrap);if(!animate)followLiveEdge();
  return wrap;
 }
 function addSources(card,sources){
@@ -529,7 +547,7 @@ function addImage(src,text){
  const cap=document.createElement("p");cap.textContent=text;
  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
- bubble.append(img,cap,a);messages.scrollTop=messages.scrollHeight;
+ bubble.append(img,cap,a);followLiveEdge();
 }
 function codeArtifactFrom(answer){
  const raw=String(answer||"").trim();
@@ -661,14 +679,14 @@ function addVideo(src,text){
  const card=addMessage("assistant",""),bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
  const media=document.createElement("video");media.src=src;media.controls=true;media.preload="metadata";media.playsInline=true;media.style.maxWidth="100%";
  const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.className="ary-ai-download-link";a.textContent="↓ Unduh MP4";a.download="aryanzz-video.mp4";
- const p=document.createElement("p");p.textContent=text;bubble.append(media,p,a);messages.scrollTop=messages.scrollHeight;
+ const p=document.createElement("p");p.textContent=text;bubble.append(media,p,a);followLiveEdge();
 }
 function addVoice(src,text){
  const card=addMessage("assistant",""),bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
  const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=src;player.style.width="100%";
  const description=document.createElement("p");description.textContent="Voice over MP3 ("+text.length+" karakter, bahasa Indonesia).";
  const a=document.createElement("a");a.href=src;a.target="_blank";a.rel="noopener noreferrer";a.download="aryanzz-audio.mp3";a.textContent="↓ Unduh MP3";a.className="ary-ai-download-link";
- bubble.append(player,description,a);messages.scrollTop=messages.scrollHeight;
+ bubble.append(player,description,a);followLiveEdge();
 }
 function showMediaOutput(data,kind,description,src,pending,requestedView){
  const history=data.history;
@@ -818,7 +836,7 @@ async function openThread(id){
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
   if(requestedView!==viewVersion)return;
-  threadId=data.thread.id;rememberThread(threadId);messages.replaceChildren();lastAnswer="";lastImage="";
+  threadId=data.thread.id;rememberThread(threadId);followReply=true;messages.replaceChildren();lastAnswer="";lastImage="";
   for(const msg of data.messages||[]){
    addMessage(msg.role,msg.content,msg.id,threadId);
    if(msg.role==="assistant")lastAnswer=msg.content;
@@ -833,9 +851,9 @@ async function openThread(id){
 function newChat(){
  if(busy&&mode.value!=="chat")return;
  viewVersion++;openingThread=false;
- threadId=null;rememberThread(null);lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
+ threadId=null;rememberThread(null);followReply=true;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
- note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");prompt.focus();
+ note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");
 }
 function createMediaProgress(kind){
  const labels={image:"Gambar AI",video:"Video MP4",voice:"Voice-over MP3",music:"Musik original MP3"};
@@ -849,7 +867,7 @@ function createMediaProgress(kind){
  const bar=document.createElement("progress");bar.max=100;bar.value=0;
  bar.setAttribute("aria-label","Estimasi tahapan pembuatan "+(labels[kind]||"media"));
  const description=document.createElement("small");description.textContent="Mengirim permintaan ke penyedia…";
- bubble.append(row,bar,description);messages.scrollTop=messages.scrollHeight;
+ bubble.append(row,bar,description);followLiveEdge();
  let finished=false;
  const set=(n,label)=>{
   if(finished&&n<100)return;
@@ -1019,7 +1037,8 @@ async function send(){
  }
  // Credits and model restrictions are validated on the server for all accounts.
  const requestedView=viewVersion,requestedThread=threadId;
- setBusy(true);
+ if(document.activeElement===prompt)prompt.blur();
+ followLiveEdge(true);setBusy(true);
  note(image?"Menghasilkan gambar…":video?"Membuat video…":music?"Membuat musik original MP3…":voice?"Merekam voice over MP3…":"Menyiapkan jawaban · internet otomatis bila dibutuhkan…");
  messages.querySelector(".ary-ai-empty")?.remove();
  const pending=addMessage("user",text+(file?"\n▤ Lampiran: "+file.name:localMedia?"\n▤ Lampiran media: "+localMedia.file.name:""),"",requestedThread);
@@ -1047,7 +1066,7 @@ async function send(){
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    stopThinking();const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);
     revealReply(answerCard);updateCredits(data.credits);
     note("Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
    }
@@ -1072,7 +1091,7 @@ async function send(){
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    stopThinking();const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);
     revealReply(answerCard);
     updateCredits(data.credits);note("Analisis foto selesai · tersimpan pada percakapan.");
    }
@@ -1101,7 +1120,7 @@ async function send(){
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId);
+    stopThinking();const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);
     if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     if(outputFormat){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
@@ -1164,7 +1183,7 @@ async function send(){
    if(video||voice||music)offerCreativeFallback(video?"video":voice?"voice":"music",text,voiceScript,requestedView);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet();
- }finally{stopThinking();setBusy(false);if(requestedView===viewVersion)prompt.focus();}
+ }finally{stopThinking();setBusy(false);}
 }
 const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function exportFile(){
@@ -1335,7 +1354,7 @@ modeMenu?.addEventListener("click",event=>{
  const kind=String(button.dataset.aiMode||"");
  if(!["chat","image","video","voice","music"].includes(kind))return;
  mode.value=kind;mode.dispatchEvent(new Event("change",{bubbles:true}));
- openModeChooser(false);prompt.focus({preventScroll:true});
+ openModeChooser(false);
 });
 document.addEventListener("pointerdown",event=>{
  if(modeMenu&&!modeMenu.hidden&&!$("aryAiModeSwitch")?.contains(event.target))openModeChooser(false);
