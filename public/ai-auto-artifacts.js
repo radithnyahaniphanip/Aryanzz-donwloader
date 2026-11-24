@@ -17,10 +17,11 @@
   // Do not turn an audio/video creation request into a document simply
   // because the subject mentions a file format.
   if(/^(?:buat(?:kan)?|buatin|bikin(?:in)?|hasilkan|generate)\s+(?:(?:sebuah|satu|a|an)\s+)?(?:video|musik|lagu|voice[\s-]*over|audio|animasi)\b/i.test(command))return null;
-  const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b|\b(pdf|docx|word|xlsx|excel|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b/i);
+  if(/^(?:buat(?:kan)?|buatin|bikin(?:in)?|susun|hasilkan|generate)\s+(?:sebuah\s+)?(?:presentasi|slide|powerpoint)\b/i.test(command))return "pptx";
+  const match=text.match(/\b(?:file|format|berkas|dokumen|laporan|tabel|spreadsheet|ke|dalam)\s+(?:\w+\s+){0,3}?(pdf|docx|word|xlsx|excel|pptx|powerpoint|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b|\b(pdf|docx|word|xlsx|excel|pptx|powerpoint|txt|text|md|markdown|csv|html|htm|json|svg|js|javascript|css|py|python|java|sql|xml|yaml|yml)\b/i);
   const kind=String(match?.[1]||match?.[2]||"").toLowerCase();
-  return ["pdf","docx","word","xlsx","excel","txt","text","md","markdown","csv","html","htm","json","svg","js","javascript","css","py","python","java","sql","xml","yaml","yml"].includes(kind)?
-   ({word:"docx",excel:"xlsx",text:"txt",markdown:"md",htm:"html",javascript:"js",python:"py"}[kind]||kind):null;
+  return ["pdf","docx","word","xlsx","excel","pptx","powerpoint","txt","text","md","markdown","csv","html","htm","json","svg","js","javascript","css","py","python","java","sql","xml","yaml","yml"].includes(kind)?
+   ({word:"docx",excel:"xlsx",powerpoint:"pptx",text:"txt",markdown:"md",htm:"html",javascript:"js",python:"py"}[kind]||kind):null;
  }
  function crc32(bytes){
   let crc=0xffffffff;
@@ -113,6 +114,67 @@
    ["xl/worksheets/sheet1.xml",'<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+sheet+'</sheetData></worksheet>']
   ],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
  }
+ // Generate an actual editable Office Open XML presentation. No macros,
+ // external relationships or embedded executable content.
+ function pptx(answer){
+  const raw=String(answer||"").replace(/\r/g,"").trim();
+  const slides=[];let title="Presentasi ARYANZZ",lines=[];
+  const flush=()=>{
+   if(!lines.length&&slides.length)return;
+   const chunks=[];let page=[],used=0;
+   for(const line of lines){
+    const cost=Math.max(1,Math.ceil(line.length/70));
+    if(page.length&&used+cost>10){chunks.push(page);page=[];used=0;}
+    page.push(line);used+=cost;
+   }
+   if(page.length||!chunks.length)chunks.push(page);
+   chunks.forEach((body,i)=>slides.push({title:title+(i?" — lanjutan":""),body}));
+   lines=[];
+  };
+  for(const line of raw.split("\n")){
+   const trimmed=line.trim(),heading=trimmed.match(/^#{1,3}\s+(.+)$|^slide\s+\d+\s*[:.:-]\s*(.+)$/i);
+   if(heading){if(lines.length||title!=="Presentasi ARYANZZ")flush();title=(heading[1]||heading[2]).replace(/\*\*/g,"");continue;}
+   if(!trimmed||trimmed==="---")continue;
+   const clean=trimmed.replace(/^[-*]\s+/,"").replace(/\*\*/g,"");
+   // Split oversized paragraphs rather than hiding them outside the slide.
+   lines.push(...(clean.match(/.{1,210}(?:\s|$)|.{1,210}/g)||[clean]).map(x=>x.trim()));
+  }
+  if(lines.length||title!=="Presentasi ARYANZZ"||!slides.length)flush();
+  if(slides.length>60)throw Error("Presentasi melebihi 60 slide. Bagi materi menjadi beberapa presentasi.");
+  const nsP="http://schemas.openxmlformats.org/presentationml/2006/main",nsA="http://schemas.openxmlformats.org/drawingml/2006/main",nsR="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const ns=' xmlns:p="'+nsP+'" xmlns:a="'+nsA+'" xmlns:r="'+nsR+'"';
+  const decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const rels=items=>decl+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+items.map(([id,type,target])=>'<Relationship Id="'+id+'" Type="'+nsR+'/'+type+'" Target="'+target+'"/>').join("")+'</Relationships>';
+  const group='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+  const colorMap=' accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"';
+  const shape=(id,name,x,y,w,h,paragraphs,size,color,bold=false)=>'<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" rIns="0" tIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paragraphs.map(text=>'<a:p><a:pPr><a:spcAft><a:spcPts val="900"/></a:spcAft></a:pPr><a:r><a:rPr lang="id-ID" sz="'+size+'" b="'+(bold?1:0)+'"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:latin typeface="Aptos"/></a:rPr><a:t>'+xml(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"")+'</a:t></a:r><a:endParaRPr lang="id-ID"/></a:p>').join("")+'</p:txBody></p:sp>';
+  const override=(name,type)=>'<Override PartName="/'+name+'" ContentType="application/vnd.openxmlformats-officedocument.'+type+'+xml"/>';
+  const types=decl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+override("ppt/presentation.xml","presentationml.presentation.main")+override("ppt/slideMasters/slideMaster1.xml","presentationml.slideMaster")+override("ppt/slideLayouts/slideLayout1.xml","presentationml.slideLayout")+override("ppt/theme/theme1.xml","theme")+slides.map((_,i)=>override("ppt/slides/slide"+(i+1)+".xml","presentationml.slide")).join("")+'</Types>';
+  const master=decl+'<p:sldMaster'+ns+'><p:cSld><p:spTree>'+group+'</p:spTree></p:cSld><p:clrMap'+colorMap+'/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>';
+  const layout=decl+'<p:sldLayout'+ns+' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>'+group+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
+  const palette={dk1:"172033",lt1:"FFFFFF",dk2:"314158",lt2:"E7EFF6",accent1:"176B87",accent2:"D97706",accent3:"448C77",accent4:"7567AA",accent5:"9B5365",accent6:"5886AD",hlink:"0563C1",folHlink:"954F72"};
+  const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+  const theme=decl+'<a:theme xmlns:a="'+nsA+'" name="ARYANZZ"><a:themeElements><a:clrScheme name="ARYANZZ">'+Object.entries(palette).map(([k,v])=>'<a:'+k+'><a:srgbClr val="'+v+'"/></a:'+k+'>').join("")+'</a:clrScheme><a:fontScheme name="Aptos"><a:majorFont><a:latin typeface="Aptos Display"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Aptos"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Simple"><a:fillStyleLst>'+solid.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+('<a:ln w="9525">'+solid+'</a:ln>').repeat(3)+'</a:lnStyleLst><a:effectStyleLst>'+('<a:effectStyle><a:effectLst/></a:effectStyle>').repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+solid.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
+  const entries=[
+   ["[Content_Types].xml",types],
+   ["_rels/.rels",rels([["rId1","officeDocument","ppt/presentation.xml"]])],
+   ["ppt/presentation.xml",decl+'<p:presentation'+ns+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>'+slides.map((_,i)=>'<p:sldId id="'+(256+i)+'" r:id="rId'+(i+2)+'"/>').join("")+'</p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'],
+   ["ppt/_rels/presentation.xml.rels",rels([["rId1","slideMaster","slideMasters/slideMaster1.xml"],...slides.map((_,i)=>["rId"+(i+2),"slide","slides/slide"+(i+1)+".xml"])])],
+   ["ppt/slideMasters/slideMaster1.xml",master],
+   ["ppt/slideMasters/_rels/slideMaster1.xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"],["rId2","theme","../theme/theme1.xml"]])],
+   ["ppt/slideLayouts/slideLayout1.xml",layout],
+   ["ppt/slideLayouts/_rels/slideLayout1.xml.rels",rels([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]])],
+   ["ppt/theme/theme1.xml",theme]
+  ];
+  slides.forEach((slide,i)=>{
+   const body=slide.body.length?slide.body.map(x=>"• "+x):[""];
+   const content=shape(2,"Title",720000,520000,10700000,1250000,[slide.title],3200,"176B87",true)+shape(3,"Body",780000,2000000,10500000,3850000,body,2200,"172033")+shape(4,"Page",780000,6220000,10500000,350000,["ARYANZZ AI  /  "+(i+1)+" of "+slides.length],1100,"65758B");
+   entries.push(["ppt/slides/slide"+(i+1)+".xml",decl+'<p:sld'+ns+'><p:cSld><p:spTree>'+group+content+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>']);
+   entries.push(["ppt/slides/_rels/slide"+(i+1)+".xml.rels",rels([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]])]);
+  });
+  return zip(entries,"application/vnd.openxmlformats-officedocument.presentationml.presentation");
+ }
+
  function pdf(answer){
   const raw=String(answer||"").slice(0,50000).normalize("NFKD")
    .replace(/[^\x20-\x7e\n\r\t]/g,"?");
@@ -165,6 +227,7 @@
   if(format==="docx")return docx(answer);
   if(format==="xlsx")return xlsx(answer);
   if(format==="pdf")return pdf(answer);
+  if(format==="pptx")return pptx(answer);
   if(format==="txt")return new Blob([String(answer)],{type:"text/plain;charset=utf-8"});
   if(format==="md")return new Blob([String(answer)],{type:"text/markdown;charset=utf-8"});
   const sourceMimes={
@@ -185,7 +248,7 @@
   throw Error("Format file tidak didukung.");
  }
  function render(card,answer,format,prompt,auto=false){
-  if(!card||!["pdf","docx","xlsx","txt","md","csv","html","json","svg","js","css","py","java","sql","xml","yaml","yml"].includes(format))return false;
+  if(!card||!["pdf","docx","xlsx","pptx","txt","md","csv","html","json","svg","js","css","py","java","sql","xml","yaml","yml"].includes(format))return false;
   const blob=create(answer,format),name=safeName(prompt||"hasil-aryanzz")+"."+format;
   const url=URL.createObjectURL(blob);
   const target=card.querySelector(".ary-ai-bubble")||card;
