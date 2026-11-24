@@ -61,6 +61,40 @@ function landscapePlan(prompt){
  const night=/malam|night|moon/.test(p);
  return {theme,night,dusk,seed:createHash("sha256").update(p).digest().readUInt32BE(0),title:({coast:"Pesisir",desert:"Gurun",forest:"Hutan",fields:"Sawah",snow:"Pegunungan bersalju",mountain:"Pegunungan dan danau"})[theme]};
 }
+// A bounded procedural 3D studio scene, not unrestricted text-to-video.
+function visualPlan(prompt){
+ const nature=landscapePlan(prompt);if(nature)return nature;
+ const p=String(prompt||"").toLowerCase().trim();
+ if(!/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/.test(p))return null;
+ // Do not silently substitute a generic object for explicit subject matter.
+ if(/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal)\b/.test(p))return null;
+ return {theme:"studio3d",seed:createHash("sha256").update(p).digest().readUInt32BE(0),title:"Studi bentuk 3D abstrak dengan material dan pencahayaan studio"};
+}
+function paintStudio(output,plan,shot,w=768,h=432){
+ const rgb=Buffer.alloc(w*h*3);
+ // Orthographic sphere geometry: per-pixel surface normals, textured
+ // material, diffuse/specular lighting, floor and soft contact shadow.
+ const hue=plan.seed%3,colors=[[166,106,57],[54,135,155],[145,91,166]],base=colors[hue];
+ const cx=w*(.48+shot*.035),cy=h*.43,r=h*(.245+shot*.012);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const nx=(x-cx)/r,ny=(cy-y)/r,d=nx*nx+ny*ny;
+  const floor=y>h*.65;
+  const grain=Math.sin(x*17.13+y*31.17+plan.seed)*1.8;
+  const glow=Math.max(0,1-Math.hypot((x-w*.46)/w,(y-h*.3)/h)*1.5);
+  let c=[13+24*glow,22+29*glow,34+39*glow];
+  if(floor){const t=(y-h*.65)/(h*.35);const tile=Math.sin(x*.055/(t+.3))*Math.sin(y*.13);const shadow=Math.exp(-(((x-cx)/(r*1.2))**2)-((y-h*.71)/(h*.055))**2);c=[42,48,57].map(v=>v*(.65+.25*t+.08*tile-.42*shadow));}
+  if(d<=1){
+   const nz=Math.sqrt(1-d),angle=Math.atan2(nx,nz)+shot*.65;
+   const vein=Math.sin(angle*18+Math.sin(ny*13)*2.5)+.35*Math.sin(angle*52+ny*31);
+   const lambert=Math.max(0,nx*(-.42)+ny*.66+nz*.61);
+   const rim=Math.pow(1-nz,3)*Math.max(0,nx+.3);
+   const spec=Math.pow(Math.max(0,nx*(-.24)+ny*.42+nz*.875),35);
+   c=base.map((v,k)=>v*(.24+.72*lambert+.075*vein)+spec*112+rim*[70,100,160][k]);
+  }
+  const i=(y*w+x)*3;for(let k=0;k<3;k++)rgb[i+k]=Math.round(Math.max(0,Math.min(255,c[k]+grain)));
+ }
+ fs.writeFileSync(output,Buffer.concat([Buffer.from("P6\n"+w+" "+h+"\n255\n"),rgb]),{mode:0o600});
+}
 function paintLandscape(output,plan,shot,w=768,h=432){
  const rgb=Buffer.alloc(w*h*3),rnd=(n)=>{let x=(n+plan.seed+shot*7919)>>>0;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)/4294967295;};
  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
@@ -115,7 +149,7 @@ function paintLandscape(output,plan,shot,w=768,h=432){
  fs.writeFileSync(output,Buffer.concat([Buffer.from("P6\n"+w+" "+h+"\n255\n"),rgb]),{mode:0o600});
 }
 const label=kind=>kind==="voice"?"Voice-over sintesis cadangan MP3":
- kind==="music"?"Instrumental original sintetis MP3":"Animasi pemandangan MP4 dengan musik original sintetis";
+ kind==="music"?"Instrumental original sintetis MP3":"Video ilustrasi lokal MP4 dengan musik original sintetis";
 function createCreativeFallbackService(){
  const jobs=new Map(),buckets=new Map();let active=0;
  const timer=setInterval(()=>{
@@ -145,9 +179,9 @@ function createCreativeFallbackService(){
    await command("ffmpeg",["-hide_banner","-loglevel","error","-nostdin",
     "-y","-i",wav,"-codec:a","libmp3lame","-b:a","128k",mp3],25000);
    if(job.kind==="video"){
-    const plan=landscapePlan(job.prompt);if(!plan)throw Error("Mode video gratis saat ini hanya mendukung animasi pemandangan alam. Tidak membuat video tulisan sebagai pengganti.");
+    const plan=visualPlan(job.prompt);if(!plan)throw Error("Adegan tidak didukung mesin lokal. Pilih pemandangan alam atau studi bentuk 3D abstrak.");
     const args=["-hide_banner","-loglevel","error","-nostdin","-y"];
-    for(let i=0;i<3;i++){const frame=path.join(job.dir,"scene-"+i+".ppm");paintLandscape(frame,plan,i);args.push("-i",frame);}
+    for(let i=0;i<3;i++){const frame=path.join(job.dir,"scene-"+i+".ppm");(plan.theme==="studio3d"?paintStudio:paintLandscape)(frame,plan,i);args.push("-i",frame);}
     const output=path.join(job.dir,"result.mp4"),size=job.ratio==="9:16"?"480x854":job.ratio==="1:1"?"540x540":"854x480";
     const crop=job.ratio==="9:16"?"crop=ih*9/16:ih,":job.ratio==="1:1"?"crop=ih:ih,":"";
     const filters=[0,1,2].map(i=>"["+i+":v]scale=1280:-1,"+crop+"zoompan=z='1.0+0.0018*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=96:s="+size+":fps=24,setsar=1,fade=t=in:st=0:d=0.35,fade=t=out:st=3.65:d=0.35[v"+i+"]").join(";")+";[v0][v1][v2]concat=n=3:v=1:a=0[v]";
@@ -165,7 +199,7 @@ function createCreativeFallbackService(){
  async function handle(req,res,url){
   if(url.pathname==="/creative/health"&&req.method==="GET")
    return success(res,200,{ok:true,engine:"ffmpeg/espeak-ng",realFiles:true,premiumVideoAI:false,
-    modes:["voice","music","video"],landscapeAnimation:true,activeJobs:active});
+    modes:["voice","music","video"],landscapeAnimation:true,studio3dAnimation:true,activeJobs:active});
   if(url.pathname==="/creative/jobs"&&req.method==="POST"){
    const ip=String(req.socket?.remoteAddress||"unknown");
    const bucket=buckets.get(ip)||{start:Date.now(),uses:0};
@@ -182,7 +216,7 @@ function createCreativeFallbackService(){
    if(!["voice","music","video"].includes(kind)||prompt.length>950||text.length>1200||
       !(prompt||text)||!/^(?:id|en)$/.test(lang))
     return success(res,400,{ok:false,code:"CREATIVE_INVALID",error:"Jenis, bahasa, atau teks tidak didukung."});
-   if(kind==="video"&&!landscapePlan(prompt))return success(res,422,{ok:false,code:"CREATIVE_VIDEO_UNSUPPORTED",error:"Mode gratis mendukung animasi pemandangan alam, bukan semua adegan. Gunakan deskripsi pemandangan."});
+   if(kind==="video"&&!visualPlan(prompt))return success(res,422,{ok:false,code:"CREATIVE_VIDEO_UNSUPPORTED",error:"Mode lokal mendukung pemandangan dan studi bentuk 3D abstrak; belum mendukung semua objek atau adegan."});
    const job={id:randomUUID(),kind,prompt,text:text||prompt,lang,ratio:["9:16","16:9","1:1"].includes(input.ratio)?input.ratio:"16:9",createdAt:Date.now(),
     status:"queued",error:null,file:null,dir:null,bytes:0};
    jobs.set(job.id,job);
@@ -220,4 +254,4 @@ function createCreativeFallbackService(){
  }
  return {handle,close:()=>clearInterval(timer)};
 }
-module.exports={createCreativeFallbackService,makeMusicWav,landscapePlan,paintLandscape};
+module.exports={createCreativeFallbackService,makeMusicWav,landscapePlan,paintLandscape,visualPlan,paintStudio};
