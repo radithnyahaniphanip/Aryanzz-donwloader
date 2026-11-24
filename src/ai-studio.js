@@ -23,6 +23,7 @@ import {researchLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
+import {buildAiProductCatalog,buildAiProductBrainContext} from "./ai-product-catalog.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
@@ -428,7 +429,7 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);
- if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id)),capabilities:capabilityCatalog(env)});
+ if(path==="/api/ai/capabilities"&&request.method==="GET"){const entitlement=await memberEntitlement(db,user.id);const productCatalog=buildAiProductCatalog(env,entitlement);return reply({ok:true,...publicAryanzzCapabilities(entitlement),capabilities:productCatalog.capabilities,productCatalog});}
  if(path==="/api/ai/moderation"&&request.method==="GET")
   return reply({ok:true,...await aiModerationState(db,user.id)});
  if(path==="/api/ai/moderation/reset"&&request.method==="POST"){
@@ -459,7 +460,7 @@ export async function handleAIStudio(request,env){
   return reply({ok:true,balance,trial:!!membership.testOnly,qaTestAvailable:qaAvailable,qaBalance,purchasesEnabled:false,costs:CREDIT_COSTS,
    membership,trialCredits:qaBalance?.remaining||0,realCredits,
    qaVision:membership.testOnly?await qaAiActionAllowance(db,user.id,"image"):null,
-   free:{...free,active:!membership.active},catalog:publicAiCatalog(membership),
+   free:{...free,active:!membership.active},catalog:buildAiProductCatalog(env,membership),
    moderation:await aiModerationState(db,user.id),
    note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
  }
@@ -601,6 +602,10 @@ export async function handleAIStudio(request,env){
   }
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
+  const capabilityProfile=profileOf(String(body?.model||(!membership.active?"ary22":featuredAiProfile(membership))));
+  const capabilityEffort=effortOf(String(body?.effort||(!membership.active?"basic":"low")));
+  const capabilityAnswer=capabilityQuestion?directCapabilityAnswer(text,env,membership,capabilityProfile,capabilityEffort):null;
+  const productBrain=buildAiProductBrainContext({question:text,env,membership,profile:capabilityProfile,effort:capabilityEffort});
   if(media&&!allowedChatProviders(env,user,membership).includes("gemini"))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Analisis audio/video asli memerlukan akses Gemini pada akun ini."},403);
   const charged=await charge(db,user,request,env,"image");
   if(!charged.ok)return reply(charged,429);
@@ -762,7 +767,7 @@ export async function handleAIStudio(request,env){
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
-  const capabilityAnswer=!file&&!codeTask?directCapabilityAnswer(text,env):null;
+  const capabilityQuestion=!file&&!codeTask?text:null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
@@ -963,7 +968,7 @@ export async function handleAIStudio(request,env){
     "\nAKHIR LAMPIRAN. Periksa masalah dan berikan teks revisi lengkap; jangan mengaku format asli terjaga.\n":"";
    const messages=[...conversationContext(prior,codeTask?34000:quickTask?8500:effort.id==="low"?10000:24000,{codeTask}),
     {role:"user",content:skillPreferences+text+context+fileContext+analysisCSVContext(file,text,dataAnalysis)}];
-   const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text):"";
+   const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text,{env,membership,profile:capabilityProfile,effort:capabilityEffort}):"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const codeInstruction=codeTask?
@@ -990,7 +995,7 @@ export async function handleAIStudio(request,env){
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
    const tierGuide=modelCapabilityGuide(profile,effort,membership);
-   const sharedSystem=SYSTEM_PROMPT+" Tingkat aktif: "+effort.label+". Cocok untuk: "+tierGuide.use+" Batas: "+tierGuide.limit+" Jangan menolak tugas hanya karena tingkatnya rendah; kerjakan sebisanya. Rekomendasikan tingkat lebih tinggi hanya jika relevan dan jangan mengubah pilihan atau menagih otomatis. "+capabilityTaskGuidance(taskText)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
+   const sharedSystem=SYSTEM_PROMPT+" Tingkat aktif: "+effort.label+". Cocok untuk: "+tierGuide.use+" Batas: "+tierGuide.limit+" Jangan menolak tugas hanya karena tingkatnya rendah; kerjakan sebisanya. Rekomendasikan tingkat lebih tinggi hanya jika relevan dan jangan mengubah pilihan atau menagih otomatis. "+productBrain+" "+capabilityTaskGuidance(taskText)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const execution=resolveTierExecutionPlan(profile,effort,membership,{quickTask,codeTask,fast:adaptive.id==="fast"});
    const thinking=execution?.thinking||"low";
