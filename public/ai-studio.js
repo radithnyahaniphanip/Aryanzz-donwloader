@@ -135,7 +135,7 @@ function updateCredits(value){
  $("aryAiCreditLabel").textContent="Credits";
 }
 function resetLabel(){
- return membership.active?"Saldo "+credits+" Credits. Pilih tingkat kemampuan sesuai kebutuhan.":"Dasar gratis · tanpa batas 10 chat/5 jam. Tingkat Rendah ke atas memerlukan membership.";
+ return membership.active?"Saldo "+credits+" Credits. Pilih tingkat kemampuan sesuai kebutuhan.":"Chat Dasar gratis tanpa biaya kredit; batas anti-spam dan kuota harian tetap berlaku. Tingkat Rendah ke atas memerlukan membership.";
 }
 function buildChoices(){
  const previous=modelChoice.value||"topux";
