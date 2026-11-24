@@ -73,3 +73,27 @@ console.log("PASS real CSV descriptive statistics, quoted data, missing values a
 
 assert.ok(backend.includes("dataAnalysis:dataAnalysis||undefined"));
 assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,data.dataAnalysis)"));
+
+const {publicAiCatalog,modelCapabilityGuide,tierUpgradeHint,researchPageBudget}=await import("../src/ai-models.js");
+const freeAccount={active:false,tier:"free",period:"free"},maxAccount={active:true,tier:"max",period:"yearly"};
+const freeGuides=publicAiCatalog(freeAccount).guides,paidGuides=publicAiCatalog(maxAccount).guides;
+assert.equal(freeGuides.length,120);assert.equal(paidGuides.length,120);
+assert.equal(freeGuides.filter(g=>g.allowed).length,3);
+assert.equal(paidGuides.filter(g=>g.allowed).length,108);
+assert.equal(modelCapabilityGuide(profileOf("ary22"),effortOf("basic"),freeAccount).chatCredits,0);
+assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
+assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"hourfix",effort:"astra-max"});
+assert.equal(tierUpgradeHint(profileOf("ary22"),effortOf("medium"),freeAccount).period,"weekly");
+assert.equal(tierUpgradeHint(profileOf("hourfix"),effortOf("basic"),maxAccount).kind,"selection");
+assert.deepEqual([BASIC_EFFORT,...AI_EFFORTS].map(researchPageBudget),[1,1,2,2,3,3,4,4]);
+const {runChatInference}=await import("../src/ai-inference.js");
+let requestTokens=[];
+await runChatInference({AI:{run:async(engine,input)=>{requestTokens.push(input.max_completion_tokens);if(requestTokens.length===1)throw Object.assign(Error("unsupported model"),{code:410});return {response:"Cadangan berhasil."};}}},"primary",{messages:[],max_tokens:12000},{fallback:"backup",strictBudget:true});
+assert.deepEqual(requestTokens,[12000,4200]);
+requestTokens=[];
+await runChatInference({AI:{run:async(engine,input)=>{requestTokens.push(input.max_completion_tokens);return {response:"Dasar berhasil."};}}},"primary",{messages:[],max_tokens:1000},{strictBudget:true});
+assert.deepEqual(requestTokens,[1000]);
+assert.ok(read("public/index.html").includes('id="aryAiTierCompare"'));
+assert.ok(read("public/ai-studio.js").includes("renderTierGuide()"));
+assert.ok(backend.includes("slice(0,researchPageBudget(effort))"));
+console.log("PASS 120 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
