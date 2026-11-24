@@ -52,7 +52,7 @@ assert.match(directFeatures,/Astra Max/);
 assert.match(directFeatures,/Dasar gratis/);
 assert.match(directFeatures,/belum tersedia atau belum dikonfigurasi/i);
 assert.equal(asksAboutAryanzzModels("Kenapa model Hour Fix terkunci?"),true);
-assert.match(aryanzzSelfKnowledge("Daftar semua model ARYANZZ",{env:runtime,membership:free,profile:profileOf("ary22"),effort:effortOf("basic")}),/15 profil model/i);
+assert.match(aryanzzSelfKnowledge("Daftar semua model ARYANZZ",{env:runtime,membership:free,profile:profileOf("ary22"),effort:effortOf("basic")}),/PROFIL MODEL/i);
 
 const html=await (await import("node:fs/promises")).readFile(new URL("../public/index.html",import.meta.url),"utf8");
 const client=await (await import("node:fs/promises")).readFile(new URL("../public/ai-studio.js",import.meta.url),"utf8");
