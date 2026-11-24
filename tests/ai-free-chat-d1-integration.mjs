@@ -10,8 +10,8 @@ sqlite.exec("PRAGMA foreign_keys=ON");
 const db={
  prepare(sql){
   let args=[];
-  const indexes=[...sql.matchAll(/\\?(\\d+)/g)].map(m=>Number(m[1])-1);
-  const query=sql.replace(/\\?\\d+/g,"?");
+  const indexes=[...sql.matchAll(/\?(\d+)/g)].map(m=>Number(m[1])-1);
+  const query=sql.replace(/\?\d+/g,"?");
   const params=()=>indexes.length?indexes.map(i=>args[i]):args;
   return {bind(...values){args=values;return this;},
    async first(){return sqlite.prepare(query).get(...params())||null;},
