@@ -93,7 +93,7 @@ export function featuredAiProfile(entitlement={}){
  return AI_PLAN_MODELS[period]?.[tier]||"ary22";
 }
 export const VIDEO_AI_CREDITS=Object.freeze({low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60});
-export const videoCostForEffort=effort=>{const id=typeof effort==="string"?effort:effort?.id;return VIDEO_AI_CREDITS[id==="basic"?"low":id]??null;};
+export const videoCostForEffort=effort=>VIDEO_AI_CREDITS[typeof effort==="string"?effort:effort?.id]??null;
 // Budget-friendly pricing for Topux through Ultra 4.4. From HX Ultra 4.9
 // onward the previous credit schedule is preserved exactly.
 const BUDGET_EFFORT_FACTORS=Object.freeze({
