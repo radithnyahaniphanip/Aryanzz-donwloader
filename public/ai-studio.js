@@ -618,6 +618,29 @@ function addVerifiedDataSummary(card,data){
  for(const col of data.columns.slice(0,24)){const row=document.createElement("tr");for(const [,key] of fields){const td=document.createElement("td");td.textContent=String(col[key]??"—");row.append(td);}body.append(row);}
  table.append(body);
  const wrap=document.createElement("div");wrap.style.overflowX="auto";wrap.append(table);details.append(wrap);
+ const numeric=data.columns.filter(col=>col.type==="numeric"&&Number.isFinite(col.mean)&&Number.isFinite(col.min)&&Number.isFinite(col.max));
+ if(numeric.length){
+  const label=document.createElement("label");label.textContent="Grafik statistik kolom";
+  const select=document.createElement("select");select.setAttribute("aria-label","Pilih kolom statistik");
+  numeric.forEach((col,i)=>{const option=document.createElement("option");option.value=String(i);option.textContent=col.name;select.append(option);});
+  label.append(select);details.append(label);
+  const chart=document.createElement("div");chart.className="ary-ai-stat-chart";chart.setAttribute("role","img");details.append(chart);
+  const draw=()=>{
+   const col=numeric[Number(select.value)]||numeric[0];
+   const points=[["Minimum",col.min],["Median",col.median],["Rata-rata",col.mean],["Maksimum",col.max]].filter(([,v])=>Number.isFinite(v));
+   const lo=Math.min(0,...points.map(x=>x[1])),hi=Math.max(0,...points.map(x=>x[1])),span=hi-lo||1,zero=(0-lo)/span*100;
+   chart.replaceChildren();chart.setAttribute("aria-label",col.name+": "+points.map(([k,v])=>k+" "+v).join(", "));
+   for(const [name,value] of points){
+    const row=document.createElement("div");row.className="ary-ai-stat-row";
+    const text=document.createElement("span");text.textContent=name+": "+value;
+    const track=document.createElement("div");track.className="ary-ai-stat-track";
+    const bar=document.createElement("div");bar.className="ary-ai-stat-bar";bar.style.left=Math.min(zero,(value-lo)/span*100)+"%";bar.style.width=Math.abs(value/span*100)+"%";
+    track.append(bar);row.append(text,track);chart.append(row);
+   }
+  };
+  select.addEventListener("change",draw);draw();
+ }
+
  const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
  (card.querySelector(".ary-ai-bubble")||card).append(details);
 }
