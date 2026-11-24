@@ -338,3 +338,5 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  #aiStudio .ary-ai-product-matrix{font-size:10px;min-width:650px}
  #aiStudio .ary-ai-product-matrix th,#aiStudio .ary-ai-product-matrix td{padding:7px}
 }
+
+#aiStudio .ary-ai-matrix-note{margin:8px 2px 2px;color:var(--muted);font-size:10px;line-height:1.45}
