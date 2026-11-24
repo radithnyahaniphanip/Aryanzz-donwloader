@@ -1970,7 +1970,9 @@ function socialNetworkPlan(selected=0){
           opt.value=String(height);select.append(opt);
         }
         if(!heights.length){
-          status.textContent="Server tidak menemukan MP4 yang bisa digabung. Kualitas tidak akan ditambahkan secara palsu.";
+          status.textContent="File MP4 belum terverifikasi dari sumber ini. "+
+            String(data.reason||"Server tidak menemukan pasangan video dan audio yang valid.").slice(0,220)+
+            " Tidak ada pilihan kualitas palsu.";
           return;
         }
         select.disabled=false;download.disabled=false;
@@ -2054,7 +2056,13 @@ function socialNetworkPlan(selected=0){
             :state.status==="ready"?"MP4 asli berhasil dibuat · dikirim ke pengunduh Chrome."
             :state.status==="failed"?"Server menolak atau gagal memproses: "+String(state.error||"Tidak tersedia.").slice(0,150)
             :"Menunggu proses MP4 di server…";
-          if(state.status==="ready"){final=state;break;}
+          if(state.status==="ready"){
+            const actual=Number(state.actualHeight);
+            const expected=Number(select.value);
+            if(!Number.isFinite(actual)||actual!==expected||!Number(state.actualWidth))
+              throw Error("Server belum memverifikasi tinggi piksel MP4 yang sebenarnya. File ditahan, jangan salah beri label "+expected+"p.");
+            final=state;break;
+          }
           if(state.status==="failed")throw new Error(state.error||"Ekstraksi server gagal.");
         }
         if(!final)throw new Error("Batas waktu pekerjaan MP4 terlampaui. Jangan mengulangi terlalu sering.");
@@ -2065,7 +2073,7 @@ function socialNetworkPlan(selected=0){
         // Android can suppress delayed automatic downloads after async muxing.
         // Keep a real, user-clickable fallback rather than claiming success.
         try{readyLink.click()}catch{}
-        status.textContent="MP4 selesai dibuat. Jika Chrome tidak mengunduh otomatis, tekan 'Simpan MP4' di bawah ini.";
+        status.textContent="MP4 "+final.actualWidth+"×"+final.actualHeight+" px terverifikasi dengan audio. Jika Chrome tidak mengunduh otomatis, tekan Simpan MP4.";
         meter.value=100;
       }catch(error){
         if(runIsCurrent())status.textContent=String(error.message||error).slice(0,230);
@@ -2350,6 +2358,12 @@ function socialNetworkPlan(selected=0){
         (item?.downloadUrl||item?.previewUrl||item?.verified===true));
        const evidence={
         info,video:playableVideo,photos:verifiedPhotoCount,
+        recognizedVideo:isYouTube&&!isYouTubePhotoPost&&
+          /^[A-Za-z0-9_-]{11}$/.test(String(
+            url.hostname.toLowerCase().includes("youtu.be")?
+              url.pathname.split("/").filter(Boolean)[0]:
+              url.searchParams.get("v")||
+                url.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1]||"")),
         audio:(info.formats||[]).some(item=>item?.mode==="audio"||item?.type==="audio"),
         live:!!info.isLive,replay:!!info.isLiveArchive||info.contentKind==="live-replay"
        };
@@ -2715,13 +2729,13 @@ function socialNetworkPlan(selected=0){
         if(isYouTube){
           const audioRequested=requestedMediaMode==="audio";
           box.replaceChildren(
-            make("b","youtube-title",audioRequested?"Audio belum tersedia dari penyedia":"File MP4 belum tersedia dari penyedia"),
+            make("b","youtube-title",audioRequested?"Audio masih diperiksa":"Mencari kualitas MP4 lewat server"),
             make("p","warning",audioRequested
               ?"Pemeriksa belum menerima URL file audio yang diizinkan untuk video ini. Ini bukan kegagalan MP4, dan metadata playlist saja tidak menyediakan MP3."
-              :"Penyedia belum mengembalikan file MP4 lengkap dengan audio. Opsi hingga 2K hanya aktif jika berkas asli tersedia."),
+              :"Jalur utama belum mengembalikan MP4. ARYANZZ melanjutkan pemeriksaan di server Railway untuk mencari kualitas asli dan menggabungkan video+audio jika tersedia."),
             make("p","muted",audioRequested
               ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
-              :"Coba video lain atau unduh video milikmu melalui YouTube Studio.")
+              :"Kualitas 2K/4K/8K hanya akan ditawarkan bila server memverifikasi resolusi asli. Jangan pilih resolusi palsu; untuk video milikmu, YouTube Studio juga menyediakan unduhan sumber.")
           );
           const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
           original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);

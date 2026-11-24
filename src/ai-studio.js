@@ -53,6 +53,9 @@ export function groundedVisionSynthesisPrompt(question,captions){
   "FOTO "+(i+1)+" — informasi hasil pembacaan gambar:\n"+String(v||"").slice(0,2200)).join("\n\n");
  return [
   "Tugas pengguna: "+String(question||"").slice(0,1000),
+  "Jawab pertanyaan pengguna terlebih dahulu. Jangan hanya mengulang deskripsi foto atau meminta penjelasan ulang yang sudah ada dalam foto.",
+  "Untuk pertanyaan apa, kenapa, atau bagaimana: jelaskan makna/fungsi, penyebab yang terdukung, solusi yang bisa dilakukan dan cara mengecek hasil. Jangan berpura-pura melakukan tes yang belum dilakukan.",
+  "Jika foto berisi soal dengan data terbaca, hitung sampai jawaban akhir, sertakan rumus, langkah dan periksa satuan. Jangan mengarang teks/angka yang kabur.",
   "ANALISIS GAMBAR YANG TELAH DIBACA:",
   descriptions,
   "Urutan kerja: (1) pahami pertanyaan atau judul yang diketik pengguna; (2) identifikasi hal yang benar-benar terlihat pada setiap foto, termasuk teks, tombol dan pesan kesalahan; (3) hubungkan temuan dengan maksud pengguna; (4) berikan langkah praktis dan prioritas.",
@@ -65,7 +68,7 @@ export function groundedVisionSynthesisPrompt(question,captions){
  ].join("\n\n");
 }
 export function moondreamVisionRequest(image,question){
- return {task:"query",image,question,max_tokens:900,reasoning:false,stream:false};
+ return {task:"query",image,question,max_tokens:1300,reasoning:false,stream:false};
 }
 export function moondreamVisionText(result){
  const values=[result?.answer,result?.result?.answer,result?.caption,result?.result?.caption,
@@ -547,8 +550,8 @@ export async function handleAIStudio(request,env){
    typeof body?.image==="string"?[body.image]:[];
   const prompt=String(body?.message||"Jelaskan isi foto ini.").trim().slice(0,1000);
   if(!images.length||images.length>10||images.some(image=>
-   typeof image!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>260000))
-   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Pilih 1–10 foto JPG/PNG/WebP, masing-masing di bawah 200 KB setelah kompresi."},400);
+   typeof image!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>460000))
+   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Pilih 1–10 foto JPG/PNG/WebP, maksimal sekitar 330 KB per foto setelah dikompresi dan total 2,85 MB."},400);
   const moderationError=await enforceContent(prompt);
   if(moderationError)return moderationError;
   let thread=null;
@@ -642,24 +645,31 @@ export async function handleAIStudio(request,env){
     }));
     captions.push(...batch);
    }
-   let answer=captions.join("\n\n");
-   // Reading pixels and explaining their practical meaning are distinct tasks.
-   // The old route simply returned raw per-image captions, which repeated the
-   // user's screenshot instead of answering questions about functionality.
+   let answer="";
+   // Images are not just captions. Respond to the requested question and
+   // use one independent reasoning-model fallback if the first is unavailable.
    if(captions.length){
-    try{
-     const synthesized=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
-      messages:[
-       {role:"system",content:"Kamu menjelaskan beberapa gambar berdasarkan HANYA deskripsi yang dibaca dari gambar, bukan melihat piksel langsung. Jawab pertanyaan pengguna secara spesifik. Hindari halusinasi, kutipan palsu, dan rincian yang tidak terbaca."},
-       {role:"user",content:groundedVisionSynthesisPrompt(prompt,captions)}
-      ],max_completion_tokens:Math.min(1900,captions.length*450+700),temperature:0.25
-     },{fallback:"@cf/google/gemma-4-26b-a4b-it",fast:true});
-     const text=String(synthesized?.text||"").trim();
-     if(text.length>80)answer=text;
-    }catch(error){
-     console.warn("[ARYANZZ_AI] vision_explanation_fallback",aiErrorCategory(error));
-     // Return genuine image captions if text synthesis is unavailable.
+    const messages=[
+     {role:"system",content:"Jawab langsung permintaan pengguna berdasarkan hasil pembacaan foto. Jangan hanya menyalin ulang screenshot. Jelaskan rumus, solusi, fungsi atau langkah perbaikan yang diminta. Tidak boleh mengarang teks yang tidak terbaca."},
+     {role:"user",content:groundedVisionSynthesisPrompt(prompt,captions)}
+    ];
+    for(const [engine,fallback] of [
+     ["@cf/zai-org/glm-4.7-flash","@cf/google/gemma-4-26b-a4b-it"],
+     ["@cf/openai/gpt-oss-20b","@cf/zai-org/glm-4.7-flash"]
+    ]){
+     try{
+      const synthesized=await runChatInference(env,engine,{
+       messages,max_completion_tokens:Math.min(2500,captions.length*500+950),temperature:0.22
+      },{fallback,fast:true});
+      const candidate=String(synthesized?.text||"").trim();
+      if(candidate.length>=30){answer=candidate;break;}
+     }catch(error){console.warn("[ARYANZZ_AI] vision_reasoning_failed",aiErrorCategory(error));}
     }
+   }
+   if(!answer){
+    // Do not consume credits for a bare caption when the user paid for a
+    // solution; the existing catch block refunds the complete request.
+    throw Object.assign(new Error("AI tidak berhasil menyelesaikan soal dari foto."),{category:"CAPACITY"});
    }
    const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
    if(!thread)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")

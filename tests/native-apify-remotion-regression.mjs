@@ -12,7 +12,7 @@ assert.ok((ui.match(/addRailwayYoutubeMp4Panel\(/g)||[]).length>=3,
  "Railway fallback must be mounted for ordinary and no-stream pasted YouTube videos");
 assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])'));
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
-assert.ok(ui.includes("MP4 lengkap dengan audio"));
+assert.ok(ui.includes("Mencari kualitas MP4 lewat server")&&ui.includes("actual!==expected"),"No premature MP4 failure; verify real pixels and audio before download");
 assert.ok(!ui.includes('if(isYouTube)addRailwayYoutubeMp4Panel('));
 assert.ok(!html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'),"Apify API integration remains available without a tool-grid card");
 assert.ok(html.includes('/apify-catalog.js?v=__ARYANZZ_VERSION__'));

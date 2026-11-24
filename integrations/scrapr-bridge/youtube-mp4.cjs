@@ -17,10 +17,20 @@ const heightValid=h=>HEIGHTS.includes(Number(h));
 function actualHeights(info){
   if(!info||typeof info!=="object")return [];
   const formats=Array.isArray(info.formats)?info.formats:[];
-  const hasAudio=formats.some(f=>f&&f.acodec&&f.acodec!=="none"&&["m4a","mp4"].includes(String(f.ext||"")));
+  const playable=f=>f&&typeof f==="object"&&
+    String(f.format_id||"")!=="storyboard"&&!/storyboard|mhtml/i.test(String(f.ext||""));
+  // YouTube often serves MP4, WebM, AV1 and DASH tracks separately.
+  // The old filter required MP4 video AND an M4A stream and incorrectly
+  // declared no qualities when an otherwise valid Opus/WebM audio existed.
+  const video=f=>playable(f)&&f.vcodec&&f.vcodec!=="none"&&
+    ["mp4","m4v","webm"].includes(String(f.ext||"").toLowerCase())&&
+    Number(f.height)>0;
+  const audio=f=>playable(f)&&f.acodec&&f.acodec!=="none"&&
+    ["m4a","mp4","webm","opus","ogg","mp3"].includes(String(f.ext||"").toLowerCase());
+  const hasSeparateAudio=formats.some(audio);
   return HEIGHTS.filter(height=>formats.some(f=>
-    f&&Number(f.height)===height&&f.vcodec&&f.vcodec!=="none"&&String(f.ext)==="mp4"
-    &&(hasAudio||(f.acodec&&f.acodec!=="none"))));
+    video(f)&&Number(f.height)===height&&
+    (audio(f)||hasSeparateAudio)));
 }
 function sanitizedTitle(title){
   return String(title||"ARYANZZ YouTube").replace(/[\u0000-\u001f\\/:*?"<>|]+/g," ")
@@ -40,6 +50,8 @@ function createYoutubeMp4Service(options={}){
   const fail=(res,status,msg,code="YOUTUBE_HD_ERROR")=>send(res,status,{ok:false,code,error:msg});
   const publicData=job=>({ok:true,id:job.id,status:job.status,quality:job.height,
     title:job.title,progress:Math.round(job.progress),fileReady:job.status==="ready",
+    actualWidth:job.status==="ready"?job.actualWidth||null:null,
+    actualHeight:job.status==="ready"?job.actualHeight||null:null,
     error:job.status==="failed"?job.error:null,createdAt:job.createdAt});
   const sweep=()=>{
     for(const [id,job] of jobs){
@@ -105,13 +117,31 @@ function createYoutubeMp4Service(options={}){
             "; alternatif: "+String(secondError?.message||secondError).slice(0,120));
         }
       }
-      const info=JSON.parse(output);
+      let info=JSON.parse(output);
       if(String(info.id||"")!==id)throw Error("ID video tidak cocok.");
+      // A 200 metadata response can still lack downloadable formats because
+      // the default YouTube player client did not expose any. Attempt the
+      // documented alternative player once before declaring the list empty.
+      if(actualHeights(info).length===0){
+        try{
+          const alternative=JSON.parse(await command([
+            ...common,"--extractor-args","youtube:player_client=android,web",input
+          ],17000));
+          if(String(alternative.id||"")===id&&actualHeights(alternative).length)
+            info=alternative;
+        }catch(error){console.warn("[MP4] alternate_metadata_unavailable",String(error?.name||"Error").slice(0,40));}
+      }
       if(info.is_live||info.live_status==="is_live"||info.live_status==="is_upcoming")
         throw Error("LIVE dan video terjadwal belum didukung.");
       if(!Number.isFinite(Number(info.duration))||Number(info.duration)<=0||Number(info.duration)>MAX_DURATION)
         throw Error("Video dibatasi maksimal 30 menit untuk mengontrol sumber daya server.");
-      const result={id,title:sanitizedTitle(info.title),duration:Number(info.duration),heights:actualHeights(info)};
+      const formats=Array.isArray(info.formats)?info.formats:[];
+      const result={id,title:sanitizedTitle(info.title),duration:Number(info.duration),heights:actualHeights(info),
+        sourceVideoTracks:formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&Number(f.height)>0).length,
+        sourceAudioTracks:formats.filter(f=>f.acodec&&f.acodec!=="none").length};
+      if(!result.heights.length)result.reason=result.sourceVideoTracks&&result.sourceAudioTracks
+        ?"Sumber mengirim stream, tetapi pasangan format video/audio yang kompatibel belum ditemukan."
+        :"Sumber tidak menyediakan stream video+audio publik yang bisa disimpan; judul dan thumbnail saja bukan file MP4.";
       if(catalog.size>60)catalog.clear();
       catalog.set(id,{info:result,expires:now()+60000});
       return result;
@@ -146,19 +176,66 @@ function createYoutubeMp4Service(options={}){
       job.dir=fs.mkdtempSync(path.join(ROOT,"job-"));
       const file=path.join(job.dir,job.id+".mp4");
       const url="https://www.youtube.com/watch?v="+job.videoId;
-      const selector="bv[ext=mp4][height="+job.height+"]+ba[ext=m4a]/b[ext=mp4][height="+job.height+"]";
-      await command(["--no-playlist","--no-warnings","--no-part",
+      const quality="[height="+job.height+"]";
+      const strict="bv[ext=mp4]"+quality+"+ba[ext=m4a]/b[ext=mp4]"+quality;
+      // Second path can merge a genuine WebM/AV1 video and Opus audio
+      // using FFmpeg, instead of incorrectly reporting no MP4. It must keep
+      // the EXACT requested source height; no low-res stream is relabelled 8K.
+      const compatible="bv"+quality+"+ba/b"+quality;
+      const common=["--no-playlist","--no-warnings","--no-part",
         "--socket-timeout","15","--retries","1","--fragment-retries","1",
-        "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
-        "-f",selector,"--merge-output-format","mp4",
-        "--remux-video","mp4","--newline","-o",path.join(job.dir,job.id+".%(ext)s"),url],
-        240000,value=>{job.progress=value;});
+        "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION];
+      const errors=[];
+      for(const [selector,index] of [[strict,0],[compatible,1]]){
+        if(index>0){
+          try{fs.rmSync(file,{force:true});}catch{}
+          job.progress=0;
+        }
+        try{
+          await command([...common,"-f",selector,"--merge-output-format","mp4",
+            ...(index===1&&job.height<=1080?["--recode-video","mp4"]:["--remux-video","mp4"]),
+            "--newline","-o",path.join(job.dir,job.id+".%(ext)s"),url],
+            index===0?85000:130000,value=>{job.progress=value;});
+          if(!fs.existsSync(file))throw Error("Penggabungan tidak menghasilkan MP4.");
+          break;
+        }catch(error){
+          errors.push(String(error?.message||error).slice(0,155));
+          if(index===1)throw Error("Tidak ada MP4 "+job.height+"p yang dapat digabung dari video ini. "+errors.join(" | "));
+        }
+      }
       if(!fs.existsSync(file))throw new Error("Hasil penggabungan MP4 belum tersedia.");
       const stat=fs.statSync(file);
       if(!stat.isFile()||stat.size===0||stat.size>MAX_BYTES)throw new Error("Ukuran MP4 tidak valid atau melewati batas 380 MB.");
       const header=Buffer.alloc(12);
       const fd=fs.openSync(file,"r");try{fs.readSync(fd,header,0,12,0);}finally{fs.closeSync(fd);}
       if(header.toString("ascii",4,8)!=="ftyp")throw new Error("Hasil bukan MP4 asli.");
+      // Never mark a download complete merely because its extension is MP4:
+      // verify real video dimensions AND a real audio stream with ffprobe.
+      const metadata=await new Promise((resolve,reject)=>{
+        const child=startProcess("ffprobe",["-v","error","-show_streams","-of","json",file],
+          {stdio:["ignore","pipe","pipe"]});
+        let output="",error="",settled=false;
+        const complete=(failure,value)=>{
+          if(settled)return;settled=true;clearTimeout(timer);
+          if(failure)reject(failure);else resolve(value);
+        };
+        const timer=setTimeout(()=>{try{child.kill("SIGKILL");}catch{}
+          complete(Error("Pemeriksaan resolusi MP4 melampaui batas waktu."));},12000);
+        child.stdout.on("data",chunk=>{output+=chunk.toString();if(output.length>65536)complete(Error("Metadata video terlalu besar."));});
+        child.stderr.on("data",chunk=>{error=(error+chunk.toString()).slice(-400);});
+        child.on("error",()=>complete(Error("FFprobe belum tersedia.")));
+        child.on("close",code=>{
+          if(code!==0)return complete(Error("Pemeriksaan MP4 gagal: "+error.slice(0,140)));
+          try{complete(null,JSON.parse(output));}catch{complete(Error("Metadata video tidak valid."));}
+        });
+      });
+      const streams=Array.isArray(metadata?.streams)?metadata.streams:[];
+      const video=streams.find(stream=>stream.codec_type==="video");
+      const audio=streams.find(stream=>stream.codec_type==="audio");
+      if(!video||Number(video.height)!==job.height||!audio)
+        throw Error("File ditolak: tinggi video "+String(video?.height||"?")+
+          "p, target "+job.height+"p, audio "+(audio?"ada":"tidak ada")+".");
+      job.actualWidth=Number(video.width)||0;job.actualHeight=Number(video.height);
       job.file=file;job.bytes=stat.size;job.progress=100;job.status="ready";
     }catch(error){
       job.status="failed";job.error=String(error?.message||"Provider tidak mengizinkan video ini.").slice(0,350);
