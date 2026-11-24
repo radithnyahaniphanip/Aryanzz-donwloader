@@ -271,7 +271,9 @@ const mediaErrorNote=category=>({
 })[category]||"Pemrosesan penyedia gagal.";
 
 function chooseVideoModel(input,entitlement){
- const profile=profileOf(String(input?.model||(!entitlement.active?"ary22":"topux"))),effort=effortOf(String(input?.effort||"low"));
+ const requestedEffort=String(input?.effort||"low");
+ // Basic is a free text setting, not a free video generator. Use the lowest priced video render.
+ const profile=profileOf(String(input?.model||(!entitlement.active?"ary22":"topux"))),effort=effortOf(requestedEffort==="basic"?"low":requestedEffort);
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Model atau tingkat kemampuan video tidak dikenal."};
  // Video effort changes rendering quality, not access to the chat reasoning tier.
  // Keep actual model-profile membership limits; accept all 7 video efforts.
