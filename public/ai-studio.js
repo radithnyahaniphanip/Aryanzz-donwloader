@@ -1238,19 +1238,20 @@ async function send(){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
     stopThinking();const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered);
-    if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
-    if(outputFormat){
+    if(file&&!data.partial)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
+    if(data.partial){const warning=document.createElement("small");warning.className="ary-ai-stream-interrupted";warning.textContent="Jawaban belum lengkap; ekspor otomatis dinonaktifkan.";response.append(warning);}
+    if(outputFormat&&!data.partial){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
      catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
     }
-    if(formulaPoster){
+    if(formulaPoster&&!data.partial){
      try{
       await window.ARYANZZFormulaPoster?.render(response,lastAnswer,text);
      }catch(error){note("Jawaban rumus tersedia, tetapi PNG gagal dibuat: "+String(error?.message||error),true);}
     }
     // Code is transferred to the existing builder, never executed or compiled
     // automatically. Users can review, play and explicitly request an APK build.
-    const generatedCode=codeArtifactFrom(lastAnswer);
+    const generatedCode=data.partial?null:codeArtifactFrom(lastAnswer);
     if(generatedCode){
      const imported=window.ARYANZZCodeToAPK?.importSource?.(generatedCode.code);
      const controls=document.createElement("div");controls.className="ary-ai-code-actions";
