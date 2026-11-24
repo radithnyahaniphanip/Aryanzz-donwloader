@@ -111,7 +111,19 @@
   });
   const fragment=document.createDocumentFragment();
   let needSpace=false;
+  // Combine hard-wrapped model output into readable paragraphs. Preserve
+  // headings, calculations, bullets, ordered steps and explicit blank lines.
+  const joined=[];let paragraph=[];
+  const flush=()=>{if(paragraph.length){joined.push(paragraph.join(" "));paragraph=[];}};
   for(const sourceLine of raw.split(/\r?\n/)){
+   const trimmed=sourceLine.trim();
+   const standalone=!trimmed||/^(?:#{1,4}\\s|[-•]\\s|\\d{1,2}[.)]\\s|\\u0001MATH|---+|___+|\\*\\*\\*+|(?:Diketahui|Ditanya|Rumus|Langkah|Pembahasan|Penyelesaian|Jawaban akhir|Kesimpulan)\\s*:)/i.test(trimmed)||
+    /^(?:[a-zA-Z0-9()^+\\- ×÷]+\\s*=|\\\\frac|\\\\sqrt)/.test(trimmed);
+   if(standalone){flush();joined.push(sourceLine);}
+   else paragraph.push(trimmed);
+  }
+  flush();
+  for(const sourceLine of joined){
    const line=sourceLine.trim();
    if(!line){needSpace=true;continue;}
    if(/^(?:---+|___+|\*\*\*+)$/.test(line)){
