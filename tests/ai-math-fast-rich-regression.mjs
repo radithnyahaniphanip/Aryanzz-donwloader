@@ -46,7 +46,7 @@ assert.ok(rich.hideInternalTags("@teman halo").includes("@teman"),"Never remove 
 const server=read("src/ai-studio.js"),browser=read("public/ai-studio.js"),html=read("public/index.html");
 assert.ok(server.includes("const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null"));
 assert.ok(server.includes('const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text'),"Fast path must not bypass careful or contextual tasks");
-assert.ok(server.includes("if(verifiedMath){"),"Math must bypass extra model turns and persist result");
+assert.ok(server.includes("if(verifiedMath||capabilityAnswer){"),"Math must bypass extra model turns and persist result");
 assert.ok(server.includes('if(!faster&&!mergeCode&&'),"Merging old code cannot waste time on a new plan");
 assert.ok(server.includes("conversationContext(prior,codeTask?34000"),"Preserve project code history");
 assert.ok(browser.includes("ARYANZZRichText.render(target,value,appendPublicLinks)"),"Prose must use safe rich rendering");
@@ -96,3 +96,8 @@ assert.equal(rich.splitReply("~~~js\nlet x = 1;\n~~~")[0].complete,true);
 assert.ok(browser.includes("renderAssistantReply(fragment,liveText,{live:true})"));
 assert.ok(browser.includes("clearTimeout(liveTimer)")&&browser.includes("Jawaban sementara: aliran terputus"));
 console.log("PASS streaming-safe Markdown headings and exact code whitespace, partial fences and interruption indication");
+
+assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('type:"recovering"'));
+assert.ok(browser.includes('event.type==="recovering"'));
+assert.ok(server.includes("directCapabilityAnswer(text,env)"));
+console.log("PASS capability reply bypass and bounded stream recovery wiring");
