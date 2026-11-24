@@ -61,8 +61,9 @@
   list.append(row);
  }
  function info(message){
+  // Keep OAuth/setup help IN the Plugin page. Writing into aryAiStatus
+  // leaked lengthy Google Sheets notices under the chat composer on phones.
   const el=$("aryAiPluginInfo");if(el)el.textContent=message;
-  const status=$("aryAiStatus");if(status)status.textContent=message;
  }
  function openNative(item){
   const validModes=["chat","image","video","voice","music"];
