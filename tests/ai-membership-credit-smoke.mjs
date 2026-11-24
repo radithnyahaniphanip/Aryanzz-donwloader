@@ -176,8 +176,9 @@ for(const provider of ['engine:"xai/grok-tts"','engine:"google/lyria-3"','engine
 }
 assert.ok(aiBrowser.includes('post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value'),
  "Music prompt must carry selected model to server");
-assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,threadId:requestedThread,model:modelChoice.value'),
- "Voice over must carry the extracted spoken text and selected model to server");
+assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,prompt:voiceScript?undefined:text,')&&
+ aiBrowser.includes('model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"'),
+ "Voice over must carry selected model plus either ready script or idea for script generation");
 assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
  "UI must select the plan's featured model on first entry");
 for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
