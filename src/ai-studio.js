@@ -978,8 +978,9 @@ export async function handleAIStudio(request,env){
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const thinking=effortRank>=4?"high":effortRank>=2?"medium":adaptive.id==="fast"?"minimal":"low";
    const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
+   const boundedSystem=recover=>sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":unmeteredChat&&!codeTask?" Jawab dengan ringkas dan tuntas; hindari tabel lebar, maksimal sekitar 350 kata bila tidak diminta panjang.":"");
    const bufferedModel=(recover=false)=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
-    allowed,system:sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":unmeteredChat&&!codeTask?" Jawab dengan ringkas dan tuntas; hindari tabel lebar, maksimal sekitar 350 kata bila tidak diminta panjang.":""),maxTokens:unmeteredChat?(codeTask?1200:1000):codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
+    allowed,system:boundedSystem(recover),maxTokens:unmeteredChat?(codeTask?1200:1000):codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",thinking,toolUse,
     maxAttempts:recover||subject==="matematika"?2:undefined,
     validate:result=>{
@@ -993,7 +994,7 @@ export async function handleAIStudio(request,env){
      }
      return true;
     },
-    local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask,quickTask,mergeCode,separateCode})
+    local:()=>runSmartText(env,profile,effort,messages,boundedSystem(recover),{codeTask,quickTask,mergeCode,separateCode})
    });
    const completeChat=async model=>{
    const answer=model.text;
