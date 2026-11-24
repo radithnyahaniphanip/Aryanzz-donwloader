@@ -1,3 +1,4 @@
+import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
 import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
@@ -1032,9 +1033,7 @@ export async function handleAIStudio(request,env){
       let sent=false;
       try{
        emit({type:"start"});
-       emit({type:"status",stage:"perceive"});
-       emit({type:"status",stage:"plan"});
-       emit({type:"status",stage:"generate",streaming:!!liveEligible});
+       await runAryanzzUnifiedPipeline({prompt:text,codeTask,liveEligible,emit,generate:async()=>{
        let model;
        if(!liveEligible){model=await bufferedModel();}
        else try{
@@ -1053,10 +1052,8 @@ export async function handleAIStudio(request,env){
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }
-       emit({type:"status",stage:"verify"});
-       const final=await completeChat(model);
-       emit({type:"status",stage:"finalize"});
-       emit({type:"done",data:await final.json()});
+        return model;
+       },complete:model=>completeChat(model)});
       }catch(error){
        const failed=await failChat(error);
        emit({type:"error",data:await failed.json()});
