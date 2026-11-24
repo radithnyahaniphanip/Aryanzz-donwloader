@@ -21,7 +21,7 @@ assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
  "The former credit-priced Topux must remain credit-priced");
 const server=read("src/ai-studio.js");
 assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
-assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
+assert.ok(server.includes('if(capabilityAnswer||unmeteredChat)allowed=["aryanzz"]'),"Free chat and capability replies must stay on the internal provider");
 assert.ok(!server.includes("reserveFreeMessage(db,user.id)"),"Basic does not use rolling quota");
 assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'));
 assert.ok(server.includes("unmetered:freeMode&&unmeteredChat"),"Only actually free responses may claim zero-credit use");
