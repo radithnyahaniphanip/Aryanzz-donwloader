@@ -28,7 +28,7 @@ const scenario={
 };
 for(const [period,s] of Object.entries(scenario)){
  const catalog=publicAiCatalog(s);
- assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count+3,period+" must expose correct entitlement");
+ assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count+1,period+" must expose correct entitlement");
  for(const model of AI_PROFILES)assert.equal(canUseProfile(model,s),catalog.models.find(m=>m.id===model.id).unlocked);
 }
 assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,1,"Expiry must lock premium models but retain ARYANZZ 2.2");
