@@ -35,7 +35,7 @@ function videoRequestedDuration(text){
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
-const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/\bpremium\b|fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""));
+const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""))&&(!/\bpremium\b/i.test(String(text||""))||freeMediaIntent(text));
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
@@ -231,7 +231,7 @@ function updateCost(){
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
  const enhanceLocal=photoAttachment?.kind==="images"&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
- const automatic=!formulaPoster&&!localMedia?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const selectedMode=formulaPoster||localMedia?"chat":automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
@@ -1067,8 +1067,8 @@ async function send(){
  const formulaPoster=!vision&&!file&&!localMedia&&window.ARYANZZFormulaPoster?.intent(text)===true;
  // Math graphics must show a real solution, not unverified text from a
  // diffusion image model. First solve as text, then render a PNG in-browser.
- const automatic=!formulaPoster&&!vision&&!localMedia?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=formulaPoster||vision||localMedia?"chat":automatic?.kind||mode.value;
+ const automatic=!formulaPoster&&!vision&&!localMedia&&!file?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=formulaPoster||vision||localMedia||file?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
@@ -1086,6 +1086,9 @@ async function send(){
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
  if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
+ if(video&&freeMediaIntent(text)&&!freeLandscapeIntent(text)){
+  note("Video fotorealistik atau adegan bebas belum tersedia di mesin gratis. Gunakan animasi pemandangan gratis atau pilih secara sadar model berbiaya kredit.",true);return;
+ }
  if(video&&!attachment&&!file&&!localMedia&&freeLandscapeIntent(text)){
   if(document.activeElement===prompt)prompt.blur();
   followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
