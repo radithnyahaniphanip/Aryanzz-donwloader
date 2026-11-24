@@ -100,3 +100,49 @@
 #aiStudio .ary-ai-video-options[hidden]{display:none!important}
 #aiStudio .ary-ai-video-options label{font-size:11px;font-weight:750;color:#d6e6fa}
 #aiStudio .ary-ai-video-options p{font-size:11px;color:#b3c8e1;line-height:1.5;margin:3px 0 0}
+
+/* Unified AI typography: readable paragraphs, compact steps and usable cards. */
+#aiStudio .ary-ai-messages{scrollbar-gutter:stable;gap:20px}
+#aiStudio .ary-ai-message.is-assistant{max-width:100%;min-width:0}
+#aiStudio .is-assistant .ary-ai-bubble{
+ background:#142337;border:1px solid rgba(131,164,204,.24);
+ color:#eaf2fc;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+ font-size:clamp(14px,1.02vw,15px);line-height:1.78;
+ letter-spacing:.003em;padding:clamp(14px,2.2vw,20px) clamp(15px,2.5vw,23px);
+ overflow-wrap:anywhere;word-break:normal;
+}
+#aiStudio .ary-ai-rich-line{margin:0 0 13px;line-height:1.78;max-width:75ch}
+#aiStudio .ary-ai-rich-line:last-child{margin-bottom:0}
+#aiStudio .ary-ai-rich-heading{
+ margin:19px 0 9px;color:#f8fbff;font-size:15px;font-weight:740;
+ letter-spacing:-.01em;line-height:1.48;
+}
+#aiStudio .ary-ai-rich-section{margin:17px 0 9px;padding:0;line-height:1.7}
+#aiStudio .ary-ai-rich-step,#aiStudio .ary-ai-rich-bullet{
+ display:flex;align-items:flex-start;gap:10px;line-height:1.7;margin:7px 0;
+}
+#aiStudio .ary-ai-math-block{
+ border:1px solid #2f5975;border-left:3px solid #6fd0e5;
+ background:#0b2035;padding:14px 16px;border-radius:12px;
+ color:#e5f6ff;line-height:1.85;font-size:clamp(14px,1.08vw,16px);
+}
+#aiStudio .ary-ai-codeblock pre{tab-size:2;line-height:1.65}
+#aiStudio .ary-ai-code-actions{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0 3px}
+#aiStudio .ary-ai-code-actions button{
+ padding:9px 12px;border-radius:10px;background:#1b3c57;border:1px solid #3d6c87;
+ color:#e6f7ff;font-size:12px;font-weight:650;max-width:100%;
+}
+#aiStudio .ary-ai-code-actions button:hover{border-color:#75d4ea;background:#245476}
+#aiStudio .ary-ai-formula-image{display:grid;gap:9px;margin-top:16px;padding:12px;
+ background:#0d2032;border:1px solid rgba(129,180,216,.3);border-radius:14px}
+#aiStudio .ary-ai-formula-image img{width:100%;height:auto;max-height:560px;object-fit:contain;
+ background:white;border-radius:10px}
+#aiStudio .ary-ai-formula-image small{color:#a9c6d9;font-size:11px;line-height:1.55}
+#aiStudio .ary-ai-brain-intro{font-size:12px;line-height:1.55;color:#bfd6e8;
+ border-left:3px solid #6ad9db;padding:8px 10px;margin:4px 0 11px;background:#112940}
+@media(max-width:500px){
+ #aiStudio .ary-ai-messages{padding:10px 9px;gap:14px}
+ #aiStudio .is-assistant .ary-ai-bubble{font-size:14px;padding:12px 13px;line-height:1.72}
+ #aiStudio .ary-ai-rich-heading{font-size:14px}
+ #aiStudio .ary-ai-formula-image img{max-height:430px}
+}
