@@ -238,7 +238,7 @@ export function buildAiProductBrainContext({question="",env={},membership={},pro
  const catalog=buildAiProductCatalog(env,membership,profile,effort);
  const relevant=catalog.capabilities.filter(item=>featureMatchers[item.id]?.test(q));
  const full=wantsFullMatrix(q);
- const asksModels=/\b(model|penalaran|reasoning|rollz|early|topux|arzrall|hour fix|astra|throls|zoux|throx)\b/i.test(q);
+ const asksModels=/\b(model|penalaran|reasoning|topux|arzrall|hour fix|astra|throls|zoux|throx)\b/i.test(q);
  const asksUpgrade=/\b(upgrade|membership|paket|berlangganan|terkunci|lock|gratis|batas|tidak bisa|gak bisa|nggak bisa|kenapa|mengapa)\b/i.test(q);
  const selectedGuide=profile&&effort?modelCapabilityGuide(profile,effort,membership):null;
  const complexFreeTask=effort?.id==="basic"&&/\b(website|aplikasi|game|full code|kode lengkap|proyek|arsitektur|debug|refactor|laporan lengkap|analisis mendalam|multi.?file|dashboard)\b/i.test(q);
