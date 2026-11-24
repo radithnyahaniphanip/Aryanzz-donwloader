@@ -42,7 +42,11 @@ export function publicAryanzzCapabilities(entitlement){
 // configuration rather than letting a foundation model describe itself.
 export function directCapabilityAnswer(question,env={}){
  const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ");
- if(!/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|aryanzz(?: ai)?))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|dong|ya))?$/.test(q))return null;
+ // Keep these tightly anchored: a real task mentioning capabilities still goes to the AI.
+ const identity=/^(?:(?:kamu|lu|lo|anda) (?:adalah )?(?:ai aryanzz|aryanzz(?: ai)?)(?: kan| ya| bukan)?|siapa (?:kamu|lu|lo|anda)|(?:kamu|lu|lo|anda) siapa)$/;
+ if(identity.test(q))return "Iya, aku ARYANZZ AI. Aku asisten digital untuk belajar, bekerja, membuat karya dan membantu menyelesaikan tugas.";
+ const direct=/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?))|(?:(?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:apa(?: saja| aja)?|ada apa aja))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?|kemampuan apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|lu|lo|dong|ya))?$/;
+ if(!direct.test(q))return null;
  const local=env.ARYANZZ_LOCAL_VISUAL_ONLY==="true";
  const visual=local?"video ilustrasi lokal pemandangan atau bentuk 3D (bukan video fotorealistik bebas)":"video melalui penyedia yang tersedia";
  return "Aku ARYANZZ AI, asisten untuk belajar, bekerja, dan membuat karya digital.\n\n"+
