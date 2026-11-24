@@ -36,3 +36,22 @@ export function publicAryanzzCapabilities(entitlement){
  return {identity:"ARYANZZ AI",definition:"Asisten digital ARYANZZ berbasis Cloudflare Worker dan penyedia AI yang dikonfigurasi",independentFoundationModels:false,
   modelCount:AI_PROFILES.length,effortCount:AI_EFFORTS.length,freeEffortCount:1,totalEffortCount:AI_EFFORTS.length+1,...publicAiCatalog(entitlement)};
 }
+
+
+// Answer explicit product capability questions from the actual product
+// configuration rather than letting a foundation model describe itself.
+export function directCapabilityAnswer(question,env={}){
+ const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ");
+ if(!/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|aryanzz(?: ai)?))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|dong|ya))?$/.test(q))return null;
+ const local=env.ARYANZZ_LOCAL_VISUAL_ONLY==="true";
+ const visual=local?"video ilustrasi lokal pemandangan atau bentuk 3D (bukan video fotorealistik bebas)":"video melalui penyedia yang tersedia";
+ return "Aku ARYANZZ AI, asisten untuk belajar, bekerja, dan membuat karya digital.\n\n"+
+  "**Yang bisa kamu minta:**\n"+
+  "- **Belajar:** pembahasan soal, rumus, penjelasan materi SD hingga perguruan tinggi, dan latihan.\n"+
+  "- **Menulis dan bekerja:** membuat naskah, laporan, surat, ide bisnis, serta membantu menyusun dokumen PDF, DOCX, dan XLSX.\n"+
+  "- **Coding:** menulis dan meninjau kode, membantu membuat website dan game, serta mencari penyebab error. Kode tetap perlu diuji.\n"+
+  "- **Media:** membuat gambar dan "+visual+", serta voice-over dan musik MP3 sesuai ketersediaan generator.\n"+
+  "- **Analisis:** membaca lampiran yang didukung dan mencari informasi web jika alat tersedia.\n\n"+
+  "Percakapan Dasar gratis; tingkat Rendah hingga Astra Max memerlukan membership dan kredit. Media mengikuti kuota, akses, dan kondisi server masing-masing.\n\n"+
+  "Coba langsung, misalnya: “Jelaskan hukum Newton dengan contoh”, “Buatkan laporan PDF tentang energi”, atau “Buat video pemandangan 16:9”.";
+}
