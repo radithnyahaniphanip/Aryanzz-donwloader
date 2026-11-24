@@ -45,7 +45,7 @@
  const MODELS=Object.freeze([
   {name:"ARYANZZ AI Terpadu",icon:"✦",id:"auto",desc:"Cloudflare + Groq + Gemini + OpenRouter; pemilihan otomatis dan pemeriksaan silang pada High+"}
  ]);
- let states={aryanzz:true},serverConnectors=null,serverSections=null;
+ let states={aryanzz:true},serverConnectors=null,serverSections=null,serverCapabilities=[];
  let tab="discover",skillCatalog=[],personalState=null,loadingSkills=false,savingSkills=false,skillEpoch=0;
  const accountKey=()=>String(window.aryanzzAuthUser?.id||"");
  let stateAccount="";
@@ -172,6 +172,16 @@
     });
    }
   }
+  if(tab==="discover"){
+   const capabilities=serverCapabilities.filter(x=>norm(x.name+" "+x.description).includes(q));
+   if(capabilities.length)section(list,"Universal Intelligence · "+serverCapabilities.length+" kelompok");
+   const labels={configured:"Terkonfigurasi",implemented:"Modul tersedia",partial:"Sebagian",planned:"Rencana",unconfigured:"Belum dikonfigurasi"};
+   for(const item of capabilities)entry(list,{name:item.name,icon:"✦"},item.description+" · "+(labels[item.status]||"Belum diverifikasi"),"›",()=>{
+    if(item.prompt&&item.status!=="planned"&&item.status!=="unconfigured"){
+     openNative({name:item.name,mode:"chat",prompt:item.prompt});
+    }else info(item.description+" Akses dan hasil nyata mengikuti layanan yang tersedia.");
+   });
+  }
   const builtin=(window.ARYANZZ_AI_TOOLS||[]).filter(x=>
    norm(x.name+" "+x.description).includes(q));
   if(tab==="discover"&&builtin.length){
@@ -211,6 +221,7 @@
    const data=await res.json();
    if(!data.ok||!Array.isArray(data.connectors)||!Array.isArray(data.sections))return;
    serverConnectors=data.connectors;
+   serverCapabilities=Array.isArray(data.capabilities)?data.capabilities:[];
    serverSections=data.sections.filter(item=>["discover","connectors","skills"].includes(item.id));
    if(! $("aryAiPlugins")?.hidden)render();
   }catch{} // Local directory remains visible; no connection is inferred.
