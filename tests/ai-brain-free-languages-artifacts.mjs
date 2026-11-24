@@ -77,3 +77,7 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
 console.log("PASS three limited free profiles with paid advanced chat, media pricing, 120+ languages, AI Brain and real document formats");
+
+for(const [q,format] of [["Aku mau buatin file PDF tentang fisika","pdf"],["Tolong buatkan file Excel anggaran","xlsx"],["Buatkan file Word laporan","docx"],["Buatkan gambar ke file SVG","svg"],["Buat video tentang file PDF",null],["Tolong jelaskan cara membuat PDF",null]])assert.equal(artifacts.intent(q),format,q);
+assert.ok(client.includes('||file||outputFormat?"chat"'),"Explicit document format takes priority over generic image mode");
+console.log("PASS conversational file intent and media isolation");
