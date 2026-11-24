@@ -227,7 +227,8 @@ export function capabilityRequestAnswer(question,env={},membership={},profile=nu
  if(!gate?.technicalAvailable)
   return item.name+" belum bisa dijalankan saat ini karena status teknisnya "+item.status+". "+(item.runtimeDetail||item.description)+" Upgrade membership/model atau penalaran tidak akan mengaktifkan provider atau integrasi yang belum tersedia.";
  if(!gate.unlocked)
-  return "Fitur "+item.name+" masih terkunci pada "+(profile?.name||"ARYANZZ 2.2")+" · "+(effort?.label||"Dasar")+". "+gate.reason+" Pilih model "+gate.minModelName+" atau model yang lebih tinggi, ATAU gunakan tingkat "+gate.minEffortLabel+" ke atas dengan membership aktif. Tidak ada kredit yang dipotong untuk penjelasan ini.";
+  const upgradePath=gate.mode==="both"?"Penuhi kedua syarat: model "+gate.minModelName+" dan tingkat "+gate.minEffortLabel+" atau lebih tinggi.":"Pilih model "+gate.minModelName+" atau model lebih tinggi, ATAU gunakan tingkat "+gate.minEffortLabel+" ke atas dengan membership aktif.";
+  return "Fitur "+item.name+" masih terkunci pada "+(profile?.name||"ARYANZZ 2.2")+" · "+(effort?.label||"Dasar")+". "+gate.reason+" "+upgradePath+" Tidak ada kredit yang dipotong untuk penjelasan ini.";
  return null;
 }
 const PRODUCT_POLICY=
