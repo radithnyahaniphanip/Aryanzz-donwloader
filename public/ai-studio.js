@@ -667,9 +667,9 @@ function stopSpeechPlayback(){
  activeSpeechButton=null;
 }
 function speechPlainText(value){
- return String(value||"").replace(/```[\\s\\S]*?```/g," blok kode dilewati ").replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g,"$1")
+ return String(value||"").replace(/\\x60{3}[\\s\\S]*?\\x60{3}/g," blok kode dilewati ").replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g,"$1")
   .replace(/https?:\\/\\/\\S+/g,"").replace(/^\\s{0,3}#{1,6}\\s*/gm,"").replace(/^\\s*[-*+]\\s+/gm,"")
-  .replace(/[*_~`]/g,"").replace(/\\s+/g," ").trim();
+  .replace(/[*_~\\x60]/g,"").replace(/\\s+/g," ").trim();
 }
 function readAloud(value,button){
  if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance!=="function"){note("Pembacaan suara tidak didukung browser ini. Coba Chrome terbaru atau fitur pembaca layar perangkat.",true);return;}
@@ -1246,6 +1246,7 @@ function namedTool(text){
 }
 async function send(){
  if(openingThread){note("Sedang membuka percakapan. Kirim pesan setelah riwayat selesai dimuat.");return;}
+  if(speechRecognition){stopVoiceDictation();note("Dikte dihentikan. Periksa hasil transkripsi, lalu tekan Kirim sekali lagi.");return;}
  const attachment=window.ARYANZZComposerAttachment?.current();
  const file=window.ARYANZZFileWorkspace?.current();
  const localMedia=window.ARYANZZLocalMedia?.current?.()||null;
@@ -1354,7 +1355,7 @@ async function send(){
  const progress=(image||video||music||voice)?createMediaProgress(image?"image":selectedMode):null;
  const stopThinking=progress?()=>{}:thinkingIndicator();
  progress?.start();
- prompt.value="";
+ prompt.value="";saveLocalDraft();
  try{
   if(localMedia&&nativeMediaMime(localMedia)){
    const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
@@ -1470,7 +1471,7 @@ async function send(){
     pending.setMessageId?.(data.userMessageId,data.threadId);
     stopThinking();const localReply=["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(data.engine);
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered&&!localReply);
-    if(file&&!data.partial)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
+    if(file&&!data.partial&&!data.capabilityBlocked)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     if(data.artifact?.kind==="text"&&!data.partial&&!file){
      const savedText=data.message.content,edit=document.createElement("button");
      edit.type="button";edit.className="ary-ai-download-link";edit.textContent="✎ Buka di editor";
@@ -1691,6 +1692,39 @@ async function createGatewayKey(){
   await refreshGatewayKeys();
  }catch(error){gatewayStatus(error.message,true);}finally{button.disabled=false;}
 }
+let speechRecognition=null;
+function stopVoiceDictation(){
+ if(!speechRecognition)return;
+ try{speechRecognition.stop();}catch{speechRecognition=null;if(micButton){micButton.classList.remove("is-recording");micButton.textContent="🎙️";micButton.setAttribute("aria-pressed","false");}}
+}
+function startVoiceDictation(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){note("Dikte suara belum didukung browser ini. Coba Chrome terbaru atau gunakan mikrofon pada keyboard HP.",true);return;}
+ if(speechRecognition){stopVoiceDictation();return;}
+ const recognition=new Recognition(),base=prompt.value.trim();let failure="";
+ recognition.lang="id-ID";recognition.continuous=false;recognition.interimResults=true;recognition.maxAlternatives=1;
+ recognition.onresult=event=>{
+  const finalParts=[],interimParts=[];
+  for(let i=0;i<event.results.length;i++){const item=event.results[i],value=String(item[0]?.transcript||"").trim();if(value)(item.isFinal?finalParts:interimParts).push(value);}
+  prompt.value=[base,finalParts.join(" "),interimParts.join(" ")].filter(Boolean).join(" ").slice(0,4500);
+  prompt.dispatchEvent(new Event("input",{bubbles:true}));
+ };
+ recognition.onerror=event=>{
+  const messages={"not-allowed":"Izin mikrofon ditolak. Izinkan akses mikrofon pada browser.","service-not-allowed":"Layanan pengenalan suara diblokir browser.","network":"Jaringan pengenalan suara bermasalah. Periksa koneksi internet.","no-speech":"Suara belum terdeteksi. Coba bicara lebih dekat ke mikrofon."};
+  failure=messages[event.error]||("Input suara gagal: "+String(event.error||"unknown"));note(failure,true);
+ };
+ recognition.onend=()=>{
+  if(speechRecognition===recognition)speechRecognition=null;
+  if(micButton){micButton.classList.remove("is-recording");micButton.textContent="🎙️";micButton.setAttribute("aria-pressed","false");}
+  if(!failure)note("Transkripsi suara siap. Periksa teks sebelum dikirim.");
+ };
+ speechRecognition=recognition;
+ if(micButton){micButton.classList.add("is-recording");micButton.textContent="⏹";micButton.setAttribute("aria-pressed","true");}
+ note("Mendengarkan Bahasa Indonesia… bicara sekarang, lalu hentikan mikrofon.");
+ try{recognition.start();}catch(error){speechRecognition=null;if(micButton){micButton.classList.remove("is-recording");micButton.textContent="🎙️";micButton.setAttribute("aria-pressed","false");}note("Mikrofon tidak dapat dimulai: "+String(error?.message||error),true);}
+}
+micButton?.addEventListener("click",()=>{if(!busy)startVoiceDictation();});
+window.addEventListener("pagehide",()=>{stopVoiceDictation();stopSpeechPlayback();});
 form.addEventListener("submit",event=>{event.preventDefault();void send();});
 document.addEventListener("aryanzz:file-ready",()=>{
  if(busy){note("File siap, tetapi AI masih memproses permintaan sebelumnya. Kirim setelah selesai.",true);return;}
@@ -1784,7 +1818,7 @@ async function init(){
   const previous=rememberedThread();
   if(previous&&threadRows.some(row=>row.id===previous))await openThread(previous);
    else restoreLocalDraft(null);
-  note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);
+  note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu. Riwayat tersimpan otomatis di akun; draft ketikan disimpan di perangkat.",!!moderation.blocked);
  }catch(e){note(e.message,true);}
 }
 const startStudio=async()=>{
