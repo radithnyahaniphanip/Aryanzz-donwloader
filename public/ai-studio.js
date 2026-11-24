@@ -42,7 +42,7 @@ const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRe
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let membership={active:false,tier:"free"},free={mode:"basic",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
 const rememberedThread=()=>{
@@ -115,43 +115,45 @@ async function postLiveChat(data,onDelta){
 }
 
 function updateCredits(value){
- const unmeteredSelected=mode.value==="chat"&&effortChoice.value==="low"&&
-  !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
  if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiProfileBalance").textContent=credits;}
- $("aryAiBalance").textContent=unmeteredSelected?String(free.remaining??10)+"/"+String(free.max??10):hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
- $("aryAiCreditLabel").textContent=unmeteredSelected?"Chat gratis · 5 jam":hasCredits()?"Credits":"Gratis";
+ $("aryAiBalance").textContent=String(credits);
+ $("aryAiCreditLabel").textContent="Credits";
 }
 function resetLabel(){
- if(hasCredits())return "Saldo "+credits+" Credits. Saat habis, chat otomatis memakai jatah gratis 10 pesan / 5 jam.";
- const delta=Math.max(0,Number(free.resetsAt||Date.now())-Date.now());
- const hours=Math.floor(delta/3600000),minutes=Math.ceil((delta%3600000)/60000);
- return "Gratis: "+(free.remaining??10)+"/10 pertanyaan · Reset "+hours+"j "+minutes+"m";
+ return membership.active?"Saldo "+credits+" Credits. Pilih tingkat kemampuan sesuai kebutuhan.":"Dasar gratis · tanpa batas 10 chat/5 jam. Tingkat Rendah ke atas memerlukan membership.";
 }
 function buildChoices(){
  const previous=modelChoice.value||"topux";
  modelChoice.replaceChildren();
  for(const model of catalog.models||[]){
   const option=document.createElement("option");option.value=model.id;
-  option.textContent=model.name+(model.freeChat?" · 10 chat / 5 jam":model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
+  option.textContent=model.name+(model.unlocked?(model.freeChat?" · Dasar gratis":""):" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
   option.disabled=!model.unlocked;modelChoice.append(option);
  }
- const preferred=credits===0&&!membership.active?"ary22":catalog.access?.featuredModelId||"topux";
+ const preferred=!membership.active?"ary22":catalog.access?.featuredModelId||"topux";
  const chosen=preferencesLoaded&&(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
   (catalog.models||[]).some(p=>p.id===preferred&&p.unlocked)?preferred:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
  updateCredits(credits);
  const video=mode.value==="video";
- for(const option of effortChoice.options){
-  const effortCost=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===option.value);
-  option.disabled=!video&&!membership.active&&option.value!=="low"&&credits<Number(effortCost?.chat??12);
+ const prevEffort=effortChoice.value;
+ effortChoice.replaceChildren();
+ const model=(catalog.models||[]).find(p=>p.id===modelChoice.value);
+ for(const effort of catalog.efforts||[]){
+  const option=document.createElement("option");option.value=effort.id;
+  const allowed=effort.id==="basic"?!!model?.freeChat:membership.active&&effort.unlocked!==false;
+  option.disabled=!allowed;
+  option.textContent=effort.label+(allowed?"":" 🔒 Membership");
+  effortChoice.append(option);
  }
- if(effortChoice.selectedOptions[0]?.disabled)effortChoice.value="low";
+ const oldOption=[...effortChoice.options].find(o=>o.value===prevEffort&&!o.disabled);
+ effortChoice.value=oldOption?.value||[...effortChoice.options].find(o=>!o.disabled)?.value||"basic";
  if(videoControls)videoControls.hidden=!video;
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
  const videoOpt=mode.querySelector('option[value="video"]');
- if(videoOpt){videoOpt.disabled=false;videoOpt.textContent=videoEnabled?"🎬 Buat video":"🎬 Video AI · perlu aktivasi";}
+ if(videoOpt){videoOpt.disabled=false;videoOpt.textContent=localVisualOnly?"🎬 Buat video lokal":videoEnabled?"🎬 Buat video":"🎬 Video AI · perlu aktivasi";}
  const voiceOpt=mode.querySelector('option[value="voice"]');
  if(voiceOpt){voiceOpt.disabled=false;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ MP3 Voice · perlu aktivasi";}
  const musicOpt=mode.querySelector('option[value="music"]');
@@ -187,7 +189,7 @@ async function wallet(){
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
-   hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Rollz, Early dan 2.2 menyediakan 10 chat gratis per 5 jam, setelah itu 1 kredit/pesan. Model premium tetap terkunci.";
+   resetLabel()+" Rollz, Early dan 2.2 tersedia pada tingkat Dasar. Fitur media tetap memiliki kuota atau biaya kredit tersendiri.";
  }catch(error){
   // Wallet was already verified; a later preferences error must not revoke
   // the wallet UI. Only errors before verification leave it in locked mode.
@@ -269,16 +271,12 @@ function updateCost(){
   image?(listed?.image??COST.image):exactMath?1:chatCost;
  const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
- const limitedFreeChat=unmeteredChat&&effortChoice.value==="low";
- const freeRemaining=Number(free.remaining??10);
- const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
+ const basicFree=unmeteredChat&&effortChoice.value==="basic";
  const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||freeVisualIntent(text));
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
- const displayedCost=limitedFreeChat?(freeRemaining>0?0:1):cheapChat?1:cost;
- $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal 12 dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(limitedFreeChat&&freeRemaining>0?"Gambar rumus PNG · memakai 1 dari 10 chat gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):limitedFreeChat?
-  (freeRemaining>0?"Gratis tersisa "+freeRemaining+"/10 chat · reset tiap 5 jam":credits>0?"Jatah gratis habis · 1 kredit per pesan":"Jatah gratis habis · tunggu reset atau isi kredit"):localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
-  video||music||voice?cost+" Credits diperlukan":resetLabel();
- $("aryAiSend").title=limitedFreeChat?(freeRemaining>0?"Gunakan 1 dari 10 chat gratis / 5 jam":"Chat setelah jatah gratis: potong 1 kredit jika tersedia"):cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
+ const displayedCost=basicFree?0:cost;
+ $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal 12 dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(basicFree?"Gambar rumus PNG · Dasar gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):basicFree?"Dasar gratis · penalaran lanjutan terkunci":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
+ $("aryAiSend").title=basicFree?"Kirim chat Dasar gratis":"Proses ("+displayedCost+" Credits)";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -1258,10 +1256,8 @@ async function send(){
     if(data.freeMode&&data.free){free=data.free;updateCredits(data.credits);}
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
-     data.unmetered?"Chat gratis "+((catalog.models||[]).find(p=>p.id===data.model)?.name||"ARYANZZ")+" · tersisa "+(data.free?.remaining??"?")+"/10 untuk 5 jam ini.":
-     data.limitedPaid?"Jatah chat gratis telah terpakai. Jawaban menggunakan 1 kredit; sisa saldo "+data.credits+" kredit.":
-     data.freeMode?"Kredit habis: sekarang memakai jatah gratis Topux Rendah. Tersisa "+(data.free?.remaining??"?")+"/10 pertanyaan setiap 5 jam.":
-     data.creditDowngraded?"Kredit masih ada tetapi kurang untuk model pilihan, jadi dijawab menggunakan Topux Rendah (1 kredit). Sisa saldo: "+data.credits+" kredit. Kuota gratis belum terpakai.":
+     data.unmetered?"Chat Dasar gratis · tersimpan dalam riwayat.":
+     data.freeMode?"Chat Dasar gratis.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
      data.webSearched?"Jawaban dengan sumber internet tersimpan.":
@@ -1469,7 +1465,7 @@ document.addEventListener("keydown",event=>{
 syncModeChooser();
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
-modelChoice.addEventListener("change",()=>{updateCredits(credits);updateCost();void saveAiSettings();});
+modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();updateCredits(credits);updateCost();void saveAiSettings();});
 providerChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 $("aryAiProviderSave").addEventListener("click",()=>void saveAiSettings());
 $("aryAiSettingsOpen").addEventListener("click",()=>void openGatewaySettings());
