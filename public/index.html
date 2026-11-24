@@ -2077,23 +2077,16 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
   <div class="ary-auth-intro"><span>AKUN ARYANZZ</span><h1 id="aryAuthTitle">Masuk atau daftar ARYANZZ</h1></div>
   <div class="ary-auth-tabs" id="aryAuthTabs"><button type="button" data-auth-mode="register">Daftar akun</button><button type="button" class="active" data-auth-mode="login">Masuk</button></div>
   <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
-   <label>Jenis pendaftaran<select id="aryRegMethod" aria-label="Pilih cara daftar">
-    <option value="id">Aktifkan ID ARYANZZ · tanpa email</option>
-    <option value="email">Verifikasi email · kode OTP</option>
-    <option value="phone" disabled>Verifikasi nomor HP · SMS OTP (belum aktif)</option>
-   </select></label>
    <label>Nama lengkap<input id="aryRegName" name="fullName" type="text" maxlength="80" autocomplete="off" placeholder="Nama lengkap kamu" required></label>
    <label id="aryRegAssignedIdWrap">ID ARYANZZ untuk login<input id="aryRegAssignedId" name="username" type="text" autocomplete="section-ary-register username" readonly placeholder="Menyiapkan ID otomatis…" aria-label="ID ARYANZZ yang dipakai untuk masuk"></label>
-   <label>Email aktif<input id="aryRegEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="nama@gmail.com" required></label>
-   <label id="aryRegPhoneWrap" hidden>Nomor HP Indonesia<input id="aryRegPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx atau +628xxxxxxxxxx" disabled><small>Kami mengirim SMS OTP hanya setelah kamu meminta kode. Biaya SMS/provider dapat berlaku.</small></label>
    <label>Password<div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div></label>
    <label>Konfirmasi password<div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryStrengthBar"></i></div><b id="aryStrengthLabel">Kekuatan password: belum diisi</b></div>
-   <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun lokal · tersimpan di perangkat ini saja</small>
+   <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun aman · ID + password · tanpa OTP</small>
    <button class="ary-auth-submit" type="submit" id="aryRegisterSubmit">Buat akun ARYANZZ</button>
   </form>
   <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
-   <label>Email, nomor HP, atau ID ARYANZZ<input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="ARY-XXXXXXXXXX, email, atau +628..." required></label>
+   <label>ID ARYANZZ (akun lama juga dapat memakai email/nomor)<input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="ARY-XXXXXXXXXX, email, atau +628..." required></label>
    <label>Password<div class="ary-auth-password"><input id="aryLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Password akun" required><button type="button" id="aryLoginEye" aria-label="Lihat password">◉</button></div></label>
    <div id="aryLoginCaptchaPanel" class="ary-auth-captcha-panel" hidden>
     <div class="ary-auth-captcha-label">Verifikasi keamanan sebelum masuk</div>
@@ -2124,13 +2117,6 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
    <button class="ary-auth-link" type="button" id="aryBackToLogin">Kembali ke login</button>
   </form>
   
-  <form id="aryRegisterVerifyForm" class="ary-auth-form" hidden autocomplete="one-time-code">
-   <p class="ary-auth-step-note">Kode verifikasi dikirim ke <b id="aryRegisterVerifyEmail"></b>. Kode berlaku maksimal 10 menit.</p>
-   <label id="aryRegisterCodeLabel">Kode verifikasi email<input id="aryRegisterCode" class="ary-auth-verify-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required></label>
-   <button class="ary-auth-submit" type="submit" id="aryRegisterVerifySubmit">Verifikasi & buat akun</button>
-    <button class="ary-auth-link" type="button" id="aryRegisterOtpResend" disabled>Kirim ulang OTP (60 detik)</button>
-   <button class="ary-auth-link" type="button" id="aryBackToLoginFromRegister">Kembali ke login</button>
-  </form>
   <form id="aryLegacyVerifyForm" class="ary-auth-form" hidden autocomplete="one-time-code">
    <p class="ary-auth-step-note">Kode untuk memindahkan akun lama dikirim ke <b id="aryLegacyVerifyEmail"></b>. ID dan password lama tetap dipertahankan.</p>
    <label>Kode verifikasi email<input id="aryLegacyCode" class="ary-auth-verify-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required></label>
