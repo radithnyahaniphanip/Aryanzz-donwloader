@@ -959,29 +959,29 @@ export async function handleAuthRequest(request, env) {
     const registrationAllowed = String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()!=="false";
     const missingLogin = missing.filter(item => ["Cloudflare D1 (AUTH_DB)","AUTH_DB_MIGRATIONS","AUTH_SESSION_SECRET"].includes(item));
     const missingRegistration = [...missingLogin];
-    const emailDelivery=emailProviderConfig(env);
-    if(!emailDelivery.ready)missingRegistration.push("MAILTARGET_API_KEY atau RESEND_API_KEY");
-    if(emailDelivery.ready&&emailDelivery.sandbox&&!validEmail(String(env.AUTH_EMAIL_TEST_RECIPIENT||"").trim().toLowerCase()))
-      missingRegistration.push("AUTH_EMAIL_TEST_RECIPIENT");
+    // Public registration is ID + password through guest/claim. No mailbox
+    // sender, mobile number, SMS or signup OTP is a prerequisite.
     if(!registrationAllowed)missingRegistration.push("AUTH_PUBLIC_ACCOUNTS_ENABLED");
-    const registrationReady = loginReady && registrationAllowed && missingRegistration.length===0;
-    const phoneOtpReady=loginReady&&registrationAllowed&&smsOtpConfigured(env);
-    const emailSandboxMode=emailDelivery.sandbox;
+    const registrationReady=loginReady&&registrationAllowed;
+    const emailSandboxMode=false;
+    const phoneOtpReady=false;
     const moderationReady=schemaReady&&String(env.AUTH_SESSION_SECRET||"").length>=32;
     const existing=deviceLockTokenFrom(request),lockToken=existing||randomHex(32);
-    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:loginReady, emailSandboxMode,
-      publicEmailRegistrationReady:registrationReady&&!emailSandboxMode, phoneOtpReady, publicAccess:true, moderationReady, schemaReady,
+    return reply({ ok: true, ready: loginReady, loginReady, registrationReady, registrationEnabled:registrationReady, idRegistrationReady:registrationReady, emailSandboxMode,
+      publicEmailRegistrationReady:false, phoneOtpReady, publicAccess:true, moderationReady, schemaReady,
       schemaColumnsReady:schemaAudit.ready, schemaColumnGaps:schemaAudit.missing, schemaColumnAuditError:schemaAudit.error, missingTables, publicVersion: "V2",
       captchaRequired: loginTurnstileSettings(env).required,
       captchaSiteKey: loginTurnstileSettings(env).required?loginTurnstileSettings(env).siteKey:"",
       captchaSetupNeeded: loginTurnstileSettings(env).needsSetup,
       missing, missingLogin, missingRegistration,
-      message: loginReady ? (emailSandboxMode?"Login dan pendaftaran ID siap. OTP email terbatas pada penerima pengujian. Verifikasi domain pengirim untuk publik.":registrationReady?"Login dan pendaftaran email publik ARYANZZ siap.":"Login online siap. Pendaftaran email menunggu konfigurasi verifikasi.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
+      message: loginReady ? (registrationReady?"Pendaftaran langsung dengan ID ARYANZZ dan password siap, tanpa OTP, nomor HP atau email.":"Login online siap. Pendaftaran akun baru dimatikan.") : "Layanan akun online menunggu konfigurasi keamanan server: " + missingLogin.join(", ") + "." },
       200,existing?{}:{"set-cookie":DEVICE_LOCK_COOKIE+"="+lockToken+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=63072000"});
   }
   if(path.startsWith("/api/auth/account/delete/"))return deleteOwnAccount(request,env);
   if (path === "/api/auth/logout" && request.method === "POST") return logout(request, env);
   if (path === "/api/auth/guest/claim" && request.method === "POST") {
+    if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")
+      return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun baru sedang dinonaktifkan."},410);
     if(!ready(env))return reply({ok:false,code:"AUTH_NOT_CONFIGURED",error:"Database akun belum siap."},503);
     try{return await claimGuestAccount(request,env)}catch(error){
       const category=publicAuthFailureClass(error);
@@ -1001,23 +1001,10 @@ export async function handleAuthRequest(request, env) {
   try {
     if (path === "/api/auth/me" && request.method === "GET") return me(request, env);
     if (request.method !== "POST") return reply({ ok: false, error: "Metode tidak diizinkan." }, 405);
-    if (path === "/api/auth/register/start") {
-      if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun publik sedang dinonaktifkan."},410);
-      if (!emailProviderConfig(env).ready) return reply({ok:false,code:"EMAIL_DELIVERY_NOT_CONFIGURED",error:"Pendaftaran email menunggu konfigurasi Mailtarget atau provider email. ID ARYANZZ tetap tersedia."},503);
-      return startRegister(request, env);
-    }
-    if (path === "/api/auth/register/verify") {
-      if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran akun publik sedang dinonaktifkan."},410);
-      return verifyRegister(request, env);
-    }
-    if (path === "/api/auth/phone/register/start") {
-      if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran tidak tersedia."},410);
-      return startPhoneRegister(request,env);
-    }
-    if (path === "/api/auth/phone/register/verify") {
-      if(String(env.AUTH_PUBLIC_ACCOUNTS_ENABLED||"true").toLowerCase()==="false")return reply({ok:false,code:"REGISTRATION_DISABLED",error:"Pendaftaran tidak tersedia."},410);
-      return verifyPhoneRegister(request,env);
-    }
+    if(["/api/auth/register/start","/api/auth/register/verify",
+        "/api/auth/phone/register/start","/api/auth/phone/register/verify"].includes(path))
+      return reply({ok:false,code:"SIGNUP_OTP_RETIRED",
+       error:"Pendaftaran email/SMS OTP sudah dihentikan. Buat akun langsung menggunakan ID ARYANZZ dan password pada menu Daftar."},410);
     if (path === "/api/auth/login") return login(request, env);
     if (path === "/api/auth/legacy/start") return startLegacy(request, env);
     if (path === "/api/auth/legacy/verify") return verifyLegacy(request, env);

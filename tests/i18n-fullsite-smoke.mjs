@@ -18,7 +18,8 @@ assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must
 assert.match(readFileSync("public/workspace-navigation.js","utf8"),/aryanzz:panel-opened/);
 assert.match(ui,/aryanzz:panel-opened/);
 assert.match(ui,/retryVisible\(partial\)/);
-assert.match(html,/id="aiBrain"/);
+assert.match(html,/id="aiStudio"/);
+assert.ok(!html.includes('id="aiBrain"'),"AI Brain now belongs to the existing AI model and effort settings, not its own menu");
 assert.ok(!html.includes('id="languageStudio"'),"Old language tool panel must be removed");
 assert.ok(ui.includes('document.documentElement.dir="ltr"; // Keep the site layout'),"RTL never inverts global website layout");
 assert.ok(ui.includes("setLeafDirection"),"RTL text is scoped to leaf elements");

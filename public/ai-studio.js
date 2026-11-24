@@ -167,8 +167,9 @@ function updateCost(){
  const localMedia=window.ARYANZZLocalMedia?.current?.();
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
  const enhanceLocal=photoAttachment?.kind==="images"&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
- const automatic=!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=localMedia?"chat":automatic?.kind||mode.value;
+ const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
+ const automatic=!formulaPoster&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=formulaPoster||localMedia?"chat":automatic?.kind||mode.value;
  const image=selectedMode==="image",video=selectedMode==="video",voice=selectedMode==="voice",music=selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -191,7 +192,7 @@ function updateCost(){
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
  const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
  const displayedCost=unmeteredChat?0:cheapChat?1:cost;
- $("aryAiCost").textContent=unmeteredChat?"Gratis · 0 kredit · tanpa kuota 10 pesan":localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
+ $("aryAiCost").textContent=formulaPoster?(unmeteredChat?"Gambar rumus PNG · gratis (model chat)":"Gambar rumus PNG · "+displayedCost+" Credits chat"):unmeteredChat?"Gratis · 0 kredit · tanpa kuota 10 pesan":localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=unmeteredChat?"Kirim chat gratis tanpa mengurangi saldo atau jatah 10 pertanyaan":cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
@@ -916,8 +917,11 @@ async function send(){
  }
  if((vision&&file)||(localMedia&&(vision||file))){note("Kirim satu jenis lampiran pada tiap permintaan untuk menghindari salah pemrosesan.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
- const automatic=!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=vision||localMedia?"chat":automatic?.kind||mode.value;
+ const formulaPoster=!vision&&!file&&!localMedia&&window.ARYANZZFormulaPoster?.intent(text)===true;
+ // Math graphics must show a real solution, not unverified text from a
+ // diffusion image model. First solve as text, then render a PNG in-browser.
+ const automatic=!formulaPoster&&!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=formulaPoster||vision||localMedia?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
@@ -1003,7 +1007,8 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"});
+   const modelText=formulaPoster?text+"\\nTuliskan rumus, data diketahui, penyelesaian langkah demi langkah, satuan, dan jawaban akhir. Periksa perhitungan sebelum memberikan hasil. Jangan mengaku telah membuat gambar; gambar akan disusun lokal dari jawaban ini.":text;
+   const data=await post("chat",{threadId:requestedThread,message:modelText,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"});
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
@@ -1012,6 +1017,26 @@ async function send(){
     if(outputFormat){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
      catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
+    }
+    if(formulaPoster){
+     try{
+      await window.ARYANZZFormulaPoster?.render(response,lastAnswer,text);
+     }catch(error){note("Jawaban rumus tersedia, tetapi PNG gagal dibuat: "+String(error?.message||error),true);}
+    }
+    // Code is transferred to the existing builder, never executed or compiled
+    // automatically. Users can review, play and explicitly request an APK build.
+    const generatedCode=codeArtifactFrom(lastAnswer);
+    if(generatedCode){
+     const imported=window.ARYANZZCodeToAPK?.importSource?.(generatedCode.code);
+     const controls=document.createElement("div");controls.className="ary-ai-code-actions";
+     const inspect=document.createElement("button");inspect.type="button";
+     inspect.textContent=generatedCode.ext==="html"?"▶ Preview / Mainkan":"⌘ Review kode";
+     inspect.addEventListener("click",()=>generatedCode.ext==="html"?previewCode(lastAnswer):toCodeToApk(lastAnswer));
+     const android=document.createElement("button");android.type="button";android.textContent="↗ Lanjutkan ke Code to APK";
+     android.addEventListener("click",()=>toCodeToApk(lastAnswer));
+     controls.append(inspect,android);
+     response.querySelector(".ary-ai-bubble")?.append(controls);
+     if(imported)response.dataset.codeTransferred="true";
     }
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     revealReply(response);
@@ -1254,13 +1279,6 @@ $("aryAiSaveCode").addEventListener("click",()=>downloadCode());
 $("aryAiRunCode").addEventListener("click",()=>previewCode());
 $("aryAiToApk").addEventListener("click",()=>toCodeToApk());
 $("aryAiPreviewClose").addEventListener("click",closeCodePreview);
-document.querySelectorAll("[data-ai-brain-prompt]").forEach(button=>button.addEventListener("click",()=>{
- if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("aiStudio");
- mode.value="chat";buildChoices();
- prompt.value=button.getAttribute("data-ai-brain-prompt")||"";
- prompt.focus();updateCost();
- note("Perintah dari Otak AI siap. Kirim untuk menjalankannya.");
-}));
 $("aryAiToolsToggle").addEventListener("click",()=>toggleTools($("aryAiPlugins").hidden));
 $("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
 $("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});

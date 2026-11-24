@@ -29,7 +29,7 @@ const client=read("public/ai-studio.js");
 assert.ok(client.includes("data.unmetered")&&client.includes("unmeteredSelected"));
 assert.ok(client.includes("ARYANZZLanguageStudio.applyCommand"));
 const html=read("public/index.html");
-assert.ok(html.includes('id="aiBrain"')&&html.includes('data-panel="aiBrain"'));
+assert.ok(html.includes('id="aiStudio"')&&!html.includes('id="aiBrain"')&&!html.includes('data-panel="aiBrain"'),"AI Brain is unified into ARYANZZ AI");
 assert.ok(!html.includes('id="languageStudio"'));
 assert.ok(!html.includes('data-panel="languageStudio"'));
 const lang=read("public/studio-avatar-language.js");
@@ -48,6 +48,25 @@ for(const [command,kind] of [
  ["Buat narasi ke format Markdown","md"],
  ["Buat hasil CSV","csv"]
 ])assert.equal(artifacts.intent(command),kind,command);
+for(const [command,format] of [
+ ["Buat halaman website HTML","html"],
+ ["Buat file JSON","json"],
+ ["Buat gambar ke file SVG","svg"],
+ ["Buat file CSS","css"],
+ ["Buat kode JavaScript","js"],
+ ["Buat file Python","py"]
+])assert.equal(artifacts.intent(command),format,command);
+assert.deepEqual(JSON.parse(await artifacts.create('{"ok":true}',"json").text()),{ok:true});
+assert.throws(()=>artifacts.create("not a JSON","json"),/JSON valid/);
+assert.ok((await artifacts.create("<svg xmlns='http://www.w3.org/2000/svg'></svg>","svg").text()).includes("<svg"));
+assert.ok((await artifacts.create("```html\\n<html><body>Hi</body></html>\\n```","html").text()).includes("<html>"));
+const posterJS=read("public/ai-formula-poster.js");
+const formulaContext={window:{}};
+const vm=await import("node:vm");
+vm.runInNewContext(posterJS,formulaContext);
+assert.equal(formulaContext.window.ARYANZZFormulaPoster.intent("Buat gambar rumus matematika lengkap beserta jawabannya"),true);
+assert.equal(formulaContext.window.ARYANZZFormulaPoster.intent("Buat video kucing lucu"),false);
+assert.ok(client.includes("ARYANZZFormulaPoster?.render")&&client.includes("codeArtifactFrom(lastAnswer)"));
 const content="Judul Narasi\\n\\nPada pagi itu, hujan mulai reda.";
 for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  const blob=artifacts.create(content,kind);
@@ -57,4 +76,4 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(kind==="pdf")assert.equal(header,"%PDF");
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
-console.log("PASS three truly free text profiles, preserved paid media, 120+ languages, AI Brain, 6 real document formats");
+console.log("PASS three truly free text profiles, preserved paid media, 120+ languages, unified AI Brain and real document formats");

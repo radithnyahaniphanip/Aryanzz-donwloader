@@ -44,7 +44,7 @@ const config=await send("config");
 assert.equal(config.status,200);
 assert.equal(config.body.loginReady,true);
 assert.equal(config.body.schemaReady,true);
-assert.equal(config.body.registrationReady,false,"Email verification deliberately disabled without Resend; ID signup should work");
+assert.equal(config.body.registrationReady,true,"ID signup is public with no email sender required");
 assert.ok(cookieJar.has("aryanzz_device_lock"),"Config issues original-device lock");
 const guest=await send("guest/bootstrap");
 assert.equal(guest.status,200,JSON.stringify(guest.body));

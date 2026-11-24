@@ -41,15 +41,16 @@ async function configFor(env){
   return response.json();
 }
 const noTester=await configFor(base);
-assert.equal(noTester.registrationReady,false);
-assert.ok(noTester.missingRegistration.includes("AUTH_EMAIL_TEST_RECIPIENT"));
+assert.equal(noTester.registrationReady,true,"ID/password registration does not need a mail sender");
+assert.deepEqual(noTester.missingRegistration,[]);
+assert.equal(noTester.publicEmailRegistrationReady,false,"Signup email OTP is retired");
+assert.equal(noTester.phoneOtpReady,false);
 const tester=await configFor({...base,AUTH_EMAIL_TEST_RECIPIENT:"verified@example.com"});
 assert.equal(tester.registrationReady,true);
-assert.equal(tester.emailSandboxMode,true);
+assert.equal(tester.emailSandboxMode,false);
 assert.equal(tester.publicEmailRegistrationReady,false);
 const production=await configFor({...base,MAILTARGET_FROM_EMAIL:"otp@aryanzz.example"});
 assert.equal(production.registrationReady,true);
-assert.equal(production.emailSandboxMode,false);
-assert.equal(production.publicEmailRegistrationReady,true);
+assert.equal(production.publicEmailRegistrationReady,false);
 
-console.log("Mailtarget OTP sender and fallback tests passed.");
+console.log("Mailtarget sender utility still available for recovery, but manual signup no longer requires email or phone OTP.");

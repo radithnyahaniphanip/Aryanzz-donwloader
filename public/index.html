@@ -592,8 +592,8 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <div class="all-tools-grid v674-tool-grid" id="toolGrid">
 <button class="tool ary-guide-hub-card" type="button" data-guide-open="all" data-category="guide"><div class="ico">✦</div><b>Pusat Panduan Interaktif</b><small>Pelajari 21 fitur, cari tutorial, dan tandai progres belajarmu.</small><span class="v674-tool-category">PANDUAN · 21 FITUR</span></button>
 <button class="tool" data-panel="avatarStudio" data-category="creative"><div class="ico">◕</div><b>Avatar Studio</b><small>Buat avatar anime, voxel, pixel, komik, robot, dan lainnya. Ekspor PNG lokal.</small><span class="v674-tool-category">KREATIF · GRATIS</span></button>
-<button class="tool" type="button" data-panel="aiStudio" data-category="creative"><div class="ico">✦</div><b>ARYANZZ AI</b><small>Chat cerdas, sambung percakapan, buat gambar AI, dan ekspor jawaban jadi file.</small><span class="v674-tool-category">AI · CHAT · GAMBAR · FILE</span></button>
-<button class="tool" data-panel="aiBrain" data-category="creative"><div class="ico">🧠</div><b>Otak AI / Kemampuan AI</b><small>Model gratis, penalaran, curhat, bahasa, narasi dan file langsung dari percakapan.</small><span class="v674-tool-category">AI · KEMAMPUAN</span></button>
+<button class="tool" type="button" data-panel="aiStudio" data-category="creative"><div class="ico">✦</div><b>ARYANZZ AI</b><small>Otak AI menyatu: chat, berpikir, gambar, file, kode, website, dan Android APK.</small><span class="v674-tool-category">AI · CHAT · GAMBAR · FILE</span></button>
+
 <button class="tool" type="button" data-panel="privacy" data-category="personal"><div class="ico">♧</div><b>Privasi & Notifikasi</b><small>Matikan seluruh notifikasi, periksa keamanan, dan kelola data lokal.</small><span class="v674-tool-category">PRIVASI · PENGATURAN</span></button>
 <button class="tool" data-panel="speed" data-category="utility"><div class="ico">ϟ</div><b>Internet Speed Test</b><small>Ukur kecepatan jaringan dan latensi.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="checker" data-category="utility"><div class="ico">◎</div><b>Website Checker</b><small>Validasi format tautan dan buka situs.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -931,6 +931,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      <div class="ary-ai-advanced-content">
       <label for="aryAiModel">Model ARYANZZ</label>
       <select id="aryAiModel" aria-label="Pilih model AI"><option value="topux">ARYANZZ 2.4 Topux</option></select>
+      <p class="ary-ai-brain-intro">Otak AI sudah menyatu di percakapan: pilih model dan tingkat penalaran di sini. Tulis “English”, “normal”, curhat, soal bergambar, kode, atau minta file langsung.</p>
       <label for="aryAiEffort">Kemampuan AI</label>
       <select id="aryAiEffort" aria-label="Pilih kemampuan AI">
        <option value="low">Rendah</option><option value="medium">Medium</option>
@@ -1074,23 +1075,6 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </div>
   </div>
 </div>
-<section class="panel card ary-language-studio" id="aiBrain" aria-labelledby="aryAiBrainTitle">
-  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / AI BRAIN</span>
-   <h2 id="aryAiBrainTitle">Otak AI / Kemampuan AI</h2>
-   <p>Gunakan kemampuan ARYANZZ langsung lewat percakapan. Tidak perlu membuka penerjemah terpisah.</p>
-  </header>
-  <div class="ary-studio-action-row">
-   <button type="button" class="primary" data-ai-brain-prompt="English">🌐 Jadikan website English</button>
-   <button type="button" data-ai-brain-prompt="normal">↺ Kembalikan bahasa normal</button>
-  </div>
-  <div class="ary-studio-action-row">
-   <button type="button" data-ai-brain-prompt="Aku ingin curhat tentang hubungan dan perasaanku. Dengarkan dulu dan bantu aku memahaminya.">❤ Curhat &amp; percintaan</button>
-   <button type="button" data-ai-brain-prompt="Buat narasi original yang menarik dalam file PDF, bertema: ">📝 Narasi → PDF</button>
-  </div>
-  <p class="ary-studio-note">Model teks gratis: ARYANZZ 1.7 Rollz, 2.0 Early, dan 2.2. Tidak memotong kredit atau kuota 10 pertanyaan / 5 jam; pengamanan dan ketersediaan penyedia tetap berlaku.</p>
-  <p class="ary-studio-note">Perintah seperti “English”, “bahasa Jepang”, atau “normal” mengganti bahasa antarmuka di situs ini. Pilihan tersimpan untuk halaman lain dalam origin yang sama. Penerjemahan membutuhkan layanan yang tersedia; isi percakapan pribadi tidak diterjemahkan otomatis.</p>
-  <p class="ary-studio-note">Minta “buatkan narasi dalam PDF”, DOCX, XLSX, atau teks untuk mendapatkan berkas dari jawaban AI. Format hasil sesuai dukungan generator dokumen.</p>
- </section>
 <div class="panel card speed-panel" id="speed">
   <div class="speed-heading">
     <div><span class="section-kicker">NETWORK DIAGNOSTICS</span><h2>Internet Speed Test</h2><p class="muted">Uji kecepatan koneksi HP melalui jaringan yang sedang aktif.</p></div>
@@ -1890,6 +1874,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
 <script src="/ai-tools-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-chat-intent.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-rich-text.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-formula-poster.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-auto-artifacts.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-photo-enhance.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-local-media.js?v=__ARYANZZ_VERSION__" defer></script>
@@ -2077,23 +2062,16 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
   <div class="ary-auth-intro"><span>AKUN ARYANZZ</span><h1 id="aryAuthTitle">Masuk atau daftar ARYANZZ</h1></div>
   <div class="ary-auth-tabs" id="aryAuthTabs"><button type="button" data-auth-mode="register">Daftar akun</button><button type="button" class="active" data-auth-mode="login">Masuk</button></div>
   <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
-   <label>Jenis pendaftaran<select id="aryRegMethod" aria-label="Pilih cara daftar">
-    <option value="id">Aktifkan ID ARYANZZ · tanpa email</option>
-    <option value="email">Verifikasi email · kode OTP</option>
-    <option value="phone" disabled>Verifikasi nomor HP · SMS OTP (belum aktif)</option>
-   </select></label>
    <label>Nama lengkap<input id="aryRegName" name="fullName" type="text" maxlength="80" autocomplete="off" placeholder="Nama lengkap kamu" required></label>
    <label id="aryRegAssignedIdWrap">ID ARYANZZ untuk login<input id="aryRegAssignedId" name="username" type="text" autocomplete="section-ary-register username" readonly placeholder="Menyiapkan ID otomatis…" aria-label="ID ARYANZZ yang dipakai untuk masuk"></label>
-   <label>Email aktif<input id="aryRegEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="nama@gmail.com" required></label>
-   <label id="aryRegPhoneWrap" hidden>Nomor HP Indonesia<input id="aryRegPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08xxxxxxxxxx atau +628xxxxxxxxxx" disabled><small>Kami mengirim SMS OTP hanya setelah kamu meminta kode. Biaya SMS/provider dapat berlaku.</small></label>
    <label>Password<div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div></label>
    <label>Konfirmasi password<div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryStrengthBar"></i></div><b id="aryStrengthLabel">Kekuatan password: belum diisi</b></div>
-   <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun lokal · tersimpan di perangkat ini saja</small>
+   <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun aman · ID + password · tanpa OTP</small>
    <button class="ary-auth-submit" type="submit" id="aryRegisterSubmit">Buat akun ARYANZZ</button>
   </form>
   <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
-   <label>Email, nomor HP, atau ID ARYANZZ<input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="ARY-XXXXXXXXXX, email, atau +628..." required></label>
+   <label>ID ARYANZZ (akun lama juga dapat memakai email/nomor)<input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="ARY-XXXXXXXXXX, email, atau +628..." required></label>
    <label>Password<div class="ary-auth-password"><input id="aryLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Password akun" required><button type="button" id="aryLoginEye" aria-label="Lihat password">◉</button></div></label>
    <div id="aryLoginCaptchaPanel" class="ary-auth-captcha-panel" hidden>
     <div class="ary-auth-captcha-label">Verifikasi keamanan sebelum masuk</div>
@@ -2124,13 +2102,6 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
    <button class="ary-auth-link" type="button" id="aryBackToLogin">Kembali ke login</button>
   </form>
   
-  <form id="aryRegisterVerifyForm" class="ary-auth-form" hidden autocomplete="one-time-code">
-   <p class="ary-auth-step-note">Kode verifikasi dikirim ke <b id="aryRegisterVerifyEmail"></b>. Kode berlaku maksimal 10 menit.</p>
-   <label id="aryRegisterCodeLabel">Kode verifikasi email<input id="aryRegisterCode" class="ary-auth-verify-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required></label>
-   <button class="ary-auth-submit" type="submit" id="aryRegisterVerifySubmit">Verifikasi & buat akun</button>
-    <button class="ary-auth-link" type="button" id="aryRegisterOtpResend" disabled>Kirim ulang OTP (60 detik)</button>
-   <button class="ary-auth-link" type="button" id="aryBackToLoginFromRegister">Kembali ke login</button>
-  </form>
   <form id="aryLegacyVerifyForm" class="ary-auth-form" hidden autocomplete="one-time-code">
    <p class="ary-auth-step-note">Kode untuk memindahkan akun lama dikirim ke <b id="aryLegacyVerifyEmail"></b>. ID dan password lama tetap dipertahankan.</p>
    <label>Kode verifikasi email<input id="aryLegacyCode" class="ary-auth-verify-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required></label>
