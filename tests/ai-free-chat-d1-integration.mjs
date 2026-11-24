@@ -81,4 +81,31 @@ try{
  const empty=await ask("ary22","medium");assert.equal(empty.status,402);assert.equal(empty.body.code,"AI_PREMIUM_EFFORT_CREDITS_REQUIRED");
  assert.equal((await ask("ary22")).status,200);
  console.log("PASS real D1: 13 free Basic messages beyond retired window, 7 paid efforts locked, membership unlock and wallet protection");
+ const makeRequest=(message,live=false)=>new Request(url,{method:"POST",headers:{cookie:"aryanzz_session="+cookieValue,origin:"https://aryanzz.example","cf-connecting-ip":"192.0.2.8","content-type":"application/json",...(live?{accept:"application/x-ndjson"}:{})},body:JSON.stringify({message,model:"ary22",effort:"basic",provider:"auto"})});
+ const callsBefore=aiCalls;
+ const capability=await handleAIStudio(makeRequest("Kamu bisa apa aja aryanzz ai?"),env);
+ const product=await capability.json();
+ assert.equal(capability.status,200);assert.equal(product.spent,0);
+ assert.match(product.message.content,/PDF, DOCX, dan XLSX/);
+ assert.equal(aiCalls,callsBefore,"Product knowledge must not need a provider request");
+ let streamCalls=0,bufferCalls=0;
+ env.AI.run=async(_model,options)=>{
+  if(options.stream){
+   streamCalls++;
+   return new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Jawaban awal belum lengkap dan"}}]}\n\ndata: {"choices":[{"finish_reason":"length"}]}\n\ndata: [DONE]\n\n'));controller.close();}});
+  }
+  bufferCalls++;
+  return {response:"Membaca buku membantu memperluas wawasan dan meningkatkan kemampuan memahami informasi."};
+ };
+ const streaming=await handleAIStudio(makeRequest("Apa manfaat membaca buku?",true),env);
+ assert.match(streaming.headers.get("content-type"),/application\/x-ndjson/);
+ const events=(await streaming.text()).trim().split("\n").map(JSON.parse);
+ assert.ok(events.some(e=>e.type==="recovering"));
+ const result=events.find(e=>e.type==="done")?.data;
+ assert.equal(result?.ok,true);assert.equal(result.spent,0);
+ assert.match(result.message.content,/memperluas wawasan/);
+ assert.equal(streamCalls,1);assert.equal(bufferCalls,1);
+ assert.equal(await creditBalance(db,userId),0);
+ console.log("PASS D1 capability answer and real simulated truncated stream recovery with no extra debit");
+
 }finally{sqlite.close();}
