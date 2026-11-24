@@ -41,7 +41,7 @@ export function hasIncompleteCode(text){
 }
 export function isIncompleteAnswer(text,finishReason){
  const value=String(text||"").trim();
- if(["length","max_tokens","max_completion_tokens"].includes(String(finishReason||"").toLowerCase()))return true;
+ if(["length","max_tokens","max_completion_tokens","max_output_tokens"].includes(String(finishReason||"").toLowerCase()))return true;
  if(value.length<80)return false;
  // A response ending at a single letter after a sentence is an obvious truncated answer.
  return /[.!?]\s+[A-Za-z]$/.test(value)||/\b(?:dan|dengan|untuk|serta|namun|karena|yaitu|seperti)\s*$/i.test(value);
@@ -1045,8 +1045,7 @@ export async function handleAIStudio(request,env){
        }catch(error){
         // A single bounded recovery in the same request and reservation.
         // Do not retry quota errors or make a new request from the browser.
-        if(disconnected)throw error;
-        if((error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")&&allowed.length<2)throw error;
+        if(disconnected||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
         if(sent)emit({type:"recovering"});
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
