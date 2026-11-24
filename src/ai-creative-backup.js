@@ -3,7 +3,7 @@
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{
  "content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const jobPath=/^jobs\/[a-f0-9-]{36}(?:\/file)?$/;
-export async function creativeFallbackRoute(request,env,{moderate,reserve,release}){
+export async function creativeFallbackRoute(request,env,{moderate,reserve,release,scriptFromIdea}){
  const u=new URL(request.url),suffix=u.pathname.slice("/api/ai/creative/".length);
  const create=suffix==="jobs"&&request.method==="POST";
  const get=jobPath.test(suffix)&&request.method==="GET";
@@ -30,6 +30,19 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   const denied=await moderate(text||prompt);if(denied)return denied;
   if(!await reserve())return response({ok:false,code:"CREATIVE_DAILY_LIMIT",error:"Jatah 3 file cadangan gratis hari ini telah habis."},429);
   debited=true;headers["content-type"]="application/json";
+  if(kind==="voice"&&!text){
+   try{
+    const script=String(await scriptFromIdea(prompt)).trim().slice(0,1000);
+    if(script.length<20)throw Error("script-empty");
+    const blocked=await moderate(script);
+    if(blocked){await release();return blocked;}
+    input.text=script;
+   }catch{
+    await release();
+    return response({ok:false,code:"CREATIVE_SCRIPT_FAILED",
+     error:"Naskah voice-over belum berhasil dibuat. Kredit tidak terpotong; coba dengan teks yang sudah kamu tulis."},503);
+   }
+  }
  }
  try{
   const upstream=await fetch(base.origin+"/creative/"+suffix,{
@@ -50,6 +63,8 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   const raw=(await upstream.text()).slice(0,2500);
   let body;try{body=JSON.parse(raw)}catch{throw Error("JSON_INVALID");}
   if(debited&&upstream.status>=500)await release();
+  if(create&&input?.kind==="voice"&&input.text&&upstream.ok)
+   body={...body,script:input.text.slice(0,1000)};
   return response(body,[200,202,400,401,403,404,409,413,422,429,502,503].includes(upstream.status)?upstream.status:502);
  }catch{
   if(debited)await release();
