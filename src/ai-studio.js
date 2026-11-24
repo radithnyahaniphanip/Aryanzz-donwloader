@@ -1021,7 +1021,7 @@ export async function handleAIStudio(request,env){
    const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
    const liveSystem=sharedSystem+(unmeteredChat?" Jawab inti pertanyaan dalam 250–350 kata atau lebih singkat; jangan gunakan tabel untuk daftar kemampuan. Akhiri jawaban sebelum batas token.":" Hindari tabel lebar untuk penjelasan umum; selesaikan jawaban sebelum batas token.");
    const liveEligible=adaptive.id!=="deep"&&liveRequested&&["aryanzz","gemini"].includes(provider)&&!toolUse&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["basic","low","medium"].includes(effort.id)&&(provider==="gemini"?allowed.includes("gemini"):!!env.AI?.run);
-   if(liveEligible){
+   if(liveRequested){
     const enc=new TextEncoder();let disconnected=false;
     const stream=new ReadableStream({
      async start(controller){
@@ -1029,8 +1029,12 @@ export async function handleAIStudio(request,env){
       let sent=false;
       try{
        emit({type:"start"});
+       emit({type:"status",stage:"perceive"});
+       emit({type:"status",stage:"plan"});
+       emit({type:"status",stage:"generate",streaming:!!liveEligible});
        let model;
-       try{
+       if(!liveEligible){model=await bufferedModel();}
+       else try{
         const onDelta=delta=>{sent=true;emit({type:"delta",text:delta});};
         model=provider==="gemini"?await streamGeminiChat(env,messages,{system:liveSystem,maxTokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),thinking},onDelta):await runLiveChat(env,profile.engine||TEXT_MODEL,{
          messages:[{role:"system",content:liveSystem},...messages],
@@ -1046,7 +1050,9 @@ export async function handleAIStudio(request,env){
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }
+       emit({type:"status",stage:"verify"});
        const final=await completeChat(model);
+       emit({type:"status",stage:"finalize"});
        emit({type:"done",data:await final.json()});
       }catch(error){
        const failed=await failChat(error);
