@@ -68,5 +68,8 @@ assert.throws(()=>summarizeAnalysisCSV('a,b\n1,2,3'),/CSV_INCONSISTENT_COLUMNS/)
 assert.throws(()=>summarizeAnalysisCSV('a,a\n1,2'),/CSV_INVALID_HEADER/);
 assert.match(analysisCSVContext({name:"data.csv",content:"x\n1\n2"},"Analisis data"),/"mean":1.5/);
 assert.equal(analysisCSVContext({name:"data.csv",content:"x\n1\n2"},"Edit file"),"");
-assert.ok(backend.includes("analysisCSVContext(file,text)"));
+assert.ok(backend.includes("analysisCSVContext(file,text,dataAnalysis)"));
 console.log("PASS real CSV descriptive statistics, quoted data, missing values and no formula execution");
+
+assert.ok(backend.includes("dataAnalysis:dataAnalysis||undefined"));
+assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,data.dataAnalysis)"));
