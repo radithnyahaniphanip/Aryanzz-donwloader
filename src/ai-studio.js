@@ -11,7 +11,7 @@ import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
-import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,verifyDisplayedSPLDV} from "./ai-study-verification.js";
+import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
@@ -721,16 +721,18 @@ export async function handleAIStudio(request,env){
     String(file.base64||"").length>3*1024*1024))))
    return reply({ok:false,code:"AI_FILE_INVALID",
     error:"Lampiran tidak didukung atau terlalu besar. File teks hingga 12.000 karakter; PDF hingga 2 MB."},400);
-  const codeTask=isCodingTask(text)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
-  const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
-  const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
-  const quickTask=!verifiedMath&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
-  const subject=schoolSubject(text);
   const moderationError=await enforceContent(text);
   if(moderationError)return moderationError;
   let thread=null;
   if(rawId){if(!isId(rawId))return reply({ok:false,error:"ID percakapan tidak valid."},400);
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
+  const prior=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
+  const taskText=!file?contextualTaskText(text,prior):text;
+  const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
+  const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
+  const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
+  const quickTask=!verifiedMath&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
+  const subject=schoolSubject(taskText);
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
   // Explicit "unduh MP3/MP4 <link>" executes via the real media engine.
@@ -781,7 +783,7 @@ export async function handleAIStudio(request,env){
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
   let allowed=allowedChatProviders(env,user,membership);
-  let provider=unmeteredChat?"aryanzz":selectChatProvider(env,requestedProvider,text,{
+  let provider=unmeteredChat?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{
    allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
   });
   // Free ARYANZZ profiles never call separately billed external providers.
@@ -946,7 +948,6 @@ export async function handleAIStudio(request,env){
      credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?await freeWindow(db,user.id):null});
    }
-   const prior=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
    const persona=await personaFor(db,user.id);
    // Search and explicit site reading are independent network operations.
    // Run them in parallel so pasting a URL does not wait for search first.
@@ -1009,7 +1010,7 @@ export async function handleAIStudio(request,env){
    // Use subject-specific standards for math, sciences, PAI, languages,
    // and humanities. They guide verification without asserting that every
    // open-ended factual claim can be checked by software.
-   const mathHelp=educationalGuidance(text)+domainTaskGuidance(text);
+   const mathHelp=educationalGuidance(text)+domainTaskGuidance(taskText)+(taskText!==text?educationalGuidance(taskText):"");
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
@@ -1056,7 +1057,7 @@ export async function handleAIStudio(request,env){
    // Real model streaming for normal internal conversation. Keep verified math,
    // code, attachments, web research and multi-model review on the audited path.
    const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
-   const liveEligible=liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(text)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
+   const liveEligible=liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
    if(liveEligible){
     const enc=new TextEncoder();let disconnected=false;
     const stream=new ReadableStream({
