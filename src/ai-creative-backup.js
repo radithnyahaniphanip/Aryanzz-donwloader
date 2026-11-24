@@ -28,6 +28,14 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   if(!["voice","music","video"].includes(kind)||(!prompt&&!text)||prompt.length>950||text.length>1200)
    return response({ok:false,code:"CREATIVE_INVALID",error:"Gunakan deskripsi maksimal 950 karakter atau naskah suara 1.200 karakter."},400);
   const denied=await moderate(text||prompt);if(denied)return denied;
+  if(kind==="video"){
+   // Never dispatch a visual job to an old title-card engine during rolling deployments.
+   try{
+    const check=await fetch(base.origin+"/creative/health",{headers,cache:"no-store",signal:AbortSignal.timeout(5000)});
+    const capability=await check.json();
+    if(!check.ok||capability.landscapeAnimation!==true)throw Error("old renderer");
+   }catch{return response({ok:false,code:"CREATIVE_VISUAL_NOT_READY",error:"Mesin animasi visual belum aktif. Tidak ada kredit atau kuota yang dipotong."},503);}
+  }
   if(!await reserve())return response({ok:false,code:"CREATIVE_DAILY_LIMIT",error:"Jatah 3 file cadangan gratis hari ini telah habis."},429);
   debited=true;headers["content-type"]="application/json";
   if(kind==="voice"&&!text){
