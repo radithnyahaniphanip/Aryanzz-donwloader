@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,priceForAI,profileOf,effortOf,
-  canUseProfile,modelRunOptions} from "../src/ai-models.js";
+  canUseProfile,modelRunOptions,tierGenerationBudget,resolveTierExecutionPlan,TIER_OUTPUT_CAPS} from "../src/ai-models.js";
 import {requestedVideoSettings} from "../src/ai-video-options.js";
 import {selectChatProvider,runFederatedChat,providerStatus} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -43,7 +43,8 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  }
  const spec=modelRunOptions(profile,effort,"System",[{role:"user",content:"Uji coba"}]);
  assert.ok(spec.messages?.[0]?.content.includes("System"),"Model effort must change actual inference instructions");
- assert.equal(spec.max_tokens,effort.output);
+ assert.equal(spec.max_tokens,tierGenerationBudget(profile,effort));
+ assert.equal(resolveTierExecutionPlan(profile,effort,yearly).maxTokens,spec.max_tokens);
  const video=requestedVideoSettings({prompt:"Pemandangan pantai",duration:5,effort:effort.id,aspectRatio:"9:16"});
  assert.equal(video.ok,true);
  assert.equal(video.credits,catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id).video);
@@ -96,3 +97,17 @@ try{
  assert.equal(calls,2,"Two actual quota failures should fall back to local without a fake answer");
 }finally{globalThis.fetch=before;}
 console.log("PASS: 525 model × effort × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback, truth-based media progress and minimal API key UI");
+
+const tierIds=["throls37","astrail40","ultra44","hxultra49","astrarail","zouxultra","throxfolr","hourfix"];
+assert.deepEqual(tierIds.map(id=>resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly).maxTokens),[6144,8192,9000,10000,10500,11000,11500,12000]);
+for(const id of tierIds){
+ assert.equal(resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),{active:false}),null);
+ assert.equal(resolveTierExecutionPlan(profileOf(id),effortOf("high"),yearly).thinking,"high");
+ assert.equal(resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly,{quickTask:true}).maxTokens,1150);
+}
+assert.equal(resolveTierExecutionPlan(profileOf("hourfix"),effortOf("astra-max"),{active:true,period:"monthly",tier:"max"}),null);
+assert.equal(resolveTierExecutionPlan(profileOf("ary22"),effortOf("basic"),{active:false}).maxTokens,1000);
+assert.equal(resolveTierExecutionPlan(profileOf("ary22"),effortOf("high"),{active:false}),null);
+assert.ok(source("src/ai-studio.js").includes("execution?.maxTokens||tierGenerationBudget"));
+assert.ok(source("src/aryanzz-provider-router.js").includes("Math.min(12000,Number(maxTokens)||1300)"));
+console.log("PASS paid tier generation budgets, authorization and actual provider token ceiling");
