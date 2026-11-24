@@ -60,25 +60,40 @@
   const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));
   reader.onerror=()=>reject(Error("Gagal membaca foto."));reader.readAsDataURL(blob);
  });
- async function compactImage(file){
+ // Preserve small text, formulas and UI error codes. The previous 650px,
+ // JPEG 0.58 cap made screenshots unreadable to the vision model.
+ // Total encoded payload stays below the server's 2.85MB request budget.
+ const MAX_TOTAL_PHOTO_DATA=2600000;
+ const photoBudgetFor=count=>{
+   const used=photos.reduce((sum,item)=>sum+String(item.dataUrl||"").length,0);
+   return Math.min(440000,Math.floor(Math.max(0,MAX_TOTAL_PHOTO_DATA-used)/Math.max(1,count)));
+ };
+ async function compactImage(file,budget=440000){
   if(!/^image\/(?:jpeg|png|webp)$/.test(file.type))throw Error("Pilih foto JPG, PNG atau WebP.");
   if(file.size>12*1024*1024)throw Error("Foto maksimal 12 MB sebelum kompresi.");
+  const maxEncoded=Math.min(440000,Math.max(0,Math.floor(Number(budget)||0)));
+  if(maxEncoded<90000)throw Error("Batas total ukuran foto tercapai. Kurangi jumlah foto agar teks tetap terbaca.");
   if(!("createImageBitmap" in window)){
-   if(file.size>160000)throw Error("Browser tidak dapat mengompresi foto besar. Gunakan Chrome terbaru.");
+   if(file.size*1.4>maxEncoded)throw Error("Chrome perlu mendukung kompresi foto. Gunakan browser terbaru.");
    return dataUrl(file);
   }
   const bitmap=await createImageBitmap(file);
   try{
-   const ratio=Math.min(1,650/Math.max(bitmap.width,bitmap.height));
-   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
-   canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+   const canvas=document.createElement("canvas");
    const ctx=canvas.getContext("2d",{alpha:false});
    if(!ctx)throw Error("Perangkat tidak dapat memproses foto.");
-   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-   let output=canvas.toDataURL("image/jpeg",0.58);
-   if(output.length>220000)output=canvas.toDataURL("image/jpeg",0.36);
-   if(output.length>250000)throw Error("Foto masih terlalu besar setelah kompresi.");
-   return output;
+   for(const size of [1280,1120,960,800,650]){
+    const ratio=Math.min(1,size/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+    canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for(const quality of [0.78,0.64,0.48]){
+     const encoded=canvas.toDataURL("image/jpeg",quality);
+     if(encoded.length<=maxEncoded)return encoded;
+    }
+   }
+   throw Error("Foto terlalu kompleks untuk batas unggah. Pilih foto lebih sedikit atau potong area soal.");
   }finally{bitmap.close?.();}
  }
  async function onPicture(event){
@@ -88,7 +103,8 @@
   try{
    window.ARYANZZLocalMedia?.clear?.();
    const result=[];
-   for(const file of chosen)result.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file)});
+   const perPhotoBudget=photoBudgetFor(chosen.length);
+   for(const file of chosen)result.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file,perPhotoBudget)});
    photos.push(...result);renderPhotos();close();composer.focus({preventScroll:true});
   }catch(error){window.alert(String(error.message||"Foto gagal dibaca."));}
  }
@@ -100,7 +116,7 @@
    if(/^image\/(?:png|jpeg|webp)$/.test(file.type)||/\.(?:png|jpe?g|webp)$/i.test(name)){
     if(photos.length>=10)throw Error("Maksimal 10 foto.");
     window.ARYANZZLocalMedia?.clear?.();
-    photos.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file)});
+    photos.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file,photoBudgetFor(1))});
     renderPhotos();close();composer.focus({preventScroll:true});return;
    }
    if(window.ARYANZZLocalMedia?.typeOf?.(file)){
