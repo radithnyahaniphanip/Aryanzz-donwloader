@@ -50,9 +50,10 @@ async function api(path,options={}){
 }
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
 function updateCredits(value){
+ const unmeteredSelected=mode.value==="chat"&&!!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
  if(Number.isFinite(Number(value))){credits=Number(value);$("aryAiProfileBalance").textContent=credits;}
- $("aryAiBalance").textContent=hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
- $("aryAiCreditLabel").textContent=hasCredits()?"Credits":"Gratis";
+ $("aryAiBalance").textContent=unmeteredSelected?"∞":hasCredits()?credits:String(free.remaining??10)+"/"+String(free.max??10);
+ $("aryAiCreditLabel").textContent=unmeteredSelected?"Gratis 0 kredit":hasCredits()?"Credits":"Gratis";
 }
 function resetLabel(){
  if(hasCredits())return "Saldo "+credits+" Credits. Saat habis, chat otomatis memakai jatah gratis 10 pesan / 5 jam.";
@@ -73,6 +74,7 @@ function buildChoices(){
   (catalog.models||[]).some(p=>p.id===preferred&&p.unlocked)?preferred:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
  modelChoice.value=chosen;
+ updateCredits(credits);
  const video=mode.value==="video";
  for(const option of effortChoice.options){
   const effortCost=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===option.value);
@@ -119,7 +121,7 @@ async function wallet(){
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
-   hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Model premium tetap terkunci.";
+   hasCredits()?"Bonus pengguna baru: "+credits+" Credits tersedia untuk video, suara, musik dan chat. Model premium tertentu tetap memerlukan membership.":resetLabel()+". Atau pilih model gratis Rollz, Early, atau 2.2 untuk chat tanpa batas 10 pesan. Model premium tetap terkunci.";
  }catch(error){
   // Wallet was already verified; a later preferences error must not revoke
   // the wallet UI. Only errors before verification leave it in locked mode.
@@ -1209,7 +1211,7 @@ prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.hei
 mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
-modelChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
+modelChoice.addEventListener("change",()=>{updateCredits(credits);updateCost();void saveAiSettings();});
 providerChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 $("aryAiProviderSave").addEventListener("click",()=>void saveAiSettings());
 $("aryAiSettingsOpen").addEventListener("click",()=>void openGatewaySettings());
