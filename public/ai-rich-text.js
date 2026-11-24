@@ -109,6 +109,27 @@
   raw=raw.replace(/\\begin\s*\{(cases|aligned|align\*?|gathered|matrix|pmatrix|bmatrix)\}[\s\S]{0,4000}?\\end\s*\{\1\}/g,expr=>{
    const index=formulas.push(expr)-1;return "\n\n\u0001MATH"+index+"\u0001\n\n";
   });
+  // Only explicit pipe tables with a Markdown delimiter row. Use text
+  // nodes and existing link handling rather than inserting generated HTML.
+  const tables=[];
+  const tableCells=line=>line.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());
+  const tableLines=raw.split(/\r?\n/),prepared=[];
+  for(let i=0;i<tableLines.length;i++){
+   const header=tableLines[i].trim(),delimiter=(tableLines[i+1]||"").trim();
+   if(header.startsWith("|")&&delimiter.startsWith("|")){
+    const columns=tableCells(header),separator=tableCells(delimiter);
+    if(columns.length>=2&&columns.length<=16&&separator.length===columns.length&&separator.every(c=>/^:?-{3,}:?$/.test(c))){
+     const rows=[];
+     while(i+2<tableLines.length&&tableLines[i+2].trim().startsWith("|")&&rows.length<200){
+      const row=tableCells(tableLines[i+2]);if(row.length!==columns.length)break;
+      rows.push(row);tableLines.splice(i+2,1);
+     }
+     prepared.push("", "\u0001TABLE"+(tables.push({columns,rows})-1)+"\u0001","");i++;continue;
+    }
+   }
+   prepared.push(tableLines[i]);
+  }
+  raw=prepared.join("\n");
   const fragment=document.createDocumentFragment();
   let needSpace=false;
   // Combine hard-wrapped model output into readable paragraphs. Preserve
@@ -135,6 +156,20 @@
     const math=document.createElement("div");math.className="ary-ai-math-block";
     math.textContent=mathText(formulas[Number(formula[1])]||"");
     fragment.append(math);needSpace=false;continue;
+   }
+   const tableMatch=line.match(/^\u0001TABLE(\d+)\u0001$/);
+   if(tableMatch){
+    const data=tables[Number(tableMatch[1])];
+    if(data){
+     const wrap=document.createElement("div");wrap.className="ary-ai-rich-table-wrap";
+     const table=document.createElement("table");table.className="ary-ai-rich-table";
+     const thead=document.createElement("thead"),tbody=document.createElement("tbody"),tr=document.createElement("tr");
+     for(const column of data.columns){const cell=document.createElement("th");cell.setAttribute("scope","col");writeInline(cell,column,appendLinks);tr.append(cell);}
+     thead.append(tr);
+     for(const row of data.rows){const item=document.createElement("tr");for(const value of row){const cell=document.createElement("td");writeInline(cell,value,appendLinks);item.append(cell);}tbody.append(item);}
+     table.append(thead,tbody);wrap.append(table);fragment.append(wrap);
+    }
+    needSpace=false;continue;
    }
    const markdownTitle=line.match(/^#{1,4}\s+(.+)$/);
    const strongTitle=line.match(/^(Diketahui|Ditanya|Rumus|Langkah(?: pengerjaan| penyelesaian)?|Pembahasan|Penyelesaian|Jawaban akhir|Kesimpulan)\s*:\s*(.*)$/i);
