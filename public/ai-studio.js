@@ -4,6 +4,20 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
+const modeTrigger=$("aryAiModeTrigger"),modeMenu=$("aryAiModeMenu");
+const MODE_LABELS={chat:"✦ Percakapan",image:"🎨 Buat gambar",video:"🎬 Buat video",voice:"🎙️ Voice-over MP3",music:"🎹 Musik original MP3"};
+function syncModeChooser(){
+ if(!modeTrigger||!modeMenu)return;
+ const label=$("aryAiModeLabel");if(label)label.textContent=MODE_LABELS[mode.value]||MODE_LABELS.chat;
+ for(const button of modeMenu.querySelectorAll("[data-ai-mode]"))
+  button.setAttribute("aria-pressed",String(button.dataset.aiMode===mode.value));
+}
+function openModeChooser(open){
+ if(!modeTrigger||!modeMenu)return;
+ modeMenu.hidden=!open;modeTrigger.setAttribute("aria-expanded",String(!!open));
+ if(open)syncModeChooser();
+}
+
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
 let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,openrouter:false,ensemble:false},accountProviders=["aryanzz"],freeExternalChatEnabled=false,ownerGatewayAccess=false,ownerExternalImages=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
@@ -1238,7 +1252,26 @@ document.addEventListener("aryanzz:file-ready",()=>{
 });
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send();}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
-mode.addEventListener("change",()=>{buildChoices();note(mode.value==="video"?"Mode video aktif · semua kemampuan Rendah hingga Astra Max tersedia dengan Credits.":"Mode "+mode.value+" aktif.");});
+mode.addEventListener("change",()=>{
+ buildChoices();syncModeChooser();
+ note(mode.value==="chat"?"Chat siap: tanya, unggah foto/file, atau tulis perintah untuk gambar, video, voice-over dan musik.":MODE_LABELS[mode.value]+" dipilih. Pemrosesan media hanya ditagih bila benar-benar berhasil.");
+});
+modeTrigger?.addEventListener("click",()=>openModeChooser(modeMenu?.hidden));
+modeMenu?.addEventListener("click",event=>{
+ const button=event.target.closest?.("[data-ai-mode]");
+ if(!button||!modeMenu.contains(button)||busy)return;
+ const kind=String(button.dataset.aiMode||"");
+ if(!["chat","image","video","voice","music"].includes(kind))return;
+ mode.value=kind;mode.dispatchEvent(new Event("change",{bubbles:true}));
+ openModeChooser(false);prompt.focus({preventScroll:true});
+});
+document.addEventListener("pointerdown",event=>{
+ if(modeMenu&&!modeMenu.hidden&&!$("aryAiModeSwitch")?.contains(event.target))openModeChooser(false);
+});
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&modeMenu&&!modeMenu.hidden){openModeChooser(false);modeTrigger?.focus();}
+});
+syncModeChooser();
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
 modelChoice.addEventListener("change",()=>{updateCredits(credits);updateCost();void saveAiSettings();});
