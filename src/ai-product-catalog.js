@@ -180,7 +180,7 @@ const featureMatchers={
  research:/\b(riset mendalam|deep research|kajian|literatur|sintesis sumber)\b/i,
  realtime:/\b(real.?time|waktu nyata|harga terkini|jadwal terkini)\b/i,
  coding:/\b(kode|coding|program|website|aplikasi|apk|script)\b/i,
- software:/\b(debug|refactor|arsitektur|deploy|build|database|api)\b/i,
+ software:/\b(debug|refactor|arsitektur|deploy|build|database|api|website lengkap|aplikasi lengkap|buat(?:kan)? website|buat(?:kan)? aplikasi)\b/i,
  vision:/\b(foto|gambar|screenshot|image|analisis visual)\b/i,
  image:/\b(gambar|image|ilustrasi|poster|logo|edit foto|generate gambar)\b/i,
  design:/\b(desain|poster|logo|storyboard|thumbnail|ilustrasi)\b/i,
@@ -202,20 +202,20 @@ const featureMatchers={
 export function detectCapabilityRequest(question=""){
  const q=String(question||"");
  const rules=[
-  ["music",/\b(buat|generate|ciptakan|hasilkan|bikin)\b.{0,70}\b(musik|lagu original|instrumental|soundtrack)\b/i],
-  ["video",/\b(buat|generate|hasilkan|bikin)\b.{0,70}\b(video|mp4|animasi|klip)\b/i],
-  ["voice",/\b(buat|generate|hasilkan|bikin)\b.{0,70}\b(voice.?over|tts|narasi audio|suara)\b/i],
-  ["image",/\b(buat|generate|hasilkan|bikin|edit)\b.{0,70}\b(gambar|image|poster|logo|ilustrasi|foto)\b/i],
+  ["music",/\b(buat(?:kan)?|generate|ciptakan|hasilkan|bikin)\b.{0,70}\b(musik|lagu original|instrumental|soundtrack)\b/i],
+  ["video",/\b(buat(?:kan)?|generate|hasilkan|bikin)\b.{0,70}\b(video|mp4|animasi|klip)\b/i],
+  ["voice",/\b(buat(?:kan)?|generate|hasilkan|bikin)\b.{0,70}\b(voice.?over|tts|narasi audio|suara)\b/i],
+  ["image",/\b(buat(?:kan)?|generate|hasilkan|bikin|edit)\b.{0,70}\b(gambar|image|poster|logo|ilustrasi|foto)\b/i],
   ["vision",/\b(analisis|jelaskan|baca|identifikasi)\b.{0,70}\b(foto|gambar|screenshot|lampiran visual)\b/i],
   ["research",/\b(riset mendalam|deep research|kajian literatur|telaah sistematis|laporan riset)\b/i],
-  ["search",/\b(cari|telusuri|temukan)\b.{0,60}\b(berita|informasi|sumber|referensi|artikel|terkini|terbaru)\b/i],
-  ["software",/\b(debug|refactor|arsitektur|deploy|build|buat aplikasi lengkap|buat website lengkap|database)\b/i],
+  ["search",/\b(cari(?:kan)?|telusuri|temukan)\b.{0,60}\b(berita|informasi|sumber|referensi|artikel|terkini|terbaru)\b/i],
+  ["software",/\b(debug|refactor|arsitektur|deploy|build|database|buat(?:kan)?\s+(?:aplikasi|website)|(?:aplikasi|website)\s+(?:html\s+)?lengkap)\b/i],
   ["processing",/\b(analisis|baca|periksa|ringkas|rangkum|ekstrak|olah|konversi|audit|summarize|analyze|review|extract|convert)\b.{0,70}\b(file|dokumen|lampiran|kode|data|document|attachment)\b/i],
   ["data",/\b(analisis data|olah dataset|regresi|korelasi|statistik data|forecast)\b/i],
   ["visualization",/\b(buat grafik|buat diagram interaktif|buat dashboard|visualisasi data)\b/i],
-  ["spreadsheet",/\b(buat|hasilkan|olah)\b.{0,60}\b(xlsx|excel|spreadsheet|csv)\b/i],
-  ["presentation",/\b(buat|hasilkan)\b.{0,60}\b(pptx|powerpoint|presentasi|slide)\b/i],
-  ["document",/\b(buat|hasilkan|susun)\b.{0,60}\b(pdf|docx|dokumen|proposal|laporan|surat)\b/i]
+  ["spreadsheet",/\b(buat(?:kan)?|hasilkan|olah)\b.{0,60}\b(xlsx|excel|spreadsheet|csv)\b/i],
+  ["presentation",/\b(buat(?:kan)?|hasilkan)\b.{0,60}\b(pptx|powerpoint|presentasi|slide)\b/i],
+  ["document",/\b(buat(?:kan)?|hasilkan|susun)\b.{0,60}\b(pdf|docx|dokumen|proposal|laporan|surat)\b/i]
  ];
  return rules.find(([,pattern])=>pattern.test(q))?.[0]||null;
 }
