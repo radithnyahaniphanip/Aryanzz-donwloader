@@ -61,6 +61,7 @@ function saveLocalDraft(id=threadId){
 function restoreLocalDraft(id=threadId){
  try{const value=localStorage.getItem(draftKey(id))||"";if(value&&!prompt.value){prompt.value=value;prompt.dispatchEvent(new Event("input",{bubbles:true}));}}catch{}
 }
+function clearLocalDraft(id=threadId){try{localStorage.removeItem(draftKey(id));}catch{}}
 const rememberedThread=()=>{
  try{const id=localStorage.getItem(LAST_THREAD_STORAGE)||"";return /^[a-f0-9-]{36}$/i.test(id)?id:null;}catch{return null;}
 };
@@ -1081,6 +1082,8 @@ async function deleteSelectedThreads(){
  const button=$("aryAiDeleteSelected");if(button)button.disabled=true;
  try{
   const result=await post("delete-bulk",{all:selectAllHistory,ids,confirm:"HAPUS CHAT"});
+  if(selectAllHistory){try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith(DRAFT_STORAGE_PREFIX))localStorage.removeItem(key);}}catch{}}
+  else ids.forEach(id=>clearLocalDraft(id));
   selectedThreadIds.clear();selectAllHistory=false;
   if(result.deletedCount&&(!threadId||ids.includes(threadId)||!ids.length)){
    viewVersion++;threadId=null;lastAnswer="";lastImage="";showEmpty();
@@ -1578,7 +1581,7 @@ function printPDF(){
 async function remove(){
  if(!threadId||busy)return;
  if(!confirm("Hapus seluruh pesan dalam percakapan ini?"))return;
- try{await post("delete",{threadId});newChat();await listThreads();note("Percakapan berhasil dihapus.");}
+ try{const deletedId=threadId;await post("delete",{threadId:deletedId});newChat();clearLocalDraft(deletedId);await listThreads();note("Percakapan berhasil dihapus.");}
  catch(e){note(e.message,true);}
 }
 async function showProfile(){
