@@ -254,6 +254,6 @@ let stalledCalls=0;
 await assert.rejects(runChatInference({AI:{run:async()=>{stalledCalls++;return new Promise(()=>{});}}},"primary",{messages:[]},{fallback:"backup",timeoutMs:10}),isInferenceTimeout);
 assert.equal(stalledCalls,1,"Timeout must not start an additional potentially billable request");
 await assert.rejects(runLiveChat({AI:{run:async()=>new ReadableStream({start(){}})}},"primary",{messages:[]},()=>{},{timeoutMs:10}),isInferenceTimeout);
-const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\\n\\ndata: [DONE]\\n\\n'.replaceAll("\\\\n","\\n")));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
+const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\n\ndata: [DONE]\n\n'));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
 assert.equal(doneStream.text,"Halo!");
 console.log("PASS greeting bypass, inference deadlines and terminal stream event without waiting for upstream EOF");
