@@ -21,7 +21,7 @@ import {toolBrainFor} from "./ai-tool-brain.js";
 import {handleToolConfig,listToolConfig} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "./ai-self-knowledge.js";
 import {memberEntitlement,freeWindow,reserveFreeMessage,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,featuredAiProfile,modelRunOptions} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,featuredAiProfile,modelRunOptions,classifyReasoningProfile} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
@@ -731,7 +731,8 @@ export async function handleAIStudio(request,env){
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
-  const quickTask=!verifiedMath&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
+  const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
+  const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
@@ -1015,7 +1016,7 @@ export async function handleAIStudio(request,env){
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
-   const sharedSystem=SYSTEM_PROMPT+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
+   const sharedSystem=SYSTEM_PROMPT+" "+adaptive.directive+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const bufferedModel=()=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
@@ -1057,7 +1058,7 @@ export async function handleAIStudio(request,env){
    // Real model streaming for normal internal conversation. Keep verified math,
    // code, attachments, web research and multi-model review on the audited path.
    const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
-   const liveEligible=liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
+   const liveEligible=adaptive.id!=="deep"&&liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
    if(liveEligible){
     const enc=new TextEncoder();let disconnected=false;
     const stream=new ReadableStream({
