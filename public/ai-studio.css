@@ -295,3 +295,9 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-recovery small{color:#b6d3e7;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 #aiStudio .ary-ai-recovery summary,#aiStudio .ary-ai-voice-script summary{cursor:pointer;color:#bfddff;font-size:11px;font-weight:700}
 #aiStudio .ary-ai-recovery p,#aiStudio .ary-ai-voice-script p{font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+
+#aiStudio .ary-ai-rich-table-wrap{max-width:100%;overflow-x:auto;margin:12px 0;border:1px solid rgba(140,160,190,.28);border-radius:10px}
+#aiStudio .ary-ai-rich-table{width:100%;border-collapse:collapse;font-size:.94em;line-height:1.45}
+#aiStudio .ary-ai-rich-table th,#aiStudio .ary-ai-rich-table td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(140,160,190,.23);overflow-wrap:anywhere;min-width:80px}
+#aiStudio .ary-ai-rich-table th{background:rgba(140,160,190,.12);font-weight:650}
+#aiStudio .ary-ai-rich-table tbody tr:last-child td{border-bottom:0}
