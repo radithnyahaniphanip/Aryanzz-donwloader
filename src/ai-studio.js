@@ -5,6 +5,7 @@ import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
+import {creativeFallbackRoute} from "./ai-creative-backup.js";
 import {generatedMediaUrl,publicMediaErrorCode} from "./ai-generated-media.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
@@ -391,6 +392,12 @@ export async function handleAIStudio(request,env){
   const assessment=await verifyAiInput(db,user.id,value);
   return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
  };
+ if(path.startsWith("/api/ai/creative/"))
+  return creativeFallbackRoute(request,env,{
+   moderate:enforceContent,
+   reserve:()=>quota(db,"user:"+user.id,"creative-fallback",3),
+   release:()=>releaseQuota(db,"user:"+user.id,"creative-fallback")
+  });
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id))});
  if(path==="/api/ai/moderation"&&request.method==="GET")
