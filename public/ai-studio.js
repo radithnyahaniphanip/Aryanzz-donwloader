@@ -223,6 +223,17 @@ function priceForChoice(){
  const match=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
+function nativeMediaMime(source){
+ if(!source?.file||source.file.size>6*1024*1024||!providers.gemini)return "";
+ const supplied=String(source.file.type||"").toLowerCase();
+ const mimeByExtension={mp4:"video/mp4",m4v:"video/mp4",webm:source.kind==="audio"?"audio/webm":"video/webm",mov:"video/quicktime",mp3:"audio/mpeg",wav:"audio/wav",m4a:"audio/mp4",aac:"audio/aac",ogg:"audio/ogg",flac:"audio/flac"};
+ const ext=source.file.name.split(".").at(-1).toLowerCase();
+ const mime=supplied==="audio/x-wav"?"audio/wav":supplied==="audio/x-m4a"?"audio/mp4":supplied==="audio/mp3"?"audio/mpeg":supplied||mimeByExtension[ext]||"";
+ return /^(?:video\/(?:mp4|webm|quicktime)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/.test(mime)?mime:"";
+}
+function mediaBase64(file){
+ return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(Error("Berkas media tidak dapat dibaca."));reader.readAsDataURL(file);});
+}
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
@@ -248,7 +259,8 @@ function updateCost(){
  const exactMath=!image&&!video&&!voice&&!music&&
   !window.ARYANZZComposerAttachment?.current()?.kind&&
   !window.ARYANZZFileWorkspace?.current?.()&&(window.ARYANZZRichText?.isElementaryEquation?.(text)===true||!!window.ARYANZZRichText?.solveVerifiedArithmetic?.(text));
- const cost=localMedia?(localMedia.kind==="video"?15:0):
+ const nativeMime=nativeMediaMime(localMedia);
+ const cost=localMedia?(localMedia.kind==="video"?15:nativeMime?5:0):
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?(freeLandscapeIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
@@ -261,7 +273,7 @@ function updateCost(){
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=limitedFreeChat?(freeRemaining>0?0:1):cheapChat?1:cost;
  $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Animasi pemandangan 12 dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(limitedFreeChat&&freeRemaining>0?"Gambar rumus PNG · memakai 1 dari 10 chat gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):limitedFreeChat?
-  (freeRemaining>0?"Gratis tersisa "+freeRemaining+"/10 chat · reset tiap 5 jam":credits>0?"Jatah gratis habis · 1 kredit per pesan":"Jatah gratis habis · tunggu reset atau isi kredit"):localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
+  (freeRemaining>0?"Gratis tersisa "+freeRemaining+"/10 chat · reset tiap 5 jam":credits>0?"Jatah gratis habis · 1 kredit per pesan":"Jatah gratis habis · tunggu reset atau isi kredit"):localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=limitedFreeChat?(freeRemaining>0?"Gunakan 1 dari 10 chat gratis / 5 jam":"Chat setelah jatah gratis: potong 1 kredit jika tersedia"):cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
@@ -1019,8 +1031,8 @@ async function send(){
  const file=window.ARYANZZFileWorkspace?.current();
  const localMedia=window.ARYANZZLocalMedia?.current?.()||null;
  const text=prompt.value.trim()||(attachment?.kind==="images"?"Jelaskan dan analisis foto-foto ini secara berurutan.":
-  localMedia?.kind==="video"?"Jelaskan apa yang terlihat dalam beberapa frame video ini.":
-  localMedia?.kind==="audio"?"Periksa format dan metadata audio ini.":
+  localMedia?.kind==="video"?"Analisis isi video dan suara yang dapat dikenali.":
+  localMedia?.kind==="audio"?"Analisis isi audio dan transkripsikan ucapan jika ada.":
   file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
  // Site language belongs to the local UI translator, not a billable AI call.
  // The catalog is loaded before interpreting commands (English, 日本語, normal).
@@ -1121,7 +1133,12 @@ async function send(){
  progress?.start();
  prompt.value="";
  try{
-  if(localMedia?.kind==="video"){
+  if(localMedia&&nativeMediaMime(localMedia)){
+   const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread});
+   window.ARYANZZLocalMedia.clear();
+   if(requestedView===viewVersion){threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;pending.setMessageId?.(data.userMessageId,data.threadId);stopThinking();const card=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);revealReply(card);updateCredits(data.credits);note("Analisis media Gemini selesai · file asli tidak disimpan dalam riwayat.");}
+   await listThreads();
+  }else if(localMedia?.kind==="video"){
    const samples=await window.ARYANZZLocalMedia.frames(localMedia);
    const times=samples.frames.map(x=>x.second+" dtk").join(", ");
    const referenceIntent=/(?:buat|bikin|generate|hasilkan|ciptakan).{0,55}(?:video|klip|seperti|mirip)|(?:video|klip).{0,35}(?:seperti|mirip)/i.test(text);
