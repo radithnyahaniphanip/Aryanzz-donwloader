@@ -36,8 +36,11 @@ const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
 const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""))&&(!/\bpremium\b/i.test(String(text||""))||freeMediaIntent(text));
+const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
+const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text);
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
+let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={remaining:10,max:10,resetsAt:0},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 const COST={chat:1,image:5};
@@ -262,17 +265,17 @@ function updateCost(){
  const nativeMime=nativeMediaMime(localMedia);
  const cost=localMedia?(localMedia.kind==="video"?15:nativeMime?5:0):
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
-  video?(freeLandscapeIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
+  video?((localVisualOnly||freeVisualIntent(text))?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
  const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
  const limitedFreeChat=unmeteredChat&&effortChoice.value==="low";
  const freeRemaining=Number(free.remaining??10);
  const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
- const freeVisualVideo=video&&!localMedia&&!photoAttachment&&freeLandscapeIntent(text);
+ const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||freeVisualIntent(text));
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=limitedFreeChat?(freeRemaining>0?0:1):cheapChat?1:cost;
- $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Animasi pemandangan 12 dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(limitedFreeChat&&freeRemaining>0?"Gambar rumus PNG · memakai 1 dari 10 chat gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):limitedFreeChat?
+ $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal 12 dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(limitedFreeChat&&freeRemaining>0?"Gambar rumus PNG · memakai 1 dari 10 chat gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):limitedFreeChat?
   (freeRemaining>0?"Gratis tersisa "+freeRemaining+"/10 chat · reset tiap 5 jam":credits>0?"Jatah gratis habis · 1 kredit per pesan":"Jatah gratis habis · tunggu reset atau isi kredit"):localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
  $("aryAiSend").title=limitedFreeChat?(freeRemaining>0?"Gunakan 1 dari 10 chat gratis / 5 jam":"Chat setelah jatah gratis: potong 1 kredit jika tersedia"):cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
@@ -769,8 +772,8 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
 // fallback; we never silently swap a premium AI video for a title-card clip.
 function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVersion,automatic=false){
  if(!["video","voice","music"].includes(kind)||requestedView!==viewVersion)return;
- const names={video:"Animasi pemandangan sinematik 12 detik + musik original",voice:"MP3 voice-over sintetis",music:"MP3 instrumental original sederhana"};
- const card=addMessage("assistant",(automatic?(kind==="video"?"Aku akan membuat animasi visual pemandangan dengan tiga adegan, gerakan kamera dan musik original. ":kind==="voice"?"Aku akan menyusun naskah dan membuat voice-over sintetis. ":"Aku akan membuat instrumental original sintetis. "):"Penyedia media premium belum berhasil membuat file. Alternatif yang bisa dicoba: ")+names[kind]+
+ const names={video:freeLandscapeIntent(source)?"Animasi pemandangan 12 detik + musik original":"Studi bentuk 3D abstrak bertekstur 12 detik + musik original",voice:"MP3 voice-over sintetis",music:"MP3 instrumental original sederhana"};
+ const card=addMessage("assistant",(automatic?(kind==="video"?"Aku akan membuat video ilustrasi lokal dengan tiga komposisi, gerakan kamera dan musik original. ":kind==="voice"?"Aku akan menyusun naskah dan membuat voice-over sintetis. ":"Aku akan membuat instrumental original sintetis. "):"Penyedia media premium belum berhasil membuat file. Alternatif yang bisa dicoba: ")+names[kind]+
   ". Ini generator cadangan lokal Railway, bukan kualitas model video/musik AI premium. Maksimal 3 file gratis per akun setiap hari.");
  const bubble=card.querySelector(".ary-ai-bubble");
  const panel=document.createElement("div");panel.className="ary-ai-recovery";
@@ -1099,10 +1102,10 @@ async function send(){
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
  if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
- if(video&&freeMediaIntent(text)&&!freeLandscapeIntent(text)){
-  note("Video fotorealistik atau adegan bebas belum tersedia di mesin gratis. Gunakan animasi pemandangan gratis atau pilih secara sadar model berbiaya kredit.",true);return;
+ if(video&&(localVisualOnly||freeMediaIntent(text))&&!freeVisualIntent(text)){
+  note("Mode lokal belum mendukung adegan tersebut. Coba pemandangan alam atau bentuk 3D abstrak bertekstur; tidak ada kredit dipotong.",true);return;
  }
- if(video&&!attachment&&!file&&!localMedia&&freeLandscapeIntent(text)){
+ if(video&&!attachment&&!file&&!localMedia&&freeVisualIntent(text)){
   if(document.activeElement===prompt)prompt.blur();
   followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
   addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
@@ -1181,7 +1184,7 @@ async function send(){
    }
    await listThreads();
   }else if(image){
-   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:providerChoice.value});
+   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:localVisualOnly?"cloudflare":providerChoice.value});
    lastImage=data.image;showMediaOutput(data,"image",text,data.image,pending,requestedView);
    updateCredits(data.credits);
   }else if(music){
@@ -1524,7 +1527,7 @@ async function init(){
   }
   const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
   providers=info.providers||providers;refreshProviderOptions();
-  videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
+  localVisualOnly=info.localVisualOnly!==false;videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
   await Promise.all([listThreads(),wallet(),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);
   const previous=rememberedThread();
   if(previous&&threadRows.some(row=>row.id===previous))await openThread(previous);
