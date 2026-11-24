@@ -10,14 +10,14 @@ new Function(auth);
 new Function(ui);
 for(const id of ["profileRandomId","profileCopyId","profileIdDescription","profileAccountEmail","profileAccountNote",
 "aryAuthModeHint","avatarStudio","aryAvatarCanvas",
-"aryAvatarDownload","aryAvatarApply","aryAvatarRandom","aiBrain"]){
+"aryAvatarDownload","aryAvatarApply","aryAvatarRandom","aiStudio"]){
   assert.ok(html.includes('id="'+id+'"'),"Missing "+id);
 }
 for(const path of ["studio-avatar-language.js","studio-avatar-language.css"]){
   assert.ok(html.includes("/"+path+"?v=__ARYANZZ_VERSION__"),"Not cache-busted "+path);
 }
 assert.ok(html.includes('data-panel="avatarStudio" data-category="creative"'));
-assert.ok(html.includes('data-panel="aiBrain" data-category="creative"'));
+assert.ok(!html.includes('data-panel="aiBrain"')&&html.includes('data-panel="aiStudio"'),"AI Brain must be part of ARYANZZ AI only");
 assert.ok(auth.includes("setupLoginChallenge()")&&auth.includes("turnstileToken:loginCaptchaToken"),"Configured login uses Turnstile without blocking first visit");
 assert.ok(!html.includes('id="aryAuthCaptcha"'),"Old CAPTCHA widgets must be removed from account dialog");
 assert.ok(server.includes("turnstile/v0/siteverify"),"Server must verify CAPTCHA and never trust only browser UI");
