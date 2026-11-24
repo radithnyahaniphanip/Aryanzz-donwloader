@@ -49,6 +49,7 @@ let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={mode:"basic",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let productMatrixRendered=false;
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
 const rememberedThread=()=>{
@@ -183,7 +184,7 @@ async function wallet(){
   // verifies invoices and grants the reward idempotently in Cloudflare D1.
   await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
   const data=await api("wallet");
-  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
+  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;productMatrixRendered=false;moderation=data.moderation||moderation;
   updateCredits(data.balance);
   refreshProviderOptions();
   $("aryAiSend").disabled=busy||!!moderation.blocked;
@@ -265,27 +266,85 @@ async function prepareImageReference(source){
  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
  return canvas.toDataURL("image/jpeg",0.9);
 }
+function appendProductTable(container,headers,rows,label){
+ if(!container)return;
+ container.replaceChildren();
+ const wrap=document.createElement("div");wrap.className="ary-ai-matrix-scroll";
+ const table=document.createElement("table");table.className="ary-ai-product-matrix";
+ table.setAttribute("aria-label",label||"Matriks kemampuan ARYANZZ");
+ const head=document.createElement("thead"),headRow=document.createElement("tr");
+ for(const value of headers){const th=document.createElement("th");th.scope="col";th.textContent=String(value);headRow.append(th);}
+ head.append(headRow);table.append(head);
+ const body=document.createElement("tbody");
+ for(const row of rows){
+  const tr=document.createElement("tr");
+  for(const item of row){
+   const cell=typeof item==="object"&&item!==null?item:{text:item};
+   const td=document.createElement("td");td.textContent=String(cell.text??"");
+   if(cell.title)td.title=String(cell.title);
+   if(cell.className)td.className=cell.className;
+   tr.append(td);
+  }
+  body.append(tr);
+ }
+ table.append(body);wrap.append(table);container.append(wrap);
+}
+function renderProductMatrices(){
+ if(productMatrixRendered)return;
+ const modelTarget=$("aryAiTierCompare"),capTarget=$("aryAiCapabilityCompare"),upgradeTarget=$("aryAiUpgradeCompare");
+ if(!modelTarget||!capTarget||!upgradeTarget)return;
+ const efforts=catalog.efforts||[],models=catalog.models||[],guides=catalog.guides||[];
+ const short=(catalog.matrix&&catalog.matrix.effortShort)||{basic:"D",low:"L",medium:"M",high:"H",extreme:"E","hard-extreme":"HE","ultra-extreme":"UE","astra-max":"AM"};
+ const period={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
+ const tier={free:"Gratis",starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
+ const guideMap=new Map(guides.map(item=>[item.model+":"+item.effort,item]));
+ const headers=["Model","Paket minimum",...efforts.map(item=>short[item.id]||item.label)];
+ const rows=models.map(model=>{
+  const minimum=model.freeChat?"Gratis · Dasar":(period[model.minPeriod]||model.minPeriod)+" "+(tier[model.minTier]||model.minTier)+"+";
+  const cells=[{text:model.name+(model.unlocked?"":" 🔒"),title:model.description},
+   {text:minimum,title:model.unlocked?"Profil model dapat dipilih":"Membership minimum untuk membuka profil"}];
+  for(const item of efforts){
+   const guide=guideMap.get(model.id+":"+item.id),allowed=guide?.allowed===true;
+   cells.push({text:allowed?"✓":"🔒",className:allowed?"is-available":"is-locked",
+    title:allowed?"Tersedia. "+(guide?.use||""):"Terkunci. "+(guide?.requiresMembership?"Memerlukan membership aktif. ":"")+"Pilih paket yang memenuhi syarat."});
+  }
+  return cells;
+ });
+ appendProductTable(modelTarget,headers,rows,"Matriks 15 profil model dan 8 tingkat penalaran");
+ const statusLabel={implemented:"Aktif lokal",configured:"Terkonfigurasi · belum diuji live",partial:"Sebagian",planned:"Belum terhubung",unconfigured:"Belum dikonfigurasi",disabled:"Nonaktif", "local-only":"Lokal saja"};
+ const statusClass={implemented:"is-available",configured:"is-configured",partial:"is-partial",planned:"is-locked",unconfigured:"is-locked",disabled:"is-locked","local-only":"is-partial"};
+ const capabilityRows=(catalog.capabilities||[]).map(item=>[
+  {text:item.name,title:item.id},
+  {text:statusLabel[item.status]||item.status,className:statusClass[item.status]||""},
+  {text:(item.description||"")+(item.runtimeDetail?" "+item.runtimeDetail:"")},
+  {text:item.access||"Ikuti izin dan konfigurasi alat"}
+ ]);
+ appendProductTable(capTarget,["Kemampuan","Status","Yang tersedia / batas","Syarat akses"],capabilityRows,"Matriks status seluruh kemampuan ARYANZZ");
+ const upgradeRows=(catalog.upgradePlans||[]).map(item=>[
+  item.planName+" · "+item.periodLabel,
+  item.durationDays+" hari",
+  item.featuredModel,
+  Number(item.credits||0).toLocaleString("id-ID")+" Credits",
+  (item.summary||"")+(item.benefits?.length?" · "+item.benefits.join(" · "):"")
+ ]);
+ appendProductTable(upgradeTarget,["Paket","Masa aktif","Model unggulan","Kredit AI","Manfaat"],upgradeRows,"Matriks manfaat membership ARYANZZ");
+ productMatrixRendered=true;
+}
 function renderTierGuide(){
- const current=$("aryAiTierCurrent"),comparison=$("aryAiTierCompare"),upgrade=$("aryAiTierUpgrade");
- if(!current||!comparison||!upgrade)return;
+ const current=$("aryAiTierCurrent"),upgrade=$("aryAiTierUpgrade");
+ if(!current||!upgrade)return;
  const model=(catalog.models||[]).find(p=>p.id===modelChoice.value);
  const rows=(catalog.guides||[]).filter(g=>g.model===modelChoice.value);
  const selected=rows.find(g=>g.effort===effortChoice.value);
- if(!selected||!model){current.textContent="Memuat batas kemampuan…";comparison.replaceChildren();upgrade.hidden=true;return;}
+ if(!selected||!model){current.textContent="Memuat batas kemampuan…";upgrade.hidden=true;return;}
  const label=id=>(catalog.efforts||[]).find(e=>e.id===id)?.label||id;
- current.textContent=model.name+" · "+label(selected.effort)+": "+selected.use+" Batas: "+selected.limit+" Anggaran chat "+selected.outputBudget+" token (kode "+selected.codeBudget+"); maksimum "+selected.researchPages+" halaman sumber otomatis bila tersedia.";
- comparison.replaceChildren();
- for(const item of rows){
-  const entry=document.createElement("section"),title=document.createElement("strong"),body=document.createElement("p"),limits=document.createElement("small");
-  title.textContent=label(item.effort)+(item.allowed?" · Dapat dipilih":" · Terkunci");
-  body.textContent=item.use+" "+item.limit;
-  limits.textContent="Anggaran "+item.outputBudget+" token · kode "+item.codeBudget+" · sumber "+item.researchPages+" halaman"+(item.chatCredits===null?"":" · tarif chat dasar "+item.chatCredits+" kredit");
-  entry.append(title,body,limits);comparison.append(entry);
- }
- const foot=document.createElement("p");foot.textContent="Anggaran adalah batas permintaan, bukan jaminan panjang jawaban. Fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
+ current.textContent=model.name+" · "+label(selected.effort)+" · "+(selected.allowed?"Akses tersedia":"Terkunci")+
+  ". "+selected.use+" Batas: "+selected.limit+" Anggaran output "+selected.outputBudget+" token (kode "+selected.codeBudget+").";
  upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
  upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
+ renderProductMatrices();
 }
+
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
