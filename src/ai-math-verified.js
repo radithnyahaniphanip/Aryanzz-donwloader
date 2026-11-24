@@ -45,6 +45,7 @@ export function solveVerifiedElementaryMath(question){
 export function solveVerifiedArithmetic(question){
  let expression=String(question||"").trim();
  if(!expression||expression.length>180)return null;
+ if(/^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}$/.test(expression)||/^\+\d{7,}$/.test(expression))return null;
  expression=expression.replace(/^(?:(?:tolong|coba)\s+)?(?:hitung(?:kan)?|berapa(?:\s+hasil(?:nya)?)?|calculate|what is)\s*:?\s*/i,"")
   .replace(/\s*(?:=\s*\?|[?=])\s*$/,"").replace(/[×·]/g,"*").replace(/[÷]/g,"/").replace(/−/g,"-").replace(/\s+/g,"");
  if(!/^[\d.+*/()%-]+$/.test(expression)||!/[+*/%-]/.test(expression)||expression.length>120)return null;
