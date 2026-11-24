@@ -183,7 +183,7 @@ const definitions=[
   "data",
   "Advanced Data Analysis",
   "partial",
-  "Analisis data teks, kalkulasi terverifikasi terbatas; Python sandbox belum ada",
+  "Statistik CSV terhitung (mean, median, min/max, simpangan baku, missing); Python sandbox dan regresi belum ada",
   "Analisis data ini dan jelaskan pola",
   "Periksa angka, satuan, ukuran sampel; jangan mengaku menjalankan Python atau statistik yang belum dihitung."
  ],
