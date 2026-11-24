@@ -754,7 +754,7 @@ export async function handleAIStudio(request,env){
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",
     error:"Penyedia ini tidak tersedia pada akses akun saat ini. API berbayar tidak digunakan otomatis untuk akun gratis."},403);
   let {profile,effort}=selection;
-  const effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
+  let effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
   const externalModels=allowed.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p));
   // Actual cross-review for high and above, not just a cosmetic slider.
   // Never fan out to separately billed OpenAI for free user accounts.
@@ -762,10 +762,20 @@ export async function handleAIStudio(request,env){
   // authoritative even if Automatic falls back to a different provider.
   // Starting with HX Ultra 4.9, retain the original premium prices.
   const premiumPricing=AI_PROFILES.findIndex(p=>p.id===profile.id)>=7;
-  const deepReview=!quickTask&&!mergeCode&&!verifiedMath&&premiumPricing&&effortRank>=2&&externalModels.length>=2;
+  let deepReview=!quickTask&&!mergeCode&&!verifiedMath&&premiumPricing&&effortRank>=2&&externalModels.length>=2;
   let cost=verifiedMath?1:premiumPricing?
    (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
-   priceForAI(profile,effort,"chat"),freeMode=false;
+   priceForAI(profile,effort,"chat"),freeMode=false,creditDowngraded=false;
+  const requestedChatCost=cost;
+  // Credits take priority even if the selected model costs more than the wallet.
+  const initialBalance=await visibleAiCredits(db,user,membership);
+  const internalAvailable=allowed.includes("aryanzz")&&!!providerStatus(env).aryanzz;
+  if(initialBalance<cost&&internalAvailable&&!body?.qaTest){
+   creditDowngraded=initialBalance>0;
+   provider="aryanzz";allowed=["aryanzz"];
+   profile=profileOf("topux");effort=effortOf("low");
+   effortRank=0;deepReview=false;cost=1;
+  }
   // Guard against burning through the owner's external free API limits.
   // Only external-provider requests consume the external free daily quota.
   const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&
@@ -783,31 +793,59 @@ export async function handleAIStudio(request,env){
   }
   // Internal inference cannot silently spill into an unreserved external call.
   if(!canUseExternal(user,membership)&&provider==="aryanzz")allowed=["aryanzz"];
-  const releaseShared=async()=>{if(sharedQuotaReserved)await releaseQuota(db,"user:"+user.id,"shared_external_ai").catch(()=>{});};
+  const releaseShared=async()=>{
+   if(sharedQuotaReserved){
+    sharedQuotaReserved=false;
+    await releaseQuota(db,"user:"+user.id,"shared_external_ai").catch(()=>{});
+   }
+  };
   let charged;
   try{charged=await charge(db,user,request,env,"chat");}
   catch(error){await releaseShared();throw error;}
   if(!charged.ok){await releaseShared();return reply(charged,429);}
   let reserved;
   try{
-   // Welcome/paid credits are spendable even by a Free registered account.
-   // Once insufficient, automatically switch only chat to Topux Low and the
-   // existing 10 questions / rolling five-hour window, never paid media.
+   // Protect partial credit balances and re-check during concurrent requests.
    const spendable=await visibleAiCredits(db,user,membership);
-   if(spendable>=cost)reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
-   if(!reserved&&provider==="aryanzz"&&!body?.qaTest){
-    freeMode=true;profile=profileOf("topux");effort=effortOf("low");cost=0;
-    reserved=await reserveFreeMessage(db,user.id);
+   if(spendable>=cost&&cost>0)
+    reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
+   if(!reserved&&!body?.qaTest&&internalAvailable){
+    const currentBalance=await visibleAiCredits(db,user,membership);
+    if(currentBalance>0){
+     if(provider!=="aryanzz"||profile.id!=="topux"||effort.id!=="low"){
+      creditDowngraded=true;provider="aryanzz";allowed=["aryanzz"];
+      profile=profileOf("topux");effort=effortOf("low");
+      effortRank=0;deepReview=false;cost=1;
+     }
+     // Never spend the five-hour free allowance while credits remain.
+     if(currentBalance>=cost)
+      reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
+    }else{
+     provider="aryanzz";allowed=["aryanzz"];
+     profile=profileOf("topux");effort=effortOf("low");
+     effortRank=0;deepReview=false;cost=0;creditDowngraded=false;
+     freeMode=true;
+     reserved=await reserveFreeMessage(db,user.id);
+    }
    }
+   if(creditDowngraded||freeMode)await releaseShared();
   }catch(error){await charged.refund();await releaseShared();throw error;}
   if(!reserved){
    await charged.refund();await releaseShared();
-   if(provider!=="aryanzz")return reply({ok:false,code:"AI_CREDITS_EMPTY",
-    error:"Kredit ARYANZZ tidak cukup untuk penyedia eksternal atau mode gabungan."},402);
+   const remaining=await visibleAiCredits(db,user,membership);
+   if(remaining>0)
+    return reply({ok:false,code:"AI_CREDIT_RESERVATION_UNAVAILABLE",
+     balance:remaining,required:cost,error:"Masih ada "+remaining+" kredit. Pencatatan debit kredit belum berhasil; kuota gratis dan batas 5 jam tidak digunakan. Coba lagi atau hubungi pengelola jika berulang."},503);
+   if(body?.qaTest)
+    return reply({ok:false,code:"AI_QA_CREDITS_EXHAUSTED",
+     error:"Kredit pengujian tidak mencukupi. Akun QA tidak otomatis memakai jatah gratis publik."},402);
+   if(!internalAvailable)
+    return reply({ok:false,code:"AI_FREE_MODEL_UNAVAILABLE",
+     error:"Kredit habis dan model gratis internal sedang tidak tersedia. Silakan coba kembali."},503);
    const window=await freeWindow(db,user.id);
-   return reply({ok:false,code:"AI_FREE_QUOTA_EXHAUSTED",
-    resetsAt:window.resetsAt,
-    error:"Saldo kredit atau jatah percobaan tidak mencukupi. 10 pertanyaan gratis per 5 jam telah digunakan; coba setelah reset."},429);
+   return reply({ok:false,code:"AI_FREE_QUOTA_EXHAUSTED",balance:0,
+    resetsAt:window.resetsAt,free:window,
+    error:"Kredit telah habis dan 10 pertanyaan gratis per 5 jam sudah terpakai. Coba lagi setelah jatah gratis diperbarui."},429);
   }
   try{
    if(verifiedMath){
@@ -825,7 +863,7 @@ export async function handleAIStudio(request,env){
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:verifiedMath,createdAt:now+1},
      model:profile.id,provider:"aryanzz",engine:"ARYANZZ Math",usingFallback:false,partial:false,effort:effort.id,
      sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false,
-     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,
+     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?await freeWindow(db,user.id):null});
    }
    const prior=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
@@ -928,7 +966,7 @@ export async function handleAIStudio(request,env){
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
     provider:model.provider||provider,requestedProvider,engine:model.model,contributors:model.contributors||[model.provider||provider],usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
-    credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,
+    credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,creditDowngraded,requestedCost:requestedChatCost,
     free:freeMode?await freeWindow(db,user.id):null});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
