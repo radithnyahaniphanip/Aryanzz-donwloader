@@ -23,7 +23,7 @@ import {researchLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
-import {buildAiProductCatalog,buildAiProductBrainContext} from "./ai-product-catalog.js";
+import {buildAiProductCatalog,buildAiProductBrainContext,capabilityRequestAnswer} from "./ai-product-catalog.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
@@ -32,6 +32,18 @@ const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
+function capabilityGateError(id,env,membership,profile,effort){
+ const item=buildAiProductCatalog(env,membership,profile,effort).capabilities.find(entry=>entry.id===id);
+ if(!item)return reply({ok:false,code:"AI_CAPABILITY_UNKNOWN",error:"Kemampuan ini tidak terdaftar."},404);
+ const gate=item.accessGate;
+ if(!gate?.technicalAvailable)return reply({ok:false,code:"AI_CAPABILITY_UNAVAILABLE",
+  capability:id,status:item.status,error:item.runtimeDetail||item.description||"Fitur belum tersedia secara teknis. Upgrade saja tidak akan mengaktifkannya."},503);
+ if(!gate.unlocked)return reply({ok:false,code:"AI_CAPABILITY_LOCKED",capability:id,
+  upgrade:{mode:gate.mode,minModel:gate.minModelId,minEffort:gate.minEffortId},
+  error:"Fitur "+item.name+" terkunci. Pilih "+gate.minModelName+" atau model lebih tinggi, ATAU tingkat "+gate.minEffortLabel+" ke atas dengan membership aktif."},403);
+ return null;
+}
+
 const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source|typescript|rust|golang|kotlin|swift|cpp|shader|glsl|webgl|three.js|blender|unity|unreal|godot|modelling|modeling|tekstur)\b/i.test(String(text||""));
 const wantsCasual=text=>/\b(gaul|santai|nggak|gak|kagak|gue|gua|gw|lu|lo|woy|jir|bro|sumpah|kek|nih)\b/i.test(String(text||""));
 export function hasIncompleteCode(text){
@@ -602,10 +614,10 @@ export async function handleAIStudio(request,env){
   }
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
-  const capabilityProfile=profileOf(String(body?.model||(!membership.active?"ary22":featuredAiProfile(membership))));
-  const capabilityEffort=effortOf(String(body?.effort||(!membership.active?"basic":"low")));
-  const capabilityAnswer=capabilityQuestion?directCapabilityAnswer(text,env,membership,capabilityProfile,capabilityEffort):null;
-  const productBrain=buildAiProductBrainContext({question:text,env,membership,profile:capabilityProfile,effort:capabilityEffort});
+  const selection=chooseModel(body,membership,{chatAccess:true});
+  if(!selection.ok)return reply(selection,403);
+  const accessError=capabilityGateError("vision",env,membership,selection.profile,selection.effort);
+  if(accessError)return accessError;
   if(media&&!allowedChatProviders(env,user,membership).includes("gemini"))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Analisis audio/video asli memerlukan akses Gemini pada akun ini."},403);
   const charged=await charge(db,user,request,env,"image");
   if(!charged.ok)return reply(charged,429);
@@ -816,6 +828,10 @@ export async function handleAIStudio(request,env){
    }
    const selection=chooseModel(body,membership,{chatAccess:true});
   if(!selection.ok)return reply(selection,403);
+  const {profile:capabilityProfile,effort:capabilityEffort}=selection;
+  const capabilityAnswer=(capabilityQuestion?directCapabilityAnswer(text,env,membership,capabilityProfile,capabilityEffort):null)||
+   (!file?capabilityRequestAnswer(text,env,membership,capabilityProfile,capabilityEffort):null);
+  const productBrain=buildAiProductBrainContext({question:text,env,membership,profile:capabilityProfile,effort:capabilityEffort});
   const unmeteredChat=isUnmeteredChatProfile(selection.profile)&&selection.effort.id==="basic";
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
@@ -826,7 +842,7 @@ export async function handleAIStudio(request,env){
   // Free ARYANZZ profiles never call separately billed external providers.
   if(unmeteredChat)allowed=["aryanzz"];
   const greeting=unmeteredChat&&!file&&!codeTask?basicGreeting(text):null;
-  const localBasic=unmeteredChat&&!!(capabilityAnswer||verifiedMath||greeting);
+  const localBasic=!!(capabilityAnswer||verifiedMath||greeting);
   // The existing owner opt-in may authorize a strictly free OpenRouter model
   // as a last resort. Never forward an attachment or secret-looking prompt.
   const freeBackupReady=unmeteredChat&&requestedProvider==="auto"&&!file&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&providerStatus(env).openrouter&&!/https?:\/\/|@|\b(?:password|kata sandi|api.?key|secret|token|otp|nik|nomor rekening|alamat rumah|nomor hp)\b|\b\d{9,}\b/i.test(text);
@@ -846,13 +862,13 @@ export async function handleAIStudio(request,env){
   // Starting with HX Ultra 4.9, retain the original premium prices.
   const premiumPricing=AI_PROFILES.findIndex(p=>p.id===profile.id)>=AI_PROFILES.findIndex(p=>p.id==="hxultra49");
   let deepReview=!quickTask&&!mergeCode&&!verifiedMath&&premiumPricing&&effortRank>=2&&externalModels.length>=2;
-  let cost=unmeteredChat?0:verifiedMath?1:premiumPricing?
+  let cost=capabilityAnswer?0:unmeteredChat?0:verifiedMath?1:premiumPricing?
    (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
    priceForAI(profile,effort,"chat"),freeMode=false,creditDowngraded=false,limitedPaid=false;
   const requestedChatCost=cost;
   // Guard against burning through the owner's external free API limits.
   // Only external-provider requests consume the external free daily quota.
-  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&
+  const sharedFree=!capabilityAnswer&&!verifiedMath&&!canUseExternal(user,membership)&&
    env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&provider!=="aryanzz"&&
    allowed.some(p=>p!=="aryanzz");
   let sharedQuotaReserved=false;
@@ -879,7 +895,7 @@ export async function handleAIStudio(request,env){
   if(!charged.ok){await releaseShared();return reply(charged,429);}
   let reserved;
   try{
-   if(unmeteredChat){freeMode=true;cost=0;reserved={refund:async()=>true};}
+   if(unmeteredChat||capabilityAnswer){freeMode=true;cost=0;reserved={refund:async()=>true};}
    else if(await visibleAiCredits(db,user,membership)>=cost&&cost>0)
     reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
   }catch(error){await charged.refund();await releaseShared();throw error;}
@@ -1120,6 +1136,7 @@ export async function handleAIStudio(request,env){
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
   const {profile,effort}=selection;
+  const accessError=capabilityGateError("image",env,membership,profile,effort);if(accessError)return accessError;
   const cost=priceForAI(profile,effort,"image");
   const charged=await charge(db,user,request,env,"image");
   if(!charged.ok)return reply(charged,429);
@@ -1179,6 +1196,7 @@ export async function handleAIStudio(request,env){
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
   const {profile,effort}=selection;
+  const accessError=capabilityGateError("music",env,membership,profile,effort);if(accessError)return accessError;
   // Registered welcome credits are valid for original music without a paid membership.
   if(!membership.active&&await creditBalance(db,user.id)<60)return reply({ok:false,code:"AI_CREDITS_EMPTY",
    error:"Musik original membutuhkan 60 kredit. Kredit bonus atau membership boleh dipakai."},402);
@@ -1240,6 +1258,7 @@ export async function handleAIStudio(request,env){
   const selection=chooseModel(body,membership);
   if(!selection.ok)return reply(selection,403);
   const {profile,effort}=selection;
+  const accessError=capabilityGateError("voice",env,membership,profile,effort);if(accessError)return accessError;
   // TTS reads the supplied script verbatim; selected text profile controls
   // membership access, but audio synthesis is performed by xAI Grok TTS.
   // Script generation is included in a fixed 24-credit voice-over brief.
@@ -1298,6 +1317,7 @@ export async function handleAIStudio(request,env){
   // buy a clip. The seven video abilities are not locked to Ultra/Max.
   const selection=chooseVideoModel(body,membership);if(!selection.ok)return reply(selection,403);
   const {profile,effort}=selection;
+  const accessError=capabilityGateError("video",env,membership,profile,effort);if(accessError)return accessError;
   const videoSettings=requestedVideoSettings({...body,effort});
   if(!videoSettings.ok)return reply(videoSettings,400);
   const {duration,ratio,credits:cost}=videoSettings;
