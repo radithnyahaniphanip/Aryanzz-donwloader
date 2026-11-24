@@ -65,10 +65,10 @@ function buildChoices(){
  modelChoice.replaceChildren();
  for(const model of catalog.models||[]){
   const option=document.createElement("option");option.value=model.id;
-  option.textContent=model.name+(model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
+  option.textContent=model.name+(model.freeChat?" · GRATIS tanpa kuota":model.unlocked?"":" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
   option.disabled=!model.unlocked;modelChoice.append(option);
  }
- const preferred=catalog.access?.featuredModelId||"topux";
+ const preferred=credits===0&&!membership.active?"ary22":catalog.access?.featuredModelId||"topux";
  const chosen=preferencesLoaded&&(catalog.models||[]).some(p=>p.id===previous&&p.unlocked)?previous:
   (catalog.models||[]).some(p=>p.id===preferred&&p.unlocked)?preferred:
   (catalog.models||[]).find(p=>p.unlocked)?.id||"topux";
@@ -76,7 +76,7 @@ function buildChoices(){
  const video=mode.value==="video";
  for(const option of effortChoice.options){
   const effortCost=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===option.value);
-  option.disabled=!video&&!membership.active&&option.value!=="low"&&credits<Number(effortCost?.chat||12);
+  option.disabled=!video&&!membership.active&&option.value!=="low"&&credits<Number(effortCost?.chat??12);
  }
  if(effortChoice.selectedOptions[0]?.disabled)effortChoice.value="low";
  if(videoControls)videoControls.hidden=!video;
@@ -174,7 +174,7 @@ function updateCost(){
  const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
  const autoMayUseExternal=externalReady&&anyExternal;
  const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
- const premiumPricing=(catalog.models||[]).findIndex(p=>p.id===modelChoice.value)>=7;
+ const premiumPricing=(catalog.models||[]).findIndex(p=>p.id===modelChoice.value)>=(catalog.models||[]).findIndex(p=>p.id==="hxultra49");
  const deeper=premiumPricing&&effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
  const chatCost=premiumPricing?(deeper?24:autoMayUseExternal?12:(listed?.chat??COST.chat)):
   (listed?.chat??COST.chat);
@@ -185,11 +185,13 @@ function updateCost(){
   photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?videoCostNow():music?60:voice?Math.max(8,Math.ceil(voiceScript.length/200)*8):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const cheapChat=credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
- const displayedCost=cheapChat?1:cost;
- $("aryAiCost").textContent=localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
+ const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
+  !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
+ const cheapChat=!unmeteredChat&&credits>0&&credits<cost&&!localMedia&&!enhanceLocal&&!image&&!video&&!voice&&!music;
+ const displayedCost=unmeteredChat?0:cheapChat?1:cost;
+ $("aryAiCost").textContent=unmeteredChat?"Gratis · 0 kredit · tanpa kuota 10 pesan":localMedia?(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio"):enhanceLocal?"0 Credits · foto lokal":hasCredits()?displayedCost+" Credits / "+(video?"video "+videoRequestedDuration(prompt.value)+" dtk"+(isLongVideoRequest(text)?" · otomatis "+Math.ceil(videoRequestedDuration(text)/20)+" klip":""):music?"musik original":voice?"voice over MP3":image?"gambar":cheapChat?"pesan · otomatis Topux Rendah (saldo belum habis)":"pesan"):
   video||music||voice?cost+" Credits diperlukan":resetLabel();
- $("aryAiSend").title=cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
+ $("aryAiSend").title=unmeteredChat?"Kirim chat gratis tanpa mengurangi saldo atau jatah 10 pertanyaan":cheapChat?"Kirim via Topux Rendah (1 Credit) karena biaya model pilihan melebihi saldo":hasCredits()?"Proses ("+cost+" Credits)":"Kirim chat gratis · 10 pesan per 5 jam";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -870,6 +872,23 @@ async function send(){
   localMedia?.kind==="video"?"Jelaskan apa yang terlihat dalam beberapa frame video ini.":
   localMedia?.kind==="audio"?"Periksa format dan metadata audio ini.":
   file?"Analisis dan perbaiki file terlampir. Tulis isi file lengkap yang sudah direvisi.":"");
+ // Site language belongs to the local UI translator, not a billable AI call.
+ // The catalog is loaded before interpreting commands (English, 日本語, normal).
+ if(text&&!attachment&&!file&&!localMedia&&window.ARYANZZLanguageStudio){
+  await window.ARYANZZLanguageStudio.whenReady?.();
+  const languageCode=window.ARYANZZLanguageStudio.matchCommand(text);
+  if(languageCode){
+   const changed=await window.ARYANZZLanguageStudio.applyCommand(text);
+   messages.querySelector(".ary-ai-empty")?.remove();
+   addMessage("user",text);
+   addMessage("assistant",changed?.available?
+    "Tampilan ARYANZZ sedang menggunakan "+changed.language+
+     ". Pengaturan berlaku di halaman-halaman situs ini dan tersimpan setelah refresh. Untuk kembali ke Bahasa Indonesia, ketik normal.":
+    "Bahasa dikenali, tetapi layanan terjemahan belum dapat menerapkannya. Coba kembali saat layanan tersedia.");
+   prompt.value="";note(changed?.available?"Bahasa antarmuka diperbarui tanpa memakai kredit.":"Penerjemahan belum dapat diaktifkan.",!changed?.available);
+   return;
+  }
+ }
  if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
@@ -983,6 +1002,7 @@ async function send(){
     if(data.freeMode&&data.free)free=data.free;
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
+     data.unmetered?"Chat gratis "+((catalog.models||[]).find(p=>p.id===data.model)?.name||"ARYANZZ")+" · tanpa potongan kredit maupun jatah 10 pesan.":
      data.freeMode?"Kredit habis: sekarang memakai jatah gratis Topux Rendah. Tersisa "+(data.free?.remaining??"?")+"/10 pertanyaan setiap 5 jam.":
      data.creditDowngraded?"Kredit masih ada tetapi kurang untuk model pilihan, jadi dijawab menggunakan Topux Rendah (1 kredit). Sisa saldo: "+data.credits+" kredit. Kuota gratis belum terpakai.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
