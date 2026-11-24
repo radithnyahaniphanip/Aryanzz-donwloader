@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV} from "../src/ai-study-verification.js";
+import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningLevel,learningDepthGuidance} from "../src/ai-study-verification.js";
 import {selectChatProvider,runFederatedChat,cleanedMessages} from "../src/aryanzz-provider-router.js";
 import {aryanzzSelfKnowledge} from "../src/ai-self-knowledge.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -91,3 +91,7 @@ assert.equal(contextualTaskText("Jelaskan kesehatan mata",previousCode),"Jelaska
 assert.equal(contextualTaskText("Buat gambar gunung",previousCode),"Buat gambar gunung");
 assert.equal(contextualTaskText("Lanjutkan",[]),"Lanjutkan");
 console.log("PASS current task inheritance and explicit topic change isolation");
+
+for(const [q,level] of [["Matematika kelas 4 SD","primary"],["IPA SMP kelas 8","lower-secondary"],["Fisika kelas 12 SMA","upper-secondary"],["Teknik mesin SMK","vocational"],["Jurusan D3 teknik elektro","vocational"],["S1 teknik informatika","undergraduate"],["Tesis S2 farmasi","graduate"],["Disertasi S3","doctoral"],["SOP operator industri","professional"]]){assert.equal(learningLevel(q),level);assert.ok(learningDepthGuidance(q).length>100);}
+assert.equal(learningLevel("Vitamin D3"),"adaptive");
+console.log("PASS adaptive learning depth across academic and vocational levels");
