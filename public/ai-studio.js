@@ -916,8 +916,11 @@ async function send(){
  }
  if((vision&&file)||(localMedia&&(vision||file))){note("Kirim satu jenis lampiran pada tiap permintaan untuk menghindari salah pemrosesan.",true);return;}
  if(file&&file.content.length>12000){note("Lampiran file maksimal 12.000 karakter. Pilih potongan sumber di Editor File.",true);return;}
- const automatic=!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=vision||localMedia?"chat":automatic?.kind||mode.value;
+ const formulaPoster=!vision&&!file&&!localMedia&&window.ARYANZZFormulaPoster?.intent(text)===true;
+ // Math graphics must show a real solution, not unverified text from a
+ // diffusion image model. First solve as text, then render a PNG in-browser.
+ const automatic=!formulaPoster&&!vision&&!localMedia&&mode.value==="chat"?window.ARYANZZChatMediaIntent?.detect(text):null;
+ const selectedMode=formulaPoster||vision||localMedia?"chat":automatic?.kind||mode.value;
  const image=!vision&&selectedMode==="image",video=!vision&&selectedMode==="video",voice=!vision&&selectedMode==="voice",music=!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"?text:"")):"";
  if(voice&&!voiceScript){note("Untuk MP3 voice-over, sertakan naskah sesudah tanda titik dua. Contoh: Bacakan ini: Halo semuanya!",true);return;}
@@ -1003,7 +1006,8 @@ async function send(){
    const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const data=await post("chat",{threadId:requestedThread,message:text,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"});
+   const modelText=formulaPoster?text+"\\nTuliskan rumus, data diketahui, penyelesaian langkah demi langkah, satuan, dan jawaban akhir. Periksa perhitungan sebelum memberikan hasil. Jangan mengaku telah membuat gambar; gambar akan disusun lokal dari jawaban ini.":text;
+   const data=await post("chat",{threadId:requestedThread,message:modelText,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"});
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
@@ -1012,6 +1016,26 @@ async function send(){
     if(outputFormat){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
      catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
+    }
+    if(formulaPoster){
+     try{
+      await window.ARYANZZFormulaPoster?.render(response,lastAnswer,text);
+     }catch(error){note("Jawaban rumus tersedia, tetapi PNG gagal dibuat: "+String(error?.message||error),true);}
+    }
+    // Code is transferred to the existing builder, never executed or compiled
+    // automatically. Users can review, play and explicitly request an APK build.
+    const generatedCode=codeArtifactFrom(lastAnswer);
+    if(generatedCode){
+     const imported=window.ARYANZZCodeToAPK?.importSource?.(generatedCode.code);
+     const controls=document.createElement("div");controls.className="ary-ai-code-actions";
+     const inspect=document.createElement("button");inspect.type="button";
+     inspect.textContent=generatedCode.ext==="html"?"▶ Preview / Mainkan":"⌘ Review kode";
+     inspect.addEventListener("click",()=>generatedCode.ext==="html"?previewCode(lastAnswer):toCodeToApk(lastAnswer));
+     const android=document.createElement("button");android.type="button";android.textContent="↗ Lanjutkan ke Code to APK";
+     android.addEventListener("click",()=>toCodeToApk(lastAnswer));
+     controls.append(inspect,android);
+     response.querySelector(".ary-ai-bubble")?.append(controls);
+     if(imported)response.dataset.codeTransferred="true";
     }
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     revealReply(response);
