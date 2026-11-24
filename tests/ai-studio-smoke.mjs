@@ -12,6 +12,11 @@ assert.match(wrangler,/\[ai\]\s*binding\s*=\s*"AI"/);
 assert.ok(wrangler.includes('binding = "AUTH_DB"'));
 assert.ok(html.includes('id="aiStudio"')&&html.includes('data-panel="aiStudio"'));
 for(const id of ["aryAiPrompt","aryAiForm","aryAiMode","aryAiMessages","aryAiFileFormat","aryAiExport","aryAiPrint"])
+assert.ok(html.includes('id="aryAiMic"'),"Voice dictation control must exist in the composer");
+assert.ok(client.includes("window.webkitSpeechRecognition")&&client.includes('recognition.lang="id-ID"'),"Voice input must support Indonesian browser dictation");
+assert.ok(client.includes('action("🔊 Dengarkan"')&&client.includes("speechSynthesis.speak(utterance)"),"Assistant replies must have device read-aloud controls");
+assert.ok(client.includes("localStorage.setItem(key,value)")&&client.includes("restoreLocalDraft"),"Unsent drafts must survive refresh without duplicating server chat history");
+assert.ok(api.includes("DOLA_STYLE_PROMPT")&&api.includes("RESPONSE_MODE_GUIDANCE"),"Dola-style communication must be integrated in the real chat system prompt");
  assert.ok(html.includes('id="'+id+'"'),id+" missing");
 assert.ok(html.includes("/ai-studio.js")&&html.includes("/ai-studio.css"));
 assert.ok(api.includes('handleAIStudio(request,env)'));
