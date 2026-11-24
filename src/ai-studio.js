@@ -2,7 +2,7 @@ import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,persona
 import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
-import {aiResponseText,runChatInference,aiErrorCategory} from "./ai-inference.js";
+import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
 import {creativeFallbackRoute} from "./ai-creative-backup.js";
@@ -913,6 +913,20 @@ export async function handleAIStudio(request,env){
     resetsAt:window.resetsAt,free:window,
     error:"Kredit telah habis dan 10 pertanyaan gratis per 5 jam sudah terpakai. Coba lagi setelah jatah gratis diperbarui."},429);
   }
+  const failChat=async error=>{
+   const creditsRefunded=await refundFailedAi(charged,reserved);
+   await releaseShared();
+   const category=error?.category||aiErrorCategory(error);
+   console.error("[ARYANZZ_AI] chat_failed",category);
+   const detail=category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
+     category==="AUTH"?"Akses API penyedia belum aktif atau kunci penyedia ditolak.":
+     category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
+     category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
+     "Model AI tidak menghasilkan jawaban. Coba lagi atau ganti model.";
+   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,
+     creditsRefunded:freeMode?false:creditsRefunded,refundPending:freeMode?false:!creditsRefunded,
+     error:detail+" "+(freeMode?"Jatah gratis yang gagal digunakan telah dikembalikan.":failedCreditsText(creditsRefunded))},category==="QUOTA"?429:502);
+  };
   try{
    if(verifiedMath){
     // Account-scoped, exact answer: no paid model inference, web lookup or
@@ -1002,7 +1016,7 @@ export async function handleAIStudio(request,env){
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
    const sharedSystem=SYSTEM_PROMPT+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
-   const model=await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
+   const bufferedModel=()=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:sharedSystem,maxTokens:codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",
     maxAttempts:subject==="matematika"?2:undefined,
@@ -1019,6 +1033,7 @@ export async function handleAIStudio(request,env){
     },
     local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask,quickTask,mergeCode,separateCode})
    });
+   const completeChat=async model=>{
    const answer=model.text;
    if((!model.partial&&isIncompleteAnswer(answer,model.finishReason))||(codeTask&&hasIncompleteCode(answer)))
     throw Object.assign(new Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
@@ -1037,19 +1052,44 @@ export async function handleAIStudio(request,env){
     provider:model.provider||provider,requestedProvider,engine:model.model,contributors:model.contributors||[model.provider||provider],usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
     free:freeMode?await freeWindow(db,user.id):null});
-  }catch(error){
-   const creditsRefunded=await refundFailedAi(charged,reserved);
-   await releaseShared();
-   const category=error?.category||aiErrorCategory(error);
-   console.error("[ARYANZZ_AI] chat_failed",category);
-   const detail=category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
-     category==="AUTH"?"Akses API penyedia belum aktif atau kunci penyedia ditolak.":
-     category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
-     category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
-     "Model AI tidak menghasilkan jawaban. Coba lagi atau ganti model.";
-   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,
-     creditsRefunded:freeMode?false:creditsRefunded,refundPending:freeMode?false:!creditsRefunded,
-     error:detail+" "+(freeMode?"Jatah gratis yang gagal digunakan telah dikembalikan.":failedCreditsText(creditsRefunded))},category==="QUOTA"?429:502);
+   };
+   // Real model streaming for normal internal conversation. Keep verified math,
+   // code, attachments, web research and multi-model review on the audited path.
+   const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
+   const liveEligible=liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
+   if(liveEligible){
+    const enc=new TextEncoder();let disconnected=false;
+    const stream=new ReadableStream({
+     async start(controller){
+      const emit=value=>{if(!disconnected){try{controller.enqueue(enc.encode(JSON.stringify(value)+"\n"));}catch{disconnected=true;}}};
+      let sent=false;
+      try{
+       emit({type:"start"});
+       let model;
+       try{
+        model=await runLiveChat(env,profile.engine||TEXT_MODEL,{
+         messages:[{role:"system",content:sharedSystem},...messages],
+         max_completion_tokens:Math.min(3200,Math.max(1000,effort.output||1000)),
+         temperature:0.5
+        },delta=>{sent=true;emit({type:"delta",text:delta});});
+       }catch(error){
+        // Once visible content exists, do not generate a second competing answer.
+        if(sent||aiErrorCategory(error)==="QUOTA")throw error;
+        model=await bufferedModel();
+       }
+       const final=await completeChat(model);
+       emit({type:"done",data:await final.json()});
+      }catch(error){
+       const failed=await failChat(error);
+       emit({type:"error",data:await failed.json()});
+      }finally{if(!disconnected)try{controller.close();}catch{}}
+     },
+     cancel(){disconnected=true;}
+    });
+    return new Response(stream,{headers:{"content-type":"application/x-ndjson; charset=utf-8","cache-control":"no-store, no-transform","x-content-type-options":"nosniff"}});
+   }
+   return await completeChat(await bufferedModel());
+  }catch(error){return await failChat(error);
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
