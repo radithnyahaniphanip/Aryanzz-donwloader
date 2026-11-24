@@ -1395,6 +1395,7 @@ async function send(){
      data.unmetered?"Chat Dasar gratis · tersimpan dalam riwayat.":
      data.freeMode?"Chat Dasar gratis.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
+     data.fallbackReason==="FREE_BACKUP_CURRENT_MESSAGE_ONLY"?"Jawaban tersimpan. Model cadangan gratis hanya menerima pesan saat ini, tanpa riwayat atau memori.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
      data.webSearched?"Jawaban dengan sumber internet tersimpan.":
      data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
