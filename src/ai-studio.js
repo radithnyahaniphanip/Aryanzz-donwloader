@@ -21,7 +21,7 @@ import {toolBrainFor} from "./ai-tool-brain.js";
 import {handleToolConfig,listToolConfig} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
@@ -972,7 +972,7 @@ export async function handleAIStudio(request,env){
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
-   const sharedSystem=SYSTEM_PROMPT+" "+adaptive.directive+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
+   const sharedSystem=SYSTEM_PROMPT+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const thinking=effortRank>=4?"high":effortRank>=2?"medium":adaptive.id==="fast"?"minimal":"low";
    const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
