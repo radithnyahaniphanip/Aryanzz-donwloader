@@ -988,8 +988,9 @@ export async function handleAIStudio(request,env){
      category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
      category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
      "Model AI tidak menghasilkan jawaban. Coba lagi atau ganti model.";
-   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,
-     error:detail+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
+   return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,
+     creditsRefunded:unmeteredChat?false:creditsRefunded,refundPending:unmeteredChat?false:!creditsRefunded,
+     error:detail+" "+(unmeteredChat?"Mode gratis tidak menggunakan kredit; tidak ada pengurangan saldo.":failedCreditsText(creditsRefunded))},category==="QUOTA"?429:502);
   }
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
