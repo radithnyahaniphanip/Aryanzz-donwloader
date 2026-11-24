@@ -40,6 +40,7 @@ function runtimeCapability(id,env,baseStatus){
    {status:"unconfigured",detail:"Web Search binding belum tersedia; jangan mengklaim sudah melakukan pencarian."};
  }
  if(id==="realtime")return {status:"partial",detail:"Pencarian web umum saja; feed cuaca, harga, reservasi dan olahraga khusus belum terhubung."};
+ if(id==="speech")return {status:baseStatus,detail:"Dikte dan pembacaan suara berjalan di browser melalui Web Speech API jika tersedia; izin mikrofon dan paket suara perangkat diperlukan."};
  if(id==="image"){
   return ai||external?
    {status:"configured",detail:"Provider gambar terkonfigurasi; akses model, kredit, referensi dan hasil aktual tetap diperiksa saat permintaan."}:
@@ -69,6 +70,7 @@ const CAPABILITY_GATES=Object.freeze({
  image:{minModel:"topux",minEffort:"medium",mode:"either"},
  design:{minModel:"topux",minEffort:"medium",mode:"either"},
  voice:{minModel:"arzrall",minEffort:"high",mode:"either"},
+ speech:{minModel:"ary22",minEffort:"basic",mode:"both"},
  video:{minModel:"throls37",minEffort:"extreme",mode:"either"},
  music:{minModel:"throls37",minEffort:"extreme",mode:"either"},
  files:{minModel:"ary22",minEffort:"basic",mode:"both"},
@@ -118,19 +120,22 @@ export function evaluateCapabilityAccess(id,profile,effort,entitlement={},status
 }
 function capabilityAccess(item,runtime,gate){
  const id=item.id;
- if(gate?.mode==="both"&&gate.minEffortId==="basic"&&gate.minModelId==="ary22")
-  return "Tersedia pada ARYANZZ 2.2 · Dasar dan seluruh model/tingkat yang lebih tinggi.";
- return "Buka dengan "+gate.minModelName+" atau model lebih tinggi, ATAU tingkat "+gate.minEffortLabel+" ke atas. Pilihan tingkat berbayar memerlukan membership aktif dan kredit.";
- if(id==="image")return "Kredit per gambar; model, provider, rasio dan referensi harus didukung. Dasar gratis bukan generator gambar tanpa biaya.";
- if(id==="vision")return "Lampiran foto yang didukung; provider, ukuran file dan kuota berlaku.";
- if(id==="search"||id==="realtime")return runtime.status==="configured"?"Pencarian publik saat binding tersedia; hasil dan jumlah halaman terbatas.":"Belum dapat dipakai sampai binding websearch dikonfigurasi.";
- if(id==="video"||id==="voice"||id==="music")return runtime.detail;
+ const base=gate?.mode==="both"&&gate.minEffortId==="basic"&&gate.minModelId==="ary22";
+ const requirement=base?"Tersedia pada ARYANZZ 2.2 · Dasar dan tingkat/model yang lebih tinggi.":
+  gate?.mode==="both"?
+   "Syarat akses: "+gate.minModelName+" DAN tingkat "+gate.minEffortLabel+" atau lebih tinggi.":
+   "Buka dengan "+gate.minModelName+" atau model lebih tinggi, ATAU tingkat "+gate.minEffortLabel+" ke atas. Tingkat berbayar memerlukan membership aktif dan kredit.";
+ if(id==="speech")return requirement+" Dikte dan pembacaan memakai Web Speech API browser; dukungan bahasa dan suara bergantung perangkat.";
+ if(id==="image")return requirement+" Kredit per gambar; provider, rasio dan referensi harus didukung. Dasar gratis bukan generator gambar tanpa biaya.";
+ if(id==="vision")return requirement+" Analisis lampiran foto memerlukan provider aktif; ukuran file, format dan kuota berlaku.";
+ if(id==="search"||id==="realtime")return requirement+" "+(runtime.detail||"Hasil pencarian dan cakupan sumber terbatas.");
+ if(id==="video"||id==="voice"||id==="music")return requirement+" "+(runtime.detail||"Hasil bergantung provider yang diaktifkan.");
  if(id==="codex"||id==="work"||id==="computer"||id==="automations"||id==="always-on"||id==="plugins")
-  return "Belum terhubung. Upgrade membership tidak membuat integrasi yang belum dibangun menjadi aktif.";
+  return requirement+" Integrasi/alat belum terhubung; upgrade tidak otomatis mengaktifkannya.";
  if(["files","document","spreadsheet","presentation","skills","safety"].includes(id))
-  return "Fitur lokal/akun yang dijelaskan pada batas modul; ekspor atau penyimpanan harus berhasil sebelum disebut selesai.";
- if(id==="memory")return "Riwayat dan catatan preferensi terbatas; bukan memori otomatis sempurna.";
- return item.description||"Ikuti status implementasi dan izin alat yang tersedia.";
+  return requirement+" Fitur lokal/akun mengikuti batas modul; ekspor atau penyimpanan harus berhasil sebelum disebut selesai.";
+ if(id==="memory")return requirement+" Riwayat dan catatan preferensi terbatas; bukan memori otomatis sempurna.";
+ return requirement+" "+(item.description||"Ikuti status implementasi dan izin alat yang tersedia.");
 }
 function modelMinimum(model){
  if(model.freeChat)return "Gratis · Dasar";
@@ -204,6 +209,7 @@ export function detectCapabilityRequest(question=""){
   ["research",/\b(riset mendalam|deep research|kajian literatur|telaah sistematis|laporan riset)\b/i],
   ["search",/\b(cari|telusuri|temukan)\b.{0,60}\b(berita|informasi|sumber|referensi|artikel|terkini|terbaru)\b/i],
   ["software",/\b(debug|refactor|arsitektur|deploy|build|buat aplikasi lengkap|buat website lengkap|database)\b/i],
+  ["processing",/\b(analisis|baca|periksa|ringkas|rangkum|ekstrak|olah|konversi|audit|summarize|analyze|review|extract|convert)\b.{0,70}\b(file|dokumen|lampiran|kode|data|document|attachment)\b/i],
   ["data",/\b(analisis data|olah dataset|regresi|korelasi|statistik data|forecast)\b/i],
   ["visualization",/\b(buat grafik|buat diagram interaktif|buat dashboard|visualisasi data)\b/i],
   ["spreadsheet",/\b(buat|hasilkan|olah)\b.{0,60}\b(xlsx|excel|spreadsheet|csv)\b/i],
