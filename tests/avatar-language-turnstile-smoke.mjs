@@ -10,14 +10,14 @@ new Function(auth);
 new Function(ui);
 for(const id of ["profileRandomId","profileCopyId","profileIdDescription","profileAccountEmail","profileAccountNote",
 "aryAuthModeHint","avatarStudio","aryAvatarCanvas",
-"aryAvatarDownload","aryAvatarApply","aryAvatarRandom","languageStudio","aryLanguageSelect","aryLanguageApply","aryLanguageStatus"]){
+"aryAvatarDownload","aryAvatarApply","aryAvatarRandom","aiBrain"]){
   assert.ok(html.includes('id="'+id+'"'),"Missing "+id);
 }
 for(const path of ["studio-avatar-language.js","studio-avatar-language.css"]){
   assert.ok(html.includes("/"+path+"?v=__ARYANZZ_VERSION__"),"Not cache-busted "+path);
 }
 assert.ok(html.includes('data-panel="avatarStudio" data-category="creative"'));
-assert.ok(html.includes('data-panel="languageStudio" data-category="utility"'));
+assert.ok(html.includes('data-panel="aiBrain" data-category="creative"'));
 assert.ok(auth.includes("setupLoginChallenge()")&&auth.includes("turnstileToken:loginCaptchaToken"),"Configured login uses Turnstile without blocking first visit");
 assert.ok(!html.includes('id="aryAuthCaptcha"'),"Old CAPTCHA widgets must be removed from account dialog");
 assert.ok(server.includes("turnstile/v0/siteverify"),"Server must verify CAPTCHA and never trust only browser UI");
@@ -29,5 +29,5 @@ assert.ok(ui.includes('fetch("/api/i18n/languages"'),"Language list must be fetc
 assert.ok(ui.includes("document.createTreeWalker"),"Website panels must be translated through DOM walker");
 assert.ok(ui.includes("new MutationObserver"),"Dynamic interface text must be translated");
 assert.ok(!ui.includes('const codes="id en'),"Do not ship a fake 120-item ISO-code catalog");
-assert.ok(html.includes('id="aryLanguageSelect" class="field" size="1"'),"Mobile language picker should use a compact dropdown");
+assert.ok(!html.includes('id="languageStudio"')&&ui.includes("applyCommand"),"Language Studio is replaced by chat-driven AI Brain");
 console.log("ARYANZZ lazy login CAPTCHA, canonical profile ID, local avatar and verified-language selector smoke test passed.");
