@@ -10,8 +10,8 @@ import {generatedMediaUrl,publicMediaErrorCode} from "./ai-generated-media.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt} from "./ai-image-intent.js";
-import {solveVerifiedElementaryMath,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
-import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "./ai-study-verification.js";
+import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
+import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,verifyDisplayedSPLDV} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
@@ -337,7 +337,7 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false,q
   }catch(error){console.warn("[ARYANZZ_AI] code_continuation_failed",String(error?.name||"error").slice(0,35));}
   throw Object.assign(new Error("AI_INCOMPLETE_CODE"),{category:"INFERENCE"});
  }
- if(faster||mergeCode||!["ultra-extreme","astra-max"].includes(effort.id))return draft;
+ if(faster||mergeCode||!(["ultra-extreme","astra-max"].includes(effort.id)||(profile.review&&["high","extreme","hard-extreme"].includes(effort.id))))return draft;
  // A second pass checks the finished answer instead of inventing a capability.
  // Failure to review does not discard an otherwise valid first response.
  try{
@@ -723,7 +723,7 @@ export async function handleAIStudio(request,env){
     error:"Lampiran tidak didukung atau terlalu besar. File teks hingga 12.000 karakter; PDF hingga 2 MB."},400);
   const codeTask=isCodingTask(text)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
-  const verifiedMath=!codeTask&&!file?solveVerifiedElementaryMath(text):null;
+  const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
   const quickTask=!verifiedMath&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(text);
   const moderationError=await enforceContent(text);
@@ -998,7 +998,7 @@ export async function handleAIStudio(request,env){
     (mergeCode?" Gabungkan kode dari percakapan sebelumnya, bukan membuat ulang atau sekadar mengulang instruksi.":"")+
     " Jika pengguna melampirkan file dan meminta revisi, tampilkan versi lengkap tanpa placeholder; jangan potong kode.":"";
    const analysisInstructions=[
-    "Jawab langsung dan singkat; jangan mengarang fakta.",
+    "Jawab langsung dengan kedalaman sesuai tugas; jangan mengorbankan isi atau kelengkapan hanya agar singkat. Jangan mengarang fakta.",
     "Jelaskan alasan dan contoh yang relevan sebelum menyimpulkan.",
     "Analisis pertanyaan, periksa asumsi, berikan alasan yang dapat diverifikasi, dan cek solusi.",
     "Pertimbangkan alternatif, uji konsistensi jawaban dan periksa risiko kesalahan.",
@@ -1009,7 +1009,7 @@ export async function handleAIStudio(request,env){
    // Use subject-specific standards for math, sciences, PAI, languages,
    // and humanities. They guide verification without asserting that every
    // open-ended factual claim can be checked by software.
-   const mathHelp=educationalGuidance(text);
+   const mathHelp=educationalGuidance(text)+domainTaskGuidance(text);
    const shorthand=" Bahasa chat Indonesia: pahami singkatan sesuai konteks, misalnya dll=dan lain-lain, y=ya, mls=malas, gpp=tidak apa-apa, gmn=bagaimana, yg=yang, trs=terus, udh=sudah. Huruf p bisa berarti ping/permisi atau hal lain; tanyakan jika konteks ambigu. Jangan ulangi pertanyaan sebelumnya.";
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
@@ -1056,7 +1056,7 @@ export async function handleAIStudio(request,env){
    // Real model streaming for normal internal conversation. Keep verified math,
    // code, attachments, web research and multi-model review on the audited path.
    const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
-   const liveEligible=liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
+   const liveEligible=liveRequested&&provider==="aryanzz"&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(text)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["low","medium"].includes(effort.id)&&env.AI?.run;
    if(liveEligible){
     const enc=new TextEncoder();let disconnected=false;
     const stream=new ReadableStream({
