@@ -93,8 +93,34 @@
    else node.append(document.createTextNode(formatInlineToken(token)));
   }
  }
+
+ // Split at actual fenced-code lines. Unfinished code is explicitly marked,
+ // not repaired by adding synthetic closing characters to the model answer.
+ function splitReply(raw){
+  const text=String(raw??""),parts=[];
+  const fence=/^[ \t]{0,3}(`{3,}|~{3,})[ \t]*([^\r\n]*)\r?$/gm;
+  let start=0,open=null,m;
+  while((m=fence.exec(text))){
+   const end=m.index+m[0].length;
+   if(!open){
+    if(m.index>start)parts.push({kind:"prose",text:text.slice(start,m.index)});
+    open={marker:m[1][0],length:m[1].length,language:m[2].trim(),start:end+(text[end]==="\n"?1:0)};
+   }else if(m[1][0]===open.marker&&m[1].length>=open.length&&!m[2].trim()){
+    parts.push({kind:"code",language:open.language,text:text.slice(open.start,m.index),complete:true});
+    start=end;open=null;
+   }
+  }
+  if(open)parts.push({kind:"code",language:open.language,text:text.slice(open.start),complete:false});
+  else if(start<text.length)parts.push({kind:"prose",text:text.slice(start)});
+  return parts;
+ }
+ function tidyMarkdownTypography(raw){
+  // Only presentation of prose is normalized; never rewrite saved text,
+  // math signs, indentation, code, inline literals, or incomplete fences.
+  return String(raw??"").replace(/^[ \t]{0,3}(#{2,6})(?=[\p{L}])/gmu,"$1 ");
+ }
  function render(target,value,appendLinks){
-  const source=String(value||"");
+  const source=tidyMarkdownTypography(value);
   if(!source)return;
   const formulas=[];
   let raw=source.replace(/\$\$([\s\S]*?)\$\$/g,(_,expr)=>{
@@ -247,5 +273,5 @@ function solveVerifiedArithmetic(question){
  }catch{return null;}
 }
 
- window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,solveVerifiedArithmetic,formatInlineToken});
+ window.ARYANZZRichText=Object.freeze({render,mathText,inlineMath,hideInternalTags,isElementaryEquation,solveVerifiedArithmetic,formatInlineToken,splitReply,tidyMarkdownTypography});
 })();
