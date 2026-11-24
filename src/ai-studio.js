@@ -1159,9 +1159,12 @@ export async function handleAIStudio(request,env){
    error:"Pembuatan MP3 voice over belum diaktifkan pemilik. Provider xAI Grok TTS membutuhkan izin dan biaya Cloudflare."},503);
   if(!env.AI?.run)return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI tidak tersedia."},503);
   const body=await bodyOf(request),text=String(body?.text||"").trim(),
+   brief=String(body?.prompt||"").trim(),
    lang=String(body?.language||"id"),voice=String(body?.voice||"ara");
-  if(text.length<1||text.length>4500)return reply({ok:false,error:"Voice over memerlukan 1–4.500 karakter teks."},400);
-  {const denied=await enforceContent(text);if(denied)return denied;}
+  const needsScript=!text&&!!brief;
+  if((!text&&!brief)||text.length>4500||brief.length>1000)
+   return reply({ok:false,error:"Masukkan naskah sampai 4.500 karakter, atau ide voice-over maksimal 1.000 karakter."},400);
+  {const denied=await enforceContent(text||brief);if(denied)return denied;}
   {const checked=await validateMediaThread(db,user,body);if(!checked.ok)return reply({ok:false,code:"AI_MEDIA_THREAD_INVALID",error:checked.error},403);}
   if(!["id","en","auto","ar-SA","ja","ko","zh","es-ES","fr","de"].includes(lang))
    return reply({ok:false,error:"Bahasa voice over tidak tersedia."},400);
@@ -1173,7 +1176,9 @@ export async function handleAIStudio(request,env){
   const {profile,effort}=selection;
   // TTS reads the supplied script verbatim; selected text profile controls
   // membership access, but audio synthesis is performed by xAI Grok TTS.
-  const cost=Math.ceil(text.length/200)*8;
+  // Script generation is included in a fixed 24-credit voice-over brief.
+  // The generated narration is capped at 600 characters = 3 × 8 credits.
+  const cost=needsScript?24:Math.ceil(text.length/200)*8;
   const charged=await charge(db,user,request,env,"voice");
   if(!charged.ok)return reply(charged,429);
   let reserved;
@@ -1181,15 +1186,27 @@ export async function handleAIStudio(request,env){
   catch(error){await charged.refund();throw error;}
   if(!reserved){await charged.refund();return reply({ok:false,code:"AI_CREDITS_EMPTY",error:"Saldo ARYANZZ Credits tidak cukup untuk voice over."},402);}
   try{
+   let narration=text;
+   if(needsScript){
+    const system="Buat naskah voice over original untuk didengarkan, bukan tutorial membuat audio. Berdasarkan ide pengguna, tulis satu naskah utuh 200–580 karakter, tanpa judul, tanpa Markdown dan tanpa bertanya kembali. Gunakan Bahasa Indonesia alami kecuali diminta bahasa lain. Hormati hak cipta.";
+    const draft=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
+     messages:[{role:"system",content:system},{role:"user",content:brief}],
+     max_completion_tokens:700,temperature:0.55
+    },{fallback:"@cf/google/gemma-4-26b-a4b-it",fast:true});
+    narration=String(draft?.text||"").trim().slice(0,600);
+    if(narration.length<25)throw Object.assign(new Error("AI_VOICE_SCRIPT_EMPTY"),{category:"INFERENCE"});
+   }
    const output=await env.AI.run("xai/grok-tts",{
-    text,language:lang,voice_id:voice,output_format:{codec:"mp3",sample_rate:44100,bit_rate:192000}
+    text:narration,language:lang,voice_id:voice,
+    output_format:{codec:"mp3",sample_rate:44100,bit_rate:192000}
    });
    const uri=generatedMediaUrl(output,"audio");
    let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
    await verifyGeneratedMediaReady(audio.href,"audio");
-   const history=await savedMediaSafe(db,user,body,"voice",text,audio.href);
+   const history=await savedMediaSafe(db,user,body,"voice",needsScript?brief+" · Naskah: "+narration.slice(0,400):narration,audio.href);
    return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"xai/grok-tts",effort:effort.id,language:lang,voice,history,
+    script:needsScript?narration:null,scriptGenerated:needsScript,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
