@@ -578,6 +578,7 @@ export async function handleAIStudio(request,env){
   }
   const membership=await memberForMode(db,user,body);
   if(!membership)return qaDenied();
+  if(media&&!allowedChatProviders(env,user,membership).includes("gemini"))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Analisis audio/video asli memerlukan akses Gemini pada akun ini."},403);
   const charged=await charge(db,user,request,env,"image");
   if(!charged.ok)return reply(charged,429);
   const cost=media?(media.mimeType.startsWith("video/")?15:5):5*images.length;
@@ -595,7 +596,7 @@ export async function handleAIStudio(request,env){
     return reply({ok:false,code:"AI_VISION_DAILY_LIMIT",balance:spendable,dailyRemaining:0,
      dailyMax:qaAllowance.max,error:"Batas analisis foto uji coba hari ini sudah tercapai ("+qaAllowance.max+" permintaan), bukan karena kredit habis. Reset pada tengah malam WIB."},429);
    return reply({ok:false,code:"AI_CREDITS_EMPTY",balance:spendable,required:cost,
-    error:"Perlu "+cost+" kredit untuk "+images.length+" foto. Saldo yang bisa dibelanjakan "+spendable+" kredit. Kredit uji juga dibatasi per fitur setiap hari."},402);
+    error:"Perlu "+cost+" kredit untuk "+(media?"analisis media":images.length+" foto")+". Saldo yang bisa dibelanjakan "+spendable+" kredit. Kredit uji juga dibatasi per fitur setiap hari."},402);
   }
   try{
    const captions=[];
@@ -659,7 +660,7 @@ export async function handleAIStudio(request,env){
       if(!response.ok)throw Error("AI_GEMINI_VISION_HTTP_"+response.status);
       const answer=await response.json();
       caption=(answer?.candidates||[]).flatMap(item=>item?.content?.parts||[])
-       .filter(item=>typeof item?.text==="string").map(item=>item.text).join("\n").trim();
+       .filter(item=>item?.thought!==true&&typeof item?.text==="string").map(item=>item.text).join("\n").trim();
       if(!caption)throw Error("AI_GEMINI_VISION_EMPTY_RESPONSE");
       engine=geminiModel;
      }
