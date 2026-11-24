@@ -26,7 +26,11 @@ const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultr
 function videoRequestedDuration(text){
  const t=String(text||"");
  const minutes=t.match(/(?:^|\D)(\d{1,3})\s*(?:menit|minutes?|min)(?!\w)/i);
- if(minutes)return Number(minutes[1])*60;
+ if(minutes){
+  const tail=t.slice(minutes.index+minutes[0].length);
+  const extra=tail.match(/^\s*(?:dan\s+)?(\d{1,3})\s*(?:detik|seconds?|secs?)(?!\w)/i);
+  return Number(minutes[1])*60+(extra?Number(extra[1]):0);
+ }
  const clocks=[...t.matchAll(/\b(\d{1,2}):(\d{2})\b/g)].filter(x=>!["9:16","16:9"].includes(x[0]));
  if(clocks.length)return Number(clocks[0][1])*60+Number(clocks[0][2]);
  const seconds=t.match(/(?:^|\D)(\d{1,3})\s*(?:detik|seconds?|secs?)(?!\w)/i);
