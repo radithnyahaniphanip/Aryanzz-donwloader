@@ -70,3 +70,40 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
   throw err;
  }
 }
+
+
+// Stream only public answer deltas, never provider reasoning or metadata.
+export async function runLiveChat(env,engine,options,onDelta){
+ const input={...options,stream:true};
+ const raw=await env.AI.run(engine,input);
+ const stream=raw?.body?.getReader?raw.body:raw;
+ if(!stream?.getReader)throw Object.assign(new Error("AI_STREAM_UNAVAILABLE"),{category:"INFERENCE"});
+ const reader=stream.getReader(),decoder=new TextDecoder();
+ let buffer="",answer="",finishReason=null,completed=false;
+ const line=async value=>{
+  if(!value.startsWith("data:"))return;
+  const payload=value.slice(5).trim();
+  if(payload==="[DONE]"){completed=true;return;}
+  if(!payload)return;
+  let event;try{event=JSON.parse(payload);}catch{throw Error("AI_STREAM_INVALID_EVENT");}
+  if(event.error)throw Error("AI_STREAM_PROVIDER_FAILED");
+  const choice=event.choices?.[0]||event.result?.choices?.[0];
+  const delta=choice?.delta?.content??event.response??event.result?.response;
+  if(typeof delta==="string"&&delta){
+   if(answer.length+delta.length>60000)throw Error("AI_OUTPUT_TOO_LONG");
+   answer+=delta;await onDelta(delta);
+  }
+  if(choice?.finish_reason){finishReason=choice.finish_reason;completed=true;}
+ };
+ try{
+  while(true){
+   const {done,value}=await reader.read();if(done)break;
+   buffer+=decoder.decode(value,{stream:true});
+   if(buffer.length>1000000)throw Error("AI_STREAM_BUFFER_LIMIT");
+   let split;while((split=buffer.indexOf("\n"))>=0){const next=buffer.slice(0,split).replace(/\r$/,"");buffer=buffer.slice(split+1);await line(next);}
+  }
+  buffer+=decoder.decode();if(buffer.trim())await line(buffer.trim());
+  if(!answer.trim()||!completed)throw Error("AI_STREAM_INCOMPLETE");
+  return {text:answer.trim(),model:engine,provider:"aryanzz",fallback:false,finishReason};
+ }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+}
