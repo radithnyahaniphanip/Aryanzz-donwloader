@@ -5,7 +5,7 @@ import path from "node:path";
 import {createRequire} from "node:module";
 import {creativeFallbackRoute} from "../src/ai-creative-backup.js";
 const require=createRequire(import.meta.url);
-const {createCreativeFallbackService,makeMusicWav}=require("../integrations/scrapr-bridge/creative-fallback.cjs");
+const {createCreativeFallbackService,makeMusicWav,landscapePlan,paintLandscape}=require("../integrations/scrapr-bridge/creative-fallback.cjs");
 const {createApp}=require("../integrations/scrapr-bridge/server.cjs");
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const temp=mkdtempSync(path.join(tmpdir(),"aryanzz-creative-test-"));
@@ -17,6 +17,18 @@ try{
  assert.equal(data.toString("ascii",0,4),"RIFF");
  assert.equal(data.toString("ascii",8,12),"WAVE");
  assert.ok(data.subarray(44,1600).some(x=>x!==0),"Audio must contain more than silence");
+ const plan=landscapePlan("Buat video pemandangan gunung dan danau");
+ assert.equal(plan.theme,"mountain");
+ assert.equal(landscapePlan("pantai malam").theme,"coast");
+ assert.equal(landscapePlan("pantai malam").night,true);
+ assert.equal(landscapePlan("kucing menari"),null);
+ const first=path.join(temp,"scene1.ppm"),second=path.join(temp,"scene2.ppm");
+ paintLandscape(first,plan,0,160,90);paintLandscape(second,plan,2,160,90);
+ const image=readFileSync(first),other=readFileSync(second);
+ assert.equal(image.subarray(0,14).toString(),"P6\n160 90\n255\n");
+ assert.equal(image.length,14+160*90*3);
+ assert.ok(!image.equals(other),"Different shots must contain different artwork");
+ assert.ok(new Set(image.subarray(14)).size>60,"Landscape must contain varied colors, not a flat title card");
 }finally{rmSync(temp,{recursive:true,force:true});}
 const server=createApp({library:{tiktok:{snaptik:async()=>({status:true,result:{}})}},token:""});
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -26,9 +38,12 @@ try{
  assert.equal(health.realFiles,true);
  assert.equal(health.premiumVideoAI,false);
  assert.deepEqual(health.modes,["voice","music","video"]);
+ assert.equal(health.landscapeAnimation,true);
  const malformed=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({kind:"invalid",prompt:"x"})});
  assert.equal(malformed.status,400);
+ const unsupported=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind:"video",prompt:"kucing menari"})});
+ assert.equal(unsupported.status,422);
  const unknown=await fetch(origin+"/creative/jobs/00000000-0000-4000-8000-000000000099");
  assert.equal(unknown.status,404);
 }finally{await new Promise(resolve=>server.close(resolve));}
@@ -59,6 +74,6 @@ const backend=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),docker=rea
 assert.ok(backend.includes('if(path.startsWith("/api/ai/creative/"))'));
 assert.ok(backend.includes('"creative-fallback",3'));
 assert.ok(docker.includes("espeak-ng")&&docker.includes("fonts-dejavu-core"));
-assert.ok(ui.includes("offerCreativeFallback")&&ui.includes("creative/jobs/"));
+assert.ok(ui.includes("offerCreativeFallback")&&ui.includes("creative/jobs/")&&ui.includes("freeLandscapeIntent")&&ui.includes('offerCreativeFallback("video",text,"",viewVersion,true)'));
 assert.ok(ui.includes("tanpa kredit")&&ui.includes("bukan kualitas model video/musik AI premium"));
 console.log("PASS: true WAV music samples, creative Node HTTP, account-limited Worker backup, one-idea voice script and honest no-credit UI");
