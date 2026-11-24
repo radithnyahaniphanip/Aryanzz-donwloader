@@ -689,7 +689,7 @@
    // requires an explicit *website/UI language* instruction, not translation
    // of a paragraph, to avoid hijacking normal translation questions.
    let candidate=input;
-   const explicit=input.match(/^(?:(?:tolong|coba|please)\s+)?(?:(?:ubah|ganti|set|switch|change|pakai|gunakan|jadikan|atur|balikkan|kembalikan)\s+)?(?:bahasa|language|website|situs|tampilan|semua halaman)(?:\s+(?:website|situs|tampilan|ke|to|jadi|menjadi))?\s+(.+)$/i);
+   const explicit=input.match(/^(?:(?:tolong|coba|please)\s+)?(?:(?:ubah|ganti|set|switch|change|pakai|gunakan|jadikan|atur|balikkan|kembalikan)\s+)?(?:bahasa|language|website|situs|tampilan|semua halaman)(?:\s+(?:website|situs|tampilan|halaman))?(?:\s+(?:ke|to|jadi|menjadi))?\s+(.+)$/i);
    if(explicit)candidate=explicit[1];
    else if(input.split(" ").length>3)return null;
    const restore=/^(?:bebas|normal|default|asli|reset|balik normal|kembali normal|bahasa indonesia|indonesia)$/i.test(candidate);
