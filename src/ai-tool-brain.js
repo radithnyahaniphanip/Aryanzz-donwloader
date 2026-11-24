@@ -26,7 +26,7 @@ export const FIRST_PARTY_TOOL_DIRECTORY=Object.freeze([
  {panel:"speed",name:"Internet Speed Test",description:"Ukur kecepatan dan latensi jaringan",pattern:/\b(speedtest|speed test|kecepatan internet|latensi)\b/i},
  {panel:"gradientStudio",name:"Gradient Studio",description:"Generator CSS gradient dan PNG",pattern:/\b(gradient|gradasi)\b/i},
  {panel:"fileHash",name:"File Hash Checker",description:"Hash file SHA-256/384/512",pattern:/\b(sha256|sha-256|file hash|checksum)\b/i},
- {panel:"aiBrain",name:"Otak AI / Kemampuan AI",description:"Model gratis, penalaran, curhat, narasi, format berkas dan perintah bahasa situs via chat",pattern:/\b(otak ai|kemampuan ai|bahasa website|ubah bahasa situs|translate website|curhat|narasi)\b/i},
+ {panel:"aiStudio",name:"Otak AI / Kemampuan AI",description:"Model gratis, penalaran, curhat, narasi, format berkas dan perintah bahasa situs via chat",pattern:/\b(otak ai|kemampuan ai|bahasa website|ubah bahasa situs|translate website|curhat|narasi)\b/i},
  {panel:"linkBypass",name:"Link Bypass",description:"Memeriksa URL tujuan pengalihan shortlink publik",pattern:/\b(shortlink|redirect|sfl.gl|sf1.gl)\b/i},
  {panel:"checker",name:"Website Checker",description:"Validasi URL dan pemeriksaan berbasis browser",pattern:/\b(website checker|cek url|validasi website)\b/i},
  {panel:"mediaStudio",name:"Media Studio Pro",description:"Pustaka dan pemutaran file media lokal",pattern:/\b(media studio|pustaka media)\b/i},
