@@ -447,10 +447,15 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-ai-studio-smoke.mjs
-      - name: Probe one real ARYANZZ Topus chat response (diagnostic)
+      - name: Probe real Workers AI engines and registered Basic chat (diagnostic)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Chat Stability') || contains(github.event.head_commit.message, '[AI-LIVE-QA]')
         continue-on-error: true
+        timeout-minutes: 8
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ARYANZZ_LIVE_AUTH_QA: "yes"
         run: node tests/live-ai-inference-probe.mjs
       - name: Install Playwright for live desktop and Android-emulation QA
         timeout-minutes: 5
