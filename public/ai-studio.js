@@ -621,6 +621,12 @@ function addVerifiedDataSummary(card,data){
  const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
  (card.querySelector(".ary-ai-bubble")||card).append(details);
 }
+function addResearchStatus(card,research){
+ if(!research)return;
+ const status=document.createElement("small");status.className="ary-ai-research-status";
+ status.textContent="Riset publik · "+research.completed+"/"+research.requested+" pencarian selesai · "+research.found+" hasil · "+research.read+"/"+research.attempted+" halaman berhasil dibaca. Hasil pencarian bukan verifikasi semua klaim.";
+ (card.querySelector(".ary-ai-bubble")||card).append(status);
+}
 function addSources(card,sources){
  if(!Array.isArray(sources)||!sources.length)return;
  const row=document.createElement("div");row.className="ary-ai-sources";
@@ -1351,7 +1357,7 @@ async function send(){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addVerifiedDataSummary(response,data.dataAnalysis);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
