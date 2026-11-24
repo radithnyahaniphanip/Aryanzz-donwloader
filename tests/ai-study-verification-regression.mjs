@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {schoolSubject,educationalGuidance,verifyDisplayedSPLDV} from "../src/ai-study-verification.js";
+import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,verifyDisplayedSPLDV} from "../src/ai-study-verification.js";
 import {selectChatProvider,runFederatedChat} from "../src/aryanzz-provider-router.js";
 import {aryanzzSelfKnowledge} from "../src/ai-self-knowledge.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -62,3 +62,13 @@ const studio=read("src/ai-studio.js");
 assert.ok(studio.includes("verifyDisplayedSPLDV(result.text)"),"SPLDV output must be checked before publishing");
 assert.ok(studio.includes("educationalGuidance(text)"),"Learning subjects must use domain-aware instruction");
 console.log("PASS study routing, concepts, PAI evidence rules, verified SPLDV, safe math cases/alignment and model descriptions");
+
+assert.match(domainTaskGuidance("Analisis interaksi obat dan biaya bisnis farmasi"),/KESEHATAN/);
+assert.match(domainTaskGuidance("Analisis interaksi obat dan biaya bisnis farmasi"),/KEUANGAN/);
+assert.match(domainTaskGuidance("Tulis penelitian hukum kontrak"),/HUKUM/);
+assert.match(domainTaskGuidance("Tulis penelitian hukum kontrak"),/RISET/);
+assert.match(domainTaskGuidance("Buat naskah cerita"),/KREATIF/);
+assert.equal(requiresCarefulReview("Apa kabar?"),false);
+assert.equal(requiresCarefulReview("Periksa dosis obat"),true);
+assert.equal(requiresCarefulReview("Audit keamanan server"),true);
+console.log("PASS multi-domain guidance and high-stakes review routing");
