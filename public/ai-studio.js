@@ -83,6 +83,33 @@ async function api(path,options={}){
  return data;
 }
 const post=(path,data)=>api(path,{method:"POST",body:JSON.stringify(data)});
+async function postLiveChat(data,onDelta){
+ const res=await fetch("/api/ai/chat",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","accept":"application/x-ndjson, application/json"},body:JSON.stringify(data)});
+ const fail=data=>{const error=new Error(data.error||"Layanan AI tidak tersedia.");Object.assign(error,{code:data.code||"AI_REQUEST_FAILED",category:data.category||"",creditsRefunded:data.creditsRefunded===true,refundPending:data.refundPending===true});throw error;};
+ if(!res.ok||!res.headers.get("content-type")?.includes("application/x-ndjson")){
+  const data=await res.json().catch(()=>({}));if(!res.ok||data.ok===false)fail(data);return data;
+ }
+ const reader=res.body.getReader(),decoder=new TextDecoder();
+ let buffer="",final=null;
+ const consume=line=>{
+  if(!line.trim())return;
+  const event=JSON.parse(line);
+  if(event.type==="delta"&&typeof event.text==="string")onDelta(event.text);
+  else if(event.type==="done")final=event.data;
+  else if(event.type==="error")fail(event.data||{});
+ };
+ try{
+  while(true){
+   const {done,value}=await reader.read();if(done)break;
+   buffer+=decoder.decode(value,{stream:true});
+   let split;while((split=buffer.indexOf("\n"))>=0){consume(buffer.slice(0,split));buffer=buffer.slice(split+1);}
+  }
+  buffer+=decoder.decode();if(buffer.trim())consume(buffer);
+  if(!final?.ok)throw Error("Aliran jawaban terputus. Periksa riwayat dan saldo sebelum mencoba lagi.");
+  return final;
+ }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+}
+
 function updateCredits(value){
  const unmeteredSelected=mode.value==="chat"&&effortChoice.value==="low"&&
   !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
@@ -1127,11 +1154,28 @@ async function send(){
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const modelText=formulaPoster?text+"\\nTuliskan rumus, data diketahui, penyelesaian langkah demi langkah, satuan, dan jawaban akhir. Periksa perhitungan sebelum memberikan hasil. Jangan mengaku telah membuat gambar; gambar akan disusun lokal dari jawaban ini.":text;
-   const data=await post("chat",{threadId:requestedThread,message:modelText,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"});
+   let liveCard=null,liveText="",liveDelivered=false;
+   let data;
+   try{
+    data=await postLiveChat({threadId:requestedThread,message:modelText,file:file||undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"},delta=>{
+     if(requestedView!==viewVersion)return;
+     if(!liveCard){
+      stopThinking();liveCard=addMessage("assistant","");liveCard.classList.add("ary-ai-live-reply");
+      const body=liveCard.querySelector(".ary-ai-bubble");body.style.whiteSpace="pre-wrap";body.setAttribute("aria-busy","true");
+      note("AI sedang menulis jawaban langsung…");
+     }
+     liveDelivered=true;liveText+=delta;
+     liveCard.querySelector(".ary-ai-bubble").textContent=liveText;
+     followLiveEdge();
+    });
+   }catch(error){
+    liveCard?.remove();throw error;
+   }
+   liveCard?.remove();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    stopThinking();const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);
+    stopThinking();const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered);
     if(file)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     if(outputFormat){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
@@ -1158,7 +1202,7 @@ async function send(){
      if(imported)response.dataset.codeTransferred="true";
     }
     addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
-    revealReply(response);
+    if(!liveDelivered)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
     if(file)window.ARYANZZFileWorkspace?.clear();
