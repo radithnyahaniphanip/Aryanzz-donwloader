@@ -10,7 +10,7 @@ const catalog=buildAiProductCatalog(runtime,free);
 assert.equal(catalog.models.length,15,"All fifteen branded model profiles must be shown.");
 assert.equal(catalog.efforts.length,8,"The free level and seven paid reasoning levels must be shown.");
 assert.equal(catalog.guides.length,120,"Every model/effort combination must have an explicit access guide.");
-assert.ok(catalog.capabilities.length>=30,"The full capability registry must be included.");
+assert.equal(catalog.capabilities.length,37,"All 37 registered capability groups must be included.");
 assert.equal(catalog.upgradePlans.length,12,"All four tiers across three billing periods must be included.");
 assert.deepEqual(catalog.models.filter(x=>x.freeChat).map(x=>x.id),["rollz17","early20","ary22"]);
 assert.equal(catalog.guides.find(x=>x.model==="ary22"&&x.effort==="basic").allowed,true);
