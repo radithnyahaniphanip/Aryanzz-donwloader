@@ -19,7 +19,7 @@ import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-m
 import {autoLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {handleToolConfig,listToolConfig} from "./ai-tool-config.js";
-import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "./ai-self-knowledge.js";
+import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
@@ -756,6 +756,7 @@ export async function handleAIStudio(request,env){
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
+  const capabilityAnswer=!file&&!codeTask?directCapabilityAnswer(text,env):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
@@ -877,7 +878,7 @@ export async function handleAIStudio(request,env){
    await releaseShared();
    const category=error?.category||aiErrorCategory(error);
    console.error("[ARYANZZ_AI] chat_failed",category);
-   const detail=category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
+   const detail=/INCOMPLETE|STREAM/i.test(String(error?.message||""))?"Jawaban belum lengkap atau koneksi streaming terputus. Coba ulangi dengan pertanyaan lebih spesifik.":category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
      category==="AUTH"?"Akses API penyedia belum aktif atau kunci penyedia ditolak.":
      category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
      category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
@@ -887,7 +888,8 @@ export async function handleAIStudio(request,env){
      error:detail+" "+(freeMode?"Tidak ada kredit yang dipotong.":failedCreditsText(creditsRefunded))},category==="QUOTA"?429:502);
   };
   try{
-   if(verifiedMath){
+   if(verifiedMath||capabilityAnswer){
+    const localAnswer=verifiedMath||capabilityAnswer;
     // Account-scoped, exact answer: no paid model inference, web lookup or
     // repeated ASTRA MAX review for a single elementary linear equation.
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
@@ -896,11 +898,11 @@ export async function handleAIStudio(request,env){
     const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
     await db.batch([
      db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
-     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,verifiedMath,now+1),
+     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,localAnswer,now+1),
      db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
     ]);
-    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:verifiedMath,createdAt:now+1},
-     model:profile.id,provider:"aryanzz",engine:"ARYANZZ Math",usingFallback:false,partial:false,effort:effort.id,
+    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
+     model:profile.id,provider:"aryanzz",engine:verifiedMath?"ARYANZZ Math":"ARYANZZ Product Knowledge",usingFallback:false,partial:false,effort:effort.id,
      sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?{mode:"basic",windowLimit:false}:null});
@@ -976,10 +978,10 @@ export async function handleAIStudio(request,env){
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan.";
    const thinking=effortRank>=4?"high":effortRank>=2?"medium":adaptive.id==="fast"?"minimal":"low";
    const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
-   const bufferedModel=()=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
-    allowed,system:sharedSystem,maxTokens:unmeteredChat?(codeTask?1200:650):codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
+   const bufferedModel=(recover=false)=>runFederatedChat(env,deepReview?"ensemble":provider,messages,{
+    allowed,system:sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":unmeteredChat&&!codeTask?" Jawab dengan ringkas dan tuntas; hindari tabel lebar, maksimal sekitar 350 kata bila tidak diminta panjang.":""),maxTokens:unmeteredChat?(codeTask?1200:1000):codeTask?5500:Math.min(6200,Math.max(700,effort.output)),
     freeOnly:!canUseExternal(user,membership),ensemble:deepReview||provider==="ensemble",thinking,toolUse,
-    maxAttempts:subject==="matematika"?2:undefined,
+    maxAttempts:recover||subject==="matematika"?2:undefined,
     validate:result=>{
      if(!result?.text||hasIncompleteCode(result.text)||isIncompleteAnswer(result.text,result.finishReason))return false;
      if(subject==="matematika"){
@@ -1016,6 +1018,7 @@ export async function handleAIStudio(request,env){
    // Real model streaming for normal internal conversation. Keep verified math,
    // code, attachments, web research and multi-model review on the audited path.
    const liveRequested=request.headers.get("accept")?.includes("application/x-ndjson");
+   const liveSystem=sharedSystem+(unmeteredChat?" Jawab inti pertanyaan dalam 250–350 kata atau lebih singkat; jangan gunakan tabel untuk daftar kemampuan. Akhiri jawaban sebelum batas token.":" Hindari tabel lebar untuk penjelasan umum; selesaikan jawaban sebelum batas token.");
    const liveEligible=adaptive.id!=="deep"&&liveRequested&&["aryanzz","gemini"].includes(provider)&&!toolUse&&!deepReview&&!codeTask&&!file&&!subject&&!requiresCarefulReview(taskText)&&!lookup.searched&&!suppliedUrl&&!profile.review&&["basic","low","medium"].includes(effort.id)&&(provider==="gemini"?allowed.includes("gemini"):!!env.AI?.run);
    if(liveEligible){
     const enc=new TextEncoder();let disconnected=false;
@@ -1028,15 +1031,19 @@ export async function handleAIStudio(request,env){
        let model;
        try{
         const onDelta=delta=>{sent=true;emit({type:"delta",text:delta});};
-        model=provider==="gemini"?await streamGeminiChat(env,messages,{system:sharedSystem,maxTokens:unmeteredChat?650:Math.min(3200,Math.max(1000,effort.output||1000)),thinking},onDelta):await runLiveChat(env,profile.engine||TEXT_MODEL,{
-         messages:[{role:"system",content:sharedSystem},...messages],
-         max_completion_tokens:unmeteredChat?650:Math.min(3200,Math.max(1000,effort.output||1000)),
+        model=provider==="gemini"?await streamGeminiChat(env,messages,{system:liveSystem,maxTokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),thinking},onDelta):await runLiveChat(env,profile.engine||TEXT_MODEL,{
+         messages:[{role:"system",content:liveSystem},...messages],
+         max_completion_tokens:unmeteredChat?1000:Math.min(3200,Math.max(1000,effort.output||1000)),
          temperature:0.5
         },onDelta);
+        if(isIncompleteAnswer(model.text,model.finishReason))throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }catch(error){
-        // Once visible content exists, do not generate a second competing answer.
-        if(sent||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
-        model=await bufferedModel();
+        // A single bounded recovery in the same request and reservation.
+        // Do not retry quota errors or make a new request from the browser.
+        if(disconnected||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
+        if(sent)emit({type:"recovering"});
+        model=await bufferedModel(true);
+        if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }
        const final=await completeChat(model);
        emit({type:"done",data:await final.json()});
