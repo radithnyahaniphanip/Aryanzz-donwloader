@@ -212,6 +212,17 @@ export function detectCapabilityRequest(question=""){
  ];
  return rules.find(([,pattern])=>pattern.test(q))?.[0]||null;
 }
+export function capabilityRequestAnswer(question,env={},membership={},profile=null,effort=null){
+ const id=detectCapabilityRequest(question);if(!id)return null;
+ const catalog=buildAiProductCatalog(env,membership,profile,effort);
+ const item=catalog.capabilities.find(entry=>entry.id===id);if(!item)return null;
+ const gate=item.accessGate;
+ if(!gate?.technicalAvailable)
+  return item.name+" belum bisa dijalankan saat ini karena status teknisnya "+item.status+". "+(item.runtimeDetail||item.description)+" Upgrade membership/model atau penalaran tidak akan mengaktifkan provider atau integrasi yang belum tersedia.";
+ if(!gate.unlocked)
+  return "Fitur "+item.name+" masih terkunci pada "+(profile?.name||"ARYANZZ 2.2")+" · "+(effort?.label||"Dasar")+". "+gate.reason+" Pilih model "+gate.minModelName+" atau model yang lebih tinggi, ATAU gunakan tingkat "+gate.minEffortLabel+" ke atas dengan membership aktif. Tidak ada kredit yang dipotong untuk penjelasan ini.";
+ return null;
+}
 const PRODUCT_POLICY=
  "KEBIJAKAN PENJELASAN KEMAMPUAN ARYANZZ: Kamu memiliki katalog kemampuan dan status akses yang diberikan oleh server. Saat permintaan tidak dapat diselesaikan, jelaskan penyebab yang tepat: (1) model/tingkat penalaran terkunci oleh membership; (2) kredit/kuota tidak cukup; (3) provider atau secret belum dikonfigurasi/nonaktif; (4) integrasi/alat belum dibangun atau belum dihubungkan; (5) format/ukuran file atau tugas memang tidak didukung. Jangan menyamakan kelima sebab tersebut. Jangan menjanjikan upgrade akan mengaktifkan provider atau integrasi yang belum tersedia. Jika membership memang menjadi penghalang, sebut paket/periode minimum dan manfaat yang benar-benar tercatat, lalu tawarkan upgrade secara wajar tanpa memaksa. Jelaskan apa yang masih dapat dilakukan pada model Dasar gratis dan tawarkan alternatif yang benar-benar tersedia. Jangan mengarang fitur, harga, kuota, hasil generator atau status live. Upgrade tidak boleh mengubah pilihan, hak akses, atau memotong kredit otomatis.";
 function isProductQuestion(q){
