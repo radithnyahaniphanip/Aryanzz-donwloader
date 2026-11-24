@@ -150,9 +150,18 @@ export function modelRunOptions(profile,effort,system,messages){
 
 // Adaptive response planning is separate from entitlement and billing.
 // It cannot upgrade a model, select an unauthorized provider, or debit credits.
+// Response formatting is a presentation policy, not an entitlement upgrade.
+// Keep user-requested style and the actual tool result authoritative.
+export function responseFormattingGuidance(profile,question=""){
+ const q=String(question||"");
+ const practical=/\b(?:hitung|rumus|matematika|fisika|kimia|analisis|bandingkan|perbandingan|audit|langkah|tutorial|laporan|kode|coding|program|algoritma)\b/i.test(q)||profile?.id==="deep";
+ return "FORMAT JAWABAN: Mulai dari inti; ikuti bahasa dan format yang diminta pengguna. "+
+ (practical?"Untuk materi teknis, gunakan judul seperlunya, langkah bernomor, poin penting tebal, dan tabel Markdown jika benar-benar membantu perbandingan. ":"Untuk percakapan biasa gunakan paragraf alami; jangan memaksakan judul, tabel atau penebalan. ")+
+ "Gunakan notasi matematika konsisten: \\( ... \\) untuk rumus inline dan \\[ ... \\] untuk rumus blok. Jelaskan simbol dan satuan jika relevan. Blok kode harus diberi label bahasa, berisi kode utuh, dan ditutup. Bila pengguna meminta format mentah (JSON, CSV, kode saja), patuhi format tersebut. Jangan menyebut file, gambar, video atau audio selesai sebelum sistem alat benar-benar mengonfirmasi hasil. Jangan menyatakan sumber web terverifikasi hanya karena ada tautan. Jika tugas tidak didukung alat, jelaskan batas spesifik dan alternatif yang sesuai, bukan mengganti hasil diam-diam.";
+}
 export function classifyReasoningProfile(prompt="",{hasFile=false,codeTask=false,careful=false}={}){
  const text=String(prompt||"").trim();
- const deep=hasFile||codeTask||careful||text.length>900||
+ const deep=hasFile||codeTask||careful||text.length>750||/```[\\s\\S]*```/.test(text)||
   /\b(?:audit|arsitektur|refactor|debug|patch|diff|algoritma|analisis mendalam|buktikan|integral|diferensial|strategi|rencana bisnis|dokumen lengkap)\b/i.test(text);
  if(deep)return {id:"deep",directive:"Tentukan hasil yang diminta dan batasannya. Pecah tugas menjadi bagian yang perlu dikerjakan. Periksa asumsi, konsistensi, sumber, kasus tepi dan keterbatasan. Berikan hasil konkret; jangan sekadar mengulang tugas. Jangan mengaku telah menjalankan pengujian atau alat tanpa bukti."};
  const fast=/^(?:halo|hai|hi|apa kabar|terima kasih|makasih|ok|oke)[!.? ]*$/i.test(text);
