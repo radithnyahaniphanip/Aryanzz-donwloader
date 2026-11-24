@@ -204,7 +204,7 @@ async function wallet(){
   $("aryAiMemberStatus").textContent=membership.testOnly?
    "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
-   resetLabel()+" Rollz, Early dan 2.2 tersedia pada tingkat Dasar. Fitur media tetap memiliki kuota atau biaya kredit tersendiri.";
+   resetLabel()+" ARYANZZ 2.2 tersedia pada tingkat Dasar. Model upgrade dan tingkat penalaran lebih tinggi membuka kemampuan tambahan. Fitur media tetap memiliki kuota atau biaya kredit tersendiri.";
  }catch(error){
   // Wallet was already verified; a later preferences error must not revoke
   // the wallet UI. Only errors before verification leave it in locked mode.
@@ -290,7 +290,6 @@ function appendProductTable(container,headers,rows,label){
  table.append(body);wrap.append(table);container.append(wrap);
 }
 function renderProductMatrices(){
- if(productMatrixRendered)return;
  const modelTarget=$("aryAiTierCompare"),capTarget=$("aryAiCapabilityCompare"),upgradeTarget=$("aryAiUpgradeCompare");
  if(!modelTarget||!capTarget||!upgradeTarget)return;
  const efforts=catalog.efforts||[],models=catalog.models||[],guides=catalog.guides||[];
@@ -310,19 +309,38 @@ function renderProductMatrices(){
   }
   return cells;
  });
- appendProductTable(modelTarget,headers,rows,"Matriks 15 profil model dan 8 tingkat penalaran");
- const modelNote=document.createElement("p");modelNote.className="ary-ai-matrix-note";modelNote.textContent="✓ dapat dipilih pada membership saat ini · 🔒 perlu membership/model yang memenuhi syarat. D = Dasar, L = Rendah, M = Medium, H = High, E = Extreme, HE = Hard Extreme, UE = Ultra Extreme, AM = Astra Max.";
+ appendProductTable(modelTarget,headers,rows,"Matriks ARYANZZ 2.2 dan model upgrade dengan 8 tingkat penalaran");
+ const modelNote=document.createElement("p");modelNote.className="ary-ai-matrix-note";modelNote.textContent="ARYANZZ 2.2 adalah model dasar gratis. Profil di atasnya merupakan upgrade membership. ✓ dapat dipilih · 🔒 perlu paket yang memenuhi syarat. D = Dasar, L = Rendah, M = Medium, H = High, E = Extreme, HE = Hard Extreme, UE = Ultra Extreme, AM = Astra Max.";
  modelTarget.append(modelNote);
  const statusLabel={implemented:"Aktif lokal",configured:"Terkonfigurasi · belum diuji live",partial:"Sebagian",planned:"Belum terhubung",unconfigured:"Belum dikonfigurasi",disabled:"Nonaktif", "local-only":"Lokal saja"};
  const statusClass={implemented:"is-available",configured:"is-configured",partial:"is-partial",planned:"is-locked",unconfigured:"is-locked",disabled:"is-locked","local-only":"is-partial"};
- const capabilityRows=(catalog.capabilities||[]).map(item=>[
-  {text:item.name,title:item.id},
-  {text:statusLabel[item.status]||item.status,className:statusClass[item.status]||""},
-  {text:(item.description||"")+(item.runtimeDetail?" "+item.runtimeDetail:"")},
-  {text:item.access||"Ikuti izin dan konfigurasi alat"}
- ]);
- appendProductTable(capTarget,["Kemampuan","Status","Yang tersedia / batas","Syarat akses"],capabilityRows,"Matriks status seluruh kemampuan ARYANZZ");
- const capabilityNote=document.createElement("p");capabilityNote.className="ary-ai-matrix-note";capabilityNote.textContent="Status terkonfigurasi berarti pengaturan ditemukan, bukan bukti provider berhasil pada setiap permintaan. Upgrade tidak mengaktifkan integrasi atau provider yang belum tersedia.";
+ const selectedModelIndex=models.findIndex(item=>item.id===modelChoice.value);
+ const selectedModel=models[selectedModelIndex];
+ const selectedEffortIndex=efforts.findIndex(item=>item.id===effortChoice.value);
+ const selectedEffort=efforts[selectedEffortIndex];
+ const effortCanRun=!!selectedModel&&!!selectedEffort&&(selectedEffort.id==="basic"?!!selectedModel.freeChat:membership.active);
+ const capabilityRows=(catalog.capabilities||[]).map(item=>{
+  const gate=item.accessGate||{};
+  const modelPath=!!selectedModel&&selectedModel.unlocked===true&&selectedModelIndex>=Number(gate.minModelRank||0);
+  const effortPath=effortCanRun&&selectedEffortIndex>=Number(gate.minEffortRank||0);
+  const thresholdOpen=gate.mode==="both"?modelPath&&effortPath:modelPath||effortPath;
+  const techOpen=!["planned","disabled","unconfigured","local-only"].includes(item.status);
+  const open=thresholdOpen&&techOpen;
+  const state=!techOpen?"Belum aktif":open?"Terbuka":"Terkunci";
+  const stateClass=!techOpen?"is-locked":open?"is-available":"is-partial";
+  const requirement=gate.mode==="both"?
+   gate.minModelName+" + "+gate.minEffortLabel:
+   gate.minModelName+" ATAU "+gate.minEffortLabel+" ke atas";
+  return [
+   {text:item.name,title:item.id},
+   {text:statusLabel[item.status]||item.status,className:statusClass[item.status]||""},
+   {text:state,className:stateClass,title:gate.reason||""},
+   {text:requirement,title:"Syarat akses membership/model/tingkat"},
+   {text:(item.description||"")+(item.runtimeDetail?" "+item.runtimeDetail:"")}
+  ];
+ });
+ appendProductTable(capTarget,["Kemampuan","Status teknis","Akses sekarang","Syarat membuka","Yang tersedia / batas"],capabilityRows,"Matriks status dan akses seluruh kemampuan ARYANZZ");
+ const capabilityNote=document.createElement("p");capabilityNote.className="ary-ai-matrix-note";capabilityNote.textContent="Sebagian fitur terbuka dengan model minimum ATAU tingkat penalaran minimum yang lebih tinggi. Status teknis tetap terpisah: upgrade tidak mengaktifkan provider/integrasi yang belum tersedia. Ubah model atau tingkat untuk melihat akses yang berubah.";
  capTarget.append(capabilityNote);
  const upgradeRows=(catalog.upgradePlans||[]).map(item=>[
   item.planName+" · "+item.periodLabel,
@@ -1304,7 +1322,7 @@ async function send(){
  prompt.value="";
  try{
   if(localMedia&&nativeMediaMime(localMedia)){
-   const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread});
+   const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
    window.ARYANZZLocalMedia.clear();
    if(requestedView===viewVersion){threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;pending.setMessageId?.(data.userMessageId,data.threadId);stopThinking();const card=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);revealReply(card);updateCredits(data.credits);note("Analisis media Gemini selesai · file asli tidak disimpan dalam riwayat.");}
    await listThreads();
@@ -1315,7 +1333,7 @@ async function send(){
    const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
     ". Ini hanya frame pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video."+
     (referenceIntent?" Pengguna meminta membuat video dari referensi, bukan sekadar deskripsi. Susun konsep visual baru yang terinspirasi gaya frame, storyboard, arah kamera, pencahayaan, musik original dan prompt video siap pakai. Jelaskan bahwa ini rancangan; file video belum dirender. Jangan mengklaim hasil MP4.":"");
-   const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
+   const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
    window.ARYANZZLocalMedia.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
@@ -1340,7 +1358,7 @@ async function send(){
    window.ARYANZZComposerAttachment?.clear();
    note("Pemrosesan foto lokal selesai tanpa kredit AI. Simpan hasil di perangkat; gambar tidak diarsipkan pada server.");
   }else if(vision&&!referenceEdit){
-   const data=await post("vision",{images:attachment.photos.map(x=>x.dataUrl),message:text,threadId:requestedThread});
+   const data=await post("vision",{images:attachment.photos.map(x=>x.dataUrl),message:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value});
    window.ARYANZZComposerAttachment?.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
