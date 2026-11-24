@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {shouldAutoSearch,autoLookup} from "../src/ai-auto-web.js";
+import {shouldAutoSearch,autoLookup,contextualSearchQuery} from "../src/ai-auto-web.js";
 import {AI_PROFILES,publicAiCatalog,canUseProfile,profileOf,effortOf,priceForAI} from "../src/ai-models.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 assert.equal(AI_PROFILES.length,15,"15 branded ARYANZZ models including three permanently free chat options");
@@ -62,3 +62,11 @@ for(const id of ["voice-over","social","music","downloads","security","game"]){
  assert.ok(tools.includes('id:"'+id+'"'),"Tool missing: "+id);
 }
 console.log("PASS: 15 AI models with 3 unlimited-free chat profiles, automatic best-effort web, official embeds, and opt-in Indonesian voiceover");
+
+const priorProduct=[{role:"assistant",content:"A product comparison"},{role:"user",content:"Cari harga Samsung Galaxy A56"}];
+assert.equal(shouldAutoSearch("Berapa harganya sekarang?",priorProduct),true);
+assert.match(contextualSearchQuery("Berapa harganya sekarang?",priorProduct),/Samsung Galaxy A56/);
+assert.equal(shouldAutoSearch("Jangan gunakan internet, jelaskan berita terbaru"),false);
+assert.equal(contextualSearchQuery("Cek harga sekarang",[{role:"user",content:"Cari harga akun dengan password rahasia"}]),"Cek harga sekarang");
+assert.equal(contextualSearchQuery("Jelaskan fotosintesis",priorProduct),"Jelaskan fotosintesis");
+console.log("PASS context-aware public research follow-up and explicit offline preference");
