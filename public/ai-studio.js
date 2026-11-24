@@ -580,6 +580,24 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false)
  messages.append(wrap);if(!animate)followLiveEdge();
  return wrap;
 }
+function addVerifiedDataSummary(card,data){
+ if(!data?.ok||!Array.isArray(data.columns))return;
+ const details=document.createElement("details");details.className="ary-ai-generated-file";
+ const summary=document.createElement("summary");
+ summary.textContent="Statistik terhitung · "+data.rowCount+" baris × "+data.columnCount+" kolom";
+ details.append(summary);
+ const table=document.createElement("table");
+ const header=document.createElement("tr");
+ const fields=[["Kolom","name"],["Isi","nonempty"],["Kosong","missing"],["Unik","unique"],["Jumlah","sum"],["Rata-rata","mean"],["Median","median"],["Min","min"],["Max","max"],["SD sampel","sampleStdDev"]];
+ for(const [label] of fields){const th=document.createElement("th");th.textContent=label;header.append(th);}
+ const head=document.createElement("thead");head.append(header);table.append(head);
+ const body=document.createElement("tbody");
+ for(const col of data.columns.slice(0,24)){const row=document.createElement("tr");for(const [,key] of fields){const td=document.createElement("td");td.textContent=String(col[key]??"—");row.append(td);}body.append(row);}
+ table.append(body);
+ const wrap=document.createElement("div");wrap.style.overflowX="auto";wrap.append(table);details.append(wrap);
+ const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
+ (card.querySelector(".ary-ai-bubble")||card).append(details);
+}
 function addSources(card,sources){
  if(!Array.isArray(sources)||!sources.length)return;
  const row=document.createElement("div");row.className="ary-ai-sources";
@@ -1310,7 +1328,7 @@ async function send(){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
