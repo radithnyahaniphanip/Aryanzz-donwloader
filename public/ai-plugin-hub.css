@@ -93,3 +93,11 @@
  #aiStudio .ary-ai-plugin-hub .ary-plugin-text small{font-size:11px}
  #aiStudio .ary-ai-plugin-hub .ary-plugin-icon{width:49px;height:49px;flex-basis:49px}
 }
+#aiStudio .ary-plugin-tabs{display:flex;gap:6px;padding:0 16px 12px;flex-shrink:0}
+#aiStudio .ary-plugin-tabs button{flex:1;min-width:0;padding:10px 5px;border-radius:12px;border:1px solid #303747;background:#141923;color:#bfc9db;font-size:13px}
+#aiStudio .ary-plugin-tabs button[aria-pressed="true"]{background:#34334f;color:#fff;border-color:#8781b8}
+#aiStudio .ary-skill-form{display:grid;gap:10px;margin:16px 0;padding:12px;border:1px solid #303747;border-radius:12px}
+#aiStudio .ary-skill-form input,#aiStudio .ary-skill-form textarea{box-sizing:border-box;width:100%;min-width:0;background:#161d29;color:#f3f5f7;border:1px solid #39445a;padding:10px;border-radius:8px;font:14px/1.5 system-ui}
+#aiStudio .ary-skill-form textarea{resize:vertical}
+#aiStudio .ary-skill-form button,#aiStudio .ary-skill-remove{padding:10px 12px;border:1px solid #39445a;border-radius:8px;color:#e5e7f5;background:#242b3b}
+#aiStudio .ary-skill-remove{margin:0 0 8px 65px;font-size:12px}
