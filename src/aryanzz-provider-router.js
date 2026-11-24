@@ -112,7 +112,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
  if(!["openai","anthropic","gemini","groq","openrouter"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
  }
- const limit=Math.max(250,Math.min(6200,Number(maxTokens)||1300));
+ const limit=Math.max(250,Math.min(12000,Number(maxTokens)||1300));
  const clean=cleanedMessages(conversation,system);
  if(!clean.some(x=>x.role==="user")){
   const e=new Error("AI_PROVIDER_INPUT_INVALID");e.category="INFERENCE";throw e;
@@ -128,7 +128,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
     .filter(x=>x?.type==="output_text"&&typeof x?.text==="string")
     .map(x=>x.text).join("\n").trim());
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
-  return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openai"};
+  return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openai",finishReason:data.status==="incomplete"?(data.incomplete_details?.reason||"length"):null};
  }
  if(provider==="groq"){
   // GroqCloud provides text generation. Video/image/audio creation routes to
@@ -166,7 +166,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
  const text=(Array.isArray(data.content)?data.content:[])
   .filter(x=>x?.type==="text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
  if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
- return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"anthropic"};
+ return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"anthropic",finishReason:data.stop_reason==="max_tokens"?"max_tokens":null};
 }
 
 /** Sequential cross-provider recovery: 429 must try another configured,
@@ -244,7 +244,7 @@ function geminiBody(env,conversation,system,maxTokens,thinking){
  if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
  const clean=cleanedMessages(conversation,system);
  const config=geminiThinkingConfig(model,thinking);
- const limit=Math.max(250,Math.min(6200,Number(maxTokens)||1300));
+ const limit=Math.max(250,Math.min(12000,Number(maxTokens)||1300));
  return {model,body:{
   contents:clean.filter(x=>x.role!=="system").map(x=>({role:x.role==="assistant"?"model":"user",parts:[{text:x.content}]})),
   systemInstruction:{parts:[{text:clean.filter(x=>x.role==="system").map(x=>x.content).join("\n")||"Kamu ARYANZZ AI."}]},
