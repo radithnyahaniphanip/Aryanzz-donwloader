@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runLiveChat} from "../src/ai-inference.js";
 import {runInNewContext} from "node:vm";
-import {providerStatus,selectChatProvider,canUseExternal} from "../src/aryanzz-provider-router.js";
+import {providerStatus,selectChatProvider,canUseExternal,geminiThinkingConfig,executeGeminiFunction,runGeminiChat,streamGeminiChat,analyzeGeminiMedia} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const context={window:{}};
 runInNewContext(source("public/ai-chat-intent.js"),context);
@@ -73,3 +73,47 @@ assert.ok(!live.text.includes("private"));
 assert.ok(server.includes("completeChat(model)")&&server.includes("failChat(error)")&&server.includes("application/x-ndjson"));
 assert.ok(ui.includes("postLiveChat")&&ui.includes("liveDelivered")&&ui.includes("followLiveEdge()"));
 console.log("PASS true streamed deltas, fragmented SSE, hidden reasoning exclusion, final persistence and browser live rendering");
+
+assert.equal(classifier.isConversation("Jelaskan fungsi video ini"),true);
+assert.equal(classifier.isConversation("Buatkan file PDF laporan"),true);
+assert.equal(classifier.detect("Aku minta buatin video pemandangan")?.kind,"video");
+assert.equal(geminiThinkingConfig("gemini-3.1-flash-lite","high").thinkingLevel,"HIGH");
+assert.equal(geminiThinkingConfig("gemini-2.5-flash","minimal").thinkingBudget,0);
+assert.equal(executeGeminiFunction({name:"calculate_exact",args:{expression:"25%*800"}}).ok,true);
+assert.equal(executeGeminiFunction({name:"delete_account",args:{}}).ok,false);
+const genEnv={ARYANZZ_EXTERNAL_AI_ENABLED:"true",GEMINI_API_KEY:"test-only"};
+const originalFetch=globalThis.fetch;let requestCount=0;
+try{
+ globalThis.fetch=async (url,options)=>{
+  requestCount++;const body=JSON.parse(options.body);
+  assert.equal(body.generationConfig.thinkingConfig.includeThoughts,false);
+  if(requestCount===1){
+   assert.ok(body.tools[0].functionDeclarations.some(x=>x.name==="calculate_exact"));
+   return Response.json({candidates:[{content:{role:"model",parts:[{functionCall:{name:"calculate_exact",args:{expression:"2+3"}},thoughtSignature:"opaque-signature"}]}}]});
+  }
+  if(requestCount===2){
+   assert.equal(body.contents.at(-2).parts[0].thoughtSignature,"opaque-signature");
+   assert.match(body.contents.at(-1).parts[0].functionResponse.response.result,/= 5/);
+   assert.equal(body.toolConfig.functionCallingConfig.mode,"NONE");
+   return Response.json({candidates:[{content:{parts:[{thought:true,text:"hidden"},{text:"Hasil 5"}]},finishReason:"STOP"}]});
+  }
+  if(requestCount===3){
+   assert.match(String(url),/streamGenerateContent\?alt=sse/);
+   return new Response(new ReadableStream({start(c){
+    const raw='data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"hidden"},{"text":"Halo "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"dunia"}]},"finishReason":"STOP"}]}\n\n';
+    for(let p=0;p<raw.length;p+=17)c.enqueue(encoder.encode(raw.slice(p,p+17)));c.close();
+   }}),{headers:{"content-type":"text/event-stream"}});
+  }
+  assert.equal(body.contents[0].parts.at(-1).inlineData.mimeType,"audio/mpeg");
+  return Response.json({candidates:[{content:{parts:[{text:"Audio berisi ucapan."}]},finishReason:"STOP"}]});
+ };
+ const result=await runGeminiChat(genEnv,[{role:"user",content:"Hitung dua tambah tiga"}],{toolUse:true,thinking:"high"});
+ assert.equal(result.text,"Hasil 5");assert.equal(requestCount,2);
+ const deltas=[];const streamed=await streamGeminiChat(genEnv,[{role:"user",content:"Halo"}],{},d=>deltas.push(d));
+ assert.deepEqual(deltas,["Halo ","dunia"]);assert.equal(streamed.text,"Halo dunia");
+ assert.equal((await analyzeGeminiMedia(genEnv,[{mimeType:"audio/mpeg",data:"YWJj"}],"Transkripsikan")).text,"Audio berisi ucapan.");
+ await assert.rejects(()=>analyzeGeminiMedia(genEnv,[{mimeType:"application/x-executable",data:"YWJj"}],"Run"));
+ assert.equal(requestCount,4);
+}finally{globalThis.fetch=originalFetch;}
+assert.ok(server.includes("await analyzeGeminiMedia(env,parts,prompt)")&&ui.includes("mediaBase64(localMedia.file)"));
+console.log("PASS native Gemini thinking, bounded function calling, thought signature retention, SSE and original media API wiring");
