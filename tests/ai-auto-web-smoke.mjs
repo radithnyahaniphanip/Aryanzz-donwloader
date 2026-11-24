@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {shouldAutoSearch,autoLookup} from "../src/ai-auto-web.js";
 import {AI_PROFILES,publicAiCatalog,canUseProfile,profileOf,effortOf,priceForAI} from "../src/ai-models.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-assert.equal(AI_PROFILES.length,12,"Exactly 12 named ARYANZZ profiles required");
+assert.equal(AI_PROFILES.length,15,"15 branded ARYANZZ models including three permanently free chat options");
 assert.equal(shouldAutoSearch("Halo apa kabar?"),false);
 assert.equal(shouldAutoSearch("Buat game JavaScript sederhana"),false);
 assert.equal(shouldAutoSearch("Berita terbaru sepakbola hari ini?"),true);
@@ -28,10 +28,10 @@ const scenario={
 };
 for(const [period,s] of Object.entries(scenario)){
  const catalog=publicAiCatalog(s);
- assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count,period+" must expose correct entitlement");
+ assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count+3,period+" must expose correct entitlement");
  for(const model of AI_PROFILES)assert.equal(canUseProfile(model,s),catalog.models.find(m=>m.id===model.id).unlocked);
 }
-assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,1,"Expiry must lock premium models");
+assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,4,"Expiry must lock premium models but retain free models");
 assert.equal(profileOf("topus").id,"topux");
 assert.equal(profileOf("opus-extreme").id,"astrarail");
 assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"image")<=500,"Largest request fits debit cap");
@@ -61,4 +61,4 @@ const tools=read("public/ai-tools-catalog.js");
 for(const id of ["voice-over","social","music","downloads","security","game"]){
  assert.ok(tools.includes('id:"'+id+'"'),"Tool missing: "+id);
 }
-console.log("PASS: 12 period-based AI models, automatic best-effort web, official embeds, and opt-in Indonesian voiceover");
+console.log("PASS: 15 AI models with 3 unlimited-free chat profiles, automatic best-effort web, official embeds, and opt-in Indonesian voiceover");
