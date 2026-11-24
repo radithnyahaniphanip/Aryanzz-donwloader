@@ -34,7 +34,7 @@ function videoRequestedDuration(text){
 }
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
-const freeLandscapeIntent=text=>/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/\bpremium\b|fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""));
+const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/\bpremium\b|fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""));
 const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
@@ -1033,13 +1033,13 @@ async function send(){
   note("Voice premium memerlukan kredit dan penyedia aktif. Suara sintetis MP3 cadangan dapat dicoba tanpa kredit.",true);
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
+ if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
  if(video&&!attachment&&!file&&!localMedia&&freeLandscapeIntent(text)){
   if(document.activeElement===prompt)prompt.blur();
   followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
   addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
   offerCreativeFallback("video",text,"",viewVersion,true);return;
  }
- if(video&&videoRequestedDuration(text)>120){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
  if(video&&(!videoEnabled||credits<videoCostNow())){
   note("Video generatif premium memerlukan kredit dan penyedia aktif. Alternatif gratis mendukung animasi pemandangan 12 detik.",true);
   offerCreativeFallback("video",text,"",viewVersion);return;
