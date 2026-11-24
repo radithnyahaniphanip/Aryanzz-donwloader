@@ -57,6 +57,6 @@ export function directCapabilityAnswer(question,env={}){
   "- **Media:** membuat gambar dan "+visual+", serta voice-over dan musik MP3 sesuai ketersediaan generator.\n"+
   "- **Analisis:** membaca lampiran yang didukung dan mencari informasi web jika alat tersedia.\n"+
   "- **Personalisasi:** preferensi akun, skill personal dan konteks percakapan. Lihat 37 kelompok kemampuan beserta statusnya di Discover; tidak semua integrasi sudah aktif.\n\n"+
-  "Percakapan Dasar gratis; tingkat Rendah hingga Astra Max memerlukan membership dan kredit. Media mengikuti kuota, akses, dan kondisi server masing-masing.\n\n"+
+  "Percakapan Dasar gratis pada Rollz, Early dan 2.2: dapat belajar, curhat, menerjemahkan, menulis, membuat kode dan dokumen sederhana. Tingkat Rendah hingga Astra Max memerlukan membership dan kredit untuk chat, dengan anggaran dan pemeriksaan yang berbeda. Analisis foto, media dan generator punya tarif serta izin tersendiri, termasuk penggunaan kredit bonus bila didukung. Upgrade tidak otomatis mengaktifkan alat yang belum terhubung.\n\n"+
   "Coba langsung, misalnya: “Jelaskan hukum Newton dengan contoh”, “Buatkan laporan PDF tentang energi”, atau “Buat video pemandangan 16:9”.";
 }
