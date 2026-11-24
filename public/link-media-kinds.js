@@ -43,6 +43,9 @@
   const carousel=info.isCarousel===true||info.contentKind==="photo-carousel"||photos>=2;
   const videoSlide=(info.contentKind==="video-carousel"||info.contentKind==="video-slide"||info.isVideoSlideshow===true)&&videoCount>1;
   const hasVideo=Boolean(verifiedVideo);
+  // A video URL can be identified before its actual MP4/audio file is
+  // available; never count merely recognizing the URL as verified media.
+  const recognizedVideo=evidence.recognizedVideo===true;
   const hasPhoto=photos>0;
   let id="unknown",label="Belum teridentifikasi";
   if(live&&hasVideo&&hasPhoto){id="video-live-photo";label="Video LIVE + Foto";}
@@ -56,10 +59,13 @@
   else if(hasPhoto&&carousel){id="photo-slide";label="Photo Slide";}
   else if(hasPhoto){id="photo";label="Foto";}
   else if(hasVideo){id="video";label="Video";}
+  else if(recognizedVideo){id="video-source";label="Video YouTube dikenali";}
   else if(verifiedAudio){id="audio";label="Audio / MP3";}
   const known=id!=="unknown";
   const available=[hasVideo?"video":"",hasPhoto?photos+" foto":"",verifiedAudio?"audio":""].filter(Boolean).join(" · ");
-  const detail=known
+  const detail=recognizedVideo&&!hasVideo
+   ?"Tautan video dikenali, tetapi file MP4 dan audio masih diperiksa di server. Pilihan resolusi baru muncul setelah format asli terverifikasi."
+   :known
    ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+
      ". Unduhan hanya tersedia jika file asli lolos pemeriksaan."
    :"Jenis media belum dapat dipastikan dari sumber publik. Coba tautan postingan asli atau pemeriksaan ulang.";
