@@ -667,9 +667,10 @@ function stopSpeechPlayback(){
  activeSpeechButton=null;
 }
 function speechPlainText(value){
- return String(value||"").replace(/\\x60{3}[\\s\\S]*?\\x60{3}/g," blok kode dilewati ").replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g,"$1")
-  .replace(/https?:\\/\\/\\S+/g,"").replace(/^\\s{0,3}#{1,6}\\s*/gm,"").replace(/^\\s*[-*+]\\s+/gm,"")
-  .replace(/[*_~\\x60]/g,"").replace(/\\s+/g," ").trim();
+ return String(value||"").replace(/\x60{3}[\s\S]*?\x60{3}/g," blok kode dilewati ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1")
+  .replace(/https?:\/\/\S+/g,"").replace(/^\s{0,3}#{1,6}\s*/gm,"").replace(/^\s*[-*+]\s+/gm,"")
+  .replace(/[*_~\x60]/g,"").replace(/\s+/g," ").trim();
+}
 }
 function readAloud(value,button){
  if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance!=="function"){note("Pembacaan suara tidak didukung browser ini. Coba Chrome terbaru atau fitur pembaca layar perangkat.",true);return;}
