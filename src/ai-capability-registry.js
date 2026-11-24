@@ -132,6 +132,14 @@ const definitions=[
   "Bedakan transkripsi, naskah, pemutaran lokal dan file audio yang benar-benar dibuat."
  ],
  [
+  "speech",
+  "Voice Input & Read Aloud",
+  "partial",
+  "Dikte suara Bahasa Indonesia dan pembacaan jawaban memakai Web Speech API browser jika didukung; memerlukan izin mikrofon dan suara perangkat",
+  "Diktekan pertanyaan dalam Bahasa Indonesia lalu bacakan jawaban",
+  "Jelaskan bahwa transkripsi dan pembacaan berjalan di browser; bukan live voice AI duplex atau file MP3."
+ ],
+ [
   "music",
   "Original Music Generation",
   "partial",
@@ -151,7 +159,7 @@ const definitions=[
   "files",
   "Universal File Intelligence",
   "local",
-  "Ekspor PDF, DOCX, XLSX, PPTX, CSV, teks, kode dan SVG",
+  "Unggah dan ekspor PDF, DOCX, XLSX, PPTX, CSV, TXT, MD, JSON, JS, TS, PY, JAVA, HTML, CSS, XML, SQL, LOG dan YAML; batas lampiran chat berlaku",
   "Buat dokumen PDF tentang energi",
   "Berikan isi yang dapat diproses exporter, bukan klaim file sudah tersedia."
  ],
@@ -159,7 +167,7 @@ const definitions=[
   "processing",
   "File Processing",
   "partial",
-  "Analisis dan editor file didukung; konversi lossless tidak dijamin",
+  "Analisis isi file, ringkasan, ekstraksi dan debugging; lampiran teks dibatasi 12.000 karakter dan konversi lossless tidak dijamin",
   "Analisis file terlampir",
   "Jaga isi dan batasan lampiran; jangan mengarang bagian file yang belum dibaca."
  ],
