@@ -193,7 +193,7 @@ const checks=[
   ["Music Finder responsive styling",musicCss.includes(".music-grid")&&musicCss.includes("@media(max-width:620px)")],
   ["Worker retains a direct AudD Enterprise video-scan endpoint for integrations",workerSource.includes('fetch("https://enterprise.audd.io/"')&&workerSource.includes('url.pathname==="/api/music/scan-video"')&&workerSource.includes("recognizeMusicVideo")],
   ["tool hub remains available",html.includes('id="allTools"')],
-  ["PWA manifest version",manifest.name==="ARYANZZ Downloader — Pengunduh Video, Audio & Gambar"&&manifest.version==="93.0.0"],
+  ["PWA manifest identifies the current ARYANZZ V2 app",manifest.name==="ARYANZZ"&&manifest.short_name==="ARYANZZ"&&manifest.version==="V2"&&manifest.display==="standalone"],
   ["V67.7 visual assets are loaded",html.includes("/v677.css?v=85.3")&&html.includes("/v677.js?v=67.7")&&sw.includes("/v677.css?v=85.3")&&sw.includes("/v677.js?v=67.7")],
   ["V67.7 home remains focused on the downloader",html.includes('id="home"')&&html.includes('id="downloadLinkMode"')&&!html.slice(html.indexOf('id="home"'),html.indexOf('id="toolsArea"')).includes('id="toolGrid"')],
   ["V67.7 feature identity map covers all tools",file("../public/v677.js").includes("const ICONS=")&&["speed","checker","queue","editor","musicFinder","history","imageTools","pdfTools","qrTools","securityTools","colorStudio","profile","owner","about","help"].every(id=>file("../public/v677.js").includes(id))],
