@@ -47,7 +47,7 @@ assert.ok(ui.includes('providers[opt.value]===true'),"Provider availability come
 assert.ok(ui.includes('window.ARYANZZChatMediaIntent?.detect(text)'),"Chat composer routes direct media requests");
 for(const route of ['post("image"','post("music"','post("voice"','post("video"','postLiveChat({'])
  assert.ok(ui.includes(route),"Chat composer should dispatch "+route);
-assert.ok(ui.includes('imageProvider:providerChoice.value'),"OpenAI image opt-in can follow provider selection");
+assert.ok(ui.includes('imageProvider:localVisualOnly?"cloudflare":providerChoice.value'),"OpenAI image opt-in can follow provider selection");
 assert.ok(server.includes('codeTask=isCodingTask(text)')&&server.includes('local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask,quickTask,mergeCode,separateCode})'),"Coding and uploaded code files must invoke executable script generation via chat");
 assert.ok(server.includes('code:"AI_PROVIDER_ACCESS_REQUIRED"'),"Backend explains when OpenAI is configured but restricted");
 assert.ok(server.includes('canUseExternal(user,membership)'),"Backend enforces external API permissions");
