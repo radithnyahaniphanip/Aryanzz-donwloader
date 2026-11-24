@@ -844,7 +844,7 @@ export async function handleAIStudio(request,env){
   if(!selection.ok)return reply(selection,403);
   const {profile:capabilityProfile,effort:capabilityEffort}=selection;
   const capabilityAnswer=(capabilityQuestion?directCapabilityAnswer(text,env,membership,capabilityProfile,capabilityEffort):null)||
-   capabilityRequestAnswer(text,env,membership,capabilityProfile,capabilityEffort);
+   capabilityRequestAnswer(file?"Analisis file terlampir: "+text:text,env,membership,capabilityProfile,capabilityEffort);
   const productBrain=buildAiProductBrainContext({question:text,env,membership,profile:capabilityProfile,effort:capabilityEffort});
   const unmeteredChat=isUnmeteredChatProfile(selection.profile)&&selection.effort.id==="basic";
   const requestedProvider=providerOf(body?.provider||"auto");
