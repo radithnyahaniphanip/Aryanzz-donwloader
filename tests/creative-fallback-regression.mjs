@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import {readFileSync,statSync,mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {creativeFallbackRoute} from "../src/ai-creative-backup.js";
+const require=createRequire(import.meta.url);
+const {createCreativeFallbackService,makeMusicWav}=require("../integrations/scrapr-bridge/creative-fallback.cjs");
+const {createApp}=require("../integrations/scrapr-bridge/server.cjs");
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const temp=mkdtempSync(path.join(tmpdir(),"aryanzz-creative-test-"));
+try{
+ const dest=path.join(temp,"synth.wav");
+ makeMusicWav(dest,"instrumen akustik santai",2);
+ const data=readFileSync(dest);
+ assert.ok(data.length>80000,"Original audio generator must produce actual PCM samples");
+ assert.equal(data.toString("ascii",0,4),"RIFF");
+ assert.equal(data.toString("ascii",8,12),"WAVE");
+ assert.ok(data.subarray(44,1600).some(x=>x!==0),"Audio must contain more than silence");
+}finally{rmSync(temp,{recursive:true,force:true});}
+const server=createApp({library:{tiktok:{snaptik:async()=>({status:true,result:{}})}},token:""});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+try{
+ const origin="http://127.0.0.1:"+server.address().port;
+ const health=await(await fetch(origin+"/creative/health")).json();
+ assert.equal(health.realFiles,true);
+ assert.equal(health.premiumVideoAI,false);
+ assert.deepEqual(health.modes,["voice","music","video"]);
+ const malformed=await fetch(origin+"/creative/jobs",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({kind:"invalid",prompt:"x"})});
+ assert.equal(malformed.status,400);
+ const unknown=await fetch(origin+"/creative/jobs/00000000-0000-4000-8000-000000000099");
+ assert.equal(unknown.status,404);
+}finally{await new Promise(resolve=>server.close(resolve));}
+const url="https://aryanzz.local/api/ai/creative/jobs",env={SCRAPR_BRIDGE_URL:"https://scrapr.example.org"};
+let reserved=0,released=0;
+const hooks={moderate:async()=>null,reserve:async()=>{reserved++;return true;},release:async()=>{released++;},
+ scriptFromIdea:async()=> "Selamat datang. Semoga kisah hari ini membawamu menemukan semangat baru dan rasa percaya diri."};
+const originalFetch=globalThis.fetch;
+try{
+ globalThis.fetch=async (u,options)=>{
+  assert.equal(String(u),"https://scrapr.example.org/creative/jobs");
+  const input=JSON.parse(options.body);
+  assert.equal(input.kind,"voice");
+  assert.ok(input.text.includes("Selamat datang"),"User's idea must become a usable script");
+  return Response.json({ok:true,id:"11111111-1111-4111-8111-111111111111",status:"queued"},{status:202});
+ };
+ const result=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{origin:"https://aryanzz.local","content-type":"application/json"},
+  body:JSON.stringify({kind:"voice",prompt:"buat voice over semangat belajar"})}),env,hooks);
+ assert.equal(result.status,202);
+ assert.equal((await result.json()).script.includes("Selamat datang"),true);
+ assert.equal(reserved,1);assert.equal(released,0);
+ const csrf=await creativeFallbackRoute(new Request(url,{method:"POST",headers:{origin:"https://attacker.test"},
+  body:JSON.stringify({kind:"music",prompt:"testing"})}),env,hooks);
+ assert.equal(csrf.status,403);
+ assert.equal(reserved,1);
+}finally{globalThis.fetch=originalFetch;}
+const backend=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),docker=read("integrations/scrapr-bridge/Dockerfile");
+assert.ok(backend.includes('if(path.startsWith("/api/ai/creative/"))'));
+assert.ok(backend.includes('"creative-fallback",3'));
+assert.ok(docker.includes("espeak-ng")&&docker.includes("fonts-dejavu-core"));
+assert.ok(ui.includes("offerCreativeFallback")&&ui.includes("creative/jobs/"));
+assert.ok(ui.includes("tanpa kredit")&&ui.includes("bukan kualitas model video/musik AI premium"));
+console.log("PASS: true WAV music samples, creative Node HTTP, account-limited Worker backup, one-idea voice script and honest no-credit UI");
