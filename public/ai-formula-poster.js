@@ -42,10 +42,10 @@
    if(!raw.trim()){lines.push("");continue;}
    lines.push(...wrap(ctx,raw.trim(),contentWidth));
   }
-  const maxRows=110;
+  const maxRows=140;
   const visible=lines.slice(0,maxRows);
   const clipped=lines.length>maxRows;
-  const height=Math.min(5400,Math.max(1200,450+visible.length*46+200));
+  const height=Math.max(1200,520+visible.length*54);
   canvas.width=W;canvas.height=height;
   ctx.fillStyle="#f5f8ff";ctx.fillRect(0,0,W,height);
   ctx.fillStyle="#15344f";ctx.fillRect(0,0,W,15);
@@ -62,9 +62,9 @@
    if(y>height-160)break;
    if(!line){y+=22;continue;}
    if(/^(?:Rumus|Diketahui|Ditanya|Pembahasan|Langkah|Jawaban|Kesimpulan)\s*:/i.test(line)){
-    ctx.fillStyle="#10657e";ctx.font="bold 29px system-ui, sans-serif";
+    ctx.fillStyle="#e5edf8";ctx.fillRect(pad-16,y-35,contentWidth+32,44);ctx.fillStyle="#10657e";ctx.font="bold 29px system-ui, sans-serif";
    }else{ctx.fillStyle="#20364a";ctx.font="28px 'Cambria Math', system-ui, sans-serif";}
-   ctx.fillText(line,pad,y);y+=46;
+   ctx.fillText(line,pad,y);y+=54;
   }
   ctx.fillStyle="#54738a";ctx.font="21px system-ui, sans-serif";
   ctx.fillText(clipped?"Hasil panjang: lihat teks lengkap di percakapan.":"Dibuat dari pembahasan ARYANZZ AI.",pad,height-94);
