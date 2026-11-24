@@ -79,3 +79,20 @@ assert.match(responseFormattingGuidance({id:"deep"},"matematika"),/tabel Markdow
 assert.match(responseFormattingGuidance({id:"fast"},"halo"),/paragraf alami/);
 assert.match(responseFormattingGuidance({id:"deep"},"video"),/benar-benar mengonfirmasi hasil/);
 console.log("PASS adaptive formatting and verified artifact claims");
+
+const ticks=String.fromCharCode(96).repeat(3);
+const py="if True:\n    print('a  b')\n-1\n";
+const unfinished=rich.splitReply("##Judul\n\n"+ticks+"python\n"+py);
+assert.equal(unfinished[1].complete,false);
+assert.equal(unfinished[1].text,py);
+assert.equal(unfinished[1].language,"python");
+const finished=rich.splitReply("##Judul\n\n"+ticks+"python\n"+py+ticks+"\nSelesai");
+assert.equal(finished[1].complete,true);
+assert.equal(finished[1].text,py);
+assert.equal(finished[2].text,"\nSelesai");
+assert.equal(rich.tidyMarkdownTypography("##Judul\n-12\n  x  y"),"## Judul\n-12\n  x  y");
+assert.equal(rich.splitReply("Nilai inline "+ticks+" bukan fence").length,1);
+assert.equal(rich.splitReply("~~~js\nlet x = 1;\n~~~")[0].complete,true);
+assert.ok(browser.includes("renderAssistantReply(fragment,liveText,{live:true})"));
+assert.ok(browser.includes("clearTimeout(liveTimer)")&&browser.includes("Jawaban sementara: aliran terputus"));
+console.log("PASS streaming-safe Markdown headings and exact code whitespace, partial fences and interruption indication");
