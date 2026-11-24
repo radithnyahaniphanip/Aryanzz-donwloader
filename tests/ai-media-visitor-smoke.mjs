@@ -9,7 +9,7 @@ const read=file=>readFileSync(new URL("../"+file,import.meta.url),"utf8");
 const videoPrices={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
 for(const effort of AI_EFFORTS)assert.equal(videoCostForEffort(effort),videoPrices[effort.id]);
 const catalog=publicAiCatalog({active:true,tier:"max",period:"yearly"});
-for(const row of catalog.costs)assert.equal(row.video,videoPrices[row.effort],
+for(const row of catalog.costs)assert.equal(row.video,row.effort==="basic"?null:videoPrices[row.effort],
  "Server-published video price must not depend on premium profile multiplier");
 assert.ok(profileOf("astrarail"));
 
