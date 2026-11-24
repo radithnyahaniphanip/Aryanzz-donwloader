@@ -3,11 +3,13 @@
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{
  "content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const jobPath=/^jobs\/[a-f0-9-]{36}(?:\/file)?$/;
-export async function creativeFallbackRoute(request,env,{moderate,reserve,release,scriptFromIdea}){
+export async function creativeFallbackRoute(request,env,{moderate,reserve,release,scriptFromIdea,rememberJob,ownsJob}){
  const u=new URL(request.url),suffix=u.pathname.slice("/api/ai/creative/".length);
  const create=suffix==="jobs"&&request.method==="POST";
  const get=jobPath.test(suffix)&&request.method==="GET";
  if(!create&&!get)return response({ok:false,error:"Pekerjaan cadangan tidak dikenal."},404);
+ if(get&&(!ownsJob||!await ownsJob(suffix.split("/")[1])))return response({ok:false,error:"Pekerjaan tidak ditemukan atau kedaluwarsa."},404);
+ if(create&&!rememberJob)return response({ok:false,error:"Penyimpanan pekerjaan belum siap."},503);
  let base;try{
   base=new URL(String(env.SCRAPR_BRIDGE_URL||""));
   if(base.protocol!=="https:"||base.username||base.password||base.port||base.pathname!=="/"||
@@ -38,7 +40,7 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
    try{
     const check=await fetch(base.origin+"/creative/health",{headers,cache:"no-store",signal:AbortSignal.timeout(5000)});
     const capability=await check.json();
-    if(!check.ok||capability.landscapeAnimation!==true)throw Error("old renderer");
+    if(!check.ok||capability.landscapeAnimation!==true||capability.studio3dAnimation!==true)throw Error("old renderer");
    }catch{return response({ok:false,code:"CREATIVE_VISUAL_NOT_READY",error:"Mesin animasi visual belum aktif. Tidak ada kredit atau kuota yang dipotong."},503);}
   }
   if(!await reserve())return response({ok:false,code:"CREATIVE_DAILY_LIMIT",error:"Jatah 3 file cadangan gratis hari ini telah habis."},429);
@@ -76,6 +78,7 @@ export async function creativeFallbackRoute(request,env,{moderate,reserve,releas
   const raw=(await upstream.text()).slice(0,2500);
   let body;try{body=JSON.parse(raw)}catch{throw Error("JSON_INVALID");}
   if(debited&&!upstream.ok)await release();
+  if(create&&upstream.ok){if(!/^[a-f0-9-]{36}$/.test(String(body.id||"")))throw Error("JOB_ID_INVALID");await rememberJob(body.id);}
   if(create&&input?.kind==="voice"&&input.text&&upstream.ok)
    body={...body,script:input.text.slice(0,1000)};
   return response(body,[200,202,400,401,403,404,409,413,416,422,429,502,503].includes(upstream.status)?upstream.status:502);
