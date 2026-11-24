@@ -55,7 +55,7 @@ assert.ok(plus.includes("ARYANZZDocumentImport?.parse")&&plus.includes("fromUplo
 assert.ok(plus.includes('photos.length>10')||plus.includes('chosen.length+photos.length>10'));
 assert.ok(workspace.includes("fileResult(source,answer,card)")&&workspace.includes("fromUpload(payload)"));
 assert.ok(ui.includes('document.addEventListener("aryanzz:file-ready"')&&ui.includes('post("vision",{images:'));
-assert.ok(server.includes('const images=Array.isArray(body?.images)')&&server.includes('const cost=5*images.length'));
+assert.ok(server.includes('const images=Array.isArray(body?.images)')&&server.includes('const cost=media?(media.mimeType.startsWith("video/")?15:5):5*images.length'));
 assert.ok(ui.includes("selectAllHistory")&&ui.includes('post("delete-bulk"'));
 assert.ok(server.includes('path==="/api/ai/delete-bulk"')&&server.includes('DELETE FROM ai_threads WHERE user_id=?1'));
 assert.ok(server.includes('let deepReview=!quickTask&&!mergeCode&&!verifiedMath&&premiumPricing&&effortRank>=2')&&server.includes('analysisInstructions'),"Cross-provider review is reserved for complex premium requests; short chat and verified math skip unnecessary passes");
