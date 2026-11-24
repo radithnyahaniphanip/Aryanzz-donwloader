@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {runLiveChat} from "../src/ai-inference.js";
 import {runInNewContext} from "node:vm";
 import {providerStatus,selectChatProvider,canUseExternal} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -44,7 +45,7 @@ assert.ok(source("wrangler.toml").includes('ARYANZZ_EXTERNAL_IMAGE_ENABLED = "tr
 assert.ok(ui.includes('isExternal&&!permitted?" · tersambung, perlu Owner/Member"'),"Connected provider must not be mislabeled inactive");
 assert.ok(ui.includes('providers[opt.value]===true'),"Provider availability comes from server state");
 assert.ok(ui.includes('window.ARYANZZChatMediaIntent?.detect(text)'),"Chat composer routes direct media requests");
-for(const route of ['post("image"','post("music"','post("voice"','post("video"','post("chat"'])
+for(const route of ['post("image"','post("music"','post("voice"','post("video"','postLiveChat({'])
  assert.ok(ui.includes(route),"Chat composer should dispatch "+route);
 assert.ok(ui.includes('imageProvider:providerChoice.value'),"OpenAI image opt-in can follow provider selection");
 assert.ok(server.includes('codeTask=isCodingTask(text)')&&server.includes('local:()=>runSmartText(env,profile,effort,messages,sharedSystem,{codeTask,quickTask,mergeCode,separateCode})'),"Coding and uploaded code files must invoke executable script generation via chat");
@@ -52,3 +53,23 @@ assert.ok(server.includes('code:"AI_PROVIDER_ACCESS_REQUIRED"'),"Backend explain
 assert.ok(server.includes('canUseExternal(user,membership)'),"Backend enforces external API permissions");
 assert.ok(server.includes('ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env)'),"Paid OpenAI images remain owner gated");
 console.log("PASS: ChatGPT-first provider gating, truthful status, direct image/video/audio/code request routing");
+
+const encoder=new TextEncoder(),received=[];
+const chunks=[
+ 'data: {"choices":[{"delta":{"reasoning_content":"private internal text"}}]}\n\n',
+ 'data: {"choices":[{"delta":{"content":"Halo "}}]}\n',
+ 'data: {"choices":[{"delta":{"content":"dunia"}}]}\n\n',
+ 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+];
+const streamEnv={AI:{run:async(engine,options)=>{
+ assert.equal(options.stream,true);
+ return new ReadableStream({start(c){for(const chunk of chunks){const p=Math.floor(chunk.length/2);c.enqueue(encoder.encode(chunk.slice(0,p)));c.enqueue(encoder.encode(chunk.slice(p)));}c.close();}});
+}}};
+const live=await runLiveChat(streamEnv,"test-engine",{messages:[]},part=>received.push(part));
+assert.deepEqual(received,["Halo ","dunia"]);
+assert.equal(live.text,"Halo dunia");
+assert.equal(live.finishReason,"stop");
+assert.ok(!live.text.includes("private"));
+assert.ok(server.includes("completeChat(model)")&&server.includes("failChat(error)")&&server.includes("application/x-ndjson"));
+assert.ok(ui.includes("postLiveChat")&&ui.includes("liveDelivered")&&ui.includes("followLiveEdge()"));
+console.log("PASS true streamed deltas, fragmented SSE, hidden reasoning exclusion, final persistence and browser live rendering");
