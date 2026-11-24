@@ -311,6 +311,8 @@ function renderProductMatrices(){
   return cells;
  });
  appendProductTable(modelTarget,headers,rows,"Matriks 15 profil model dan 8 tingkat penalaran");
+ const modelNote=document.createElement("p");modelNote.className="ary-ai-matrix-note";modelNote.textContent="✓ dapat dipilih pada membership saat ini · 🔒 perlu membership/model yang memenuhi syarat. D = Dasar, L = Rendah, M = Medium, H = High, E = Extreme, HE = Hard Extreme, UE = Ultra Extreme, AM = Astra Max.";
+ modelTarget.append(modelNote);
  const statusLabel={implemented:"Aktif lokal",configured:"Terkonfigurasi · belum diuji live",partial:"Sebagian",planned:"Belum terhubung",unconfigured:"Belum dikonfigurasi",disabled:"Nonaktif", "local-only":"Lokal saja"};
  const statusClass={implemented:"is-available",configured:"is-configured",partial:"is-partial",planned:"is-locked",unconfigured:"is-locked",disabled:"is-locked","local-only":"is-partial"};
  const capabilityRows=(catalog.capabilities||[]).map(item=>[
@@ -320,6 +322,8 @@ function renderProductMatrices(){
   {text:item.access||"Ikuti izin dan konfigurasi alat"}
  ]);
  appendProductTable(capTarget,["Kemampuan","Status","Yang tersedia / batas","Syarat akses"],capabilityRows,"Matriks status seluruh kemampuan ARYANZZ");
+ const capabilityNote=document.createElement("p");capabilityNote.className="ary-ai-matrix-note";capabilityNote.textContent="Status terkonfigurasi berarti pengaturan ditemukan, bukan bukti provider berhasil pada setiap permintaan. Upgrade tidak mengaktifkan integrasi atau provider yang belum tersedia.";
+ capTarget.append(capabilityNote);
  const upgradeRows=(catalog.upgradePlans||[]).map(item=>[
   item.planName+" · "+item.periodLabel,
   item.durationDays+" hari",
@@ -328,6 +332,8 @@ function renderProductMatrices(){
   (item.summary||"")+(item.benefits?.length?" · "+item.benefits.join(" · "):"")
  ]);
  appendProductTable(upgradeTarget,["Paket","Masa aktif","Model unggulan","Kredit AI","Manfaat"],upgradeRows,"Matriks manfaat membership ARYANZZ");
+ const upgradeNote=document.createElement("p");upgradeNote.className="ary-ai-matrix-note";upgradeNote.textContent="Kredit ditambahkan setelah pembayaran terverifikasi. Masa aktif, model unggulan dan manfaat mengikuti paket/periode yang dipilih.";
+ upgradeTarget.append(upgradeNote);
  productMatrixRendered=true;
 }
 function renderTierGuide(){
