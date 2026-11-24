@@ -47,7 +47,9 @@ const directVideo=directCapabilityAnswer("Kenapa aku tidak bisa membuat video?",
 assert.match(directVideo,/Generator video AI premium nonaktif/i);
 assert.match(directVideo,/Membership tidak otomatis mengaktifkan provider/i);
 const directFeatures=directCapabilityAnswer("Apa saja fitur ARYANZZ AI?",runtime,free,profileOf("ary22"),effortOf("basic"));
-assert.match(directFeatures,/ARYANZZ 1.7 Rollz/);
+assert.match(directFeatures,/ARYANZZ 2.2/);
+assert.match(directFeatures,/ARYANZZ 2.4 Topux/);
+assert.doesNotMatch(directFeatures,/ARYANZZ 1\.7 Rollz|ARYANZZ 2\.0 Early/,"Retired model profiles must not appear in the public feature list.");
 assert.match(directFeatures,/Astra Max/);
 assert.match(directFeatures,/Dasar gratis/);
 assert.match(directFeatures,/belum tersedia atau belum dikonfigurasi/i);
