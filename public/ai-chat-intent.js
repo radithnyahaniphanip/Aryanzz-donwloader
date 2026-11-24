@@ -4,13 +4,13 @@
  */
 (function(root){
  "use strict";
- const creation=/^(?:(?:aku|saya|gue|gua|gw|kami|i)\s+(?:mau|ingin|pengen|pingin|pengin|butuh|want|need|would\s+like)(?:\s+to)?\s+|(?:tolong|coba|mohon|please|bisa|bisakah|bantu\s+(?:aku|saya))\s+)?(?:buatkan|buat|dibuatkan|bikinkan|bikinin|bikin|hasilkan|ciptakan|generate|render|gambarkan|gambarin|desainkan|desain|create|make|draw)\s+(.+)$/i;
+ const creation=/^(?:(?:aku|saya|gue|gua|gw|kami|i)\s+(?:mau|ingin|pengen|pingin|pengin|butuh|want|need|would\s+like)(?:\s+to)?\s+|(?:tolong|coba|mohon|please|bisa|bisakah|bantu\s+(?:aku|saya))\s+){0,3}(?:buatkan|buatin|buat|dibuatkan|bikinkan|bikinin|bikin|hasilkan|ciptakan|generate|render|gambarkan|gambarin|desainkan|desain|create|make|draw)\s+([\s\S]+)$/i;
  const voiceStart=/^(?:tolong\s+|coba\s+|please\s+)?(?:bacakan|ucapkan|narasikan|suarakan|read\s+aloud)\b([\s\S]*)$/i;
  const forbidden=/^(?:kode|coding|script|program|aplikasi|website|web|api|tutorial|cara|panduan|penjelasan|contoh|ide|daftar|rencana|naskah|prompt|storyboard|teks\s+untuk|skrip)\b/i;
  const mediaHeader=/^(?:(?:sebuah|satu|1|an|a|aku|saya|dong|yang|original|orisinal|seperti)\s+){0,3}/i;
  function voiceText(text){
   const source=String(text||"").trim();
-  const colon=source.match(/(?:\b(?:teks|kalimat|naskah|berikut)\b[^:\n]{0,50}|(?:voice\s*over|bacakan|ucapkan|narasikan|suarakan)[^:\n]{0,65})\s*:\s*([\s\S]+)/i);
+  const colon=source.match(/(?:\b(?:teks|kalimat|naskah|berikut)\b[^:\n]{0,50}|(?:voice[\s-]*over|bacakan|ucapkan|narasikan|suarakan)[^:\n]{0,65})\s*:\s*([\s\S]+)/i);
   if(colon)return colon[1].trim().replace(/^["“”']|["“”']$/g,"").trim();
   const quote=source.match(/["“]([^"”]{2,4500})["”]/);
   return quote?quote[1].trim():"";
@@ -18,7 +18,7 @@
  function classifyHead(request){
   const head=String(request||"").trim().slice(0,125).replace(mediaHeader,"");
   if(forbidden.test(head))return null;
-  if(/^(?:voice\s*over|suara\s*narasi|audio\s*narasi|tts|text.to.speech|rekaman\s*suara|pembacaan\s*teks|audio\s*mp3\s*(?:narasi|voice)|narasi\s*(?:mp3|audio))\b/i.test(head))return "voice";
+  if(/^(?:voice[\s-]*over|suara\s*narasi|audio\s*narasi|tts|text.to.speech|rekaman\s*suara|pembacaan\s*teks|audio\s*mp3\s*(?:narasi|voice)|narasi\s*(?:mp3|audio))\b/i.test(head))return "voice";
   if(/^(?:musik|lagu|komposisi\s*musik|music|instrumental|backsound|jingle|musik\s*mp3)\b/i.test(head))return "music";
   if(/^(?:video|klip|clip|film\s*pendek|animasi|video\s*mp4|shorts|reels|video\s*animasi)\b/i.test(head))return "video";
   if(/^(?:gambar|foto|potret|ilustrasi|poster|logo|stiker|avatar|image|picture|drawing|lukisan|wallpaper|thumbnail|cover|banner)\b/i.test(head))return "image";
@@ -28,9 +28,9 @@
   const original=String(message||"").trim();
   if(!original||original.length>4500)return null;
   const directVoice=voiceStart.exec(original);
-  if(directVoice)return {kind:"voice",text:original,voiceText:voiceText(original),automatic:true};
+  if(directVoice)return {kind:"voice",text:original,voiceText:voiceText(original)||directVoice[1].replace(/^\s*[:：-]\s*/,"").trim(),automatic:true};
   // Covers natural commands like "Tolong jadikan teks ini voice over MP3: ..."
-  if(/^(?:(?:tolong|coba|please)\s+)?(?:ubah|jadikan|konversi)\s+(?:teks|naskah|kalimat)[^:\n]{0,90}\b(?:voice\s*over|audio\s*mp3|suara\s*mp3)\b/i.test(original))
+  if(/^(?:(?:tolong|coba|please)\s+)?(?:ubah|jadikan|konversi)\s+(?:teks|naskah|kalimat)[^:\n]{0,90}\b(?:voice[\s-]*over|audio\s*mp3|suara\s*mp3)\b/i.test(original))
    return {kind:"voice",text:original,voiceText:voiceText(original),automatic:true};
   const match=creation.exec(original);
   if(!match)return null;
