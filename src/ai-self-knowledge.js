@@ -3,7 +3,7 @@
  * from the actual provider status, never from catalog marketing.
  */
 import {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT,AI_PLAN_MODELS,publicAiCatalog} from "./ai-models.js";
-import {buildAiProductCatalog,buildAiProductBrainContext} from "./ai-product-catalog.js";
+import {buildAiProductCatalog,buildAiProductBrainContext,evaluateCapabilityAccess} from "./ai-product-catalog.js";
 const periodLabel={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
 const tierLabel={free:"Gratis",starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
 export function asksAboutAryanzzModels(text){
@@ -28,7 +28,9 @@ export function directCapabilityAnswer(question,env={},membership={},profile=nul
  const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ");
  const identity=/^(?:(?:kamu|lu|lo|anda) (?:adalah )?(?:ai aryanzz|aryanzz(?: ai)?)(?: kan| ya| bukan)?|siapa (?:kamu|lu|lo|anda)|(?:kamu|lu|lo|anda) siapa)$/;
  if(identity.test(q))return "Iya, aku ARYANZZ AI, asisten digital untuk membantu belajar, bekerja, menganalisis, menulis, coding, dan membuat karya sesuai alat yang benar-benar tersedia.";
- const catalog=buildAiProductCatalog(env,membership);
+ const selectedProfile=profile||profileOf(membership?.active?AI_PLAN_MODELS[membership.period]?.[membership.tier]||"ary22":"ary22");
+ const selectedEffort=effort||effortOf(membership?.active?"low":"basic");
+ const catalog=buildAiProductCatalog(env,membership,selectedProfile,selectedEffort);
  const why=/\b(kenapa|mengapa|kok|gak bisa|nggak bisa|tidak bisa|belum bisa|terkunci|locked|upgrade|gratis|batas)\b/i.test(q);
  const featurePatterns=[
   ["video",/\b(video|mp4|animasi|klip)\b/i],
@@ -44,13 +46,13 @@ export function directCapabilityAnswer(question,env={},membership={},profile=nul
  if(why&&matched){
   const item=catalog.capabilities.find(x=>x.id===matched[0]);
   if(item){
-   const status=({configured:"terkonfigurasi (belum berarti setiap permintaan pasti berhasil)",implemented:"tersedia secara lokal",partial:"tersedia sebagian",planned:"belum terhubung",unconfigured:"belum dikonfigurasi",disabled:"nonaktif di server", "local-only":"hanya jalur lokal"}[item.status]||item.status);
-   let next="";
-   if(item.status==="planned"||item.status==="disabled"||item.status==="unconfigured"||item.status==="local-only")
-    next=" Membership tidak otomatis mengaktifkan provider atau integrasi yang belum tersedia; perlu konfigurasi dan pengujian teknis terlebih dahulu.";
-   else if(!membership?.active)
-    next=" Untuk chat dengan penalaran berbayar atau profil model lebih tinggi, membership membuka tingkat Rendah sampai Astra Max dan memberikan kredit sesuai paket. Untuk fitur ini sendiri, periksa juga biaya kredit dan kesiapan provider.";
-   return "Untuk "+item.name+", status saat ini: "+status+". "+item.description+". "+item.access+(item.runtimeDetail?" "+item.runtimeDetail:"")+next;
+   const status=({configured:"terkonfigurasi (belum berarti setiap permintaan pasti berhasil)",implemented:"tersedia secara lokal",partial:"tersedia sebagian",planned:"belum dibangun/terhubung",unconfigured:"belum dikonfigurasi",disabled:"nonaktif di server", "local-only":"hanya jalur lokal"}[item.status]||item.status);
+   const gate=evaluateCapabilityAccess(item.id,selectedProfile,selectedEffort,membership,item.status);
+   if(!gate.technicalAvailable)
+    return "Untuk "+item.name+", masalahnya bukan tingkat membership: status teknis saat ini "+status+". "+item.description+". "+(item.runtimeDetail||"Fitur perlu diaktifkan dan diuji di server.")+" Upgrade model atau penalaran saja tidak akan mengaktifkannya.";
+   if(!gate.unlocked)
+    return "Untuk "+item.name+", akses saat ini masih terkunci. Pilihanmu "+(selectedProfile?.name||"ARYANZZ 2.2")+" · "+(selectedEffort?.label||"Dasar")+". "+gate.reason+" Setelah syarat itu terpenuhi, fitur tetap mengikuti kredit, kuota, format file dan kesiapan provider. "+item.description+".";
+   return "Untuk "+item.name+", akses model/tingkat saat ini sudah terbuka pada "+(selectedProfile?.name||"ARYANZZ 2.2")+" · "+(selectedEffort?.label||"Dasar")+". "+item.description+". "+item.access+(item.runtimeDetail?" "+item.runtimeDetail:"")+" Jika masih gagal, periksa kredit atau status provider, bukan langsung mengasumsikan model terkunci.";
   }
  }
  const direct=/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?))|(?:(?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:apa(?: saja| aja)?|ada apa aja))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?|kemampuan apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|lu|lo|dong|ya))?$/;
@@ -65,7 +67,7 @@ export function directCapabilityAnswer(question,env={},membership={},profile=nul
  const benefits=" Membership Starter, Pro, Ultra dan Max memberi kredit AI serta model unggulan yang berbeda menurut periode; paket juga membuka alat sesuai tingkatnya. Contohnya Pro membuka Media Studio dan Smart Queue, Ultra membuka Video Editor dan MP4 ke MP3 Converter, sedangkan Max membuka Emote Studio dan Image Studio.";
  return "Aku ARYANZZ AI. Aku bisa membantu percakapan dan curhat, terjemahan, belajar, soal, ringkasan, ide, penulisan, coding, review kode, analisis file yang didukung, dokumen PDF/DOCX, spreadsheet XLSX/CSV, presentasi PPTX, serta analisis foto dan pembuatan media jika provider tersedia.\n\n"+
   "Model gratis untuk chat Dasar: "+freeModels+". Dasar dapat dipakai untuk tanya jawab, curhat, terjemahan, belajar, ringkasan, ide, kode dan dokumen singkat tanpa biaya chat kredit. Ada pembatasan anti-spam/kuota harian; media dan generator bukan otomatis gratis.\n"+
-  "Urutan 15 profil: "+modelNames+". Tingkat penalaran: Dasar, Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme dan Astra Max. Tujuh tingkat setelah Dasar memerlukan membership aktif dan kredit; model berjenjang juga mengikuti masa dan tier paket.\n"+
+  "Urutan "+catalog.models.length+" profil: "+modelNames+". Tingkat penalaran: Dasar, Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme dan Astra Max. Tujuh tingkat setelah Dasar memerlukan membership aktif dan kredit; model berjenjang juga mengikuti masa dan tier paket.\n"+
   "Status katalog: terpasang/terkonfigurasi — "+active.slice(0,12).join(", ")+". Sebagian — "+partial.join(", ")+". Belum tersedia atau belum dikonfigurasi — "+planned.join(", ")+". Status terkonfigurasi bukan jaminan hasil live; tabel lengkap ada di menu Model & Kemampuan.\n"+
   benefits+current+" Upgrade tidak memperbaiki provider atau integrasi yang belum dikonfigurasi.";
 }
