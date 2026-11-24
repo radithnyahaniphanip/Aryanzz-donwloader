@@ -43,7 +43,8 @@ const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|a
 const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
 const genericVideoIntent=text=>/^(?:(?:tolong|coba|please|aku mau|aku ingin|saya mau)\s+)*(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|create)\s+(?:sebuah\s+)?video(?:\s+(?:dong|ya|aja|gratis|free|untukku|durasi|selama|\d{1,3}\s*(?:detik|menit|seconds?|minutes?|secs?)|(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)))*[.!?]*$/i.test(String(text||"").trim());
 const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text)||genericVideoIntent(text);
-const videoCostNow=()=>Math.ceil((videoPriceMap[effortChoice.value]||20)*videoRequestedDuration(prompt.value)/5);
+const videoEffortNow=()=>effortChoice.value==="basic"?"low":effortChoice.value;
+const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
@@ -278,7 +279,8 @@ function renderTierGuide(){
   entry.append(title,body,limits);comparison.append(entry);
  }
  const foot=document.createElement("p");foot.textContent="Anggaran adalah batas permintaan, bukan jaminan panjang jawaban. Fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
- upgrade.hidden=!!membership.active;
+ upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
+ upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
 }
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
@@ -1038,7 +1040,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   const seconds=Math.min(20,duration-i*20);
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(text,i,count),
-   threadId:targetThread,model:modelChoice.value,effort:effortChoice.value,duration:seconds,aspectRatio:ratio});
+   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
@@ -1270,7 +1272,7 @@ async function send(){
    await generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio:aspectRatio});
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
-   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,duration:videoRequestedDuration(text),aspectRatio});
+   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
