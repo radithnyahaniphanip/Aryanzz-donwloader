@@ -101,6 +101,7 @@ try{
  assert.match(streaming.headers.get("content-type"),/application\/x-ndjson/);
  const events=(await streaming.text()).trim().split("\n").map(JSON.parse);
  assert.ok(events.some(e=>e.type==="recovering"));
+ assert.deepEqual(events.filter(e=>e.type==="status").map(e=>e.stage),["perceive","plan","generate","verify","finalize"]);
  const result=events.find(e=>e.type==="done")?.data;
  assert.equal(result?.ok,true);assert.equal(result.spent,0);
  assert.match(result.message.content,/memperluas wawasan/);
