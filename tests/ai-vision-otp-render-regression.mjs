@@ -53,6 +53,6 @@ assert.ok(!visible.includes("$$"));
 const auth=read("src/auth.js"),ui=read("public/auth-gate.js");
 assert.ok(auth.includes('code:"EMAIL_SANDBOX_ONLY"'));
 assert.ok(auth.includes("sandboxRecipientAllowed(email,env)"));
-assert.ok(ui.includes("config.publicEmailRegistrationReady===true"),"Only public-ready sender should enable OTP signup");
+assert.ok(ui.includes('post("/api/auth/guest/claim"'),"Manual signup uses the existing secure device-bound ID flow");
 assert.ok(read("src/ai-studio.js").includes("groundedVisionSynthesisPrompt(prompt,captions)"));
-console.log("PASS: education validation, combined photo explanation, math cases rendering and sandbox OTP guard");
+console.log("PASS: education validation, combined photo explanation, math cases rendering and manual signup");
