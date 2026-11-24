@@ -199,7 +199,7 @@ const definitions=[
   "memory",
   "Memory Intelligence",
   "partial",
-  "Riwayat percakapan dan preferensi akun; memori lintas chat semantik belum ada",
+  "Riwayat, preferensi akun, dan hingga 12 catatan lintas chat opt-in dengan pencocokan kata; memori otomatis belum ada",
   "Lanjutkan pembahasan sebelumnya",
   "Gunakan riwayat yang benar-benar diberikan; jangan mengarang ingatan."
  ],
@@ -271,7 +271,7 @@ const definitions=[
   "custom",
   "Custom Assistants",
   "partial",
-  "Persona dan skill personal; publikasi GPT kustom belum ada",
+  "Persona, skill personal dan pemilihan asisten kustom aktif; publikasi asisten belum ada",
   "Bertindak sebagai tutor bahasa",
   "Persona adalah gaya dan tugas, bukan model baru atau akses tambahan."
  ],
