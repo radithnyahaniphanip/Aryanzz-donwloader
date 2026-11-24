@@ -731,8 +731,6 @@ export async function handleAIStudio(request,env){
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
   const body=await bodyOf(request,{maxBytes:4*1024*1024}),text=String(body?.message||"").trim(),rawId=body?.threadId;
-  if((body?.provider||"auto")==="aryanzz"&&!env.AI?.run)
-   return reply({ok:false,code:"AI_BINDING_MISSING",error:"Workers AI belum aktif pada Cloudflare."},503);
   if(!text||text.length>MAX_MESSAGE)return reply({ok:false,error:"Pesan harus 1–4.500 karakter."},400);
   // File data belongs to THIS request only, never sent to D1 or browser logs.
   // The browser editor keeps the editable original locally until user downloads it.
@@ -814,7 +812,8 @@ export async function handleAIStudio(request,env){
   });
   // Free ARYANZZ profiles never call separately billed external providers.
   if(unmeteredChat)allowed=["aryanzz"];
-  if(!provider||!providerStatus(env)[provider])
+  const localBasic=unmeteredChat&&!!(capabilityAnswer||verifiedMath);
+  if(!localBasic&&(!provider||!providerStatus(env)[provider]))
    return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",
     error:"Belum ada API AI yang siap. Aktifkan Groq, Gemini atau OpenRouter pada secret Worker."},503);
   if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))
