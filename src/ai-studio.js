@@ -5,7 +5,7 @@ import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,persona
 import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
-import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory} from "./ai-inference.js";
+import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,basicGreeting,isInferenceTimeout} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
 import {creativeFallbackRoute} from "./ai-creative-backup.js";
@@ -820,7 +820,8 @@ export async function handleAIStudio(request,env){
   });
   // Free ARYANZZ profiles never call separately billed external providers.
   if(unmeteredChat)allowed=["aryanzz"];
-  const localBasic=unmeteredChat&&!!(capabilityAnswer||verifiedMath);
+  const greeting=unmeteredChat&&!file&&!codeTask?basicGreeting(text):null;
+  const localBasic=unmeteredChat&&!!(capabilityAnswer||verifiedMath||greeting);
   if(!localBasic&&(!provider||!providerStatus(env)[provider]))
    return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",
     error:"Belum ada API AI yang siap. Aktifkan Groq, Gemini atau OpenRouter pada secret Worker."},503);
@@ -885,7 +886,7 @@ export async function handleAIStudio(request,env){
    await releaseShared();
    const category=error?.category||aiErrorCategory(error);
    console.error("[ARYANZZ_AI] chat_failed",category);
-   const detail=/INCOMPLETE|STREAM/i.test(String(error?.message||""))?"Jawaban belum lengkap atau koneksi streaming terputus. Coba ulangi dengan pertanyaan lebih spesifik.":category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
+   const detail=isInferenceTimeout(error)?"Waktu tunggu mesin AI habis. Tidak ada percobaan ulang otomatis.":/INCOMPLETE|STREAM/i.test(String(error?.message||""))?"Jawaban belum lengkap atau koneksi streaming terputus. Coba ulangi dengan pertanyaan lebih spesifik.":category==="QUOTA"?"Kuota penyedia AI sedang membatasi pemrosesan.":
      category==="AUTH"?"Akses API penyedia belum aktif atau kunci penyedia ditolak.":
      category==="MODEL"?"Model tidak tersedia atau belum diaktifkan.":
      category==="CAPACITY"?"Server model sedang sibuk. Coba ulangi.":
@@ -895,8 +896,8 @@ export async function handleAIStudio(request,env){
      error:detail+" "+(freeMode?"Tidak ada kredit yang dipotong.":failedCreditsText(creditsRefunded))},category==="QUOTA"?429:502);
   };
   try{
-   if(verifiedMath||capabilityAnswer){
-    const localAnswer=verifiedMath||capabilityAnswer;
+   if(verifiedMath||capabilityAnswer||greeting){
+    const localAnswer=verifiedMath||capabilityAnswer||greeting;
     // Account-scoped, exact answer: no paid model inference, web lookup or
     // repeated ASTRA MAX review for a single elementary linear equation.
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
@@ -909,7 +910,7 @@ export async function handleAIStudio(request,env){
      db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
-     model:profile.id,provider:"aryanzz",engine:verifiedMath?"ARYANZZ Math":"ARYANZZ Product Knowledge",usingFallback:false,partial:false,effort:effort.id,
+     model:profile.id,provider:"aryanzz",engine:greeting?"ARYANZZ Quick Greeting":verifiedMath?"ARYANZZ Math":"ARYANZZ Product Knowledge",usingFallback:false,partial:false,effort:effort.id,
      sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?{mode:"basic",windowLimit:false}:null});
@@ -1056,7 +1057,7 @@ export async function handleAIStudio(request,env){
        }catch(error){
         // A single bounded recovery in the same request and reservation.
         // Do not retry quota errors or make a new request from the browser.
-        if(disconnected||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
+        if(disconnected||isInferenceTimeout(error)||error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")throw error;
         if(sent)emit({type:"recovering"});
         model=await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
