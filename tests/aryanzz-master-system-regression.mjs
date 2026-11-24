@@ -57,3 +57,16 @@ assert.ok(backend.includes("capabilityTaskGuidance(taskText)"));
 assert.ok(hub.includes("serverCapabilities"));
 assert.equal(AI_PROFILES.length,15);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
 console.log("PASS 37 universal intelligence groups, truthful status and shared task guidance");
+
+const {summarizeAnalysisCSV,analysisCSVContext}=await import("../src/ai-data-analysis.js");
+const summary=summarizeAnalysisCSV('Nama,Nilai,Catatan\r\n"A, B",10,"baik"\r\nC,20,"dua ""kutipan"""\r\nD,30,\r\nE,,=2+2');
+assert.equal(summary.rowCount,4);
+assert.deepEqual(summary.columns[1],{name:"Nilai",nonempty:3,missing:1,unique:3,type:"numeric",sum:60,mean:20,min:10,max:30,median:20,sampleStdDev:10});
+assert.equal(summary.columns[2].type,"text");
+assert.equal(summarizeAnalysisCSV("nama;nilai\nA;1\nB;2").columns[1].mean,1.5);
+assert.throws(()=>summarizeAnalysisCSV('a,b\n1,2,3'),/CSV_INCONSISTENT_COLUMNS/);
+assert.throws(()=>summarizeAnalysisCSV('a,a\n1,2'),/CSV_INVALID_HEADER/);
+assert.match(analysisCSVContext({name:"data.csv",content:"x\n1\n2"},"Analisis data"),/"mean":1.5/);
+assert.equal(analysisCSVContext({name:"data.csv",content:"x\n1\n2"},"Edit file"),"");
+assert.ok(backend.includes("analysisCSVContext(file,text)"));
+console.log("PASS real CSV descriptive statistics, quoted data, missing values and no formula execution");
