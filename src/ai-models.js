@@ -6,6 +6,7 @@
  * Model access depends on BOTH billing period and membership tier. Higher
  * paid plans retain access to lower models; free chat uses Topux Low.
  */
+export const BASIC_EFFORT=Object.freeze({id:"basic",label:"Dasar (Gratis)",factor:1,output:650,steps:4,detail:"Percakapan dasar, tanpa tingkat penalaran berbayar"});
 export const AI_EFFORTS=Object.freeze([
  {id:"low",label:"Rendah",factor:1,output:950,steps:5,detail:"Cepat, ringkas dan hemat"},
  {id:"medium",label:"Medium",factor:2,output:1550,steps:6,detail:"Lebih lengkap dengan contoh"},
@@ -33,11 +34,11 @@ export const UNMETERED_CHAT_MODELS=Object.freeze(["rollz17","early20","ary22"]);
 export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
  create("rollz17","ARYANZZ 1.7 Rollz","free",1,5,"@cf/zai-org/glm-4.7-flash",
-  "Obrolan santai dan curhat: 10 pesan gratis per 5 jam, lalu 1 kredit",{freeChat:true,freeWindowLimit:10}),
+  "Obrolan santai dan curhat: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
  create("early20","ARYANZZ 2.0 Early","free",1,5,"@cf/google/gemma-4-26b-a4b-it",
-  "Ide dan belajar: 10 pesan gratis per 5 jam, lalu 1 kredit",{freeChat:true,freeWindowLimit:10}),
+  "Ide dan belajar: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
  create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
-  "Narasi dan penalaran: 10 pesan gratis per 5 jam, lalu 1 kredit",{freeChat:true,freeWindowLimit:10}),
+  "Narasi dan penalaran: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
  create("topux","ARYANZZ 2.4 Topux","free",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
@@ -73,7 +74,10 @@ const MODEL_ALIASES=Object.freeze({
 export const rankOf=tier=>({free:0,starter:1,pro:2,ultra:3,max:4})[tier]??0;
 export const periodRankOf=period=>({free:0,weekly:1,monthly:2,yearly:3})[period]??0;
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
-export const effortOf=id=>AI_EFFORTS.find(e=>e.id===id)||null;
+export const effortOf=id=>id==="basic"?BASIC_EFFORT:AI_EFFORTS.find(e=>e.id===id)||null;
+export function canUseChatEffort(profile,effort,entitlement={}){
+ return canUseProfile(profile,entitlement)&&!!effort&&(effort.id==="basic"?isUnmeteredChatProfile(profile):entitlement.active===true);
+}
 export function canUseProfile(profile,entitlement={}){
  if(!profile)return false;
  if(profile.minPeriod==="free")return true;
@@ -99,11 +103,13 @@ const BUDGET_EFFORT_FACTORS=Object.freeze({
 });
 export function priceForAI(profile,effort,kind){
  if(!profile||!effort)return null;
+ if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
  if(kind==="chat"&&isUnmeteredChatProfile(profile)){
   // Only Low can use the shared trial quota. High reasoning is paid from
   // the first request; the paid low fallback costs one credit after 10 uses.
-  if(effort.id==="low")return 0;
+  if(effort.id==="basic")return 0;
+  if(effort.id==="low")return 1;
   const effortIndex=Math.max(1,AI_EFFORTS.findIndex(e=>e.id===effort.id));
   return Math.min(8,effortIndex+1);
  }
@@ -119,12 +125,12 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
  const state=typeof entitlement==="string"?
   {tier:entitlement,active:entitlement!=="free",period:entitlement==="free"?"free":"weekly"}:entitlement;
  return {models:AI_PROFILES.map(({engine,twoPass,review,specialty,...p})=>({...p,
-   unlocked:canUseProfile(profileOf(p.id),state),
+   unlocked:canUseProfile(profileOf(p.id),state)&&(state.active===true||p.freeChat===true),
    pipeline:review?"Perencanaan + pemeriksaan hasil":twoPass?"Dua tahap":"Satu tahap"})),
-  efforts:AI_EFFORTS,costs:AI_PROFILES.flatMap(p=>AI_EFFORTS.map(e=>({model:p.id,effort:e.id,
+  efforts:[BASIC_EFFORT,...AI_EFFORTS].map(e=>({...e,unlocked:e.id==="basic"||state.active===true})),costs:AI_PROFILES.flatMap(p=>(p.freeChat?[BASIC_EFFORT,...AI_EFFORTS]:AI_EFFORTS).map(e=>({model:p.id,effort:e.id,
    chat:priceForAI(p,e,"chat"),image:priceForAI(p,e,"image"),video:videoCostForEffort(e)}))),
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
-   featuredModelId:featuredAiProfile(state),cumulative:true}};
+   featuredModelId:state.active?featuredAiProfile(state):"ary22",cumulative:true}};
 }
 export function modelRunOptions(profile,effort,system,messages){
  const intensity=Math.max(0,AI_EFFORTS.findIndex(v=>v.id===effort.id));
