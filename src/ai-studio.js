@@ -1180,10 +1180,10 @@ export async function handleAIStudio(request,env){
    error:"Kredit kurang: diperlukan 60 ARYANZZ Credits untuk musik original 30 detik."},402);}
   try{
    let musicPrompt=prompt;
-   if(profile.review){
+   if(profile.review||prompt.length<240){
     try{
      const guide=await runChatInference(env,profile.engine,{
-      messages:[{role:"system",content:"Turn this into a concise original instrumental music-production brief including style, tempo, mood, instruments and arrangement. Preserve the user's intended genre. Do not reference existing copyrighted melodies. Output only the brief, max 450 characters."},{role:"user",content:prompt}],
+      messages:[{role:"system",content:"Turn even a short idea into a concise original music-production brief: genre, tempo, mood, instruments, arrangement, intro, progression and ending. Include vocals and original lyrical themes only when requested; otherwise prefer instrumental. Preserve the user's intended genre and language, do not imitate an existing recording or melody. Output only the brief, max 450 characters."},{role:"user",content:prompt}],
       max_completion_tokens:500,temperature:0.4
      },{fallback:null});
      musicPrompt=guide.text.slice(0,700)||prompt;
@@ -1242,7 +1242,7 @@ export async function handleAIStudio(request,env){
   try{
    let narration=text;
    if(needsScript){
-    const system="Buat naskah voice over original untuk didengarkan, bukan tutorial membuat audio. Berdasarkan ide pengguna, tulis satu naskah utuh 200–580 karakter, tanpa judul, tanpa Markdown dan tanpa bertanya kembali. Gunakan Bahasa Indonesia alami kecuali diminta bahasa lain. Hormati hak cipta.";
+    const system="Buat naskah voice over original untuk didengarkan, bukan tutorial membuat audio. Berdasarkan ide pengguna, tulis satu naskah utuh 200–580 karakter, dengan alur, ritme, tanda baca, dan emosi sesuai brief. Tanpa judul, tanpa Markdown dan tanpa pertanyaan balik. Gunakan bahasa yang diminta pengguna; jika tidak disebut, ikuti bahasa brief. Jangan membaca instruksi produksi atau menuliskan tag yang tidak perlu. Hormati hak cipta.";
     const draft=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
      messages:[{role:"system",content:system},{role:"user",content:brief}],
      max_completion_tokens:700,temperature:0.55
@@ -1251,7 +1251,7 @@ export async function handleAIStudio(request,env){
     if(narration.length<25)throw Object.assign(new Error("AI_VOICE_SCRIPT_EMPTY"),{category:"INFERENCE"});
    }
    const output=await env.AI.run("xai/grok-tts",{
-    text:narration,language:lang,voice_id:voice,
+    text:narration,language:lang,voice_id:voice,text_normalization:true,
     output_format:{codec:"mp3",sample_rate:44100,bit_rate:192000}
    });
    const uri=generatedMediaUrl(output,"audio");
