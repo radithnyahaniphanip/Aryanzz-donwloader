@@ -12,7 +12,7 @@ assert.ok(ui.includes('provider:"auto"')&&ui.includes('closeGatewaySettings()'),
 assert.ok(server.includes('runFederatedChat(env,deepReview?"ensemble":provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'), 'Chat must use authorized federated router; gateway route remains available');
 assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
  "OpenAI image generation must be optional and owner-restricted, never public by default");
-assert.ok(ui.includes("imageProvider:providerChoice.value"),"Chat image commands should carry provider intent");
+assert.ok(ui.includes('imageProvider:localVisualOnly?"cloudflare":providerChoice.value'),"Chat image commands should carry provider intent");
 assert.ok(html.includes('value="auto"')&&!html.includes('value="gemini"')&&!html.includes('value="groq"'),
  "Public settings must show a unified automatic provider; backend keeps Gemini/Groq failover");
 
