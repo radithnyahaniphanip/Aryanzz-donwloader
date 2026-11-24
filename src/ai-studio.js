@@ -996,6 +996,16 @@ export async function handleAIStudio(request,env){
    const thinking=execution?.thinking||"low";
    const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
    const boundedSystem=recover=>sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":unmeteredChat&&!codeTask?" Jawab dengan ringkas dan tuntas; hindari tabel lebar, maksimal sekitar 350 kata bila tidak diminta panjang.":"");
+   const freeBackup=async error=>{
+    if(!freeBackupReady||isInferenceTimeout(error))throw error;
+    // Separate quota reserved before invocation, also for paid/owner accounts
+    // selecting Basic. This call is always openrouter/free, never a paid override.
+    if(!await quota(db,"user:"+user.id,"shared_external_ai",20))throw error;
+    const alternative=await callExternalChat(env,"openrouter",[{role:"user",content:text}],{system:"Kamu ARYANZZ AI. Jawab permintaan saat ini secara ringkas dan jujur dalam bahasa pengguna. Jangan mengaku memiliki riwayat percakapan atau alat lain.",maxTokens:1000,freeOnly:true,toolUse:false});
+    if(!alternative.text||isIncompleteAnswer(alternative.text,alternative.finishReason)||hasIncompleteCode(alternative.text))throw Object.assign(Error("AI_FREE_BACKUP_INCOMPLETE"),{category:"INFERENCE"});
+    return {...alternative,fallback:true,fallbackReason:"FREE_BACKUP_CURRENT_MESSAGE_ONLY",contributors:["openrouter"]};
+
+   };
    const bufferedModel=async(recover=false)=>{
     try{return await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:boundedSystem(recover),maxTokens:execution?.maxTokens||tierGenerationBudget(profile,effort,{quickTask,codeTask}),
@@ -1014,13 +1024,7 @@ export async function handleAIStudio(request,env){
     },
     local:()=>runSmartText(env,profile,effort,messages,boundedSystem(recover),{codeTask,quickTask,mergeCode,separateCode})
    });}catch(error){
-    if(!freeBackupReady||isInferenceTimeout(error))throw error;
-    // Separate quota reserved before invocation, also for paid/owner accounts
-    // selecting Basic. This call is always openrouter/free, never a paid override.
-    if(!await quota(db,"user:"+user.id,"shared_external_ai",20))throw error;
-    const alternative=await callExternalChat(env,"openrouter",[{role:"user",content:text}],{system:"Kamu ARYANZZ AI. Jawab permintaan saat ini secara ringkas dan jujur dalam bahasa pengguna. Jangan mengaku memiliki riwayat percakapan atau alat lain.",maxTokens:1000,freeOnly:true,toolUse:false});
-    if(!alternative.text||isIncompleteAnswer(alternative.text,alternative.finishReason)||hasIncompleteCode(alternative.text))throw Object.assign(Error("AI_FREE_BACKUP_INCOMPLETE"),{category:"INFERENCE"});
-    return {...alternative,fallback:true,fallbackReason:"FREE_BACKUP_CURRENT_MESSAGE_ONLY",contributors:["openrouter"]};
+    return freeBackup(error);
    }};
    const completeChat=async model=>{
    const answer=model.text;
@@ -1071,7 +1075,7 @@ export async function handleAIStudio(request,env){
         // Do not retry quota errors or make a new request from the browser.
         if(disconnected||isInferenceTimeout(error)||((error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")&&!freeBackupReady))throw error;
         if(sent)emit({type:"recovering"});
-        model=await bufferedModel(true);
+        model=(error?.category==="QUOTA"||aiErrorCategory(error)==="QUOTA")?await freeBackup(error):await bufferedModel(true);
         if(isIncompleteAnswer(model.text,model.finishReason)||model.partial)throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
        }
         return model;
