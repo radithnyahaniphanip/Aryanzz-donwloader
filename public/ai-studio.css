@@ -288,3 +288,10 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-mode-menu button strong{font-size:12px;font-weight:750}
 #aiStudio .ary-ai-mode-menu button small{color:#b3c4df;font-size:10px;line-height:1.35}
 @media(max-width:380px){#aiStudio .ary-ai-mode-menu{width:min(320px,calc(100vw - 35px));max-height:50dvh}}
+
+#aiStudio .ary-ai-recovery{display:grid;gap:9px;max-width:min(100%,460px);padding-top:10px}
+#aiStudio .ary-ai-recovery button{border:1px solid #4d91a3;background:#234b62;color:#f0fdff;border-radius:11px;padding:11px;font-size:12px;font-weight:700;white-space:normal;cursor:pointer}
+#aiStudio .ary-ai-recovery button:disabled{opacity:.65;cursor:progress}
+#aiStudio .ary-ai-recovery small{color:#b6d3e7;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+#aiStudio .ary-ai-recovery summary,#aiStudio .ary-ai-voice-script summary{cursor:pointer;color:#bfddff;font-size:11px;font-weight:700}
+#aiStudio .ary-ai-recovery p,#aiStudio .ary-ai-voice-script p{font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
