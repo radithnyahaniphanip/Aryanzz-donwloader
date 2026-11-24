@@ -33,6 +33,8 @@ const videoNotConfigured=evaluateCapabilityAccess("video",profileOf("throls37"),
 assert.equal(videoNotConfigured.technicalAvailable,false,"A higher model must not unlock a disabled provider");
 assert.match(capabilityRequestAnswer("Debug kode aplikasi ini",{},free,profileOf("ary22"),{id:"basic",label:"Dasar"}),/terkunci/i,
  "Advanced software tasks must receive a free lock explanation on Basic");
+assert.match(capabilityRequestAnswer("Buatkan website HTML lengkap dengan login dan dashboard",{},free,profileOf("ary22"),{id:"basic",label:"Dasar"}),/terkunci/i,
+ "Full website creation must not bypass the advanced software gate through Indonesian inflections");
 assert.match(capabilityRequestAnswer("Analisis dan perbaiki file terlampir",{},free,profileOf("ary22"),{id:"basic",label:"Dasar"}),/terkunci/i,
  "Advanced file processing must be gated in normal chat");
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
