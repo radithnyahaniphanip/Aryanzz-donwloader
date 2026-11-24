@@ -1,3 +1,4 @@
+import {analysisCSVContext} from "./ai-data-analysis.js";
 import {capabilityCatalog,capabilityTaskGuidance} from "./ai-capability-registry.js";
 import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
@@ -952,7 +953,7 @@ export async function handleAIStudio(request,env){
     String(file.name).slice(0,120)+"\nKonten:\n"+actualFileText+
     "\nAKHIR LAMPIRAN. Periksa masalah dan berikan teks revisi lengkap; jangan mengaku format asli terjaga.\n":"";
    const messages=[...conversationContext(prior,codeTask?34000:quickTask?8500:effort.id==="low"?10000:24000,{codeTask}),
-    {role:"user",content:skillPreferences+text+context+fileContext}];
+    {role:"user",content:skillPreferences+text+context+fileContext+analysisCSVContext(file,text)}];
    const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text):"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
