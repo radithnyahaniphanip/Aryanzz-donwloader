@@ -294,46 +294,15 @@
     if (!saveLocalSession(user)) { say("Sesi lokal tidak dapat disimpan. Aktifkan penyimpanan browser.", true); return; }
     setUser(user, true); say("Berhasil masuk ke akun ARYANZZ pada browser ini.");
   }
-  function selectedRegisterMethod(){
-    const selected=$("aryRegMethod")?.value;
-    if(selected==="email"&&(config.publicEmailRegistrationReady===true||(config.registrationReady===true&&config.emailSandboxMode===true)))return "email";
-    if(selected==="phone"&&config.phoneOtpReady===true)return "phone";
-    return "id";
-  }
+  // Single secure manual flow. Never request email or phone OTP during signup.
+  function selectedRegisterMethod(){return "id";}
   function syncRegistrationMode(){
-    const method=$("aryRegMethod"),emailEnabled=config.publicEmailRegistrationReady===true||(config.registrationReady===true&&config.emailSandboxMode===true),phoneEnabled=config.phoneOtpReady===true;
-    if(method){
-      const emailOption=method.querySelector('option[value="email"]'),phoneOption=method.querySelector('option[value="phone"]');
-      if(emailOption){emailOption.disabled=!emailEnabled;emailOption.textContent=config.emailSandboxMode?"Verifikasi email · OTP (khusus penguji)":"Verifikasi email · kode OTP";}
-      if(phoneOption){phoneOption.disabled=!phoneEnabled;phoneOption.textContent=phoneEnabled?"Verifikasi nomor HP · SMS OTP":"Verifikasi nomor HP · SMS OTP (belum aktif)";}
-      if((method.value==="email"&&!emailEnabled)||(method.value==="phone"&&!phoneEnabled))method.value="id";
-      method.disabled=!config.ready;
-    }
-    const selected=selectedRegisterMethod(),idOnly=config.ready&&selected==="id";
-    const assignedWrap=$("aryRegAssignedIdWrap");
-    if(assignedWrap){assignedWrap.hidden=selected==="email";assignedWrap.style.display=selected==="email"?"none":"";}
-    const emailInput=$("aryRegEmail");
-    if(emailInput){
-      emailInput.required=selected==="email";
-      emailInput.disabled=selected!=="email";
-      const wrapper=emailInput.closest("label");
-      if(wrapper){wrapper.hidden=selected!=="email";wrapper.style.display=selected!=="email"?"none":"";}
-    }
-    const phoneInput=$("aryRegPhone"),phoneWrap=$("aryRegPhoneWrap");
-    if(phoneInput){phoneInput.required=selected==="phone";phoneInput.disabled=selected!=="phone";}
-    if(phoneWrap){phoneWrap.hidden=selected!=="phone";phoneWrap.style.display=selected!=="phone"?"none":"";}
     const hint=$("aryAuthModeHint");
-    if(hint){
-      hint.textContent=idOnly
-        ?"Daftar tanpa email: ID pengunjung ARYANZZ di perangkat ini akan diaktifkan dengan password. Simpan ID dan password."
-        :selected==="phone"?"Kami mengirim SMS OTP ke nomor HP kamu untuk memverifikasi kepemilikan nomor. ID ARYANZZ tetap sama."
-        :config.emailSandboxMode
-          ?"OTP email masih dalam mode uji. Hanya alamat penguji yang diizinkan dapat menerima kode; pengiriman publik memerlukan domain pengirim terverifikasi."
-          :emailEnabled?"Kode OTP dikirim ke email aktif kamu. ID ARYANZZ tetap sama.":"Gunakan pendaftaran ID; OTP email belum dikonfigurasi.";
-      hint.hidden=false;
-    }
+    if(hint){hint.hidden=false;hint.textContent="Daftar langsung dengan nama dan password, tanpa nomor HP, email atau OTP. ID ARYANZZ diberikan otomatis. Simpan ID untuk login dari perangkat lain.";}
+    const wrap=$("aryRegAssignedIdWrap");
+    if(wrap){wrap.hidden=false;wrap.style.display="";}
     const button=$("aryRegisterSubmit");
-    if(button)button.textContent=idOnly?"Aktifkan ID ARYANZZ":selected==="phone"?"Kirim OTP lewat SMS":selected==="email"?"Kirim kode verifikasi email":"Buat akun lokal di HP ini";
+    if(button)button.textContent="Buat akun ARYANZZ";
   }
   function startOtpResendCooldown(seconds=60){
     if(otpResendInterval!==null)clearInterval(otpResendInterval);
@@ -353,86 +322,33 @@
         input.value=String(guest.user.id);
     }catch{}
   }
-  async function register(event) {
+  async function register(event){
     event.preventDefault();
-    const fullName = $("aryRegName").value.trim(), email = normalizeEmail($("aryRegEmail").value), phone=String($("aryRegPhone")?.value||"").trim(), password = $("aryRegPassword").value, confirm = $("aryRegPasswordConfirm").value;
-    const selected=selectedRegisterMethod();
-    if (fullName.length < 2 || fullName.length > 80) return say("Nama lengkap harus 2–80 karakter.", true);
-    const idOnly=config.ready&&selected==="id";
-    if (selected==="email"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Masukkan email yang valid.", true);
-    if (selected==="phone"&&!/^(?:08\d{8,11}|628\d{8,11}|\+628\d{8,11})$/.test(phone.replace(/[\s().-]/g,"")))return say("Masukkan nomor HP Indonesia yang benar (08... atau +628...).",true);
-    if (!validPassword(password)) return say("Password minimal 12 karakter, gunakan huruf besar, huruf kecil, angka, dan simbol.", true);
-    if (password !== confirm) return say("Konfirmasi password harus sama persis dengan password utama.", true);
-    const button = $("aryRegisterSubmit"); button.disabled = true; button.textContent = "Memproses pendaftaran…";
-    try {
-      const deviceHash = await currentDeviceHash();
-      if(config.ready){
-        // Both ID and email registration must start from the authenticated
-        // guest session issued by the server on this same browser.
-        const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
-        if(!guest?.ok||guest.user?.role!=="guest")
-          throw new Error("ID pengunjung belum siap atau sudah aktif. Muat ulang halaman; untuk akun yang sudah aktif gunakan Masuk.");
-        if($("aryRegAssignedId")&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user.id||"")))
-          $("aryRegAssignedId").value=String(guest.user.id);
+    const fullName=$("aryRegName")?.value?.trim()||"";
+    const password=$("aryRegPassword")?.value||"";
+    const confirm=$("aryRegPasswordConfirm")?.value||"";
+    if(fullName.length<2||fullName.length>80)return say("Nama lengkap harus 2–80 karakter.",true);
+    if(!validPassword(password))return say("Gunakan password minimal 12 karakter dengan huruf besar, kecil, angka, dan simbol.",true);
+    if(password!==confirm)return say("Konfirmasi password belum sama.",true);
+    if(!config.ready)return say("Server akun belum siap. Pendaftaran lokal palsu tidak digunakan agar ID dan saldo tidak hilang.",true);
+    const button=$("aryRegisterSubmit");button.disabled=true;button.textContent="Membuat akun…";
+    try{
+      const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
+      if(!guest?.ok||guest.user?.role!=="guest")
+        throw new Error("Sesi ID pengunjung belum siap atau ID sudah aktif. Muat ulang, atau Masuk menggunakan akun lama.");
+      if($("aryRegAssignedId"))$("aryRegAssignedId").value=String(guest.user.id||"");
+      const result=await post("/api/auth/guest/claim",{
+        fullName,password,passwordConfirm:confirm,deviceHash:await currentDeviceHash()
+      });
+      setUser(result.user,false);
+      $("aryRegPassword").value="";$("aryRegPasswordConfirm").value="";
+      say(result.message||"Akun aktif tanpa OTP. Simpan ID ARYANZZ dan password untuk login.");
+    }catch(error){
+      if(["ACCOUNT_ALREADY_ACTIVATED","NOT_A_GUEST","PRIMARY_DEVICE_ACCOUNT"].includes(error.code)){
+        mode("login");return say("Akun di perangkat ini sudah aktif. Silakan masuk dengan ID ARYANZZ dan password.",true);
       }
-      if(idOnly){
-        const result=await post("/api/auth/guest/claim",{
-          fullName,password,passwordConfirm:confirm,deviceHash
-        });
-        setUser(result.user,false);
-        $("aryRegPassword").value="";
-        $("aryRegPasswordConfirm").value="";
-        say(result.message||"ID ARYANZZ berhasil diaktifkan. Kamu sekarang dapat masuk dengan ID dan password.");
-        return;
-      }
-      if(config.ready && config.phoneOtpReady===true && selected==="phone"){
-        const result=await post("/api/auth/phone/register/start",{
-          fullName,phone,password,passwordConfirm:confirm,deviceHash
-        });
-        pendingPhone=phone;pendingEmail="";pendingRegisterMethod="phone";
-        $("aryRegisterVerifyEmail").textContent=phone.replace(/\d(?=\d{4})/g,"•");
-        $("aryRegisterCodeLabel").firstChild.textContent="Kode OTP SMS";
-        $("aryRegisterCode").value="";
-        showStep("aryRegisterVerifyForm");
-        startOtpResendCooldown(result.retryAfterSeconds||60);
-        say(result.message||"SMS OTP dikirim ke nomor kamu.");
-        return;
-      }
-      if (config.ready && (config.publicEmailRegistrationReady===true || (config.registrationReady===true && config.emailSandboxMode===true)) && selected==="email") {
-        const result = await post("/api/auth/register/start", {
-          fullName, email, password, passwordConfirm: confirm,
-          deviceHash
-        });
-        pendingEmail = email;pendingPhone="";pendingRegisterMethod="email"; $("aryRegisterVerifyEmail").textContent = email;
-        $("aryRegisterCodeLabel").firstChild.textContent="Kode OTP email";
-        $("aryRegisterCode").value="";showStep("aryRegisterVerifyForm");
-        startOtpResendCooldown(60);
-        say(result.message || "Kode verifikasi pendaftaran telah dikirim ke email kamu.");
-        return;
-      }
-      const users = readUsers();
-      if (!Array.isArray(users)) return say("Penyimpanan browser tidak dapat dibaca. Periksa izin penyimpanan.", true);
-      if (users.some(u => storedEmail(u) === email)) return say("Email tersebut sudah terdaftar pada browser ini.", true);
-      if (users.some(u => u.deviceKeyHash === deviceHash)) return say("Dilarang! Pakai akun utama kamu yang sudah terhubung di perangkat ini.", true);
-      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
-      const [hash, deviceKeyHash] = await Promise.all([passwordHash(password, salt, 100000), Promise.resolve(deviceHash)]);
-      const user = {
-        id:"ARY-" + Array.from(crypto.getRandomValues(new Uint8Array(5)), b => b.toString(16).padStart(2,"0")).join("").toUpperCase(),
-        fullName, email, salt, passwordHash:hash, iterations:100000, deviceKeyHash,
-        createdAt:Date.now(), localOnly:true
-      };
-      users.push(user); localStorage.setItem(USERS_KEY, JSON.stringify(users));
-      saveLocalSession(user); setUser(user, true);
-      say("Akun lokal berhasil dibuat pada browser ini. Untuk akun online lintas perangkat, aktifkan verifikasi email terlebih dahulu.");
-    } catch (error) {
-      const wait=Number(error.retryAfterSeconds||0);
-      if(error.code==="ACCOUNT_ALREADY_ACTIVATED"||error.code==="NOT_A_GUEST"||error.code==="PRIMARY_DEVICE_ACCOUNT"){
-        mode("login");
-        return say("ID di perangkat ini sudah pernah diaktifkan. Masuk memakai ID dan password akun yang ada, jangan mendaftar ulang.",true);
-      }
-      say("Pendaftaran belum berhasil ("+(error.code||"UNKNOWN")+"): "+error.message+(wait>0?" · Coba lagi dalam "+Math.ceil(wait/60)+" menit.":""),true);
-    }
-    finally { button.disabled = false; syncRegistrationMode(); }
+      say("Pendaftaran belum berhasil: "+error.message,true);
+    }finally{button.disabled=false;syncRegistrationMode();}
   }
   async function verifyRegister(event) {
     event.preventDefault(); const button=$("aryRegisterVerifySubmit");button.disabled=true;
