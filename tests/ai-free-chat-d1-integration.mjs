@@ -28,6 +28,7 @@ const db={
 const userId="ARY-FREEMODE",cookieValue="f".repeat(64),now=Date.now();
 sqlite.exec("CREATE TABLE auth_users(id TEXT PRIMARY KEY,email TEXT,role TEXT,created_at INTEGER)");
 sqlite.exec("CREATE TABLE auth_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT,expires_at INTEGER)");
+sqlite.exec("CREATE TABLE auth_user_bans(user_id TEXT PRIMARY KEY)");
 sqlite.prepare("INSERT INTO auth_users(id,email,role,created_at) VALUES(?,?,?,?)")
  .run(userId,"free-test@example.invalid","member",now);
 sqlite.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES(?,?,?)")
