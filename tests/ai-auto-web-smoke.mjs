@@ -21,7 +21,7 @@ assert.equal(absent.searched,false);assert.equal(absent.reason,"WEB_UNAVAILABLE"
 const failed=await autoLookup(async()=>{throw Error("provider_unavailable");},{AI:{websearch:()=>{}}},"Cek harga saat ini");
 assert.equal(failed.searched,false);assert.equal(failed.reason,"WEB_UNAVAILABLE");
 const scenario={
- free:{active:false,tier:"free",period:"free",count:1},
+ free:{active:false,tier:"free",period:"free",count:0},
  weekly:{active:true,tier:"starter",period:"weekly",count:1},
  monthly:{active:true,tier:"pro",period:"monthly",count:6},
  yearly:{active:true,tier:"max",period:"yearly",count:12}
@@ -31,7 +31,7 @@ for(const [period,s] of Object.entries(scenario)){
  assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count+3,period+" must expose correct entitlement");
  for(const model of AI_PROFILES)assert.equal(canUseProfile(model,s),catalog.models.find(m=>m.id===model.id).unlocked);
 }
-assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,4,"Expiry must lock premium models but retain free models");
+assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,3,"Expiry must lock premium models but retain free models");
 assert.equal(profileOf("topus").id,"topux");
 assert.equal(profileOf("opus-extreme").id,"astrarail");
 assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"image")<=500,"Largest request fits debit cap");
@@ -43,7 +43,7 @@ assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit
 assert.ok(api.includes("autoLookup(searchCurrentWeb,env,text,prior)"),"Web auto lookup must route into chat");
 assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
 assert.ok(!html.includes("pencarian web opsional"),"Web search is automatic, not an optional manual setting");
-assert.ok(html.includes('id="aryAiAdvancedSummary">2.4 Topux · Rendah'),"AI summary must use the Topux brand name");
+assert.ok(html.includes('id="aryAiAdvancedSummary">2.2 · Dasar'),"Initial AI summary must not advertise locked models");
 assert.ok(client.includes("www.youtube-nocookie.com/embed/"),"Official YouTube playback must be embedded, not extracted");
 assert.ok(client.includes("https://open.spotify.com/embed/"),"Spotify playback uses official embed");
 assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
