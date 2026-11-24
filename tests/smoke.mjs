@@ -100,7 +100,7 @@ const checks=[
   ["V77.0 verified social files use the detected extension with inline preview and attachment download headers",downloader.includes("if(filename)link.download=filename")&&workerSource.includes('(preview?"inline":"attachment")+"; filename*=UTF-8')],
   ["V77.0 social media files are saved only after source-size preflight and full browser transfer",downloader.includes("Memeriksa kualitas asli dan stream yang tersedia")&&downloader.includes("probeUrl.searchParams.set(\"probe\",\"1\")")&&downloader.includes("await saveBrowserBlob(blob")&&downloader.includes("response.headers.get(\"x-aryanzz-media-validation\")")],
   ["V77.0 custom output filename is honored by the public social provider",downloader.includes("info.outputName||info.title")&&downloader.includes("info.outputName||info.filename")],
-  ["V82.2 SEO page title",html.includes("ARYANZZ Downloader - Pengunduh Video, Audio &amp; Gambar")],
+  ["V82.2 SEO page title",html.includes("<title>ARYANZZ Downloader V2 — Creative Media Tools Online</title>")],
   ["V93.0 homepage references the current feature modules",html.includes("/v15.js?v=59.5")&&html.includes("/owner.js?v=92.3")&&html.includes("/downloader.js?v=92.2")&&html.includes("/downloader.css?v=88.3")&&html.includes("/v25.js?v=93.0")&&html.includes("/v25.css?v=85.1")&&html.includes("/v59.css?v=59.5")&&html.includes("/editor-pro.css?v=65.0")&&html.includes("/editor.js?v=65.0")],
   ["service worker cache and editor assets",html.includes("navigator.serviceWorker.register")&&sw.includes("aryanzz-v93-0")&&sw.includes("/editor.js?v=65.0")],
   ["downloader input and result; remove backend status badge",html.includes('id="analyze"')&&html.includes('id="downloadResult"')&&!html.includes('id="backendStatus"')],
