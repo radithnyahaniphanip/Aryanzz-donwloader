@@ -201,7 +201,10 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
  };
  let failures=[],completed=[];
  if(ensemble){
-  const targets=ordered.filter(x=>x!=="aryanzz").slice(0,2);
+  // Only existing authorized ensemble requests may prefer OpenAI + Gemini.
+  // Free-only accounts keep their existing free-provider pair and pricing.
+  const targets=!freeOnly&&configured.includes("openai")&&configured.includes("gemini")?
+   ["openai","gemini"]:ordered.filter(x=>x!=="aryanzz"&&(!freeOnly||!["openai","anthropic"].includes(x))).slice(0,2);
   if(targets.length===2){
    const rows=await Promise.allSettled(targets.map(invoke));
    completed=rows.flatMap((row,i)=>row.status==="fulfilled"?[{provider:targets[i],...row.value}]:[]);
@@ -219,7 +222,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
      if(typeof validate==="function"&&!validate(final))throw Object.assign(new Error("AI_SYNTHESIS_INCOMPLETE"),{category:"INFERENCE"});
      return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false};
     }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
-    return {...completed[0],contributors:completed.map(x=>x.provider),fallback:true,
+    return {...completed[0],contributors:[completed[0].provider],fallback:true,
       fallbackReason:"SYNTHESIS_UNAVAILABLE"};
    }
    if(completed.length===1)return {...completed[0],contributors:[completed[0].provider],fallback:true,
