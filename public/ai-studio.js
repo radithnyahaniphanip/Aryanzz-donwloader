@@ -359,8 +359,8 @@ function updateCost(){
  const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
  const autoMayUseExternal=externalReady&&anyExternal;
  const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
- const premiumPricing=(catalog.models||[]).findIndex(p=>p.id===modelChoice.value)>=(catalog.models||[]).findIndex(p=>p.id==="hxultra49");
- const deeper=premiumPricing&&effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
+ const premiumPricing=false;
+ const deeper=false;
  const chatCost=premiumPricing?(deeper?24:autoMayUseExternal?12:(listed?.chat??COST.chat)):
   (listed?.chat??COST.chat);
  const exactMath=!image&&!video&&!voice&&!music&&
