@@ -4,6 +4,11 @@ plugins {
 
 def youtubeApiKey = (project.findProperty("YOUTUBE_API_KEY") ?: System.getenv("YOUTUBE_API_KEY") ?: "").toString()
 def escapedApiKey = youtubeApiKey.replace("\\", "\\\\").replace('"', '\\"')
+def signingStorePath = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
+def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
+def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
+def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
+def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword].every { it != null && !it.isEmpty() }
 
 android {
     namespace "app.aryanzz.tube"
