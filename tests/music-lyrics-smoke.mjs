@@ -19,11 +19,15 @@ assert.equal(unreliableTranscript("Aku masih menunggu kamu kembali ke rumah di s
 const cache=readFileSync("public/sw.js","utf8");
 const players=readFileSync("public/music-finder-players.js","utf8");
 new Function(players);
-assert.match(players,/youtube-nocookie\.com\/embed/);
+assert.match(players,/ARYANZZAudioMP3/);
+assert.match(players,/downloadSmart/);
+assert.match(players,/autoSave/);
+assert.doesNotMatch(players,/open\\.spotify\\.com\\/embed/);
+assert.doesNotMatch(players,/youtube-nocookie\\.com\\/embed/);
+assert.match(html,/Putar dan simpan MP3 di sini/);
 assert.match(players,/open\.spotify\.com\/embed/);
-assert.match(html,/allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"/);
 assert.match(players,/\/api\/search/);
-assert.match(html,/id="musicSpotifyPlay"/);
+assert.doesNotMatch(html,/id="musicSpotifyPlay"/);
 assert.match(html,/id="musicYoutubeResults"/);
 assert.match(html,/music-finder-players\.js\?v=__ARYANZZ_VERSION__/);
 assert.match(cache,/music-finder-players\.js\?v=__ARYANZZ_VERSION__/);
