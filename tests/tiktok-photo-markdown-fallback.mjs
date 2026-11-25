@@ -4,11 +4,11 @@ import worker from "../src/index.js";
 const originalFetch=globalThis.fetch;
 const photoUrl="https://www.tiktok.com/@demo/photo/1234567890123456789";
 const shortPhotoUrl="https://vt.tiktok.com/ZSs683RKe/";
-const canonicalPhotoHtml=`<html><head><title>Canonical TikTok Photo Gallery</title><meta property="og:title" content="Canonical TikTok Photo Gallery"></head><body><script>window.gallery=${JSON.stringify(images)};</script></body></html>`;
 const images=[
   "https://p16-common-sign.tiktokcdn-us.com/tos-alisg-i-photomode-sg/first~tplv-photomode-image.jpeg?dr=9616&x-expires=1795053600&x-signature=first",
   "https://p16-common-sign.tiktokcdn-us.com/tos-alisg-i-photomode-sg/second~tplv-photomode-image.jpeg?dr=9616&x-expires=1795053600&x-signature=second"
 ];
+const canonicalPhotoHtml=`<html><head><title>Canonical TikTok Photo Gallery</title><meta property="og:title" content="Canonical TikTok Photo Gallery"></head><body><script>window.gallery=${JSON.stringify(images)};</script></body></html>`;
 const markdown=[
   "Title: TikTok Photo Mode",
   "URL Source: https://www.tiktok.com/embed/v2/1234567890123456789",
