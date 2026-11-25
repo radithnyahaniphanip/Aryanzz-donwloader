@@ -676,6 +676,11 @@ public class MainActivity extends ComponentActivity {
 
     private void loadVideoStatuses(List<Video> list, String token) throws Exception {
         if (list == null || list.isEmpty()) return;
+        for (Video video : list) {
+            video.statusChecked = false;
+            video.madeForKids = false;
+            video.embeddable = false;
+        }
         StringBuilder ids = new StringBuilder();
         for (Video video : list) {
             if (video.id == null || video.id.isEmpty()) continue;
