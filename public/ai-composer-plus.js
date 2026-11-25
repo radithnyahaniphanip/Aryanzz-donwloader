@@ -151,7 +151,11 @@
     // Do not show premium thinking enabled before the authenticated wallet
     // confirms the account's entitlement. A slow mobile network must fail closed.
     const locked=opt.disabled||(window.ARYANZZAiWalletReady!==true&&opt.value!=="basic");
-    choice.textContent=opt.textContent+(locked?" · 🔒":"");
+    const title=document.createElement("strong");
+    title.textContent=opt.textContent+(locked?" · 🔒":"");
+    const detail=document.createElement("small");
+    detail.textContent=locked?"Memerlukan Membership aktif dan Credits.":String(opt.dataset.detail||"Pilih tingkat ini untuk mengatur kedalaman jawaban.");
+    choice.append(title,detail);
     choice.disabled=locked;
     choice.setAttribute("aria-pressed",String(control.value===opt.value));
     choice.addEventListener("click",()=>{

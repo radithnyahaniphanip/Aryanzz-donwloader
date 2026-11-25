@@ -50,6 +50,12 @@ assert.ok(notifications.includes("pruneExpired()"),"Expired local messages are d
 assert.ok(notifications.includes('window.addEventListener("focus"'),"Open browser tabs refresh release updates");
 assert.ok(notifications.includes('10*60*1000'),"Long-lived tabs check for published changes");
 assert.ok(notifications.includes('badge.hidden=!enabled()||!n'),"Unread count respects notification privacy toggle");
+const updateManager=readFileSync(new URL("../public/update-manager.js",import.meta.url),"utf8");
+assert.ok(updateManager.includes("async function announcePublishedRelease()"),"Current deployed build announces its published release");
+assert.ok(updateManager.includes('box.id="aryanzzReleaseAnnouncement"'),"Release announcement is visible without opening the home panel");
+assert.ok(updateManager.includes('window.addEventListener("load",()=>{void announcePublishedRelease()}'),"Announcement is checked after the page and notification UI load");
+assert.ok(updateManager.includes('localStorage.getItem("aryanzz.privacy.notifications.v1")==="0"'),"Release announcement respects the notification privacy setting");
+assert.ok(updateManager.includes("Lihat catatan pembaruan"),"Release announcement links to the detailed notification feed");
 const config=readFileSync(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
 assert.ok(config.includes("fetch-depth: 180"),"Deployment has sufficient code history for changelog");
 const version=readFileSync(new URL("../scripts/build-version.mjs",import.meta.url),"utf8");

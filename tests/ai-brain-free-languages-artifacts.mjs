@@ -4,7 +4,7 @@ import {AI_PROFILES,AI_EFFORTS,priceForAI,profileOf,publicAiCatalog,isUnmeteredC
 import {handleTranslationApi} from "../src/i18n-translate.js";
 import "../public/ai-auto-artifacts.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
-const freeIds=["rollz17","early20","ary22"];
+const freeIds=["ary22"];
 const freeCatalog=publicAiCatalog({tier:"free",period:null,active:false});
 for(const id of freeIds){
  const profile=profileOf(id);
@@ -16,7 +16,9 @@ for(const id of freeIds){
   assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
  }
 }
-assert.equal(AI_PROFILES.length,15);
+assert.equal(AI_PROFILES.length,13);
+assert.equal(profileOf("rollz17"),null);
+assert.equal(profileOf("early20"),null);
 assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
  "The former credit-priced Topux must remain credit-priced");
 const server=read("src/ai-studio.js");
@@ -76,7 +78,7 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(kind==="pdf")assert.equal(header,"%PDF");
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
-console.log("PASS three limited free profiles with paid advanced chat, media pricing, 120+ languages, AI Brain and real document formats");
+console.log("PASS one free ARYANZZ 2.2 profile with paid advanced chat, media pricing, 120+ languages, AI Brain and real document formats");
 
 for(const [q,format] of [["Aku mau buatin file PDF tentang fisika","pdf"],["Tolong buatkan file Excel anggaran","xlsx"],["Buatkan file Word laporan","docx"],["Buatkan gambar ke file SVG","svg"],["Buat video tentang file PDF",null],["Tolong jelaskan cara membuat PDF",null]])assert.equal(artifacts.intent(q),format,q);
 assert.ok(client.includes('||file||outputFormat?"chat"'),"Explicit document format takes priority over generic image mode");

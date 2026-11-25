@@ -252,3 +252,31 @@
 #aiStudio .ary-ai-generated-file .ary-ai-download-link,#aiStudio .ary-ai-enhanced-photo .ary-ai-download-link{
  display:flex;align-items:center;justify-content:center;min-height:42px;text-decoration:none}
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-thinking-dots i,#aiStudio .ary-ai-answer-fade{animation:none!important}}
+
+/* Compact custom model picker: keep Android's native full-screen select closed. */
+#aiStudio .ary-ai-model-native{display:none!important}
+#aiStudio .ary-ai-model-heading{display:block;margin:5px 0 6px;color:#d6e3f6;font-size:12px;font-weight:750}
+#aiStudio .ary-ai-model-picker{display:grid;gap:6px;min-width:0;width:100%;position:relative}
+#aiStudio .ary-ai-model-trigger{width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border:1px solid #426184;border-radius:12px;background:#091728;color:#f4f7ff;text-align:left;font:600 13px/1.4 system-ui,sans-serif}
+#aiStudio .ary-ai-model-trigger span:first-child{min-width:0;overflow-wrap:anywhere}
+#aiStudio .ary-ai-model-trigger:focus-visible,#aiStudio .ary-ai-model-option:focus-visible,#aiStudio .ary-ai-model-upgrade button:focus-visible{outline:2px solid #b59aff;outline-offset:2px}
+#aiStudio .ary-ai-model-menu[hidden]{display:none!important}
+#aiStudio .ary-ai-model-menu{display:grid;gap:8px;max-height:min(34dvh,270px);overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid #405c7d;border-radius:13px;background:#101e33;scrollbar-width:thin}
+#aiStudio .ary-ai-model-group{display:grid;gap:5px;min-width:0}
+#aiStudio .ary-ai-model-group-title{display:block;padding:3px 5px;color:#9fb8d8;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+#aiStudio .ary-ai-model-option{display:grid;gap:3px;width:100%;min-width:0;padding:9px 10px;border:1px solid #314b6b;border-radius:10px;background:#1a2b43;color:#f1f6ff;text-align:left}
+#aiStudio .ary-ai-model-option[aria-selected="true"]{border-color:#a27aff;background:#2b3156}
+#aiStudio .ary-ai-model-option.is-locked{border-color:#344356;background:#172336;color:#aebbd0}
+#aiStudio .ary-ai-model-option strong{font-size:12px;font-weight:750}
+#aiStudio .ary-ai-model-option small{font-size:10px;line-height:1.4;color:#b8c9df;overflow-wrap:anywhere}
+#aiStudio .ary-ai-model-option.is-locked small{color:#a0aec1}
+#aiStudio .ary-ai-model-upgrade{display:grid;gap:7px;padding:8px 5px 3px}
+#aiStudio .ary-ai-model-upgrade small{color:#aebed5;font-size:10px;line-height:1.45}
+#aiStudio .ary-ai-model-upgrade button{width:100%;padding:10px;border:1px solid #9876d8;border-radius:10px;background:#28345b;color:#f4edff;font-weight:750}
+#aiStudio .ary-ai-effort-option{display:grid;gap:3px}
+#aiStudio .ary-ai-effort-option strong{font-size:12px}
+#aiStudio .ary-ai-effort-option small{font-size:10px;line-height:1.4;color:#b6c6dc;font-weight:450}
+@media(max-width:440px){
+ #aiStudio .ary-ai-model-menu{max-height:min(31dvh,230px);padding:6px}
+ #aiStudio .ary-ai-model-option{padding:8px}
+}
