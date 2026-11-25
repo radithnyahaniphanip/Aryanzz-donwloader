@@ -4541,7 +4541,6 @@ const workerHandler = {async fetch(request,env){
         const releaseResponse=await fetch("https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/latest",{
           headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Tube-Update-Check"}
         });
-        if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release",currentVersionCode:0});
         if(releaseResponse.ok)release=await releaseResponse.json();
         else console.warn("[ARYANZZ_TUBE_UPDATE] github_api_unavailable",releaseResponse.status);
       }catch(error){
@@ -4557,8 +4556,34 @@ const workerHandler = {async fetch(request,env){
         }
       }
 
+      // If GitHub's REST API is rate-limited or returns an edge 404, resolve
+      // the public latest-release page before consulting the short Atom feed.
+      // The final redirect URL identifies the immutable tag; only a published
+      // ARYANZZ Tube release with the expected APK asset is accepted.
+      try {
+        const pageResponse = await fetch("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest", {
+          headers:{accept:"text/html","user-agent":"ARYANZZ-Tube-Update-Check"}
+        });
+        if (pageResponse.ok) {
+          const pageHtml = await pageResponse.text();
+          const pageUrl = String(pageResponse.url || "");
+          const tagMatch = (pageUrl + " " + pageHtml).match(/aryanzz-tube-(\\d+)/i);
+          if (tagMatch && /aryanzz-tube\\.apk/i.test(pageHtml)) {
+            const versionCode = Number(tagMatch[1]);
+            const assetPath = "/releases/download/aryanzz-tube-" + versionCode + "/aryanzz-tube.apk";
+            return json({
+              ok:true,available:true,versionCode,versionName:"ARYANZZ Tube " + versionCode,
+              apkUrl:"https://github.com/radithnyahaniphanip/Aryanzz-donwloader" + assetPath,
+              sha256:"",releaseNotes:"",publishedAt:null
+            });
+          }
+        }
+      } catch (error) {
+        console.warn("[ARYANZZ_TUBE_UPDATE] github_release_page_failed", error instanceof Error ? error.name : "unknown");
+      }
+
       // GitHub's unauthenticated REST API can be rate-limited from shared
-      // Cloudflare egress. The public Atom feed is an independent fallback.
+      // Cloudflare egress. The public Atom feed is the final fallback.
       const feedResponse=await fetch("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases.atom",{
         headers:{accept:"application/atom+xml","user-agent":"ARYANZZ-Tube-Update-Check"}
       });
