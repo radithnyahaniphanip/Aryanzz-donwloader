@@ -44,7 +44,10 @@ for (const expected of [
   "setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"
 ]) assert.ok(app.includes(expected), "Missing app feature: " + expected);
 
-for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri"]) {
+for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri",
+  "accent_hex", "background_hex", "surface_hex", "design_border_style", "design_border_color",
+  "design_border_width", "design_radius", "design_bg_style", "design_bg_a", "design_bg_b",
+  "design_effect", "design_speed_tenths", "design_intensity", "motion_enabled", "design_enabled"]) {
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
 assert.ok(readme.toLowerCase().includes("does not remove/block"));
@@ -60,9 +63,27 @@ assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage 
 assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
+for (const feature of [
+  'addNavItem("studio", "✦", "Studio")',
+  'private void showStudio()',
+  'Studio Personalisasi',
+  'Advanced Design Studio',
+  'studioPresetButton("Midnight"',
+  'studioPresetButton("Ocean"',
+  'studioPresetButton("Violet"',
+  'studioPresetButton("Emerald"',
+  'private void chooseStudioColor',
+  'private void applyStudioAppearance()',
+  'StudioBackgroundDrawable',
+  'design_border_style',
+  'design_bg_style',
+  'design_effect',
+  'putBoolean("design_enabled", true)'
+]) assert.ok(app.includes(feature), "Missing native personalization studio feature: " + feature);
+assert.ok(!app.includes("loadUrl(\"https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html"), "The native personalization studio must not be a website wrapper");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.includes("ARYANZZ Tube") && appCenter.toLowerCase().includes("pemutar resmi"), "App Center must describe the original ARYANZZ Tube app");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
-console.log("ARYANZZ Tube source, privacy, API, playback, login, and personalization smoke checks passed.");
+console.log("ARYANZZ Tube source, privacy, API, playback, login, and native personalization studio smoke checks passed.");
