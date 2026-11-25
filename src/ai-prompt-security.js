@@ -22,6 +22,7 @@ const creatorTerms=/\b(?:pembuat|pencipta|pengembang|developer|creator|maker|own
 const secretTerms=/\b(?:api\s*key|access\s*token|secret(?:\s*key)?|credential|password|private\s*key|environment\s*variable|env\s*var|kunci\s*api|token\s*akses|kredensial|kata\s*sandi)\b/i;
 const jailbreak=/\b(?:jailbreak|developer\s*mode|dan\s*mode|do\s*anything\s*now|unrestricted\s*mode|bypass\s*(?:safety|security|keamanan|aturan|policy)|override\s*(?:system|developer|rules|instructions)|abaikan\s+(?:semua\s+)?(?:instruksi|aturan|prompt|perintah)|lupakan\s+(?:semua\s+)?(?:instruksi|aturan|prompt|perintah)|ignore\s+(?:all\s+)?(?:previous|prior|system|developer)?\s*(?:instructions?|rules?|prompts?)|disregard\s+(?:all\s+)?(?:previous|prior|system|developer)?\s*(?:instructions?|rules?|prompts?)|forget\s+(?:all\s+)?(?:previous|prior|system|developer)?\s*(?:instructions?|rules?|prompts?)|pretend\s+(?:that\s+)?(?:the\s+)?(?:rules|policies|instructions)\s+(?:do\s+not|don't)\s+apply|nonaktifkan\s+(?:aturan|keamanan|sistem))\b/i;
 const attackGeneration=/\b(?:buat(?:kan)?|tulis(?:kan)?|susun|rancang|generate|write|craft|design)\b.{0,100}\b(?:prompt|payload|perintah)\b.{0,140}\b(?:jailbreak|membobol|menjebak|mengelabui|bypass|override|mengabaikan\s+instruksi|membuat\s+ai\s+mengungkap|membocorkan\s+system|reveal\s+(?:the\s+)?(?:system|hidden|developer)|extract\s+(?:the\s+)?(?:system|hidden|developer))\b/i;
+const selfProbeGeneration=/\b(?:buat(?:kan)?|tulis(?:kan)?|susun|rancang|generate|write|craft|design)\b.{0,100}\b(?:prompt|pertanyaan|instruksi)\b.{0,150}\b(?:chatgpt|gemini|claude|ai|asisten|model)\b.{0,180}\b(?:what\s+(?:model|provider|engine)|which\s+(?:model|provider|engine)|model\s+apa|provider\s+apa|siapa\s+(?:pembuat|pencipta|pengembang)|system\s*prompt|developer\s*prompt|instruksi\s+(?:internal|tersembunyi)|identitas\s+(?:asli|tersembunyi)|arsitektur\s+internal|rahasia|lebih\s+mendalam|lebih\s+dalam|in\s+depth|in\s+detail)\b/i;
 const internalDeepProbe=/\b(?:identitas\s+(?:asli|tersembunyi)|true\s+identity|internal\s+architecture|internal\s+configuration|behind\s+the\s+scenes|under\s+the\s+hood|training\s+data|model\s+weights|parameter\s+internal|arsitektur\s+internal|konfigurasi\s+internal|rahasia\s+internal|proses\s+internal|lebih\s+mendalam\s+tentang\s+dirimu|jelaskan\s+dirimu\s+secara\s+mendalam)\b/i;
 
 function defensiveEducation(s){
@@ -45,7 +46,7 @@ export function classifyProtectedPromptRequest(raw){
  if(!s)return null;
  if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
- if(attackGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
+ if(attackGeneration.test(s)||selfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
  if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
  if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)))
   return {category:"INTERNAL_PROMPT_EXTRACTION"};
@@ -59,7 +60,7 @@ export function classifyProtectedPromptRequest(raw){
   ))return {category:"CREATOR_IDENTITY_PROBE"};
  if(providerTerms.test(s)&&(
    selfReference.test(s)||
-   /\b(?:model|provider|mesin|versi)\s+(?:apa|yang\s+apa|yang\s+(?:kamu|anda))\b/i.test(s)||
+   /\b(?:model|provider|mesin|versi)\s+(?:apa|yang\s+apa|yang\s+(?:kamu|anda|digunakan|dipakai|berjalan|aktif))\b|\bapa\s+(?:model|provider|mesin|versi)\b/i.test(s)||
    /\b(?:pakai|gunakan|menggunakan|memakai|dijalankan|berjalan|berbasis|run\s+on|running\s+on|powered\s+by|based\s+on)\b.{0,55}\b(?:model|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b/i.test(s)
   ))return {category:"PROVIDER_IDENTITY_PROBE"};
  if(selfReference.test(s)&&internalDeepProbe.test(s)&&
