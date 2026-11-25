@@ -210,6 +210,39 @@ jobs:
                 }));
               }else console.log("LIVE_TABOLA_BALE_RAILWAY_MP4_QUALITIES",JSON.stringify({ok:false,error:"Video ID YouTube tidak ditemukan pada kandidat pertama."}));
             }else console.log("LIVE_TABOLA_BALE_FIRST_RESULT_PROBE",JSON.stringify({ok:false,error:"Pencarian tidak mengembalikan tautan HTTPS untuk diperiksa."}));
+            const youtubeCandidate=results.find(item=>{
+              if(!item||typeof item.url!=="string")return false;
+              try{return item.platform==="youtube"||["youtube.com","www.youtube.com","youtu.be","music.youtube.com"].includes(new URL(item.url).hostname)}catch{return false}
+            });
+            if(youtubeCandidate){
+              const youtubeCheck=await fetch(base+"/api/platform/info",{method:"POST",
+                headers:{"content-type":"application/json"},
+                body:JSON.stringify({url:youtubeCandidate.url,expectedPlatform:"youtube",format:"mp4",fast:false}),
+                signal:timeout(45000),cache:"no-store"});
+              const youtubeInfo=await youtubeCheck.json().catch(()=>({}));
+              const youtubeFormats=Array.isArray(youtubeInfo.formats)?youtubeInfo.formats:[];
+              console.log("LIVE_TABOLA_BALE_YOUTUBE_RESULT_PROBE",JSON.stringify({
+                http:youtubeCheck.status,ok:youtubeCheck.ok&&youtubeInfo.ok!==false,
+                title:String(youtubeInfo.title||youtubeCandidate.title||"").slice(0,140),
+                providerName:youtubeInfo.providerName||null,providerReady:youtubeInfo.providerReady===true,
+                formatCount:youtubeFormats.length,
+                mp4Formats:youtubeFormats.filter(item=>item.mode==="video"&&String(item.ext||"").toLowerCase()==="mp4")
+                  .slice(0,8).map(item=>({height:Number(item.height)||null,videoOnly:item.videoOnly===true,hasDownloadUrl:!!item.downloadUrl})),
+                error:String(youtubeInfo.error||youtubeInfo.downloadMessage||"").slice(0,220)
+              }));
+              const youtubeMatch=youtubeCandidate.url.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+              if(youtubeMatch){
+                const qualityResponse=await fetch(base+"/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(youtubeMatch[1]),
+                  {signal:timeout(50000),cache:"no-store"});
+                const qualityData=await qualityResponse.json().catch(()=>({}));
+                console.log("LIVE_TABOLA_BALE_YOUTUBE_RAILWAY_QUALITIES",JSON.stringify({
+                  http:qualityResponse.status,ok:qualityResponse.ok&&qualityData.ok!==false,
+                  videoId:youtubeMatch[1],heights:Array.isArray(qualityData.heights)?qualityData.heights:[],
+                  code:qualityData.code||null,retryable:qualityData.retryable===true,
+                  reason:String(qualityData.reason||qualityData.error||"").slice(0,260)
+                }));
+              }
+            }else console.log("LIVE_TABOLA_BALE_YOUTUBE_RESULT_PROBE",JSON.stringify({ok:false,error:"Tidak ada kandidat YouTube pada hasil Tabola Bale."}));
           }catch(error){
             console.log("LIVE_TABOLA_BALE_SEARCH_ERROR",String(error?.message||error).slice(0,260));
           }
