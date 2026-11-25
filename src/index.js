@@ -703,7 +703,7 @@ function tikTokUrlCandidates(rawUrl,canonicalUrl){
     seen.add(safe.href);candidates.push(safe.href);
   };
   const canonical=String(canonicalUrl||"");
-  const photoMatch=canonical.match(/^https:\/\/www\.tiktok\.com\/@([^/]+)\/photo\/(\\d{8,})/i)||canonical.match(/^https:\/\/www\.tiktok\.com\/photo\/(\d{8,})/i);
+  const photoMatch=canonical.match(/^https:\/\/www\.tiktok\.com\/@([^/]+)\/photo\/(\\d{8,})/i)||canonical.match(/^https:\/\/www\.tiktok\.com\/photo\/([0-9]{8,})/i);
   if(photoMatch){
     const username=photoMatch.length===3?photoMatch[1]:"";
     const itemId=photoMatch.length===3?photoMatch[2]:photoMatch[1];
