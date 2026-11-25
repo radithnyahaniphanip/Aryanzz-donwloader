@@ -12,7 +12,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - A dedicated native **Studio** tab, not a WebView or static mockup: Color Studio presets (Midnight, Ocean, Violet, Emerald), custom HEX colors for accent/background/panels, and a live preview.
 - Native Advanced Design Studio controls for border style/color/width, corner radius, background patterns (gradient, solid, aurora, grid, dots, glass, animated), motion effects, animation speed/intensity, and animation toggle.
 - Studio settings persist locally and apply to the actual native app screens. Profile avatar selection and avatar-frame customization are also available inside the Studio.
-- Only `INTERNET` is declared as an app permission. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
+- The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`; the latter is used only to hand a user-approved APK update to Android's installer. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
 - No Google password is collected or stored.
 
 ## Google Cloud configuration
@@ -43,4 +43,4 @@ ARYANZZ Tube is an independent application and is not an official YouTube or Goo
 - Builds made with the temporary CI debug key are preview-only; they are not published to the in-app update feed. Configure the four signing secrets before installing the production build if you want future in-place updates.
 
 
-The public App Center page is intentionally minimal: one preview-download link, a short Studio note, and only essential privacy disclosures. The app preview is built separately from the production downloader website.
+The public App Center page is intentionally minimal: the Aryanzz Tube title, one short description, and the APK download link. The app is built separately from the production downloader website.

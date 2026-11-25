@@ -100,7 +100,45 @@ jobs:
           echo "- APK size: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Android OAuth package: app.aryanzz.tube" >> "$GITHUB_STEP_SUMMARY"
           echo "- Signing certificate SHA-1: $SHA1" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
+            echo "- Release status: stable signing configured; eligible for production publication after emulator QA." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Release status: PREVIEW ONLY; stable signing secrets are not configured." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='app.aryanzz.tube'"
           cat "$RUNNER_TEMP/aryanzz-tube/signing-certificate.txt" | grep -E "SHA1:|SHA256:"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-tube-apk
+          path: build-artifacts/aryanzz-tube.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install and launch on Android emulator
+        timeout-minutes: 15
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          force-avd-creation: true
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: true
+          disable-spellchecker: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r "$APK_PATH"
+            adb shell am start -n app.aryanzz.tube/.MainActivity
+            sleep 8
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              adb logcat -d -s AndroidRuntime:E
+              exit 1
+            fi
+            adb shell pidof app.aryanzz.tube
       - name: Publish signed APK for in-app updates
         if: github.ref == 'refs/heads/main'
         env:
@@ -118,29 +156,3 @@ jobs:
           else
             gh release create "$TAG" build-artifacts/aryanzz-tube.apk --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
           fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aryanzz-tube-apk
-          path: build-artifacts/aryanzz-tube.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Install and launch on Android emulator
-        timeout-minutes: 8
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          force-avd-creation: false
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            adb install -r "$APK_PATH"
-            adb shell am start -n app.aryanzz.tube/.MainActivity
-            sleep 8
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              adb logcat -d -s AndroidRuntime:E
-              exit 1
-            fi
-            adb shell pidof app.aryanzz.tube
