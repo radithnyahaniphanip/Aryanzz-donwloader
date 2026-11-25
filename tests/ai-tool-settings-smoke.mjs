@@ -4,7 +4,7 @@ import {normalizeToolConfig,handleToolConfig,normalizePersonalSkills,handlePerso
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "../src/ai-self-knowledge.js";
 import {AI_PROFILES,AI_EFFORTS} from "../src/ai-models.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-assert.equal(AI_PROFILES.length,15);
+assert.equal(AI_PROFILES.length,13);
 assert.equal(AI_EFFORTS.length,7);
 const catalogQuestion="Jelaskan fungsi, manfaat, pengertian dan seluruh model ARYANZZ dari awal sampai tertinggi";
 const knowledge=aryanzzSelfKnowledge(catalogQuestion);
