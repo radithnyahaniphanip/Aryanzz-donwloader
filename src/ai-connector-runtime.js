@@ -417,11 +417,11 @@ async function githubAction(env,db,userId,action,args){
  throw Error("GITHUB_ACTION_NOT_SUPPORTED");
 }
 function actionSummary(action,args){
- if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”";
- if(action==="drive.create_text_file")return "Buat file teks “"+args.name+"” di Google Drive";
- if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end;
- if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel)";
- if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo;
+ if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”. Isi: "+args.body.slice(0,190);
+ if(action==="drive.create_text_file")return "Buat file teks “"+args.name+"” di Google Drive. Isi: "+args.content.slice(0,190);
+ if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end+". "+String(args.description||"").slice(0,100);
+ if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel). Data: "+JSON.stringify(args.values).slice(0,130);
+ if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo+". Isi: "+String(args.body||"").slice(0,130);
  return "Jalankan aksi "+action;
 }
 async function savePendingAction(env,db,userId,action,args){
