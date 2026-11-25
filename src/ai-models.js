@@ -70,7 +70,11 @@ export const periodRankOf=period=>({free:0,weekly:1,monthly:2,yearly:3})[period]
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
 export const effortOf=id=>id==="basic"?BASIC_EFFORT:AI_EFFORTS.find(e=>e.id===id)||null;
 export function canUseChatEffort(profile,effort,entitlement={}){
- return canUseProfile(profile,entitlement)&&!!effort&&(isUnmeteredChatProfile(profile)||entitlement.active===true);
+ if(!canUseProfile(profile,entitlement)||!effort)return false;
+ // Basic effort belongs to the free unified profile. Paid execution profiles
+ // expose only their seven paid effort levels; media permissions are separate.
+ if(isUnmeteredChatProfile(profile))return true;
+ return effort.id!=="basic"&&entitlement.active===true;
 }
 export function canUseProfile(profile,entitlement={}){
  if(!profile)return false;
