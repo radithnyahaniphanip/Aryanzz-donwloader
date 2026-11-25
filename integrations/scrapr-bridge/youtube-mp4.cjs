@@ -18,14 +18,40 @@ const heightValid=h=>HEIGHTS.includes(Number(h));
 // video. A public browser thumbnail does not imply Railway can fetch bytes.
 function metadataAccessIssue(error){
  const msg=String(error?.message||error||"");
- if(/confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
-  return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,
-   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Link videomu mungkin normal dan bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4."};
- if(/private|members.only|age.restrict|unavailable in your|login required|video is unavailable|not available in your country/i.test(msg))
+ if(/private|members.only|age.restrict|unavailable in your|login required|sign in to confirm your age|video is unavailable|not available in your country/i.test(msg))
   return {status:422,code:"YOUTUBE_SOURCE_RESTRICTED",retryable:false,
-   error:"Video ini memang memerlukan izin, login, atau memiliki pembatasan akses dari YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
+   error:"Video ini memerlukan izin, login, atau memiliki pembatasan akses dari YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
+ if(/sign in to confirm you are not a bot|confirm you are not a bot|confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
+  return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,
+   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin normal di browser, tetapi server belum diizinkan membaca kualitas atau file MP4."};
+ if(/(?:http(?:s)? error|http)\s*429|too many requests|rate.?limit/i.test(msg))
+  return {status:429,code:"YOUTUBE_METADATA_RATE_LIMITED",retryable:true,retryAfterSeconds:300,
+   error:"YouTube membatasi pemeriksaan metadata dari server. Tunggu sekitar lima menit sebelum mencoba kembali."};
+ if(/(?:http(?:s)? error|http)\s*403|403\s*forbidden/i.test(msg))
+  return {status:403,code:"YOUTUBE_METADATA_ACCESS_DENIED",retryable:false,
+   error:"YouTube menolak pemeriksaan metadata dari koneksi server Railway (HTTP 403). Ini tidak membuktikan video privat; gunakan pemutar atau opsi unduhan resmi."};
  return {status:502,code:"YOUTUBE_METADATA_UNAVAILABLE",retryable:true,
   error:"Server belum mendapatkan format MP4 yang valid untuk tautan ini. Sumber mungkin sedang menolak pemeriksaan. Coba lagi setelah jeda, bukan berkali-kali langsung."};
+}
+function downloadAccessIssue(error){
+ const msg=String(error?.message||error||"");
+ if(/private|members.only|age.restrict|login required|sign in to confirm your age|video is unavailable|not available in your country/i.test(msg))
+  return {code:"YOUTUBE_SOURCE_RESTRICTED",retryable:false,
+   error:"Video memerlukan izin, login, atau dibatasi oleh YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
+ if(/sign in to confirm you are not a bot|confirm you are not a bot|confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
+  return {code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:90,
+   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin normal di browser, tetapi server belum diizinkan mengambil file. Tunggu sebelum mencoba lagi; tidak ada bypass otomatis."};
+ if(/(?:http(?:s)? error|http)\s*429|too many requests|rate.?limit/i.test(msg))
+  return {code:"YOUTUBE_STREAM_RATE_LIMITED",retryable:true,retryAfterSeconds:300,
+   error:"YouTube membatasi pengambilan stream dari server. Tunggu sekitar lima menit sebelum mencoba kembali."};
+ if(/(?:http(?:s)? error|http)\s*403|403\s*forbidden|googlevideo.{0,100}forbidden/i.test(msg))
+  return {code:"YOUTUBE_STREAM_ACCESS_DENIED",retryable:false,
+   error:"YouTube menolak stream dari koneksi Railway (HTTP 403). Ini bukan bukti video privat; server tidak menerima file asli. Gunakan pemutar atau opsi unduhan resmi."};
+ if(/requested format is not available|no video formats|format is not available/i.test(msg))
+  return {code:"YOUTUBE_FORMAT_UNAVAILABLE",retryable:false,
+   error:"Resolusi tersebut tidak tersedia sebagai stream yang dapat digabung dengan audio pada sumber ini."};
+ return {code:"YOUTUBE_STREAM_FAILED",retryable:true,
+  error:"Server gagal mengambil atau menggabungkan stream. Periksa kembali setelah jeda; jangan mengulang permintaan terus-menerus."};
 }
 function actualHeights(info){
   if(!info||typeof info!=="object")return [];
@@ -53,11 +79,16 @@ function createYoutubeMp4Service(options={}){
   const jobs=new Map(),catalog=new Map(),buckets=new Map();
   const startProcess=options.spawn||spawn;
   const now=options.now||Date.now;
-  let active=0,metadataActive=0;
+  let active=0,metadataActive=0,verificationBlockedUntil=0;
   const metadataInflight=new Map();
-  const send=(res,status,data)=>{
+  const verificationCooldownIssue=()=>{
+    const retryAfterSeconds=Math.max(1,Math.ceil((verificationBlockedUntil-now())/1000));
+    return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds,
+      error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Link mungkin tetap bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4. Tunggu sekitar "+retryAfterSeconds+" detik sebelum mencoba lagi."};
+  };
+  const send=(res,status,data,extraHeaders={})=>{
     res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
-      "x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
+      "x-content-type-options":"nosniff","referrer-policy":"no-referrer",...extraHeaders});
     res.end(JSON.stringify(data));
   };
   const fail=(res,status,msg,code="YOUTUBE_HD_ERROR")=>send(res,status,{ok:false,code,error:msg});
@@ -65,7 +96,11 @@ function createYoutubeMp4Service(options={}){
     title:job.title,progress:Math.round(job.progress),fileReady:job.status==="ready",
     actualWidth:job.status==="ready"?job.actualWidth||null:null,
     actualHeight:job.status==="ready"?job.actualHeight||null:null,
-    error:job.status==="failed"?job.error:null,createdAt:job.createdAt});
+    error:job.status==="failed"?job.error:null,
+    errorCode:job.status==="failed"?job.errorCode||"YOUTUBE_STREAM_FAILED":null,
+    retryable:job.status==="failed"?job.retryable!==false:null,
+    retryAfterSeconds:job.status==="failed"?job.retryAfterSeconds||null:null,
+    createdAt:job.createdAt});
   const sweep=()=>{
     for(const [id,job] of jobs){
       if(now()-job.createdAt<TTL||job.status==="processing")continue;
@@ -109,6 +144,10 @@ function createYoutubeMp4Service(options={}){
     const cached=catalog.get(id);
     if(cached&&cached.expires>now())return cached.info;
     if(metadataInflight.has(id))return metadataInflight.get(id);
+    if(now()<verificationBlockedUntil){
+      const issue=verificationCooldownIssue();
+      throw Object.assign(new Error(issue.error),{metadataIssue:issue});
+    }
     if(metadataActive>=2)throw new Error("Pemeriksaan kualitas lain sedang berlangsung. Coba lagi.");
     metadataActive++;
     const task=(async()=>{
@@ -123,7 +162,14 @@ function createYoutubeMp4Service(options={}){
         // Do not retry privacy, membership or provider bot-verification
         // barriers with disguised clients. Give users an accurate cause.
         const issue=metadataAccessIssue(message);
-        if(issue.code==="YOUTUBE_SOURCE_RESTRICTED"||issue.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED")
+        if(issue.code==="YOUTUBE_SOURCE_RESTRICTED")
+          throw Object.assign(new Error(issue.error),{metadataIssue:issue});
+        if(issue.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"){
+          verificationBlockedUntil=now()+90_000;
+          const blocked=verificationCooldownIssue();
+          throw Object.assign(new Error(blocked.error),{metadataIssue:blocked});
+        }
+        if(issue.code==="YOUTUBE_METADATA_ACCESS_DENIED"||issue.code==="YOUTUBE_METADATA_RATE_LIMITED")
           throw Object.assign(new Error(issue.error),{metadataIssue:issue});
         try{
           output=await command([...common,"--extractor-args","youtube:player_client=web,android",input],17000);
@@ -253,7 +299,13 @@ function createYoutubeMp4Service(options={}){
       job.actualWidth=Number(video.width)||0;job.actualHeight=Number(video.height);
       job.file=file;job.bytes=stat.size;job.progress=100;job.status="ready";
     }catch(error){
-      job.status="failed";job.error=String(error?.message||"Provider tidak mengizinkan video ini.").slice(0,350);
+      const issue=downloadAccessIssue(error);
+      if(issue.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"){
+        verificationBlockedUntil=Math.max(verificationBlockedUntil,now()+90_000);
+        issue.retryAfterSeconds=Math.max(1,Math.ceil((verificationBlockedUntil-now())/1000));
+      }
+      job.status="failed";job.error=issue.error;job.errorCode=issue.code;
+      job.retryable=issue.retryable;job.retryAfterSeconds=issue.retryAfterSeconds||null;
       try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true});}catch{}
     }finally{active--;}
   }
@@ -272,7 +324,9 @@ function createYoutubeMp4Service(options={}){
       }catch(error){
         const issue=error?.metadataIssue||metadataAccessIssue(error);
         return send(res,issue.status,{ok:false,code:issue.code,retryable:issue.retryable,
-          error:issue.error,sourceId:videoId,diagnostic:"server-source-access"});
+          ...(issue.retryAfterSeconds?{retryAfterSeconds:issue.retryAfterSeconds}:{}),
+          error:issue.error,sourceId:videoId,diagnostic:"server-source-access"},
+          issue.retryAfterSeconds?{"retry-after":String(issue.retryAfterSeconds)}:{});
       }
     }
     if(pathname==="/youtube/mp4/jobs"&&req.method==="POST"){
@@ -293,7 +347,15 @@ function createYoutubeMp4Service(options={}){
         active++;
         void Promise.resolve().then(()=>{active--;return process(job);});
         return send(res,202,publicData(job));
-      }catch(error){return fail(res,502,String(error.message||error).slice(0,350),"YOUTUBE_METADATA_UNAVAILABLE");}
+      }catch(error){
+        if(error?.metadataIssue){
+          const issue=error.metadataIssue;
+          return send(res,issue.status,{ok:false,code:issue.code,retryable:issue.retryable,
+            ...(issue.retryAfterSeconds?{retryAfterSeconds:issue.retryAfterSeconds}:{}),error:issue.error},
+            issue.retryAfterSeconds?{"retry-after":String(issue.retryAfterSeconds)}:{});
+        }
+        return fail(res,502,String(error.message||error).slice(0,350),"YOUTUBE_METADATA_UNAVAILABLE");
+      }
     }
     const matched=pathname.match(/^\/youtube\/mp4\/jobs\/([a-f0-9-]{36})(?:\/(file))?$/);
     if(!matched)return false;
@@ -327,4 +389,4 @@ function createYoutubeMp4Service(options={}){
   }
   return {handle,idValid,heightValid,actualHeights,close:()=>clearInterval(sweepTimer)};
 }
-module.exports={createYoutubeMp4Service,idValid,heightValid,actualHeights,metadataAccessIssue};
+module.exports={createYoutubeMp4Service,idValid,heightValid,actualHeights,metadataAccessIssue,downloadAccessIssue};

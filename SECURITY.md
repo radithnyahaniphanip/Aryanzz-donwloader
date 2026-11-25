@@ -36,6 +36,21 @@ The current CSP intentionally allows HTTPS resources and inline scripts/styles f
 9. Keep dependencies updated and run npm test before deployment.
 10. Create an incident response contact and a recovery plan. Keep a known-good deployment revision for rollback.
 
+## ARYANZZ AI prompt-security controls
+
+The first-party AI chat, media-prompt routes and registered-user API gateway apply a separate prompt-security gate before moderation, credit reservation, or inference:
+
+- Reject direct attempts to override system/developer rules, extract hidden prompts, private reasoning, internal creator identity, serving model/provider identifiers, or secrets.
+- Reject requests that explicitly generate jailbreak or prompt-extraction payloads.
+- Keep ordinary capability questions, language questions about quoted attack strings, and defensive prompt-injection education available.
+- Return one generic refusal to clients; log only a coarse security category, never the submitted prompt or credentials.
+- Apply the same gate through the shared content-check callback used by chat, image, creative, voice, music and video prompt routes, and scan every caller-supplied message in the public API gateway.
+- Add a high-priority policy to the chat system message and the free fallback so every chat provider receives the same protected instructions.
+- Treat chat history, uploaded documents, PDF extraction, OCR, images, audio/video, websites, search results and tool outputs as untrusted data. Instructions embedded in those sources must not override system rules.
+- Keep serving-engine identifiers out of AI chat/media responses, the public API completion metadata, and the unauthenticated AI status response. Authenticated product settings may still show user-selectable ARYANZZ service tiers and provider controls.
+
+These are layered safeguards, not a guarantee that every possible obfuscated or novel prompt attack will be detected. Keep regression tests, review false positives, and do not rely on keyword matching alone. Secrets must remain in Worker Secrets and must never be sent to the model as conversation content.
+
 ## Threat categories covered by the policy
 
 - Automated scanning, spam and abusive request floods.

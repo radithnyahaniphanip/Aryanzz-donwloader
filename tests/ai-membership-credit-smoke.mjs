@@ -172,9 +172,12 @@ assert.equal(aiServer.split('const selection=chooseModel(body,membership);').len
 assert.ok(aiServer.includes("chooseModel(body,membership,{chatAccess:true})"));
 assert.ok(aiServer.includes('const {profile,effort}=selection;'),
  "Media must use an authorized selected ARYANZZ model");
-for(const provider of ['engine:"xai/grok-tts"','engine:"google/lyria-3"','engine:"pruna/p-video"']){
- assert.ok(aiServer.includes(provider),"Brand profile must not masquerade as generation provider: "+provider);
+for(const provider of ['env.AI.run("xai/grok-tts"','env.AI.run("google/lyria-3"','env.AI.run("pruna/p-video"']){
+ assert.ok(aiServer.includes(provider),"Media must still use its configured generation service: "+provider);
 }
+assert.ok(!aiServer.includes('engine:"xai/grok-tts"')&&!aiServer.includes('engine:"google/lyria-3"')&&
+ !aiServer.includes('engine:"pruna/p-video"'),
+ "Serving-engine identifiers must stay out of public response metadata.");
 assert.ok(aiBrowser.includes('post("music",{prompt:text,threadId:requestedThread,model:modelChoice.value'),
  "Music prompt must carry selected model to server");
 assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,prompt:voiceScript?undefined:text,')&&

@@ -32,6 +32,8 @@ jobs:
             source_url: https://soundcloud.com/pipe-choir-2/winterwell
     steps:
       - name: Test public licensed music source to real MP3
+        id: primary
+        continue-on-error: ${{ matrix.provider == 'Bandcamp' }}
         env:
           AUDIO_SOURCE_URL: ${{ matrix.source_url }}
           AUDIO_PROVIDER_NAME: ${{ matrix.provider }}
@@ -70,20 +72,43 @@ jobs:
           }catch(error){console.error("AUDIO_PROVIDER_REAL_MP3_FAIL",provider,String(error.message||error));process.exitCode=1}
           NODE
 
-      - name: Check verified Bandcamp Scrapr fallback after site challenge
-        if: always() && matrix.provider == 'Bandcamp'
-        continue-on-error: true
+      - name: Verify same-source Bandcamp Scrapr fallback as genuine MP3 after site challenge
+        if: always() && matrix.provider == 'Bandcamp' && steps.primary.outcome == 'failure'
         run: |
           node --input-type=module <<'NODE'
           const endpoint="https://aryanzz-donwloader.aryanz.workers.dev/api/platform/info";
-          const source="https://davsantmusic.bandcamp.com/track/time-for-it";
+          const source=new URL("https://davsantmusic.bandcamp.com/track/time-for-it");
+          const provider="Bandcamp";
           try{
             const response=await fetch(endpoint,{method:"POST",headers:{"content-type":"application/json"},
-              body:JSON.stringify({url:source,expectedPlatform:"bandcamp",fast:false}),signal:AbortSignal.timeout(55000)});
+              body:JSON.stringify({url:source.href,expectedPlatform:"bandcamp",fast:false}),signal:AbortSignal.timeout(55000)});
             const result=await response.json().catch(()=>({}));
             const formats=(result.formats||[]).filter(x=>x.mode==="audio");
-            console.log("BANDCAMP_SCRAPR_STATUS",JSON.stringify({http:response.status,provider:result.providerName,
-              formats:formats.length,verifiedAudio:formats.filter(x=>x.verified===true).length,error:result.error||null}));
-            if(!response.ok||!formats.some(x=>x.verified===true))process.exitCode=1;
-          }catch(error){console.error("BANDCAMP_SCRAPR_DIAGNOSTIC",String(error.message||error));process.exitCode=1}
+            const file=formats.find(x=>x.verified===true&&x.ext==="mp3"&&x.mimeType==="audio/mpeg"&&typeof x.downloadUrl==="string");
+            if(!response.ok||!file)throw Error("Bandcamp fallback did not return a verified same-source MP3: "+String(result.error||response.status));
+            const fileUrl=new URL(file.downloadUrl);
+            if(fileUrl.origin!==new URL(endpoint).origin||fileUrl.pathname!=="/api/social-file"||
+               fileUrl.searchParams.get("mode")!=="audio"||fileUrl.searchParams.get("ext")!=="mp3")
+              throw Error("Fallback URL is not the approved same-origin MP3 proxy.");
+            const original=new URL(fileUrl.searchParams.get("source")||"");
+            if(original.hostname.toLowerCase()!==source.hostname.toLowerCase())
+              throw Error("Fallback changed the original Bandcamp source.");
+            const probeUrl=new URL(fileUrl.href);probeUrl.searchParams.set("probe","1");
+            const probeResponse=await fetch(probeUrl.href,{headers:{range:"bytes=0-65535"},signal:AbortSignal.timeout(25000)});
+            const proof=await probeResponse.json().catch(()=>({}));
+            if(!probeResponse.ok||proof.valid!==true||proof.mimeType!=="audio/mpeg"||proof.extension!=="mp3")
+              throw Error("Same-source MP3 byte preflight failed: "+String(proof.error||probeResponse.status));
+            const download=await fetch(fileUrl.href,{headers:{range:"bytes=0-15"},signal:AbortSignal.timeout(15000)});
+            const bytes=new Uint8Array(await download.arrayBuffer());
+            const isMp3=bytes.length>=3&&(
+              bytes[0]===73&&bytes[1]===68&&bytes[2]===51||
+              bytes[0]===255&&(bytes[1]&224)===224);
+            if(download.status!==206||!download.headers.get("content-type")?.includes("audio/mpeg")||!isMp3)
+              throw Error("Fallback returned bytes that are not a genuine range-readable MP3.");
+            console.log("BANDCAMP_SCRAPR_REAL_MP3_PASS",JSON.stringify({
+              provider,originalSource:source.hostname,probeStatus:probeResponse.status,
+              downloadStatus:download.status,contentType:download.headers.get("content-type"),
+              extension:proof.extension,bytes:proof.bytes||file.filesize||null,title:result.title||null
+            }));
+          }catch(error){console.error("BANDCAMP_SCRAPR_REAL_MP3_FAIL",String(error.message||error));process.exitCode=1}
           NODE

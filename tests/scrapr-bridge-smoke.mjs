@@ -86,6 +86,11 @@ const offline=await (await handleScraprApi(new Request("https://aryanzz.local/ap
 assert.equal(offline.connected,false);
 assert.equal(offline.groups.length,20);
 assert.equal(offline.methods.length,0);
+const offlineCreative=await (await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/creative/health"),{})).json();
+assert.equal(offlineCreative.connected,false);
+assert.equal(offlineCreative.realFiles,false);
+assert.equal(offlineCreative.premiumVideoAI,false);
+assert.deepEqual(offlineCreative.modes,[]);
 const unavailable=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/resolve",{
  method:"POST",headers:{"content-type":"application/json"},
  body:JSON.stringify({method:"tiktok.snaptik",input:"https://tiktok.com/@user/video/123456789"})
@@ -97,12 +102,45 @@ try{
    assert.ok(String(url).startsWith("https://scrapr-host.example/"));
    if(String(url).endsWith("/catalog"))return Response.json({ok:true,methods:methods});
    assert.ok(options.headers.authorization.startsWith("Bearer "));
+   if(String(url).endsWith("/creative/health"))return Response.json({
+     ok:true,engine:"ffmpeg/espeak-ng",realFiles:true,premiumVideoAI:false,
+     modes:["voice","music","video"],landscapeAnimation:true,studio3dAnimation:true,
+     videoDurationRange:{min:1,max:120},activeJobs:0
+   });
+   if(String(url).includes("/youtube/mp4/qualities?id="))return Response.json({
+     ok:false,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:90,
+     error:"YouTube verification required"
+   },{status:503,headers:{"retry-after":"90"}});
+   if(String(url).endsWith("/youtube/audio/jobs"))return Response.json({
+     ok:false,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:90,
+     error:"YouTube verification required"
+   },{status:503,headers:{"retry-after":"90"}});
    return Response.json({ok:true,downloads:[]});
  };
  const env={SCRAPR_BRIDGE_URL:"https://scrapr-host.example",SCRAPR_BRIDGE_TOKEN:token};
  const catalogResponse=await (await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/catalog"),env)).json();
  assert.equal(catalogResponse.connected,true);
  assert.equal(catalogResponse.methodCount,4);
+ const creativeResponse=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/creative/health"),env);
+ const creativeHealth=await creativeResponse.json();
+ assert.equal(creativeResponse.status,200);
+ assert.equal(creativeHealth.connected,true);
+ assert.equal(creativeHealth.realFiles,true);
+ assert.equal(creativeHealth.premiumVideoAI,false,"Local FFmpeg video must never be mislabeled as premium generative AI");
+ assert.deepEqual(creativeHealth.modes,["voice","music","video"]);
+ assert.equal(creativeHealth.landscapeAnimation,true);
+ assert.equal(creativeHealth.studio3dAnimation,true);
+ assert.deepEqual(creativeHealth.videoDurationRange,{min:1,max:120});
+ const mp4Cooldown=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/youtube/mp4/qualities?id=dQw4w9WgXcQ"),env);
+ assert.equal(mp4Cooldown.status,503);
+ assert.equal(mp4Cooldown.headers.get("retry-after"),"90","Worker must preserve Railway MP4 Retry-After");
+ assert.equal((await mp4Cooldown.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ const mp3Cooldown=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/youtube/audio/jobs",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})
+ }),env);
+ assert.equal(mp3Cooldown.status,503);
+ assert.equal(mp3Cooldown.headers.get("retry-after"),"90","Worker must preserve Railway MP3 Retry-After");
+ assert.equal((await mp3Cooldown.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
 }finally{globalThis.fetch=oldFetch}
 // Main downloader fallback: one method may fail, but another real provider can
 // return genuine links. A successful HTTP response with zero media is NOT success.

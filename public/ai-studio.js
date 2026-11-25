@@ -850,7 +850,7 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   bubble.prepend(img,a);
   img.addEventListener("load",()=>{if(!data.requestedDimensions)return;const {width,height}=data.requestedDimensions;const label=document.createElement("small");label.textContent="Ukuran hasil: "+img.naturalWidth+" × "+img.naturalHeight+" px"+(Math.abs(img.naturalWidth/img.naturalHeight-width/height)>.025?" · Rasio hasil berbeda dari permintaan.":"");bubble.append(label);},{once:true});
  }
- const chosenModel=(catalog.models||[]).find(x=>x.id===data.model);
+
  const engine=""; // Provider/model implementation names are not public chat UI.
  if(kind==="voice"&&data.script){
   const details=document.createElement("details");details.className="ary-ai-voice-script";
@@ -858,7 +858,7 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   const content=document.createElement("p");content.textContent=data.script;
   details.append(summary,content);card.querySelector(".ary-ai-bubble")?.append(details);
  }
- note("Hasil "+kind+" berhasil dibuat"+(chosenModel?" · Model ARYANZZ: "+chosenModel.name:"")+engine+
+ note("Hasil "+kind+" berhasil dibuat"+engine+
   (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
   ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
@@ -1350,7 +1350,7 @@ async function send(){
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
     pending.setMessageId?.(data.userMessageId,data.threadId);
-    stopThinking();const localReply=["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(data.engine);
+    stopThinking();const localReply=data.localReply===true;
     const response=addMessage("assistant",lastAnswer,data.message.id,data.threadId,!liveDelivered&&!localReply);
     if(file&&!data.partial)window.ARYANZZFileWorkspace?.fileResult(file,lastAnswer,response);
     if(data.artifact?.kind==="text"&&!data.partial&&!file){

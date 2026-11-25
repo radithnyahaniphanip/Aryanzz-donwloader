@@ -62,4 +62,67 @@ try{
  assert.match(audio.headers.get("content-type"),/audio\/mpeg/);
  assert.equal(mp3HeaderValid(new Uint8Array(await audio.arrayBuffer())),true);
 }finally{instance.close();await new Promise(resolve=>server.close(resolve))}
+// YouTube's server-verification barrier should pause only YouTube MP3 jobs.
+let clock=2_000_000,attempts=0;
+function verificationSpawn(command,args){
+ attempts++;
+ if(attempts>1)return fakeSpawn(command,args);
+ const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+ queueMicrotask(()=>{child.stderr.write("ERROR: Sign in to confirm you are not a bot");child.emit("close",1);});
+ return child;
+}
+const cooldownInstance=createYoutubeAudioService({spawn:verificationSpawn,now:()=>clock});
+const cooldownServer=http.createServer((req,res)=>{Promise.resolve(cooldownInstance.handle(req,res,new URL(req.url,"http://test.local"))).then(handled=>{
+ if(handled===false&&!res.headersSent){res.writeHead(404);res.end();}
+}).catch(error=>{res.writeHead(500);res.end(String(error));});});
+await new Promise(resolve=>cooldownServer.listen(0,"127.0.0.1",resolve));
+const cooldownBase="http://127.0.0.1:"+cooldownServer.address().port;
+try{
+ const start=await fetch(cooldownBase+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})});
+ assert.equal(start.status,202);
+ const firstJob=await start.json();let failed=null;
+ for(let i=0;i<30;i++){
+  failed=await(await fetch(cooldownBase+"/youtube/audio/jobs/"+firstJob.id)).json();
+  if(failed.status==="failed"||failed.fileReady)break;
+  await new Promise(resolve=>setTimeout(resolve,5));
+ }
+ assert.equal(failed.status,"failed");
+ assert.equal(failed.code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ assert.equal(failed.retryAfterSeconds,90);
+ assert.match(failed.error,/Tunggu sekitar 90 detik/);
+ // The circuit is YouTube-specific: recognized public audio sources still work.
+ const publicStart=await fetch(cooldownBase+"/public/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({sourceUrl:"https://soundcloud.com/artist/public-track",bitrate:128})});
+ assert.equal(publicStart.status,202,"Other public audio platforms must not inherit YouTube's cooldown");
+ const publicJob=await publicStart.json();let publicState=null;
+ for(let i=0;i<30;i++){
+  publicState=await(await fetch(cooldownBase+"/public/audio/jobs/"+publicJob.id)).json();
+  if(publicState.fileReady||publicState.status==="failed")break;
+  await new Promise(resolve=>setTimeout(resolve,5));
+ }
+ assert.equal(publicState.fileReady,true);
+ const blocked=await fetch(cooldownBase+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({videoId:"abcdefghijk",bitrate:192})});
+ const blockedData=await blocked.json();
+ assert.equal(blocked.status,503);
+ assert.equal(blockedData.code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ assert.equal(blocked.headers.get("retry-after"),"90");
+ assert.equal(attempts,2,"Do not call yt-dlp again while YouTube verification cooldown is active");
+ clock+=91_000;
+ const recoveredStart=await fetch(cooldownBase+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({videoId:"abcdefghijk",bitrate:192})});
+ assert.equal(recoveredStart.status,202,"YouTube may be checked again after cooldown");
+ const recoveredJob=await recoveredStart.json();let recovered=null;
+ for(let i=0;i<30;i++){
+  recovered=await(await fetch(cooldownBase+"/youtube/audio/jobs/"+recoveredJob.id)).json();
+  if(recovered.fileReady||recovered.status==="failed")break;
+  await new Promise(resolve=>setTimeout(resolve,5));
+ }
+ assert.equal(recovered.fileReady,true);
+ assert.equal(attempts,3);
+}finally{
+ cooldownInstance.close();
+ await new Promise(resolve=>cooldownServer.close(resolve));
+}
 console.log("ARYANZZ MP3-only server, UI, Cloudflare proxy and valid audio file smoke passed.");
