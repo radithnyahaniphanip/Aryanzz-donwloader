@@ -60,9 +60,9 @@ function createYoutubeMp4Service(options={}){
     return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds,
       error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Link mungkin tetap bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4. Tunggu sekitar "+retryAfterSeconds+" detik sebelum mencoba lagi."};
   };
-  const send=(res,status,data)=>{
+  const send=(res,status,data,extraHeaders={})=>{
     res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
-      "x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
+      "x-content-type-options":"nosniff","referrer-policy":"no-referrer",...extraHeaders});
     res.end(JSON.stringify(data));
   };
   const fail=(res,status,msg,code="YOUTUBE_HD_ERROR")=>send(res,status,{ok:false,code,error:msg});
@@ -287,7 +287,8 @@ function createYoutubeMp4Service(options={}){
         const issue=error?.metadataIssue||metadataAccessIssue(error);
         return send(res,issue.status,{ok:false,code:issue.code,retryable:issue.retryable,
           ...(issue.retryAfterSeconds?{retryAfterSeconds:issue.retryAfterSeconds}:{}),
-          error:issue.error,sourceId:videoId,diagnostic:"server-source-access"});
+          error:issue.error,sourceId:videoId,diagnostic:"server-source-access"},
+          issue.retryAfterSeconds?{"retry-after":String(issue.retryAfterSeconds)}:{});
       }
     }
     if(pathname==="/youtube/mp4/jobs"&&req.method==="POST"){
@@ -312,7 +313,8 @@ function createYoutubeMp4Service(options={}){
         if(error?.metadataIssue){
           const issue=error.metadataIssue;
           return send(res,issue.status,{ok:false,code:issue.code,retryable:issue.retryable,
-            ...(issue.retryAfterSeconds?{retryAfterSeconds:issue.retryAfterSeconds}:{}),error:issue.error});
+            ...(issue.retryAfterSeconds?{retryAfterSeconds:issue.retryAfterSeconds}:{}),error:issue.error},
+            issue.retryAfterSeconds?{"retry-after":String(issue.retryAfterSeconds)}:{});
         }
         return fail(res,502,String(error.message||error).slice(0,350),"YOUTUBE_METADATA_UNAVAILABLE");
       }
