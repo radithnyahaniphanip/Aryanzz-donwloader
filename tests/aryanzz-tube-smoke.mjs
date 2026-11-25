@@ -112,6 +112,10 @@ const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchSt
 assert.ok(nativeSearchStart >= 0 && nativeSearchEnd > nativeSearchStart, "Native search flow must exist");
 assert.ok(!app.slice(nativeSearchStart, nativeSearchEnd).includes("if (API_KEY.trim().isEmpty() && accessToken == null)"), "Native search must not be blocked when the user is signed out");
 assert.ok(app.includes("authorizationError(Throwable error)") && app.includes("code == 10"), "OAuth diagnostics must identify Android OAuth configuration errors");
+assert.ok(app.includes("final int batchSize = 15") && app.includes("start += batchSize"), "YouTube duration metadata requests must be chunked to the API's 15-ID limit");
+assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
+assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
+assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
 assert.ok(app.includes('sectionTitle("Temukan video", "Pilihan tontonan yang sedang ramai.")') && app.includes('sectionTitle("Hasil pencarian", "")'), "Home and search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
