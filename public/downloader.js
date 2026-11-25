@@ -2711,10 +2711,13 @@ function socialNetworkPlan(selected=0){
             url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
           },downloadButton,feedback,192));
           audioCard.append(downloadButton,feedback);
-          const playableAudio=(info.formats||[]).find(item=>
-            item?.mode==="audio"&&typeof item.previewUrl==="string"&&item.previewUrl.startsWith("/api/social-file"));
+          const playableAudio=(info.formats||[]).find(item=>{
+            if(item?.mode!=="audio"||typeof item.previewUrl!=="string")return false;
+            try{const media=new URL(item.previewUrl,location.origin);return media.origin===location.origin&&media.pathname==="/api/social-file"}catch{return false}
+          });
           if(playableAudio){
-            window.ARYANZZAudioMP3?.mountPlayer?.(audioCard,new URL(playableAudio.previewUrl,location.origin).href,{
+            const media=new URL(playableAudio.previewUrl,location.origin);
+            window.ARYANZZAudioMP3?.mountPlayer?.(audioCard,media.href,{
               title:info.title,thumbnail:info.thumbnail,platform:catalogPlatform?.name||selectedPlatform
             });
           }
