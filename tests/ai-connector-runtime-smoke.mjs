@@ -35,7 +35,7 @@ const env={
 const emptyDb=mockDb();
 const testKeyBytes=Uint8Array.from(atob(rawKey),c=>c.charCodeAt(0));
 const testCryptoKey=await crypto.subtle.importKey("raw",testKeyBytes,{name:"AES-GCM"},false,["encrypt"]);
-const testB64url=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join("")).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+const testB64url=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 async function connectedRow(provider,scopes,accountId=provider+"-account"){
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},testCryptoKey,new TextEncoder().encode(JSON.stringify({
