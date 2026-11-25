@@ -1,5 +1,5 @@
-const SOURCE_ORIGIN = "https://anichin.moe";
-const SOURCE_HOSTS = new Set(["anichin.moe", "anichin.care"]);
+const SOURCE_ORIGIN = "https://anichin.ro";
+const SOURCE_HOSTS = new Set(["anichin.ro", "anichin.care", "anichin.moe"]);
 
 function decodeEntities(value) {
   return String(value || "")
