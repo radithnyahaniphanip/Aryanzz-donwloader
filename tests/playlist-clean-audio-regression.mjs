@@ -20,11 +20,16 @@ assert.ok(sw.includes("playlist-workspace.js"));
 assert.ok(!downloader.includes('Buka di Spotify ↗'));
 assert.ok(!downloader.includes('frame.src=embedUrl.href'));
 assert.ok(downloader.includes('make("section","ary-audio-v2")'));
-assert.ok(downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  downloader.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
-  !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify MP3 action does not claim source bytes or cross-platform substitution");
+const spotifyStart=downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyEnd=downloader.indexOf("const isTikTokResolvedPhotoPost=",spotifyStart);
+const spotifyUi=spotifyStart>=0&&spotifyEnd>spotifyStart?downloader.slice(spotifyStart,spotifyEnd):"";
+assert.ok(spotifyUi.includes('candidate.origin==="https://open.spotify.com"')&&
+  spotifyUi.includes('candidate.pathname.startsWith("/embed/")')&&
+  spotifyUi.includes('frame.src=spotifyEmbed.href')&&
+  spotifyUi.includes("ary-audio-v2-player")&&
+  spotifyUi.includes("Cari sumber MP3 publik di ARYANZZ")&&
+  !spotifyUi.includes("downloadSmart(")&&!spotifyUi.includes("info.externalUrl"),
+ "Spotify playback uses the validated official embed; protected MP3 bytes are never fabricated");
 assert.ok(downloader.includes('n<=(premiumResolutions?4320:1080)'));
 assert.ok(downloader.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'),
