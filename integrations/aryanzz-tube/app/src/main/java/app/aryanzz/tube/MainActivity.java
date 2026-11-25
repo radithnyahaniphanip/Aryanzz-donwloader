@@ -80,7 +80,8 @@ public class MainActivity extends ComponentActivity {
     private Account connectedAccount;
     private String channelTitle = "";
     private String statusMessage = "";
-    private boolean loading = false;
+    private boolean homeLoading = false;
+    private boolean searchLoading = false;
     private ActivityResultLauncher<IntentSenderRequest> authorizationLauncher;
     private SharedPreferences prefs;
 
@@ -361,7 +362,7 @@ public class MainActivity extends ComponentActivity {
         if (margin != null) { margin.bottomMargin = dp(22); hero.setLayoutParams(margin); }
 
         sectionTitle("Sedang populer", "Video populer yang tersedia untuk wilayah Indonesia");
-        if (loading && videos.isEmpty()) body.addView(label("Mengambil video…", 13, secondaryText(), false), lp(-1, 52));
+        if (homeLoading && homeVideos.isEmpty()) body.addView(label("Mengambil video…", 13, secondaryText(), false), lp(-1, 52));
         else if (API_KEY.trim().isEmpty()) {
             notice("Pencarian belum diaktifkan", "Tambahkan secret YOUTUBE_DATA_API_KEY pada GitHub Actions untuk mengaktifkan katalog video resmi YouTube Data API.");
         } else if (homeVideos.isEmpty()) {
@@ -385,7 +386,7 @@ public class MainActivity extends ComponentActivity {
         chips.addView(action("Gaming", surface(), accent(), () -> runSearch("game Indonesia")), weightLp());
         chips.addView(action("Belajar", surface(), accent(), () -> runSearch("belajar")), weightLp());
         body.addView(chips);
-        if (loading) body.addView(label("Mencari video…", 13, secondaryText(), false), lp(-1, 48));
+        if (searchLoading && videos.isEmpty()) body.addView(label("Mencari video…", 13, secondaryText(), false), lp(-1, 48));
         if (!videos.isEmpty()) addVideoList(videos);
         else if (!statusMessage.isEmpty()) notice("Hasil pencarian", statusMessage);
     }
@@ -551,10 +552,9 @@ public class MainActivity extends ComponentActivity {
         hideKeyboard();
         currentTab = "search";
         videos.clear();
-        loading = true;
+        searchLoading = true;
         statusMessage = "";
         renderTab("search");
-        loading = true;
         io.execute(() -> {
             try {
                 String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
@@ -562,13 +562,13 @@ public class MainActivity extends ComponentActivity {
                 JSONObject result = requestJson(url, null);
                 List<Video> parsed = parseVideos(result, true);
                 main.post(() -> {
-                    videos.clear(); videos.addAll(parsed); loading = false;
+                    videos.clear(); videos.addAll(parsed); searchLoading = false;
                     statusMessage = parsed.isEmpty() ? "Tidak ada video yang cocok." : "";
                     renderTab("search");
                 });
             } catch (Exception e) {
                 main.post(() -> {
-                    loading = false; statusMessage = safeMessage(e); renderTab("search");
+                    searchLoading = false; statusMessage = safeMessage(e); renderTab("search");
                 });
             }
         });
@@ -576,7 +576,7 @@ public class MainActivity extends ComponentActivity {
 
     private void loadPopular() {
         if (API_KEY.trim().isEmpty()) { renderTab("home"); return; }
-        loading = true;
+        homeLoading = true;
         if (body != null && "home".equals(currentTab)) renderTab("home");
         io.execute(() -> {
             try {
@@ -585,12 +585,12 @@ public class MainActivity extends ComponentActivity {
                 JSONObject result = requestJson(url, null);
                 List<Video> parsed = parseVideos(result, false);
                 main.post(() -> {
-                    homeVideos.clear(); homeVideos.addAll(parsed); loading = false; statusMessage = "";
+                    homeVideos.clear(); homeVideos.addAll(parsed); homeLoading = false; statusMessage = "";
                     if ("home".equals(currentTab)) renderTab("home");
                 });
             } catch (Exception e) {
                 main.post(() -> {
-                    loading = false; statusMessage = safeMessage(e);
+                    homeLoading = false; statusMessage = safeMessage(e);
                     if ("home".equals(currentTab)) renderTab("home");
                 });
             }
