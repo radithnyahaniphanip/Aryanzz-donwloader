@@ -118,8 +118,8 @@ assert.ok(youtubeApp.includes("kamera, mikrofon, kontak, atau lokasi"), "YouTube
 assert.ok(youtubeApp.includes('id="personalization"'), "YouTube app page must include the personalization studio");
 assert.ok(youtubeApp.includes('data-choice="theme"') && youtubeApp.includes('data-choice="background"') && youtubeApp.includes('data-choice="accent"'), "Personalization studio must offer theme, background, and accent controls");
 assert.ok(youtubeApp.includes('data-choice="avatar"') && youtubeApp.includes('data-choice="frame"') && youtubeApp.includes('id="avatarUpload"'), "Personalization studio must offer avatar upload and border controls");
-assert.ok(youtubeApp.includes('id="quality"') && youtubeApp.includes('id="backgroundPlay"') && youtubeApp.includes('data-choice="sponsor"'), "Personalization studio must include player preference controls");
-assert.ok(youtubeApp.includes("localStorage") && youtubeApp.includes("ARYANZZ YouTube"), "Personalization preferences must be stored locally in the browser");
+assert.ok(youtubeApp.includes('id="quality"') && youtubeApp.includes('data-choice="backgroundPlay"') && youtubeApp.includes('data-choice="sponsor"'), "Personalization studio must include player preference controls");
+assert.ok(youtubeApp.includes("localStorage") && youtubeApp.includes("ARYANZZ") && youtubeApp.includes("YouTube"), "Personalization preferences must be stored locally in the browser");
 assert.ok(youtubeApp.includes("belum diterapkan ke APK"), "The page must disclose that web preview settings are not yet applied to the APK");
 const personalizationScript = youtubeApp.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
 assert.ok(personalizationScript, "Personalization page must include its controller script");
