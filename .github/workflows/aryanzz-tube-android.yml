@@ -128,7 +128,6 @@ Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
           retention-days: 14
       - name: Install and launch on Android emulator
         timeout-minutes: 8
-        timeout-minutes: 8
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
