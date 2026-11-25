@@ -9,7 +9,7 @@ const require=createRequire(import.meta.url);
 const {createYoutubeAudioService,audioValidId,mp3HeaderValid}=require("../integrations/scrapr-bridge/youtube-audio.cjs");
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const ui=read("public/v674.js"),downloader=read("public/downloader.js"),mp3=read("public/audio-direct-mp3.js");
-const html=read("public/index.html"),worker=read("src/scrapr-integration.js");
+const html=read("public/index.html"),worker=read("src/scrapr-integration.js"),music=read("public/music-finder-players.js");
 const backend=read("integrations/scrapr-bridge/server.cjs"),docker=read("integrations/scrapr-bridge/Dockerfile");
 assert.equal(audioValidId("dQw4w9WgXcQ"),true);
 assert.equal(audioValidId("https://127.0.0.1/private"),false);
@@ -22,6 +22,15 @@ assert.ok(html.includes('src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__"')&&htm
 assert.ok(mp3.includes('"/jobs"')&&mp3.includes('"/file"')&&mp3.includes('if(!complete)throw Error'),"MP3 downloads must wait until the server generated a real file");
 assert.ok(worker.includes("handleScraprYoutubeAudio")&&worker.includes("audio/mpeg"),"Worker relays MP3 instead of rebranding MP4");
 assert.ok(backend.includes("createYoutubeAudioService")&&docker.includes("youtube-audio.cjs"),"Railway Docker includes the MP3 generator");
+assert.ok(mp3.includes('if(autoSave)a.click()')&&mp3.includes('ary-direct-mp3-save'),
+ "Keep a same-origin save link visible when Chrome suppresses delayed automatic downloads.");
+for(const host of ["facebook.com","fb.watch","x.com","twitter.com","threads.net","pinterest.com","reddit.com","snackvideo.com","capcut.com","bilibili.com"])
+ assert.ok(mp3.includes('"'+host+'"')&&worker.includes('"'+host+'"'),"Frontend and Worker must allow the same public audio host: "+host);
+assert.ok(backend.includes('"facebook.com"')&&backend.includes('"threads.net"')&&backend.includes('"bilibili.com"'),
+ "Railway must validate the same public social audio domains as the Worker.");
+assert.ok(music.includes('downloadSmart')&&music.includes('autoSave')&&!music.includes('open.spotify.com')&&!music.includes('target="_blank"'),
+ "Music Finder must play and save audio inside ARYANZZ without external platform redirects.");
+
 
 function fakeSpawn(_command,args){
  const process=new EventEmitter();process.stdout=new PassThrough();process.stderr=new PassThrough();
@@ -93,7 +102,7 @@ try{
  assert.match(failed.error,/Tunggu sekitar 90 detik/);
  // The circuit is YouTube-specific: recognized public audio sources still work.
  const publicStart=await fetch(cooldownBase+"/public/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({sourceUrl:"https://soundcloud.com/artist/public-track",bitrate:128})});
+  body:JSON.stringify({sourceUrl:"https://www.facebook.com/watch/?v=1234567890",bitrate:128})});
  assert.equal(publicStart.status,202,"Other public audio platforms must not inherit YouTube's cooldown");
  const publicJob=await publicStart.json();let publicState=null;
  for(let i=0;i<30;i++){
