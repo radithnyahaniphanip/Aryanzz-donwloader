@@ -101,5 +101,7 @@ console.log("PASS streaming-safe Markdown headings and exact code whitespace, pa
 
 assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('type:"recovering"'));
 assert.ok(browser.includes('event.type==="recovering"'));
-assert.ok(server.includes("directCapabilityAnswer(text,env)"));
-console.log("PASS capability reply bypass and bounded stream recovery wiring");
+assert.ok(!server.includes("directCapabilityAnswer(text,env)")&&!server.includes("aryanzzSelfKnowledge(text)"),
+ "Self-capability answers must not bypass the shared prompt-security gate.");
+assert.ok(server.includes("const protectedRequest=classifyProtectedPromptRequest(value)"));
+console.log("PASS self-probe security gate and bounded stream recovery wiring");
