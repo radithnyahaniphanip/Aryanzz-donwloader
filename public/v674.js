@@ -495,7 +495,7 @@ async function downloadSearchResultMp4(item,platform,button,status){
   const download=document.createElement("a");
   download.className="tag ary-search-mp4-save";
   download.href=link.href;
-  download.download=(String(item.title||"aryanzz-video").replace(/[^\\p{L}\\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4";
+  download.download=(String(item.title||"aryanzz-video").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4";
   download.textContent="⬇ Simpan MP4";
   status.replaceChildren(download);
   download.click();
@@ -529,7 +529,7 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   const link=document.createElement("a");
   link.className="tag ary-search-mp3-save";
   link.href=file.href;
-  link.download=(String(item.title||"aryanzz-audio").replace(/[^\\p{L}\\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
+  link.download=(String(item.title||"aryanzz-audio").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
   link.textContent="⬇ Simpan MP3";
   feedback.replaceChildren(link);
   link.click();
