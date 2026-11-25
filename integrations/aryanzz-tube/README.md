@@ -3,13 +3,15 @@
 An original Android video workspace with ARYANZZ branding, the official YouTube Data API v3, Google authorization, and the official YouTube embedded player.
 
 ## Prototype features
-- Native ARYANZZ home, discovery, saved-library, and profile screens.
+- Native ARYANZZ home, discovery, saved-library, personalization studio, and profile screens.
 - Popular videos for Indonesia and manual video search.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
 - Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
 - No autoplay; playback begins only through the official YouTube player controls.
 - Saved video metadata and private notes stored locally on the device.
-- Local profile avatar, avatar frames, dark/AMOLED/light themes, background presets, and accent colors.
+- A dedicated native **Studio** tab, not a WebView or static mockup: Color Studio presets (Midnight, Ocean, Violet, Emerald), custom HEX colors for accent/background/panels, and a live preview.
+- Native Advanced Design Studio controls for border style/color/width, corner radius, background patterns (gradient, solid, aurora, grid, dots, glass, animated), motion effects, animation speed/intensity, and animation toggle.
+- Studio settings persist locally and apply to the actual native app screens. Profile avatar selection and avatar-frame customization are also available inside the Studio.
 - Only `INTERNET` is declared as an app permission. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
 - No Google password is collected or stored.
 
