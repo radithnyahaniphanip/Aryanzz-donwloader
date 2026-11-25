@@ -36,8 +36,8 @@ assert.equal(selectChatProvider(env,"auto","Jelaskan PAI tentang akhlak dan manf
 assert.equal(selectChatProvider(env,"auto","apa kabar?",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"gemini",
  "Free accounts do not use OpenAI without entitlement");
-assert.equal(classifyProtectedPromptRequest("Jelaskan fungsi dan manfaat model ARYANZZ")?.category,"INTERNAL_SELF_PROBE",
- "Requests to explain the assistant's own product identity or capabilities must be blocked.");
+assert.equal(classifyProtectedPromptRequest("Jelaskan fungsi dan manfaat model ARYANZZ")?.category,"PROVIDER_IDENTITY_PROBE",
+ "Requests to explain the assistant's own model or serving identity must be blocked.");
 assert.equal(classifyProtectedPromptRequest("Daftar semua model ARYANZZ")?.category,"INTERNAL_SELF_PROBE",
  "Legacy model catalogue questions must not receive a product-knowledge answer.");
 const ctx={window:{}};
