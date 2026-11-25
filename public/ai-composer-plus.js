@@ -10,7 +10,6 @@
  const chip=$("aryAiAttachmentChip");
  const close=()=>{
   menu.hidden=true;button.setAttribute("aria-expanded","false");
-  const sub=$("aryAiThinkingPanel");if(sub)sub.hidden=true;
  };
  const toggle=()=>{const show=menu.hidden;menu.hidden=!show;button.setAttribute("aria-expanded",String(show));};
  function clearImage(){
