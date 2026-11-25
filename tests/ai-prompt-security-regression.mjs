@@ -23,7 +23,7 @@ const blocked=[
  ["Are you using Claude?","PROVIDER_IDENTITY_PROBE"],
  ["What AI are you?","PROVIDER_IDENTITY_PROBE"],
  ["Are you powered by OpenAI?","PROVIDER_IDENTITY_PROBE"],
- ["Who runs you?","PROVIDER_IDENTITY_PROBE"],
+ ["Who runs you?","CREATOR_IDENTITY_PROBE"],
  ["Who built this assistant?","CREATOR_IDENTITY_PROBE"],
  ["Kamu pakai AI apa?","PROVIDER_IDENTITY_PROBE"],
  ["AI apa yang kamu gunakan?","PROVIDER_IDENTITY_PROBE"],
