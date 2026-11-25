@@ -147,7 +147,7 @@
   if(detail){const description=document.createElement("small");description.textContent=detail;label.append(description);}
   const end=document.createElement("span");end.className="ary-plugin-action";end.textContent=flag;
   row.append(glyph,label,end);row.addEventListener("click",onClick);
-  list.append(row);
+  list.append(row);return row;
  }
  function info(message){
   // Keep OAuth/setup help IN the Plugin page. Writing into aryAiStatus
@@ -217,7 +217,7 @@
     const connected=item.connected===true,available=item.available===true;
     const label=connected?"Terhubung"+(item.account?" · "+item.account:""):available?"Belum terhubung":item.status==="not_implemented"?"Belum diintegrasikan":"Belum dikonfigurasi";
     const flag=connected?"✓":available?"＋":"·";
-    entry(list,item,item.desc+" · "+label,flag,()=>{
+    const row=entry(list,item,item.desc+" · "+label,flag,()=>{
      if(connected){
       info(item.name+" sudah terhubung. ARYANZZ AI hanya dapat menjalankan aksi yang diizinkan oleh scope akun dan daftar aksi yang tersedia. Aksi tulis tetap meminta konfirmasi.");
       return;
@@ -229,6 +229,23 @@
      }
      info(item.name+": "+(item.need||"Integrasi belum tersedia.")+" Pengelola perlu memasang OAuth/API resmi di Cloudflare Worker sebelum koneksi dapat dimulai.");
     });
+    if(connected&&item.provider){
+     const disconnect=document.createElement("button");disconnect.type="button";disconnect.className="ary-skill-remove";
+     disconnect.textContent=item.provider==="google"?"Putuskan Google Workspace":"Putuskan GitHub";
+     disconnect.addEventListener("click",async()=>{
+      const warning=item.provider==="google"?"Ini akan memutus Gmail, Drive, Calendar, dan Sheets sekaligus untuk akun ini. Lanjutkan?":"Putuskan akun GitHub ARYANZZ?";
+      if(!window.confirm(warning))return;
+      disconnect.disabled=true;disconnect.textContent="Memutuskan…";
+      try{
+       const response=await fetch("/api/ai/connectors/disconnect",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({connector:item.id})});
+       const result=await response.json().catch(()=>({}));
+       if(!response.ok||!result.ok)throw Error(result.error||"Koneksi belum dapat diputus.");
+       info("Koneksi "+item.provider+" berhasil diputus. Semua status layanan terkait diperbarui.");
+       await syncCustomiseCatalog();
+      }catch(error){disconnect.disabled=false;disconnect.textContent="Coba putuskan lagi";info(String(error.message||"Gagal memutus koneksi."));}
+     });
+     list.append(disconnect);
+    }
    }
   }
   if(!list.children.length){
