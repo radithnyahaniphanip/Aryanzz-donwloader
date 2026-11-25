@@ -77,9 +77,9 @@ assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,
 const {publicAiCatalog,modelCapabilityGuide,tierUpgradeHint,researchPageBudget}=await import("../src/ai-models.js");
 const freeAccount={active:false,tier:"free",period:"free"},maxAccount={active:true,tier:"max",period:"yearly"};
 const freeGuides=publicAiCatalog(freeAccount).guides,paidGuides=publicAiCatalog(maxAccount).guides;
-assert.equal(freeGuides.length,120);assert.equal(paidGuides.length,120);
-assert.equal(freeGuides.filter(g=>g.allowed).length,3);
-assert.equal(paidGuides.filter(g=>g.allowed).length,108);
+assert.equal(freeGuides.length,104);assert.equal(paidGuides.length,104);
+assert.equal(freeGuides.filter(g=>g.allowed).length,1);
+assert.equal(paidGuides.filter(g=>g.allowed).length,92);
 assert.equal(modelCapabilityGuide(profileOf("ary22"),effortOf("basic"),freeAccount).chatCredits,0);
 assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
 assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"hourfix",effort:"astra-max"});
