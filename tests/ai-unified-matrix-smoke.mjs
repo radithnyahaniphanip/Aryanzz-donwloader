@@ -60,7 +60,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  assert.equal(video.credits,catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id).video);
  // Each mode is validated without invoking paid third-party inference.
  for(const mode of mediaModes){
-  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,Math.min(8,AI_EFFORTS.indexOf(effort)+1));
+  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,0,"Unified ARYANZZ chat never charges Credits for any reasoning depth.");
   if(mode==="image")assert.ok(imagePrice>=5);
   if(mode==="video")assert.ok(video.duration>0);
   if(mode==="voice")assert.match(source("src/ai-studio.js"),/xai\/grok-tts/);
