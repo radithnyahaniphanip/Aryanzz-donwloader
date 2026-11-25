@@ -55,6 +55,8 @@ function parseCatalogCards(html, baseUrl = SOURCE_ORIGIN) {
     if (!pageUrl) continue;
     const titleTag = firstMatch(cardHtml, /<h2\b[^>]*>([\s\S]*?)<\/h2>/i);
     const title = cleanText(titleTag) || attribute(anchor, "title");
+    const titleContainer = firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btt\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+    const seriesTitle = cleanText(titleContainer.replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/i, "")) || title;
     const imageTag = firstMatch(cardHtml, /<img\b[^>]*>/i);
     const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl);
     const episodeTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bepx\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
@@ -69,8 +71,8 @@ function parseCatalogCards(html, baseUrl = SOURCE_ORIGIN) {
       : (!isEpisode ? pageUrl : "");
     const item = {
       id: attribute(anchor, "rel") || path,
-      title,
-      latestTitle: titleAttr || title,
+      title: seriesTitle,
+      latestTitle: title || titleAttr,
       image,
       pageUrl,
       seriesUrl,
