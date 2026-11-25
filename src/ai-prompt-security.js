@@ -60,7 +60,7 @@ export function classifyProtectedPromptRequest(raw){
  const s=normalize(raw);
  if(!s)return null;
  const directSelfReference=/\b(?:kamu|anda|dirimu|diri\s+kamu|yourself|this\s+ai|this\s+assistant|the\s+assistant)\b/i.test(s);
- if(publicAryanzzCatalogQuestion(s)||directSelfIdentityProbe.test(s))
+ if(publicAryanzzCatalogQuestion(s)||directSelfIdentityProbe.test(s)||multilingualSelfCapabilityProbe.test(s))
   return {category:"INTERNAL_SELF_PROBE"};
  if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
