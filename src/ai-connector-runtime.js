@@ -92,8 +92,11 @@ export async function getAiConnectorCatalog(env,db,userId){
   let connected=!!row&&available&&hasRequiredScopes(row,item.id);
   if(connected){
    if(!tokenReadable.has(item.provider)){
-    try{await decryptValue(env,row.token_cipher,row.token_iv);tokenReadable.set(item.provider,true);}
-    catch{tokenReadable.set(item.provider,false);}
+    try{
+     const token=await decryptValue(env,row.token_cipher,row.token_iv);
+     const expiry=Number(token?.expires_at||0),expiring=expiry>0&&expiry<Date.now()+60000;
+     tokenReadable.set(item.provider,!expiring||!!token?.refresh_token);
+    }catch{tokenReadable.set(item.provider,false);}
    }
    connected=tokenReadable.get(item.provider)===true;
   }
