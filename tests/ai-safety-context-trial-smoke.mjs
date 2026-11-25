@@ -71,7 +71,7 @@ for(const kind of ["image","music","voice","video"])assert.ok(server.includes('s
 assert.ok(ui.includes("parseSavedMedia(content)")&&ui.includes("showMediaOutput(data"),"Browser must render saved media history");
 assert.ok(!html.includes("aryAiQaPanel")&&!html.includes("aryAiQaToggle"),"Remove QA testing UI entirely");
 assert.ok(!html.includes("/ai-qa-selftest.js")&&!html.includes("/ai-qa-selftest.css"));
-assert.ok(ui.includes("const trialExpiredInView=")&&ui.includes("if(trialExpiredInView()){void wallet();return;}")&&ui.includes('document.addEventListener("visibilitychange"'),
+assert.ok(ui.includes("const trialExpiredInView=")&&ui.includes("if(trialExpiredInView()){void wallet(true);return;}")&&ui.includes('document.addEventListener("visibilitychange"'),
  "An already-open AI page must refresh expired test-only credits and restore paid entitlements");
 assert.ok(server.includes("paid+temporary"),"Trial and ordinary credits should both be shown without wallet mutation");
 assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes('code:"ADMIN_ONLY"')&&server.includes('ai_moderation_resets'),
