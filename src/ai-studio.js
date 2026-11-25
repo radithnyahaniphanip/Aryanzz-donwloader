@@ -473,7 +473,7 @@ export async function handleAIStudio(request,env){
   const [persona,membership]=await Promise.all([personaFor(db,user.id),memberEntitlement(db,user.id)]);
   const balance=await visibleAiCredits(db,user,membership);
   return reply({ok:true,name:"ARYANZZ AI",identity:"Asisten AI digital",persona,balance,trial:!!membership.testOnly,membership,
-   availableModels:publicAiCatalog(membership).models,model:TEXT_MODEL,imageModel:IMAGE_MODEL});
+   availableModels:publicAiCatalog(membership).models});
  }
  if(path==="/api/ai/profile"&&request.method==="POST"){
   const saved=await savePersona(db,user.id,await bodyOf(request));
@@ -795,7 +795,7 @@ export async function handleAIStudio(request,env){
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
     mediaAction,credits:await visibleAiCredits(db,user,membership),spent:0,
-    provider:"media-action",sources:[],toolSuggestions:[]});
+    sources:[],toolSuggestions:[]});
   }
   // Music lookup uses the real public search API, not a paid generator or LLM tutorial.
    const priorMusicMessage=!file&&thread?(await db.prepare(
@@ -817,7 +817,7 @@ export async function handleAIStudio(request,env){
      db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
-     mediaLookup,credits:await visibleAiCredits(db,user,membership),spent:0,provider:"public-search",sources:[],toolSuggestions:[]});
+     mediaLookup,credits:await visibleAiCredits(db,user,membership),spent:0,sources:[],toolSuggestions:[]});
    }
    const selection=chooseModel(body,membership,{chatAccess:true});
   if(!selection.ok)return reply(selection,403);
