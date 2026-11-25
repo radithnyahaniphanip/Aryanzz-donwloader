@@ -363,8 +363,8 @@ public class MainActivity extends ComponentActivity {
 
         sectionTitle("Sedang populer", "Video populer yang tersedia untuk wilayah Indonesia");
         if (homeLoading && homeVideos.isEmpty()) body.addView(label("Mengambil video…", 13, secondaryText(), false), lp(-1, 52));
-        else if (API_KEY.trim().isEmpty()) {
-            notice("Pencarian belum diaktifkan", "Tambahkan secret YOUTUBE_DATA_API_KEY pada GitHub Actions untuk mengaktifkan katalog video resmi YouTube Data API.");
+        else if (API_KEY.trim().isEmpty() && accessToken == null) {
+            notice("Hubungkan YouTube untuk menjelajah", "Login dengan akun Google/YouTube agar ARYANZZ Tube dapat meminta data video publik. API key opsional dapat mengaktifkan katalog tanpa login.");
         } else if (homeVideos.isEmpty()) {
             notice(statusMessage.isEmpty() ? "Belum ada video untuk ditampilkan." : statusMessage,
                     "Coba muat ulang beberapa saat lagi atau gunakan kolom pencarian.");
@@ -378,8 +378,8 @@ public class MainActivity extends ComponentActivity {
 
     private void showSearch() {
         sectionTitle("Jelajah", "Cari video publik dari YouTube.");
-        if (API_KEY.trim().isEmpty()) {
-            notice("API belum dikonfigurasi", "Fitur pencarian memerlukan YouTube Data API key yang dibatasi hanya untuk YouTube Data API v3.");
+        if (API_KEY.trim().isEmpty() && accessToken == null) {
+            notice("Hubungkan akun YouTube", "Login dengan akun Google untuk mulai mencari video. Alternatifnya, pemilik aplikasi dapat memasang API key YouTube Data API.");
         }
         LinearLayout chips = row();
         chips.addView(action("Musik", surface(), accent(), () -> runSearch("musik Indonesia")), weightLp());
@@ -547,8 +547,8 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void runSearch(String query) {
-        if (API_KEY.trim().isEmpty()) {
-            statusMessage = "YouTube Data API key belum dikonfigurasi.";
+        if (API_KEY.trim().isEmpty() && accessToken == null) {
+            statusMessage = "Hubungkan akun Google / YouTube untuk mulai mencari video.";
             renderTab("search");
             return;
         }
@@ -558,11 +558,13 @@ public class MainActivity extends ComponentActivity {
         searchLoading = true;
         statusMessage = "";
         renderTab("search");
+        final String token = accessToken;
         io.execute(() -> {
             try {
                 String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
-                        + URLEncoder.encode(query, "UTF-8") + "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
-                JSONObject result = requestJson(url, null);
+                        + URLEncoder.encode(query, "UTF-8");
+                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                JSONObject result = requestJson(url, token);
                 List<Video> parsed = parseVideos(result, true);
                 main.post(() -> {
                     videos.clear(); videos.addAll(parsed); searchLoading = false;
@@ -578,14 +580,15 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void loadPopular() {
-        if (API_KEY.trim().isEmpty()) { renderTab("home"); return; }
+        if (API_KEY.trim().isEmpty() && accessToken == null) { renderTab("home"); return; }
         homeLoading = true;
         if (body != null && "home".equals(currentTab)) renderTab("home");
+        final String token = accessToken;
         io.execute(() -> {
             try {
-                String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=ID&maxResults=15&key="
-                        + URLEncoder.encode(API_KEY, "UTF-8");
-                JSONObject result = requestJson(url, null);
+                String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=ID&maxResults=15";
+                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                JSONObject result = requestJson(url, token);
                 List<Video> parsed = parseVideos(result, false);
                 main.post(() -> {
                     homeVideos.clear(); homeVideos.addAll(parsed); homeLoading = false; statusMessage = "";
@@ -788,6 +791,7 @@ public class MainActivity extends ComponentActivity {
         }
         toast("Akun berhasil dihubungkan.");
         loadMyChannel();
+        loadPopular();
     }
 
     private void loadMyChannel() {
