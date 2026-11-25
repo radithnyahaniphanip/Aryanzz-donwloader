@@ -33,15 +33,21 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@latest
       - name: Create / reuse free Cloudflare Pages project
+        id: pages_project
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || {
-            echo "::error::Cloudflare account credentials are missing from repository Secrets."
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::warning::Optional Pages deployment skipped. Add a separate CLOUDFLARE_PAGES_API_TOKEN with Account -> Cloudflare Pages -> Edit. The existing Worker token is intentionally not reused."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID is missing from repository Secrets."
             exit 1
-          }
+          fi
           PROJECT="aryanzz-access-alternate"
           PROJECT_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT"
           STATUS=$(curl --silent --show-error --max-time 20 \
@@ -53,16 +59,19 @@ jobs:
           fi
           if [ "$STATUS" = "200" ] && jq -e '.success and .result.name == "aryanzz-access-alternate"' /tmp/aryanzz-pages-auth.json >/dev/null; then
             echo "Using existing free Cloudflare Pages project."
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           elif [ "$STATUS" = "404" ]; then
             echo "Creating Cloudflare Pages fallback project."
             wrangler pages project create "$PROJECT" --production-branch main
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Cloudflare Pages lookup returned unexpected HTTP $STATUS; see Cloudflare account access and API status."
             exit 1
           fi
       - name: Deploy Pages assets and same-origin private API Service Binding
+        if: steps.pages_project.outputs.ready == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
@@ -71,6 +80,7 @@ jobs:
           # wrangler.toml. No backend token/secret is copied to Pages.
           wrangler pages deploy ../public --project-name aryanzz-access-alternate --branch main
       - name: Verify HTML and same-origin backend over pages.dev
+        if: steps.pages_project.outputs.ready == 'true'
         run: |
           set -euo pipefail
           SITE="https://aryanzz-access-alternate.pages.dev"
