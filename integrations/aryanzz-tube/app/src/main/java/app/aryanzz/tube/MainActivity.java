@@ -153,7 +153,9 @@ public class MainActivity extends ComponentActivity {
         static Video fromJson(JSONObject o) {
             Video video = new Video(o.optString("id"), o.optString("title"), o.optString("channel"),
                     o.optString("thumbnail"), o.optString("views"));
-            video.duration = o.optString("duration", "");
+            String storedDuration = o.optString("duration", "").trim();
+            video.duration = ("null".equalsIgnoreCase(storedDuration) || "undefined".equalsIgnoreCase(storedDuration))
+                    ? "" : storedDuration;
             video.note = o.optString("note", "");
             video.statusChecked = o.optBoolean("statusChecked", false);
             video.madeForKids = o.optBoolean("madeForKids", false);
@@ -1687,7 +1689,12 @@ public class MainActivity extends ComponentActivity {
                     item.optString("uploader", item.optString("searchProvider", "YouTube")));
             String thumbnail = item.optString("thumbnail", item.optString("thumbnail_url", ""));
             if (thumbnail.isEmpty()) thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
-            String duration = parseDurationLabel(item.opt("duration"));
+            Object durationValue = item.has("duration") && item.opt("duration") != JSONObject.NULL
+                    ? item.opt("duration")
+                    : item.has("durationSeconds") && item.opt("durationSeconds") != JSONObject.NULL
+                    ? item.opt("durationSeconds")
+                    : item.opt("lengthSeconds");
+            String duration = parseDurationLabel(durationValue);
             String views = item.optString("views", "").trim();
             Video video = new Video(id, title, channel, thumbnail, views);
             video.duration = duration;
@@ -1798,26 +1805,38 @@ public class MainActivity extends ComponentActivity {
 
     private void loadVideoDurations(List<Video> list) throws Exception {
         if (list == null || list.isEmpty()) return;
-        StringBuilder ids = new StringBuilder();
+        final int batchSize = 15;
+        List<Video> missing = new ArrayList<>();
         for (Video video : list) {
-            if (video == null || video.id == null || video.id.isEmpty()
-                    || (video.duration != null && !video.duration.isEmpty())) continue;
-            if (ids.length() > 0) ids.append(",");
-            ids.append(video.id);
+            if (video == null || video.id == null || !video.id.matches("[A-Za-z0-9_-]{11}")) continue;
+            if (video.duration == null || video.duration.trim().isEmpty()
+                    || "null".equalsIgnoreCase(video.duration.trim())
+                    || "undefined".equalsIgnoreCase(video.duration.trim())) {
+                video.duration = "";
+                missing.add(video);
+            }
         }
-        if (ids.length() == 0) return;
-        String endpoint = YOUTUBE_METADATA_URL + "?ids=" + URLEncoder.encode(ids.toString(), "UTF-8");
-        JSONObject response = requestJson(endpoint, null);
-        JSONArray items = response.optJSONArray("items");
-        if (items == null) return;
-        for (Video video : list) {
-            if (video == null || (video.duration != null && !video.duration.isEmpty())) continue;
-            for (int i = 0; i < items.length(); i++) {
-                JSONObject item = items.optJSONObject(i);
-                if (item == null || !video.id.equals(item.optString("id"))) continue;
-                int seconds = item.optInt("durationSeconds", 0);
-                if (seconds > 0) video.duration = formatDuration(seconds);
-                break;
+        for (int start = 0; start < missing.size(); start += batchSize) {
+            int end = Math.min(start + batchSize, missing.size());
+            StringBuilder ids = new StringBuilder();
+            for (int i = start; i < end; i++) {
+                if (ids.length() > 0) ids.append(",");
+                ids.append(missing.get(i).id);
+            }
+            String endpoint = YOUTUBE_METADATA_URL + "?ids=" + URLEncoder.encode(ids.toString(), "UTF-8");
+            JSONObject response = requestJson(endpoint, null);
+            JSONArray items = response.optJSONArray("items");
+            if (items == null) continue;
+            for (int i = start; i < end; i++) {
+                Video video = missing.get(i);
+                for (int j = 0; j < items.length(); j++) {
+                    JSONObject item = items.optJSONObject(j);
+                    if (item == null || !video.id.equals(item.optString("id"))) continue;
+                    int seconds = item.optInt("durationSeconds", 0);
+                    if (seconds <= 0) seconds = parseDurationSeconds(item.optString("duration", ""));
+                    if (seconds > 0 && seconds <= 86400) video.duration = formatDuration(seconds);
+                    break;
+                }
             }
         }
     }
