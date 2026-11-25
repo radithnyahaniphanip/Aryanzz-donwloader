@@ -112,7 +112,7 @@ const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequ
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:"free"},free={mode:"basic",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let membership={active:false,tier:"free"},free={mode:"unified",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 let walletLoading=false,walletRefreshPending=false;
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
@@ -199,45 +199,17 @@ function updateCredits(value){
  $("aryAiCreditLabel").textContent="Credits";
 }
 function resetLabel(){
- return membership.active?"Saldo "+credits+" Credits. Pilih tingkat kemampuan sesuai kebutuhan.":"Chat Dasar ARYANZZ 2.2 gratis. Penalaran lanjutan memerlukan Membership dan Credits; fitur media memiliki biaya atau kuota tersendiri.";
+ return "Semua percakapan memakai satu model dan standar kemampuan yang sama. Kedalaman pemrosesan menyesuaikan tugas secara otomatis; fitur media mengikuti ketersediaan layanan dan Credits.";
 }
 function buildChoices(){
- const models=Array.isArray(catalog.models)&&catalog.models.length?catalog.models:[{
-  id:"ary22",name:"ARYANZZ 2.2",minPeriod:"free",minTier:"free",freeChat:true,unlocked:true,
-  description:"Chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat."
- }];
- const previous=modelChoice.value||"ary22";
  modelChoice.replaceChildren();
- for(const model of models){
-  const option=document.createElement("option");option.value=model.id;
-  option.textContent=model.name+(model.unlocked?(model.freeChat?" · Dasar gratis":""):" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
-  option.disabled=!model.unlocked;
-  option.dataset.description=String(model.description||"");
-  option.dataset.period=String(model.minPeriod||"free");
-  option.dataset.tier=String(model.minTier||"free");
-  modelChoice.append(option);
- }
- const preferred=!membership.active?"ary22":catalog.access?.featuredModelId||"topux";
- const chosen=preferencesLoaded&&models.some(p=>p.id===previous&&p.unlocked)?previous:
-  models.some(p=>p.id===preferred&&p.unlocked)?preferred:
-  models.find(p=>p.unlocked)?.id||"ary22";
- modelChoice.value=chosen;
- updateCredits(credits);
- const video=mode.value==="video";
- const prevEffort=effortChoice.value;
+ const modelOption=document.createElement("option");modelOption.value="ary22";modelOption.textContent="ARYANZZ AI";
+ modelChoice.append(modelOption);modelChoice.value="ary22";
  effortChoice.replaceChildren();
- const model=models.find(p=>p.id===modelChoice.value);
- for(const effort of catalog.efforts||[]){
-  const option=document.createElement("option");option.value=effort.id;
-  const allowed=effort.id==="basic"?!!model?.freeChat:membership.active&&effort.unlocked!==false;
-  option.disabled=!allowed;
-  option.textContent=effort.label+(allowed?"":" 🔒 Membership");
-  option.dataset.detail=String(effort.detail||effort.guide?.use||"");
-  effortChoice.append(option);
- }
- const oldOption=[...effortChoice.options].find(o=>o.value===prevEffort&&!o.disabled);
- effortChoice.value=oldOption?.value||[...effortChoice.options].find(o=>!o.disabled)?.value||"basic";
- if(videoControls)videoControls.hidden=!video;
+ const effortOption=document.createElement("option");effortOption.value="high";effortOption.textContent="Otomatis";
+ effortChoice.append(effortOption);effortChoice.value="high";
+ updateCredits(credits);
+ if(videoControls)videoControls.hidden=mode.value!=="video";
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
  const videoOpt=mode.querySelector('option[value="video"]');
@@ -246,8 +218,6 @@ function buildChoices(){
  if(voiceOpt){voiceOpt.disabled=false;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ MP3 Voice · perlu aktivasi";}
  const musicOpt=mode.querySelector('option[value="music"]');
  if(musicOpt){musicOpt.disabled=false;musicOpt.textContent=musicEnabled?"🎹 Musik original MP3":"🎹 Musik MP3 · perlu aktivasi";}
- // Free accounts with welcome credits may generate images at Low effort.
- renderModelPicker();
  updateCost();
 }
 async function wallet(force=false){
@@ -401,18 +371,13 @@ function updateCost(){
   referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?((localVisualOnly||freeVisualIntent(text))?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
-  !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
- const basicFree=unmeteredChat&&effortChoice.value==="basic";
+ const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&modelChoice.value==="ary22";
+ const basicFree=unmeteredChat;
  const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||freeVisualIntent(text));
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=basicFree?0:cost;
- $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(basicFree?"Gambar rumus PNG · Dasar gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):basicFree?"Dasar gratis · penalaran lanjutan terkunci":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
- $("aryAiSend").title=basicFree?"Kirim chat Dasar gratis":"Proses ("+displayedCost+" Credits)";
- const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
- const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
- $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
- renderTierGuide();
+ $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(basicFree?"Gambar rumus PNG · gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):basicFree?"Chat gratis · kemampuan terpadu":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
+ $("aryAiSend").title=basicFree?"Kirim pesan · chat gratis":"Proses ("+displayedCost+" Credits)";
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
@@ -1520,8 +1485,8 @@ async function send(){
     if(data.freeMode&&data.free){free=data.free;updateCredits(data.credits);}
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
-     data.unmetered?"Chat Dasar gratis · tersimpan dalam riwayat.":
-     data.freeMode?"Chat Dasar gratis.":
+     data.unmetered?"Chat gratis · kemampuan terpadu. Tersimpan dalam riwayat.":
+     data.freeMode?"Chat gratis.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.fallbackReason==="FREE_BACKUP_CURRENT_MESSAGE_ONLY"?"Jawaban tersimpan. Model cadangan gratis hanya menerima pesan saat ini, tanpa riwayat atau memori.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
