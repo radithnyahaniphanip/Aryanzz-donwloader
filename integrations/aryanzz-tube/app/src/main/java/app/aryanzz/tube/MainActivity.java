@@ -242,7 +242,7 @@ public class MainActivity extends ComponentActivity {
         if ("light".equals(theme) || "amoled".equals(theme) || !prefs.getBoolean("design_enabled", false)) {
             return new ColorDrawable(pageBackground());
         }
-        int a = pageBackground();
+        int a = parseColorOr(prefs.getString("design_bg_a", "#101b2b"), pageBackground());
         int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
         return new StudioBackgroundDrawable(
                 prefs.getString("design_bg_style", "gradient"), a, b, accent(),
@@ -488,6 +488,7 @@ public class MainActivity extends ComponentActivity {
             case "profile": showProfile(); break;
             default: showHome(); break;
         }
+        if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
     }
 
     private void sectionTitle(String title, String subtitle) {
@@ -820,6 +821,8 @@ public class MainActivity extends ComponentActivity {
             if ("accent_hex".equals(key) || "background_hex".equals(key) || "surface_hex".equals(key)) {
                 editor.putBoolean("studio_custom_colors", true);
             }
+            if ("background_hex".equals(key)) editor.putString("design_bg_a", value.toLowerCase());
+            if ("design_bg_a".equals(key)) editor.putString("background_hex", value.toLowerCase());
             editor.apply();
             updateStudioPreview();
             if (studioStatus != null) studioStatus.setText(title + " diperbarui. Tekan Terapkan untuk memakai perubahan.");
@@ -887,8 +890,8 @@ public class MainActivity extends ComponentActivity {
 
     private void updateStudioPreview() {
         if (studioPreview == null) return;
-        int a = prefs.getBoolean("studio_custom_colors", false)
-                ? parseColorOr(prefs.getString("background_hex", "#080d1c"), pageBackground()) : pageBackground();
+        int a = parseColorOr(prefs.getString("design_bg_a",
+                prefs.getString("background_hex", "#080d1c")), pageBackground());
         int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
         GradientDrawable preview = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{a, b});
