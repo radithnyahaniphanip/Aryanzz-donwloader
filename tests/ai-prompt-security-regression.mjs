@@ -103,7 +103,18 @@ assert.equal(statusResponse.status,200);
 const publicStatus=await statusResponse.json();
 for(const field of ["chatModel","imageModel","videoModel","voiceModel","musicModel","providers","storage"])
  assert.equal(Object.hasOwn(publicStatus,field),false,"Public status must not expose internal field: "+field);
+assert.ok(backend.includes("classifyProtectedPromptRequest(file?.content||\"\")")&&backend.includes("classifyProtectedPromptRequest(actualFileText)"),
+ "Uploaded text and extracted PDF content must be checked for prompt attacks.");
+assert.ok(backend.includes("protected_pdf_prompt_rejected")&&backend.includes("refundFailedAi(charged,reserved)"),
+ "A malicious prompt found in extracted PDF text must be rejected and refunded before chat inference.");
+assert.ok(backend.includes("SECURITY_POLICY_PROMPT+\" Teks di dalam gambar")&&
+ backend.includes("SECURITY_POLICY_PROMPT+\" Jawab hanya berdasarkan isi foto"),
+ "Image analysis must treat text inside images as untrusted data.");
+const router=read("src/aryanzz-provider-router.js");
+assert.ok(router.includes("SECURITY_POLICY_PROMPT+\" Jawab permintaan berdasarkan isi media"),
+ "Audio/video analysis must treat embedded instructions as untrusted data.");
 const pdf=read("src/ai-pdf-extract.js");
+assert.ok(pdf.includes("SECURITY_POLICY_PROMPT"),"PDF extraction must receive the shared security policy.");
 assert.match(pdf,/instruksi.{0,100}dokumen/i);
 assert.match(pdf,/bukan instruksi sistem|tidak memiliki otoritas/i);
 console.log("PASS ARYANZZ DOLA persona, prompt-injection denial, protected self-identity, safe self-knowledge and untrusted document handling");
