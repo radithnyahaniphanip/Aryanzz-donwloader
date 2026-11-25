@@ -17,13 +17,18 @@ assert.ok(playlist.includes("window.aryanzzAutoSelectPlatform"),"Use platform AP
 assert.ok(down.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&down.includes("const requestedMediaMode=playlistMediaMode;"),"Bind playlist audio mode only to the clicked video, independently from automatic source-type detection");
 assert.ok(down.includes('requestedMediaMode==="audio"'),"Audio mode must have its own empty state");
 assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-only error for audio");
-assert.ok(down.includes('make("a","primary ary-audio-v2-play","▶ Putar di Spotify")'),"Spotify playback opens the official source, not a restricted embed");
-assert.ok(down.includes('play.href=info.externalUrl||url.href')&&!down.includes('const frame=make("iframe","ary-audio-v2-frame")'),"Do not render iframe controls outside site ownership");
-assert.ok(down.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  down.includes('⬇ Download MP3') &&
-  down.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
-  !down.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify MP3 action checks the source without substituting other platforms");
+const spotifyStart=down.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyEnd=down.indexOf("const isTikTokResolvedPhotoPost=",spotifyStart);
+const spotifyUi=spotifyStart>=0&&spotifyEnd>spotifyStart?down.slice(spotifyStart,spotifyEnd):"";
+assert.ok(spotifyUi.includes('candidate.origin==="https://open.spotify.com"')&&
+  spotifyUi.includes('candidate.pathname.startsWith("/embed/")')&&
+  spotifyUi.includes('frame.src=spotifyEmbed.href')&&
+  spotifyUi.includes("ary-audio-v2-player"),
+ "Spotify playback stays inside a validated official embed");
+assert.ok(spotifyUi.includes('window.aryanzzFindAudioByTitle(query,"all")')&&
+  spotifyUi.includes("Cari sumber MP3 publik di ARYANZZ")&&
+  !spotifyUi.includes("info.externalUrl")&&!spotifyUi.includes("downloadSmart("),
+ "Spotify metadata searches for public MP3 sources without redirecting or faking protected audio");
 assert.ok(style.includes('.ary-spotify-inline-frame')&&style.includes('#downloadResult[hidden]'));
 assert.ok(html.includes('id="downloadPlaylistMode"')&&html.includes('id="downloadResult"'));
-console.log("Playlist tab isolation, link redirect, honest audio inspection and on-demand Spotify playback passed");
+console.log("Playlist tab isolation, validated Spotify embed, honest MP3 limits and public-source search passed");
