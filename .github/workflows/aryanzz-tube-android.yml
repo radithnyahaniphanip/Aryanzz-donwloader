@@ -2,7 +2,7 @@ name: ARYANZZ Tube Android APK
 
 on:
   push:
-    branches: [main, feature/aryanzz-tube-native-android]
+    branches: [main]
     paths:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
