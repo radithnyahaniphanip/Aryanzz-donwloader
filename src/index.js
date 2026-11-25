@@ -11,6 +11,7 @@ import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
+import { handleDonghuaApi } from "./donghua-catalog.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const DEFAULT_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev";
@@ -4505,6 +4506,7 @@ const workerHandler = {async fetch(request,env){
       return json({ok:false,error:"Pemeriksaan pembaruan belum tersedia."},503);
     }
   }
+  if(url.pathname==="/api/donghua/catalog"||url.pathname==="/api/donghua/episodes")return handleDonghuaApi(request);
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
