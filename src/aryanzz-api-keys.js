@@ -90,7 +90,7 @@ export async function handleAryanzzPublicAPI(request,env){
  let body;try{const raw=await request.text();if(raw.length>15500)return reply({ok:false,error:"Payload melebihi 15 KB."},413);body=JSON.parse(raw);}catch{return reply({ok:false,error:"JSON tidak valid."},400);}
  const requested=providerOf(body?.model||"auto"),messages=safeMessages(body?.messages);
  if(!requested||!messages)return reply({ok:false,error:"Model atau messages tidak valid."},400);
- const protectedRequest=messages.filter(m=>m.role==="user").map(m=>classifyProtectedPromptRequest(m.content)).find(Boolean);
+ const protectedRequest=messages.map(m=>classifyProtectedPromptRequest(m.content)).find(Boolean);
  if(protectedRequest){
   console.warn("[ARYANZZ_API] protected_prompt_rejected",protectedRequest.category);
   return reply({ok:false,code:"AI_SECURITY_BLOCKED",error:AI_SECURITY_BLOCK_MESSAGE},403);
