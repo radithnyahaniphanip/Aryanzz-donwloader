@@ -116,9 +116,7 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" build-artifacts/aryanzz-tube.apk --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" build-artifacts/aryanzz-tube.apk --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE
-
-Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" build-artifacts/aryanzz-tube.apk --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
           fi
       - uses: actions/upload-artifact@v4
         with:
