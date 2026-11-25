@@ -5,7 +5,7 @@ import {PassThrough} from "node:stream";
 import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
 const require=createRequire(import.meta.url);
-const {createYoutubeMp4Service,idValid,heightValid,actualHeights}=
+const {createYoutubeMp4Service,idValid,heightValid,actualHeights,metadataAccessIssue,downloadAccessIssue}=
   require("../integrations/scrapr-bridge/youtube-mp4.cjs");
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 assert.equal(idValid("dQw4w9WgXcQ"),true);
@@ -13,6 +13,14 @@ assert.equal(idValid("http://127.0.0.1"),false);
 assert.equal(idValid("abc"),false);
 assert.equal(heightValid(1080),true);
 assert.equal(heightValid(9999),false);
+assert.equal(metadataAccessIssue("Sign in to confirm you are not a bot").code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+assert.equal(metadataAccessIssue("Sign in to confirm your age").code,"YOUTUBE_SOURCE_RESTRICTED");
+assert.equal(metadataAccessIssue("HTTP Error 429: Too Many Requests").retryAfterSeconds,300);
+assert.equal(metadataAccessIssue("HTTP Error 403: Forbidden").code,"YOUTUBE_METADATA_ACCESS_DENIED");
+assert.equal(downloadAccessIssue("ERROR: HTTP Error 403: Forbidden").code,"YOUTUBE_STREAM_ACCESS_DENIED");
+assert.equal(downloadAccessIssue("ERROR: HTTP Error 429: Too Many Requests").retryable,true);
+assert.equal(downloadAccessIssue("Sign in to confirm you are not a bot").retryAfterSeconds,90);
+assert.equal(downloadAccessIssue("This video is private").retryable,false);
 assert.deepEqual(actualHeights({formats:[
   {ext:"mp4",height:720,vcodec:"avc1",acodec:"none"},
   {ext:"mp4",height:1080,vcodec:"avc1",acodec:"none"},
@@ -110,7 +118,7 @@ assert.ok(worker.includes("YOUTUBE_HD_BUCKETS"),"Rate-limit public metadata and 
 assert.ok(client.includes("addRailwayYoutubeMp4Panel"));
 assert.ok(client.includes("/api/scrapr/youtube/mp4/qualities?id="));
 assert.ok(client.includes("/api/scrapr/youtube/mp4/jobs"));
-assert.ok(client.includes("retryAfterSeconds")&&client.includes("coba lagi setelah sekitar "),
+assert.ok(client.includes("retryAfterSeconds")&&client.includes("coba lagi setelah sekitar ")&&client.includes("state.errorCode")&&client.includes("state.retryable"),
   "MP4 UI should show the actual YouTube verification cooldown instead of asking users to retry blindly");
 assert.ok(client.includes('height==="no-upscale"')===false);
 assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&client.includes("addRailwayYoutubeMp4Panel(box,url.href"),"Railway MP4 must be visible on pasted YouTube links, even when hybrid provider has no formats");
