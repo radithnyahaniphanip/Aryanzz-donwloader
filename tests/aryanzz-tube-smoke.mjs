@@ -54,7 +54,7 @@ assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed
 assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
-assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("temporary CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
+assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
 assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
