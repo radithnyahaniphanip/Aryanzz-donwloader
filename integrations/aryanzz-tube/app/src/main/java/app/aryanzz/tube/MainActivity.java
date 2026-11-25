@@ -102,6 +102,7 @@ public class MainActivity extends ComponentActivity {
     private final List<Video> savedVideos = new ArrayList<>();
     private final List<DonghuaItem> donghuaItems = new ArrayList<>();
     private boolean donghuaLoading = false;
+    private boolean donghuaLoaded = false;
     private boolean donghuaHasMore = true;
     private int donghuaPage = 0;
     private String donghuaQuery = "";
@@ -620,7 +621,7 @@ public class MainActivity extends ComponentActivity {
             body.addView(action("Muat lainnya", surface(), accent(),
                     () -> loadDonghuaCatalog(true)), lp(-1, 40));
         }
-        if (donghuaPage == 0 && !donghuaLoading) loadDonghuaCatalog(false);
+        if (!donghuaLoaded && !donghuaLoading) loadDonghuaCatalog(false);
     }
 
     private void submitDonghuaSearch() {
@@ -635,6 +636,7 @@ public class MainActivity extends ComponentActivity {
         donghuaLoading = true;
         donghuaError = "";
         if (!append) {
+            donghuaLoaded = false;
             donghuaItems.clear();
             donghuaPage = 0;
             donghuaHasMore = true;
@@ -672,6 +674,7 @@ public class MainActivity extends ComponentActivity {
                 donghuaHasMore = nextHasMore;
                 donghuaError = parsed.isEmpty() ? finalError : "";
                 donghuaLoading = false;
+                donghuaLoaded = true;
                 if ("donghua".equals(currentTab)) renderTab("donghua");
             });
         });
