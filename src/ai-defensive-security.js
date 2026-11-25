@@ -10,9 +10,9 @@ const object=value=>value&&typeof value==="object"&&!Array.isArray(value)?value:
 const clean=value=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,160);
 const yes=value=>value===true||value===1||value==="true";
 const bytes=value=>Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Number(value)||0));
-const riskLabel=score=>score>=7?"TINGGI":score>=4?"SEDANG":"RENDAH";
+const riskLabel=score=>score>=4?"TINGGI":score>=2?"SEDANG":"RENDAH";
 const report=(title,findings=[],facts={})=>{
- const score=Math.min(10,findings.reduce((n,item)=>n+(item.severity==="high"?3:item.severity==="medium"?2:1),0));
+ const score=Math.min(10,findings.reduce((n,item)=>n+(item.severity==="high"?4:item.severity==="medium"?2:0),0));
  return {title,risk:riskLabel(score),score,findings, facts};
 };
 const knownPorts={
