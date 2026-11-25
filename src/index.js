@@ -4457,6 +4457,25 @@ const workerHandler = {async fetch(request,env){
     if(body.byteLength>2097152)return json({ok:false,error:"Ukuran tes upload terlalu besar."},413);
     return json({ok:true,received:body.byteLength});
   }
+  if(url.pathname==="/api/tube/update"&&request.method==="GET"){
+    try{
+      const releaseResponse=await fetch("https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/latest",{
+        headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Tube-Update-Check"}
+      });
+      if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release",currentVersionCode:0});
+      if(!releaseResponse.ok)return json({ok:false,error:"Tidak dapat memeriksa rilis ARYANZZ Tube."},503);
+      const release=await releaseResponse.json();
+      const match=String(release.tag_name||"").match(/^aryanzz-tube-(\d+)$/);
+      const apk=(Array.isArray(release.assets)?release.assets:[]).find(asset=>asset.name==="aryanzz-tube.apk");
+      if(!match||!apk||!apk.browser_download_url)return json({ok:true,available:false,reason:"release_asset_missing",currentVersionCode:0});
+      const versionCode=Number(match[1]);
+      const digest=String(apk.digest||"").replace(/^sha256:/i,"").toLowerCase();
+      return json({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
+    }catch(error){
+      console.error("[ARYANZZ_TUBE_UPDATE] manifest_unavailable",error instanceof Error?error.name:"unknown");
+      return json({ok:false,error:"Pemeriksaan pembaruan belum tersedia."},503);
+    }
+  }
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);

@@ -1,0 +1,56 @@
+plugins {
+    id "com.android.application"
+}
+
+def youtubeApiKey = (project.findProperty("YOUTUBE_API_KEY") ?: System.getenv("YOUTUBE_API_KEY") ?: "").toString()
+def escapedApiKey = youtubeApiKey.replace("\\", "\\\\").replace('"', '\\"')
+def signingStorePath = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
+def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
+def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
+def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
+def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword].every { it != null && !it.isEmpty() }
+def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+
+android {
+    namespace "app.aryanzz.tube"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "app.aryanzz.tube"
+        minSdk 24
+        targetSdk 35
+        versionCode ciVersionCode
+        versionName "0.1.${ciVersionCode}"
+        buildConfigField "String", "YOUTUBE_API_KEY", '"' + escapedApiKey + '"'
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(signingStorePath)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-auth:22.0.0"
+    implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.core:core:1.15.0"
+}

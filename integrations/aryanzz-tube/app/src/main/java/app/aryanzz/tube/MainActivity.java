@@ -1,0 +1,1721 @@
+package app.aryanzz.tube;
+
+import android.accounts.Account;
+import android.app.Dialog;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.text.InputType;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Build;
+import android.provider.Settings;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.ComponentActivity;
+import androidx.core.content.FileProvider;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest;
+import com.google.android.gms.common.api.Scope;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends ComponentActivity {
+    private static final String SCOPE_YOUTUBE = "https://www.googleapis.com/auth/youtube.readonly";
+    private static final int REQUEST_AVATAR = 7104;
+    private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
+    private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
+    private static final String PREFS = "aryanzz_tube_preferences";
+    private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
+
+    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<Video> videos = new ArrayList<>();
+    private final List<Video> homeVideos = new ArrayList<>();
+    private final List<Video> savedVideos = new ArrayList<>();
+
+    private LinearLayout root, body, nav;
+    private EditText searchInput;
+    private String currentTab = "home";
+    private String accessToken;
+    private Account connectedAccount;
+    private String channelTitle = "";
+    private String statusMessage = "";
+    private boolean homeLoading = false;
+    private boolean searchLoading = false;
+    private ActivityResultLauncher<IntentSenderRequest> authorizationLauncher;
+    private SharedPreferences prefs;
+    private LinearLayout studioPreview;
+    private TextView studioPreviewTitle, studioPreviewMeta, studioPreviewButton, studioStatus;
+    private ObjectAnimator studioMotionAnimator;
+    private JSONObject pendingUpdate;
+
+    private final int BG = Color.rgb(8, 13, 23);
+    private final int CARD = Color.rgb(17, 28, 46);
+    private final int CARD_ALT = Color.rgb(22, 37, 59);
+    private final int TEXT = Color.rgb(242, 247, 255);
+    private final int MUTED = Color.rgb(157, 174, 198);
+    private final int LINE = Color.rgb(40, 59, 85);
+
+    private static class Video {
+        String id, title, channel, thumbnail, views, note = "";
+        boolean statusChecked = false, madeForKids = false, embeddable = false;
+        Video(String id, String title, String channel, String thumbnail, String views) {
+            this.id = id; this.title = title; this.channel = channel;
+            this.thumbnail = thumbnail; this.views = views;
+        }
+        JSONObject toJson() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", id); o.put("title", title); o.put("channel", channel);
+                o.put("thumbnail", thumbnail); o.put("views", views); o.put("note", note);
+                o.put("statusChecked", statusChecked); o.put("madeForKids", madeForKids); o.put("embeddable", embeddable);
+            } catch (Exception ignored) {}
+            return o;
+        }
+        static Video fromJson(JSONObject o) {
+            Video video = new Video(o.optString("id"), o.optString("title"), o.optString("channel"),
+                    o.optString("thumbnail"), o.optString("views"));
+            video.note = o.optString("note", "");
+            video.statusChecked = o.optBoolean("statusChecked", false);
+            video.madeForKids = o.optBoolean("madeForKids", false);
+            video.embeddable = o.optBoolean("embeddable", false);
+            return video;
+        }
+    }
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        loadSavedVideos();
+        authorizationLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartIntentSenderForResult(), result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                        try {
+                            AuthorizationResult authorization = Identity.getAuthorizationClient(this)
+                                    .getAuthorizationResultFromIntent(result.getData());
+                            acceptAuthorization(authorization);
+                        } catch (Exception e) {
+                            toast("Login Google belum berhasil: " + safeMessage(e));
+                        }
+                    } else {
+                        toast("Login dibatalkan.");
+                    }
+                });
+        applySystemBars();
+        buildShell();
+        renderTab("home");
+        if (!API_KEY.trim().isEmpty()) loadPopular();
+        checkForUpdates(false);
+    }
+
+    private void applySystemBars() {
+        int barColor = pageBackground();
+        getWindow().setStatusBarColor(barColor);
+        getWindow().setNavigationBarColor(barColor);
+        boolean light = "light".equals(prefs.getString("theme", "dark"));
+        getWindow().getDecorView().setSystemUiVisibility(light
+                ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private int parseColorOr(String value, int fallback) {
+        try {
+            if (value != null && value.matches("#[0-9a-fA-F]{6}")) return Color.parseColor(value);
+        } catch (Exception ignored) {}
+        return fallback;
+    }
+
+    private boolean isLightColor(int color) {
+        double luminance = (0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color)) / 255.0;
+        return luminance > 0.58;
+    }
+
+    private int accent() {
+        if (prefs.getBoolean("studio_custom_colors", false)) {
+            return parseColorOr(prefs.getString("accent_hex", "#8b5cf6"), Color.rgb(139, 92, 246));
+        }
+        String value = prefs.getString("accent", "blue");
+        switch (value) {
+            case "cyan": return Color.rgb(49, 211, 222);
+            case "violet": return Color.rgb(163, 116, 255);
+            case "orange": return Color.rgb(255, 157, 87);
+            case "green": return Color.rgb(75, 211, 157);
+            default: return Color.rgb(83, 139, 255);
+        }
+    }
+
+    private int pageBackground() {
+        String theme = prefs.getString("theme", "dark");
+        if ("amoled".equals(theme)) return Color.BLACK;
+        if ("light".equals(theme)) return Color.rgb(239, 244, 251);
+        if (prefs.getBoolean("studio_custom_colors", false)) {
+            return parseColorOr(prefs.getString("background_hex", "#080d1c"), BG);
+        }
+        String bg = prefs.getString("background", "midnight");
+        switch (bg) {
+            case "ocean": return Color.rgb(8, 25, 43);
+            case "aurora": return Color.rgb(19, 20, 43);
+            case "ember": return Color.rgb(34, 19, 25);
+            default: return BG;
+        }
+    }
+
+    private int surface() {
+        if ("light".equals(prefs.getString("theme", "dark"))) return Color.WHITE;
+        if ("amoled".equals(prefs.getString("theme", "dark"))) return Color.rgb(12, 12, 14);
+        if (prefs.getBoolean("studio_custom_colors", false)) {
+            return parseColorOr(prefs.getString("surface_hex", "#111c33"), CARD);
+        }
+        return CARD;
+    }
+
+    private int primaryText() {
+        return "light".equals(prefs.getString("theme", "dark")) ||
+                (prefs.getBoolean("studio_custom_colors", false) && isLightColor(pageBackground()))
+                ? Color.rgb(22, 32, 49) : TEXT;
+    }
+
+    private int secondaryText() {
+        return "light".equals(prefs.getString("theme", "dark")) ||
+                (prefs.getBoolean("studio_custom_colors", false) && isLightColor(pageBackground()))
+                ? Color.rgb(90, 105, 126) : MUTED;
+    }
+
+    private Drawable pageBackgroundDrawable() {
+        String theme = prefs.getString("theme", "dark");
+        if ("light".equals(theme) || "amoled".equals(theme) || !prefs.getBoolean("design_enabled", false)) {
+            return new ColorDrawable(pageBackground());
+        }
+        int a = parseColorOr(prefs.getString("design_bg_a", "#101b2b"), pageBackground());
+        int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
+        return new StudioBackgroundDrawable(
+                prefs.getString("design_bg_style", "gradient"), a, b, accent(),
+                getResources().getDisplayMetrics().density,
+                prefs.getInt("design_intensity", 42));
+    }
+
+    private GradientDrawable shape(int color, int stroke, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        boolean design = prefs.getBoolean("design_enabled", false);
+        int actualRadius = design ? prefs.getInt("design_radius", radius) : radius;
+        d.setCornerRadius(dp(actualRadius));
+        if (stroke != 0) {
+            int width = design ? prefs.getInt("design_border_width", 1) : 1;
+            String style = design ? prefs.getString("design_border_style", "solid") : "solid";
+            if (width > 0 && !"none".equals(style)) {
+                int border = design ? parseColorOr(prefs.getString("design_border_color", "#38536b"), stroke) : stroke;
+                if ("dashed".equals(style)) d.setStroke(dp(width), border, dp(7), dp(4));
+                else if ("dotted".equals(style)) d.setStroke(dp(width), border, dp(2), dp(4));
+                else if ("double".equals(style)) d.setStroke(dp(Math.max(2, width * 2)), border);
+                else if ("groove".equals(style)) d.setStroke(dp(width), blend(border, Color.WHITE, 0.22f));
+                else d.setStroke(dp(width), border);
+            }
+        }
+        return d;
+    }
+
+    private int blend(int from, int to, float amount) {
+        float a = Math.max(0f, Math.min(1f, amount));
+        return Color.rgb(
+                Math.round(Color.red(from) * (1f - a) + Color.red(to) * a),
+                Math.round(Color.green(from) * (1f - a) + Color.green(to) * a),
+                Math.round(Color.blue(from) * (1f - a) + Color.blue(to) * a));
+    }
+
+    private final class StudioBackgroundDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String style;
+        private final int colorA, colorB, glow;
+        private final float density;
+        private final int intensity;
+
+        StudioBackgroundDrawable(String style, int colorA, int colorB, int glow, float density, int intensity) {
+            this.style = style == null ? "gradient" : style;
+            this.colorA = colorA;
+            this.colorB = colorB;
+            this.glow = glow;
+            this.density = density;
+            this.intensity = Math.max(0, Math.min(100, intensity));
+        }
+
+        @Override public void draw(Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float w = bounds.width(), h = bounds.height();
+            if (w <= 0 || h <= 0) return;
+            paint.setAlpha(255);
+            paint.setShader("solid".equals(style) ? null :
+                    new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                            colorA, colorB, Shader.TileMode.CLAMP));
+            paint.setColor(colorA);
+            canvas.drawRect(bounds, paint);
+            paint.setShader(null);
+            if ("aurora".equals(style)) {
+                int glowColor = Color.argb(Math.round(24 + intensity * 0.55f),
+                        Color.red(glow), Color.green(glow), Color.blue(glow));
+                paint.setShader(new RadialGradient(bounds.left + w * 0.78f, bounds.top + h * 0.22f,
+                        Math.max(w, h) * 0.72f, new int[]{glowColor, Color.TRANSPARENT},
+                        null, Shader.TileMode.CLAMP));
+                canvas.drawRect(bounds, paint);
+                paint.setShader(null);
+            } else if ("grid".equals(style)) {
+                paint.setColor(Color.argb(25 + intensity / 5, 220, 235, 255));
+                paint.setStrokeWidth(Math.max(1f, density));
+                for (float x = bounds.left; x <= bounds.right; x += dp(24)) canvas.drawLine(x, bounds.top, x, bounds.bottom, paint);
+                for (float y = bounds.top; y <= bounds.bottom; y += dp(24)) canvas.drawLine(bounds.left, y, bounds.right, y, paint);
+            } else if ("dots".equals(style)) {
+                paint.setColor(Color.argb(30 + intensity / 4, 225, 238, 255));
+                for (float y = bounds.top + dp(12); y < bounds.bottom; y += dp(24)) {
+                    for (float x = bounds.left + dp(12); x < bounds.right; x += dp(24)) {
+                        canvas.drawCircle(x, y, Math.max(1f, density * 1.2f), paint);
+                    }
+                }
+            } else if ("glass".equals(style)) {
+                paint.setColor(Color.argb(18 + intensity / 7, 255, 255, 255));
+                canvas.drawRoundRect(bounds.left + dp(8), bounds.top + dp(8),
+                        bounds.right - dp(8), bounds.top + h * 0.42f, dp(28), dp(28), paint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    }
+
+    private TextView label(String text, float size, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextSize(size);
+        v.setTextColor(color);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return v;
+    }
+
+    private TextView action(String text, int background, int foreground, Runnable run) {
+        TextView v = label(text, 13, foreground, true);
+        v.setGravity(Gravity.CENTER);
+        v.setPadding(dp(15), dp(10), dp(15), dp(10));
+        v.setBackground(shape(background, 0, 16));
+        v.setClickable(true);
+        v.setFocusable(true);
+        v.setOnClickListener(view -> run.run());
+        return v;
+    }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams lp(int width, int height) {
+        return new LinearLayout.LayoutParams(width < 0 ? width : dp(width), height < 0 ? height : dp(height));
+    }
+
+    private void buildShell() {
+        root = column();
+        root.setBackground(pageBackgroundDrawable());
+        setContentView(root);
+
+        LinearLayout header = column();
+        header.setPadding(dp(18), dp(13), dp(18), dp(12));
+        root.addView(header, lp(-1, -2));
+
+        LinearLayout brandRow = row();
+        TextView mark = label("A", 18, Color.WHITE, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(shape(accent(), 0, 13));
+        brandRow.addView(mark, lp(38, 38));
+
+        LinearLayout brandText = column();
+        brandText.setPadding(dp(10), 0, 0, 0);
+        brandText.addView(label("ARYANZZ", 11, secondaryText(), true));
+        brandText.addView(label("TUBE", 21, primaryText(), true));
+        brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
+
+        TextView profile = action("◉", surface(), accent(), () -> renderTab("profile"));
+        brandRow.addView(profile, lp(42, 40));
+        header.addView(brandRow);
+
+        LinearLayout searchRow = row();
+        searchRow.setPadding(dp(12), 0, dp(5), 0);
+        searchRow.setBackground(shape(surface(), LINE, 18));
+        searchInput = new EditText(this);
+        searchInput.setSingleLine(true);
+        searchInput.setTextSize(14);
+        searchInput.setTextColor(primaryText());
+        searchInput.setHintTextColor(secondaryText());
+        searchInput.setHint("Cari video, channel, atau topik");
+        searchInput.setBackgroundColor(Color.TRANSPARENT);
+        searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        searchInput.setPadding(dp(4), dp(11), dp(4), dp(11));
+        searchRow.addView(searchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView go = action("Cari", accent(), Color.WHITE, this::submitSearch);
+        searchRow.addView(go, lp(-2, 38));
+        header.addView(searchRow, lp(-1, 52));
+        LinearLayout.LayoutParams searchMargin = (LinearLayout.LayoutParams) searchRow.getLayoutParams();
+        searchMargin.topMargin = dp(13);
+        searchRow.setLayoutParams(searchMargin);
+        searchInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitSearch(); return true; }
+            return false;
+        });
+
+        View divider = new View(this);
+        divider.setBackgroundColor(LINE);
+        header.addView(divider, lp(-1, 1));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        body = column();
+        body.setPadding(dp(18), dp(15), dp(18), dp(24));
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        nav = row();
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(dp(6), dp(7), dp(6), dp(8));
+        nav.setBackground(shape(surface(), LINE, 0));
+        root.addView(nav, lp(-1, 62));
+        buildNav();
+    }
+
+    private void buildNav() {
+        nav.removeAllViews();
+        addNavItem("home", "⌂", "Beranda");
+        addNavItem("search", "⌕", "Jelajah");
+        addNavItem("library", "▤", "Koleksi");
+        addNavItem("studio", "✦", "Studio");
+        addNavItem("profile", "◉", "Saya");
+    }
+
+    private void addNavItem(String tab, String icon, String title) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        TextView i = label(icon, 20, currentTab.equals(tab) ? accent() : secondaryText(), true);
+        i.setGravity(Gravity.CENTER);
+        TextView t = label(title, 10, currentTab.equals(tab) ? accent() : secondaryText(), true);
+        t.setGravity(Gravity.CENTER);
+        item.addView(i);
+        item.addView(t);
+        item.setClickable(true);
+        item.setOnClickListener(v -> renderTab(tab));
+        nav.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+    }
+
+    private void renderTab(String tab) {
+        if (!"studio".equals(tab) && studioMotionAnimator != null) {
+            studioMotionAnimator.cancel();
+            studioMotionAnimator = null;
+        }
+        currentTab = tab;
+        if (body == null) return;
+        body.removeAllViews();
+        buildNav();
+        root.setBackground(pageBackgroundDrawable());
+        nav.setBackground(shape(surface(), LINE, 0));
+        applySystemBars();
+        if (searchInput != null && "search".equals(tab)) searchInput.requestFocus();
+        switch (tab) {
+            case "search": showSearch(); break;
+            case "library": showLibrary(); break;
+            case "studio": showStudio(); break;
+            case "profile": showProfile(); break;
+            default: showHome(); break;
+        }
+        if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
+    }
+
+    private void sectionTitle(String title, String subtitle) {
+        body.addView(label(title, 23, primaryText(), true), lp(-1, -2));
+        TextView sub = label(subtitle, 13, secondaryText(), false);
+        sub.setPadding(0, dp(4), 0, dp(12));
+        body.addView(sub);
+    }
+
+    private void showHome() {
+        LinearLayout hero = column();
+        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
+        hero.setBackground(shape(surface(), LINE, 22));
+        TextView eyebrow = label("VIDEO SPACE · INDONESIA", 10, accent(), true);
+        hero.addView(eyebrow);
+        TextView title = label("Temukan hal baru.", 24, primaryText(), true);
+        title.setPadding(0, dp(7), 0, dp(3));
+        hero.addView(title);
+        hero.addView(label("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu.", 13, secondaryText(), false));
+        TextView explore = action("Mulai jelajah  →", accent(), Color.WHITE, () -> renderTab("search"));
+        LinearLayout.LayoutParams ep = lp(-2, 42); ep.topMargin = dp(14);
+        hero.addView(explore, ep);
+        body.addView(hero);
+
+        LinearLayout.LayoutParams margin = (LinearLayout.LayoutParams) hero.getLayoutParams();
+        if (margin != null) { margin.bottomMargin = dp(22); hero.setLayoutParams(margin); }
+
+        sectionTitle("Sedang populer", "Video populer yang tersedia untuk wilayah Indonesia");
+        if (homeLoading && homeVideos.isEmpty()) body.addView(label("Mengambil video…", 13, secondaryText(), false), lp(-1, 52));
+        else if (API_KEY.trim().isEmpty() && accessToken == null) {
+            notice("Hubungkan YouTube untuk menjelajah", "Login dengan akun Google/YouTube agar ARYANZZ Tube dapat meminta data video publik. API key opsional dapat mengaktifkan katalog tanpa login.");
+        } else if (homeVideos.isEmpty()) {
+            notice(statusMessage.isEmpty() ? "Belum ada video untuk ditampilkan." : statusMessage,
+                    "Coba muat ulang beberapa saat lagi atau gunakan kolom pencarian.");
+            body.addView(action("Muat ulang", accent(), Color.WHITE, this::loadPopular), lp(-1, 44));
+        } else {
+            addVideoList(homeVideos);
+            body.addView(action("Muat ulang video", surface(), accent(), this::loadPopular), lp(-1, 42));
+        }
+        body.addView(label("ARYANZZ Tube adalah aplikasi independen. Pemutaran menggunakan pemutar resmi YouTube; iklan yang disajikan YouTube tetap dapat muncul.", 11, secondaryText(), false), lp(-1, -2));
+    }
+
+    private void showSearch() {
+        sectionTitle("Jelajah", "Cari video publik dari YouTube.");
+        if (API_KEY.trim().isEmpty() && accessToken == null) {
+            notice("Hubungkan akun YouTube", "Login dengan akun Google untuk mulai mencari video. Alternatifnya, pemilik aplikasi dapat memasang API key YouTube Data API.");
+        }
+        LinearLayout chips = row();
+        chips.addView(action("Musik", surface(), accent(), () -> runSearch("musik Indonesia")), weightLp());
+        chips.addView(action("Gaming", surface(), accent(), () -> runSearch("game Indonesia")), weightLp());
+        chips.addView(action("Belajar", surface(), accent(), () -> runSearch("belajar")), weightLp());
+        body.addView(chips);
+        if (searchLoading && videos.isEmpty()) body.addView(label("Mencari video…", 13, secondaryText(), false), lp(-1, 48));
+        if (!videos.isEmpty()) addVideoList(videos);
+        else if (!statusMessage.isEmpty()) notice("Hasil pencarian", statusMessage);
+    }
+
+    private LinearLayout.LayoutParams weightLp() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1);
+        p.setMargins(dp(3), dp(8), dp(3), dp(8));
+        return p;
+    }
+
+    private void showLibrary() {
+        sectionTitle("Koleksi saya", "Video yang kamu simpan tersimpan lokal di perangkat ini.");
+        if (savedVideos.isEmpty()) {
+            notice("Belum ada koleksi", "Tekan ikon simpan pada video untuk memasukkannya ke koleksi pribadi.");
+        } else {
+            addVideoList(savedVideos);
+            body.addView(action("Hapus semua koleksi", surface(), secondaryText(), () -> {
+                savedVideos.clear();
+                prefs.edit().remove("saved_videos").apply();
+                renderTab("library");
+            }), lp(-1, 42));
+        }
+    }
+
+    private void showProfile() {
+        sectionTitle("Ruang pribadi", "Atur akun dan tampilan ARYANZZ Tube.");
+        LinearLayout account = row();
+        account.setPadding(dp(14), dp(15), dp(14), dp(15));
+        account.setBackground(shape(surface(), LINE, 20));
+        FrameLayout avatarFrame = new FrameLayout(this);
+        avatarFrame.setBackground(avatarFrameBackground());
+        avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
+        ImageView avatar = new ImageView(this);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatar.setBackground(shape(accent(), 0, 50));
+        avatar.setClipToOutline(true);
+        avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
+        account.addView(avatarFrame, lp(58, 58));
+        loadAvatar(avatar);
+        LinearLayout accountText = column();
+        accountText.setPadding(dp(12), 0, 0, 0);
+        accountText.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle, 15, primaryText(), true));
+        accountText.addView(label(accessToken == null ? "Belum terhubung ke YouTube" : "Akun YouTube terhubung", 12, secondaryText(), false));
+        account.addView(accountText, new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(account);
+        LinearLayout.LayoutParams acp = (LinearLayout.LayoutParams) account.getLayoutParams();
+        if (acp != null) { acp.bottomMargin = dp(12); account.setLayoutParams(acp); }
+
+        if (accessToken == null) {
+            body.addView(action("Login dengan YouTube", accent(), Color.WHITE, this::startYoutubeAuthorization), lp(-1, 48));
+            TextView explain = label("Login memakai akun Google yang kamu gunakan di YouTube. Persetujuan dibuka melalui layar resmi Google; ARYANZZ hanya meminta akses baca YouTube (youtube.readonly).", 11, secondaryText(), false);
+            explain.setPadding(dp(2), dp(8), dp(2), dp(14));
+            body.addView(explain);
+        } else {
+            body.addView(action("Putuskan akun YouTube", surface(), accent(), this::disconnectYoutube), lp(-1, 46));
+            body.addView(label("Akses akun digunakan untuk membaca informasi channel milikmu. Token akses hanya disimpan sementara di memori aplikasi.", 11, secondaryText(), false), lp(-1, -2));
+        }
+
+        TextView customize = label("PERSONALISASI", 11, accent(), true);
+        customize.setPadding(0, dp(22), 0, dp(10));
+        body.addView(customize);
+        body.addView(action("✦  Buka Studio Personalisasi ARYANZZ", accent(), Color.WHITE,
+                () -> renderTab("studio")), lp(-1, 48));
+        TextView studioHint = label("Atur warna, tema, border, background, efek animasi, dan avatar langsung di aplikasi.", 11, secondaryText(), false);
+        studioHint.setPadding(dp(2), dp(7), dp(2), dp(12));
+        body.addView(studioHint);
+        body.addView(action("Periksa pembaruan aplikasi", surface(), accent(), () -> checkForUpdates(true)), lp(-1, 42));
+
+        LinearLayout avatarActions = row();
+        avatarActions.addView(action("Pilih avatar", surface(), accent(), this::chooseAvatar), weightLp());
+        avatarActions.addView(action("Hapus avatar", surface(), secondaryText(), () -> {
+            prefs.edit().remove("avatar_uri").apply(); renderTab("profile");
+        }), weightLp());
+        body.addView(avatarActions);
+        body.addView(label("Foto avatar dipilih dari pemilih file Android dan disimpan sebagai preferensi lokal. Aplikasi tidak meminta izin kamera atau akses penyimpanan umum.", 11, secondaryText(), false), lp(-1, -2));
+
+        TextView about = label("TENTANG", 11, accent(), true);
+        about.setPadding(0, dp(22), 0, dp(8));
+        body.addView(about);
+        notice("Aplikasi independen ARYANZZ", "Bukan aplikasi resmi YouTube dan tidak berafiliasi dengan Google. Pemutar resmi YouTube tetap menampilkan kontrol dan iklan sesuai kebijakan YouTube.");
+    }
+
+    private void checkForUpdates(boolean manual) {
+        if (manual) toast("Memeriksa pembaruan ARYANZZ Tube…");
+        io.execute(() -> {
+            try {
+                JSONObject update = requestJson(UPDATE_MANIFEST_URL, null);
+                if (!update.optBoolean("ok", false)) throw new Exception(update.optString("error", "Pemeriksaan pembaruan gagal."));
+                if (!update.optBoolean("available", false) || update.optInt("versionCode", 0) <= BuildConfig.VERSION_CODE) {
+                    if (manual) main.post(() -> toast("ARYANZZ Tube sudah menggunakan versi terbaru."));
+                    return;
+                }
+                main.post(() -> showUpdatePrompt(update));
+            } catch (Exception error) {
+                if (manual) main.post(() -> toast("Tidak dapat memeriksa pembaruan: " + safeMessage(error)));
+            }
+        });
+    }
+
+    private void showUpdatePrompt(JSONObject update) {
+        String version = update.optString("versionName", "Versi baru");
+        String notes = update.optString("releaseNotes", "").trim();
+        if (notes.length() > 500) notes = notes.substring(0, 500) + "…";
+        String message = "Versi " + version + " tersedia. ARYANZZ Tube akan mengunduh APK dan membuka pemasang Android.";
+        if (!notes.isEmpty()) message += "\\n\\n" + notes;
+        new AlertDialog.Builder(this)
+                .setTitle("Pembaruan ARYANZZ Tube")
+                .setMessage(message)
+                .setNegativeButton("Nanti", null)
+                .setPositiveButton("Perbarui", (dialog, which) -> beginUpdateInstall(update))
+                .show();
+    }
+
+    private void beginUpdateInstall(JSONObject update) {
+        pendingUpdate = update;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivityForResult(settings, REQUEST_UPDATE_INSTALL_PERMISSION);
+            } catch (Exception error) {
+                toast("Izinkan pemasangan aplikasi dari ARYANZZ Tube melalui Pengaturan Android.");
+            }
+            return;
+        }
+        downloadUpdate(update);
+    }
+
+    private void downloadUpdate(JSONObject update) {
+        String rawUrl = update.optString("apkUrl", "");
+        if (!rawUrl.startsWith("https://github.com/")) {
+            toast("Tautan pembaruan tidak valid.");
+            return;
+        }
+        toast("Mengunduh pembaruan ARYANZZ Tube…");
+        io.execute(() -> {
+            File temporary = null;
+            try {
+                File directory = new File(getFilesDir(), "updates");
+                if (!directory.exists() && !directory.mkdirs()) throw new Exception("Folder pembaruan tidak dapat dibuat.");
+                File destination = new File(directory, "aryanzz-tube-update.apk");
+                temporary = new File(directory, "aryanzz-tube-update.apk.part");
+                HttpURLConnection connection = (HttpURLConnection) new URL(rawUrl).openConnection();
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(90000);
+                connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/" + BuildConfig.VERSION_NAME);
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) throw new Exception("Server pembaruan mengembalikan HTTP " + status + ".");
+                long bytes = 0;
+                try (InputStream input = connection.getInputStream();
+                     FileOutputStream output = new FileOutputStream(temporary)) {
+                    byte[] buffer = new byte[32768];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        bytes += read;
+                        if (bytes > 150L * 1024L * 1024L) throw new Exception("Ukuran APK melebihi batas aman.");
+                        output.write(buffer, 0, read);
+                    }
+                    output.flush();
+                } finally {
+                    connection.disconnect();
+                }
+                if (bytes < 1000000L) throw new Exception("File APK terlalu kecil atau tidak lengkap.");
+                String expected = update.optString("sha256", "").trim().toLowerCase();
+                if (!expected.isEmpty() && !expected.equals(sha256(temporary))) {
+                    throw new Exception("Verifikasi SHA-256 APK gagal. Pembaruan dibatalkan.");
+                }
+                if (destination.exists() && !destination.delete()) throw new Exception("File pembaruan lama tidak dapat diganti.");
+                if (!temporary.renameTo(destination)) throw new Exception("File APK tidak dapat disiapkan.");
+                main.post(() -> installDownloadedUpdate(destination));
+            } catch (Exception error) {
+                if (temporary != null && temporary.exists()) temporary.delete();
+                main.post(() -> toast("Pembaruan gagal: " + safeMessage(error)));
+            }
+        });
+    }
+
+    private String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[32768];
+            int read;
+            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
+        return hex.toString();
+    }
+
+    private void installDownloadedUpdate(File apk) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(install);
+        } catch (Exception error) {
+            toast("APK sudah diunduh, tetapi pemasang Android tidak dapat dibuka: " + safeMessage(error));
+        }
+    }
+
+    private void showStudio() {
+        sectionTitle("Studio Personalisasi", "Bangun tampilan ARYANZZ Tube dengan warna, border, background, avatar, dan efek pilihanmu.");
+
+        studioPreview = column();
+        studioPreview.setPadding(dp(18), dp(17), dp(18), dp(17));
+        studioPreview.setMinimumHeight(dp(148));
+        TextView eyebrow = label("LIVE DESIGN PREVIEW", 10, accent(), true);
+        studioPreview.addView(eyebrow);
+        studioPreviewTitle = label("ARYANZZ TUBE", 23, Color.WHITE, true);
+        studioPreviewTitle.setPadding(0, dp(7), 0, dp(3));
+        studioPreview.addView(studioPreviewTitle);
+        studioPreviewMeta = label("Satu identitas visual. Semua pilihan tersimpan di perangkat.", 12, Color.rgb(220, 230, 245), false);
+        studioPreview.addView(studioPreviewMeta);
+        studioPreviewButton = action("TOMBOL CONTOH", accent(), Color.WHITE, () -> toast("Ini pratinjau tombol ARYANZZ Tube."));
+        LinearLayout.LayoutParams previewButtonParams = lp(-2, 38);
+        previewButtonParams.topMargin = dp(13);
+        studioPreview.addView(studioPreviewButton, previewButtonParams);
+        body.addView(studioPreview, lp(-1, -2));
+        updateStudioPreview();
+        applyStudioMotion(studioPreview);
+
+        LinearLayout presetCard = studioCard("Preset tampilan", "Pilih satu gaya ARYANZZ, lalu ubah setiap warna sesuai seleramu.");
+        LinearLayout presetTop = row();
+        presetTop.addView(studioPresetButton("Midnight", "#8b5cf6", "#080d1c", "#111c33"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        presetTop.addView(studioPresetButton("Ocean", "#25b9df", "#061521", "#102b40"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout presetBottom = row();
+        presetBottom.addView(studioPresetButton("Violet", "#b36cff", "#10091f", "#24143b"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        presetBottom.addView(studioPresetButton("Emerald", "#36c99a", "#071a17", "#102c27"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout.LayoutParams presetRowParams = lp(-1, 44);
+        presetRowParams.bottomMargin = dp(8);
+        presetCard.addView(presetTop, presetRowParams);
+        presetCard.addView(presetBottom, lp(-1, 44));
+        body.addView(presetCard);
+
+        LinearLayout colors = studioCard("Color Studio", "Pilih warna sendiri dengan palet cepat atau masukkan kode HEX.");
+        addStudioColorSetting(colors, "Warna aksen", "accent_hex", "#8b5cf6");
+        addStudioColorSetting(colors, "Warna latar", "background_hex", "#080d1c");
+        addStudioColorSetting(colors, "Warna panel", "surface_hex", "#111c33");
+        addStudioColorSetting(colors, "Warna border", "design_border_color", "#38536b");
+        addStudioColorSetting(colors, "Background utama", "design_bg_a", "#101b2b");
+        addStudioColorSetting(colors, "Background kedua", "design_bg_b", "#1a3046");
+        body.addView(colors);
+
+        LinearLayout advanced = studioCard("Advanced Design Studio", "Atur garis tepi, radius, pola latar, dan efek gerak. Perubahan diterapkan ke komponen native aplikasi.");
+        addStudioChoice(advanced, "Mode layar", "Gelap, AMOLED, atau terang.", "theme",
+                new String[]{"dark", "amoled", "light"}, new String[]{"Gelap", "AMOLED", "Terang"});
+        addStudioChoice(advanced, "Gaya border", "Solid, dashed, double, dotted, groove, atau tanpa border.", "design_border_style",
+                new String[]{"solid", "dashed", "double", "dotted", "groove", "none"},
+                new String[]{"Solid", "Dashed", "Double", "Dotted", "Groove", "Tanpa border"});
+        addStudioSlider(advanced, "Ketebalan border", "Atur ketebalan garis tepi.", "design_border_width", 0, 6, 1, " px", false);
+        addStudioSlider(advanced, "Sudut / radius", "Atur kebulatan kartu dan panel.", "design_radius", 8, 32, 18, " px", false);
+        addStudioChoice(advanced, "Model background", "Pilih pola visual untuk latar aplikasi.", "design_bg_style",
+                new String[]{"gradient", "solid", "aurora", "grid", "dots", "glass", "animated"},
+                new String[]{"Gradient", "Solid", "Aurora", "Grid", "Dots", "Glass", "Animated gradient"});
+        addStudioChoice(advanced, "Efek gerak", "Pilih animasi halus pada pratinjau studio.", "design_effect",
+                new String[]{"none", "float", "pulse", "shimmer", "scan"},
+                new String[]{"Tanpa efek", "Floating", "Pulse", "Shimmer", "Scan line"});
+        addStudioSlider(advanced, "Kecepatan animasi", "0,5× sampai 2×.", "design_speed_tenths", 5, 20, 10, "×", true);
+        addStudioSlider(advanced, "Intensitas efek", "Atur kekuatan efek dari 0 sampai 100 persen.", "design_intensity", 0, 100, 42, "%", false);
+        Switch motion = new Switch(this);
+        motion.setText("Animasi antarmuka");
+        motion.setTextColor(primaryText());
+        motion.setTextSize(13);
+        motion.setChecked(prefs.getBoolean("motion_enabled", true));
+        motion.setOnCheckedChangeListener((button, checked) -> {
+            prefs.edit().putBoolean("motion_enabled", checked).apply();
+            applyStudioMotion(studioPreview);
+            if (studioStatus != null) studioStatus.setText(checked ? "Animasi antarmuka aktif." : "Animasi antarmuka dinonaktifkan.");
+        });
+        LinearLayout motionRow = row();
+        motionRow.addView(label("Animasi antarmuka", 13, primaryText(), true), new LinearLayout.LayoutParams(0, dp(46), 1));
+        motionRow.addView(motion, lp(-2, 46));
+        advanced.addView(motionRow);
+        body.addView(advanced);
+
+        LinearLayout avatar = studioCard("Avatar & bingkai", "Gunakan foto pilihanmu dan atur bingkai avatar profil.");
+        FrameLayout avatarFrame = new FrameLayout(this);
+        avatarFrame.setBackground(avatarFrameBackground());
+        avatarFrame.setPadding(dp(4), dp(4), dp(4), dp(4));
+        ImageView avatarImage = new ImageView(this);
+        avatarImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatarImage.setBackground(shape(accent(), 0, 50));
+        avatarImage.setClipToOutline(true);
+        avatarFrame.addView(avatarImage, new FrameLayout.LayoutParams(-1, -1));
+        loadAvatar(avatarImage);
+        LinearLayout avatarPreviewRow = row();
+        avatarPreviewRow.addView(avatarFrame, lp(72, 72));
+        LinearLayout avatarPreviewCopy = column();
+        avatarPreviewCopy.setPadding(dp(12), 0, 0, 0);
+        avatarPreviewCopy.addView(label("Avatar profil", 13, primaryText(), true));
+        avatarPreviewCopy.addView(label("Pratinjau foto dan bingkai yang sedang digunakan.", 10, secondaryText(), false));
+        avatarPreviewRow.addView(avatarPreviewCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        avatar.addView(avatarPreviewRow);
+        addStudioChoice(avatar, "Bingkai avatar", "Pilih gaya border untuk avatar.", "avatar_frame",
+                new String[]{"glow", "gradient", "solid", "none"},
+                new String[]{"Glow", "Gradient", "Solid", "Tanpa border"});
+        LinearLayout avatarActions = row();
+        avatarActions.addView(action("Pilih foto avatar", surface(), accent(), this::chooseAvatar),
+                new LinearLayout.LayoutParams(0, dp(42), 1));
+        avatarActions.addView(action("Hapus avatar", surface(), secondaryText(), () -> {
+            prefs.edit().remove("avatar_uri").apply();
+            renderTab("studio");
+        }), new LinearLayout.LayoutParams(0, dp(42), 1));
+        avatar.addView(avatarActions);
+        body.addView(avatar);
+
+        studioStatus = label("Ubah pengaturan untuk melihat pratinjau, lalu tekan Terapkan ke ARYANZZ Tube.", 11, secondaryText(), false);
+        studioStatus.setPadding(dp(2), dp(9), dp(2), dp(8));
+        body.addView(studioStatus);
+        body.addView(action("Terapkan ke ARYANZZ Tube", accent(), Color.WHITE, this::applyStudioAppearance), lp(-1, 48));
+        LinearLayout.LayoutParams resetParams = lp(-1, 44);
+        resetParams.topMargin = dp(8);
+        body.addView(action("Reset Studio", surface(), accent(), this::resetStudio), resetParams);
+        body.addView(label("Pengaturan personalisasi disimpan lokal di perangkat. Foto avatar tidak diunggah ke server ARYANZZ.", 10, secondaryText(), false), lp(-1, -2));
+    }
+
+    private LinearLayout studioCard(String title, String description) {
+        LinearLayout card = column();
+        card.setPadding(dp(13), dp(13), dp(13), dp(13));
+        card.setBackground(shape(surface(), LINE, 18));
+        card.addView(label(title, 15, primaryText(), true));
+        TextView sub = label(description, 11, secondaryText(), false);
+        sub.setPadding(0, dp(3), 0, dp(11));
+        card.addView(sub);
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.topMargin = dp(12);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private TextView studioPresetButton(String title, String accentHex, String backgroundHex, String surfaceHex) {
+        TextView button = action(title, parseColorOr(accentHex, accent()), Color.WHITE, () -> {
+            prefs.edit()
+                    .putString("theme", "dark")
+                    .putBoolean("studio_custom_colors", true)
+                    .putString("accent_hex", accentHex)
+                    .putString("background_hex", backgroundHex)
+                    .putString("surface_hex", surfaceHex)
+                    .putString("design_bg_a", backgroundHex)
+                    .putString("design_bg_b", surfaceHex)
+                    .apply();
+            updateStudioPreview();
+            if (studioStatus != null) studioStatus.setText("Preset " + title + " dipilih. Tekan Terapkan untuk mengubah seluruh aplikasi.");
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), 1);
+        params.setMargins(dp(3), 0, dp(3), 0);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private void addStudioColorSetting(LinearLayout card, String title, String key, String fallback) {
+        LinearLayout item = row();
+        TextView name = label(title, 12, primaryText(), true);
+        item.addView(name, new LinearLayout.LayoutParams(0, dp(44), 1));
+        String current = prefs.getString(key, fallback);
+        TextView color = action(current.toUpperCase(), parseColorOr(current, accent()), Color.WHITE,
+                () -> chooseStudioColor(title, key, fallback));
+        item.addView(color, lp(126, 40));
+        card.addView(item, lp(-1, 46));
+    }
+
+    private void chooseStudioColor(String title, String key, String fallback) {
+        LinearLayout content = column();
+        content.setPadding(dp(12), dp(8), dp(12), dp(4));
+        content.addView(label("Masukkan kode HEX enam digit atau pilih warna cepat.", 12, secondaryText(), false));
+        EditText hex = new EditText(this);
+        hex.setSingleLine(true);
+        hex.setTextColor(primaryText());
+        hex.setHintTextColor(secondaryText());
+        hex.setHint("#RRGGBB");
+        hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        hex.setText(prefs.getString(key, fallback));
+        content.addView(hex, lp(-1, 48));
+        LinearLayout swatches = row();
+        String[] palette = new String[]{"#8b5cf6", "#25b9df", "#36c99a", "#ff9d57", "#ef75ac", "#f2c94c"};
+        for (String color : palette) {
+            TextView chip = action("●", Color.parseColor(color), Color.WHITE, () -> hex.setText(color));
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, dp(38), 1);
+            chipParams.setMargins(dp(2), dp(4), dp(2), dp(4));
+            swatches.addView(chip, chipParams);
+        }
+        content.addView(swatches);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(content)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String value = hex.getText().toString().trim();
+            if (!value.matches("#[0-9a-fA-F]{6}")) {
+                hex.setError("Gunakan format #RRGGBB");
+                return;
+            }
+            SharedPreferences.Editor editor = prefs.edit().putString(key, value.toLowerCase());
+            if ("accent_hex".equals(key) || "background_hex".equals(key) || "surface_hex".equals(key)) {
+                editor.putBoolean("studio_custom_colors", true);
+            }
+            if ("background_hex".equals(key)) editor.putString("design_bg_a", value.toLowerCase());
+            if ("design_bg_a".equals(key)) editor.putString("background_hex", value.toLowerCase());
+            editor.apply();
+            updateStudioPreview();
+            if (studioStatus != null) studioStatus.setText(title + " diperbarui. Tekan Terapkan untuk memakai perubahan.");
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+
+    private void addStudioChoice(LinearLayout card, String title, String description, String key, String[] values, String[] names) {
+        LinearLayout item = column();
+        item.setPadding(0, dp(5), 0, dp(7));
+        item.addView(label(title, 13, primaryText(), true));
+        item.addView(label(description, 10, secondaryText(), false), lp(-1, -2));
+        String current = prefs.getString(key, values[0]);
+        int selected = 0;
+        for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;
+        final int selectedIndex = selected;
+        item.addView(action("Saat ini: " + names[selectedIndex] + "  ·  Ubah", surface(), accent(), () -> {
+            new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, selectedIndex, (dialog, which) -> {
+                SharedPreferences.Editor editor = prefs.edit().putString(key, values[which]);
+                if ("theme".equals(key)) editor.putBoolean("studio_custom_colors", false);
+                editor.apply();
+                dialog.dismiss();
+                renderTab("studio");
+            }).setNegativeButton("Batal", null).show();
+        }), lp(-1, 40));
+        card.addView(item, lp(-1, -2));
+    }
+
+    private void addStudioSlider(LinearLayout card, String title, String description, String key,
+                                 int min, int max, int defaultValue, String suffix, boolean tenths) {
+        LinearLayout item = column();
+        item.setPadding(0, dp(5), 0, dp(8));
+        LinearLayout heading = row();
+        heading.addView(label(title, 12, primaryText(), true), new LinearLayout.LayoutParams(0, dp(28), 1));
+        TextView value = label("", 12, accent(), true);
+        value.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        heading.addView(value, lp(66, 28));
+        item.addView(heading);
+        item.addView(label(description, 10, secondaryText(), false), lp(-1, -2));
+        SeekBar seek = new SeekBar(this);
+        int current = prefs.getInt(key, defaultValue);
+        current = Math.max(min, Math.min(max, current));
+        seek.setMax(max - min);
+        seek.setProgress(current - min);
+        value.setText(studioSliderLabel(current, suffix, tenths));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                int actual = min + progress;
+                prefs.edit().putInt(key, actual).apply();
+                value.setText(studioSliderLabel(actual, suffix, tenths));
+                updateStudioPreview();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        item.addView(seek, lp(-1, 42));
+        card.addView(item, lp(-1, -2));
+    }
+
+    private String studioSliderLabel(int value, String suffix, boolean tenths) {
+        if (tenths) return String.format(java.util.Locale.US, "%.1f%s", value / 10f, suffix);
+        return value + suffix;
+    }
+
+    private void updateStudioPreview() {
+        if (studioPreview == null) return;
+        int a = parseColorOr(prefs.getString("design_bg_a",
+                prefs.getString("background_hex", "#080d1c")), pageBackground());
+        int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
+        GradientDrawable preview = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{a, b});
+        preview.setCornerRadius(dp(prefs.getInt("design_radius", 18)));
+        int width = prefs.getInt("design_border_width", 1);
+        String borderStyle = prefs.getString("design_border_style", "solid");
+        if (width > 0 && !"none".equals(borderStyle)) {
+            int border = parseColorOr(prefs.getString("design_border_color", "#38536b"), LINE);
+            if ("dashed".equals(borderStyle)) preview.setStroke(dp(width), border, dp(7), dp(4));
+            else if ("dotted".equals(borderStyle)) preview.setStroke(dp(width), border, dp(2), dp(4));
+            else preview.setStroke(dp("double".equals(borderStyle) ? Math.max(2, width * 2) : width), border);
+        }
+        studioPreview.setBackground(preview);
+        if (studioPreviewTitle != null) studioPreviewTitle.setTextColor(Color.WHITE);
+        if (studioPreviewMeta != null) studioPreviewMeta.setTextColor(Color.rgb(224, 233, 247));
+        if (studioPreviewButton != null) studioPreviewButton.setBackground(shape(accent(), 0, 13));
+    }
+
+    private void applyStudioMotion(View target) {
+        if (studioMotionAnimator != null) {
+            studioMotionAnimator.cancel();
+            studioMotionAnimator = null;
+        }
+        if (target == null) return;
+        target.setTranslationY(0f);
+        target.setScaleX(1f);
+        target.setScaleY(1f);
+        target.setAlpha(1f);
+        if (!prefs.getBoolean("motion_enabled", true)) return;
+        String effect = prefs.getString("design_effect", "none");
+        float intensity = prefs.getInt("design_intensity", 42) / 100f;
+        float speed = Math.max(0.5f, prefs.getInt("design_speed_tenths", 10) / 10f);
+        ObjectAnimator animator;
+        if ("float".equals(effect)) {
+            float distance = dp(2f + intensity * 5f);
+            animator = ObjectAnimator.ofFloat(target, View.TRANSLATION_Y, 0f, -distance, 0f);
+        } else if ("pulse".equals(effect)) {
+            float scale = 1f + 0.006f + intensity * 0.025f;
+            animator = ObjectAnimator.ofFloat(target, View.SCALE_X, 1f, scale, 1f);
+            target.setPivotX(target.getWidth() / 2f);
+            target.setPivotY(target.getHeight() / 2f);
+        } else if ("shimmer".equals(effect)) {
+            animator = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, Math.max(0.76f, 1f - intensity * 0.24f), 1f);
+        } else if ("scan".equals(effect)) {
+            float distance = dp(1f + intensity * 3f);
+            animator = ObjectAnimator.ofFloat(target, View.TRANSLATION_Y, 0f, distance, 0f);
+        } else if ("animated".equals(prefs.getString("design_bg_style", ""))) {
+            animator = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, 0.94f, 1f);
+        } else {
+            return;
+        }
+        animator.setDuration((long) (2600f / speed));
+        animator.setRepeatCount(ValueAnimator.INFINITE);
+        animator.setRepeatMode(ValueAnimator.RESTART);
+        animator.start();
+        studioMotionAnimator = animator;
+    }
+
+    private void applyStudioAppearance() {
+        prefs.edit().putBoolean("design_enabled", true).apply();
+        renderTab(currentTab);
+        toast("Personalisasi ARYANZZ Tube berhasil diterapkan.");
+    }
+
+    private void resetStudio() {
+        prefs.edit()
+                .putString("theme", "dark")
+                .putBoolean("studio_custom_colors", true)
+                .putString("accent_hex", "#8b5cf6")
+                .putString("background_hex", "#080d1c")
+                .putString("surface_hex", "#111c33")
+                .putString("design_border_style", "solid")
+                .putString("design_border_color", "#38536b")
+                .putInt("design_border_width", 1)
+                .putInt("design_radius", 18)
+                .putString("design_bg_style", "gradient")
+                .putString("design_bg_a", "#101b2b")
+                .putString("design_bg_b", "#1a3046")
+                .putString("design_effect", "none")
+                .putInt("design_speed_tenths", 10)
+                .putInt("design_intensity", 42)
+                .putBoolean("motion_enabled", true)
+                .putBoolean("design_enabled", true)
+                .apply();
+        renderTab("studio");
+    }
+
+    private void addCycleSetting(String title, String description, String key, String[] values, String[] names) {
+        LinearLayout card = column();
+        card.setPadding(dp(13), dp(12), dp(13), dp(12));
+        card.setBackground(shape(surface(), LINE, 16));
+        card.addView(label(title, 14, primaryText(), true));
+        TextView desc = label(description, 11, secondaryText(), false);
+        desc.setPadding(0, dp(3), 0, dp(9));
+        card.addView(desc);
+        String current = prefs.getString(key, values[0]);
+        int index = 0;
+        for (int i = 0; i < values.length; i++) if (values[i].equals(current)) index = i;
+        final int selected = index;
+        card.addView(action("Saat ini: " + names[selected] + "  ·  Ubah", CARD_ALT, accent(), () -> {
+            String next = values[(selected + 1) % values.length];
+            prefs.edit().putString(key, next).apply();
+            renderTab("profile");
+        }), lp(-1, 38));
+        LinearLayout.LayoutParams p = lp(-1, -2);
+        p.bottomMargin = dp(9);
+        body.addView(card, p);
+    }
+
+    private void notice(String title, String message) {
+        LinearLayout box = column();
+        box.setPadding(dp(14), dp(13), dp(14), dp(13));
+        box.setBackground(shape(surface(), LINE, 16));
+        box.addView(label(title, 14, primaryText(), true));
+        TextView text = label(message, 12, secondaryText(), false);
+        text.setPadding(0, dp(5), 0, 0);
+        box.addView(text);
+        LinearLayout.LayoutParams p = lp(-1, -2);
+        p.bottomMargin = dp(12);
+        body.addView(box, p);
+    }
+
+    private void addVideoList(List<Video> list) {
+        for (Video video : new ArrayList<>(list)) {
+            LinearLayout card = row();
+            card.setPadding(dp(9), dp(9), dp(9), dp(9));
+            card.setBackground(shape(surface(), LINE, 17));
+            ImageView thumb = new ImageView(this);
+            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            thumb.setBackground(shape(CARD_ALT, 0, 11));
+            card.addView(thumb, lp(116, 76));
+            if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
+            LinearLayout details = column();
+            details.setPadding(dp(10), 0, dp(4), 0);
+            TextView title = label(video.title, 13, primaryText(), true);
+            title.setMaxLines(2);
+            details.addView(title);
+            TextView channel = label(video.channel, 11, secondaryText(), false);
+            channel.setMaxLines(1);
+            LinearLayout.LayoutParams cp = lp(-1, -2); cp.topMargin = dp(5);
+            details.addView(channel, cp);
+            TextView meta = label(video.views == null || video.views.isEmpty() ? "YouTube · Video" : video.views + " tayangan", 10, secondaryText(), false);
+            details.addView(meta);
+            if (video.note != null && !video.note.trim().isEmpty()) {
+                TextView note = label("Catatan: " + video.note, 10, accent(), false);
+                note.setMaxLines(2);
+                details.addView(note);
+            }
+            card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView save = action(isSaved(video.id) ? "★" : "☆", CARD_ALT, accent(), () -> {
+                toggleSaved(video);
+                renderTab(currentTab);
+            });
+            card.addView(save, lp(38, 38));
+            card.setClickable(true);
+            card.setOnClickListener(v -> openPlayer(video));
+            LinearLayout.LayoutParams p = lp(-1, -2);
+            p.bottomMargin = dp(9);
+            body.addView(card, p);
+        }
+    }
+
+    private void submitSearch() {
+        String query = searchInput.getText().toString().trim();
+        if (!query.isEmpty()) runSearch(query);
+    }
+
+    private void runSearch(String query) {
+        if (API_KEY.trim().isEmpty() && accessToken == null) {
+            statusMessage = "Login dengan YouTube untuk mulai mencari video.";
+            renderTab("search");
+            return;
+        }
+        hideKeyboard();
+        currentTab = "search";
+        videos.clear();
+        searchLoading = true;
+        statusMessage = "";
+        renderTab("search");
+        final String token = accessToken;
+        io.execute(() -> {
+            try {
+                String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
+                        + URLEncoder.encode(query, "UTF-8");
+                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                JSONObject result = requestJson(url, token);
+                List<Video> parsed = parseVideos(result, true);
+                try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
+                main.post(() -> {
+                    videos.clear(); videos.addAll(parsed); searchLoading = false;
+                    statusMessage = parsed.isEmpty() ? "Tidak ada video yang cocok." : "";
+                    renderTab("search");
+                });
+            } catch (Exception e) {
+                main.post(() -> {
+                    searchLoading = false; statusMessage = safeMessage(e); renderTab("search");
+                });
+            }
+        });
+    }
+
+    private void loadPopular() {
+        if (API_KEY.trim().isEmpty() && accessToken == null) { renderTab("home"); return; }
+        homeLoading = true;
+        if (body != null && "home".equals(currentTab)) renderTab("home");
+        final String token = accessToken;
+        io.execute(() -> {
+            try {
+                String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status&chart=mostPopular&regionCode=ID&maxResults=15";
+                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                JSONObject result = requestJson(url, token);
+                List<Video> parsed = parseVideos(result, false);
+                main.post(() -> {
+                    homeVideos.clear(); homeVideos.addAll(parsed); homeLoading = false; statusMessage = "";
+                    if ("home".equals(currentTab)) renderTab("home");
+                });
+            } catch (Exception e) {
+                main.post(() -> {
+                    homeLoading = false; statusMessage = safeMessage(e);
+                    if ("home".equals(currentTab)) renderTab("home");
+                });
+            }
+        });
+    }
+
+    private JSONObject requestJson(String urlString, String token) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(18000);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/0.1");
+        if (token != null && !token.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + token);
+        int status = connection.getResponseCode();
+        InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+        StringBuilder text = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) text.append(line);
+        } finally {
+            connection.disconnect();
+        }
+        JSONObject json = new JSONObject(text.toString());
+        if (status < 200 || status >= 300) {
+            JSONObject error = json.optJSONObject("error");
+            String message = error == null ? "HTTP " + status : error.optString("message", "HTTP " + status);
+            throw new Exception(message);
+        }
+        return json;
+    }
+
+    private List<Video> parseVideos(JSONObject result, boolean searchResults) {
+        List<Video> out = new ArrayList<>();
+        JSONArray items = result.optJSONArray("items");
+        if (items == null) return out;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            JSONObject idObject = item.optJSONObject("id");
+            String id = searchResults ? (idObject == null ? "" : idObject.optString("videoId")) : item.optString("id");
+            JSONObject snippet = item.optJSONObject("snippet");
+            if (id.isEmpty() || snippet == null) continue;
+            JSONObject thumbnails = snippet.optJSONObject("thumbnails");
+            JSONObject image = thumbnails == null ? null : thumbnails.optJSONObject("medium");
+            if (image == null && thumbnails != null) image = thumbnails.optJSONObject("high");
+            String thumbnail = image == null ? "" : image.optString("url");
+            String views = "";
+            JSONObject stats = item.optJSONObject("statistics");
+            if (stats != null) views = compactNumber(stats.optString("viewCount", ""));
+            Video video = new Video(id, snippet.optString("title", "Video YouTube"),
+                    snippet.optString("channelTitle", "Channel"), thumbnail, views);
+            JSONObject status = item.optJSONObject("status");
+            if (status != null) {
+                video.statusChecked = status.has("madeForKids") && status.has("embeddable");
+                video.madeForKids = status.optBoolean("madeForKids", false);
+                video.embeddable = status.optBoolean("embeddable", false);
+            }
+            out.add(video);
+        }
+        return out;
+    }
+
+    private void loadVideoStatuses(List<Video> list, String token) throws Exception {
+        if (list == null || list.isEmpty()) return;
+        for (Video video : list) {
+            video.statusChecked = false;
+            video.madeForKids = false;
+            video.embeddable = false;
+        }
+        StringBuilder ids = new StringBuilder();
+        for (Video video : list) {
+            if (video.id == null || video.id.isEmpty()) continue;
+            if (ids.length() > 0) ids.append(",");
+            ids.append(video.id);
+        }
+        if (ids.length() == 0) return;
+        String url = "https://www.googleapis.com/youtube/v3/videos?part=status&id="
+                + URLEncoder.encode(ids.toString(), "UTF-8");
+        if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+        JSONObject response = requestJson(url, token);
+        JSONArray items = response.optJSONArray("items");
+        if (items == null) return;
+        for (Video video : list) {
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null || !video.id.equals(item.optString("id"))) continue;
+                JSONObject status = item.optJSONObject("status");
+                if (status != null) {
+                    video.statusChecked = status.has("madeForKids") && status.has("embeddable");
+                    video.madeForKids = status.optBoolean("madeForKids", false);
+                    video.embeddable = status.optBoolean("embeddable", false);
+                }
+                break;
+            }
+        }
+    }
+
+    private String compactNumber(String raw) {
+        try {
+            long n = Long.parseLong(raw);
+            if (n >= 1_000_000_000L) return String.format(java.util.Locale.US, "%.1f M", n / 1_000_000_000.0);
+            if (n >= 1_000_000L) return String.format(java.util.Locale.US, "%.1f jt", n / 1_000_000.0);
+            if (n >= 1_000L) return String.format(java.util.Locale.US, "%.1f rb", n / 1_000.0);
+            return Long.toString(n);
+        } catch (Exception ignored) { return ""; }
+    }
+
+    private void loadThumbnail(String url, ImageView target) {
+        target.setTag(url);
+        io.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(10000); c.setReadTimeout(10000);
+                Bitmap bitmap;
+                try (InputStream in = c.getInputStream()) { bitmap = BitmapFactory.decodeStream(in); }
+                c.disconnect();
+                if (bitmap != null) main.post(() -> {
+                    if (url.equals(target.getTag())) target.setImageBitmap(bitmap);
+                });
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void openPlayer(Video video) {
+        verifyAndOpenPlayer(video);
+    }
+
+    private void showVerifiedPlayer(Video video) {
+        if (!video.statusChecked) {
+            toast("Status video belum diverifikasi. Gunakan YouTube resmi.");
+            return;
+        }
+        if (video.madeForKids) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Konten khusus anak")
+                    .setMessage("Video ini ditandai Made for Kids. Untuk membatasi pemrosesan data oleh ARYANZZ Tube, konten dibuka melalui aplikasi atau situs YouTube resmi.")
+                    .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
+                    .setNegativeButton("Batal", null).show();
+            return;
+        }
+        if (!video.embeddable) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Pemutaran tertanam tidak tersedia")
+                    .setMessage("Pemilik video atau YouTube tidak mengizinkan pemutaran tertanam untuk video ini.")
+                    .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
+                    .setNegativeButton("Tutup", null).show();
+            return;
+        }
+        Dialog dialog = new Dialog(this);
+        LinearLayout panel = column();
+        panel.setPadding(dp(12), dp(12), dp(12), dp(12));
+        panel.setBackground(shape(pageBackground(), LINE, 20));
+        TextView heading = label(video.title, 15, primaryText(), true);
+        heading.setMaxLines(2);
+        panel.addView(heading, lp(-1, -2));
+
+        WebView player = new WebView(this);
+        player.setBackgroundColor(Color.BLACK);
+        WebSettings settings = player.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        player.setWebChromeClient(new WebChromeClient());
+        player.setWebViewClient(new WebViewClient());
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'><style>html,body{width:100%;height:100%;margin:0;background:#000}</style></head>"
+                + "<body><iframe width='100%' height='100%' "
+                + "src='https://www.youtube.com/embed/" + video.id
+                + "?autoplay=0&playsinline=1&rel=0&origin=https%3A%2F%2Faryanzz-donwloader.aryanz.workers.dev' title='YouTube video player' "
+                + "frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share' allowfullscreen></iframe></body></html>";
+        panel.addView(player, lp(-1, 225));
+        player.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", html, "text/html", "UTF-8", null);
+        TextView channel = label(video.channel, 12, secondaryText(), false);
+        channel.setPadding(0, dp(8), 0, dp(12));
+        panel.addView(channel);
+        LinearLayout actions = row();
+        actions.addView(action(isSaved(video.id) ? "Tersimpan" : "Simpan ke koleksi", accent(), Color.WHITE, () -> {
+            toggleSaved(video);
+            toast(isSaved(video.id) ? "Video disimpan." : "Video dihapus dari koleksi.");
+        }), new LinearLayout.LayoutParams(0, dp(42), 1));
+        TextView open = action("Buka di YouTube", surface(), accent(), () -> {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + video.id));
+            startActivity(intent);
+        });
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(0, dp(42), 1);
+        op.leftMargin = dp(8);
+        actions.addView(open, op);
+        panel.addView(actions);
+        TextView notes = action("✎  Catatan pribadi untuk video ini", surface(), accent(), () -> editPrivateNote(video));
+        LinearLayout.LayoutParams notesParams = lp(-1, 40);
+        notesParams.topMargin = dp(9);
+        panel.addView(notes, notesParams);
+        TextView disclaimer = label("Pemutaran disediakan oleh YouTube. Iklan dan kontrol pemutar mengikuti layanan resmi YouTube.", 10, secondaryText(), false);
+        disclaimer.setPadding(0, dp(10), 0, 0);
+        panel.addView(disclaimer);
+        dialog.setContentView(panel);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.setOnDismissListener(d -> { player.stopLoading(); player.destroy(); });
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
+    private void verifyAndOpenPlayer(Video video) {
+        if (API_KEY.trim().isEmpty() && accessToken == null) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Perlu verifikasi video")
+                    .setMessage("Login dengan YouTube untuk memeriksa status konten dan izin pemutaran sebelum membuka video.")
+                    .setPositiveButton("Login YouTube", (dialog, which) -> startYoutubeAuthorization())
+                    .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
+                    .show();
+            return;
+        }
+        final String token = accessToken;
+        toast("Memeriksa status dan izin pemutaran video…");
+        io.execute(() -> {
+            try {
+                loadVideoStatuses(Collections.singletonList(video), token);
+                main.post(() -> {
+                    if (video.statusChecked) showVerifiedPlayer(video);
+                    else new AlertDialog.Builder(this)
+                            .setTitle("Status video belum tersedia")
+                            .setMessage("YouTube belum mengembalikan informasi yang cukup untuk memeriksa status Made for Kids dan izin embed. Untuk keamanan, video tidak diputar di dalam ARYANZZ Tube.")
+                            .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
+                            .setNegativeButton("Batal", null).show();
+                });
+            } catch (Exception error) {
+                main.post(() -> new AlertDialog.Builder(this)
+                        .setTitle("Status video belum dapat diverifikasi")
+                        .setMessage(safeMessage(error) + "\n\nUntuk keamanan dan privasi, pemutaran tertanam tidak dimulai.")
+                        .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
+                        .setNegativeButton("Batal", null).show());
+            }
+        });
+    }
+
+    private void openExternalVideo(Video video) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + video.id));
+        startActivity(intent);
+    }
+
+    private void editPrivateNote(Video video) {
+        EditText input = new EditText(this);
+        input.setText(video.note == null ? "" : video.note);
+        input.setHint("Tulis ide, ringkasan, atau bagian penting dari video ini…");
+        input.setMinLines(3);
+        input.setMaxLines(6);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});
+        input.setGravity(Gravity.TOP);
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        new AlertDialog.Builder(this)
+                .setTitle("Catatan pribadi")
+                .setMessage("Catatan hanya disimpan di perangkat ini.")
+                .setView(input)
+                .setPositiveButton("Simpan", (dialog, which) -> {
+                    video.note = input.getText().toString().trim();
+                    if (!isSaved(video.id)) savedVideos.add(0, video);
+                    persistSavedVideos();
+                    toast("Catatan tersimpan di perangkat.");
+                })
+                .setNeutralButton("Hapus catatan", (dialog, which) -> {
+                    video.note = "";
+                    persistSavedVideos();
+                    toast("Catatan dihapus.");
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void persistSavedVideos() {
+        JSONArray array = new JSONArray();
+        for (Video v : savedVideos) array.put(v.toJson());
+        prefs.edit().putString("saved_videos", array.toString()).apply();
+    }
+
+    private boolean isSaved(String id) {
+        for (Video v : savedVideos) if (v.id.equals(id)) return true;
+        return false;
+    }
+
+    private void toggleSaved(Video video) {
+        if (isSaved(video.id)) {
+            for (int i = savedVideos.size() - 1; i >= 0; i--)
+                if (savedVideos.get(i).id.equals(video.id)) savedVideos.remove(i);
+        } else {
+            savedVideos.add(0, video);
+        }
+        persistSavedVideos();
+    }
+
+    private void loadSavedVideos() {
+        savedVideos.clear();
+        try {
+            JSONArray array = new JSONArray(prefs.getString("saved_videos", "[]"));
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject o = array.optJSONObject(i);
+                if (o != null) savedVideos.add(Video.fromJson(o));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void startYoutubeAuthorization() {
+        List<Scope> scopes = Collections.singletonList(new Scope(SCOPE_YOUTUBE));
+        AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
+        Identity.getAuthorizationClient(this).authorize(request)
+                .addOnSuccessListener(this, this::acceptAuthorization)
+                .addOnFailureListener(this, error -> toast("Google tidak dapat memulai login: " + safeMessage(error)));
+    }
+
+    private void acceptAuthorization(AuthorizationResult result) {
+        if (result.hasResolution()) {
+            try {
+                authorizationLauncher.launch(new IntentSenderRequest.Builder(
+                        result.getPendingIntent().getIntentSender()).build());
+            } catch (Exception e) { toast("Tidak dapat membuka persetujuan Google: " + safeMessage(e)); }
+            return;
+        }
+        accessToken = result.getAccessToken();
+        try {
+            com.google.android.gms.auth.api.signin.GoogleSignInAccount googleAccount = result.toGoogleSignInAccount();
+            connectedAccount = googleAccount == null ? null : googleAccount.getAccount();
+        } catch (Exception ignored) { connectedAccount = null; }
+        if (accessToken == null || accessToken.isEmpty()) {
+            toast("Google belum memberikan token akses.");
+            return;
+        }
+        toast("Akun berhasil dihubungkan.");
+        loadMyChannel();
+        loadPopular();
+    }
+
+    private void loadMyChannel() {
+        if (accessToken == null) return;
+        final String token = accessToken;
+        io.execute(() -> {
+            try {
+                String url = "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true";
+                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                JSONObject response = requestJson(url, token);
+                JSONArray items = response.optJSONArray("items");
+                String name = "Akun YouTube terhubung";
+                if (items != null && items.length() > 0) {
+                    JSONObject snippet = items.getJSONObject(0).optJSONObject("snippet");
+                    if (snippet != null) name = snippet.optString("title", name);
+                }
+                final String finalName = name;
+                main.post(() -> { channelTitle = finalName; renderTab("profile"); });
+            } catch (Exception e) {
+                main.post(() -> {
+                    channelTitle = "Akun YouTube terhubung";
+                    renderTab("profile");
+                    toast("Akses diberikan, tetapi info channel belum dapat dimuat: " + safeMessage(e));
+                });
+            }
+        });
+    }
+
+    private void disconnectYoutube() {
+        if (connectedAccount != null) {
+            RevokeAccessRequest request = RevokeAccessRequest.builder()
+                    .setScopes(Collections.singletonList(new Scope(SCOPE_YOUTUBE)))
+                    .setAccount(connectedAccount).build();
+            Identity.getAuthorizationClient(this).revokeAccess(request)
+                    .addOnSuccessListener(this, unused -> {
+                        accessToken = null; connectedAccount = null; channelTitle = "";
+                        toast("Akses YouTube sudah diputus.");
+                        renderTab("profile");
+                    })
+                    .addOnFailureListener(this, error -> toast("Tidak dapat memutus akses: " + safeMessage(error)));
+        } else if (accessToken != null) {
+            String token = accessToken;
+            Identity.getAuthorizationClient(this).clearToken(ClearTokenRequest.builder().setToken(token).build())
+                    .addOnCompleteListener(task -> {
+                        accessToken = null; channelTitle = "";
+                        toast("Token lokal dibersihkan. Untuk pencabutan penuh, kelola akses ARYANZZ Tube di Akun Google.");
+                        renderTab("profile");
+                    });
+        } else {
+            renderTab("profile");
+        }
+    }
+
+    private void chooseAvatar() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        startActivityForResult(intent, REQUEST_AVATAR);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_UPDATE_INSTALL_PERMISSION) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                if (pendingUpdate != null) downloadUpdate(pendingUpdate);
+            } else {
+                toast("Izin pemasangan belum diberikan. Pembaruan belum dipasang.");
+            }
+            return;
+        }
+        if (requestCode == REQUEST_AVATAR && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {}
+            prefs.edit().putString("avatar_uri", uri.toString()).apply();
+            renderTab(currentTab);
+        }
+    }
+
+    private void loadAvatar(ImageView image) {
+        String raw = prefs.getString("avatar_uri", "");
+        if (!raw.isEmpty()) {
+            try {
+                Uri uri = Uri.parse(raw);
+                try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                    Bitmap bitmap = BitmapFactory.decodeStream(stream);
+                    if (bitmap != null) image.setImageBitmap(bitmap);
+                }
+            } catch (Exception ignored) {}
+        } else {
+            image.setImageDrawable(shape(accent(), 0, 50));
+        }
+    }
+
+    private GradientDrawable avatarFrameBackground() {
+        String frame = prefs.getString("avatar_frame", "glow");
+        GradientDrawable drawable;
+        if ("gradient".equals(frame)) {
+            drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{accent(), Color.rgb(52, 218, 224), Color.rgb(112, 119, 255)});
+        } else {
+            drawable = new GradientDrawable();
+            drawable.setColor("none".equals(frame) ? surface() : ("solid".equals(frame) ? Color.WHITE : accent()));
+        }
+        drawable.setShape(GradientDrawable.OVAL);
+        return drawable;
+    }
+
+    private void hideKeyboard() {
+        try {
+            InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (manager != null && searchInput != null) manager.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+        } catch (Exception ignored) {}
+    }
+
+    private String safeMessage(Throwable error) {
+        String value = error == null ? "" : error.getMessage();
+        if (value == null || value.trim().isEmpty()) return "Terjadi kendala jaringan atau layanan.";
+        return value.length() > 160 ? value.substring(0, 160) : value;
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+    }
+
+    @Override public void onBackPressed() {
+        if (!"home".equals(currentTab)) { renderTab("home"); return; }
+        super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        if (studioMotionAnimator != null) studioMotionAnimator.cancel();
+        io.shutdownNow();
+    }
+}

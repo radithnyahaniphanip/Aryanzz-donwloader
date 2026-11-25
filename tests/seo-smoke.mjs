@@ -43,7 +43,7 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"'), "Homepage should link to the ad-free YouTube app page");
+assert.ok(home.includes('href="/youtube-app.html"'), "Homepage should link to the ARYANZZ Tube app page");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -110,21 +110,15 @@ assert.ok(robots.includes("Disallow: /api/"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 
 assert.equal(canonical(youtubeApp), ORIGIN + "/youtube-app.html", "YouTube app page canonical must use the production origin");
-assert.match(title(youtubeApp), /YouTube Tanpa Iklan.*ARYANZZ/i);
-assert.equal((youtubeApp.match(/<h1\b/gi) ?? []).length, 1, "YouTube app page must have one primary heading");
-assert.ok(youtubeApp.includes("https://f-droid.org/repo/com.github.libretube_72.apk"), "YouTube app page must link directly to the official F-Droid APK");
-assert.ok(youtubeApp.includes("https://f-droid.org/en/packages/com.github.libretube/"), "YouTube app page must provide the F-Droid package details and update page");
-assert.ok(youtubeApp.includes("kamera, mikrofon, kontak, atau lokasi"), "YouTube app page must disclose sensitive permissions it does not request");
-assert.ok(youtubeApp.includes('id="personalization"'), "YouTube app page must include the personalization studio");
-assert.ok(youtubeApp.includes('data-choice="theme"') && youtubeApp.includes('data-choice="background"') && youtubeApp.includes('data-choice="accent"'), "Personalization studio must offer theme, background, and accent controls");
-assert.ok(youtubeApp.includes('data-choice="avatar"') && youtubeApp.includes('data-choice="frame"') && youtubeApp.includes('id="avatarUpload"'), "Personalization studio must offer avatar upload and border controls");
-assert.ok(youtubeApp.includes('id="quality"') && youtubeApp.includes('data-choice="backgroundPlay"') && youtubeApp.includes('data-choice="sponsor"'), "Personalization studio must include player preference controls");
-assert.ok(youtubeApp.includes("localStorage") && youtubeApp.includes("ARYANZZ") && youtubeApp.includes("YouTube"), "Personalization preferences must be stored locally in the browser");
-assert.ok(youtubeApp.includes("belum diterapkan ke APK"), "The page must disclose that web preview settings are not yet applied to the APK");
-const personalizationScript = youtubeApp.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
-assert.ok(personalizationScript, "Personalization page must include its controller script");
-new Function(personalizationScript);
-assert.ok(!/fetch\s*\(/i.test(personalizationScript), "Avatar personalization must not upload user images to a remote server");
+assert.match(title(youtubeApp), /ARYANZZ Tube/i);
+assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "ARYANZZ Tube page must have one primary heading");
+assert.ok(youtubeApp.includes("github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/workflows/aryanzz-tube-android.yml"), "ARYANZZ Tube page must link to its Android APK build workflow");
+assert.ok(youtubeApp.includes("youtube.readonly"), "ARYANZZ Tube page must disclose its limited YouTube account scope");
+assert.ok(youtubeApp.includes("kamera, mikrofon, kontak, atau lokasi"), "ARYANZZ Tube page must disclose sensitive permissions it does not request");
+assert.ok(youtubeApp.includes("avatar") && youtubeApp.includes("bingkai avatar") && youtubeApp.includes("AMOLED") && youtubeApp.includes("catatan pribadi"), "ARYANZZ Tube page must describe its device-side personalization features");
+assert.ok(youtubeApp.includes("iklan YouTube dapat muncul"), "ARYANZZ Tube page must be transparent that official YouTube ads may appear");
+assert.ok(youtubeApp.includes("aryanzz-tube-privacy.html"), "ARYANZZ Tube page must link to its privacy policy");
+assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Tube page must not advertise a third-party APK");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
 for (const path of ["/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
