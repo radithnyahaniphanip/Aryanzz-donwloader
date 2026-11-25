@@ -113,6 +113,7 @@ let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
 let membership={active:false,tier:"free"},free={mode:"basic",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let walletLoading=false,walletRefreshPending=false;
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
 const rememberedThread=()=>{
@@ -249,7 +250,13 @@ function buildChoices(){
  renderModelPicker();
  updateCost();
 }
-async function wallet(){
+async function wallet(force=false){
+ // Avoid duplicate D1 wallet reads when page initialization and panel-open race.
+ // A panel-open refresh is skipped once verified; explicit membership/chat
+ // updates still force a fresh server-authoritative balance and entitlement.
+ if(walletLoading){if(force)walletRefreshPending=true;return;}
+ if(!force&&window.ARYANZZAiWalletReady===true)return;
+ walletLoading=true;
  // Invalidate old premium UI privileges while account/session is refreshed.
  window.ARYANZZAiWalletReady=false;
  try{
@@ -283,6 +290,9 @@ async function wallet(){
   // the wallet UI. Only errors before verification leave it in locked mode.
   if(window.ARYANZZAiWalletReady!==true)window.ARYANZZAiWalletReady=false;
   note(error.message,true);
+ }finally{
+  walletLoading=false;
+  if(walletRefreshPending){walletRefreshPending=false;void wallet(true);}
  }
 }
 async function restoreAiSettings(){
@@ -310,7 +320,7 @@ async function saveAiSettings(){
   const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value,provider:"auto"});
   if(!saved.ok)return;
   note("Model dan penalaran tersimpan.");
- }catch(error){note(error.message,true);void wallet();}
+ }catch(error){note(error.message,true);void wallet(true);}
 }
 function priceForChoice(){
  const match=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -1477,7 +1487,7 @@ async function send(){
    await listThreads();
   }
   progress?.complete();
-  void wallet();
+  void wallet(true);
  }catch(error){
   if(requestedView===viewVersion){
    pending.remove();
@@ -1493,7 +1503,7 @@ async function send(){
    if(voice)offerDeviceSpeech(voiceScript);
    if(video||voice||music)offerCreativeFallback(video?"video":voice?"voice":"music",text,voiceScript,requestedView);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
-  void wallet();
+  void wallet(true);
  }finally{stopThinking();setBusy(false);}
 }
 const escapeHtml=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -1695,16 +1705,16 @@ $("aryAiKeyCopy").addEventListener("click",()=>{const value=$("aryAiKeyReveal").
  if(value&&navigator.clipboard?.writeText)navigator.clipboard.writeText(value).then(()=>gatewayStatus("Kunci disalin."),()=>gatewayStatus("Salin manual dari kotak kunci.",true));});
 
 effortChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
-window.addEventListener("aryanzz:membership-updated",()=>{void wallet();});
+window.addEventListener("aryanzz:membership-updated",()=>{void wallet(true);});
 // A long-open tab must not keep displaying an expired temporary MAX entitlement.
 const trialExpiredInView=()=>membership.testOnly&&Date.now()>=Number(membership.expiresAt||0);
 setInterval(()=>{
  if(!root.classList.contains("active"))return;
- if(trialExpiredInView()){void wallet();return;}
+ if(trialExpiredInView()){void wallet(true);return;}
  if(!busy&&!membership.active)updateCost();
 },30000);
 document.addEventListener("visibilitychange",()=>{
- if(!document.hidden&&root.classList.contains("active")&&trialExpiredInView())void wallet();
+ if(!document.hidden&&root.classList.contains("active")&&trialExpiredInView())void wallet(true);
 });
 $("aryAiHistoryToggle").addEventListener("click",()=>toggleHistory(!root.classList.contains("ai-history-open")));
 $("aryAiShade").addEventListener("click",()=>toggleHistory(false));
@@ -1745,7 +1755,7 @@ async function init(){
   const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
   providers=info.providers||providers;refreshProviderOptions();
   localVisualOnly=info.localVisualOnly!==false;videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
-  await Promise.all([listThreads(),wallet(),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);
+  await Promise.all([listThreads(),wallet(true),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);
   const previous=rememberedThread();
   if(previous&&threadRows.some(row=>row.id===previous))await openThread(previous);
   note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);

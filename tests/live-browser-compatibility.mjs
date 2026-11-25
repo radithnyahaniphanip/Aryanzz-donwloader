@@ -243,7 +243,17 @@ async function openHome(context, label) {
     await page.locator('nav.nav button[data-nav="allTools"]').click();
     await page.locator('#allTools [data-panel="aiStudio"]').click();
     await page.locator("#aiStudio").waitFor({state:"visible",timeout:15000});
-    await page.waitForFunction(()=>window.ARYANZZAiWalletReady===true,null,{timeout:20000});
+    await page.waitForFunction(()=>window.ARYANZZAiWalletReady===true||document.querySelector("#aryAiStatus")?.dataset.error==="true",null,{timeout:30000});
+    const walletState=await page.evaluate(async()=>{
+      let httpStatus=0,apiOk=false,modelIds=[],apiError="";
+      try{const response=await fetch("/api/ai/wallet",{credentials:"same-origin",cache:"no-store"});httpStatus=response.status;
+        const data=await response.json();apiOk=data.ok===true;modelIds=(data.catalog?.models||[]).map(model=>model.id);apiError=String(data.error||"");}
+      catch(error){apiError=String(error?.message||error);}
+      return {ready:window.ARYANZZAiWalletReady===true,status:document.querySelector("#aryAiStatus")?.textContent||"",
+        statusError:document.querySelector("#aryAiStatus")?.dataset.error||"",httpStatus,apiOk,modelCount:modelIds.length,
+        modelIds,apiError};
+    });
+    assert.ok(walletState.ready,"AI wallet did not become ready: "+JSON.stringify(walletState));
     await page.locator("#aryAiModelTrigger").click();
     await page.locator("#aryAiModelMenu").waitFor({state:"visible",timeout:10000});
     const modelPickerQA=await page.evaluate(()=>{
