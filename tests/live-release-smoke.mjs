@@ -36,6 +36,21 @@ assert.equal(securityResponse.status,200);
 const security=await securityResponse.json();
 assert.equal(security?.security?.active,true);
 
+// The local creative renderer is a real, clearly non-premium fallback.
+// A successful deployment must prove that Cloudflare can reach Railway's
+// voice/music/video engine before the UI advertises the local video path.
+const creativeResponse=await request("/api/scrapr/creative/health");
+assert.equal(creativeResponse.status,200,"Creative fallback health route must be deployed");
+const creative=await creativeResponse.json();
+assert.equal(creative.connected,true,"Cloudflare must reach the Railway creative renderer");
+assert.equal(creative.realFiles,true,"Fallback must generate real MP3/MP4 files");
+assert.equal(creative.premiumVideoAI,false,"Local FFmpeg output must not be labelled premium AI video");
+assert.deepEqual(creative.modes,["voice","music","video"]);
+assert.equal(creative.landscapeAnimation,true,"Landscape video animation must be available");
+assert.equal(creative.studio3dAnimation,true,"3D-style studio animation must be available");
+assert.equal(Number(creative.videoDurationRange?.min),1);
+assert.ok(Number(creative.videoDurationRange?.max)>=120,"Local renderer must support at least 120 seconds");
+
 const rejectedBypass=await request("/api/link-bypass?url="+encodeURIComponent("https://example.com/"));
 assert.equal(rejectedBypass.status,400,"Link Bypass harus menolak domain di luar allowlist SFL");
 assert.equal((await rejectedBypass.json()).ok,false);
