@@ -56,6 +56,8 @@ assert.ok(updateManager.includes('box.id="aryanzzReleaseAnnouncement"'),"Release
 assert.ok(updateManager.includes('window.addEventListener("load",()=>{void announcePublishedRelease()}'),"Announcement is checked after the page and notification UI load");
 assert.ok(updateManager.includes('localStorage.getItem("aryanzz.privacy.notifications.v1")==="0"'),"Release announcement respects the notification privacy setting");
 assert.ok(updateManager.includes("Lihat catatan pembaruan"),"Release announcement links to the detailed notification feed");
+assert.ok(updateManager.includes("pointer-events:none"),"Release announcement background must never block mobile navigation or page controls");
+assert.ok(updateManager.includes("pointer-events:auto"),"Release announcement close and details controls remain interactive");
 const config=readFileSync(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
 assert.ok(config.includes("fetch-depth: 180"),"Deployment has sufficient code history for changelog");
 const version=readFileSync(new URL("../scripts/build-version.mjs",import.meta.url),"utf8");
