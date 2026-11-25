@@ -838,7 +838,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showProfile() {
-        sectionTitle("Akun", "");
+        sectionTitle("Profil & Pengaturan", "Akun, personalisasi, dan pembaruan ARYANZZ Tube.");
         LinearLayout account = row();
         account.setPadding(dp(12), dp(12), dp(12), dp(12));
         account.setBackground(shape(surface(), LINE, 18));
@@ -895,10 +895,6 @@ public class MainActivity extends ComponentActivity {
         }), weightLp());
         body.addView(avatarActions);
 
-        TextView disclosure = label("Aplikasi independen. Pemutar dan iklan mengikuti YouTube resmi.",
-                10, secondaryText(), false);
-        disclosure.setPadding(dp(2), dp(12), dp(2), 0);
-        body.addView(disclosure);
     }
 
     private void checkForUpdates(boolean manual) {
