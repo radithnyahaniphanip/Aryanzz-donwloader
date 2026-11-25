@@ -215,7 +215,7 @@ async function finishOAuth(request,env,db,user,provider){
   accountEmail=String(identity.email||"").slice(0,254);
   accountId=String(identity.sub);
   scopeList=String(tokenData.scope||"").split(/\s+/).filter(Boolean);
-  if(!scopeList.length)scopeList=["openid","email","profile",...GOOGLE_SCOPE[row.connector_id]];
+  if(!scopeList.length)return fail("oauth_scopes_missing");
  }else{
   const profile=await fetch("https://api.github.com/user",{headers:{authorization:"Bearer "+tokenData.access_token,accept:"application/vnd.github+json",
    "x-github-api-version":"2022-11-28","user-agent":"ARYANZZ-AI"},signal:AbortSignal.timeout(12000),cache:"no-store"});
@@ -224,7 +224,7 @@ async function finishOAuth(request,env,db,user,provider){
   accountEmail=String(identity.email||identity.login||"").slice(0,254);
   accountId=String(identity.id);
   scopeList=String(tokenData.scope||"").split(/[,\s]+/).filter(Boolean);
-  if(!scopeList.length)scopeList=GITHUB_SCOPE;
+  if(!scopeList.length)return fail("oauth_scopes_missing");
  }
  const existing=await connectionRow(db,user.id,provider);
  let previous={},previousReadable=!existing;
@@ -472,10 +472,11 @@ export async function executeConnectorAction(env,db,userId,action,args,options={
 export async function confirmPendingConnectorAction(env,db,userId,id){
  if(typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id))return {ok:false,error:"ID konfirmasi tidak valid."};
  await ensureConnectorTables(db);
- const row=await db.prepare("SELECT id,provider,action,payload_cipher,payload_iv,expires_at FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2").bind(id,userId).first();
- if(!row)return {ok:false,error:"Aksi konfirmasi tidak ditemukan atau sudah digunakan."};
- await db.prepare("DELETE FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2").bind(id,userId).run();
- if(Number(row.expires_at)<Date.now())return {ok:false,error:"Konfirmasi kedaluwarsa. Ajukan ulang aksinya."};
+ // Consume the proposal atomically so two concurrent confirmation requests
+ // cannot both execute the same external write.
+ const row=await db.prepare("DELETE FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2 AND expires_at>=?3 RETURNING id,provider,action,payload_cipher,payload_iv,expires_at")
+  .bind(id,userId,Date.now()).first();
+ if(!row)return {ok:false,error:"Aksi konfirmasi tidak ditemukan, kedaluwarsa, atau sudah digunakan."};
  let args;try{args=await decryptValue(env,row.payload_cipher,row.payload_iv);}catch{return {ok:false,error:"Data konfirmasi tidak dapat dibaca."};}
  return executeConnectorAction(env,db,userId,row.action,args,{confirm:true});
 }
