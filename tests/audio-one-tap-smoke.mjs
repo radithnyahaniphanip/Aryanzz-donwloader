@@ -45,6 +45,7 @@ const context=vm.createContext({
     tag,style:{},textContent:"",href:"",download:"",children:[],handlers:{},
     append(...children){this.children.push(...children)},
     addEventListener(type,handler){this.handlers[type]=handler},
+     setAttribute(name,value){this[name]=value},
     classList:{add(){}},
     click(){if(this.tag==="a")downloads.push({href:this.href,download:this.download});else return this.handlers.click?.();}
    };
