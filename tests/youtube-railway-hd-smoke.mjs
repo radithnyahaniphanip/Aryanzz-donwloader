@@ -78,6 +78,7 @@ try{
   assert.equal(first.status,503);
   assert.equal(firstData.code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
   assert.equal(firstData.retryAfterSeconds,90);
+  assert.equal(first.headers.get("retry-after"),"90","Clients should receive a standard Retry-After header");
   const second=await fetch(cooldownOrigin+"/youtube/mp4/qualities?id=abcdefghijk");
   const secondData=await second.json();
   assert.equal(second.status,503,"A server-level YouTube verification barrier applies across video IDs");
