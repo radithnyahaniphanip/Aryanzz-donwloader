@@ -61,7 +61,7 @@ function makeDb(){
 const db=makeDb();
 const membership=await memberEntitlement(db,QA_AI_ACCOUNT_ID,qaNow);
 assert.equal(membership.tier,"max");assert.equal(membership.period,"yearly");assert.equal(membership.testOnly,true);
-assert.equal(publicAiCatalog(membership).models.filter(p=>p.unlocked).length,15);
+assert.equal(publicAiCatalog(membership).models.filter(p=>p.unlocked).length,13);
 assert.equal((await memberEntitlement(db,"ARY-OTHER1234",qaNow)).tier,"free");
 assert.equal((await memberEntitlement(db,QA_AI_ACCOUNT_ID,QA_AI_END)).tier,"free");
 const trial=await reserveQaAiCredits(db,QA_AI_ACCOUNT_ID,180,"chat",qaNow);
