@@ -2231,8 +2231,8 @@ function socialNetworkPlan(selected=0){
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
       // Share-link resolution and image extraction may require multiple upstream requests.
       // Do not cancel those requests earlier than the backend's own fallback budget.
-      const imageCheckTimeout=fast?9000
-        :(isThreadsPlatform?16000:(slowSocialSource?20000:((isTikTokPhotoPost||isTikTokShortLink)?28000:(isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute)?18000:14000)));
+      const imageCheckTimeout=(isTikTokPhotoPost||isTikTokShortLink)?28000
+        :fast?12000:(isThreadsPlatform?16000:(slowSocialSource?20000:(isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute)?18000:14000));
       const requestImageExtraction=async()=>{
           const endpoint="/api/image/extract?url="+encodeURIComponent(url.href);
           const requestImage=async timeoutMs=>{
@@ -2243,7 +2243,7 @@ function socialNetworkPlan(selected=0){
           try{return await requestImage(imageCheckTimeout)}
           catch(error){
             if(error?.name==="AbortError")return {ok:false,data:{error:"Pemeriksaan dibatalkan."}};
-            if(!fast&&error?.name==="TimeoutError"&&(isTikTokPhotoPost||isTikTokShortLink)){
+            if(error?.name==="TimeoutError"&&(isTikTokPhotoPost||isTikTokShortLink)){
               try{return await requestImage(22000)}
               catch(retryError){return {ok:false,data:{error:"Server sumber atau provider tidak merespons tepat waktu, bukan berarti sinyal HP lemah. Coba pemeriksaan lengkap atau ulangi nanti.",diagnostics:String(retryError?.message||retryError)}}}
             }
