@@ -134,10 +134,7 @@ jobs:
             adb install -r "$APK_PATH"
             adb shell am start -n app.aryanzz.tube/.MainActivity
             sleep 8
-            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
-              adb logcat -d -s AndroidRuntime:E
-              exit 1
-            fi
+            adb logcat -d -s AndroidRuntime:E | tee /tmp/aryanzz-tube-logcat.txt; ! grep -q "FATAL EXCEPTION" /tmp/aryanzz-tube-logcat.txt
             adb shell pidof app.aryanzz.tube
       - name: Publish signed APK for in-app updates
         if: github.ref == 'refs/heads/main'
