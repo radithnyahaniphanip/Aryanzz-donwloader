@@ -61,7 +61,7 @@ const tools=read("public/ai-tools-catalog.js");
 for(const id of ["voice-over","social","music","downloads","security","game"]){
  assert.ok(tools.includes('id:"'+id+'"'),"Tool missing: "+id);
 }
-console.log("PASS: 15 AI models with 3 unlimited-free chat profiles, automatic best-effort web, official embeds, and opt-in Indonesian voiceover");
+console.log("PASS: 13 AI models with one unlimited-free ARYANZZ 2.2 chat profile, automatic best-effort web, official embeds, and opt-in Indonesian voiceover");
 
 const priorProduct=[{role:"assistant",content:"A product comparison"},{role:"user",content:"Cari harga Samsung Galaxy A56"}];
 assert.equal(shouldAutoSearch("Berapa harganya sekarang?",priorProduct),true);
