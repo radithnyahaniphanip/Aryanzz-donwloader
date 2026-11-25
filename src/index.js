@@ -4572,6 +4572,33 @@ const workerHandler = {async fetch(request,env){
             const versionCode = Number(tagMatch[1]);
             const tag = "aryanzz-tube-" + versionCode;
 
+            // The Android release workflow publishes a small metadata asset
+            // beside the APK. This avoids depending on GitHub's unauthenticated
+            // API rate limit and preserves SHA-256 verification in the app.
+            try {
+              const metadataUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/aryanzz-tube-update.json";
+              const metadataResponse = await fetch(metadataUrl, {
+                headers:{accept:"application/json","user-agent":"ARYANZZ-Tube-Update-Check"}
+              });
+              if (metadataResponse.ok) {
+                const metadata = await metadataResponse.json();
+                const expectedApkUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/aryanzz-tube.apk";
+                const digest = String(metadata.sha256 || "").trim().toLowerCase();
+                if (metadata.ok === true && Number(metadata.versionCode) === versionCode
+                    && metadata.apkUrl === expectedApkUrl && /^[a-f0-9]{64}$/.test(digest)) {
+                  return json({
+                    ok:true,available:true,versionCode,
+                    versionName:String(metadata.versionName || ("ARYANZZ Tube 1.0." + versionCode)),
+                    apkUrl:expectedApkUrl,sha256:digest,
+                    releaseNotes:String(metadata.releaseNotes || "").slice(0,1200),
+                    publishedAt:metadata.publishedAt || null
+                  });
+                }
+              }
+            } catch (error) {
+              console.warn("[ARYANZZ_TUBE_UPDATE] release_metadata_asset_failed", error instanceof Error ? error.name : "unknown");
+            }
+
             // The /latest endpoint can be rate-limited independently of the
             // immutable tag endpoint. Recover exact title, notes, date and APK
             // digest from the tag-specific release record before HEAD fallback.
