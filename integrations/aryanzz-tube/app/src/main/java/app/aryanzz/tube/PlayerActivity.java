@@ -17,11 +17,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -132,9 +132,21 @@ public class PlayerActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        webView.addJavascriptInterface(new PlayerBridge(), "AryanzzPlayer");
         webView.setWebChromeClient(new PlayerChromeClient());
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("aryanzzplayer".equals(uri.getScheme()) && "state".equals(uri.getHost())) {
+                    String state = uri.getQueryParameter("value");
+                    try {
+                        isPlaying = Integer.parseInt(state) == 1;
+                        updatePipParams();
+                    } catch (Exception ignored) {}
+                    return true;
+                }
+                return false;
+            }
+        });
         playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         root.addView(playerFrame, new LinearLayout.LayoutParams(-1, videoHeight));
 
@@ -183,17 +195,8 @@ public class PlayerActivity extends Activity {
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
                 + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,origin:'" + origin + "'},"
-                + "events:{onStateChange:function(e){try{AryanzzPlayer.onStateChanged(e.data)}catch(x){}}}})}"
+                + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
-    }
-
-    private class PlayerBridge {
-        @JavascriptInterface public void onStateChanged(int state) {
-            runOnUiThread(() -> {
-                isPlaying = state == 1;
-                updatePipParams();
-            });
-        }
     }
 
     private class PlayerChromeClient extends WebChromeClient {
@@ -371,7 +374,6 @@ public class PlayerActivity extends Activity {
     @Override protected void onDestroy() {
         if (webView != null) {
             webView.stopLoading();
-            webView.removeJavascriptInterface("AryanzzPlayer");
             webView.destroy();
             webView = null;
         }
