@@ -18,7 +18,7 @@ const heightValid=h=>HEIGHTS.includes(Number(h));
 // video. A public browser thumbnail does not imply Railway can fetch bytes.
 function metadataAccessIssue(error){
  const msg=String(error?.message||error||"");
- if(/confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
+ if(/sign in to confirm you are not a bot|confirm you are not a bot|confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
   return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,
    error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Link videomu mungkin normal dan bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4."};
  if(/private|members.only|age.restrict|unavailable in your|login required|video is unavailable|not available in your country/i.test(msg))
