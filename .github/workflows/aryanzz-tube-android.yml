@@ -101,7 +101,14 @@ jobs:
           echo "- Android OAuth package: app.aryanzz.tube" >> "$GITHUB_STEP_SUMMARY"
           echo "- Signing certificate SHA-1: $SHA1" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/aryanzz-tube/signing-certificate.txt" | grep -E "SHA1:|SHA256:"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-tube-apk
+          path: build-artifacts/aryanzz-tube.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Install and launch on Android emulator
+        timeout-minutes: 8
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -120,9 +127,3 @@ jobs:
               exit 1
             fi
             adb shell pidof app.aryanzz.tube
-      - uses: actions/upload-artifact@v4
-        with:
-          name: aryanzz-tube-apk
-          path: build-artifacts/aryanzz-tube.apk
-          if-no-files-found: error
-          retention-days: 14
