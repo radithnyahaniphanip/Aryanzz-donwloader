@@ -6,7 +6,9 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const PUBLIC_AUDIO_HOSTS=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
   "audiomack.com","mixcloud.com","spreaker.com","podbean.com","buzzsprout.com",
   "acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com",
-  "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"];
+  "tiktok.com","instagram.com","instagr.am","facebook.com","fb.watch","x.com","twitter.com",
+  "threads.net","threads.com","pinterest.com","pin.it","reddit.com","redd.it","snackvideo.com",
+  "capcut.com","bilibili.com","b23.tv","vimeo.com","dailymotion.com","dai.ly"];
 function publicAudioUrl(raw){
   let u;try{u=new URL(raw)}catch{return null}
   if(u.protocol!=="https:"||u.username||u.password||u.port||String(raw).length>850)return null;
@@ -71,13 +73,17 @@ function requireOnline(status,retry){
   return false;
 }
 
-function showLink(status,href,title){
+function showLink(status,href,title,autoSave=true){
   const a=document.createElement("a");
   a.className="primary ary-direct-mp3-save";
   a.href=href;a.download=(String(title||"aryanzz-audio").replace(/[\\/:*?"<>|\u0000-\u001f]/g," ").trim().slice(0,70)||"aryanzz-audio")+".mp3";
   a.textContent="⬇ Simpan MP3";
+  a.setAttribute("aria-label","Simpan file MP3 langsung dari ARYANZZ");
   status?.append(a);
-  a.click();return a;
+  // Chrome on Android may suppress a delayed automatic click after a long
+  // encode job. Keep the same-origin save link visible as a reliable fallback.
+  if(autoSave)a.click();
+  return a;
 }
 // Some public Bandcamp pages challenge yt-dlp. Reuse the same-platform
 // Scrapr file ONLY when the server has verified genuine MPEG audio bytes.
@@ -112,7 +118,7 @@ async function verifiedBandcampMp3Fallback(source,status){
  return false;
 }
 const running=new Set();
-async function download(raw,button,status,bitrate=192,onProgress=null){
+async function download(raw,button,status,bitrate=192,onProgress=null,autoSave=true){
   if(!requireOnline(status,()=>download(raw,button,status,bitrate)))return false;
   const id=videoId(raw),publicSource=id?null:publicAudioUrl(raw);
   if(!id&&!publicSource){if(status)status.textContent="Sumber ini tidak menyediakan jalur MP3 publik. Gunakan Cari audio alternatif.";return false}
@@ -154,8 +160,8 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
         mountPlayer(status,href+"?inline=1",{title:complete.title||"Audio MP3",platform:provider});
       }
     }
-    showLink(status,href,complete.title||"aryanzz-audio");
-    if(button)button.textContent="⬇ Unduh MP3 lagi";
+    showLink(status,href,complete.title||"aryanzz-audio",autoSave);
+    if(button)button.textContent=autoSave?"⬇ Unduh MP3 lagi":"▶ Putar lagi";
     return true;
   }catch(error){
     // If yt-dlp encounters a public-site challenge, try an already-verified
@@ -355,13 +361,17 @@ function sameAudioPlatform(raw,claimed){
   ["acast.com","acast"],["simplecast.com","simplecast"],
   ["transistor.fm","transistor"],["captivate.fm","captivate"],
   ["substack.com","substack"],["tiktok.com","tiktok"],
-  ["instagram.com","instagram"],["vimeo.com","vimeo"],
-  ["dailymotion.com","dailymotion"],["dai.ly","dailymotion"]
+  ["instagram.com","instagram"],["instagr.am","instagram"],
+  ["facebook.com","facebook"],["fb.watch","facebook"],
+  ["x.com","x"],["twitter.com","x"],["threads.net","threads"],["threads.com","threads"],
+  ["pinterest.com","pinterest"],["pin.it","pinterest"],["reddit.com","reddit"],["redd.it","reddit"],
+  ["snackvideo.com","snackvideo"],["capcut.com","capcut"],["bilibili.com","bilibili"],["b23.tv","bilibili"],
+  ["vimeo.com","vimeo"],["dailymotion.com","dailymotion"],["dai.ly","dailymotion"]
  ];
  const matched=map.find(([domain])=>host===domain||host.endsWith("."+domain));
  return !!matched&&(expected===matched[1]||(expected==="archive"&&matched[1]==="internetarchive"));
 }
-async function downloadSmart(metadata={},button,status,bitrate=192,onProgress=null){
+async function downloadSmart(metadata={},button,status,bitrate=192,onProgress=null,autoSave=true){
   if(!requireOnline(status,()=>downloadSmart(metadata,button,status,bitrate)))return false;
   const raw=String(metadata.url||"");
   if(canDownload(raw)){
@@ -369,7 +379,7 @@ async function downloadSmart(metadata={},button,status,bitrate=192,onProgress=nu
       if(status)status.textContent="🚫 Tautan audio tidak sesuai platform yang dipilih. Lagu dari platform lain tidak akan menggantikannya.";
       return false;
     }
-    return download(raw,button,status,bitrate,onProgress);
+    return download(raw,button,status,bitrate,onProgress,autoSave);
   }
   // Respect the source identity: a Spotify share URL must never silently turn
   // into a YouTube/TikTok remix just because its title resembles another song.
