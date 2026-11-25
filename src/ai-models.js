@@ -4,7 +4,7 @@
  * the owner's Cloudflare account. The model is picked on the SERVER.
  *
  * Model access depends on BOTH billing period and membership tier. Higher
- * paid plans retain access to lower models; free chat uses Topux Low.
+ * paid plans retain access to lower models; free chat uses ARYANZZ 2.2 Basic.
  */
 export const BASIC_EFFORT=Object.freeze({id:"basic",label:"Dasar (Gratis)",factor:1,output:650,steps:4,detail:"Percakapan dasar, tanpa tingkat penalaran berbayar"});
 export const AI_EFFORTS=Object.freeze([
@@ -29,15 +29,11 @@ const tierForProfile=(id,period)=>{
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
 // Basic chat is free; advanced efforts require active membership and credits.
-export const UNMETERED_CHAT_MODELS=Object.freeze(["rollz17","early20","ary22"]);
+export const UNMETERED_CHAT_MODELS=Object.freeze(["ary22"]);
 export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
- create("rollz17","ARYANZZ 1.7 Rollz","free",1,5,"@cf/zai-org/glm-4.7-flash",
-  "Obrolan santai dan curhat: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
- create("early20","ARYANZZ 2.0 Early","free",1,5,"@cf/google/gemma-4-26b-a4b-it",
-  "Ide dan belajar: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
  create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
-  "Narasi dan penalaran: akses Dasar gratis; tingkat Rendah ke atas berbayar",{freeChat:true}),
+  "Satu model Dasar gratis untuk chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat. Penalaran lanjutan serta media memakai hak akses dan Credits.",{freeChat:true}),
  create("topux","ARYANZZ 2.4 Topux","weekly",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
