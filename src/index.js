@@ -1336,9 +1336,9 @@ function platformSearchModes(id){
   const entry=PLATFORM_CATALOG_BY_ID.get(String(id||"").toLowerCase());
   const platform=entry?.aliasOf?PLATFORM_CATALOG_BY_ID.get(entry.aliasOf):entry;
   if(!platform)return [];
-  // Use the catalogue's verified search capability, not its broader link-media
-  // capability. Experimental AIO entries remain available for pasted-link
-  // extraction but must not be advertised as title-search providers.
+  // Dedicated providers can verify results during discovery. AIO platforms
+  // use bounded public-domain search only; each result remains searchOnly until
+  // the existing pasted-link pipeline verifies a real media file.
   return (platform.searchModes||[]).filter(mode=>["video","image","audio"].includes(mode));
 }
 function platformSupportsSearchMode(id,mode){
@@ -1600,7 +1600,8 @@ async function verifySocialSearchResult(result,requestUrl,desiredMode="video"){
   const key=freePlatformKey(result.url),platformId=platformIdForUrl(result.url);
   const searchOnly=()=>({...result,platform:platformId||result.platform||"unknown",verified:false,downloadable:false,searchOnly:true,mediaMode:desiredMode,channel:"Hasil publik · unduhan belum diverifikasi"});
   if(platformId==="youtube"||key==="youtube")return {...result,platform:"youtube",verified:false,downloadable:false,searchOnly:true,mediaMode:desiredMode,channel:result.channel||"YouTube · periksa saat dipilih"};
-  if(!key||!platformSupportsSearchMode(platformId,desiredMode))return searchOnly();
+  const catalogEntry=PLATFORM_CATALOG_BY_ID.get(platformId);
+  if(!key||!platformSupportsSearchMode(platformId,desiredMode)||catalogEntry?.providerKey==="aio"||key==="aio")return searchOnly();
   const endpoint=FREE_MEDIA_API+"/api/download/"+key+"?url="+encodeURIComponent(result.url);
   try{
     const response=await fetch(endpoint,{headers:{accept:"application/json"},signal:AbortSignal.timeout(9000),cache:"no-store"});
@@ -1716,7 +1717,7 @@ async function searchSocial(request){
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
-    ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
+    ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&item.providerKey!=="aio"&&platformSupportsSearchMode(item.id,desiredMode))
     :[PLATFORM_CATALOG_BY_ID.get(canonicalPlatform)].filter(Boolean);
   // In All Platforms mode, issue one bounded primary-domain query to every
   // provider that has an explicit video/image search capability. The 200-link
