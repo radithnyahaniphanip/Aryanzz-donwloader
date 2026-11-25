@@ -69,7 +69,7 @@ assert.ok(backend.includes("const protectedRequest=classifyProtectedPromptReques
  "Shared moderation wrapper must protect chat and every media prompt route.");
 assert.ok(persona.includes("export const DOLA_STYLE_PROMPT=")&&persona.includes("export const SECURITY_POLICY_PROMPT="));
 assert.ok(backend.includes('import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js"'));
-assert.ok(backend.includes('const sharedSystem=DOLA_STYLE_PROMPT+" "+SECURITY_POLICY_PROMPT+" "+SYSTEM_PROMPT'),
+assert.ok(backend.includes('const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT')&&backend.includes("belum dilakukan. \"+SECURITY_POLICY_PROMPT"),
  "DOLA persona and security policy must be applied to the primary chat system message.");
 assert.ok(backend.includes("system:boundedSystem(false)"),
  "Free fallback must receive the same protected system policy.");
@@ -77,7 +77,7 @@ assert.ok(!backend.includes("chatModel:TEXT_MODEL")&&!backend.includes("imageMod
  !backend.includes("providers:providerStatus(env)"),
  "Public status endpoint must not expose internal provider/model identifiers.");
 assert.ok(api.includes("classifyProtectedPromptRequest(m.content)"),"Public API must reject protected prompts in every user message before credit reservation.");
-assert.ok(api.includes("DOLA_STYLE_PROMPT+\" \"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the DOLA/security policy.");
+assert.ok(api.includes("DOLA_STYLE_PROMPT+\" Kamu ARYANZZ AI")&&api.includes("\"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the DOLA/security policy.");
 assert.ok(api.includes('model:"aryanzz-ai"')&&!api.includes("requestedProvider:requested")&&!api.includes("engine:answer.model"),
  "Public API responses must not reveal serving provider or model identifiers.");
 const complete=backend.slice(backend.indexOf("const completeChat="),backend.indexOf("// Real model streaming"));
