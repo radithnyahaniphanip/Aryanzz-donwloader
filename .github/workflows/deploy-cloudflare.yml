@@ -83,6 +83,31 @@ jobs:
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
         run: npm test
+      - name: Live branch TikTok Photo Mode probe (public link; no download)
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          import worker from "./src/index.js";
+          const source="https://vt.tiktok.com/ZSs683RKe/";
+          const endpoint=new URL("https://aryanzz-branch.test/api/image/extract");
+          endpoint.searchParams.set("url",source);
+          try{
+            const response=await worker.fetch(new Request(endpoint.href,{signal:AbortSignal.timeout(65000)}),{});
+            const data=await response.json().catch(()=>({}));
+            const images=Array.isArray(data.images)?data.images:[];
+            console.log("BRANCH_TIKTOK_PHOTO_PROBE",JSON.stringify({
+              http:response.status,ok:response.ok&&data.ok===true,platform:data.platform||null,
+              title:String(data.title||"").slice(0,180),imageCount:images.length,
+              retryable:data.retryable===true,code:data.code||null,
+              sources:[...new Set(images.map(item=>String(item.source||"").slice(0,40)).filter(Boolean))],
+              diagnostics:data.diagnostics||null,error:String(data.error||"").slice(0,240)
+            }));
+          }catch(error){
+            console.log("BRANCH_TIKTOK_PHOTO_PROBE_ERROR",String(error?.message||error).slice(0,260));
+          }
+          NODE
+
       - name: Live production TikTok short-link probe (photo/video metadata; no download)
         if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
         continue-on-error: true
