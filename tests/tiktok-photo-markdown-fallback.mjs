@@ -109,7 +109,7 @@ try{
   assert.equal(corsToolsCalls,0);
   assert.equal(relayCalls,0);
   assert.equal(readerCalls,0);
-  assert.equal(tikwmCalls,1);
+  assert.equal(tikwmCalls,0,"Do not spend TikWM daily quota when canonical page or official embed already returns the gallery.");
 
   failCorsDev=true;
   const corsToolsResponse=await extract();
@@ -134,23 +134,23 @@ try{
   assert.match(readerHeaders.get("accept")||"",/text\/markdown/i);
 
   failReader=true;
-  tikwmMode="gallery";
-  const tikwmResponse=await extract();
-  assert.equal(tikwmResponse.status,200,"TikWM image-only metadata must rescue a public Photo Mode gallery when reader services are rate-limited");
-  const tikwmData=await tikwmResponse.json();
-  assert.equal(tikwmData.title,"TikWM Photo Gallery");
-  assertGallery(tikwmData);
-  assert.equal(tikwmCalls,5);
-
-  tikwmMode="empty";
   const canonicalFallback=await extract(shortPhotoUrl);
-  assert.equal(canonicalFallback.status,200,"The exact vt.tiktok.com share link should resolve to the canonical Photo Mode page when all embed readers fail.");
+  assert.equal(canonicalFallback.status,200,"The exact vt.tiktok.com share link should resolve to the canonical Photo Mode page when embed readers are rate-limited.");
   const canonicalData=await canonicalFallback.json();
   assert.equal(canonicalData.title,"Canonical TikTok Photo Gallery");
   assertGallery(canonicalData);
-  assert.equal(tikwmCalls,6);
+  assert.equal(tikwmCalls,0,"Canonical-page images should avoid the shared TikWM daily quota.");
 
   failCanonicalPage=true;
+  tikwmMode="gallery";
+  const tikwmResponse=await extract(shortPhotoUrl);
+  assert.equal(tikwmResponse.status,200,"TikWM image-only metadata must rescue Photo Mode only after canonical and embed readers fail.");
+  const tikwmData=await tikwmResponse.json();
+  assert.equal(tikwmData.title,"TikWM Photo Gallery");
+  assertGallery(tikwmData);
+  assert.equal(tikwmCalls,1,"TikWM is called only as the final Photo Mode fallback.");
+
+  tikwmMode="empty";
   const unavailableResponse=await extract(shortPhotoUrl);
   assert.equal(unavailableResponse.status,503,"temporary provider limits must not be mislabeled as a missing public gallery (404)");
   const unavailable=await unavailableResponse.json();
@@ -158,7 +158,7 @@ try{
   assert.equal(unavailable.retryable,true);
   assert.ok(unavailable.error.includes("membatasi permintaan"));
   assert.equal(unavailable.sourceUrl,shortPhotoUrl);
-  assert.equal(tikwmCalls,7);
+  assert.equal(tikwmCalls,2);
   console.log("ARYANZZ TikTok Photo Mode short-link canonical-page fallback, layered relays and honest retryable outage regression passed.");
 }finally{
   globalThis.fetch=originalFetch;
