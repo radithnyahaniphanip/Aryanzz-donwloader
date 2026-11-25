@@ -213,10 +213,23 @@
    const items=(serverConnectors||OPTIONAL_PLUGINS).filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
    if(!items.length)continue;
    section(list,group);
-   for(const item of items)entry(list,item,item.desc+" · Belum terhubung","＋",()=>{
-    info(item.name+": "+item.need+
-      " Saat ini belum ada koneksi akun. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ. Fitur internal ARYANZZ sudah digunakan melalui percakapan.");
-   });
+   for(const item of items){
+    const connected=item.connected===true,available=item.available===true;
+    const label=connected?"Terhubung"+(item.account?" · "+item.account:""):available?"Belum terhubung":item.status==="not_implemented"?"Belum diintegrasikan":"Belum dikonfigurasi";
+    const flag=connected?"✓":available?"＋":"·";
+    entry(list,item,item.desc+" · "+label,flag,()=>{
+     if(connected){
+      info(item.name+" sudah terhubung. ARYANZZ AI hanya dapat menjalankan aksi yang diizinkan oleh scope akun dan daftar aksi yang tersedia. Aksi tulis tetap meminta konfirmasi.");
+      return;
+     }
+     if(available&&item.connectUrl){
+      info("Mengalihkan ke persetujuan resmi "+item.name+"…");
+      window.location.assign(item.connectUrl);
+      return;
+     }
+     info(item.name+": "+(item.need||"Integrasi belum tersedia.")+" Pengelola perlu memasang OAuth/API resmi di Cloudflare Worker sebelum koneksi dapat dimulai.");
+    });
+   }
   }
   if(!list.children.length){
    const p=document.createElement("p");p.className="ary-plugin-empty";p.textContent="Plugin tidak ditemukan.";list.append(p);
@@ -242,6 +255,16 @@
    if(!data.ok||!Array.isArray(data.connectors)||!Array.isArray(data.sections))return;
    serverConnectors=data.connectors;
    serverCapabilities=Array.isArray(data.capabilities)?data.capabilities:[];
+   const params=new URLSearchParams(window.location.search);
+   if(params.get("connector")==="connected"){
+    const service=String(params.get("service")||"").toLowerCase();
+    const item=serverConnectors.find(x=>x.id===service);
+    info((item?.name||"Konektor")+" berhasil dihubungkan. Periksa status akun pada daftar Connectors.");
+    window.history.replaceState({},document.title,window.location.pathname+window.location.hash);
+   }else if(params.get("connector")==="error"){
+    info("Koneksi akun belum berhasil. Periksa konfigurasi OAuth, callback URL, dan izin akun, lalu coba lagi.");
+    window.history.replaceState({},document.title,window.location.pathname+window.location.hash);
+   }
    serverSections=data.sections.filter(item=>["discover","connectors","skills"].includes(item.id));
    if(! $("aryAiPlugins")?.hidden)render();
   }catch{} // Local directory remains visible; no connection is inferred.
