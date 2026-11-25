@@ -173,7 +173,7 @@ try{
     locked++;continue;
    }
    assert.equal(result.status,200,profile.id+"/"+effort.id+" "+JSON.stringify(result.body));
-   assert.equal(result.body.model,profile.id);assert.equal(result.body.effort,effort.id);
+   assert.equal(result.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(result.body,"provider"),false);assert.equal(Object.hasOwn(result.body,"engine"),false);assert.equal(result.body.effort,effort.id);
    assert.equal(result.body.spent,priceForAI(profile,effort,"chat"));
    assert.equal(await creditBalance(db,userId),before-result.body.spent);
    assert.ok(requested.slice(calls).some(x=>x.engine===profile.engine),profile.id+" did not call its mapped engine");
