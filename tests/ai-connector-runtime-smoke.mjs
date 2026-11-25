@@ -33,6 +33,17 @@ const env={
  ARYANZZ_PUBLIC_ORIGIN:"https://aryanzz.test"
 };
 const emptyDb=mockDb();
+const testKeyBytes=Uint8Array.from(atob(rawKey),c=>c.charCodeAt(0));
+const testCryptoKey=await crypto.subtle.importKey("raw",testKeyBytes,{name:"AES-GCM"},false,["encrypt"]);
+const testB64url=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join("")).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+async function connectedRow(provider,scopes,accountId=provider+"-account"){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},testCryptoKey,new TextEncoder().encode(JSON.stringify({
+  access_token:"test-access-token",refresh_token:"test-refresh-token",account_id:accountId
+ })));
+ return {provider,account_email:"owner@example.com",scopes_json:JSON.stringify(scopes),
+  token_cipher:testB64url(new Uint8Array(cipher)),token_iv:testB64url(iv)};
+}
 const catalog=await getAiConnectorCatalog({},emptyDb,user.id);
 assert.equal(catalog.length,35,"Directory preserves all third-party connector entries");
 assert.equal(catalog.find(x=>x.id==="gmail").available,false,"OAuth without server credentials must remain unavailable");
@@ -49,10 +60,14 @@ const googleScopes=[
  "https://www.googleapis.com/auth/gmail.readonly",
  "https://www.googleapis.com/auth/gmail.send"
 ];
-const connectedDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify(googleScopes)}]);
+const connectedDb=mockDb([await connectedRow("google",googleScopes)]);
 const connected=await getAiConnectorCatalog(env,connectedDb,user.id);
 assert.equal(connected.find(x=>x.id==="gmail").connected,true);
 assert.equal(connected.find(x=>x.id==="drive").connected,false,"Google connection scopes must not imply access to other products");
+const unreadableDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify(googleScopes),token_cipher:"not-a-valid-token",token_iv:"bad"}]);
+const unreadable=await getAiConnectorCatalog(env,unreadableDb,user.id);
+assert.equal(unreadable.find(x=>x.id==="gmail").connected,false,"Unreadable encrypted tokens must not be shown as connected");
+assert.equal(unreadable.find(x=>x.id==="gmail").status,"reconnect_required");
 const runtime=await connectorChatContext(env,connectedDb,user.id);
 assert.equal(runtime.hasConnected,true);
 assert.ok(runtime.actions.some(x=>x.id==="gmail.search"));
@@ -84,9 +99,9 @@ assert.equal(pending.requiresConfirmation,true,"Email sending must wait for expl
 assert.equal(pending.pending.action,"gmail.send");
 assert.match(pending.pending.summary,/recipient@example.com/);
 assert.equal(pending.pending.preview,"Baris pertama\nBaris kedua","The complete email body must be visible before confirmation");
-const driveDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify([
+const driveDb=mockDb([await connectedRow("google",[
  "https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"
-])}]);
+])]);
 const drivePending=await executeConnectorAction(env,driveDb,user.id,"drive.create_text_file",{name:"Catatan ARYANZZ.txt",content:"Isi catatan uji"});
 assert.equal(drivePending.requiresConfirmation,true,"Google Drive writes must wait for explicit confirmation");
 assert.equal(drivePending.pending.action,"drive.create_text_file");
@@ -100,9 +115,9 @@ const invalidCalendarList=await executeConnectorAction(env,emptyDb,user.id,"cale
  timeMin:"2026-11-25T00:00:00",timeMax:"2026-11-26T00:00:00"
 });
 assert.equal(invalidCalendarList.ok,false,"Calendar search ranges must include an explicit timezone");
-const calendarDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify([
+const calendarDb=mockDb([await connectedRow("google",[
  "https://www.googleapis.com/auth/calendar.readonly","https://www.googleapis.com/auth/calendar.events"
-])}]);
+])]);
 const validCalendar=await executeConnectorAction(env,calendarDb,user.id,"calendar.create",{
  summary:"Rapat ARYANZZ",start:"2026-11-25T19:00:00+07:00",end:"2026-11-25T20:00:00+07:00"
 });
