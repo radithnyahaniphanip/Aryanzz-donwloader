@@ -5,6 +5,7 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
+const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
@@ -121,4 +122,28 @@ assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "A
 assert.ok(!appCenter.includes('class="device"') && !appCenter.includes("Pratinjau antarmuka"), "App Center must not show the oversized fake phone preview");
 assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun dan privasi."), "App Center must keep the public page minimal");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
+
+assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Anime and Donghua WebView activity must be internal to the app");
+assert.ok(app.includes('addNavItem("donghua", "◈", "Anime")') && app.includes('case "donghua": showDonghua(); break;'), "Native bottom navigation must expose the Anime tab");
+assert.ok(app.includes('DONGHUA_LATEST_URL = "https://anichin.ro/anime?order=update"'), "Anime tab must point to the configured latest-updated source catalogue");
+assert.ok(app.includes("private void showDonghua()") && app.includes("private void openDonghuaPage(String url)"), "Anime tab must expose catalogue, latest episodes, and schedule entry points");
+for (const feature of [
+  'settings.setJavaScriptEnabled(true)',
+  'settings.setDomStorageEnabled(true)',
+  'settings.setMediaPlaybackRequiresUserGesture(true)',
+  'settings.setAllowFileAccess(false)',
+  'settings.setAllowContentAccess(false)',
+  'settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)',
+  'cookies.setAcceptThirdPartyCookies(webView, true)',
+  'onShowCustomView(View view, CustomViewCallback callback)',
+  'onHideCustomView()',
+  'webView.canGoBack()',
+  'webView.reload()',
+  'https://anichin.ro/anime?order=update'
+]) assert.ok(donghua.includes(feature), "Missing in-app donghua playback behavior: " + feature);
+assert.ok(donghua.includes('webView.loadUrl(isAllowedPage(requested) ? requested : DEFAULT_URL)'), "WebView must validate its initial source URL");
+assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
+assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("new episodes do not require a new APK release"), "README must explain live episode updates without APK rebuilds");
+assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("alamat IP") === false && privacy.includes("alamat IP") === false, "Privacy policy must disclose the embedded Anime and Donghua source");
+
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
