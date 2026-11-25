@@ -784,6 +784,7 @@ function addConnectorConfirmations(card,pendingActions){
     if(data.sent)result.textContent="Email berhasil dikirim.";
     else if(data.created&&data.issue)result.textContent="Issue berhasil dibuat: "+String(data.issue.url||"");
     else if(data.created&&data.event)result.textContent="Acara kalender berhasil dibuat: "+String(data.event.htmlLink||data.event.summary||"");
+    else if(data.created&&data.file)result.textContent="File berhasil dibuat di Google Drive: "+String(data.file.url||data.file.name||"");
     else if(data.updated)result.textContent="Spreadsheet berhasil diperbarui ("+String(data.updatedCells||0)+" sel).";
     else result.textContent="Aksi konektor berhasil dijalankan.";
    }catch(error){
