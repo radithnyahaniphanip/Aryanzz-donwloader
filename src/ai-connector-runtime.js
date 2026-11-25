@@ -287,7 +287,8 @@ function validateAction(action,args){
   const startMs=Date.parse(start||""),endMs=Date.parse(end||"");
   if(!summary||!Number.isFinite(startMs)||!Number.isFinite(endMs)||startMs>=endMs||endMs-startMs>31*86400000)return fail("Acara memerlukan judul dan waktu mulai/selesai yang valid.");
   const description=typeof args.description==="string"?args.description.slice(0,2000):"";
-  const timeZone=typeof args.timeZone==="string"&&/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)*$/.test(args.timeZone)?args.timeZone:"Asia/Jakarta";
+  let timeZone=typeof args.timeZone==="string"&&/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)*$/.test(args.timeZone)?args.timeZone:"Asia/Jakarta";
+  try{new Intl.DateTimeFormat("en",{timeZone}).format(0);}catch{timeZone="Asia/Jakarta";}
   return {ok:true,args:{summary,start:new Date(startMs).toISOString(),end:new Date(endMs).toISOString(),description,timeZone}};
  }
  if(action==="sheets.read"||action==="sheets.update"){
@@ -432,7 +433,7 @@ async function githubAction(env,db,userId,action,args){
 function actionSummary(action,args){
  if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”";
  if(action==="drive.create_text_file")return "Buat file teks “"+args.name+"” di Google Drive";
- if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end;
+ if(action==="calendar.create"){const fmt=value=>new Intl.DateTimeFormat("id-ID",{dateStyle:"medium",timeStyle:"short",timeZone:args.timeZone||"Asia/Jakarta"}).format(new Date(value));return "Buat acara kalender “"+args.summary+"” pada "+fmt(args.start)+" sampai "+fmt(args.end); }
  if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel)";
  if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo;
  return "Jalankan aksi "+action;
