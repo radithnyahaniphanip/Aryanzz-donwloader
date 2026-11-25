@@ -731,7 +731,14 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void openPlayer(Video video) {
-        if (!video.statusChecked) { verifyAndOpenPlayer(video); return; }
+        verifyAndOpenPlayer(video);
+    }
+
+    private void showVerifiedPlayer(Video video) {
+        if (!video.statusChecked) {
+            toast("Status video belum diverifikasi. Gunakan YouTube resmi.");
+            return;
+        }
         if (video.madeForKids) {
             new AlertDialog.Builder(this)
                     .setTitle("Konten khusus anak")
@@ -824,7 +831,7 @@ public class MainActivity extends ComponentActivity {
             try {
                 loadVideoStatuses(Collections.singletonList(video), token);
                 main.post(() -> {
-                    if (video.statusChecked) openPlayer(video);
+                    if (video.statusChecked) showVerifiedPlayer(video);
                     else toast("Status video belum tersedia. Buka video melalui YouTube resmi.");
                 });
             } catch (Exception error) {
