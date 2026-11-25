@@ -4570,14 +4570,45 @@ const workerHandler = {async fetch(request,env){
           const tagMatch = (pageUrl + " " + pageHtml).match(/aryanzz-tube-(\d+)/i);
           if (tagMatch) {
             const versionCode = Number(tagMatch[1]);
-            const assetUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-" + versionCode + "/aryanzz-tube.apk";
+            const tag = "aryanzz-tube-" + versionCode;
+
+            // The /latest endpoint can be rate-limited independently of the
+            // immutable tag endpoint. Recover exact title, notes, date and APK
+            // digest from the tag-specific release record before HEAD fallback.
+            try {
+              const taggedResponse = await fetch(
+                "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/tags/" + tag,
+                { headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Tube-Update-Check"} }
+              );
+              if (taggedResponse.ok) {
+                const taggedRelease = await taggedResponse.json();
+                const taggedAsset = (Array.isArray(taggedRelease.assets) ? taggedRelease.assets : [])
+                  .find(asset => asset.name === "aryanzz-tube.apk");
+                if (taggedRelease.tag_name === tag && taggedAsset?.browser_download_url) {
+                  const digest = String(taggedAsset.digest || "").replace(/^sha256:/i, "").toLowerCase();
+                  return json({
+                    ok:true,available:true,versionCode,
+                    versionName:String(taggedRelease.name || ("ARYANZZ Tube 1.0." + versionCode)),
+                    apkUrl:taggedAsset.browser_download_url,
+                    sha256:/^[a-f0-9]{64}$/.test(digest) ? digest : "",
+                    releaseNotes:String(taggedRelease.body || "").slice(0,1200),
+                    publishedAt:taggedRelease.published_at || null
+                  });
+                }
+              }
+            } catch (error) {
+              console.warn("[ARYANZZ_TUBE_UPDATE] github_tag_lookup_failed", error instanceof Error ? error.name : "unknown");
+            }
+
+            const assetUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/aryanzz-tube.apk";
             const assetResponse = await fetch(assetUrl, {
               method:"HEAD",
               headers:{"user-agent":"ARYANZZ-Tube-Update-Check"}
             });
             if (assetResponse.ok) {
               return json({
-                ok:true,available:true,versionCode,versionName:"ARYANZZ Tube " + versionCode,
+                ok:true,available:true,versionCode,
+                versionName:"ARYANZZ Tube 1.0." + versionCode,
                 apkUrl:assetUrl,sha256:"",releaseNotes:"",publishedAt:null
               });
             }
