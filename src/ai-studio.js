@@ -24,6 +24,7 @@ import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js
 import {researchLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {runDefensiveSecurityCommand} from "./ai-defensive-security.js";
+import {runAuthorizedRedTeamCommand} from "./ai-redteam.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -778,7 +779,8 @@ export async function handleAIStudio(request,env){
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
-  const securityCommand=!file&&!codeTask?runDefensiveSecurityCommand(text):null;
+  const redTeamCommand=!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
+  const securityCommand=redTeamCommand||(!file&&!codeTask?runDefensiveSecurityCommand(text):null);
   const capabilityAnswer=!file&&!codeTask?(securityCommand?.answer||directCapabilityAnswer(text,env)):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
@@ -932,7 +934,7 @@ export async function handleAIStudio(request,env){
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
      model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,effort:effort.id,
-     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:"Defensive Security Lab",description:"Audit lokal dan simulasi pertahanan tanpa mengakses akun, perangkat, atau jaringan pihak lain."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
+     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:redTeamCommand?"Authorized Red Team":"Defensive Security Lab",description:redTeamCommand?"Active HTTPS assessment untuk hostname yang secara eksplisit diizinkan melalui allowlist Worker.": "Audit keamanan lokal dan simulasi pertahanan berbasis data yang diberikan."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?{mode:"basic",windowLimit:false}:null});
    }
