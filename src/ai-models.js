@@ -71,7 +71,7 @@ export const periodRankOf=period=>({free:0,weekly:1,monthly:2,yearly:3})[period]
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
 export const effortOf=id=>id==="basic"?BASIC_EFFORT:AI_EFFORTS.find(e=>e.id===id)||null;
 export function canUseChatEffort(profile,effort,entitlement={}){
- return canUseProfile(profile,entitlement)&&!!effort&&(effort.id==="basic"?isUnmeteredChatProfile(profile):entitlement.active===true);
+ return canUseProfile(profile,entitlement)&&!!effort&&(isUnmeteredChatProfile(profile)||entitlement.active===true);
 }
 export function canUseProfile(profile,entitlement={}){
  if(!profile)return false;
@@ -126,9 +126,20 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
    featuredModelId:state.active?featuredAiProfile(state):"ary22",cumulative:true}};
 }
+// The public chat product exposes one consistent model. Internal media profiles
+// remain server-side implementation details and are never offered as chat tiers.
+export function publicUnifiedChatCatalog(){
+ return {
+  models:[{id:"ary22",name:"ARYANZZ AI",minPeriod:"free",minTier:"free",freeChat:true,unlocked:true,
+   description:"Satu model terpadu untuk percakapan, bahasa, analisis, belajar, kode, dokumen, dan tugas kompleks."}],
+  efforts:[{id:"high",label:"Otomatis",unlocked:true,detail:"Kedalaman pemrosesan menyesuaikan kebutuhan tugas secara otomatis."}],
+  guides:[],costs:[],
+  access:{period:"unified",tier:"unified",featuredModelId:"ary22",cumulative:true}
+ };
+}
 // The branded tiers share the real provider models. These budgets are ceilings,
 // not guarantees of output length, upstream quota, or successful verification.
-export const TIER_OUTPUT_CAPS=Object.freeze({throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
+export const TIER_OUTPUT_CAPS=Object.freeze({ary22:12000,throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
 export function tierGenerationBudget(profile,effort,{quickTask=false,codeTask=false}={}){
  if(!profile||!effort)return 0;
  if(effort.id==="basic")return codeTask?1200:1000;
@@ -215,7 +226,7 @@ export function modelCapabilityGuide(profile,effort,entitlement={}){
  return {model:profile.id,effort:effort.id,allowed,use:guide.use,limit:guide.limit,
   nextEffort:guide.next,chatCredits:priceForAI(profile,effort,"chat"),
   outputBudget:requested,codeBudget:tierGenerationBudget(profile,effort,{codeTask:true}),
-  researchPages:researchPageBudget(effort),requiresMembership:effort.id!=="basic"||!isUnmeteredChatProfile(profile),
+  researchPages:researchPageBudget(effort),requiresMembership:!isUnmeteredChatProfile(profile),
   minimumPlan:{period:profile.minPeriod,tier:profile.minTier},
   mediaSeparate:true,providerDependent:true};
 }
