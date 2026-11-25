@@ -148,8 +148,12 @@ for(const profile of AI_PROFILES){
  let previousChat=0,previousImage=0;
  for(const effort of AI_EFFORTS){
   const chat=priceForAI(profile,effort,"chat"),image=priceForAI(profile,effort,"image");
-  assert.ok(chat>previousChat&&image>previousImage,
-   "Free chat stays zero credits; higher media/paid efforts still cost more");
+  if(profile.freeChat===true){
+   assert.equal(chat,0,"The unified free chat profile must stay at zero Credits for every effort.");
+  }else{
+   assert.ok(chat>previousChat,"Metered legacy profile prices must increase with effort.");
+  }
+  assert.ok(image>previousImage,"Image generation prices must increase with effort.");
   previousChat=chat;previousImage=image;
  }
 }
