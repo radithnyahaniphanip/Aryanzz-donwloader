@@ -157,6 +157,7 @@ assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlay
 assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")') && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'), "Native player must validate HTTPS media URLs and supported formats");
 assert.ok(donghua.includes("new Intent(DonghuaActivity.this, AnimePlayerActivity.class)") && donghua.includes("isDirectMediaUrl(source)"), "Direct media extracted from an authorized episode page must open in the native player");
 assert.ok(donghuaEpisodes.includes('intent.putExtra("title", title)'), "Episode title must be passed into the native player");
+assert.ok(donghuaEpisodes.includes('API_URL + "?slug="') && donghuaEpisodes.includes("getLastPathSegment()"), "Native episode listing must use the canonical series slug endpoint");
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
 assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player.includes("setAllowFileAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep safe playback settings");
 assert.ok(player.includes("onPictureInPictureModeChanged") && player.includes("onUserLeaveHint") && player.includes("setAutoEnterEnabled(isPlaying)"), "Player must expose native mini-player behavior");
