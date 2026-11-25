@@ -112,6 +112,7 @@ export async function getAiConnectorCatalog(env,db,userId){
  return [...implemented,...other];
 }
 export async function connectorChatContext(env,db,userId){
+ if(!isConfigured(env,"google")&&!isConfigured(env,"github"))return {catalog:[],connected:[],actions:[],hasConnected:false,context:"Konektor eksternal belum dikonfigurasi. Jangan mengaku dapat mengakses akun eksternal."};
  const catalog=await getAiConnectorCatalog(env,db,userId),connected=catalog.filter(x=>x.connected);
  const actions=Object.entries(ACTIONS).filter(([,spec])=>connected.some(c=>c.id===spec.connector)).map(([id,spec])=>({id,description:spec.description,write:spec.write}));
  const names=connected.length?connected.map(x=>x.name+(x.account?" ("+x.account+")":"")).join(", "):"tidak ada";
