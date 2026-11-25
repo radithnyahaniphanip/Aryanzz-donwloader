@@ -82,6 +82,65 @@ jobs:
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
         run: npm test
+      - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          if(!account||!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment credentials");process.exit(0);}
+          const builds=[
+            "7b10fdb0-3490-4307-8c43-3c20df096bc4",
+            "67e1ed2d-b024-480a-9778-ad25ace011cf"
+          ];
+          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
+          const redact=value=>String(value??"")
+            .replace(/Bearer\\s+[^\\s"'<>]+/gi,"Bearer [REDACTED]")
+            .replace(/((?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|COOKIE|AUTHORIZATION)\\s*[:=]\\s*)[^\\s,;]+/gi,"$1[REDACTED]")
+            .replace(/[A-Za-z0-9_+/=-]{48,}/g,"[REDACTED]")
+            .replace(/https?:\\/\\/[^\\s"'<>]+/g,raw=>{try{const u=new URL(raw);u.search="";u.hash="";return u.origin+u.pathname}catch{return "[URL]"}})
+            .slice(0,1200);
+          for(const id of builds){
+            const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+id;
+            try{
+              const metaResponse=await fetch(base,{headers,signal:AbortSignal.timeout(15000)});
+              const meta=await metaResponse.json().catch(()=>({}));
+              const detail=meta.result||{};
+              const trigger=detail.build_trigger_metadata||{};
+              console.log("CF_BUILD_META",JSON.stringify({
+                id,http:metaResponse.status,success:meta.success===true,
+                outcome:detail.build_outcome||null,branch:trigger.branch||null,
+                commit:trigger.commit_hash||null,source:trigger.build_trigger_source||null,
+                repo:trigger.repo_name||null,root:trigger.root_directory||null,
+                buildCommand:redact(trigger.build_command||""),
+                deployCommand:redact(trigger.deploy_command||""),
+                errors:(meta.errors||[]).map(x=>redact(x.message||x.code||""))
+              }));
+              let cursor="",page=0,all=[];
+              do{
+                const logUrl=new URL(base+"/logs");
+                if(cursor)logUrl.searchParams.set("cursor",cursor);
+                const logResponse=await fetch(logUrl,{headers,signal:AbortSignal.timeout(15000)});
+                const logData=await logResponse.json().catch(()=>({}));
+                if(!logResponse.ok||logData.success!==true){
+                  console.log("CF_BUILD_LOG_ACCESS",id,"http="+logResponse.status,"success="+String(logData.success));
+                  break;
+                }
+                const lines=Array.isArray(logData.result?.lines)?logData.result.lines:[];
+                all.push(...lines.map(entry=>Array.isArray(entry)?entry[entry.length-1]:entry).filter(Boolean));
+                cursor=logData.result?.cursor||"";
+                page++;
+              }while(cursor&&page<6);
+              const selected=all.filter(line=>/(error|failed|fatal|exit code|not found|unsupported|wrangler|npm|install|build command|deploy command)/i.test(String(line))).slice(-45);
+              console.log("CF_BUILD_LOG_SUMMARY",id,"pages="+page,"total="+all.length,"matched="+selected.length);
+              for(const line of selected)console.log("CF_BUILD_LOG",id,redact(line));
+            }catch(error){console.log("CF_BUILD_DIAGNOSTIC_ERROR",id,redact(error?.message||error));}
+          }
+          NODE
 
   deploy:
     name: Deploy V2 Full Release to Cloudflare Workers
