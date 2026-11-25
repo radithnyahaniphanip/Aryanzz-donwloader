@@ -754,6 +754,7 @@ public class MainActivity extends ComponentActivity {
         input.setHint("Tulis ide, ringkasan, atau bagian penting dari video ini…");
         input.setMinLines(3);
         input.setMaxLines(6);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});
         input.setGravity(Gravity.TOP);
         input.setPadding(dp(12), dp(10), dp(12), dp(10));
         new AlertDialog.Builder(this)
