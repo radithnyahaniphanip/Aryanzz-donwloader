@@ -204,6 +204,14 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  color:#f0fcff;border-radius:9px;padding:8px 11px;
  font-size:11px;cursor:pointer;
 }
+#aiStudio .ary-ai-connector-pending{flex-basis:100%;display:grid;gap:8px;padding:10px;border:1px solid #496a8d;border-radius:12px;background:#101e32}
+#aiStudio .ary-ai-connector-pending p{margin:0;font-size:12px;color:#e2f0ff}
+#aiStudio .ary-ai-connector-preview{padding:8px;border:1px solid #3b5877;border-radius:9px;background:#0a1424;min-width:0}
+#aiStudio .ary-ai-connector-preview summary{cursor:pointer;color:#bfe7ff;font-size:11px;font-weight:800}
+#aiStudio .ary-ai-connector-preview pre{margin:8px 0 0;color:#dbeafe;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+#aiStudio .ary-ai-connector-review{display:flex;align-items:flex-start;gap:8px;color:#d3e3f5;font-size:11px;line-height:1.45}
+#aiStudio .ary-ai-connector-review input{flex:0 0 auto;margin:2px 0 0;accent-color:#8b5cf6}
+#aiStudio .ary-ai-tool-recommendations button:disabled{opacity:.42;cursor:not-allowed}
 #aiStudio .ary-ai-thinking .ary-ai-bubble{
  border-style:dashed;color:#bfe7ff;background:#142a43;
  min-height:22px;position:relative;padding-left:28px;
