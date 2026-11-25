@@ -24,6 +24,7 @@ const ACTIONS={
  "gmail.read":{provider:"google",connector:"gmail",write:false,description:"Baca satu email Gmail menggunakan messageId."},
  "gmail.send":{provider:"google",connector:"gmail",write:true,description:"Kirim email; selalu minta konfirmasi pengguna."},
  "drive.search":{provider:"google",connector:"drive",write:false,description:"Cari file dan folder Google Drive berdasarkan nama."},
+ "drive.create_text_file":{provider:"google",connector:"drive",write:true,description:"Buat file teks di Google Drive; selalu minta konfirmasi pengguna."},
  "calendar.list":{provider:"google",connector:"calendar",write:false,description:"Lihat acara kalender dalam rentang waktu."},
  "calendar.create":{provider:"google",connector:"calendar",write:true,description:"Buat acara kalender; selalu minta konfirmasi pengguna."},
  "sheets.read":{provider:"google",connector:"sheets",write:false,description:"Baca rentang sel Google Sheets."},
@@ -123,7 +124,7 @@ export async function connectorChatContext(env,db,userId){
 }
 export function connectorPlannerSystem(context){
  const rows=(context&&context.actions||[]).map(item=>({action:item.id,description:item.description,confirmationRequired:item.write}));
- const schemas={"gmail.search":"{query:string,maxResults?:1..10}","gmail.read":"{messageId:string}","gmail.send":"{to:string,subject:string,body:string}","drive.search":"{query:string}","calendar.list":"{timeMin?:ISO,timeMax?:ISO,query?:string}; jika waktu tidak ada, server memakai 7 hari ke depan","calendar.create":"{summary:string,start:ISO,end:ISO,description?:string,timeZone?:IANA}","sheets.read":"{spreadsheetId:string,range:string contoh Sheet1!A1:D10}","sheets.update":"{spreadsheetId:string,range:string,values:array}","github.repos.search":"{query:string}","github.issue.create":"{owner:string,repo:string,title:string,body?:string}"};
+ const schemas={"gmail.search":"{query:string,maxResults?:1..10}","gmail.read":"{messageId:string}","gmail.send":"{to:string,subject:string,body:string}","drive.search":"{query:string}","drive.create_text_file":"{name:string,content:string}","calendar.list":"{timeMin?:ISO,timeMax?:ISO,query?:string}; jika waktu tidak ada, server memakai 7 hari ke depan","calendar.create":"{summary:string,start:ISO,end:ISO,description?:string,timeZone?:IANA}","sheets.read":"{spreadsheetId:string,range:string contoh Sheet1!A1:D10}","sheets.update":"{spreadsheetId:string,range:string,values:array}","github.repos.search":"{query:string}","github.issue.create":"{owner:string,repo:string,title:string,body?:string}"};
  return "Kamu perencana aksi konektor ARYANZZ. Pilih hanya aksi dari daftar yang diizinkan. Jangan membuat endpoint, URL, scope, konektor, atau nama aksi baru. Jangan bertindak untuk pertanyaan hipotetis. Jangan mengarang parameter wajib; jika kurang, kembalikan actions kosong. Aksi baca boleh dijalankan bila jelas diminta. Aksi tulis hanya diajukan sebagai proposal dan menunggu klik konfirmasi. Jangan meminta password, token, OTP, atau kredensial. Maksimal 2 aksi dan 1 aksi tulis. Kembalikan JSON murni tanpa Markdown: {\"actions\":[{\"action\":\"...\",\"args\":{...}}]}. Jika tidak ada aksi, kembalikan {\"actions\":[]}. Skema parameter: "+JSON.stringify(schemas)+". Aksi yang diizinkan: "+JSON.stringify(rows)+". Waktu saat ini UTC: "+new Date().toISOString()+". Zona waktu default kalender: Asia/Jakarta.";
 }
 export function isConnectorIntent(text){
@@ -255,6 +256,11 @@ function validateAction(action,args){
   const query=cleanString(args.query,180);if(!query)return fail("Nama file Drive belum valid.");
   return {ok:true,args:{query}};
  }
+ if(action==="drive.create_text_file"){
+  const name=cleanString(args.name,180),content=typeof args.content==="string"&&args.content.length>0&&args.content.length<=15000?args.content:null;
+  if(!name||!content)return fail("File Drive memerlukan nama dan isi teks yang valid.");
+  return {ok:true,args:{name,content}};
+ }
  if(action==="calendar.list"){
   const timeMin=cleanString(args.timeMin,40),timeMax=cleanString(args.timeMax,40);
   const now=Date.now(),start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
@@ -363,6 +369,13 @@ async function googleAction(env,db,userId,action,args){
   const data=await apiJson("https://www.googleapis.com/drive/v3/files?"+query,token);
   return {ok:true,action,results:(data.files||[]).map(x=>({id:x.id,name:x.name,mimeType:x.mimeType,modifiedTime:x.modifiedTime,url:x.webViewLink||null}))};
  }
+ if(action==="drive.create_text_file"){
+  const boundary="aryanzz-"+randomToken(12);
+  const metadata=JSON.stringify({name:args.name,mimeType:"text/plain"});
+  const multipart="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+metadata+"\r\n--"+boundary+"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"+args.content+"\r\n--"+boundary+"--";
+  const data=await apiJson("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,webViewLink",token,{method:"POST",headers:{"content-type":"multipart/related; boundary="+boundary},body:multipart});
+  return {ok:true,action,created:true,file:{id:data.id,name:data.name,mimeType:data.mimeType,url:data.webViewLink||null}};
+ }
  if(action==="calendar.list"){
   const query=new URLSearchParams({timeMin:args.timeMin,timeMax:args.timeMax,maxResults:"30",singleEvents:"true",orderBy:"startTime"});
   if(args.query)query.set("q",args.query);
@@ -404,6 +417,7 @@ async function githubAction(env,db,userId,action,args){
 }
 function actionSummary(action,args){
  if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”";
+ if(action==="drive.create_text_file")return "Buat file teks “"+args.name+"” di Google Drive";
  if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end;
  if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel)";
  if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo;
