@@ -129,7 +129,7 @@ jobs:
           retention-days: 14
       - name: Install and launch on Android emulator
         id: emulator_qa
-        timeout-minutes: 5
+        timeout-minutes: 8
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -138,7 +138,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           force-avd-creation: true
-          emulator-boot-timeout: 240
+          emulator-boot-timeout: 360
+          disable-linux-hw-accel: false
           disable-spellchecker: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
