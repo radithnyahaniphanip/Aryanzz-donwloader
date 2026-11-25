@@ -41,7 +41,7 @@ function sourceUrl(raw, base = SOURCE_ORIGIN) {
 
 function firstMatch(markup, pattern) {
   const match = String(markup || "").match(pattern);
-  return match ? match[1] : "";
+  return match ? (match[1] ?? match[0]) : "";
 }
 
 function parseCatalogCards(html, baseUrl = SOURCE_ORIGIN) {
