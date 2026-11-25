@@ -61,7 +61,7 @@ assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed
 assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(gradle.includes('storeType "JKS"'), "Release signing must explicitly use the JKS upload keystore format");
-assert.ok(workflow.includes('ANDROID_I_WANT_MY_TCG: "yes"') && workflow.includes("emulator-boot-timeout: 600"), "CI emulator must allow software TCG boot on GitHub hosted runners");
+assert.ok(!workflow.includes("ANDROID_I_WANT_MY_TCG") && !workflow.includes("disable-linux-hw-accel: true") && workflow.includes("emulator-boot-timeout: 600"), "CI emulator must use host hardware acceleration instead of forced TCG software emulation");
 assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.indexOf("Publish signed APK for in-app updates"), "A production APK must pass emulator launch QA before it is published");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
 assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "APK artifact must upload before emulator QA");
