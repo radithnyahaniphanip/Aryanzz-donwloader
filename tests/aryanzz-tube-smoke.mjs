@@ -37,5 +37,6 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
 assert.ok(readme.toLowerCase().includes("does not remove or block youtube ads"));
-assert.ok(readme.toLowerCase().includes("does not request or store the user's google password"));
+assert.ok(readme.toLowerCase().includes("no google password is collected or stored"));
+assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 console.log("ARYANZZ Tube source, privacy, API, playback, login, and personalization smoke checks passed.");
