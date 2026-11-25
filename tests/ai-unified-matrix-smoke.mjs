@@ -10,16 +10,18 @@ for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-r
  "src/ai-enhancements.js","public/ai-studio.js","integrations/scrapr-bridge/ai-video-stitch.cjs",
  "src/ai-video-stitch-proxy.js"])
  execFileSync(process.execPath,["--check",new URL("../"+file,import.meta.url).pathname],{stdio:"pipe"});
-assert.equal(AI_PROFILES.length,15,"15 branded ARYANZZ models including 3 permanent free text profiles");
+assert.equal(AI_PROFILES.length,13,"13 branded ARYANZZ models including one permanent free text profile");
 assert.equal(AI_EFFORTS.length,7,"Rendah through Astra Max have seven real configurations");
 assert.deepEqual(AI_PROFILES.map(x=>x.id),[
- "rollz17","early20","ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
+ "ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.deepEqual(AI_EFFORTS.map(x=>x.id),[
  "low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
+assert.equal(profileOf("rollz17"),null,"Retired 1.7 must not be selectable");
+assert.equal(profileOf("early20"),null,"Retired 2.0 must not be selectable");
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
-assert.equal(catalog.models.filter(p=>p.unlocked).length,15);
-assert.equal(catalog.costs.length,108);
+assert.equal(catalog.models.filter(p=>p.unlocked).length,13);
+assert.equal(catalog.costs.length,92);
 let configurations=0,priceReductions=0;
 const mediaModes=["chat","image","video","voice","music"];
 for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_EFFORTS){
@@ -58,7 +60,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
   configurations++;
  }
 }
-assert.equal(configurations,525);
+assert.equal(configurations,455);
 assert.ok(priceReductions>=25,"Low through Ultra should become more affordable");
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.equal(priceForAI(profileOf("ultra44"),effortOf("astra-max"),"chat"),39);
@@ -76,6 +78,11 @@ assert.ok(html.includes('id="aryAiKeyCreate"'));
 assert.ok(html.includes('id="aryAiProviderSave" type="button" hidden'));
 const ui=source("public/ai-studio.js");
 assert.ok(!ui.includes("pembaruan \"+countdown+\" dtk lagi"),"Remove confusing fake retry timers");
+assert.ok(html.includes('id="aryAiModelTrigger"')&&html.includes('id="aryAiModelMenu"'),"Model selection uses a custom in-page picker");
+assert.ok(ui.includes("function renderModelPicker()")&&ui.includes("MODEL_PERIOD_LABELS"),"Model picker groups tiers and explains locked access");
+assert.ok(source("public/ai-composer-plus.css").includes(".ary-ai-model-menu")&&source("public/ai-composer-plus.css").includes("max-height:min(34dvh,270px)"),"Android model menu stays bounded inside the page");
+const releaseManager=source("public/update-manager.js");
+assert.ok(releaseManager.includes("announcePublishedRelease")&&releaseManager.includes("aryanzzReleaseAnnouncement"),"A deployed release announces itself on the live site");
 assert.ok(ui.includes("chatCost=premiumPricing?"));
 assert.ok(source("integrations/scrapr-bridge/ai-video-stitch.cjs").includes('square=ratio==="1:1"'));
 
@@ -96,7 +103,7 @@ try{
  assert.equal(result.fallback,true);
  assert.equal(calls,2,"Two actual quota failures should fall back to local without a fake answer");
 }finally{globalThis.fetch=before;}
-console.log("PASS: 525 model × effort × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback, truth-based media progress and minimal API key UI");
+console.log("PASS: 455 model × effort × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback, truth-based media progress and minimal API key UI");
 
 const tierIds=["throls37","astrail40","ultra44","hxultra49","astrarail","zouxultra","throxfolr","hourfix"];
 assert.deepEqual(tierIds.map(id=>resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly).maxTokens),[6144,8192,9000,10000,10500,11000,11500,12000]);
