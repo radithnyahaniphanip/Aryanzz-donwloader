@@ -5,6 +5,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 ## Prototype features
 - Native ARYANZZ home, discovery, saved-library, personalization studio, and profile screens.
 - Popular videos for Indonesia and manual video search.
+- Native Anime & Donghua tab with an in-app WebView portal for the configured source website.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
 - Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
 - No autoplay; playback begins only through the official YouTube player controls.
@@ -28,6 +29,14 @@ gradle -p integrations/aryanzz-tube --no-daemon :app:assembleDebug
 ```
 
 The GitHub Actions workflow builds an installable APK and publishes it as a 14-day workflow artifact. With stable signing secrets it builds a signed release APK; otherwise it builds a temporary debug APK for testing.
+
+## Anime & Donghua source portal
+
+- The native bottom navigation includes an **Anime** tab with shortcuts to the latest-updated catalogue, schedule, and full catalogue.
+- The current source is `https://anichin.ro`. The catalogue and episode pages are loaded live inside the Android app; refreshing the page reads the source's current episode list, so new episodes do not require a new APK release.
+- Episode playback uses the source website's own embedded player inside Android WebView. The integration enables JavaScript, DOM storage, third-party cookies for embedded players, user-gesture playback, and fullscreen custom views.
+- The app does not extract or proxy media URLs, download/cache episode files, bypass DRM, or circumvent source access controls. Actual playback depends on the source page and its player supporting the device's Android WebView.
+- If the source domain or playback implementation changes, update the source URL and verify playback on a physical Android device before publishing a production APK.
 
 ## YouTube platform limitations
 Video playback uses the official YouTube embedded player. YouTube may display its own advertising and player controls. This app does not remove/block those ads, download/cache YouTube audiovisual content, provide offline playback, or play YouTube audio in the background. The project adds original ARYANZZ navigation, local saved lists, and device-side personalization rather than copying YouTube's UI.
