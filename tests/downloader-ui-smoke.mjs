@@ -25,17 +25,20 @@ assert.ok(!downloader.includes("Hanya unduh konten milikmu atau yang diizinkan."
 assert.ok(downloader.includes('speedSelect.id="aryDownloadSpeed"'), "download speed selector remains functional");
 assert.ok(downloader.includes("const shouldEscalateFast=fast") && downloader.includes('expectedPlatform:selectedPlatform,fast:false') && downloader.includes("otomatis mencoba pemeriksaan lengkap"), "Quick Mode automatically escalates to the full provider cascade for any supported platform without a playable stream");
 const audioResultCss = read("../public/audio-result-clean.css");
+const spotifyStart=downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyEnd=downloader.indexOf("const isTikTokResolvedPhotoPost=",spotifyStart);
+const spotifyUi=spotifyStart>=0&&spotifyEnd>spotifyStart?downloader.slice(spotifyStart,spotifyEnd):"";
 assert.ok(
-  downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
-  downloader.includes("ary-audio-v2") &&
-  downloader.includes("ary-audio-v2-play") &&
-  downloader.includes('play.href=info.externalUrl||url.href') &&
-  downloader.includes("ary-audio-v2-find") &&
-  downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  downloader.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
-  downloader.includes('ary-audio-v2-status') &&
-  !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
-  "Spotify share links use official playback without fake full-track iframe"
+  spotifyUi.includes('candidate.origin==="https://open.spotify.com"') &&
+  spotifyUi.includes('candidate.pathname.startsWith("/embed/")') &&
+  spotifyUi.includes('frame.src=spotifyEmbed.href') &&
+  spotifyUi.includes("ary-audio-v2-player") &&
+  spotifyUi.includes("ary-audio-v2-find") &&
+  spotifyUi.includes('window.aryanzzFindAudioByTitle(query,"all")') &&
+  spotifyUi.includes("search.disabled=!spotifyEmbed") &&
+  !spotifyUi.includes("info.externalUrl") &&
+  !spotifyUi.includes("downloadSmart("),
+  "Spotify share links play in the validated official embed; protected audio is never faked as MP3"
 );
 assert.ok(
   audioResultCss.includes("@media(max-width:520px)") &&
