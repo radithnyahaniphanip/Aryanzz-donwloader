@@ -819,7 +819,7 @@ export async function handleAIStudio(request,env){
   const unmeteredChat=isUnmeteredChatProfile(selection.profile);
   // Every chat uses the same server-selected ARYANZZ profile and engine.
   // User-supplied model/provider values are ignored; media billing remains separate.
-  const requestedProvider="aryanzz",allowed=["aryanzz"],provider="aryanzz";
+  const requestedProvider="aryanzz";let allowed=["aryanzz"],provider="aryanzz";
   const greeting=unmeteredChat&&!file&&!codeTask?basicGreeting(text):null;
   const localBasic=!!securityCommand||unmeteredChat&&!!(capabilityAnswer||verifiedMath||greeting);
   // The existing owner opt-in may authorize a strictly free OpenRouter model
@@ -827,7 +827,7 @@ export async function handleAIStudio(request,env){
   const freeBackupReady=false; // Never silently switch to a different chat model/provider.
   if(!localBasic&&!freeBackupReady&&(!provider||!providerStatus(env)[provider]))
    return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",
-    error:"Belum ada API AI yang siap. Aktifkan Groq, Gemini atau OpenRouter pada secret Worker."},503);
+    error:"Cloudflare Workers AI belum aktif pada Worker ini. Aktifkan binding AI agar model ARYANZZ terpadu dapat digunakan."},503);
   if(!securityCommand&&!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",
     error:"Penyedia ini tidak tersedia pada akses akun saat ini. API berbayar tidak digunakan otomatis untuk akun gratis."},403);
@@ -1073,7 +1073,7 @@ export async function handleAIStudio(request,env){
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
     localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources,toolSuggestions:tools.recommendations,pendingConnectorActions,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
-    free:freeMode?{mode:"basic",windowLimit:false}:null});
+    free:freeMode?{mode:"unified",windowLimit:false}:null});
    };
    // Real model streaming for normal internal conversation. Keep verified math,
    // code, attachments, web research and multi-model review on the audited path.
