@@ -1348,7 +1348,7 @@ async function searchTikTokPublicPage(query,desiredMode="video"){
     }
     if(!items.length){
       const routePattern=desiredMode==="image"?"photo":"video";
-      const pattern=new RegExp("https?:\\/\\/www\\.tiktok\\.com\\/@([A-Za-z0-9._-]+)\\/"+routePattern+"\\/(\d{8,})","g");
+      const pattern=new RegExp("https?:\\/\\/www\\.tiktok\\.com\\/@([A-Za-z0-9._-]+)\\/"+routePattern+"\\/([0-9]{8,})","g");
       for(const match of html.matchAll(pattern)){
         const url="https://www.tiktok.com/@"+match[1]+"/"+routePattern+"/"+match[2];if(seen.has(url))continue;seen.add(url);
         const at=Math.max(0,match.index-700),snippet=decodeSearchHtml(html.slice(at,match.index+500).replace(/<[^>]+>/g," ")).slice(0,260);
