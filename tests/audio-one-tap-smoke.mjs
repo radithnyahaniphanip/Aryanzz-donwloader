@@ -140,7 +140,7 @@ await new Promise(resolve=>setTimeout(resolve,25));
 assert.equal(downloads.length,2,"Selecting a song in the same card must create an MP3 download");
 assert.ok(requests.filter(req=>req.path==="/api/scrapr/youtube/audio/jobs").length>=2);
 assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),"Audio choices must fit phone screens");
-assert.ok(page.includes('search=make("button","primary ary-audio-v2-find","⌕ Cari sumber MP3 di ARYANZZ")'));
+assert.ok(page.includes('search=make("button","primary ary-audio-v2-find","⌕ Cari sumber MP3 publik di ARYANZZ")'));
 assert.ok(page.includes('window.aryanzzFindAudioByTitle(query,"all")'),
  "Spotify metadata should lead to an in-app public-source search, never an external redirect.");
 assert.ok(!page.includes("Putar di Spotify")&&!page.includes('play.href=info.externalUrl||url.href'),
