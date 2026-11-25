@@ -107,6 +107,14 @@ try{
      modes:["voice","music","video"],landscapeAnimation:true,studio3dAnimation:true,
      videoDurationRange:{min:1,max:120},activeJobs:0
    });
+   if(String(url).includes("/youtube/mp4/qualities?id="))return Response.json({
+     ok:false,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:90,
+     error:"YouTube verification required"
+   },{status:503,headers:{"retry-after":"90"}});
+   if(String(url).endsWith("/youtube/audio/jobs"))return Response.json({
+     ok:false,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:90,
+     error:"YouTube verification required"
+   },{status:503,headers:{"retry-after":"90"}});
    return Response.json({ok:true,downloads:[]});
  };
  const env={SCRAPR_BRIDGE_URL:"https://scrapr-host.example",SCRAPR_BRIDGE_TOKEN:token};
@@ -123,6 +131,16 @@ try{
  assert.equal(creativeHealth.landscapeAnimation,true);
  assert.equal(creativeHealth.studio3dAnimation,true);
  assert.deepEqual(creativeHealth.videoDurationRange,{min:1,max:120});
+ const mp4Cooldown=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/youtube/mp4/qualities?id=dQw4w9WgXcQ"),env);
+ assert.equal(mp4Cooldown.status,503);
+ assert.equal(mp4Cooldown.headers.get("retry-after"),"90","Worker must preserve Railway MP4 Retry-After");
+ assert.equal((await mp4Cooldown.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ const mp3Cooldown=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/youtube/audio/jobs",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})
+ }),env);
+ assert.equal(mp3Cooldown.status,503);
+ assert.equal(mp3Cooldown.headers.get("retry-after"),"90","Worker must preserve Railway MP3 Retry-After");
+ assert.equal((await mp3Cooldown.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
 }finally{globalThis.fetch=oldFetch}
 // Main downloader fallback: one method may fail, but another real provider can
 // return genuine links. A successful HTTP response with zero media is NOT success.
