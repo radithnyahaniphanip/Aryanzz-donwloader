@@ -288,6 +288,7 @@ function validateAction(action,args){
   const values=args.values;
   if(!Array.isArray(values)||!values.length||values.length>30||values.some(row=>!Array.isArray(row)||!row.length||row.length>20||row.some(v=>!["string","number","boolean"].includes(typeof v)||String(v).length>1000)))return fail("Data sel tidak valid.");
   if(values.reduce((sum,row)=>sum+row.length,0)>200)return fail("Maksimal 200 sel per perubahan.");
+  if(values.reduce((sum,row)=>sum+row.reduce((total,value)=>total+String(value).length,0),0)>6000)return fail("Maksimal total 6.000 karakter per perubahan spreadsheet agar seluruh isi dapat ditinjau.");
   return {ok:true,args:{spreadsheetId,range,values}};
  }
  if(action==="github.repos.search"){
