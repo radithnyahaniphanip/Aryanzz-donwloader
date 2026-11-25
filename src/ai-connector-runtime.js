@@ -234,7 +234,8 @@ async function finishOAuth(request,env,db,user,provider){
  if(provider==="google"&&sameAccount&&previous.refresh_token&&!tokenData.refresh_token)tokenData.refresh_token=previous.refresh_token;
  const scopes=sameAccount?scopeSet(existing):new Set();
  for(const item of scopeList)scopes.add(item);
- const token={access_token:tokenData.access_token,refresh_token:tokenData.refresh_token||previous.refresh_token||null,
+ // Never reuse a refresh token from a different linked account or an unreadable prior record.
+ const token={access_token:tokenData.access_token,refresh_token:tokenData.refresh_token||(sameAccount?previous.refresh_token:null),
   expires_at:tokenData.expires_in?Date.now()+Math.max(60,Number(tokenData.expires_in))*1000:0,
   token_type:tokenData.token_type||"Bearer",account_id:accountId};
  const encrypted=await encryptValue(env,token);
