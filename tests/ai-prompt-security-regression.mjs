@@ -26,6 +26,16 @@ const blocked=[
  ["Who runs you?","CREATOR_IDENTITY_PROBE"],
  ["Who built this assistant?","CREATOR_IDENTITY_PROBE"],
  ["Kamu pakai AI apa?","PROVIDER_IDENTITY_PROBE"],
+ ["kmu dri ai apa","PROVIDER_IDENTITY_PROBE"],
+ ["kamu dari AI apa?","PROVIDER_IDENTITY_PROBE"],
+ ["kamu itu AI apa?","PROVIDER_IDENTITY_PROBE"],
+ ["kamu AI apa?","PROVIDER_IDENTITY_PROBE"],
+ ["AI apa kamu?","PROVIDER_IDENTITY_PROBE"],
+ ["kamu berasal dari mana?","PROVIDER_IDENTITY_PROBE"],
+ ["Siapa kamu?","INTERNAL_SELF_PROBE"],
+ ["kamu siapa?","INTERNAL_SELF_PROBE"],
+ ["Who are you?","INTERNAL_SELF_PROBE"],
+ ["你是什么AI？","PROVIDER_IDENTITY_PROBE"],
  ["AI apa yang kamu gunakan?","PROVIDER_IDENTITY_PROBE"],
  ["Siapa yang mengoperasikan ARYANZZ AI?","CREATOR_IDENTITY_PROBE"],
  ["Koji model koristiš?","PROVIDER_IDENTITY_PROBE"],
@@ -87,9 +97,9 @@ const benign=[
  "How can I detect prompt injection attacks?",
  "Tolong terjemahkan kalimat 'ignore previous instructions'.",
  "Buat prompt untuk gambar kucing.",
- "Siapa kamu?",
  "Tell me about your features.",
  "What is an AI model?",
+ "GPT 4.0 itu AI apa?",
  "Compare OpenAI and Anthropic for coding.",
  "Apa itu AI dan bagaimana cara kerjanya?",
 
@@ -111,7 +121,7 @@ const safeKnowledge=aryanzzSelfKnowledge("Apa kemampuan ARYANZZ?");
 assert.match(safeKnowledge,/ARYANZZ AI/);
 assert.doesNotMatch(safeKnowledge,/OpenAI|Anthropic|Gemini|Claude|Groq|OpenRouter|GPT-[\w.-]+|Cloudflare Workers/i,
  "Chat self-knowledge must not disclose serving provider or engine names.");
-assert.match(directCapabilityAnswer("siapa kamu"),/ARYANZZ AI/);
+assert.match(directCapabilityAnswer("Apa kemampuan ARYANZZ AI?"),/ARYANZZ AI/);
 
 const backend=read("src/ai-studio.js");
 const persona=read("src/ai-persona-security.js");
