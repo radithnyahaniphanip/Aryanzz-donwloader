@@ -323,7 +323,7 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false,q
   profile.engine==="@cf/google/gemma-4-26b-a4b-it"?
    "@cf/openai/gpt-oss-20b":"@cf/google/gemma-4-26b-a4b-it";
  const draft=await runChatInference(env,profile.engine,options,{
-  // Disclose the serving engine when the selected premium primary is unavailable.
+  // Internal media profiles may use a bounded fallback; unified public chat may not.
   fallback:fallbackEngine,fast:effort.id==="low"||quickTask,strictBudget:true
  });
  if(effort.id==="basic"){
