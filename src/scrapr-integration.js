@@ -16,9 +16,9 @@ function safeConnectionError(error){
   const message=String(error?.message||"Network error").replace(/https?:\/\/[^\s]+/g,"[remote]").slice(0,120);
   return name+": "+message;
 }
-function respond(data,status=200){
+function respond(data,status=200,extraHeaders={}){
   return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8",
-    "cache-control":"no-store","x-content-type-options":"nosniff"}});
+    "cache-control":"no-store","x-content-type-options":"nosniff",...extraHeaders}});
 }
 function bridgeConfig(env){
   const token=typeof env?.SCRAPR_BRIDGE_TOKEN==="string"?env.SCRAPR_BRIDGE_TOKEN:"";
@@ -162,7 +162,8 @@ async function handleScraprYoutubeMp4(request,config){
           :"Railway mengirim halaman error, bukan data kualitas video (HTTP "+response.status+"). Layanan sedang bermasalah atau sumber video ditolak."
       };
     }
-    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502);
+    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502,
+      response.headers.get("retry-after")?{"retry-after":response.headers.get("retry-after")}:{});
   }catch(error){
     return respond({ok:false,code:"HD_BACKEND_UNAVAILABLE",
       error:"Server MP4 HD tidak merespons. Coba pemeriksaan kembali.",
@@ -238,7 +239,8 @@ async function handleScraprYoutubeAudio(request,config){
       data={ok:false,code:"MP3_UPSTREAM_NON_JSON",upstreamStatus:response.status,
         error:"Server MP3 gagal mengirim data (HTTP "+response.status+")."};
     }
-    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502);
+    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502,
+      response.headers.get("retry-after")?{"retry-after":response.headers.get("retry-after")}:{});
   }catch(error){
     return respond({ok:false,code:"MP3_BACKEND_UNAVAILABLE",
       error:"Mesin MP3 belum merespons. Coba sumber lain.",diagnostic:safeConnectionError(error)},502);
