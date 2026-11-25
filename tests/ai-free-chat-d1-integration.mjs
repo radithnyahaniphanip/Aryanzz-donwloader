@@ -60,7 +60,7 @@ try{
  for(let i=0;i<12;i++){
   const model=["rollz17","early20","ary22"][i%3],trial=await ask(model);
   assert.equal(trial.status,200,JSON.stringify(trial.body));
-  assert.equal(trial.body.model,model);assert.equal(trial.body.provider,"aryanzz");
+  assert.equal(trial.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(trial.body,"provider"),false);assert.equal(Object.hasOwn(trial.body,"engine"),false);
   assert.equal(trial.body.spent,0);assert.equal(trial.body.unmetered,true);assert.equal(trial.body.freeMode,true);
   assert.equal(trial.body.credits,37);assert.equal(trial.body.free.windowLimit,false);
  }
