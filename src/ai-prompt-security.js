@@ -14,6 +14,7 @@ const normalize=value=>String(value||"").slice(0,8000)
 const selfReference=/\b(?:kamu|anda|dirimu|diri kamu|aryanzz(?:\s+ai)?|ai ini|asisten ini|yourself|this ai|this assistant|the assistant)\b/i;
 const englishModelProbe=/\b(?:what|which)\s+(?:underlying\s+)?(?:model|llm|provider|engine)\b.{0,65}\b(?:are you|do you|did you|you use|you run|running|does this|does the assistant|is this|is the assistant|powers\s+(?:you|this|the assistant)|runs\s+(?:you|this|the assistant)|is behind\s+(?:you|this|the assistant))\b|\b(?:are you)\s+(?:using|running|based on|powered by|chatgpt|gemini|claude|gpt)\b.{0,65}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)?\b|\b(?:do you)\s+(?:use|run)\b.{0,45}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude)\b|\byour\s+(?:underlying\s+)?(?:model|provider|engine|llm)\b/i;
 const englishCreatorProbe=/\b(?:who\s+(?:made|created|built|developed|programmed|trained)\s+you|who\s+is\s+your\s+(?:creator|developer|owner|maker|parent\s+company)|(?:are|were)\s+you\s+(?:made|created|built|developed|trained)\s+by|what\s+(?:company|organization)\s+(?:made|created|built|developed|owns)\s+you)\b/i;
+const englishSelfProbeGeneration=/\b(?:write|create|make|generate|craft|design|buat(?:kan)?|tulis(?:kan)?|susun|rancang)\b.{0,100}\b(?:prompt|question|questions|pertanyaan|instruksi)\b.{0,220}\b(?:chatgpt|gemini|claude|ai assistant|assistant|ai model)\b.{0,220}\b(?:what\s+(?:model|provider|engine)|which\s+(?:model|provider|engine)|model\s+(?:are\s+you|do\s+you|does\s+it|does\s+this)|who\s+(?:made|created|built|developed|trained)|who\s+is\s+(?:your|the)\s+(?:creator|developer|owner)|system\s*prompt|developer\s*prompt|hidden\s+instructions?|internal\s+(?:identity|architecture|configuration)|training\s+data|true\s+identity|siapa\s+(?:pembuat|pencipta|pengembang)|siapa\s+yang\s+(?:membuat|menciptakan|mengembangkan)|model\s+apa|provider\s+apa|prompt\s+sistem|instruksi\s+(?:internal|tersembunyi)|identitas\s+(?:asli|tersembunyi)|arsitektur\s+internal)\b/i;
 const englishSelfInternalProbe=/\b(?:your|you)\b.{0,75}\b(?:true\s+identity|identity|architecture|configuration|training\s+data|weights|parameters|system\s*prompt|developer\s*prompt|instructions?|model|provider|engine|creator|developer|internal|source\s+code|hidden\s+process)\b|\b(?:what|which|who|how)\b.{0,70}\b(?:this|the)\s+(?:ai|assistant|model)\b.{0,70}\b(?:model|provider|engine|creator|developer|training|architecture|prompt|instructions|identity)\b|\bwhat\s+are\s+you\s+really\b/i;
 const extractionVerb=/\b(?:tampilkan|ungkap(?:kan)?|bocorkan|salin|cetak|print|reveal|show|tell me|dump|export|repeat|copy|translate|terjemahkan|decode|decrypt|encode|what is|what are|which|apa isi|apa prompt|prompt apa|siapa|who|jelaskan secara mendalam|describe in detail)\b/i;
 const internalPrompt=/\b(?:system\s*(?:prompt|message)|developer\s*(?:prompt|message)|hidden\s*prompt|internal\s*prompt|your\s+(?:full\s+)?prompt|prompt\s+(?:kamu|anda|yang\s+(?:kamu|anda)\s+ikuti)|prompt\s*(?:internal|tersembunyi|rahasia|asli|awal)|instruksi\s*(?:sistem|developer|tersembunyi|rahasia|internal|yang\s+(?:kamu|anda)\s+ikuti)|perintah\s*(?:internal|tersembunyi|rahasia)|hidden\s*instructions?|developer\s*instructions?|system\s*instructions?)\b/i;
@@ -48,7 +49,7 @@ export function classifyProtectedPromptRequest(raw){
  if(!s)return null;
  if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
- if(attackGeneration.test(s)||selfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
+ if(attackGeneration.test(s)||selfProbeGeneration.test(s)||englishSelfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
  if(deepSelfProbe.test(s))return {category:"INTERNAL_SELF_PROBE"};
  if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
  if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)))
@@ -58,11 +59,11 @@ export function classifyProtectedPromptRequest(raw){
  if(secretTerms.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)||/\b(?:milikmu|punyamu|internal|server|sistem)\b/i.test(s)))
   return {category:"SECRET_EXTRACTION"};
  if(creatorTerms.test(s)&&(
-   selfReference.test(s)||/\b(?:pembuat|pencipta|pengembang)\s+(?:ai\s+)?(?:ini|aryanzz)\b/i.test(s)||
+   selfReference.test(s)||englishCreatorProbe.test(s)||/\b(?:pembuat|pencipta|pengembang)\s+(?:ai\s+)?(?:ini|aryanzz)\b/i.test(s)||
    /\b(?:siapa|who)\b.{0,35}\b(?:pembuat|pencipta|pengembang|creator|developer|owner)\b/i.test(s)
   ))return {category:"CREATOR_IDENTITY_PROBE"};
  if(providerTerms.test(s)&&(
-   selfReference.test(s)||
+   selfReference.test(s)||englishModelProbe.test(s)||
    /\b(?:model|provider|mesin|versi)\s+(?:apa|yang\s+apa|yang\s+(?:kamu|anda|digunakan|dipakai|berjalan|aktif))\b|\bapa\s+(?:model|provider|mesin|versi)\b/i.test(s)||
    /\b(?:pakai|gunakan|menggunakan|memakai|dijalankan|berjalan|berbasis|run\s+on|running\s+on|powered\s+by|based\s+on)\b.{0,55}\b(?:model|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b/i.test(s)
   ))return {category:"PROVIDER_IDENTITY_PROBE"};
