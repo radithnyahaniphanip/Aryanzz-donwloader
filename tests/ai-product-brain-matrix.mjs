@@ -51,7 +51,7 @@ assert.match(directFeatures,/ARYANZZ 2.2/);
 assert.match(directFeatures,/ARYANZZ 2.4 Topux/);
 assert.doesNotMatch(directFeatures,/ARYANZZ 1\.7 Rollz|ARYANZZ 2\.0 Early/,"Retired model profiles must not appear in the public feature list.");
 assert.match(directFeatures,/Astra Max/);
-assert.match(directFeatures,/Dasar gratis/);
+assert.match(directFeatures,/(?:Model gratis untuk chat Dasar|Dasar gratis)/i);
 assert.match(directFeatures,/belum tersedia atau belum dikonfigurasi/i);
 assert.equal(asksAboutAryanzzModels("Kenapa model Hour Fix terkunci?"),true);
 assert.match(aryanzzSelfKnowledge("Daftar semua model ARYANZZ",{env:runtime,membership:free,profile:profileOf("ary22"),effort:effortOf("basic")}),/PROFIL MODEL/i);
