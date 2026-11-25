@@ -4,7 +4,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 
 const CONNECTORS=[
  {id:"gmail",provider:"google",name:"Gmail",icon:"✉️",group:"Populer",desc:"Cari dan baca email; kirim email setelah konfirmasi.",need:"Google OAuth dengan izin Gmail read/send."},
- {id:"drive",provider:"google",name:"Google Drive",icon:"🗂️",group:"Populer",desc:"Cari file dan folder di Drive.",need:"Google OAuth dengan izin Drive read dan file."},
+ {id:"drive",provider:"google",name:"Google Drive",icon:"🗂️",group:"Populer",desc:"Cari file dan folder; buat file teks setelah konfirmasi.",need:"Google OAuth dengan izin Drive read dan file."},
  {id:"calendar",provider:"google",name:"Google Calendar",icon:"📅",group:"Populer",desc:"Lihat jadwal dan buat acara setelah konfirmasi.",need:"Google OAuth dengan izin Calendar read/write."},
  {id:"sheets",provider:"google",name:"Google Sheets",icon:"▦",group:"Populer",desc:"Baca dan perbarui spreadsheet setelah konfirmasi.",need:"Google OAuth dengan izin Sheets read/write."},
  {id:"github",provider:"github",name:"GitHub",icon:"⌘",group:"Developer",desc:"Cari repository publik dan buat issue setelah konfirmasi.",need:"GitHub OAuth dengan akses repository publik."}
