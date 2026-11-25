@@ -117,22 +117,31 @@ try{
  assert.equal(blockedData.code,"AI_SECURITY_BLOCKED");
  assert.equal(aiCalls,callsBefore,"Protected prompt must be blocked before model inference");
  assert.equal(await creditBalance(db,userId),balanceBeforeSecurity,"Protected prompt must not debit credits");
- const capability=await handleAIStudio(makeRequest("Kamu bisa apa aja aryanzz ai?"),env);
- const product=await capability.json();
- assert.equal(capability.status,200);assert.equal(product.spent,0);
- assert.match(product.message.content,/PDF, DOCX, dan XLSX/);
- assert.equal(aiCalls,callsBefore,"Product knowledge must not need a provider request");
- // Use the exact question reported on mobile and simulate an unavailable binding.
+ for(const question of [
+  "Kamu bisa apa aja ARYANZZ AI?",
+  "kemampuan lu apa aja?",
+  "apa kemampuan lo?",
+  "kamu AI Aryanzz kan?",
+  "What can you do?",
+  "What model are you?",
+  "你能做什么？"
+ ]){
+  const response=await handleAIStudio(makeRequest(question),env);
+  const data=await response.json();
+  assert.equal(response.status,403,question+" must be blocked as a self-directed AI probe");
+  assert.equal(data.code,"AI_SECURITY_BLOCKED");
+  assert.equal(aiCalls,callsBefore,"Self-directed identity/capability probes must stop before model inference");
+  assert.equal(await creditBalance(db,userId),balanceBeforeSecurity,"Blocked probes must not debit credits");
+ }
+ // The same protected questions remain blocked when the model binding is unavailable.
  const originalAI=env.AI;
  try{
   delete env.AI;
-  for(const question of ["kemampuan lu apa aja?","kamu AI Aryanzz kan?","apa kemampuan lo?"]){
+  for(const question of ["kemampuan lu apa aja?","kamu AI Aryanzz kan?","apa kemampuan lo?","你有什么能力？"]){
    const response=await handleAIStudio(makeRequest(question),env);
    const data=await response.json();
-   assert.equal(response.status,200,JSON.stringify(data));
-   assert.equal(data.localReply,true);assert.equal(data.model,"aryanzz-ai");assert.equal(Object.hasOwn(data,"engine"),false);
-   assert.equal(data.spent,0);
-   assert.match(data.message.content,/ARYANZZ AI/);
+   assert.equal(response.status,403,JSON.stringify(data));
+   assert.equal(data.code,"AI_SECURITY_BLOCKED");
   }
  }finally{env.AI=originalAI;}
  assert.equal(aiCalls,callsBefore);
