@@ -308,7 +308,11 @@ export function capabilityCatalog(env={}){
   let status=kind==="planned"?"planned":kind==="partial"?"partial":kind==="local"?"implemented":
    kind==="chat"?(chat?"configured":"unconfigured"):kind==="web"?(web?"configured":"unconfigured"):
    kind==="vision"||kind==="image"?(ai?"configured":"unconfigured"):"unconfigured";
-  return {id,name,kind,description,prompt,status,requiresAccess:kind==="chat"||kind==="image"||kind==="vision"||kind==="web",liveVerified:false};
+  // The connector runtime now provides limited GitHub actions, Google Workspace
+  // adapters and a confirmation-gated work planner. These groups are partial,
+  // never represented as fully autonomous or universally connected.
+  if(["codex","work","plugins"].includes(id))status="partial";
+  return {id,name,kind,description,prompt,status,requiresAccess:kind==="chat"||kind==="image"||kind==="vision"||kind==="web"||id==="plugins"||id==="codex",liveVerified:false};
  });
 }
 const matchers={
