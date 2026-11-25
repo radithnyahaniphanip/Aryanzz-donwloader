@@ -69,7 +69,7 @@ assert.equal(classifyReasoningProfile("Jelaskan cara kerja Cloudflare Workers").
 assert.equal(classifyReasoningProfile("Periksa ini",{hasFile:true}).id,"deep");
 assert.equal(classifyReasoningProfile("Periksa dosis obat",{careful:true}).id,"deep");
 assert.equal(classifyReasoningProfile("Perbaiki kode",{codeTask:true}).id,"deep");
-assert.equal(AI_PROFILES.length,15);assert.equal(AI_EFFORTS.length,7);
+assert.equal(AI_PROFILES.length,13);assert.equal(AI_EFFORTS.length,7);
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.ok(server.includes("adaptive.directive")&&server.includes('const liveEligible=adaptive.id!=="deep"'));
 console.log("PASS adaptive planning, existing credit pricing and audited complex-task path");
@@ -99,5 +99,5 @@ console.log("PASS streaming-safe Markdown headings and exact code whitespace, pa
 
 assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('type:"recovering"'));
 assert.ok(browser.includes('event.type==="recovering"'));
-assert.ok(server.includes("directCapabilityAnswer(text,env)"));
+assert.ok(server.includes("directCapabilityAnswer(text,env,membership,capabilityProfile,capabilityEffort)"),"Capability answers must use current membership and selected model context.");
 console.log("PASS capability reply bypass and bounded stream recovery wiring");

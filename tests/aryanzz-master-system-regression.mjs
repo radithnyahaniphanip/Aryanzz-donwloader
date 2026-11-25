@@ -40,8 +40,8 @@ console.log("PASS unified pipeline persists before artifact metadata or final co
 const {capabilityCatalog,capabilityTaskGuidance}=await import("../src/ai-capability-registry.js");
 const {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT}=await import("../src/ai-models.js");
 const capabilities=capabilityCatalog({AI:{run(){},websearch(){}}});
-assert.equal(capabilities.length,37);
-assert.equal(new Set(capabilities.map(x=>x.id)).size,37);
+assert.equal(capabilities.length,39);
+assert.equal(new Set(capabilities.map(x=>x.id)).size,39);
 assert.ok(capabilities.every(x=>x.liveVerified===false));
 assert.equal(capabilities.find(x=>x.id==="plugins").status,"planned");
 assert.equal(capabilities.find(x=>x.id==="image").status,"configured");
@@ -55,8 +55,8 @@ assert.match(capabilityTaskGuidance("Aku ingin curhat"),/empati/);
 assert.equal(capabilityTaskGuidance("Halo"),"");
 assert.ok(backend.includes("capabilityTaskGuidance(taskText)"));
 assert.ok(hub.includes("serverCapabilities"));
-assert.equal(AI_PROFILES.length,15);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
-console.log("PASS 37 universal intelligence groups, truthful status and shared task guidance");
+assert.equal(AI_PROFILES.length,13);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
+console.log("PASS 39 universal intelligence groups, truthful status and shared task guidance");
 
 const {summarizeAnalysisCSV,analysisCSVContext}=await import("../src/ai-data-analysis.js");
 const summary=summarizeAnalysisCSV('Nama,Nilai,Catatan\r\n"A, B",10,"baik"\r\nC,20,"dua ""kutipan"""\r\nD,30,\r\nE,,=2+2');
@@ -77,9 +77,9 @@ assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,
 const {publicAiCatalog,modelCapabilityGuide,tierUpgradeHint,researchPageBudget}=await import("../src/ai-models.js");
 const freeAccount={active:false,tier:"free",period:"free"},maxAccount={active:true,tier:"max",period:"yearly"};
 const freeGuides=publicAiCatalog(freeAccount).guides,paidGuides=publicAiCatalog(maxAccount).guides;
-assert.equal(freeGuides.length,120);assert.equal(paidGuides.length,120);
-assert.equal(freeGuides.filter(g=>g.allowed).length,3);
-assert.equal(paidGuides.filter(g=>g.allowed).length,108);
+assert.equal(freeGuides.length,104);assert.equal(paidGuides.length,104);
+assert.equal(freeGuides.filter(g=>g.allowed).length,1);
+assert.equal(paidGuides.filter(g=>g.allowed).length,92);
 assert.equal(modelCapabilityGuide(profileOf("ary22"),effortOf("basic"),freeAccount).chatCredits,0);
 assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
 assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"hourfix",effort:"astra-max"});
@@ -96,7 +96,7 @@ assert.deepEqual(requestTokens,[1000]);
 assert.ok(read("public/index.html").includes('id="aryAiTierCompare"'));
 assert.ok(read("public/ai-studio.js").includes("renderTierGuide()"));
 assert.ok(backend.includes("slice(0,researchPageBudget(effort))"));
-console.log("PASS 120 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
+console.log("PASS 104 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
 
 const {requestedVideoSettings}=await import("../src/ai-video-options.js");
 assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basic",aspectRatio:"16:9"}).credits,20);

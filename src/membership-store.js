@@ -5,7 +5,7 @@ const STATUS_POLL_MS = 30 * 1000;
 const EXPIRED_RECHECK_MS = 5 * 60 * 1000;
 const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-const PLANS = [
+export const PLANS = [
   {
     id: "starter",
     aiCredits:{weekly:200,monthly:598,yearly:3600},

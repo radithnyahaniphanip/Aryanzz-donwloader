@@ -4,7 +4,7 @@ import {AI_PROFILES,AI_EFFORTS,priceForAI,profileOf,publicAiCatalog,isUnmeteredC
 import {handleTranslationApi} from "../src/i18n-translate.js";
 import "../public/ai-auto-artifacts.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
-const freeIds=["rollz17","early20","ary22"];
+const freeIds=["ary22"];
 const freeCatalog=publicAiCatalog({tier:"free",period:null,active:false});
 for(const id of freeIds){
  const profile=profileOf(id);
@@ -16,12 +16,12 @@ for(const id of freeIds){
   assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
  }
 }
-assert.equal(AI_PROFILES.length,15);
+assert.equal(AI_PROFILES.length,13);
 assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
  "The former credit-priced Topux must remain credit-priced");
 const server=read("src/ai-studio.js");
 assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
-assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
+assert.ok(server.includes('if(capabilityAnswer||unmeteredChat)allowed=["aryanzz"]'),"Free chat and capability replies must stay on the internal provider");
 assert.ok(!server.includes("reserveFreeMessage(db,user.id)"),"Basic does not use rolling quota");
 assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'));
 assert.ok(server.includes("unmetered:freeMode&&unmeteredChat"),"Only actually free responses may claim zero-credit use");

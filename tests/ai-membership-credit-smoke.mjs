@@ -125,8 +125,8 @@ for(const [period,tier,expectedCount] of [
  ["yearly","starter",9],["yearly","pro",10],["yearly","ultra",11],["yearly","max",12]]){
  const entitlement={active:period!=="free",tier,period};
  const catalog=publicAiCatalog(entitlement);
- assert.equal(catalog.models.filter(p=>p.unlocked).length,expectedCount+3,
-  period+"/"+tier+" should have exactly "+(expectedCount+3)+" unlocked AI models");
+ assert.equal(catalog.models.filter(p=>p.unlocked).length,expectedCount+1,
+  period+"/"+tier+" should have exactly "+(expectedCount+1)+" unlocked AI models");
  const featured=period==="free"?"ary22":AI_PLAN_MODELS[period][tier];
  assert.equal(featuredAiProfile(entitlement),featured,"Correct model featured for "+period+"/"+tier);
  assert.equal(catalog.access.featuredModelId,featured);
@@ -137,7 +137,7 @@ assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tie
 assert.equal(canUseProfile(profileOf("astrarail"),{active:true,period:"monthly",tier:"max"}),false);
 assert.equal(canUseProfile(profileOf("throls37"),{active:true,period:"weekly",tier:"max"}),false);
 assert.deepEqual(AI_PROFILES.map(p=>p.id),[
- "rollz17","early20","ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
+ "ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.equal(profileOf("topus")?.id,"topux");
 assert.equal(profileOf("opus-extreme")?.id,"astrarail");

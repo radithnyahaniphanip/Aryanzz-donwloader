@@ -2,35 +2,19 @@
  * not independent proprietary foundation models. Only claim runtime readiness
  * from the actual provider status, never from catalog marketing.
  */
-import {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT,AI_PLAN_MODELS,publicAiCatalog} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT,AI_PLAN_MODELS,publicAiCatalog,profileOf,effortOf} from "./ai-models.js";
+import {buildAiProductCatalog,buildAiProductBrainContext,evaluateCapabilityAccess} from "./ai-product-catalog.js";
 const periodLabel={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
 const tierLabel={free:"Gratis",starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
 export function asksAboutAryanzzModels(text){
  const s=String(text||"").toLowerCase();
- return /\b(aryanzz|model(?:-model)?|kemampuan|capabilit|fitur ai|tentang (?:kamu|dirimu|ai))\b/i.test(s)&&
-  /\b(jelaskan|pengertian|apa itu|apa saja|fungsi|manfaat|daftar|urutan|semua|tertinggi|terendah|perbedaan|bedanya|kemampuan|model|bisa apa|siapa kamu)\b/i.test(s);
+ const product=/\b(aryanzz|model(?:-model)?|kemampuan|capabilit|fitur ai|membership|upgrade|paket|batas akses)\b/i.test(s);
+ const intent=/\b(jelaskan|pengertian|apa itu|apa saja|apa aja|fungsi|manfaat|daftar|urutan|semua|seluruh|tertinggi|terendah|perbedaan|bedanya|kemampuan|model|bisa apa|siapa kamu|kenapa|mengapa|tidak bisa|gak bisa|nggak bisa|terkunci|upgrade|gratis)\b/i.test(s);
+ return product&&intent;
 }
-export function aryanzzSelfKnowledge(question=""){
- const query=String(question||"").toLowerCase();
- const asksFullList=!query||/\b(daftar|semua model|urutan model|satu per satu|tiap model|setiap model|masing.masing model|15 model|model apa saja)\b/i.test(query);
- if(!asksFullList){
-  // A giant catalog in the system prompt produced repetitive explanations.
-  return "FAKTA PRODUK ARYANZZ: Ada 15 profil model berjenjang menurut membership (gratis, mingguan, bulanan, tahunan) dan 1 tingkat Dasar gratis plus 7 tingkat berbayar (Rendah sampai Astra Max). Profil adalah nama produk yang terhubung ke model pihak lain, bukan 15 AI yang dilatih terpisah. Tingkat penalaran memengaruhi anggaran proses dan biaya kredit untuk model berbayar; tiga model Dasar gratis tidak memotong kredit, tanpa jendela lima jam; batas anti-spam harian dan kapasitas tetap berlaku; tidak menjamin akurasi absolut. Fitur chat, foto, coding, media, dan web berfungsi hanya jika penyedia, kuota dan akses tersedia. JAWAB PERMINTAAN PENGGUNA, bukan ulangi daftar model. Bila ditanya pengertian/fungsi/manfaat/cara pakai, jelaskan keempatnya dengan contoh nyata. Contoh: Rendah untuk tanya cepat, High untuk latihan pelajaran, Astra Max untuk proyek sulit yang perlu pemeriksaan. Jika pilihan terkunci, terangkan itu karena membership, bukan karena saldo kredit. Jangan mengaku kemampuan yang belum diuji.";
- }
- const models=AI_PROFILES.map((p,i)=>
-  `${i+1}. ${p.name} (${periodLabel[p.minPeriod]} ${tierLabel[p.minTier]||""}) — ${p.description}. ${p.twoPass?"Dapat memakai tahap perencanaan.":""}`
- ).join("\n");
- const efforts=[BASIC_EFFORT,...AI_EFFORTS].map((e,i)=>
-  `${i+1}. ${e.label}: ${e.detail}; alokasi output maksimum konfigurasi ${e.output} token.`
- ).join("\n");
- return "PENGETAHUAN RESMI ARYANZZ AI (kode katalog, bukan bukti runtime):\n"+
-  "ARYANZZ AI adalah produk berbasis Cloudflare Worker; 15 nama model di bawah adalah profil/tingkat layanan yang memanggil model dasar pihak lain, bukan 15 model fondasi dilatih ARYANZZ sendiri. Mesin yang berhasil dipakai bisa berupa fallback.\n"+
-  "Urutan profil yang dikonfigurasi:\n"+models+"\n"+
-  "Dasar gratis dan tujuh tingkat kemampuan berbayar (pengaruh pada detail, langkah, biaya kredit, bukan jaminan kecerdasan absolut):\n"+efforts+"\n"+
-  "Katalog paket: "+JSON.stringify(AI_PLAN_MODELS)+". Model premium tergantung masa dan tingkatan membership aktif. Model 1.7 Rollz, 2.0 Early dan 2.2 menyediakan tingkat Dasar tanpa kredit dan tanpa jendela lima jam. Semua tingkat Rendah sampai Astra Max memerlukan membership aktif dan kredit yang cukup. Topux 2.4 mengikuti paket mingguan Starter ke atas. Anti-spam dan ketersediaan penyedia tetap berlaku.\n"+
-  "Kemampuan tersedia di produk: chat & coding; pencarian web otomatis jika provider mendukung; pembaca halaman publik; katalog alat; mode gambar, video, suara MP3, musik original MP3 hanya bila penyedia, membership, kredit dan pengaturan server tersedia. Sebagian alat website dijalankan melalui klik pengguna, bukan AI dapat menjalankan semua plugin otomatis.\n"+
-  "Integrasi provider: API OpenAI, Claude (Anthropic), Gemini adalah koneksi penyedia, bukan penggabungan permanen identitas ChatGPT/Claude. Status koneksi harus dicek dari /api/ai/status.\n"+
-  "Jika ditanya, jelaskan definisi, fungsi, manfaat praktis, urutan seluruh model serta perbedaan tingkat kemampuan; sebut keterbatasan secara akurat. Jangan menjanjikan fungsi belum teruji, kapasitas model superior, atau render file tanpa bukti.";
+export function aryanzzSelfKnowledge(question="",options={}){
+ return buildAiProductBrainContext({...options,question})+
+  "\nINSTRUKSI JAWABAN PRODUK: Terangkan model sebagai profil layanan yang diarahkan ke engine provider; bedakan profil, effort, membership, kredit, provider, dan integrasi. Untuk pertanyaan umum, rangkum dulu lalu berikan contoh. Untuk daftar lengkap, gunakan seluruh baris katalog yang tersedia. Jangan mengklaim konfigurasi sebagai uji live.";
 }
 export function publicAryanzzCapabilities(entitlement){
  return {identity:"ARYANZZ AI",definition:"Asisten digital ARYANZZ berbasis Cloudflare Worker dan penyedia AI yang dikonfigurasi",independentFoundationModels:false,
@@ -40,23 +24,51 @@ export function publicAryanzzCapabilities(entitlement){
 
 // Answer explicit product capability questions from the actual product
 // configuration rather than letting a foundation model describe itself.
-export function directCapabilityAnswer(question,env={}){
+export function directCapabilityAnswer(question,env={},membership={},profile=null,effort=null){
  const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ");
- // Keep these tightly anchored: a real task mentioning capabilities still goes to the AI.
  const identity=/^(?:(?:kamu|lu|lo|anda) (?:adalah )?(?:ai aryanzz|aryanzz(?: ai)?)(?: kan| ya| bukan)?|siapa (?:kamu|lu|lo|anda)|(?:kamu|lu|lo|anda) siapa)$/;
- if(identity.test(q))return "Iya, aku ARYANZZ AI. Aku asisten digital untuk belajar, bekerja, membuat karya dan membantu menyelesaikan tugas.";
+ if(identity.test(q))return "Iya, aku ARYANZZ AI, asisten digital untuk membantu belajar, bekerja, menganalisis, menulis, coding, dan membuat karya sesuai alat yang benar-benar tersedia.";
+ const selectedProfile=profile||profileOf(membership?.active?AI_PLAN_MODELS[membership.period]?.[membership.tier]||"ary22":"ary22");
+ const selectedEffort=effort||effortOf(membership?.active?"low":"basic");
+ const catalog=buildAiProductCatalog(env,membership,selectedProfile,selectedEffort);
+ const why=/\b(kenapa|mengapa|kok|gak bisa|nggak bisa|tidak bisa|belum bisa|terkunci|locked|upgrade|gratis|batas)\b/i.test(q);
+ const featurePatterns=[
+  ["video",/\b(video|mp4|animasi|klip)\b/i],
+  ["voice",/\b(voice.?over|tts|suara|narasi audio)\b/i],
+  ["speech",/\b(dikte|mic|mikrofon|microphone|speech recognition|bacakan|baca jawaban|bacakan suara|pembacaan suara|read aloud)\b/i],
+  ["music",/\b(musik|lagu original|komposisi musik)\b/i],
+  ["image",/\b(gambar|image|ilustrasi|poster|logo|edit foto)\b/i],
+  ["vision",/\b(foto|screenshot|analisis gambar|analisis foto)\b/i],
+  ["search",/\b(internet|web search|pencarian web|cari informasi terbaru)\b/i],
+  ["plugins",/\b(plugin|connector|konektor|integrasi oauth)\b/i],
+  ["work",/\b(agent|otomatis|automasi|computer use|kendali komputer)\b/i]
+ ];
+ const matched=featurePatterns.find(([id,pattern])=>pattern.test(q));
+ if(why&&matched){
+  const item=catalog.capabilities.find(x=>x.id===matched[0]);
+  if(item){
+   const status=({configured:"terkonfigurasi (belum berarti setiap permintaan pasti berhasil)",implemented:"tersedia secara lokal",partial:"tersedia sebagian",planned:"belum dibangun/terhubung",unconfigured:"belum dikonfigurasi",disabled:"nonaktif di server", "local-only":"hanya jalur lokal"}[item.status]||item.status);
+   const gate=evaluateCapabilityAccess(item.id,selectedProfile,selectedEffort,membership,item.status);
+   if(!gate.technicalAvailable)
+    return "Untuk "+item.name+", masalahnya bukan tingkat membership: status teknis saat ini "+status+". "+item.description+". "+(item.runtimeDetail||"Fitur perlu diaktifkan dan diuji di server.")+" Upgrade model atau penalaran saja tidak akan mengaktifkannya.";
+   if(!gate.unlocked)
+    return "Untuk "+item.name+", akses saat ini masih terkunci. Pilihanmu "+(selectedProfile?.name||"ARYANZZ 2.2")+" · "+(selectedEffort?.label||"Dasar")+". "+gate.reason+" Setelah syarat itu terpenuhi, fitur tetap mengikuti kredit, kuota, format file dan kesiapan provider. "+item.description+".";
+   return "Untuk "+item.name+", akses model/tingkat saat ini sudah terbuka pada "+(selectedProfile?.name||"ARYANZZ 2.2")+" · "+(selectedEffort?.label||"Dasar")+". "+item.description+". "+item.access+(item.runtimeDetail?" "+item.runtimeDetail:"")+" Jika masih gagal, periksa kredit atau status provider, bukan langsung mengasumsikan model terkunci.";
+  }
+ }
  const direct=/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?))|(?:(?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:apa(?: saja| aja)?|ada apa aja))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?|kemampuan apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|lu|lo|dong|ya))?$/;
- if(!direct.test(q))return null;
- const local=env.ARYANZZ_LOCAL_VISUAL_ONLY==="true";
- const visual=local?"video ilustrasi lokal pemandangan atau bentuk 3D (bukan video fotorealistik bebas)":"video melalui penyedia yang tersedia";
- return "Aku ARYANZZ AI, asisten untuk belajar, bekerja, dan membuat karya digital.\n\n"+
-  "**Yang bisa kamu minta:**\n"+
-  "- **Belajar:** pembahasan soal, rumus, penjelasan materi SD hingga perguruan tinggi, dan latihan.\n"+
-  "- **Menulis dan bekerja:** membuat naskah, laporan, surat, ide bisnis, serta membantu menyusun dokumen PDF, DOCX, dan XLSX, serta PPTX.\n"+
-  "- **Coding:** menulis dan meninjau kode, membantu membuat website dan game, serta mencari penyebab error. Kode tetap perlu diuji.\n"+
-  "- **Media:** membuat gambar dan "+visual+", serta voice-over dan musik MP3 sesuai ketersediaan generator.\n"+
-  "- **Analisis:** membaca lampiran yang didukung dan mencari informasi web jika alat tersedia.\n"+
-  "- **Personalisasi:** preferensi akun, skill personal dan konteks percakapan. Lihat 37 kelompok kemampuan beserta statusnya di Discover; tidak semua integrasi sudah aktif.\n\n"+
-  "Percakapan Dasar gratis pada Rollz, Early dan 2.2: dapat belajar, curhat, menerjemahkan, menulis, membuat kode dan dokumen sederhana. Tingkat Rendah hingga Astra Max memerlukan membership dan kredit untuk chat, dengan anggaran dan pemeriksaan yang berbeda. Analisis foto, media dan generator punya tarif serta izin tersendiri, termasuk penggunaan kredit bonus bila didukung. Upgrade tidak otomatis mengaktifkan alat yang belum terhubung.\n\n"+
-  "Coba langsung, misalnya: “Jelaskan hukum Newton dengan contoh”, “Buatkan laporan PDF tentang energi”, atau “Buat video pemandangan 16:9”.";
+ const broad=direct.test(q)||(/\b(semua|seluruh|apa saja|apa aja)\b/i.test(q)&&/\b(fitur|kemampuan|model|bisa)\b/i.test(q));
+ if(!broad)return null;
+ const freeModels=catalog.models.filter(m=>m.freeChat).map(m=>m.name).join(", ");
+ const active=catalog.capabilities.filter(x=>["implemented","configured"].includes(x.status)).map(x=>x.name);
+ const partial=catalog.capabilities.filter(x=>x.status==="partial"||x.status==="local-only").map(x=>x.name);
+ const planned=catalog.capabilities.filter(x=>["planned","disabled","unconfigured"].includes(x.status)).map(x=>x.name);
+ const modelNames=catalog.models.map(m=>m.name).join(" → ");
+ const current=profile&&effort?" Pilihan saat ini: "+profile.name+" · "+effort.label+".":"";
+ const benefits=" Membership Starter, Pro, Ultra dan Max memberi kredit AI serta model unggulan yang berbeda menurut periode; paket juga membuka alat sesuai tingkatnya. Contohnya Pro membuka Media Studio dan Smart Queue, Ultra membuka Video Editor dan MP4 ke MP3 Converter, sedangkan Max membuka Emote Studio dan Image Studio.";
+ return "Aku ARYANZZ AI. Aku bisa membantu percakapan dan curhat, terjemahan, belajar, soal, ringkasan, ide, penulisan, coding, review kode, analisis file yang didukung, dokumen PDF, DOCX, dan XLSX, spreadsheet CSV, presentasi PPTX, serta analisis foto dan pembuatan media jika provider tersedia.\n\n"+
+  "Model gratis untuk chat Dasar: "+freeModels+". Dasar dapat dipakai untuk tanya jawab, curhat, terjemahan, belajar, ringkasan, ide, kode dan dokumen singkat tanpa biaya chat kredit. Ada pembatasan anti-spam/kuota harian; media dan generator bukan otomatis gratis.\n"+
+  "Urutan "+catalog.models.length+" profil: "+modelNames+". Tingkat penalaran: Dasar, Rendah, Medium, High, Extreme, Hard Extreme, Ultra Extreme dan Astra Max. Tujuh tingkat setelah Dasar memerlukan membership aktif dan kredit; model berjenjang juga mengikuti masa dan tier paket.\n"+
+  "Status katalog: terpasang/terkonfigurasi — "+active.slice(0,12).join(", ")+". Sebagian — "+partial.join(", ")+". Belum tersedia atau belum dikonfigurasi — "+planned.join(", ")+". Status terkonfigurasi bukan jaminan hasil live; tabel lengkap ada di menu Model & Kemampuan.\n"+
+  benefits+current+" Upgrade tidak memperbaiki provider atau integrasi yang belum dikonfigurasi.";
 }

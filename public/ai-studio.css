@@ -56,6 +56,9 @@
 #aiStudio .ary-ai-file-controls select,#aiStudio .ary-ai-file-controls button{background:#1e3655;border:1px solid #385b7d;color:#fff;border-radius:9px;padding:8px;font-size:11px}
 #aiStudio .ary-ai-compose{display:flex;align-items:flex-end;gap:8px;padding:7px;border:1px solid #3c587c;border-radius:17px;background:#091728;min-width:0}
 #aiStudio #aryAiPrompt{flex:1;min-width:0;min-height:38px;max-height:120px;padding:8px 7px;resize:none;background:transparent;border:0;outline:none!important;color:#f0f6ff;font-size:13px;line-height:1.5}
+#aiStudio #aryAiMic{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border:1px solid #416288;border-radius:13px;background:#142a45;color:#e6f3ff;font-size:17px;cursor:pointer}
+#aiStudio #aryAiMic.is-recording{background:#7f2637;border-color:#fb7185;box-shadow:0 0 0 3px #fb718533}
+#aiStudio #aryAiMic:disabled{opacity:.45;cursor:not-allowed}
 #aiStudio #aryAiSend{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;background:linear-gradient(135deg,#8864e1,#258db3);border:0;border-radius:13px;font-weight:900;font-size:19px}
 #aiStudio .ary-ai-bottom-hint{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;color:#9fb4d2;font-size:10px}
 #aiStudio #aryAiStatus{overflow-wrap:anywhere;line-height:1.4;margin:0}
@@ -317,3 +320,26 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-stat-track{position:relative;height:10px;border-radius:6px;background:rgba(140,160,190,.2);overflow:hidden}
 #aiStudio .ary-ai-stat-bar{position:absolute;height:100%;border-radius:6px;background:#4c97b6}
 #aiStudio .ary-ai-research-status{display:block;margin-top:8px;font-size:11px;opacity:.85}
+
+
+/* Compact product intelligence matrices; horizontal scrolling keeps mobile layout readable. */
+#aiStudio .ary-ai-tier-guide #aryAiTierCurrent{white-space:normal;line-height:1.45;color:var(--muted);font-size:11px}
+#aiStudio .ary-ai-tier-guide>details{min-width:0;border:1px solid #2b4261;border-radius:12px;background:#0c1728;padding:9px 11px}
+#aiStudio .ary-ai-tier-guide>details>summary{cursor:pointer;font-size:12px;font-weight:700;list-style-position:inside}
+#aiStudio .ary-ai-matrix-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin-top:10px;border:1px solid #293f5c;border-radius:10px}
+#aiStudio .ary-ai-product-matrix{border-collapse:collapse;width:100%;min-width:680px;font-size:11px;line-height:1.45}
+#aiStudio .ary-ai-product-matrix th,#aiStudio .ary-ai-product-matrix td{padding:8px 9px;text-align:left;vertical-align:top;border-bottom:1px solid #263a55;max-width:280px}
+#aiStudio .ary-ai-product-matrix th{position:sticky;top:0;background:#14243a;color:#dbe9ff;font-weight:750;white-space:nowrap}
+#aiStudio .ary-ai-product-matrix tbody tr:last-child td{border-bottom:0}
+#aiStudio .ary-ai-product-matrix td.is-available{color:#64e2ae;font-weight:800;text-align:center}
+#aiStudio .ary-ai-product-matrix td.is-locked{color:#e4a0aa}
+#aiStudio .ary-ai-product-matrix td.is-configured{color:#8fcaff}
+#aiStudio .ary-ai-product-matrix td.is-partial{color:#e8c27a}
+#aiStudio .ary-ai-tier-guide #aryAiTierUpgrade{margin-top:5px}
+@media(max-width:520px){
+ #aiStudio .ary-ai-matrix-scroll{margin-left:-2px;margin-right:-2px}
+ #aiStudio .ary-ai-product-matrix{font-size:10px;min-width:650px}
+ #aiStudio .ary-ai-product-matrix th,#aiStudio .ary-ai-product-matrix td{padding:7px}
+}
+
+#aiStudio .ary-ai-matrix-note{margin:8px 2px 2px;color:var(--muted);font-size:10px;line-height:1.45}
