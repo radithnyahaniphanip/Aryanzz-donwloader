@@ -99,10 +99,10 @@ jobs:
           ];
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
           const redact=value=>String(value??"")
-            .replace(/Bearer\\s+[^\\s"'<>]+/gi,"Bearer [REDACTED]")
-            .replace(/((?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|COOKIE|AUTHORIZATION)\\s*[:=]\\s*)[^\\s,;]+/gi,"$1[REDACTED]")
+            .replace(/Bearer\s+[^\s"'<>]+/gi,"Bearer [REDACTED]")
+            .replace(/((?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|COOKIE|AUTHORIZATION)\s*[:=]\s*)[^\s,;]+/gi,"$1[REDACTED]")
             .replace(/[A-Za-z0-9_+/=-]{48,}/g,"[REDACTED]")
-            .replace(/https?:\\/\\/[^\\s"'<>]+/g,raw=>{try{const u=new URL(raw);u.search="";u.hash="";return u.origin+u.pathname}catch{return "[URL]"}})
+            .replace(/https?:\/\/[^\s"'<>]+/g,raw=>{try{const u=new URL(raw);u.search="";u.hash="";return u.origin+u.pathname}catch{return "[URL]"}})
             .slice(0,1200);
           for(const id of builds){
             const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+id;
