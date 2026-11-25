@@ -1903,8 +1903,17 @@ async function searchSocial(request){
       youtubeFallbackCandidates=rawFallback.filter(item=>strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7);
       youtubeFallbackCandidateCount=youtubeFallbackCandidates.length;
     }
+    const allSearchPlatformIds=platform==="all"
+      ?new Set(searchTargets.map(item=>canonicalPlatformId(item.id)))
+      :null;
     const platformScopedCandidates=platform==="all"
-      ?candidates.filter(item=>platformSupportsSearchMode(platformIdForUrl(item.url),desiredMode))
+      ?candidates.filter(item=>{
+        const itemPlatform=platformIdForUrl(item.url);
+        // All-platform discovery is deliberately limited to the dedicated
+        // providers queried above. AIO-only domains stay available when
+        // selected individually, but must not leak in from broad search pages.
+        return !!itemPlatform&&allSearchPlatformIds.has(canonicalPlatformId(itemPlatform))&&platformSupportsSearchMode(itemPlatform,desiredMode);
+      })
       :candidates.filter(item=>{
         const itemPlatform=platformIdForUrl(item.url);
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode);
