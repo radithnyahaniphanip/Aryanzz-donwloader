@@ -111,6 +111,7 @@ jobs:
             }));
             for(const [label,path] of [
               ["SCRAPR_STATUS","/api/scrapr/status"],
+              ["RAILWAY_CREATIVE_HEALTH","/api/scrapr/creative/health"],
               ["RAILWAY_MP4_HEALTH","/api/scrapr/youtube/mp4/health"],
               ["RAILWAY_MP4_QUALITIES","/api/scrapr/youtube/mp4/qualities?id=jzLN5gpR-Ac"],
               ["RAILWAY_AUDIO_HEALTH","/api/scrapr/youtube/audio/health"]
