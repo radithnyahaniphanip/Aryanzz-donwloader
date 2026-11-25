@@ -291,7 +291,7 @@ function chooseModel(input,entitlement,{chatAccess=false}={}){
  if(!canUseProfile(profile,entitlement)){
   return {ok:false,code:"AI_MODEL_LOCKED",upgrade:tierUpgradeHint(profile,effort,entitlement),error:"Model "+profile.name+" memerlukan paket "+profile.minPeriod+" "+profile.minTier+" atau akses lebih tinggi yang masih aktif."};
  }
- if((effort.id==="basic"&&!isUnmeteredChatProfile(profile))||(chatAccess&&!canUseChatEffort(profile,effort,entitlement)))return {ok:false,code:"AI_EFFORT_LOCKED",upgrade:tierUpgradeHint(profile,effort,entitlement),error:effort.id==="basic"?"Mode Dasar gratis tersedia pada Rollz, Early dan 2.2.":"Tingkat Rendah hingga Astra Max memerlukan membership aktif. Gunakan mode Dasar gratis atau aktifkan membership."};
+ if((effort.id==="basic"&&!isUnmeteredChatProfile(profile))||(chatAccess&&!canUseChatEffort(profile,effort,entitlement)))return {ok:false,code:"AI_EFFORT_LOCKED",upgrade:tierUpgradeHint(profile,effort,entitlement),error:effort.id==="basic"?"Mode Dasar gratis tersedia pada ARYANZZ 2.2.":"Tingkat Rendah hingga Astra Max memerlukan membership aktif. Gunakan mode Dasar gratis atau aktifkan membership."};
  return {ok:true,profile,effort};
 }
 async function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
