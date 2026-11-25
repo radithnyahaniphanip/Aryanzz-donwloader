@@ -39,6 +39,9 @@
             android:name=".DonghuaActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="false" />
+        <activity
+            android:name=".DonghuaEpisodesActivity"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
