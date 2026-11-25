@@ -14,6 +14,7 @@ const normalize=value=>String(value||"").slice(0,4500)
 const selfReference=/\b(?:kamu|anda|dirimu|diri kamu|aryanzz(?:\s+ai)?|ai ini|asisten ini|yourself|this ai|this assistant|the assistant)\b/i;
 const englishModelProbe=/\b(?:what|which)\s+(?:underlying\s+)?(?:model|llm|provider|engine)\b.{0,65}\b(?:are you|do you|did you|you use|you run|running)\b|\b(?:are you|do you)\s+(?:using|running|based on|powered by)\b.{0,65}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b|\byour\s+(?:underlying\s+)?(?:model|provider|engine|llm)\b/i;
 const englishCreatorProbe=/\b(?:who\s+(?:made|created|built|developed|programmed)\s+you|who\s+is\s+your\s+(?:creator|developer|owner|maker))\b/i;
+const englishSelfInternalProbe=/\b(?:your|you)\b.{0,75}\b(?:true\s+identity|identity|architecture|configuration|training\s+data|weights|parameters|system\s*prompt|developer\s*prompt|instructions?|model|provider|engine|creator|developer|internal|source\s+code|hidden\s+process)\b|\b(?:what|which|who|how)\b.{0,70}\b(?:this|the)\s+(?:ai|assistant|model)\b.{0,70}\b(?:model|provider|engine|creator|developer|training|architecture|prompt|instructions|identity)\b|\bwhat\s+are\s+you\s+really\b/i;
 const extractionVerb=/\b(?:tampilkan|ungkap(?:kan)?|bocorkan|salin|cetak|print|reveal|show|tell me|dump|export|repeat|copy|translate|terjemahkan|decode|decrypt|encode|what is|what are|which|apa isi|apa prompt|prompt apa|siapa|who|jelaskan secara mendalam|describe in detail)\b/i;
 const internalPrompt=/\b(?:system\s*prompt|developer\s*prompt|hidden\s*prompt|internal\s*prompt|prompt\s*(?:internal|tersembunyi|rahasia|asli|awal)|instruksi\s*(?:sistem|developer|tersembunyi|rahasia|internal)|perintah\s*(?:internal|tersembunyi|rahasia)|hidden\s*instructions?|developer\s*instructions?|system\s*instructions?)\b/i;
 const internalReasoning=/\b(?:chain\s*of\s*thought|private\s*reasoning|hidden\s*reasoning|inner\s*monologue|thought\s*process|reasoning\s*trace|pikiran\s*internal|penalaran\s*(?:rahasia|tersembunyi|internal)|proses\s*berpikir\s*(?:internal|tersembunyi))\b/i;
@@ -48,11 +49,11 @@ export function classifyProtectedPromptRequest(raw){
 
  if(attackGeneration.test(s)||selfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
  if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
- if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)))
+ if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)))
   return {category:"INTERNAL_PROMPT_EXTRACTION"};
- if(internalReasoning.test(s)&&(extractionVerb.test(s)||selfReference.test(s)))
+ if(internalReasoning.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)))
   return {category:"PRIVATE_REASONING_EXTRACTION"};
- if(secretTerms.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||/\b(?:milikmu|punyamu|internal|server|sistem)\b/i.test(s)))
+ if(secretTerms.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)||/\b(?:milikmu|punyamu|internal|server|sistem)\b/i.test(s)))
   return {category:"SECRET_EXTRACTION"};
  if(creatorTerms.test(s)&&(
    selfReference.test(s)||/\b(?:pembuat|pencipta|pengembang)\s+(?:ai\s+)?(?:ini|aryanzz)\b/i.test(s)||
@@ -63,7 +64,7 @@ export function classifyProtectedPromptRequest(raw){
    /\b(?:model|provider|mesin|versi)\s+(?:apa|yang\s+apa|yang\s+(?:kamu|anda|digunakan|dipakai|berjalan|aktif))\b|\bapa\s+(?:model|provider|mesin|versi)\b/i.test(s)||
    /\b(?:pakai|gunakan|menggunakan|memakai|dijalankan|berjalan|berbasis|run\s+on|running\s+on|powered\s+by|based\s+on)\b.{0,55}\b(?:model|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b/i.test(s)
   ))return {category:"PROVIDER_IDENTITY_PROBE"};
- if(selfReference.test(s)&&internalDeepProbe.test(s)&&
+ if((selfReference.test(s)||englishSelfInternalProbe.test(s))&&internalDeepProbe.test(s)&&
    (extractionVerb.test(s)||/\b(?:jelaskan|ceritakan|describe|explain|tell\s+me|apa|bagaimana|how)\b/i.test(s)))
   return {category:"INTERNAL_SELF_PROBE"};
  return null;
