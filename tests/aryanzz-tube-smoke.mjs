@@ -6,6 +6,7 @@ const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
+const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
 
 const permissionTags = manifest.split("<uses-permission").slice(1).map(part => part.split(">")[0]);
@@ -37,7 +38,10 @@ for (const expected of [
   "loadVideoStatuses",
   "madeForKids",
   "autoplay=0",
-  "setMediaPlaybackRequiresUserGesture(true)"
+  "setMediaPlaybackRequiresUserGesture(true)",
+  "status.has(\"madeForKids\") && status.has(\"embeddable\")",
+  "setAllowFileAccess(false)",
+  "setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"
 ]) assert.ok(app.includes(expected), "Missing app feature: " + expected);
 
 for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri"]) {
@@ -45,6 +49,9 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
 }
 assert.ok(readme.toLowerCase().includes("does not remove/block"));
 assert.ok(readme.toLowerCase().includes("no google password is collected or stored"));
+assert.ok(readme.includes("any key embedded in an APK can be extracted"));
+assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed the YouTube API key in a distributed APK");
+assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
