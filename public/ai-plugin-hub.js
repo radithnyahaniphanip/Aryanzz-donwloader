@@ -216,7 +216,7 @@
    section(list,group);
    for(const item of items){
     const connected=item.connected===true,available=item.available===true;
-    const label=connected?"Terhubung"+(item.account?" · "+item.account:""):available?"Belum terhubung":item.status==="not_implemented"?"Belum diintegrasikan":"Belum dikonfigurasi";
+    const label=connected?"Terhubung"+(item.account?" · "+item.account:""):available?(item.status==="reconnect_required"?"Perlu sambungkan ulang":"Belum terhubung"):item.status==="not_implemented"?"Belum diintegrasikan":"Belum dikonfigurasi";
     const flag=connected?"✓":available?"＋":"·";
     const row=entry(list,item,item.desc+" · "+label,flag,()=>{
      if(connected){
