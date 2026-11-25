@@ -61,6 +61,7 @@ assert.match(runtime.context,/Gmail/);
 assert.match(connectorPlannerSystem(runtime),/gmail.search/);
 assert.match(connectorPlannerSystem(runtime),/gmail.send/);
 assert.match(connectorPlannerSystem(runtime),/konfirmasi/i);
+assert.match(connectorPlannerSystem(runtime),/secara eksplisit meminta email dikirim/i);
 
 assert.equal(isConnectorIntent("Tolong cari email invoice di Gmail"),true);
 assert.equal(isConnectorIntent("Buat event di Google Calendar"),true);
