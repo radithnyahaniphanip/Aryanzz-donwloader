@@ -90,6 +90,7 @@ public class MainActivity extends ComponentActivity {
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
     private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
     private static final String PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search";
+    private static final String DONGHUA_LATEST_URL = "https://anichin.ro/anime?order=update";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
 
@@ -462,6 +463,7 @@ public class MainActivity extends ComponentActivity {
         nav.removeAllViews();
         addNavItem("home", "⌂", "Beranda");
         addNavItem("search", "⌕", "Jelajah");
+        addNavItem("donghua", "◈", "Anime");
         addNavItem("library", "▤", "Koleksi");
         addNavItem("studio", "✦", "Studio");
         addNavItem("profile", "◉", "Saya");
@@ -496,6 +498,7 @@ public class MainActivity extends ComponentActivity {
         if (searchInput != null && "search".equals(tab)) searchInput.requestFocus();
         switch (tab) {
             case "search": showSearch(); break;
+            case "donghua": showDonghua(); break;
             case "library": showLibrary(); break;
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
@@ -538,6 +541,27 @@ public class MainActivity extends ComponentActivity {
             body.addView(label(statusMessage.isEmpty() ? "Ketik judul pada kolom pencarian di atas." : statusMessage,
                     12, secondaryText(), false), lp(-1, -2));
         }
+    }
+
+    private void showDonghua() {
+        sectionTitle("Anime & Donghua", "");
+        notice("Katalog langsung", "Judul dan episode dibuka dari situs sumber. Episode baru akan tampil setelah sumber diperbarui dan halaman disegarkan; APK tidak perlu diinstal ulang.");
+        body.addView(action("▶  Episode terbaru", accent(), Color.WHITE,
+                () -> openDonghuaPage(DONGHUA_LATEST_URL)), lp(-1, 46));
+        LinearLayout.LayoutParams scheduleParams = lp(-1, 44);
+        scheduleParams.topMargin = dp(9);
+        body.addView(action("Jadwal tayang", surface(), accent(),
+                () -> openDonghuaPage("https://anichin.ro/schedule")), scheduleParams);
+        LinearLayout.LayoutParams catalogParams = lp(-1, 44);
+        catalogParams.topMargin = dp(8);
+        body.addView(action("Semua anime & donghua", surface(), accent(),
+                () -> openDonghuaPage("https://anichin.ro/anime")), catalogParams);
+    }
+
+    private void openDonghuaPage(String url) {
+        Intent intent = new Intent(this, DonghuaActivity.class);
+        intent.putExtra("url", url);
+        startActivity(intent);
     }
 
     private LinearLayout.LayoutParams weightLp() {
