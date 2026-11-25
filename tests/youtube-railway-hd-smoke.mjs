@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import {EventEmitter} from "node:events";
+import {PassThrough} from "node:stream";
 import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
 const require=createRequire(import.meta.url);
@@ -41,6 +43,59 @@ try{
 }finally{
   app.close();
   await new Promise(resolve=>server.close(resolve));
+}
+// A YouTube server-verification response must open a short global cooldown.
+let clock=1_000_000,spawnCalls=0;
+const fakeSpawn=(program,args)=>{
+  assert.equal(program,"yt-dlp");
+  spawnCalls++;
+  const child=new EventEmitter();
+  child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  setImmediate(()=>{
+    if(spawnCalls===1){
+      child.stderr.write("ERROR: Sign in to confirm you are not a bot");
+      child.emit("close",1);
+      return;
+    }
+    const videoId=new URL(args.at(-1)).searchParams.get("v");
+    child.stdout.write(JSON.stringify({id:videoId,title:"Public test video",duration:60,formats:[
+      {format_id:"18",ext:"mp4",height:360,vcodec:"avc1",acodec:"mp4a"}
+    ]}));
+    child.emit("close",0);
+  });
+  return child;
+};
+const cooldown=createYoutubeMp4Service({spawn:fakeSpawn,now:()=>clock});
+const cooldownServer=http.createServer(async(req,res)=>{
+  const handled=await cooldown.handle(req,res,new URL(req.url,"http://localhost"));
+  if(handled===false){res.writeHead(404);res.end();}
+});
+await new Promise(resolve=>cooldownServer.listen(0,"127.0.0.1",resolve));
+const cooldownOrigin="http://127.0.0.1:"+cooldownServer.address().port;
+try{
+  const first=await fetch(cooldownOrigin+"/youtube/mp4/qualities?id=dQw4w9WgXcQ");
+  const firstData=await first.json();
+  assert.equal(first.status,503);
+  assert.equal(firstData.code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+  assert.equal(firstData.retryAfterSeconds,90);
+  const second=await fetch(cooldownOrigin+"/youtube/mp4/qualities?id=abcdefghijk");
+  const secondData=await second.json();
+  assert.equal(second.status,503,"A server-level YouTube verification barrier applies across video IDs");
+  assert.ok(secondData.retryAfterSeconds>0&&secondData.retryAfterSeconds<=90);
+  assert.equal(spawnCalls,1,"Do not repeatedly query YouTube during its verification cooldown");
+  const job=await fetch(cooldownOrigin+"/youtube/mp4/jobs",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({videoId:"abcdefghijk",height:360})});
+  assert.equal(job.status,503,"Direct job creation must preserve the same source-verification status");
+  assert.equal(spawnCalls,1);
+  clock+=91_000;
+  const recovered=await fetch(cooldownOrigin+"/youtube/mp4/qualities?id=abcdefghijk");
+  const recoveredData=await recovered.json();
+  assert.equal(recovered.status,200,"The source can be checked again after cooldown");
+  assert.deepEqual(recoveredData.heights,[360]);
+  assert.equal(spawnCalls,2);
+}finally{
+  cooldown.close();
+  await new Promise(resolve=>cooldownServer.close(resolve));
 }
 const bridge=read("integrations/scrapr-bridge/server.cjs");
 const docker=read("integrations/scrapr-bridge/Dockerfile");
