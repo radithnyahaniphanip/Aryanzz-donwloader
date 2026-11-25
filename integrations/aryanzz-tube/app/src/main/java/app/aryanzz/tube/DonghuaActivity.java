@@ -38,6 +38,8 @@ public class DonghuaActivity extends Activity {
     private int playerProbeCount = 0;
     private boolean playerReady = false;
     private boolean episodePage = false;
+    private boolean playerExtracted = false;
+    private String initialTarget = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,8 +50,13 @@ public class DonghuaActivity extends Activity {
 
         String requested = getIntent().getStringExtra("url");
         String target = isAllowedPage(requested) ? requested : DEFAULT_URL;
+        initialTarget = target;
         episodePage = Uri.parse(target).getLastPathSegment() != null
                 && Uri.parse(target).getLastPathSegment().matches(".*-episode-\\d+");
+        if (episodePage) {
+            pageTitle.setText("MENYIAPKAN PEMUTAR");
+            webView.setVisibility(View.INVISIBLE);
+        }
         webView.loadUrl(target);
     }
 
@@ -84,7 +91,17 @@ public class DonghuaActivity extends Activity {
 
         TextView refresh = toolbarButton("↻", 25);
         refresh.setOnClickListener(v -> {
-            if (webView != null) webView.reload();
+            if (webView == null) return;
+            if (episodePage) {
+                playerExtracted = false;
+                playerReady = false;
+                playerProbeCount = 0;
+                pageTitle.setText("MENYIAPKAN PEMUTAR");
+                webView.setVisibility(View.INVISIBLE);
+                webView.loadUrl(initialTarget);
+            } else {
+                webView.reload();
+            }
         });
         toolbar.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(44)));
 
@@ -159,22 +176,23 @@ public class DonghuaActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (episodePage) {
+                if (episodePage && !playerExtracted) {
                     playerProbeCount = 0;
                     playerReady = false;
-                    pageTitle.setText("MEMUAT PEMUTAR…");
+                    pageTitle.setText("MENYIAPKAN PEMUTAR");
                 }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (episodePage) probePlayer(view);
+                if (episodePage && !playerExtracted) extractPlayer(view);
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
-                    pageTitle.setText("HALAMAN GAGAL DIMUAT");
+                    pageTitle.setText("SUMBER VIDEO TIDAK TERSEDIA");
+                    webView.setVisibility(View.VISIBLE);
                     Log.e("ARYANZZ_DONGHUA_WEB", "main_frame_error=" + error.getDescription());
                 }
             }
@@ -196,26 +214,78 @@ public class DonghuaActivity extends Activity {
         setContentView(root);
     }
 
-    private void probePlayer(WebView view) {
-        if (!episodePage || playerReady || view == null || isFinishing()) return;
-        view.evaluateJavascript(
-                "(function(){var p=document.querySelector('#pembed');return !!(p&&p.querySelector('iframe,video,object,embed'));})()",
-                value -> {
-                    if (isFinishing()) return;
-                    if ("true".equals(value)) {
-                        playerReady = true;
-                        pageTitle.setText("PEMUTAR SIAP");
-                        Log.i("ARYANZZ_DONGHUA_WEB", "player_ready");
-                        return;
-                    }
-                    playerProbeCount++;
-                    if (playerProbeCount < 10) {
-                        main.postDelayed(() -> probePlayer(view), 1500);
-                    } else {
-                        pageTitle.setText("PEMUTAR BELUM MERESPONS");
-                        Log.w("ARYANZZ_DONGHUA_WEB", "player_not_ready_after_15s");
-                    }
-                });
+    private void extractPlayer(WebView view) {
+        if (!episodePage || playerExtracted || view == null || isFinishing()) return;
+        String script = "(function(){"
+                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player');"
+                + "if(!root)return '';"
+                + "var video=root.querySelector('video');"
+                + "if(video){var source=video.currentSrc||video.src||(video.querySelector('source')&&video.querySelector('source').src);"
+                + "if(source)return 'VIDEO|'+source;}"
+                + "var frame=root.querySelector('iframe');"
+                + "if(frame){var src=frame.src||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||'';"
+                + "if(src)return 'IFRAME|'+src;}"
+                + "return '';})()";
+        view.evaluateJavascript(script, value -> {
+            if (isFinishing() || playerExtracted) return;
+            String result = decodeJavascriptString(value);
+            if (result.startsWith("VIDEO|") || result.startsWith("IFRAME|")) {
+                String kind = result.substring(0, result.indexOf('|'));
+                String source = result.substring(result.indexOf('|') + 1).trim();
+                if (isSafePlayerUrl(source)) {
+                    playerExtracted = true;
+                    playerReady = true;
+                    pageTitle.setText("ARYANZZ PLAYER");
+                    Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
+                    view.setVisibility(View.VISIBLE);
+                    view.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
+                    return;
+                }
+            }
+            playerProbeCount++;
+            if (playerProbeCount < 12) {
+                main.postDelayed(() -> extractPlayer(view), 1200);
+            } else {
+                pageTitle.setText("PEMUTAR TIDAK TERSEDIA");
+                Log.w("ARYANZZ_DONGHUA_WEB", "no_supported_player_source");
+                view.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
+    private String decodeJavascriptString(String value) {
+        try {
+            Object parsed = new org.json.JSONTokener(value == null ? "\"\"" : value).nextValue();
+            return parsed instanceof String ? (String) parsed : "";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private boolean isSafePlayerUrl(String raw) {
+        try {
+            Uri uri = Uri.parse(raw);
+            String host = uri.getHost();
+            return "https".equalsIgnoreCase(uri.getScheme())
+                    && host != null && !host.isEmpty()
+                    && uri.getUserInfo() == null
+                    && !host.equalsIgnoreCase("localhost")
+                    && !host.endsWith(".local");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private String playerOnlyHtml(String kind, String source) {
+        String safe = source.replace("&", "&amp;").replace("\"", "&quot;")
+                .replace("<", "&lt;").replace(">", "&gt;");
+        String media = "VIDEO".equals(kind)
+                ? "<video controls playsinline webkit-playsinline preload='metadata' style='width:100%;height:100%;object-fit:contain;background:#000'><source src=\"" + safe + "\"></video>"
+                : "<iframe src=\"" + safe + "\" allow='autoplay; encrypted-media; fullscreen; picture-in-picture' allowfullscreen referrerpolicy='strict-origin-when-cross-origin'></iframe>";
+        return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'>"
+                + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
+                + "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}video,iframe{display:block;width:100%;height:100%;border:0;background:#000}</style>"
+                + "</head><body>" + media + "</body></html>";
     }
 
     private TextView toolbarButton(String text, int size) {
@@ -267,6 +337,8 @@ public class DonghuaActivity extends Activity {
     public void onBackPressed() {
         if (fullscreenView != null) {
             exitFullscreen();
+        } else if (episodePage) {
+            finish();
         } else if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
