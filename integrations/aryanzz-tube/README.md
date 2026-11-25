@@ -41,3 +41,6 @@ ARYANZZ Tube is an independent application and is not an official YouTube or Goo
 - Android still requires the user to allow installation from ARYANZZ Tube and confirm the update. Silent installation is not available to ordinary sideloaded apps.
 - Automatic release publishing runs only on `main` and only when all four stable signing secrets are configured. The same private signing key must be used for every release so Android can update the installed app without uninstalling it.
 - Builds made with the temporary CI debug key are preview-only; they are not published to the in-app update feed. Configure the four signing secrets before installing the production build if you want future in-place updates.
+
+
+The public App Center page is intentionally minimal: one preview-download link, a short Studio note, and only essential privacy disclosures. The app preview is built separately from the production downloader website.
