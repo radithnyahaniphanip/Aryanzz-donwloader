@@ -1662,16 +1662,11 @@ function socialNetworkPlan(selected=0){
         handoffDownloadToChrome(container,fileUrl,filename,bar,progressText,progressMeta,{size:directSize,exact:directSize>0,reason});
         remember(url,filename,mode,quality);return filename;
       };
-      if(directSize>90*1024*1024)return directHandoff("File terlalu besar untuk buffer browser; Chrome menangani transfer langsung.");
-      try{
-        await downloadStreamToBlob(fileUrl,directSize,filename,info.mimeType||"",mode,bar,progressText,progressMeta,container,{maxBytes:90*1024*1024,requireSignature:false,verifyExpectedSize:true});
-        remember(url,filename,mode,quality);return filename;
-      }catch(error){
-        if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        if(error.code==="MEDIA_VALIDATION_FAILED")throw error;
-        if(error.code==="DOWNLOAD_STREAM_TOO_LARGE")return directHandoff("File melewati batas buffer aman; Chrome melanjutkan transfer langsung.");
-        return directHandoff("Browser tidak dapat membaca sumber secara langsung; Chrome mengambil file asli. "+String(error.message||error).slice(0,100));
-      }
+      // Direct media URLs are already validated by the server-side signature probe.
+      // Hand the original response straight to Chrome instead of buffering the whole
+      // file in page memory. This avoids stalled Blob assembly on slower mobile links
+      // and lets Chrome manage resumable/progress-aware downloads natively.
+      return directHandoff("Chrome mengunduh file asli langsung tanpa menampung seluruh file di memori halaman.");
     }
 
   function addAudioDiscovery(container,sourceTitle=""){
