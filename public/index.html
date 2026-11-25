@@ -1247,25 +1247,11 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </section>
   </div>
   <div class="music-result" id="musicResult" hidden></div>
-  <section class="music-platform-playback" id="musicPlatformPlayback" aria-label="Pemutar musik dalam ARYANZZ">
-    <header><div class="music-card-kicker">03 · VIDEO YANG MUNGKIN TERKAIT</div><h3>Temukan dan putar video di sini</h3><p>Video YouTube berasal dari pencarian judul/artis, <b>bukan</b> pengenalan sidik jari audio. Periksa kesesuaiannya sebelum memutar.</p></header>
-    <button class="primary music-action" type="button" id="musicYoutubeSearch">⌕ Cari video YouTube berdasarkan teks di atas</button>
-    <p id="musicYoutubeStatus" class="music-result-note" role="status" aria-live="polite">Cari lagu terlebih dahulu untuk menampilkan video yang mungkin cocok.</p>
+  <section class="music-platform-playback" id="musicPlatformPlayback" aria-label="Pemutar audio di ARYANZZ">
+    <header><div class="music-card-kicker">03 · PUTAR & UNDUH AUDIO</div><h3>Putar dan simpan MP3 di sini</h3><p>Hasil pencarian adalah kandidat berdasarkan judul/artis atau teks lirik. Pilih rekaman yang sesuai, lalu putar atau simpan MP3 langsung dari ARYANZZ tanpa membuka halaman platform.</p></header>
+    <button class="primary music-action" type="button" id="musicYoutubeSearch">⌕ Cari sumber audio berdasarkan teks di atas</button>
+    <p id="musicYoutubeStatus" class="music-result-note" role="status" aria-live="polite">Cari lagu terlebih dahulu untuk menampilkan kandidat audio.</p>
     <div id="musicYoutubeResults" class="music-youtube-results"></div>
-    <div id="musicYoutubePlayer" class="music-inline-player" hidden>
-      <div class="music-inline-player-top"><strong>▶ YouTube · Pemutar resmi</strong><button type="button" id="musicYoutubeClose" class="tag">Tutup pemutar</button></div>
-      <iframe id="musicYoutubeFrame" loading="lazy" title="Video YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-    </div>
-    <div class="music-spotify-inline">
-      <div class="music-card-kicker">04 · SPOTIFY LANGSUNG DI WEBSITE</div>
-      <h3>Pemutar Spotify resmi</h3>
-      <p class="music-help">Tempel tautan lagu, album, atau playlist Spotify untuk memutar di halaman ini tanpa berpindah situs. Pemutaran penuh tergantung Spotify, login, perangkat, dan izin wilayah.</p>
-      <label class="label" for="musicSpotifyLink">Tautan Spotify</label>
-      <input id="musicSpotifyLink" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/track/...">
-      <button type="button" id="musicSpotifyPlay" class="primary music-action">▶ Putar Spotify di ARYANZZ</button>
-      <p id="musicSpotifyStatus" class="music-result-note" role="status">Pemutar belum dimuat, tidak menggunakan kuota streaming sampai tombol diklik.</p>
-      <div id="musicSpotifyPlayer" class="music-inline-player" hidden><iframe id="musicSpotifyFrame" loading="lazy" title="Spotify pemutar resmi" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-    </div>
   </section>
   <div class="music-history-head"><div><span class="section-kicker">HASIL TERSIMPAN</span><h3>Riwayat pencarian</h3></div>
     <button class="tag" id="musicClearHistory" type="button">Hapus riwayat</button></div>
