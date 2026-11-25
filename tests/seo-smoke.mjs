@@ -117,6 +117,7 @@ assert.ok(youtubeApp.includes("youtube.readonly"), "ARYANZZ Tube page must discl
 assert.ok(youtubeApp.includes("kamera, mikrofon, kontak, atau lokasi"), "ARYANZZ Tube page must disclose sensitive permissions it does not request");
 assert.ok(youtubeApp.includes("avatar") && youtubeApp.includes("bingkai avatar") && youtubeApp.includes("AMOLED"), "ARYANZZ Tube page must describe its device-side personalization features");
 assert.ok(youtubeApp.includes("iklan YouTube dapat muncul"), "ARYANZZ Tube page must be transparent that official YouTube ads may appear");
+assert.ok(youtubeApp.includes("aryanzz-tube-privacy.html"), "ARYANZZ Tube page must link to its privacy policy");
 assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Tube page must not advertise a third-party APK");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
