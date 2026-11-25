@@ -469,6 +469,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void renderTab(String tab) {
+        if (!"studio".equals(tab) && studioMotionAnimator != null) {
+            studioMotionAnimator.cancel();
+            studioMotionAnimator = null;
+        }
         currentTab = tab;
         if (body == null) return;
         body.removeAllViews();
@@ -694,6 +698,23 @@ public class MainActivity extends ComponentActivity {
         body.addView(advanced);
 
         LinearLayout avatar = studioCard("Avatar & bingkai", "Gunakan foto pilihanmu dan atur bingkai avatar profil.");
+        FrameLayout avatarFrame = new FrameLayout(this);
+        avatarFrame.setBackground(avatarFrameBackground());
+        avatarFrame.setPadding(dp(4), dp(4), dp(4), dp(4));
+        ImageView avatarImage = new ImageView(this);
+        avatarImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatarImage.setBackground(shape(accent(), 0, 50));
+        avatarImage.setClipToOutline(true);
+        avatarFrame.addView(avatarImage, new FrameLayout.LayoutParams(-1, -1));
+        loadAvatar(avatarImage);
+        LinearLayout avatarPreviewRow = row();
+        avatarPreviewRow.addView(avatarFrame, lp(72, 72));
+        LinearLayout avatarPreviewCopy = column();
+        avatarPreviewCopy.setPadding(dp(12), 0, 0, 0);
+        avatarPreviewCopy.addView(label("Avatar profil", 13, primaryText(), true));
+        avatarPreviewCopy.addView(label("Pratinjau foto dan bingkai yang sedang digunakan.", 10, secondaryText(), false));
+        avatarPreviewRow.addView(avatarPreviewCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        avatar.addView(avatarPreviewRow);
         addStudioChoice(avatar, "Bingkai avatar", "Pilih gaya border untuk avatar.", "avatar_frame",
                 new String[]{"glow", "gradient", "solid", "none"},
                 new String[]{"Glow", "Gradient", "Solid", "Tanpa border"});
@@ -727,7 +748,7 @@ public class MainActivity extends ComponentActivity {
         card.addView(sub);
         LinearLayout.LayoutParams params = lp(-1, -2);
         params.topMargin = dp(12);
-        body.addView(card, params);
+        card.setLayoutParams(params);
         return card;
     }
 
