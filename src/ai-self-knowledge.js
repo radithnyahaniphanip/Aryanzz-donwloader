@@ -39,7 +39,7 @@ export function directCapabilityAnswer(question,env={}){
  return "Aku ARYANZZ AI, asisten untuk belajar, bekerja, dan membuat karya digital.\n\n"+
   "**Yang bisa kamu minta:**\n"+
   "- **Belajar:** pembahasan soal, rumus, penjelasan materi SD hingga perguruan tinggi, dan latihan.\n"+
-  "- **Menulis dan bekerja:** membuat naskah, laporan, surat, ide bisnis, serta membantu menyusun dokumen PDF, DOCX, XLSX, dan PPTX.\n"+
+  "- **Menulis dan bekerja:** membuat naskah, laporan, surat, ide bisnis, serta membantu menyusun dokumen PDF, DOCX, dan XLSX, serta PPTX.\n"+
   "- **Coding:** menulis dan meninjau kode, membantu membuat website dan game, serta mencari penyebab error. Kode tetap perlu diuji.\n"+
   "- **Media:** membuat gambar dan "+visual+", serta voice-over dan musik MP3 sesuai ketersediaan fitur.\n"+
   "- **Analisis:** membaca lampiran yang didukung dan mencari informasi web jika alat tersedia.\n"+
