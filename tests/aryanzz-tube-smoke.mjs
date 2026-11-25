@@ -86,7 +86,8 @@ assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.include
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
 for (const feature of [
-  'addNavItem("profile", "◉", "Profil")',
+  'private void showTopMenu()',
+  'menu.getMenu().add(0, 4, 3, "Profil & Pengaturan")',
   'private void showStudio()',
   'Studio Personalisasi',
   'Advanced Design Studio',
@@ -121,14 +122,18 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Temukan video", "Pilihan tontonan yang sedang ramai.")') && app.includes('sectionTitle("Hasil pencarian", "")'), "Home and search screens must use compact headings");
+assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video dan tontonan terbaru.")') && app.includes('sectionTitle("Hasil pencarian", "Video, channel, anime, dan donghua untuk: ")'), "Home and unified search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
-assert.ok(app.includes('addNavItem("profile", "◉", "Profil")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible through the simpler five-item navigation");
+assert.ok(app.includes('menu.getMenu().add(0, 5, 4, "Studio Personalisasi")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible from the top-right settings menu");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
+assert.ok(app.includes("nav.setVisibility(View.GONE)") && app.includes("settingsMenuButton = action(\"⚙\""), "The old bottom navigation must be replaced by the top-right settings menu");
+assert.ok(app.includes("searchDonghuaItems") && app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "Unified Home search must return both YouTube videos and Donghua catalogue results");
+assert.ok(app.includes('searchInput.setHint("Cari video, channel, anime, donghua…")'), "Home search must advertise video, channel, anime, and donghua search");
+assert.ok(app.includes('https://anichin.moe/schedule'), "Anime schedule must use the current catalogue domain");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video sampai di dalam APK."), "App Center must show the short approved ARYANZZ Tube description");
 assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must link directly to the latest APK asset, not GitHub Actions");
@@ -155,7 +160,7 @@ assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player
 assert.ok(player.includes("onPictureInPictureModeChanged") && player.includes("onUserLeaveHint") && player.includes("setAutoEnterEnabled(isPlaying)"), "Player must expose native mini-player behavior");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('addNavItem("donghua", "◈", "Anime")') && app.includes('case "donghua": showDonghua(); break;'), "Native bottom navigation must expose the Anime tab");
+assert.ok(app.includes('menu.getMenu().add(0, 2, 1, "Anime & Donghua")') && app.includes('case "donghua": showDonghua(); break;'), "Anime must be accessible from the top-right settings menu");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"'), "Anime tab must use the live catalogue API");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaList("), "Anime tab must load and render a native live donghua catalogue");
 assert.ok(app.includes("private void openDonghuaEpisodes(String url, String title)") && app.includes("DonghuaEpisodesActivity.class"), "Selecting a series must open its native episode list");
