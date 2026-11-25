@@ -143,7 +143,7 @@ jobs:
             exit 0
           fi
           VERSION_CODE="$GITHUB_RUN_NUMBER"
-          VERSION_NAME="0.1.$VERSION_CODE"
+          VERSION_NAME="1.0.$VERSION_CODE"
           TAG="aryanzz-tube-$VERSION_CODE"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" build-artifacts/aryanzz-tube.apk --clobber --repo "$GITHUB_REPOSITORY"
