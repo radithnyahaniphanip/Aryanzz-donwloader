@@ -256,7 +256,7 @@ async function openHome(context, label) {
     });
     assert.ok(modelPickerQA.label.includes("ARYANZZ 2.2"),label+" free model should default to ARYANZZ 2.2: "+JSON.stringify(modelPickerQA));
     assert.ok(modelPickerQA.rows.some(x=>x.includes("ARYANZZ 2.2")),label+" model picker must show ARYANZZ 2.2");
-    assert.ok(!modelPickerQA.rows.some(x=>/ARYANZZ 1\\.7|ARYANZZ 2\\.0|Rollz|Early/.test(x)),label+" retired 1.7/2.0 must not appear");
+    assert.ok(!modelPickerQA.rows.some(x=>/ARYANZZ 1\.7|ARYANZZ 2\.0|Rollz|Early/.test(x)),label+" retired 1.7/2.0 must not appear");
     assert.ok(modelPickerQA.rows.some(x=>x.includes("Membership")),label+" paid model entries must explain Membership access");
     assert.equal(modelPickerQA.nativeDisplay,"none",label+" must not open the native full-screen select");
     assert.ok(modelPickerQA.menuHeight<=240,label+" mobile model menu must stay compact: "+JSON.stringify(modelPickerQA));
