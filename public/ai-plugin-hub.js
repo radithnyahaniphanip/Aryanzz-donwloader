@@ -242,7 +242,7 @@
        const response=await fetch("/api/ai/connectors/disconnect",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({connector:item.id})});
        const result=await response.json().catch(()=>({}));
        if(!response.ok||!result.ok)throw Error(result.error||"Koneksi belum dapat diputus.");
-       info("Koneksi "+item.provider+" berhasil diputus. Semua status layanan terkait diperbarui.");
+       info("Koneksi "+item.provider+" berhasil diputus secara lokal. "+(result.providerRevoked?"Izin provider juga berhasil dicabut.":"Pencabutan izin provider belum terkonfirmasi; cabut akses ARYANZZ dari pengaturan aplikasi Google/GitHub jika diperlukan."));
        await syncCustomiseCatalog();
       }catch(error){disconnect.disabled=false;disconnect.textContent="Coba putuskan lagi";info(String(error.message||"Gagal memutus koneksi."));}
      });
