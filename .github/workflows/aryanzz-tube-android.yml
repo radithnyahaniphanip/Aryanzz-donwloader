@@ -167,6 +167,21 @@ jobs:
             sleep 8
             adb logcat -d -s AndroidRuntime:E | tee /tmp/aryanzz-tube-logcat.txt; ! grep -q "FATAL EXCEPTION" /tmp/aryanzz-tube-logcat.txt
             adb shell pidof app.aryanzz.tube
+            # Diagnostic only: verify the official episode page exposes its
+            # normal embedded player inside Android WebView. Never download
+            # media or bypass the provider's own access controls.
+            adb logcat -c
+            adb shell am start -n app.aryanzz.tube/.DonghuaActivity --es url "https://anichin.ro/spirit-realm-walker-episode-14" --es title "Spirit Realm Walker Episode 14" || true
+            sleep 18
+            PLAYER_LOG="$(adb logcat -d -s ARYANZZ_DONGHUA_WEB:V)"
+            echo "$PLAYER_LOG"
+            if printf '%s' "$PLAYER_LOG" | grep -q 'player_source_extracted='; then
+              echo "PASS: Android WebView found the provider's embedded player source."
+            elif printf '%s' "$PLAYER_LOG" | grep -q 'no_supported_player_source'; then
+              echo "::warning::The provider episode page loaded, but its embedded player source was not exposed to WebView during the diagnostic window."
+            else
+              echo "::warning::The Android episode-player diagnostic did not produce an extraction result; check WebView network and provider availability."
+            fi
       - name: Record emulator QA fallback
         if: steps.emulator_qa.outcome == 'failure'
         run: |
@@ -186,8 +201,21 @@ jobs:
           VERSION_CODE="$GITHUB_RUN_NUMBER"
           VERSION_NAME="1.0.$VERSION_CODE"
           TAG="aryanzz-tube-$VERSION_CODE"
+          APK_PATH="build-artifacts/aryanzz-tube.apk"
+          SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          APK_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/aryanzz-tube.apk"
+          jq -n \
+            --arg versionName "ARYANZZ Tube $VERSION_NAME" \
+            --arg apkUrl "$APK_URL" \
+            --arg sha256 "$SHA256" \
+            --arg releaseNotes "Version-Code: $VERSION_CODE - Signed ARYANZZ Tube Android update." \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --argjson versionCode "$VERSION_CODE" \
+            '{ok:true,available:true,versionCode:$versionCode,versionName:$versionName,apkUrl:$apkUrl,sha256:$sha256,releaseNotes:$releaseNotes,publishedAt:$publishedAt}' \
+            > build-artifacts/aryanzz-tube-update.json
+          test "$(jq -r '.sha256' build-artifacts/aryanzz-tube-update.json)" = "$SHA256"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" build-artifacts/aryanzz-tube.apk --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" build-artifacts/aryanzz-tube.apk --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
           fi
