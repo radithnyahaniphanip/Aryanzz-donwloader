@@ -193,6 +193,7 @@ public class DonghuaEpisodesActivity extends Activity {
             if (url.isEmpty()) return;
             Intent intent = new Intent(this, DonghuaActivity.class);
             intent.putExtra("url", url);
+            intent.putExtra("title", title);
             startActivity(intent);
         });
         LinearLayout.LayoutParams cardLp = lp(-1, -2);
