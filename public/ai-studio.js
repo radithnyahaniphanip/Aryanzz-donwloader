@@ -27,6 +27,7 @@ const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|a
 const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
 const genericVideoIntent=text=>/^(?:(?:tolong|coba|please|aku mau|aku ingin|saya mau)\s+)*(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|create)\s+(?:sebuah\s+)?video(?:\s+(?:dong|ya|aja|gratis|free|untukku|durasi|selama|\d{1,3}\s*(?:detik|menit|seconds?|minutes?|secs?)|(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)))*[.!?]*$/i.test(String(text||"").trim());
 const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text)||genericVideoIntent(text);
+const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
 const videoEffortNow=()=>effortChoice.value==="basic"?"low":effortChoice.value;
 const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
