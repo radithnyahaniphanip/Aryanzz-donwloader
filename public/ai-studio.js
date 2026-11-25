@@ -1677,6 +1677,8 @@ syncModeChooser();
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
 modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();renderModelPicker();updateCredits(credits);updateCost();void saveAiSettings();});
+window.addEventListener("aryanzz:ai-wallet-updated",renderModelPicker);
+window.addEventListener("aryanzz:membership-updated",()=>setTimeout(renderModelPicker,100));
 modelTrigger?.addEventListener("click",()=>openModelPicker(modelMenu?.hidden===true));
 document.addEventListener("pointerdown",event=>{
  if(modelMenu&&!modelMenu.hidden&&!modelPicker?.contains(event.target))closeModelPicker();
