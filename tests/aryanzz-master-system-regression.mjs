@@ -40,8 +40,8 @@ console.log("PASS unified pipeline persists before artifact metadata or final co
 const {capabilityCatalog,capabilityTaskGuidance}=await import("../src/ai-capability-registry.js");
 const {AI_PROFILES,AI_EFFORTS,BASIC_EFFORT}=await import("../src/ai-models.js");
 const capabilities=capabilityCatalog({AI:{run(){},websearch(){}}});
-assert.equal(capabilities.length,37);
-assert.equal(new Set(capabilities.map(x=>x.id)).size,37);
+assert.equal(capabilities.length,39);
+assert.equal(new Set(capabilities.map(x=>x.id)).size,39);
 assert.ok(capabilities.every(x=>x.liveVerified===false));
 assert.equal(capabilities.find(x=>x.id==="plugins").status,"planned");
 assert.equal(capabilities.find(x=>x.id==="image").status,"configured");
@@ -56,7 +56,7 @@ assert.equal(capabilityTaskGuidance("Halo"),"");
 assert.ok(backend.includes("capabilityTaskGuidance(taskText)"));
 assert.ok(hub.includes("serverCapabilities"));
 assert.equal(AI_PROFILES.length,15);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
-console.log("PASS 37 universal intelligence groups, truthful status and shared task guidance");
+console.log("PASS 39 universal intelligence groups, truthful status and shared task guidance");
 
 const {summarizeAnalysisCSV,analysisCSVContext}=await import("../src/ai-data-analysis.js");
 const summary=summarizeAnalysisCSV('Nama,Nilai,Catatan\r\n"A, B",10,"baik"\r\nC,20,"dua ""kutipan"""\r\nD,30,\r\nE,,=2+2');
