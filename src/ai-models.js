@@ -101,11 +101,9 @@ export function priceForAI(profile,effort,kind){
  if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
  if(kind==="chat"&&isUnmeteredChatProfile(profile)){
-  // Basic is free; all other effort levels require membership and credits.
-  if(effort.id==="basic")return 0;
-  if(effort.id==="low")return 1;
-  const effortIndex=Math.max(1,AI_EFFORTS.findIndex(e=>e.id===effort.id));
-  return Math.min(8,effortIndex+1);
+  // One unified chat profile: every account and automatic depth is free.
+  // Image/video/voice/music billing remains separate from text chat.
+  return 0;
  }
  const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
  const premiumStart=AI_PROFILES.findIndex(item=>item.id==="hxultra49");
