@@ -41,8 +41,9 @@
             android:exported="false" />
         <activity
             android:name=".PlayerActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
+            android:hardwareAccelerated="true"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true" />
         <provider
