@@ -169,6 +169,12 @@ const invalidCalendarList=await executeConnectorAction(env,emptyDb,user.id,"cale
  timeMin:"2026-11-25T00:00:00",timeMax:"2026-11-26T00:00:00"
 });
 assert.equal(invalidCalendarList.ok,false,"Calendar search ranges must include an explicit timezone");
+assert.match(invalidCalendarList.error,/zona waktu/i);
+const malformedCalendarList=await executeConnectorAction(env,emptyDb,user.id,"calendar.list",{
+ timeMin:"bukan-tanggal+07:00",timeMax:"2026-11-26T00:00:00+07:00"
+});
+assert.equal(malformedCalendarList.ok,false,"Invalid explicit dates must not silently become a different search window.");
+assert.match(malformedCalendarList.error,/tidak valid/i);
 const calendarDb=mockDb([await connectedRow("google",[
  "https://www.googleapis.com/auth/calendar.readonly","https://www.googleapis.com/auth/calendar.events"
 ])]);
