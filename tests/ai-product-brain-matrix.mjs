@@ -45,7 +45,7 @@ assert.match(complexContext,/Max Tahunan/);
 
 const directVideo=directCapabilityAnswer("Kenapa aku tidak bisa membuat video?",runtime,free,profileOf("ary22"),effortOf("basic"));
 assert.match(directVideo,/Generator video AI premium nonaktif/i);
-assert.match(directVideo,/Membership tidak otomatis mengaktifkan provider/i);
+assert.match(directVideo,/Upgrade model atau penalaran saja tidak akan mengaktifkannya/i);
 const directFeatures=directCapabilityAnswer("Apa saja fitur ARYANZZ AI?",runtime,free,profileOf("ary22"),effortOf("basic"));
 assert.match(directFeatures,/ARYANZZ 2.2/);
 assert.match(directFeatures,/ARYANZZ 2.4 Topux/);
