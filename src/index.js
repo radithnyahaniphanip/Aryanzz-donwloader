@@ -3173,17 +3173,11 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
       }
       return page;
     })(),
-    key==="tiktok"?fetchTikwmData(canonicalUrl,isTikTokPhotoRoute?7000:9000).then(data=>{
+    key==="tiktok"&&!isTikTokPhotoRoute?fetchTikwmData(canonicalUrl,9000).then(data=>{
       tikwmImages=providerImageCandidates({normalized:data}).filter(item=>item.type==="image").map(item=>({...item,source:"TikWM"}));
       const tikwmTitle=String(data.title||data.text||data.desc||"").slice(0,240);
-      // An empty TikWM response is not authoritative metadata. For Photo Mode,
-      // keep the title from the canonical public gallery instead of replacing it
-      // with a provider's "no gallery" placeholder.
-      if(!isTikTokPhotoRoute||tikwmImages.length)providerTitle=providerTitle||tikwmTitle;
-      if(isTikTokPhotoRoute)tikwmDiagnostic={ok:tikwmImages.length>0,imageCount:tikwmImages.length};
-    }).catch(error=>{
-      if(isTikTokPhotoRoute)tikwmDiagnostic={ok:false,error:String(error?.message||error).slice(0,140)};
-    }):Promise.resolve(),
+      providerTitle=providerTitle||tikwmTitle;
+    }).catch(()=>{}):Promise.resolve(),
     Promise.resolve(),
     key==="instagram"?(async()=>{
       try{
@@ -3209,7 +3203,21 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   ];
   const page=await tasks[1];
   await Promise.all([tasks[0],tasks[2],tasks[3],tasks[4],tasks[5]]);
-  if(options.diagnostics&&isTikTokPhotoRoute)options.diagnostics.value={...(options.diagnostics.value||{}),tikwm:tikwmDiagnostic||{ok:false,error:"TikWM image fallback returned no gallery."}};
+  // TikTok Photo Mode first uses its canonical page, official embed reader and
+  // item-detail metadata. Spend the shared TikWM daily quota only if all of
+  // those sources returned no gallery at all.
+  if(isTikTokPhotoRoute&&!page?.images?.length){
+    try{
+      const data=await fetchTikwmData(canonicalUrl,7000);
+      tikwmImages=providerImageCandidates({normalized:data}).filter(item=>item.type==="image").map(item=>({...item,source:"TikWM"}));
+      const tikwmTitle=String(data.title||data.text||data.desc||"").slice(0,240);
+      if(tikwmImages.length)providerTitle=providerTitle||tikwmTitle;
+      tikwmDiagnostic={ok:tikwmImages.length>0,imageCount:tikwmImages.length};
+    }catch(error){
+      tikwmDiagnostic={ok:false,error:String(error?.message||error).slice(0,140)};
+    }
+  }
+  if(options.diagnostics&&isTikTokPhotoRoute)options.diagnostics.value={...(options.diagnostics.value||{}),tikwm:tikwmDiagnostic||{ok:false,skipped:true,reason:"Canonical page or official embed already returned gallery images."}};
   if(options.diagnostics&&shortLinkDiagnostics.value)options.diagnostics.value={...(options.diagnostics.value||{}),shortLinkResolution:shortLinkDiagnostics.value};
   const rawCandidates=[...(page?.images||[]).map(item=>({...item,type:"image",source:item.source||"post-page"})),...providerImages.map(item=>({...item,url:item.url,source:"provider",type:item.type||item.kind||item.media_type||"image",mime_type:item.mime_type||item.mime||item.content_type||"",width:item.width||item.w||0,height:item.height||item.h||0,ext:item.ext||item.extension||""})),...(oembedImage?[oembedImage]:[]),...weirdDlImages,...tikwmImages.map(item=>({...item,url:item.url,source:"TikWM",type:"image"}))];
   const seen=new Set(),images=[];
