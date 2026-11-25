@@ -8,6 +8,7 @@ const guide = readFileSync("public/panduan.html", "utf8");
 const video = readFileSync("public/download-video.html", "utf8");
 const mp3 = readFileSync("public/download-mp3.html", "utf8");
 const image = readFileSync("public/download-gambar.html", "utf8");
+const youtubeApp = readFileSync("public/youtube-app.html", "utf8");
 const sitemap = readFileSync("public/sitemap.xml", "utf8");
 const sitemapTxt = readFileSync("public/sitemap.txt", "utf8");
 const robots = readFileSync("public/robots.txt", "utf8");
@@ -42,6 +43,7 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
+assert.ok(home.includes('href="/youtube-app.html"'), "Homepage should link to the ad-free YouTube app page");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -100,12 +102,19 @@ for (const page of landingPages) {
   assert.ok((page.html.match(/<details>/g) ?? []).length >= 4, page.path + " should include useful visible FAQs");
 }
 
-const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar"];
+const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar", ORIGIN + "/youtube-app.html"];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
 assert.deepEqual(sitemapUrls, expectedUrls, "Static sitemap must list every public SEO page");
 for (const url of expectedUrls) assert.ok(sitemapTxt.includes(url), "Text sitemap must include " + url);
 assert.ok(robots.includes("Disallow: /api/"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
+
+assert.equal(canonical(youtubeApp), ORIGIN + "/youtube-app.html", "YouTube app page canonical must use the production origin");
+assert.match(title(youtubeApp), /YouTube Tanpa Iklan.*ARYANZZ/i);
+assert.equal((youtubeApp.match(/<h1\b/gi) ?? []).length, 1, "YouTube app page must have one primary heading");
+assert.ok(youtubeApp.includes("https://f-droid.org/repo/com.github.libretube_72.apk"), "YouTube app page must link directly to the official F-Droid APK");
+assert.ok(youtubeApp.includes("https://f-droid.org/en/packages/com.github.libretube/"), "YouTube app page must provide the F-Droid package details and update page");
+assert.ok(youtubeApp.includes("kamera, mikrofon, kontak, atau lokasi"), "YouTube app page must disclose sensitive permissions it does not request");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
 for (const path of ["/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
@@ -116,7 +125,7 @@ const sitemapStart = worker.indexOf('if(url.pathname==="/sitemap.xml"');
 const sitemapEnd = worker.indexOf('if(url.pathname==="/sitemap.txt"', sitemapStart);
 const sitemapRoute = worker.slice(sitemapStart, sitemapEnd);
 assert.ok(sitemapStart >= 0 && sitemapEnd > sitemapStart, "Worker must expose a dedicated XML sitemap route");
-for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
+for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar", "/youtube-app.html"]) {
   assert.ok(sitemapRoute.includes('"' + path + '"'), "Worker-generated sitemap must include " + path);
 }
 assert.ok(sitemapRoute.includes("?>\\n<urlset"), "Worker sitemap must use real newline escapes");
@@ -127,8 +136,8 @@ const robotsRoute = worker.slice(robotsStart, robotsEnd);
 assert.ok(robotsRoute.includes("User-agent: *\\nAllow: /"), "Worker robots response must use newline escapes");
 assert.ok(!robotsRoute.includes("User-agent: *\\\\n"), "Worker robots response must not emit literal backslash-n text");
 
-for (const [name, content] of [["homepage",home],["guide",guide],["video page",video],["MP3 page",mp3],["image page",image],["sitemap",sitemap],["sitemap text",sitemapTxt],["robots",robots],["manifest",JSON.stringify(manifest)]]) {
+for (const [name, content] of [["homepage",home],["guide",guide],["video page",video],["MP3 page",mp3],["image page",image],["YouTube app page",youtubeApp],["sitemap",sitemap],["sitemap text",sitemapTxt],["robots",robots],["manifest",JSON.stringify(manifest)]]) {
   assert.ok(!content.includes(OLD_ORIGIN), name + " must not advertise the retired production origin");
 }
 
-console.log("SEO smoke test passed: homepage, three keyword landing pages, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");
+console.log("SEO smoke test passed: homepage, guide and media landing pages, YouTube app page, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");

@@ -4428,12 +4428,12 @@ const workerHandler = {async fetch(request,env){
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
     const lastmod=new Date().toISOString().slice(0,10);
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar"];
+    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar","/youtube-app.html"];
     const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+sitemapPaths.map(path=>'  <url>\n    <loc>'+publicOrigin+path+'</loc>\n    <lastmod>'+lastmod+'</lastmod>\n  </url>').join('\n')+'\n</urlset>\n';
     return new Response(xml,{status:200,headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/sitemap.txt"&&request.method==="GET"){
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar"];
+    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar","/youtube-app.html"];
     const sitemap=sitemapPaths.map(path=>publicOrigin+path).join("\n")+"\n";
     return new Response(sitemap,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
@@ -4526,7 +4526,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
   const assetResponse=await env.ASSETS.fetch(request);
-  const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
+  const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar","/youtube-app.html"]);
   if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
     const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
