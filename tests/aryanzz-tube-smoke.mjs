@@ -144,6 +144,6 @@ for (const feature of [
 assert.ok(donghua.includes('webView.loadUrl(isAllowedPage(requested) ? requested : DEFAULT_URL)'), "WebView must validate its initial source URL");
 assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
 assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("new episodes do not require a new APK release"), "README must explain live episode updates without APK rebuilds");
-assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("alamat IP") === false && privacy.includes("alamat IP") === false, "Privacy policy must disclose the embedded Anime and Donghua source");
+assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("alamat IP") && privacy.includes("penyedia pemutar"), "Privacy policy must disclose the embedded Anime and Donghua source and third-party data handling");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
