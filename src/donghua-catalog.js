@@ -158,10 +158,10 @@ export async function handleDonghuaApi(request) {
     if (requestUrl.pathname === "/api/donghua/catalog") {
       const page = Math.max(1, Math.min(100, Number.parseInt(requestUrl.searchParams.get("page") || "1", 10) || 1));
       const query = String(requestUrl.searchParams.get("q") || "").trim().slice(0, 100);
-      const source = new URL(query ? "/" : "/anime", SOURCE_ORIGIN);
+      const source = new URL(query ? "/search" : "/anime", SOURCE_ORIGIN);
       if (query) {
         source.searchParams.set("s", query);
-        if (page > 1) source.searchParams.set("paged", String(page));
+        if (page > 1) source.searchParams.set("page", String(page));
       } else {
         source.searchParams.set("order", "update");
         if (page > 1) source.searchParams.set("page", String(page));
