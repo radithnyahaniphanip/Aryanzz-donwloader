@@ -218,9 +218,10 @@ async function finishOAuth(request,env,db,user,provider){
   if(!scopeList.length)scopeList=GITHUB_SCOPE;
  }
  const existing=await connectionRow(db,user.id,provider);
- let previous={};
- if(existing){try{previous=await decryptValue(env,existing.token_cipher,existing.token_iv);}catch{}}
- const sameAccount=!previous.account_id||previous.account_id===accountId;
+ let previous={},previousReadable=!existing;
+ if(existing){try{previous=await decryptValue(env,existing.token_cipher,existing.token_iv);previousReadable=true;}catch{}}
+ // Never carry scopes forward when the old encrypted identity cannot be verified.
+ const sameAccount=previousReadable&&(!existing||previous.account_id===accountId);
  if(provider==="google"&&sameAccount&&previous.refresh_token&&!tokenData.refresh_token)tokenData.refresh_token=previous.refresh_token;
  const scopes=sameAccount?scopeSet(existing):new Set();
  for(const item of scopeList)scopes.add(item);
