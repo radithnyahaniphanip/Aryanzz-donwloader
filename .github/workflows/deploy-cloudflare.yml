@@ -196,6 +196,90 @@ jobs:
           }
           NODE
 
+      - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          const videoId="jzLN5gpR-Ac";
+          const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          const json=async(response)=>response.json().catch(()=>({}));
+          let failures=0;
+          async function probeMp4(){
+            try{
+              const qualityResponse=await fetch(base+"/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(videoId),{signal:AbortSignal.timeout(45000),cache:"no-store"});
+              const qualityData=await json(qualityResponse);
+              const heights=Array.isArray(qualityData.heights)?qualityData.heights.map(Number).filter(Number.isFinite):[];
+              const height=heights.includes(720)?720:heights.includes(480)?480:heights.includes(360)?360:0;
+              if(!qualityResponse.ok||!height)throw Error(qualityData.error||qualityData.reason||"No verified MP4 height");
+              const createdResponse=await fetch(base+"/api/scrapr/youtube/mp4/jobs",{
+                method:"POST",headers:{"content-type":"application/json"},
+                body:JSON.stringify({videoId,height}),signal:AbortSignal.timeout(45000),cache:"no-store"
+              });
+              const created=await json(createdResponse);
+              if(createdResponse.status!==202||!created.id)throw Error(created.error||"MP4 job was not accepted (HTTP "+createdResponse.status+")");
+              const stateUrl=base+"/api/scrapr/youtube/mp4/jobs/"+encodeURIComponent(created.id);
+              let state=created;
+              for(let attempt=0;attempt<100;attempt++){
+                await sleep(2000);
+                const response=await fetch(stateUrl,{signal:AbortSignal.timeout(12000),cache:"no-store"});
+                state=await json(response);
+                if(!response.ok)throw Error(state.error||"MP4 job status HTTP "+response.status);
+                if(state.status==="ready")break;
+                if(state.status==="failed")throw Error(state.error||"MP4 rendering failed");
+              }
+              if(state.status!=="ready"||state.fileReady!==true||Number(state.actualHeight)!==height||Number(state.bytes||state.size||0)<512)
+                throw Error("MP4 file not verified: "+JSON.stringify({status:state.status,fileReady:state.fileReady,actualHeight:state.actualHeight,bytes:state.bytes||state.size}));
+              const file=await fetch(stateUrl+"/file",{headers:{Range:"bytes=0-1023"},signal:AbortSignal.timeout(20000),cache:"no-store"});
+              const reader=file.body?.getReader();
+              let sample=new Uint8Array();
+              if(reader){
+                try{const first=await reader.read();sample=first.value||sample;}finally{await reader.cancel().catch(()=>{});}
+              }
+              const ftyp=sample.length>=8&&String.fromCharCode(...sample.slice(4,8))==="ftyp";
+              const ok=file.status===206&&(file.headers.get("content-type")||"").includes("video/mp4")&&sample.length>=512&&ftyp;
+              console.log("LIVE_MP4_REAL_FILE",JSON.stringify({ok,http:file.status,quality:height,actualHeight:state.actualHeight,bytes:state.bytes||state.size||null,sampleBytes:sample.length,ftyp,contentRange:file.headers.get("content-range")}));
+              if(!ok)throw Error("MP4 range sample or file signature invalid");
+            }catch(error){failures++;console.log("LIVE_MP4_REAL_FILE_ERROR",String(error?.message||error).slice(0,260));}
+          }
+          async function probeMp3(){
+            try{
+              const createdResponse=await fetch(base+"/api/scrapr/youtube/audio/jobs",{
+                method:"POST",headers:{"content-type":"application/json"},
+                body:JSON.stringify({videoId,bitrate:128}),signal:AbortSignal.timeout(30000),cache:"no-store"
+              });
+              const created=await json(createdResponse);
+              if(createdResponse.status!==202||!created.id)throw Error(created.error||"MP3 job was not accepted (HTTP "+createdResponse.status+")");
+              const stateUrl=base+"/api/scrapr/youtube/audio/jobs/"+encodeURIComponent(created.id);
+              let state=created;
+              for(let attempt=0;attempt<90;attempt++){
+                await sleep(2000);
+                const response=await fetch(stateUrl,{signal:AbortSignal.timeout(12000),cache:"no-store"});
+                state=await json(response);
+                if(!response.ok)throw Error(state.error||"MP3 job status HTTP "+response.status);
+                if(state.status==="ready")break;
+                if(state.status==="failed")throw Error(state.error||"MP3 rendering failed");
+              }
+              if(state.status!=="ready"||state.fileReady!==true||Number(state.bytes||0)<512)
+                throw Error("MP3 file not verified: "+JSON.stringify({status:state.status,fileReady:state.fileReady,bytes:state.bytes}));
+              const file=await fetch(stateUrl+"/file",{headers:{Range:"bytes=0-1023"},signal:AbortSignal.timeout(20000),cache:"no-store"});
+              const reader=file.body?.getReader();
+              let sample=new Uint8Array();
+              if(reader){
+                try{const first=await reader.read();sample=first.value||sample;}finally{await reader.cancel().catch(()=>{});}
+              }
+              const ok=file.status===206&&(file.headers.get("content-type")||"").includes("audio/mpeg")&&sample.length>=512;
+              console.log("LIVE_MP3_REAL_FILE",JSON.stringify({ok,http:file.status,bitrate:128,bytes:state.bytes,sampleBytes:sample.length,contentRange:file.headers.get("content-range")}));
+              if(!ok)throw Error("MP3 range sample or content type invalid");
+            }catch(error){failures++;console.log("LIVE_MP3_REAL_FILE_ERROR",String(error?.message||error).slice(0,260));}
+          }
+          await probeMp4();
+          await probeMp3();
+          console.log("LIVE_MEDIA_JOB_SMOKE_SUMMARY",JSON.stringify({videoId,failures,mp4AndMp3Verified:failures===0,temporaryJobs:true,downloadedBytesToRunner:"at most 2048"}));
+          if(failures)process.exitCode=1;
+          NODE
+
       - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
         continue-on-error: true
