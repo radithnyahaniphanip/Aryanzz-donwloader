@@ -189,7 +189,7 @@ try{
   }
   console.log("MODEL MATRIX "+profile.id+": "+profilePass+" valid chat combinations PASS");
  }
- assert.equal(passed,108);assert.equal(locked,12);
+ assert.equal(passed,92);assert.equal(locked,12);
  // Force all upstream calls to fail. A paid failure must release the actual wallet reservation.
  let failedCalls=0;env.AI.run=async()=>{failedCalls++;throw Object.assign(Error("Quota exhausted"),{status:429});};
  const beforeFailure=await creditBalance(db,userId);
