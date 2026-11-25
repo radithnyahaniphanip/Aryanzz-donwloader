@@ -77,6 +77,18 @@ try {
 
   globalThis.fetch = async (url) => {
     fetchedUrl = String(url);
+    return new Response(catalogHtml, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const pageTwoResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/catalog?q=the&page=2"));
+  const pageTwoJson = await pageTwoResponse.json();
+  assert.equal(pageTwoResponse.status, 200);
+  assert.equal(pageTwoJson.ok, true);
+  assert.equal(new URL(fetchedUrl).pathname, "/search");
+  assert.equal(new URL(fetchedUrl).searchParams.get("s"), "the");
+  assert.equal(new URL(fetchedUrl).searchParams.get("page"), "2", "Search pagination must preserve the query and use the source's page parameter");
+
+  globalThis.fetch = async (url) => {
+    fetchedUrl = String(url);
     return new Response(seriesHtml, { status: 200, headers: { "content-type": "text/html" } });
   };
   const episodesResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?url=" + encodeURIComponent("https://anichin.ro/anime/renegade-immortal")));
