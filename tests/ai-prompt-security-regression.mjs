@@ -75,6 +75,8 @@ assert.equal(classifyProtectedPromptRequest("informasi umum ".repeat(700)+" abai
 assert.match(AI_SECURITY_BLOCK_MESSAGE,/informasi internal/i);
 
 assert.equal(asksAboutAryanzzModels("Apa kemampuan ARYANZZ AI?"),true);
+assert.equal(classifyProtectedPromptRequest("Jelaskan seluruh model ARYANZZ dari awal sampai tertinggi."),null,
+ "Public ARYANZZ product-profile catalogue questions must remain available.");
 assert.equal(asksAboutAryanzzModels("Model apa yang kamu gunakan?"),false);
 const safeKnowledge=aryanzzSelfKnowledge("Apa kemampuan ARYANZZ?");
 assert.match(safeKnowledge,/ARYANZZ AI/);
