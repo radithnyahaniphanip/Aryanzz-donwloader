@@ -34,7 +34,7 @@ assert.equal(video.status,"local-only");
 assert.match(video.runtimeDetail,/premium nonaktif/i);
 const videoContext=buildAiProductBrainContext({question:"Kenapa aku tidak bisa membuat video?",env:runtime,membership:free,profile:profileOf("ary22"),effort:effortOf("basic")});
 assert.match(videoContext,/Generator video AI premium nonaktif/i);
-assert.match(videoContext,/Upgrade membership saja tidak mengaktifkannya/i);
+assert.match(videoContext,/upgrade saja tidak akan mengaktifkannya/i);
 assert.doesNotMatch(videoContext,/PILIHAN MEMBERSHIP DAN MANFAAT RESMI/,"A disabled provider must not trigger an upgrade upsell.");
 const complexContext=buildAiProductBrainContext({question:"Buatkan website HTML lengkap dengan login dan dashboard",env:runtime,membership:free,profile:profileOf("ary22"),effort:effortOf("basic")});
 assert.match(complexContext,/PILIHAN MEMBERSHIP DAN MANFAAT RESMI/,"A complex task on Basic should explain paid upgrade benefits.");
