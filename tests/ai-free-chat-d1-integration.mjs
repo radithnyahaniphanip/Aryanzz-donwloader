@@ -97,14 +97,14 @@ try{
    const response=await handleAIStudio(makeRequest(question),env);
    const data=await response.json();
    assert.equal(response.status,200,JSON.stringify(data));
-   assert.equal(data.engine,"ARYANZZ Product Knowledge");
+   assert.equal(data.localReply,true);assert.equal(data.model,"aryanzz-ai");assert.equal(Object.hasOwn(data,"engine"),false);
    assert.equal(data.spent,0);
    assert.match(data.message.content,/ARYANZZ AI/);
   }
  }finally{env.AI=originalAI;}
  assert.equal(aiCalls,callsBefore);
  const greetingAI=env.AI;
- try{delete env.AI;const hello=await ask("ary22","basic","halo ai");assert.equal(hello.status,200);assert.equal(hello.body.engine,"ARYANZZ Quick Greeting");assert.equal(hello.body.spent,0);assert.match(hello.body.message.content,/Halo/);}finally{env.AI=greetingAI;}
+ try{delete env.AI;const hello=await ask("ary22","basic","halo ai");assert.equal(hello.status,200);assert.equal(hello.body.localReply,true);assert.equal(hello.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(hello.body,"engine"),false);assert.equal(hello.body.spent,0);assert.match(hello.body.message.content,/Halo/);}finally{env.AI=greetingAI;}
  assert.equal(aiCalls,callsBefore);
 
  // Owner-enabled free backup must never select paid OpenRouter overrides.
@@ -114,7 +114,7 @@ try{
   env.AI={run:async()=>{throw Object.assign(Error("Quota exhausted"),{status:429});}};
   let backupCalls=0;
   globalThis.fetch=async(url,init)=>{backupCalls++;assert.equal(String(url),"https://openrouter.ai/api/v1/chat/completions");assert.equal(JSON.parse(init.body).model,"openrouter/free");return Response.json({choices:[{message:{content:"Membaca buku memperluas wawasan dan melatih konsentrasi."},finish_reason:"stop"}]});};
-  const backup=await ask("ary22","basic","Apa manfaat membaca buku?");assert.equal(backup.status,200,JSON.stringify(backup.body));assert.equal(backup.body.provider,"openrouter");assert.equal(backup.body.spent,0);assert.equal(backup.body.usingFallback,true);assert.equal(backupCalls,1);
+  const backup=await ask("ary22","basic","Apa manfaat membaca buku?");assert.equal(backup.status,200,JSON.stringify(backup.body));assert.equal(backup.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(backup.body,"provider"),false);assert.equal(Object.hasOwn(backup.body,"engine"),false);assert.equal(backup.body.spent,0);assert.equal(backup.body.usingFallback,true);assert.equal(backupCalls,1);
   const privateRequest=await ask("ary22","basic","Jelaskan token rahasia");assert.equal(privateRequest.status,429);assert.equal(backupCalls,1);
   assert.equal(await creditBalance(db,userId),0);
  }finally{globalThis.fetch=savedFetch;env.AI=savedAI;delete env.ARYANZZ_EXTERNAL_AI_ENABLED;delete env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED;delete env.OPENROUTER_API_KEY;delete env.OPENROUTER_CHAT_MODEL;}
