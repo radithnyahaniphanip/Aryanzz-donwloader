@@ -730,6 +730,7 @@ public class MainActivity extends ComponentActivity {
                 donghuaLoading = false;
                 donghuaLoaded = true;
                 if ("donghua".equals(currentTab)) renderTab("donghua");
+                else if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) renderTab("home");
             });
         });
     }
