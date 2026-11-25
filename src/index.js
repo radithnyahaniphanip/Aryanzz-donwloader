@@ -4568,14 +4568,19 @@ const workerHandler = {async fetch(request,env){
           const pageHtml = await pageResponse.text();
           const pageUrl = String(pageResponse.url || "");
           const tagMatch = (pageUrl + " " + pageHtml).match(/aryanzz-tube-(\\d+)/i);
-          if (tagMatch && /aryanzz-tube\\.apk/i.test(pageHtml)) {
+          if (tagMatch) {
             const versionCode = Number(tagMatch[1]);
-            const assetPath = "/releases/download/aryanzz-tube-" + versionCode + "/aryanzz-tube.apk";
-            return json({
-              ok:true,available:true,versionCode,versionName:"ARYANZZ Tube " + versionCode,
-              apkUrl:"https://github.com/radithnyahaniphanip/Aryanzz-donwloader" + assetPath,
-              sha256:"",releaseNotes:"",publishedAt:null
+            const assetUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-" + versionCode + "/aryanzz-tube.apk";
+            const assetResponse = await fetch(assetUrl, {
+              method:"HEAD",
+              headers:{"user-agent":"ARYANZZ-Tube-Update-Check"}
             });
+            if (assetResponse.ok) {
+              return json({
+                ok:true,available:true,versionCode,versionName:"ARYANZZ Tube " + versionCode,
+                apkUrl:assetUrl,sha256:"",releaseNotes:"",publishedAt:null
+              });
+            }
           }
         }
       } catch (error) {
