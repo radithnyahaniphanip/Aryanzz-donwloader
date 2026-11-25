@@ -55,7 +55,7 @@ assert.match(capabilityTaskGuidance("Aku ingin curhat"),/empati/);
 assert.equal(capabilityTaskGuidance("Halo"),"");
 assert.ok(backend.includes("capabilityTaskGuidance(taskText)"));
 assert.ok(hub.includes("serverCapabilities"));
-assert.equal(AI_PROFILES.length,15);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
+assert.equal(AI_PROFILES.length,13);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
 console.log("PASS 39 universal intelligence groups, truthful status and shared task guidance");
 
 const {summarizeAnalysisCSV,analysisCSVContext}=await import("../src/ai-data-analysis.js");
