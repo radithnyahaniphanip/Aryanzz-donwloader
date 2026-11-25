@@ -24,7 +24,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 public class DonghuaActivity extends Activity {
-    private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
+    private static final String DEFAULT_URL = "https://anichin.moe/anime?order=update";
 
     private FrameLayout root;
     private LinearLayout page;
@@ -338,8 +338,9 @@ public class DonghuaActivity extends Activity {
     }
 
     private boolean isFirstPartyHost(String host) {
-        return host != null && (host.equalsIgnoreCase("anichin.ro")
-                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.ro"));
+        return host != null && (host.equalsIgnoreCase("anichin.moe") || host.equalsIgnoreCase("anichin.care")
+                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.moe")
+                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.care"));
     }
 
     private int dp(float value) {
