@@ -146,7 +146,8 @@ try{
  }finally{env.AI=originalAI;}
  assert.equal(aiCalls,callsBefore);
  const greetingAI=env.AI;
- try{delete env.AI;const hello=await ask("ary22","basic","halo ai");assert.equal(hello.status,200);assert.equal(hello.body.localReply,true);assert.equal(hello.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(hello.body,"engine"),false);assert.equal(hello.body.spent,0);assert.match(hello.body.message.content,/Halo/);}finally{env.AI=greetingAI;}
+ try{delete env.AI;const hello=await ask("ary22","basic","halo ai");assert.equal(hello.status,200);assert.equal(hello.body.localReply,true);assert.equal(hello.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(hello.body,"engine"),false);assert.equal(hello.body.spent,0);assert.match(hello.body.message.content,/Halo/);assert.doesNotMatch(hello.body.message.content,/ARYANZZ AI|model|provider/i,
+ "A greeting must not introduce or identify the assistant.");}finally{env.AI=greetingAI;}
  assert.equal(aiCalls,callsBefore);
 
  // Unified chat must never silently change providers, even if legacy owner backup settings exist.
