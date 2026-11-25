@@ -83,6 +83,51 @@ jobs:
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
         run: npm test
+      - name: Live production TikTok short-link probe (photo/video metadata; no download)
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          const source="https://vt.tiktok.com/ZSs683RKe/";
+          const timeout=ms=>AbortSignal.timeout(ms);
+          const [galleryResult,mediaResult]=await Promise.allSettled([
+            (async()=>{
+              const endpoint=new URL("/api/image/extract",base);
+              endpoint.searchParams.set("url",source);
+              const response=await fetch(endpoint,{signal:timeout(55000),cache:"no-store"});
+              const data=await response.json().catch(()=>({}));
+              const images=Array.isArray(data.images)?data.images:[];
+              return {http:response.status,ok:response.ok&&data.ok===true,platform:data.platform||null,
+                title:String(data.title||"").slice(0,180),imageCount:images.length,
+                imageTypes:[...new Set(images.map(item=>String(item.mimeType||item.type||"").slice(0,40)).filter(Boolean))],
+                error:String(data.error||"").slice(0,220),code:data.code||null,retryable:data.retryable===true,
+                diagnostics:data.diagnostics||null};
+            })(),
+            (async()=>{
+              const response=await fetch(base+"/api/platform/info",{method:"POST",
+                headers:{"content-type":"application/json"},
+                body:JSON.stringify({url:source,expectedPlatform:"tiktok",fast:false}),
+                signal:timeout(60000),cache:"no-store"});
+              const data=await response.json().catch(()=>({}));
+              const formats=Array.isArray(data.formats)?data.formats:[];
+              return {http:response.status,ok:response.ok&&data.ok!==false,platform:data.platform||null,
+                title:String(data.title||"").slice(0,180),providerName:data.providerName||null,
+                provider:data.provider||null,providerReady:data.providerReady===true,
+                contentKind:data.contentKind||null,mediaKinds:Array.isArray(data.mediaKinds)?data.mediaKinds:[],
+                formatCount:formats.length,formats:formats.slice(0,12).map(item=>({mode:item.mode||item.type||null,
+                  ext:item.ext||null,height:Number(item.height)||null,videoOnly:item.videoOnly===true,
+                  verified:item.verified===true,hasDownloadUrl:!!item.downloadUrl,hasPreviewUrl:!!item.previewUrl})),
+                isLive:data.isLive===true,error:String(data.error||data.downloadMessage||"").slice(0,220),
+                diagnostics:Array.isArray(data.diagnostics)?data.diagnostics.slice(0,8):null};
+            })()
+          ]);
+          console.log("LIVE_TIKTOK_PHOTO_PROBE",JSON.stringify(galleryResult.status==="fulfilled"
+            ?galleryResult.value:{ok:false,error:String(galleryResult.reason?.message||galleryResult.reason).slice(0,240)}));
+          console.log("LIVE_TIKTOK_MEDIA_PROBE",JSON.stringify(mediaResult.status==="fulfilled"
+            ?mediaResult.value:{ok:false,error:String(mediaResult.reason?.message||mediaResult.reason).slice(0,240)}));
+          NODE
+
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
         continue-on-error: true
