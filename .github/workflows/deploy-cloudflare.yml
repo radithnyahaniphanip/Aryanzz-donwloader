@@ -417,9 +417,11 @@ jobs:
           import {spawnSync} from "node:child_process";
           const account=process.env.CLOUDFLARE_ACCOUNT_ID;
           const deployToken=process.env.CLOUDFLARE_API_TOKEN;
-          const token=process.env.CLOUDFLARE_BUILDS_API_TOKEN||deployToken;
-          if(!account||!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment credentials");process.exit(0);}
-          console.log("CF_BUILDS_TOKEN_SOURCE",process.env.CLOUDFLARE_BUILDS_API_TOKEN?"dedicated-user-scoped-token":"existing-deployment-token");
+          const token=process.env.CLOUDFLARE_BUILDS_API_TOKEN;
+          if(!account){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing Cloudflare account id");process.exit(0);}
+          if(!deployToken&&!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment and Builds API credentials");process.exit(0);}
+          if(token)console.log("CF_BUILDS_TOKEN_SOURCE","user-scoped-token");
+          else console.log("CF_BUILD_API_SKIPPED","Set CLOUDFLARE_BUILDS_API_TOKEN to a user-scoped token with Workers Builds Configuration Edit and Workers Scripts Read; account-scoped deployment tokens are not accepted by the Builds API.");
           const builds=new Set([
             "8144c671-1d64-420b-8912-f40f968743bd"
           ]);
@@ -442,7 +444,7 @@ jobs:
               console.log("CF_BUILD_ID_DISCOVERY",JSON.stringify({http:response.status,discovered,total:builds.size}));
             }catch(error){console.log("CF_BUILD_ID_DISCOVERY_ERROR",String(error?.name||"Error").slice(0,60));}
           }
-          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
+          const headers=token?{Authorization:"Bearer "+token,Accept:"application/json"}:null;
           const redact=value=>String(value??"")
             .replace(/Bearer\s+[^\s"'<>]+/gi,"Bearer [REDACTED]")
             .replace(/((?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|COOKIE|AUTHORIZATION)\s*[:=]\s*)[^\s,;]+/gi,"$1[REDACTED]")
@@ -458,7 +460,7 @@ jobs:
               for(const line of selected)console.log("CF_WRANGLER_"+label+"_DETAIL",redact(line));
             }
           }
-          for(const id of builds){
+          if(token)for(const id of builds){
             const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+id;
             try{
               const metaResponse=await fetch(base,{headers,signal:AbortSignal.timeout(15000)});
