@@ -540,7 +540,7 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
-        private LinearLayout.LayoutParams weightLp() {
+    private LinearLayout.LayoutParams weightLp() {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1);
         p.setMargins(dp(3), dp(8), dp(3), dp(8));
         return p;
@@ -624,7 +624,7 @@ public class MainActivity extends ComponentActivity {
         body.addView(disclosure);
     }
 
-        private void checkForUpdates(boolean manual) {
+    private void checkForUpdates(boolean manual) {
         if (manual) toast("Memeriksa pembaruan ARYANZZ Tube…");
         io.execute(() -> {
             try {
@@ -1288,7 +1288,7 @@ public class MainActivity extends ComponentActivity {
         return parsed;
     }
 
-        private JSONObject requestJson(String urlString, String token) throws Exception {
+    private JSONObject requestJson(String urlString, String token) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(15000);
@@ -1359,10 +1359,10 @@ public class MainActivity extends ComponentActivity {
                     item.optString("uploader", item.optString("searchProvider", "YouTube")));
             String thumbnail = item.optString("thumbnail", item.optString("thumbnail_url", ""));
             if (thumbnail.isEmpty()) thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
-            String duration = item.optString("duration", "").trim();
-            if (duration.isEmpty() && item.opt("duration") instanceof Number) {
-                duration = formatDuration(item.optInt("duration", 0));
-            }
+            Object durationValue = item.opt("duration");
+            String duration = durationValue instanceof Number
+                    ? formatDuration(((Number) durationValue).intValue())
+                    : item.optString("duration", "").trim();
             String meta = duration.isEmpty() ? "Video YouTube" : "Durasi " + duration;
             out.add(new Video(id, title, channel, thumbnail, meta));
         }
