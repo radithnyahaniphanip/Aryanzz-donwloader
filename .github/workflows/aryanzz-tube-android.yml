@@ -167,21 +167,6 @@ jobs:
             sleep 8
             adb logcat -d -s AndroidRuntime:E | tee /tmp/aryanzz-tube-logcat.txt; ! grep -q "FATAL EXCEPTION" /tmp/aryanzz-tube-logcat.txt
             adb shell pidof app.aryanzz.tube
-            # Diagnostic only: verify the official episode page exposes its
-            # normal embedded player inside Android WebView. Never download
-            # media or bypass the provider's own access controls.
-            adb logcat -c
-            adb shell am start -n app.aryanzz.tube/.DonghuaActivity --es url "https://anichin.ro/spirit-realm-walker-episode-14" --es title "Spirit Realm Walker Episode 14" || true
-            sleep 18
-            PLAYER_LOG="$(adb logcat -d -s ARYANZZ_DONGHUA_WEB:V)"
-            echo "$PLAYER_LOG"
-            if printf '%s' "$PLAYER_LOG" | grep -q 'player_source_extracted='; then
-              echo "PASS: Android WebView found the provider's embedded player source."
-            elif printf '%s' "$PLAYER_LOG" | grep -q 'no_supported_player_source'; then
-              echo "::warning::The provider episode page loaded, but its embedded player source was not exposed to WebView during the diagnostic window."
-            else
-              echo "::warning::The Android episode-player diagnostic did not produce an extraction result; check WebView network and provider availability."
-            fi
       - name: Record emulator QA fallback
         if: steps.emulator_qa.outcome == 'failure'
         run: |
