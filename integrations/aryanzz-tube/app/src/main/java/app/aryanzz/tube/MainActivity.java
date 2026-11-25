@@ -47,6 +47,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.PopupMenu;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
@@ -101,6 +102,8 @@ public class MainActivity extends ComponentActivity {
     private final List<Video> homeVideos = new ArrayList<>();
     private final List<Video> savedVideos = new ArrayList<>();
     private final List<DonghuaItem> donghuaItems = new ArrayList<>();
+    private final List<DonghuaItem> searchDonghuaItems = new ArrayList<>();
+    private String activeSearchQuery = "";
     private boolean donghuaLoading = false;
     private boolean donghuaLoaded = false;
     private boolean donghuaHasMore = true;
@@ -112,6 +115,7 @@ public class MainActivity extends ComponentActivity {
     private String libraryMode = "saved";
 
     private LinearLayout root, body, nav;
+    private TextView settingsMenuButton;
     private EditText searchInput;
     private String currentTab = "home";
     private String accessToken;
@@ -444,8 +448,8 @@ public class MainActivity extends ComponentActivity {
         brandText.addView(label("TUBE", 21, primaryText(), true));
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
 
-        TextView profile = action("◉", surface(), accent(), () -> renderTab("profile"));
-        brandRow.addView(profile, lp(42, 40));
+        settingsMenuButton = action("⚙", surface(), accent(), this::showTopMenu);
+        brandRow.addView(settingsMenuButton, lp(42, 40));
         header.addView(brandRow);
 
         LinearLayout searchRow = row();
@@ -456,7 +460,7 @@ public class MainActivity extends ComponentActivity {
         searchInput.setTextSize(14);
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
-        searchInput.setHint("Cari video YouTube…");
+        searchInput.setHint("Cari video, channel, anime, donghua…");
         searchInput.setBackgroundColor(Color.TRANSPARENT);
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchInput.setPadding(dp(4), dp(11), dp(4), dp(11));
@@ -485,20 +489,36 @@ public class MainActivity extends ComponentActivity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         nav = row();
-        nav.setGravity(Gravity.CENTER);
-        nav.setPadding(dp(6), dp(7), dp(6), dp(8));
-        nav.setBackground(shape(surface(), LINE, 0));
-        root.addView(nav, lp(-1, 62));
+        nav.setVisibility(View.GONE);
+        root.addView(nav, lp(-1, 0));
         buildNav();
     }
 
     private void buildNav() {
+        if (nav == null) return;
         nav.removeAllViews();
-        addNavItem("home", "⌂", "Beranda");
-        addNavItem("search", "⌕", "Jelajah");
-        addNavItem("donghua", "◈", "Anime");
-        addNavItem("library", "▤", "Koleksi");
-        addNavItem("profile", "◉", "Profil");
+        nav.setVisibility(View.GONE);
+    }
+
+    private void showTopMenu() {
+        if (settingsMenuButton == null) return;
+        PopupMenu menu = new PopupMenu(this, settingsMenuButton);
+        menu.getMenu().add(0, 1, 0, "Beranda");
+        menu.getMenu().add(0, 2, 1, "Anime & Donghua");
+        menu.getMenu().add(0, 3, 2, "Koleksi");
+        menu.getMenu().add(0, 4, 3, "Profil & Pengaturan");
+        menu.getMenu().add(0, 5, 4, "Studio Personalisasi");
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1: renderTab("home"); return true;
+                case 2: renderTab("donghua"); return true;
+                case 3: renderTab("library"); return true;
+                case 4: renderTab("profile"); return true;
+                case 5: renderTab("studio"); return true;
+                default: return false;
+            }
+        });
+        menu.show();
     }
 
     private void addNavItem(String tab, String icon, String title) {
@@ -549,20 +569,62 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showHome() {
-        sectionTitle("Temukan video", "Pilihan tontonan yang sedang ramai.");
+        if (!activeSearchQuery.isEmpty()) {
+            sectionTitle("Hasil pencarian", "Video, channel, anime, dan donghua untuk: " + activeSearchQuery);
+            if (searchLoading) {
+                notice("Sedang mencari", "Mencari di video YouTube serta katalog anime dan donghua…");
+                return;
+            }
+            if (!videos.isEmpty()) {
+                sectionTitle("Video", "Hasil video dan channel");
+                addVideoList(videos);
+            }
+            if (!searchDonghuaItems.isEmpty()) {
+                sectionTitle("Anime & Donghua", "Hasil katalog dan episode terbaru");
+                addDonghuaList(searchDonghuaItems);
+            }
+            if (videos.isEmpty() && searchDonghuaItems.isEmpty()) {
+                notice("Belum ada hasil", statusMessage.isEmpty()
+                        ? "Coba judul lain atau periksa koneksi internet."
+                        : statusMessage);
+            }
+            LinearLayout.LayoutParams clearParams = lp(-1, 42);
+            clearParams.topMargin = dp(8);
+            body.addView(action("Hapus pencarian", surface(), accent(), () -> {
+                activeSearchQuery = "";
+                videos.clear();
+                searchDonghuaItems.clear();
+                statusMessage = "";
+                if (searchInput != null) searchInput.setText("");
+                renderTab("home");
+            }), clearParams);
+            return;
+        }
+
+        sectionTitle("Beranda", "Rekomendasi video dan tontonan terbaru.");
         addCategoryChips();
         if (homeLoading && homeVideos.isEmpty()) {
             notice("Menyiapkan beranda", "Sedang mengambil video pilihan. Tunggu sebentar atau coba muat ulang.");
-            return;
-        }
-        if (homeVideos.isEmpty()) {
-            notice("Video belum tersedia", statusMessage.isEmpty() ? "Coba muat ulang beberapa saat lagi." : statusMessage);
+        } else if (homeVideos.isEmpty()) {
+            notice("Video belum tersedia", statusMessage.isEmpty()
+                    ? "Coba muat ulang beberapa saat lagi." : statusMessage);
         } else {
             addFeaturedVideo(homeVideos.get(0));
             if (homeVideos.size() > 1) {
                 sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
                 addVideoList(homeVideos.subList(1, homeVideos.size()));
             }
+        }
+        if (!donghuaItems.isEmpty()) {
+            sectionTitle("Anime & Donghua", "Pembaruan dari katalog");
+            int count = Math.min(5, donghuaItems.size());
+            addDonghuaList(donghuaItems.subList(0, count));
+            LinearLayout.LayoutParams moreParams = lp(-1, 40);
+            moreParams.bottomMargin = dp(10);
+            body.addView(action("Lihat semua Anime & Donghua", surface(), accent(),
+                    () -> renderTab("donghua")), moreParams);
+        } else if (!donghuaLoading && !donghuaLoaded) {
+            loadDonghuaCatalog(false);
         }
         LinearLayout.LayoutParams refreshParams = lp(-1, 42);
         refreshParams.topMargin = dp(4);
@@ -583,30 +645,9 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showDonghua() {
-        sectionTitle("Anime & Donghua", "Katalog dan episode terbaru");
-        LinearLayout searchRow = row();
-        searchRow.setPadding(dp(10), 0, dp(5), 0);
-        searchRow.setBackground(shape(surface(), LINE, 14));
-        donghuaSearchInput = new EditText(this);
-        donghuaSearchInput.setSingleLine(true);
-        donghuaSearchInput.setTextSize(13);
-        donghuaSearchInput.setTextColor(primaryText());
-        donghuaSearchInput.setHintTextColor(secondaryText());
-        donghuaSearchInput.setHint("Cari judul donghua…");
-        donghuaSearchInput.setBackgroundColor(Color.TRANSPARENT);
-        donghuaSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        donghuaSearchInput.setText(donghuaQuery);
-        searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
-        searchRow.addView(action("Cari", accent(), Color.WHITE, this::submitDonghuaSearch), lp(-2, 36));
-        body.addView(searchRow, lp(-1, 48));
-        donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitDonghuaSearch(); return true; }
-            return false;
-        });
-
+        sectionTitle("Anime & Donghua", "Katalog, serial, dan episode terbaru");
         LinearLayout tools = row();
         LinearLayout.LayoutParams toolsParams = lp(-1, 40);
-        toolsParams.topMargin = dp(8);
         toolsParams.bottomMargin = dp(10);
         tools.addView(action("↻  Perbarui", surface(), accent(), () -> loadDonghuaCatalog(false)),
                 new LinearLayout.LayoutParams(0, dp(38), 1));
@@ -618,7 +659,7 @@ public class MainActivity extends ComponentActivity {
         body.addView(tools, toolsParams);
 
         if (donghuaLoading && donghuaItems.isEmpty()) {
-            body.addView(label("Memuat katalog donghua…", 13, secondaryText(), false), lp(-1, 54));
+            body.addView(label("Memuat katalog anime & donghua…", 13, secondaryText(), false), lp(-1, 54));
         } else if (!donghuaItems.isEmpty()) {
             addDonghuaList(donghuaItems);
         } else {
@@ -1506,61 +1547,75 @@ public class MainActivity extends ComponentActivity {
 
     private void submitSearch() {
         String query = searchInput.getText().toString().trim();
-        if (!query.isEmpty()) runSearch(query);
+        if (query.isEmpty()) {
+            activeSearchQuery = "";
+            videos.clear();
+            searchDonghuaItems.clear();
+            statusMessage = "";
+            renderTab("home");
+            return;
+        }
+        runSearch(query);
     }
 
     private void runSearch(String query) {
         hideKeyboard();
-        currentTab = "search";
+        activeSearchQuery = query;
+        currentTab = "home";
         videos.clear();
+        searchDonghuaItems.clear();
         searchLoading = true;
         statusMessage = "";
-        renderTab("search");
+        renderTab("home");
         final String token = accessToken;
         io.execute(() -> {
-            List<Video> parsed = new ArrayList<>();
-            Exception publicError = null;
+            List<Video> parsedVideos = new ArrayList<>();
+            List<DonghuaItem> parsedAnime = new ArrayList<>();
+            String videoError = "";
+            String animeError = "";
             try {
-                parsed = searchPublicVideos(query);
+                parsedVideos = searchPublicVideos(query);
             } catch (Exception error) {
-                publicError = error;
+                videoError = safeMessage(error);
+            }
+            try {
+                String endpoint = DONGHUA_CATALOG_API + "?page=1&q=" + URLEncoder.encode(query, "UTF-8");
+                JSONObject response = requestJson(endpoint, null);
+                JSONArray items = response.optJSONArray("items");
+                if (items != null) {
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject item = items.optJSONObject(i);
+                        if (item != null && !item.optString("pageUrl").isEmpty()) parsedAnime.add(new DonghuaItem(item));
+                    }
+                }
+                if (!response.optBoolean("ok", false)) animeError = response.optString("error", "Katalog anime belum tersedia.");
+            } catch (Exception error) {
+                animeError = safeMessage(error);
             }
 
-            if (parsed.isEmpty() && (token != null || !API_KEY.trim().isEmpty())) {
-                try {
-                    String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
-                            + URLEncoder.encode(query, "UTF-8");
-                    if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
-                    JSONObject result = requestJson(url, token);
-                    parsed = parseVideos(result, true);
-                } catch (Exception error) {
-                    if (publicError == null) publicError = error;
+            if (!parsedVideos.isEmpty()) {
+                try { loadVideoDurations(parsedVideos); } catch (Exception ignored) {}
+                if (token != null || !API_KEY.trim().isEmpty()) {
+                    try { loadVideoStatuses(parsedVideos, token); } catch (Exception ignored) {}
                 }
             }
-
-            if (parsed.isEmpty()) {
-                final String message = publicError == null
-                        ? "Belum ada hasil. Coba kata kunci lain."
-                        : safeMessage(publicError);
-                main.post(() -> {
-                    searchLoading = false;
-                    statusMessage = message;
-                    renderTab("search");
-                });
-                return;
-            }
-
-            try { loadVideoDurations(parsed); } catch (Exception ignored) {}
-            if (token != null || !API_KEY.trim().isEmpty()) {
-                try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
-            }
-            final List<Video> results = parsed;
+            final List<Video> videoResults = parsedVideos;
+            final List<DonghuaItem> animeResults = parsedAnime;
+            final String finalVideoError = videoError;
+            final String finalAnimeError = animeError;
             main.post(() -> {
                 videos.clear();
-                videos.addAll(results);
+                videos.addAll(videoResults);
+                searchDonghuaItems.clear();
+                searchDonghuaItems.addAll(animeResults);
                 searchLoading = false;
-                statusMessage = "";
-                renderTab("search");
+                if (videoResults.isEmpty() && animeResults.isEmpty()) {
+                    statusMessage = !finalAnimeError.isEmpty() ? finalAnimeError
+                            : (!finalVideoError.isEmpty() ? finalVideoError : "Belum ada hasil. Coba kata kunci lain.");
+                } else {
+                    statusMessage = "";
+                }
+                renderTab("home");
             });
         });
     }
