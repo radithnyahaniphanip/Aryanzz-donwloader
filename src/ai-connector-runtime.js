@@ -57,9 +57,10 @@ async function decryptValue(env,cipher,iv){
  return JSON.parse(decoder.decode(plain));
 }
 function isConfigured(env,provider){
- const key=!!String(env.ARYANZZ_CONNECTOR_ENCRYPTION_KEY||"").trim();
- if(provider==="google")return key&&!!env.GOOGLE_CLIENT_ID&&!!env.GOOGLE_CLIENT_SECRET;
- if(provider==="github")return key&&!!env.GITHUB_OAUTH_CLIENT_ID&&!!env.GITHUB_OAUTH_CLIENT_SECRET;
+ let keyReady=false;
+ try{keyBytes(env);keyReady=true;}catch{}
+ if(provider==="google")return keyReady&&!!env.GOOGLE_CLIENT_ID&&!!env.GOOGLE_CLIENT_SECRET;
+ if(provider==="github")return keyReady&&!!env.GITHUB_OAUTH_CLIENT_ID&&!!env.GITHUB_OAUTH_CLIENT_SECRET;
  return false;
 }
 function publicOrigin(request,env){
