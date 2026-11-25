@@ -2018,7 +2018,12 @@ public class MainActivity extends ComponentActivity {
     private void hideKeyboard() {
         try {
             InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (manager != null && searchInput != null) manager.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+            View focused = getCurrentFocus();
+            if (focused == null) focused = searchInput;
+            if (manager != null && focused != null) {
+                manager.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+                focused.clearFocus();
+            }
         } catch (Exception ignored) {}
     }
 
