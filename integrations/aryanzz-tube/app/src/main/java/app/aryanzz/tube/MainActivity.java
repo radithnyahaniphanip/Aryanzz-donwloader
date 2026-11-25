@@ -665,7 +665,7 @@ public class MainActivity extends ComponentActivity {
                     snippet.optString("channelTitle", "Channel"), thumbnail, views);
             JSONObject status = item.optJSONObject("status");
             if (status != null) {
-                video.statusChecked = true;
+                video.statusChecked = status.has("madeForKids") && status.has("embeddable");
                 video.madeForKids = status.optBoolean("madeForKids", false);
                 video.embeddable = status.optBoolean("embeddable", false);
             }
@@ -700,7 +700,7 @@ public class MainActivity extends ComponentActivity {
                 if (item == null || !video.id.equals(item.optString("id"))) continue;
                 JSONObject status = item.optJSONObject("status");
                 if (status != null) {
-                    video.statusChecked = true;
+                    video.statusChecked = status.has("madeForKids") && status.has("embeddable");
                     video.madeForKids = status.optBoolean("madeForKids", false);
                     video.embeddable = status.optBoolean("embeddable", false);
                 }
@@ -774,6 +774,11 @@ public class MainActivity extends ComponentActivity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         player.setWebChromeClient(new WebChromeClient());
         player.setWebViewClient(new WebViewClient());
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'><style>html,body{width:100%;height:100%;margin:0;background:#000}</style></head>"
@@ -837,7 +842,11 @@ public class MainActivity extends ComponentActivity {
                 loadVideoStatuses(Collections.singletonList(video), token);
                 main.post(() -> {
                     if (video.statusChecked) showVerifiedPlayer(video);
-                    else toast("Status video belum tersedia. Buka video melalui YouTube resmi.");
+                    else new AlertDialog.Builder(this)
+                            .setTitle("Status video belum tersedia")
+                            .setMessage("YouTube belum mengembalikan informasi yang cukup untuk memeriksa status Made for Kids dan izin embed. Untuk keamanan, video tidak diputar di dalam ARYANZZ Tube.")
+                            .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
+                            .setNegativeButton("Batal", null).show();
                 });
             } catch (Exception error) {
                 main.post(() -> new AlertDialog.Builder(this)
