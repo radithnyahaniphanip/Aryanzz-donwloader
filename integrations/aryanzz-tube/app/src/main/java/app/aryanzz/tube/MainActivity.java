@@ -436,8 +436,8 @@ public class MainActivity extends ComponentActivity {
         if (acp != null) { acp.bottomMargin = dp(12); account.setLayoutParams(acp); }
 
         if (accessToken == null) {
-            body.addView(action("Hubungkan akun Google / YouTube", accent(), Color.WHITE, this::startYoutubeAuthorization), lp(-1, 48));
-            TextView explain = label("Login menggunakan layar resmi Google. ARYANZZ hanya meminta akses baca YouTube (youtube.readonly), bukan kata sandi Google.", 11, secondaryText(), false);
+            body.addView(action("Login dengan YouTube", accent(), Color.WHITE, this::startYoutubeAuthorization), lp(-1, 48));
+            TextView explain = label("Login memakai akun Google yang kamu gunakan di YouTube. Persetujuan dibuka melalui layar resmi Google; ARYANZZ hanya meminta akses baca YouTube (youtube.readonly).", 11, secondaryText(), false);
             explain.setPadding(dp(2), dp(8), dp(2), dp(14));
             body.addView(explain);
         } else {
@@ -548,7 +548,7 @@ public class MainActivity extends ComponentActivity {
 
     private void runSearch(String query) {
         if (API_KEY.trim().isEmpty() && accessToken == null) {
-            statusMessage = "Hubungkan akun Google / YouTube untuk mulai mencari video.";
+            statusMessage = "Login dengan YouTube untuk mulai mencari video.";
             renderTab("search");
             return;
         }
