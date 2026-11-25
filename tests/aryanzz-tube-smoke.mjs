@@ -64,7 +64,7 @@ assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed
 assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(gradle.includes('storeType "JKS"'), "Release signing must explicitly use the JKS upload keystore format");
-assert.ok(!workflow.includes("ANDROID_I_WANT_MY_TCG") && !workflow.includes("disable-linux-hw-accel: true") && workflow.includes("emulator-boot-timeout: 240"), "CI emulator must use the previously verified host acceleration configuration");
+assert.ok(workflow.includes("runs-on: macos-15") && workflow.includes("arch: arm64-v8a") && workflow.includes("emulator-boot-timeout: 300") && workflow.includes("-gpu host"), "CI emulator must use Apple Silicon hardware acceleration rather than a non-accelerated Linux VM");
 assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI must publish a signed build with an explicit QA warning if the hosted emulator is unavailable");
 assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.indexOf("Publish signed APK for in-app updates"), "A production APK must pass emulator launch QA before it is published");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
