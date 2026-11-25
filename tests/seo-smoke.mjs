@@ -115,6 +115,16 @@ assert.equal((youtubeApp.match(/<h1\b/gi) ?? []).length, 1, "YouTube app page mu
 assert.ok(youtubeApp.includes("https://f-droid.org/repo/com.github.libretube_72.apk"), "YouTube app page must link directly to the official F-Droid APK");
 assert.ok(youtubeApp.includes("https://f-droid.org/en/packages/com.github.libretube/"), "YouTube app page must provide the F-Droid package details and update page");
 assert.ok(youtubeApp.includes("kamera, mikrofon, kontak, atau lokasi"), "YouTube app page must disclose sensitive permissions it does not request");
+assert.ok(youtubeApp.includes('id="personalization"'), "YouTube app page must include the personalization studio");
+assert.ok(youtubeApp.includes('data-choice="theme"') && youtubeApp.includes('data-choice="background"') && youtubeApp.includes('data-choice="accent"'), "Personalization studio must offer theme, background, and accent controls");
+assert.ok(youtubeApp.includes('data-choice="avatar"') && youtubeApp.includes('data-choice="frame"') && youtubeApp.includes('id="avatarUpload"'), "Personalization studio must offer avatar upload and border controls");
+assert.ok(youtubeApp.includes('id="quality"') && youtubeApp.includes('data-choice="backgroundPlay"') && youtubeApp.includes('data-choice="sponsor"'), "Personalization studio must include player preference controls");
+assert.ok(youtubeApp.includes("localStorage") && youtubeApp.includes("ARYANZZ") && youtubeApp.includes("YouTube"), "Personalization preferences must be stored locally in the browser");
+assert.ok(youtubeApp.includes("belum diterapkan ke APK"), "The page must disclose that web preview settings are not yet applied to the APK");
+const personalizationScript = youtubeApp.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
+assert.ok(personalizationScript, "Personalization page must include its controller script");
+new Function(personalizationScript);
+assert.ok(!/fetch\s*\(/i.test(personalizationScript), "Avatar personalization must not upload user images to a remote server");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
 for (const path of ["/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
