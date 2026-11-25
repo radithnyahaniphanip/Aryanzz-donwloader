@@ -917,7 +917,7 @@ export async function handleAIStudio(request,env){
   };
   try{
    if(verifiedMath||capabilityAnswer||greeting){
-    const localAnswer=securityCommand?.answer||verifiedMath||capabilityAnswer||greeting;
+    const localAnswer=verifiedMath||capabilityAnswer||greeting;
     // Account-scoped, exact answer: no paid model inference, web lookup or
     // repeated ASTRA MAX review for a single elementary linear equation.
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
