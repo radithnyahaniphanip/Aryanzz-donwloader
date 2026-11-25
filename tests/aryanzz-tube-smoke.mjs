@@ -52,6 +52,9 @@ assert.ok(readme.toLowerCase().includes("no google password is collected or stor
 assert.ok(readme.includes("any key embedded in an APK can be extracted"));
 assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed the YouTube API key in a distributed APK");
 assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
+assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
+assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
+assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
