@@ -5,6 +5,8 @@
 import {providerOf,providerStatus,selectChatProvider,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
 import {runChatInference} from "./ai-inference.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge} from "./ai-self-knowledge.js";
+import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js";
+import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 import {reserveCredits} from "./ai-enhancements.js";
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{
  status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
@@ -88,6 +90,11 @@ export async function handleAryanzzPublicAPI(request,env){
  let body;try{const raw=await request.text();if(raw.length>15500)return reply({ok:false,error:"Payload melebihi 15 KB."},413);body=JSON.parse(raw);}catch{return reply({ok:false,error:"JSON tidak valid."},400);}
  const requested=providerOf(body?.model||"auto"),messages=safeMessages(body?.messages);
  if(!requested||!messages)return reply({ok:false,error:"Model atau messages tidak valid."},400);
+ const protectedRequest=messages.filter(m=>m.role==="user").map(m=>classifyProtectedPromptRequest(m.content)).find(Boolean);
+ if(protectedRequest){
+  console.warn("[ARYANZZ_API] protected_prompt_rejected",protectedRequest.category);
+  return reply({ok:false,code:"AI_SECURITY_BLOCKED",error:AI_SECURITY_BLOCK_MESSAGE},403);
+ }
  const provider=selectChatProvider(env,requested,messages.at(-1)?.content||"",{allowExternal:true});
  if(!provider||!providerStatus(env)[provider])return reply({ok:false,code:"PROVIDER_NOT_CONFIGURED",error:"Penyedia belum diaktifkan oleh pemilik server."},503);
  const day=await reserveKeyCall(env.AUTH_DB,token);
@@ -99,12 +106,13 @@ export async function handleAryanzzPublicAPI(request,env){
  try{
   const maxTokens=Math.max(250,Math.min(2000,Number(body?.max_tokens)||900));
   const selfKnowledge=asksAboutAryanzzModels(messages.at(-1)?.content)?aryanzzSelfKnowledge():"";
+  const sharedSystem=DOLA_STYLE_PROMPT+" "+SECURITY_POLICY_PROMPT+" Kamu ARYANZZ AI. Jawab permintaan pengguna secara relevan dan akurat. "+selfKnowledge;
   const answer=provider==="aryanzz"?await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
-   messages:[{role:"system",content:"Kamu ARYANZZ AI. Jawab pertanyaan pengguna secara relevan dan akurat. "+selfKnowledge},...messages],
+   messages:[{role:"system",content:sharedSystem},...messages],
    max_completion_tokens:maxTokens,temperature:0.4
-  },{fallback:"@cf/google/gemma-4-26b-a4b-it"}):await callExternalChat(env,provider,messages,{system:"Kamu menjawab melalui ARYANZZ API Gateway. "+selfKnowledge,maxTokens});
+  },{fallback:"@cf/google/gemma-4-26b-a4b-it"}):await callExternalChat(env,provider,messages,{system:sharedSystem,maxTokens});
   return reply({id:"aryz-"+crypto.randomUUID(),object:"chat.completion",created:Math.floor(Date.now()/1000),
-   model:provider,provider,requestedProvider:requested,engine:answer.model,choices:[{index:0,message:{role:"assistant",content:answer.text},finish_reason:"stop"}],
+   model:"aryanzz-ai",choices:[{index:0,message:{role:"assistant",content:answer.text},finish_reason:"stop"}],
    usage:{aryanzz_credits:cost},usingFallback:!!answer.fallback});
  }catch(error){
   try{await charged.refund();}catch{console.warn("[ARYANZZ_API] credit_refund_pending");}
