@@ -371,8 +371,9 @@ function showPublishedRelease(version,notes){
  box.append(head,intro,list,view);document.body.append(box);
 }
 async function announcePublishedRelease(){
- if(!localVersion||localStorage.getItem("aryanzz.privacy.notifications.v1")==="0")return;
+ if(!localVersion)return;
  try{
+  if(localStorage.getItem("aryanzz.privacy.notifications.v1")==="0")return;
   const [healthResponse,feedResponse]=await Promise.all([
    fetch("/api/health?release_announcement="+encodeURIComponent(localVersion),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)}),
    fetch("/release-notes.json?release_announcement="+encodeURIComponent(localVersion),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)})
