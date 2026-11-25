@@ -54,10 +54,11 @@ There are no delete, payment, permission-management, or arbitrary-URL actions. A
 1. The user signs into ARYANZZ AI and opens Tools & Plugins → Connectors.
 2. The user chooses a supported connector and is redirected to the provider's official consent screen.
 3. The OAuth callback is bound to the signed-in ARYANZZ account using a one-time hashed state value. Google also uses PKCE.
-4. Tokens are encrypted in D1. The connector appears as connected only when the provider returns the granted scope list and every required scope is present; missing scope metadata is rejected rather than inferred. Pending write confirmations are claimed with one atomic, account-scoped database operation, so concurrent confirmation clicks can execute at most one external write.
-5. The chat planner can use only the actions enabled by the user's connected scopes.
-6. Read actions may execute when the user's request clearly asks for them. Write actions create a short-lived pending proposal; nothing is written until the user presses the confirmation button.
-7. Pending actions are account-scoped, encrypted, expire after ten minutes, and can be used only once.
+4. Expiring Google and GitHub access tokens are refreshed server-side when a refresh token is available; GitHub's rotated refresh-token pair is encrypted and persisted before the API action continues.
+5. Tokens are encrypted in D1. The connector appears as connected only when the provider returns the granted scope list and every required scope is present; missing scope metadata is rejected rather than inferred. Pending write confirmations are claimed with one atomic, account-scoped database operation, so concurrent confirmation clicks can execute at most one external write.
+6. The chat planner can use only the actions enabled by the user's connected scopes.
+7. Read actions may execute when the user's request clearly asks for them. Write actions create a short-lived pending proposal; nothing is written until the user presses the confirmation button.
+8. Pending actions are account-scoped, encrypted, expire after ten minutes, and can be used only once.
 
 ## Deployment checklist
 
