@@ -31,7 +31,9 @@ for (const expected of [
   "AuthorizationClient",
   "RevokeAccessRequest",
   "ACTION_OPEN_DOCUMENT",
-  "saved_videos"
+  "saved_videos",
+  "editPrivateNote",
+  "Catatan pribadi"
 ]) assert.ok(app.includes(expected), "Missing app feature: " + expected);
 
 for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri"]) {
@@ -40,7 +42,7 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
 assert.ok(readme.toLowerCase().includes("does not remove/block"));
 assert.ok(readme.toLowerCase().includes("no google password is collected or stored"));
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
-assert.ok(privacy.includes("Foto avatar tidak diunggah ke server ARYANZZ"));
+assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
