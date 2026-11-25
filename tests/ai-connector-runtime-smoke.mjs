@@ -87,6 +87,23 @@ const driveDb=mockDb([{provider:"google",account_email:"owner@example.com",scope
 const drivePending=await executeConnectorAction(env,driveDb,user.id,"drive.create_text_file",{name:"Catatan ARYANZZ.txt",content:"Isi catatan uji"});
 assert.equal(drivePending.requiresConfirmation,true,"Google Drive writes must wait for explicit confirmation");
 assert.equal(drivePending.pending.action,"drive.create_text_file");
+const invalidCalendar=await executeConnectorAction(env,emptyDb,user.id,"calendar.create",{
+ summary:"Rapat ARYANZZ",start:"2026-11-25T19:00:00",end:"2026-11-25T20:00:00"
+});
+assert.equal(invalidCalendar.ok,false,"Naive local calendar times must not silently shift to UTC");
+assert.match(invalidCalendar.error,/zona waktu/i);
+const invalidCalendarList=await executeConnectorAction(env,emptyDb,user.id,"calendar.list",{
+ timeMin:"2026-11-25T00:00:00",timeMax:"2026-11-26T00:00:00"
+});
+assert.equal(invalidCalendarList.ok,false,"Calendar search ranges must include an explicit timezone");
+const calendarDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify([
+ "https://www.googleapis.com/auth/calendar.readonly","https://www.googleapis.com/auth/calendar.events"
+])}]);
+const validCalendar=await executeConnectorAction(env,calendarDb,user.id,"calendar.create",{
+ summary:"Rapat ARYANZZ",start:"2026-11-25T19:00:00+07:00",end:"2026-11-25T20:00:00+07:00"
+});
+assert.equal(validCalendar.requiresConfirmation,true);
+assert.equal(validCalendar.pending.action,"calendar.create");
 const invalid=await executeConnectorAction(env,connectedDb,user.id,"gmail.send",{
  to:"not-an-email",subject:"",body:""
 });
