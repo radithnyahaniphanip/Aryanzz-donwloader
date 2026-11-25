@@ -5,12 +5,14 @@ const server=readFileSync(new URL("../src/ai-studio.js",import.meta.url),"utf8")
 const client=readFileSync(new URL("../public/ai-studio.js",import.meta.url),"utf8");
 assert.ok(priceForAI(profileOf("hxultra49"),effortOf("astra-max"),"chat")>24);
 assert.equal(canUseChatEffort(profileOf("ary22"),effortOf("basic"),{active:false}),true);
-assert.equal(canUseChatEffort(profileOf("ary22"),effortOf("low"),{active:false}),false);
+assert.equal(canUseChatEffort(profileOf("ary22"),effortOf("low"),{active:false}),true);
+assert.equal(canUseChatEffort(profileOf("ary22"),effortOf("astra-max"),{active:false}),true);
 assert.equal(canUseChatEffort(profileOf("ary22"),effortOf("medium"),{active:true}),true);
 assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'));
 assert.ok(server.includes('else if(await visibleAiCredits(db,user,membership)>=cost&&cost>0)'));
 assert.ok(server.includes('reserveAiRequest(db,user,membership,cost,"chat"'));
 assert.ok(server.includes("AI_PREMIUM_EFFORT_CREDITS_REQUIRED"));
 assert.ok(!server.includes("reserveFreeMessage(db,user.id)"));
-assert.ok(client.includes("Dasar gratis")&&client.includes("basicFree"));
+assert.ok(client.includes("Chat gratis · kemampuan terpadu")&&client.includes("basicFree"));
+assert.ok(client.includes('effortOption.value="high"')&&client.includes('modelOption.value="ary22"'));
 console.log("PASS membership and credit gate, Basic access, no automatic downgrade or old rolling quota");
