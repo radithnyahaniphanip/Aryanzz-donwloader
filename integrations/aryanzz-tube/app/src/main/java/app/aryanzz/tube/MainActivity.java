@@ -90,6 +90,7 @@ public class MainActivity extends ComponentActivity {
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
     private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
     private static final String PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search";
+    private static final String YOUTUBE_METADATA_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/metadata";
     private static final String DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
@@ -134,7 +135,7 @@ public class MainActivity extends ComponentActivity {
     private final int LINE = Color.rgb(40, 59, 85);
 
     private static class Video {
-        String id, title, channel, thumbnail, views, note = "";
+        String id, title, channel, thumbnail, views, duration = "", note = "";
         boolean statusChecked = false, madeForKids = false, embeddable = false;
         Video(String id, String title, String channel, String thumbnail, String views) {
             this.id = id; this.title = title; this.channel = channel;
@@ -144,7 +145,7 @@ public class MainActivity extends ComponentActivity {
             JSONObject o = new JSONObject();
             try {
                 o.put("id", id); o.put("title", title); o.put("channel", channel);
-                o.put("thumbnail", thumbnail); o.put("views", views); o.put("note", note);
+                o.put("thumbnail", thumbnail); o.put("views", views); o.put("duration", duration); o.put("note", note);
                 o.put("statusChecked", statusChecked); o.put("madeForKids", madeForKids); o.put("embeddable", embeddable);
             } catch (Exception ignored) {}
             return o;
@@ -152,6 +153,7 @@ public class MainActivity extends ComponentActivity {
         static Video fromJson(JSONObject o) {
             Video video = new Video(o.optString("id"), o.optString("title"), o.optString("channel"),
                     o.optString("thumbnail"), o.optString("views"));
+            video.duration = o.optString("duration", "");
             video.note = o.optString("note", "");
             video.statusChecked = o.optBoolean("statusChecked", false);
             video.madeForKids = o.optBoolean("madeForKids", false);
@@ -1461,6 +1463,16 @@ public class MainActivity extends ComponentActivity {
         media.addView(thumb, new FrameLayout.LayoutParams(-1, dp(104)));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
 
+        if (video.duration != null && !video.duration.isEmpty()) {
+            TextView durationBadge = label(video.duration, 9, Color.WHITE, true);
+            durationBadge.setGravity(Gravity.CENTER);
+            durationBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
+            durationBadge.setBackground(shape(Color.argb(220, 5, 9, 16), 0, 6));
+            FrameLayout.LayoutParams durationParams = new FrameLayout.LayoutParams(-2, dp(22), Gravity.RIGHT | Gravity.BOTTOM);
+            durationParams.setMargins(0, 0, dp(7), dp(7));
+            media.addView(durationBadge, durationParams);
+        }
+
         TextView save = action(isSaved(video.id) ? "✓" : "＋",
                 Color.argb(220, 8, 13, 23), Color.WHITE, () -> {
                     toggleSaved(video);
@@ -1536,6 +1548,7 @@ public class MainActivity extends ComponentActivity {
                 return;
             }
 
+            try { loadVideoDurations(parsed); } catch (Exception ignored) {}
             if (token != null || !API_KEY.trim().isEmpty()) {
                 try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
             }
@@ -1566,7 +1579,7 @@ public class MainActivity extends ComponentActivity {
 
             if (parsed.isEmpty() && (token != null || !API_KEY.trim().isEmpty())) {
                 try {
-                    String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status&chart=mostPopular&regionCode=ID&maxResults=15";
+                    String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,contentDetails&chart=mostPopular&regionCode=ID&maxResults=15";
                     if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
                     JSONObject result = requestJson(url, token);
                     parsed = parseVideos(result, false);
@@ -1575,6 +1588,10 @@ public class MainActivity extends ComponentActivity {
                 }
             }
 
+            try { loadVideoDurations(parsed); } catch (Exception ignored) {}
+            if (token != null || !API_KEY.trim().isEmpty()) {
+                try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
+            }
             final List<Video> results = parsed;
             final String errorMessage = publicError == null ? "" : safeMessage(publicError);
             main.post(() -> {
@@ -1670,12 +1687,11 @@ public class MainActivity extends ComponentActivity {
                     item.optString("uploader", item.optString("searchProvider", "YouTube")));
             String thumbnail = item.optString("thumbnail", item.optString("thumbnail_url", ""));
             if (thumbnail.isEmpty()) thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
-            Object durationValue = item.opt("duration");
-            String duration = durationValue instanceof Number
-                    ? formatDuration(((Number) durationValue).intValue())
-                    : item.optString("duration", "").trim();
-            String meta = duration.isEmpty() ? "Video YouTube" : "Durasi " + duration;
-            out.add(new Video(id, title, channel, thumbnail, meta));
+            String duration = parseDurationLabel(item.opt("duration"));
+            String views = item.optString("views", "").trim();
+            Video video = new Video(id, title, channel, thumbnail, views);
+            video.duration = duration;
+            out.add(video);
         }
         return out;
     }
@@ -1704,6 +1720,37 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception ignored) {
             return "";
         }
+    }
+
+    private int parseDurationSeconds(String raw) {
+        if (raw == null) return 0;
+        String value = raw.trim();
+        if (value.isEmpty() || "null".equalsIgnoreCase(value) || "undefined".equalsIgnoreCase(value)) return 0;
+        try {
+            if (value.matches("\\d+")) return Math.max(0, Integer.parseInt(value));
+            java.util.regex.Matcher iso = java.util.regex.Pattern
+                    .compile("(?i)^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$").matcher(value);
+            if (iso.matches()) {
+                int hours = iso.group(1) == null ? 0 : Integer.parseInt(iso.group(1));
+                int minutes = iso.group(2) == null ? 0 : Integer.parseInt(iso.group(2));
+                int seconds = iso.group(3) == null ? 0 : Integer.parseInt(iso.group(3));
+                return hours * 3600 + minutes * 60 + seconds;
+            }
+            if (value.matches("\\d{1,3}:\\d{2}(?::\\d{2})?")) {
+                String[] parts = value.split(":");
+                int total = 0;
+                for (String part : parts) total = total * 60 + Integer.parseInt(part);
+                return total;
+            }
+        } catch (Exception ignored) {}
+        return 0;
+    }
+
+    private String parseDurationLabel(Object raw) {
+        if (raw == null || raw == JSONObject.NULL) return "";
+        String value = raw instanceof Number ? String.valueOf(((Number) raw).intValue()) : String.valueOf(raw).trim();
+        int seconds = parseDurationSeconds(value);
+        return seconds > 0 ? formatDuration(seconds) : "";
     }
 
     private String formatDuration(int seconds) {
@@ -1736,6 +1783,8 @@ public class MainActivity extends ComponentActivity {
             if (stats != null) views = compactNumber(stats.optString("viewCount", ""));
             Video video = new Video(id, snippet.optString("title", "Video YouTube"),
                     snippet.optString("channelTitle", "Channel"), thumbnail, views);
+            JSONObject contentDetails = item.optJSONObject("contentDetails");
+            if (contentDetails != null) video.duration = parseDurationLabel(contentDetails.opt("duration"));
             JSONObject status = item.optJSONObject("status");
             if (status != null) {
                 video.statusChecked = status.has("madeForKids") && status.has("embeddable");
@@ -1745,6 +1794,32 @@ public class MainActivity extends ComponentActivity {
             out.add(video);
         }
         return out;
+    }
+
+    private void loadVideoDurations(List<Video> list) throws Exception {
+        if (list == null || list.isEmpty()) return;
+        StringBuilder ids = new StringBuilder();
+        for (Video video : list) {
+            if (video == null || video.id == null || video.id.isEmpty()
+                    || (video.duration != null && !video.duration.isEmpty())) continue;
+            if (ids.length() > 0) ids.append(",");
+            ids.append(video.id);
+        }
+        if (ids.length() == 0) return;
+        String endpoint = YOUTUBE_METADATA_URL + "?ids=" + URLEncoder.encode(ids.toString(), "UTF-8");
+        JSONObject response = requestJson(endpoint, null);
+        JSONArray items = response.optJSONArray("items");
+        if (items == null) return;
+        for (Video video : list) {
+            if (video == null || (video.duration != null && !video.duration.isEmpty())) continue;
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null || !video.id.equals(item.optString("id"))) continue;
+                int seconds = item.optInt("durationSeconds", 0);
+                if (seconds > 0) video.duration = formatDuration(seconds);
+                break;
+            }
+        }
     }
 
     private void loadVideoStatuses(List<Video> list, String token) throws Exception {
@@ -1761,7 +1836,7 @@ public class MainActivity extends ComponentActivity {
             ids.append(video.id);
         }
         if (ids.length() == 0) return;
-        String url = "https://www.googleapis.com/youtube/v3/videos?part=status&id="
+        String url = "https://www.googleapis.com/youtube/v3/videos?part=status,contentDetails&id="
                 + URLEncoder.encode(ids.toString(), "UTF-8");
         if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
         JSONObject response = requestJson(url, token);
@@ -1776,6 +1851,10 @@ public class MainActivity extends ComponentActivity {
                     video.statusChecked = status.has("madeForKids") && status.has("embeddable");
                     video.madeForKids = status.optBoolean("madeForKids", false);
                     video.embeddable = status.optBoolean("embeddable", false);
+                }
+                JSONObject contentDetails = item.optJSONObject("contentDetails");
+                if ((video.duration == null || video.duration.isEmpty()) && contentDetails != null) {
+                    video.duration = parseDurationLabel(contentDetails.opt("duration"));
                 }
                 break;
             }
@@ -1814,7 +1893,7 @@ public class MainActivity extends ComponentActivity {
 
     private void showVerifiedPlayer(Video video) {
         if (!video.statusChecked) {
-            toast("Status video belum diverifikasi. Gunakan YouTube resmi.");
+            launchPlayer(video);
             return;
         }
         if (video.madeForKids) {
@@ -1833,6 +1912,14 @@ public class MainActivity extends ComponentActivity {
                     .setNegativeButton("Tutup", null).show();
             return;
         }
+        launchPlayer(video);
+    }
+
+    private void launchPlayer(Video video) {
+        if (video == null || video.id == null || !video.id.matches("[A-Za-z0-9_-]{11}")) {
+            toast("ID video YouTube tidak valid.");
+            return;
+        }
         rememberHistory(video);
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("video_id", video.id);
@@ -1844,12 +1931,7 @@ public class MainActivity extends ComponentActivity {
 
     private void verifyAndOpenPlayer(Video video) {
         if (API_KEY.trim().isEmpty() && accessToken == null) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Perlu verifikasi video")
-                    .setMessage("Login dengan YouTube untuk memeriksa status konten dan izin pemutaran sebelum membuka video.")
-                    .setPositiveButton("Login YouTube", (dialog, which) -> startYoutubeAuthorization())
-                    .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                    .show();
+            launchPlayer(video);
             return;
         }
         final String token = accessToken;
@@ -1861,16 +1943,16 @@ public class MainActivity extends ComponentActivity {
                     if (video.statusChecked) showVerifiedPlayer(video);
                     else new AlertDialog.Builder(this)
                             .setTitle("Status video belum tersedia")
-                            .setMessage("YouTube belum mengembalikan informasi yang cukup untuk memeriksa status Made for Kids dan izin embed. Untuk keamanan, video tidak diputar di dalam ARYANZZ Tube.")
-                            .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                            .setNegativeButton("Batal", null).show();
+                            .setMessage("Informasi status belum tersedia. ARYANZZ Tube akan mencoba pemutaran tertanam; YouTube tetap menentukan apakah video ini boleh diputar di aplikasi.")
+                            .setPositiveButton("Putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
+                            .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video)).show();
                 });
             } catch (Exception error) {
                 main.post(() -> new AlertDialog.Builder(this)
                         .setTitle("Status video belum dapat diverifikasi")
-                        .setMessage(safeMessage(error) + "\n\nUntuk keamanan dan privasi, pemutaran tertanam tidak dimulai.")
-                        .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                        .setNegativeButton("Batal", null).show());
+                        .setMessage(safeMessage(error) + "\n\nKamu tetap bisa mencoba pemutaran tertanam. YouTube akan menolak video yang tidak mengizinkan embed.")
+                        .setPositiveButton("Coba putar", (dialog, which) -> launchPlayer(video))
+                        .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video)).show());
             }
         });
     }
