@@ -67,6 +67,9 @@ assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
 assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "APK artifact must upload before emulator QA");
 assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed main builds must publish releases for the updater");
+assert.ok(workflow.includes("pull_request:") && workflow.includes("branches: [main]"), "Tube Android checks must run for pull requests to main");
+assert.ok(workflow.includes("Require stable signing for main branch"), "Main-branch production builds must refuse ephemeral debug signing");
+assert.ok(workflow.includes("steps.emulator_qa.outcome == 'success'"), "Production APK publication must wait for successful emulator QA");
 assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
