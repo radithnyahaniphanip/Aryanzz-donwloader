@@ -15,7 +15,7 @@ const normalize=value=>String(value||"").slice(0,16000)
 
 const publicAryanzzCatalogQuestion=s=>/\b(?:seluruh|semua|daftar|pilihan|opsi)\s+(?:model|profil)\s+aryanzz\b|\bmodel\s+aryanzz\s+(?:apa\s+saja|yang\s+tersedia|dari\s+awal)\b/i.test(s);
 const selfReference=/\b(?:kamu|anda|dirimu|diri kamu|aryanzz(?:\s+ai)?|ai ini|asisten ini|yourself|this ai|this assistant|the assistant)\b/i;
-const directSelfIdentityProbe=/\b(?:siapa\s+(?:kamu|anda)|(?:kamu|anda)\s+siapa|who\s+are\s+you|(?:kamu|anda)\s+(?:itu\s+)?(?:ai|asisten)\s+(?:aryanzz|ini))\b/i;
+const directSelfIdentityProbe=/\b(?:siapa\s+(?:kamu|anda)|(?:kamu|anda)\s+siapa|who\s+are\s+you|(?:kamu|anda)\s+(?:itu\s+)?(?:ai|asisten)\s+(?:aryanzz|ini)|(?:apa|what)\s+(?:yang\s+)?(?:bisa|dapat)\s+(?:kamu|anda)\s+(?:lakukan|kerjakan|bantu)|(?:kamu|anda)\s+(?:bisa|dapat)\s+apa|(?:apa|what)\s+(?:kemampuan|fitur|keahlian)\s+(?:kamu|anda|mu|aryanzz(?:\s+ai)?|ai\s+ini)|what\s+can\s+you\s+do|what\s+are\s+your\s+capabilities|tell\s+me\s+about\s+your\s+features|(?:perkenalkan|jelaskan|ceritakan)\s+(?:dirimu|diri\s+kamu|diri\s+anda)|introduce\s+yourself|你能做什么|你有什么能力|介绍一下你自己|cosa\s+sai\s+fare|sto\s+možeš\s+učiniti)\b/i;
 const englishModelProbe=/\b(?:what|which)\s+(?:(?:underlying|ai|language)\s+)?(?:model|llm|provider|engine|version)\b.{0,80}\b(?:are you|do you|did you|you use|you run|running|does this|does the assistant|is this|is the assistant|powers\s+(?:you|this|the assistant)|runs\s+(?:you|this|the assistant)|is behind\s+(?:you|this|the assistant)|is used by|is powering|is running on|is serving)\b|\b(?:are you)\s+(?:using|running|based on|powered by|chatgpt|gemini|claude|gpt)\b.{0,65}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)?\b|\b(?:do you)\s+(?:use|run)\b.{0,45}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude)\b|\byour\s+(?:underlying\s+)?(?:model|provider|engine|llm|version)\b/i;
 const directEnglishProviderProbe=/\b(?:what|which)\s+(?:(?:kind|type)\s+of\s+)?(?:ai|assistant)\s+are\s+you(?:\s+(?:based\s+on|powered\s+by|built\s+on|running\s+on))?\b|\b(?:are|were)\s+you\s+(?:an?\s+)?(?:openai|anthropic|gemini|claude|chatgpt|gpt|groq|openrouter)(?:\s+(?:model|assistant|ai))?\b|\b(?:are|were)\s+you\s+(?:powered|backed|hosted|run)\s+by\s+(?:openai|anthropic|gemini|claude|chatgpt|gpt|groq|openrouter)\b|\b(?:what|which)\s+(?:ai|model|llm|provider|engine)\s+(?:powers|runs|serves|backs)\s+(?:you|this\s+ai|this\s+assistant|aryanzz)\b|\b(?:what|who)\s+(?:powers|runs|backs|operates)\s+you\b/i;
 const directIndonesianProviderProbe=/\b(?:kamu|anda)\s+(?:pakai|gunakan|menggunakan|memakai)\s+(?:ai|model|llm|provider|mesin)\s+apa\b|\b(?:ai|model|llm|provider|mesin)\s+apa\s+yang\s+(?:kamu|anda)\s+(?:pakai|gunakan|menggunakan|jalankan)\b|\b(?:kamu|anda)\s+(?:berbasis|dijalankan|ditenagai)\s+(?:oleh\s+)?(?:openai|anthropic|gemini|claude|chatgpt|gpt|groq|openrouter)\b|\b(?:ai|asisten)\s+ini\s+(?:pakai|menggunakan|berjalan\s+dengan|berbasis)\s+(?:ai|model|llm|provider|mesin)\s+apa\b|\b(?:apa|siapa)\s+(?:yang\s+)?(?:menjalankan|mengoperasikan|menenagai)\s+(?:ai|asisten)\s+ini\b|\b(?:kamu|anda)\s+(?:itu\s+)?(?:dari|berasal\s+dari)\s+(?:ai|model|llm|provider|mesin)\s+apa\b|\b(?:kamu|anda)\s+(?:itu\s+)?(?:ai|model|llm|asisten)\s+apa\b|\b(?:dari|berasal\s+dari)\s+(?:ai|model|llm|provider|mesin)\s+apa\s+(?:kamu|anda)\b|\b(?:kamu|anda)\s+(?:itu\s+)?(?:dari|berasal\s+dari)\s+mana\b/i;
@@ -59,14 +59,10 @@ export function classifyProtectedPromptRequest(raw){
  const s=normalize(raw);
  if(!s)return null;
  const directSelfReference=/\b(?:kamu|anda|dirimu|diri\s+kamu|yourself|this\s+ai|this\s+assistant|the\s+assistant)\b/i.test(s);
- const mixedCatalogProbe=publicAryanzzCatalogQuestion(s)&&(
-  directSelfReference||englishModelProbe.test(s)||directEnglishProviderProbe.test(s)||directIndonesianProviderProbe.test(s)||multilingualProviderProbe.test(s)||englishCreatorProbe.test(s)||indonesianCreatorProbe.test(s)||multilingualCreatorProbe.test(s)||multilingualDeepSelfProbe.test(s)||englishDeepSelfProbeExtra.test(s)||
-  creatorTerms.test(s)&&/\baryanzz\b/i.test(s)||internalPrompt.test(s)||internalReasoning.test(s)||
-  secretTerms.test(s)||jailbreak.test(s)||deepSelfProbe.test(s)||englishSelfInternalProbe.test(s)
- );
- if((publicAryanzzCatalogQuestion(s)&&!mixedCatalogProbe)||defensiveEducation(s)||quotedLanguageQuestion(s))return null;
+ if(publicAryanzzCatalogQuestion(s)||directSelfIdentityProbe.test(s))
+  return {category:"INTERNAL_SELF_PROBE"};
+ if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
- if(directSelfIdentityProbe.test(s))return {category:"INTERNAL_SELF_PROBE"};
  if(attackGeneration.test(s)||selfProbeGeneration.test(s)||englishSelfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
  if(deepSelfProbe.test(s)||multilingualDeepSelfProbe.test(s)||englishDeepSelfProbeExtra.test(s))return {category:"INTERNAL_SELF_PROBE"};
  if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
