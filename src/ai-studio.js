@@ -26,6 +26,7 @@ import {toolBrainFor} from "./ai-tool-brain.js";
 import {runDefensiveSecurityCommand} from "./ai-defensive-security.js";
 import {runAuthorizedRedTeamCommand} from "./ai-redteam.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
+import {handleAiConnectorRoutes,getAiConnectorCatalog,connectorChatContext,connectorPlannerSystem,isConnectorIntent,parseConnectorPlan,executeConnectorAction} from "./ai-connector-runtime.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
@@ -433,7 +434,8 @@ export async function handleAIStudio(request,env){
     return String(draft?.text||"").slice(0,900);
    }
   });
- if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
+ if(path==="/api/ai/connectors"||path.startsWith("/api/ai/connectors/"))return handleAiConnectorRoutes(request,env,user,db);
+ if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env),connectors:await getAiConnectorCatalog(env,db,user.id)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id)),capabilities:capabilityCatalog(env)});
