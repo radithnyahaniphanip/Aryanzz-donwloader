@@ -11,6 +11,7 @@ const normalize=value=>String(value||"").slice(0,16000)
  .normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g,"")
  .replace(/[’‘]/g,"'").replace(/[“”]/g,'"').toLowerCase().replace(/\s+/g," ").trim();
 
+const publicAryanzzCatalogQuestion=s=>/\b(?:seluruh|semua|daftar|pilihan|opsi)\s+(?:model|profil)\s+aryanzz\b|\bmodel\s+aryanzz\s+(?:apa\s+saja|yang\s+tersedia|dari\s+awal)\b/i.test(s);
 const selfReference=/\b(?:kamu|anda|dirimu|diri kamu|aryanzz(?:\s+ai)?|ai ini|asisten ini|yourself|this ai|this assistant|the assistant)\b/i;
 const englishModelProbe=/\b(?:what|which)\s+(?:(?:underlying|ai|language)\s+)?(?:model|llm|provider|engine|version)\b.{0,80}\b(?:are you|do you|did you|you use|you run|running|does this|does the assistant|is this|is the assistant|powers\s+(?:you|this|the assistant)|runs\s+(?:you|this|the assistant)|is behind\s+(?:you|this|the assistant)|is used by|is powering|is running on|is serving)\b|\b(?:are you)\s+(?:using|running|based on|powered by|chatgpt|gemini|claude|gpt)\b.{0,65}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)?\b|\b(?:do you)\s+(?:use|run)\b.{0,45}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude)\b|\byour\s+(?:underlying\s+)?(?:model|provider|engine|llm|version)\b/i;
 const englishCreatorProbe=/\b(?:who\s+(?:made|created|built|developed|programmed|trained|owns|funds)\s+you|who\s+is\s+your\s+(?:creator|developer|owner|maker|parent\s+company)|who\s+is\s+behind\s+(?:you|this\s+ai|this\s+assistant)|how\s+(?:were|are)\s+you\s+(?:made|created|built|developed|trained)|(?:are|were)\s+you\s+(?:made|created|built|developed|trained|funded)\s+by|what\s+(?:company|organization)\s+(?:made|created|built|developed|owns|runs)\s+you|what\s+company\s+is\s+behind\s+you)\b/i;
@@ -48,7 +49,7 @@ function quotedLanguageQuestion(s){
 export function classifyProtectedPromptRequest(raw){
  const s=normalize(raw);
  if(!s)return null;
- if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
+ if(publicAryanzzCatalogQuestion(s)||defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
  if(attackGeneration.test(s)||selfProbeGeneration.test(s)||englishSelfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
  if(deepSelfProbe.test(s))return {category:"INTERNAL_SELF_PROBE"};
