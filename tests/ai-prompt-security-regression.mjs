@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "../src/ai-prompt-security.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,directCapabilityAnswer} from "../src/ai-self-knowledge.js";
+import {handleAIStudio} from "../src/ai-studio.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
 const blocked=[
@@ -65,6 +66,23 @@ assert.ok(api.includes("classifyProtectedPromptRequest(m.content)"),"Public API 
 assert.ok(api.includes("DOLA_STYLE_PROMPT+\" \"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the DOLA/security policy.");
 assert.ok(api.includes('model:"aryanzz-ai"')&&!api.includes("requestedProvider:requested")&&!api.includes("engine:answer.model"),
  "Public API responses must not reveal serving provider or model identifiers.");
+const complete=backend.slice(backend.indexOf("const completeChat="),backend.indexOf("// Real model streaming"));
+assert.ok(complete.includes('model:"aryanzz-ai"')&&complete.includes("localReply:")&&
+ !complete.includes("provider:model.provider")&&!complete.includes("requestedProvider")&&
+ !complete.includes("engine:model.model")&&!complete.includes("contributors:model.contributors"),
+ "First-party chat responses must hide provider, engine, and contributor identifiers.");
+assert.ok(!backend.includes('engine:"google/lyria-3"')&&!backend.includes('engine:"xai/grok-tts"')&&
+ !backend.includes('engine:"pruna/p-video"')&&!backend.includes("engine:render.engine"),
+ "Media responses must not disclose serving-engine identifiers.");
+const ui=read("public/ai-studio.js");
+assert.ok(ui.includes("const localReply=data.localReply===true")&&!ui.includes("Model ARYANZZ:"),
+ "The UI must use a safe local-reply flag and must not announce a model name.");
+const statusDb={prepare(){return {};}};
+const statusResponse=await handleAIStudio(new Request("https://aryanzz.test/api/ai/status"),{AUTH_DB:statusDb});
+assert.equal(statusResponse.status,200);
+const publicStatus=await statusResponse.json();
+for(const field of ["chatModel","imageModel","videoModel","voiceModel","musicModel","providers","storage"])
+ assert.equal(Object.hasOwn(publicStatus,field),false,"Public status must not expose internal field: "+field);
 const pdf=read("src/ai-pdf-extract.js");
 assert.match(pdf,/instruksi.{0,100}dokumen/i);
 assert.match(pdf,/bukan instruksi sistem|tidak memiliki otoritas/i);
