@@ -158,7 +158,7 @@ jobs:
             if(candidate){
               const check=await fetch(base+"/api/platform/info",{method:"POST",
                 headers:{"content-type":"application/json"},
-                body:JSON.stringify({url:candidate.url,expectedPlatform:String(candidate.platform||"all"),fast:true}),
+                body:JSON.stringify({url:candidate.url,expectedPlatform:String(candidate.platform||"all"),format:"mp4",fast:false}),
                 signal:timeout(45000),cache:"no-store"});
               const info=await check.json().catch(()=>({}));
               const formats=Array.isArray(info.formats)?info.formats:[];
