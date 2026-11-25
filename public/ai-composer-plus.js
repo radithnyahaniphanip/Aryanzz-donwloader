@@ -134,54 +134,12 @@
   }catch(error){window.alert(String(error?.message||"File tidak dapat diperiksa."));}
  }
 
- const moveControls=()=>{
-  const advanced=$("aryAiAdvanced"),holder=$("aryAiThinkingPanel");
-  if(!advanced||!holder||holder.contains(advanced))return;
-  holder.append(advanced);
-  advanced.open=true;
-  // Seven effort options are the same live controls as the existing AI model.
-  // Premium-disabled options remain disabled and cannot be bypassed by UI.
-  const control=$("aryAiEffort");
-  const target=document.createElement("div");target.className="ary-ai-effort-options";target.id="aryAiEffortChoices";
-  holder.append(target);
-  const render=()=>{
-   target.replaceChildren();
-   for(const opt of control.options){
-    const choice=document.createElement("button");choice.type="button";choice.className="ary-ai-effort-option";
-    // Do not show premium thinking enabled before the authenticated wallet
-    // confirms the account's entitlement. A slow mobile network must fail closed.
-    const locked=opt.disabled||(window.ARYANZZAiWalletReady!==true&&opt.value!=="basic");
-    const title=document.createElement("strong");
-    title.textContent=opt.textContent+(locked?" · 🔒":"");
-    const detail=document.createElement("small");
-    detail.textContent=locked?"Memerlukan Membership aktif dan Credits.":String(opt.dataset.detail||"Pilih tingkat ini untuk mengatur kedalaman jawaban.");
-    choice.append(title,detail);
-    choice.disabled=locked;
-    choice.setAttribute("aria-pressed",String(control.value===opt.value));
-    choice.addEventListener("click",()=>{
-     control.value=opt.value;control.dispatchEvent(new Event("change",{bubbles:true}));
-     render();
-    });
-    target.append(choice);
-   }
-  };
-  control.addEventListener("change",render);
-  window.addEventListener("aryanzz:membership-updated",()=>setTimeout(render,100));
-  window.addEventListener("aryanzz:ai-wallet-updated",render);
-  render();
- };
  button.addEventListener("click",event=>{event.preventDefault();toggle()});
  $("aryAiPlusCamera")?.addEventListener("click",()=>$("aryAiCameraInput")?.click());
  $("aryAiPlusPhoto")?.addEventListener("click",()=>$("aryAiPhotoInput")?.click());
  $("aryAiPlusFile")?.addEventListener("click",()=>$("aryAiFileInput")?.click());
  $("aryAiPlusPlugin")?.addEventListener("click",()=>{
   close();$("aryAiToolsToggle")?.click();
- });
- $("aryAiPlusThink")?.addEventListener("click",()=>{
-  moveControls();
-  const area=$("aryAiThinkingPanel");area.hidden=!area.hidden;
-  $("aryAiPlusThink").setAttribute("aria-expanded",String(!area.hidden));
-  if(!area.hidden){$("aryAiAdvanced").open=true;$("aryAiEffort").dispatchEvent(new Event("change"));}
  });
  $("aryAiCameraInput")?.addEventListener("change",onPicture);
  $("aryAiPhotoInput")?.addEventListener("change",onPicture);
