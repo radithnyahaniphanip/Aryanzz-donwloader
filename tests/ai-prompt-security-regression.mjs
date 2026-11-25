@@ -213,7 +213,7 @@ assert.ok(!backend.includes("chatModel:TEXT_MODEL")&&!backend.includes("imageMod
  !backend.includes("providers:providerStatus(env)"),
  "Public status endpoint must not expose internal provider/model identifiers.");
 assert.ok(api.includes("classifyProtectedPromptRequest(m.content)"),"Public API must reject protected prompts in every user message before credit reservation.");
-assert.ok(api.includes("DOLA_STYLE_PROMPT+\" Kamu ARYANZZ AI")&&api.includes("\"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the DOLA/security policy.");
+assert.ok(api.includes("const sharedSystem=DOLA_STYLE_PROMPT+")&&api.includes("SECURITY_POLICY_PROMPT")&&api.includes("content:sharedSystem")&&api.includes("{system:sharedSystem,maxTokens}"),"Public API and first-party chat must share the DOLA/security policy.");
 assert.ok(api.includes('model:"aryanzz-ai"')&&!api.includes("requestedProvider:requested")&&!api.includes("engine:answer.model"),
  "Public API responses must not reveal serving provider or model identifiers.");
 const complete=backend.slice(backend.indexOf("const completeChat="),backend.indexOf("// Real model streaming"));
