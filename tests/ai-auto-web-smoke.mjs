@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {shouldAutoSearch,autoLookup,contextualSearchQuery} from "../src/ai-auto-web.js";
 import {AI_PROFILES,publicAiCatalog,canUseProfile,profileOf,effortOf,priceForAI} from "../src/ai-models.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-assert.equal(AI_PROFILES.length,15,"15 branded ARYANZZ models including three permanently free chat options");
+assert.equal(AI_PROFILES.length,13,"13 branded ARYANZZ models including one permanently free chat option");
 assert.equal(shouldAutoSearch("Halo apa kabar?"),false);
 assert.equal(shouldAutoSearch("Buat game JavaScript sederhana"),false);
 assert.equal(shouldAutoSearch("Berita terbaru sepakbola hari ini?"),true);
