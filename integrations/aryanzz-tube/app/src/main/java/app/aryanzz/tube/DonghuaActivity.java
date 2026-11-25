@@ -1,16 +1,13 @@
 package app.aryanzz.tube;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.webkit.CookieManager;
-import android.webkit.SafeBrowsingResponse;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -136,7 +133,7 @@ public class DonghuaActivity extends Activity {
 
             @Override
             public void onHideCustomView() {
-                exitFullscreen();
+                restoreFullscreen(false);
             }
         });
 
@@ -189,6 +186,10 @@ public class DonghuaActivity extends Activity {
     }
 
     private void exitFullscreen() {
+        restoreFullscreen(true);
+    }
+
+    private void restoreFullscreen(boolean notifyWebView) {
         if (fullscreenView == null) return;
         root.removeView(fullscreenView);
         fullscreenView = null;
@@ -196,7 +197,7 @@ public class DonghuaActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(previousSystemUiVisibility);
         WebChromeClient.CustomViewCallback callback = fullscreenCallback;
         fullscreenCallback = null;
-        if (callback != null) callback.onCustomViewHidden();
+        if (notifyWebView && callback != null) callback.onCustomViewHidden();
     }
 
     @Override
