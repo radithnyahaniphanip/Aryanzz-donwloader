@@ -7,28 +7,35 @@ const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 
-const declared = [...manifest.matchAll(/<uses-permission\\b([^>]*)\\/?>/g)]
-  .map(match => match[1])
-  .filter(attrs => !/tools:node="remove"/.test(attrs))
+const permissionTags = manifest.split("<uses-permission").slice(1).map(part => part.split(">")[0]);
+const activePermissions = permissionTags
+  .filter(attrs => !attrs.includes('tools:node="remove"'))
   .map(attrs => attrs.match(/android:name="([^"]+)"/)?.[1])
   .filter(Boolean);
-assert.deepEqual(declared, ["android.permission.INTERNET"], "Only normal INTERNET permission may remain in the merged app manifest");
-assert.match(gradle, /applicationId "app\\.aryanzz\\.tube"/);
-assert.match(gradle, /YOUTUBE_API_KEY/);
-assert.match(gradle, /play-services-auth:22\\.0\\.0/);
-assert.match(gradle, /androidx\\.activity:activity:1\\.10\\.1/);
-assert.match(app, /https:\\/\\/www\\.googleapis\\.com\\/youtube\\/v3\\/search/);
-assert.match(app, /https:\\/\\/www\\.googleapis\\.com\\/youtube\\/v3\\/videos/);
-assert.match(app, /https:\\/\\/www\\.googleapis\\.com\\/youtube\\/v3\\/channels\\?part=snippet&mine=true/);
-assert.match(app, /https:\\/\\/www\\.youtube\\.com\\/embed\\//);
-assert.match(app, /youtube\\.readonly/);
-assert.match(app, /AuthorizationClient/);
-assert.match(app, /RevokeAccessRequest/);
-assert.match(app, /ACTION_OPEN_DOCUMENT/);
+assert.deepEqual(activePermissions, ["android.permission.INTERNET"], "Only normal INTERNET permission may remain in the app manifest");
+
+for (const expected of [
+  'applicationId "app.aryanzz.tube"',
+  "YOUTUBE_API_KEY",
+  'play-services-auth:22.0.0',
+  'androidx.activity:activity:1.10.1'
+]) assert.ok(gradle.includes(expected), "Missing Gradle setting: " + expected);
+
+for (const expected of [
+  "https://www.googleapis.com/youtube/v3/search",
+  "https://www.googleapis.com/youtube/v3/videos",
+  "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+  "https://www.youtube.com/embed/",
+  "youtube.readonly",
+  "AuthorizationClient",
+  "RevokeAccessRequest",
+  "ACTION_OPEN_DOCUMENT",
+  "saved_videos"
+]) assert.ok(app.includes(expected), "Missing app feature: " + expected);
+
 for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri"]) {
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
-assert.match(app, /saved_videos/);
-assert.match(readme, /does not remove or block YouTube ads/i);
-assert.match(readme, /does not request or store the user's Google password/i);
+assert.ok(readme.toLowerCase().includes("does not remove or block youtube ads"));
+assert.ok(readme.toLowerCase().includes("does not request or store the user's google password"));
 console.log("ARYANZZ Tube source, privacy, API, playback, login, and personalization smoke checks passed.");
