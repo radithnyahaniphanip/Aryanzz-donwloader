@@ -7,6 +7,20 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.text.InputType;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -85,6 +99,9 @@ public class MainActivity extends ComponentActivity {
     private boolean searchLoading = false;
     private ActivityResultLauncher<IntentSenderRequest> authorizationLauncher;
     private SharedPreferences prefs;
+    private LinearLayout studioPreview;
+    private TextView studioPreviewTitle, studioPreviewMeta, studioPreviewButton, studioStatus;
+    private ObjectAnimator studioMotionAnimator;
 
     private final int BG = Color.rgb(8, 13, 23);
     private final int CARD = Color.rgb(17, 28, 46);
@@ -145,16 +162,34 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void applySystemBars() {
-        getWindow().setStatusBarColor(Color.rgb(8, 13, 23));
-        getWindow().setNavigationBarColor(Color.rgb(8, 13, 23));
-        getWindow().getDecorView().setSystemUiVisibility(0);
+        int barColor = pageBackground();
+        getWindow().setStatusBarColor(barColor);
+        getWindow().setNavigationBarColor(barColor);
+        boolean light = "light".equals(prefs.getString("theme", "dark"));
+        getWindow().getDecorView().setSystemUiVisibility(light
+                ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
     }
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    private int parseColorOr(String value, int fallback) {
+        try {
+            if (value != null && value.matches("#[0-9a-fA-F]{6}")) return Color.parseColor(value);
+        } catch (Exception ignored) {}
+        return fallback;
+    }
+
+    private boolean isLightColor(int color) {
+        double luminance = (0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color)) / 255.0;
+        return luminance > 0.58;
+    }
+
     private int accent() {
+        if (prefs.getBoolean("studio_custom_colors", false)) {
+            return parseColorOr(prefs.getString("accent_hex", "#8b5cf6"), Color.rgb(139, 92, 246));
+        }
         String value = prefs.getString("accent", "blue");
         switch (value) {
             case "cyan": return Color.rgb(49, 211, 222);
@@ -169,6 +204,9 @@ public class MainActivity extends ComponentActivity {
         String theme = prefs.getString("theme", "dark");
         if ("amoled".equals(theme)) return Color.BLACK;
         if ("light".equals(theme)) return Color.rgb(239, 244, 251);
+        if (prefs.getBoolean("studio_custom_colors", false)) {
+            return parseColorOr(prefs.getString("background_hex", "#080d1c"), BG);
+        }
         String bg = prefs.getString("background", "midnight");
         switch (bg) {
             case "ocean": return Color.rgb(8, 25, 43);
@@ -181,23 +219,123 @@ public class MainActivity extends ComponentActivity {
     private int surface() {
         if ("light".equals(prefs.getString("theme", "dark"))) return Color.WHITE;
         if ("amoled".equals(prefs.getString("theme", "dark"))) return Color.rgb(12, 12, 14);
+        if (prefs.getBoolean("studio_custom_colors", false)) {
+            return parseColorOr(prefs.getString("surface_hex", "#111c33"), CARD);
+        }
         return CARD;
     }
 
     private int primaryText() {
-        return "light".equals(prefs.getString("theme", "dark")) ? Color.rgb(22, 32, 49) : TEXT;
+        return "light".equals(prefs.getString("theme", "dark")) ||
+                (prefs.getBoolean("studio_custom_colors", false) && isLightColor(pageBackground()))
+                ? Color.rgb(22, 32, 49) : TEXT;
     }
 
     private int secondaryText() {
-        return "light".equals(prefs.getString("theme", "dark")) ? Color.rgb(90, 105, 126) : MUTED;
+        return "light".equals(prefs.getString("theme", "dark")) ||
+                (prefs.getBoolean("studio_custom_colors", false) && isLightColor(pageBackground()))
+                ? Color.rgb(90, 105, 126) : MUTED;
+    }
+
+    private Drawable pageBackgroundDrawable() {
+        String theme = prefs.getString("theme", "dark");
+        if ("light".equals(theme) || "amoled".equals(theme) || !prefs.getBoolean("design_enabled", false)) {
+            return new ColorDrawable(pageBackground());
+        }
+        int a = pageBackground();
+        int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
+        return new StudioBackgroundDrawable(
+                prefs.getString("design_bg_style", "gradient"), a, b, accent(),
+                getResources().getDisplayMetrics().density,
+                prefs.getInt("design_intensity", 42));
     }
 
     private GradientDrawable shape(int color, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(radius));
-        if (stroke != 0) d.setStroke(dp(1), stroke);
+        boolean design = prefs.getBoolean("design_enabled", false);
+        int actualRadius = design ? prefs.getInt("design_radius", radius) : radius;
+        d.setCornerRadius(dp(actualRadius));
+        if (stroke != 0) {
+            int width = design ? prefs.getInt("design_border_width", 1) : 1;
+            String style = design ? prefs.getString("design_border_style", "solid") : "solid";
+            if (width > 0 && !"none".equals(style)) {
+                int border = design ? parseColorOr(prefs.getString("design_border_color", "#38536b"), stroke) : stroke;
+                if ("dashed".equals(style)) d.setStroke(dp(width), border, dp(7), dp(4));
+                else if ("dotted".equals(style)) d.setStroke(dp(width), border, dp(2), dp(4));
+                else if ("double".equals(style)) d.setStroke(dp(Math.max(2, width * 2)), border);
+                else if ("groove".equals(style)) d.setStroke(dp(width), blend(border, Color.WHITE, 0.22f));
+                else d.setStroke(dp(width), border);
+            }
+        }
         return d;
+    }
+
+    private int blend(int from, int to, float amount) {
+        float a = Math.max(0f, Math.min(1f, amount));
+        return Color.rgb(
+                Math.round(Color.red(from) * (1f - a) + Color.red(to) * a),
+                Math.round(Color.green(from) * (1f - a) + Color.green(to) * a),
+                Math.round(Color.blue(from) * (1f - a) + Color.blue(to) * a));
+    }
+
+    private final class StudioBackgroundDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String style;
+        private final int colorA, colorB, glow;
+        private final float density;
+        private final int intensity;
+
+        StudioBackgroundDrawable(String style, int colorA, int colorB, int glow, float density, int intensity) {
+            this.style = style == null ? "gradient" : style;
+            this.colorA = colorA;
+            this.colorB = colorB;
+            this.glow = glow;
+            this.density = density;
+            this.intensity = Math.max(0, Math.min(100, intensity));
+        }
+
+        @Override public void draw(Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float w = bounds.width(), h = bounds.height();
+            if (w <= 0 || h <= 0) return;
+            paint.setAlpha(255);
+            paint.setShader("solid".equals(style) ? null :
+                    new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                            colorA, colorB, Shader.TileMode.CLAMP));
+            paint.setColor(colorA);
+            canvas.drawRect(bounds, paint);
+            paint.setShader(null);
+            if ("aurora".equals(style)) {
+                int glowColor = Color.argb(Math.round(24 + intensity * 0.55f),
+                        Color.red(glow), Color.green(glow), Color.blue(glow));
+                paint.setShader(new RadialGradient(bounds.left + w * 0.78f, bounds.top + h * 0.22f,
+                        Math.max(w, h) * 0.72f, new int[]{glowColor, Color.TRANSPARENT},
+                        null, Shader.TileMode.CLAMP));
+                canvas.drawRect(bounds, paint);
+                paint.setShader(null);
+            } else if ("grid".equals(style)) {
+                paint.setColor(Color.argb(25 + intensity / 5, 220, 235, 255));
+                paint.setStrokeWidth(Math.max(1f, density));
+                for (float x = bounds.left; x <= bounds.right; x += dp(24)) canvas.drawLine(x, bounds.top, x, bounds.bottom, paint);
+                for (float y = bounds.top; y <= bounds.bottom; y += dp(24)) canvas.drawLine(bounds.left, y, bounds.right, y, paint);
+            } else if ("dots".equals(style)) {
+                paint.setColor(Color.argb(30 + intensity / 4, 225, 238, 255));
+                for (float y = bounds.top + dp(12); y < bounds.bottom; y += dp(24)) {
+                    for (float x = bounds.left + dp(12); x < bounds.right; x += dp(24)) {
+                        canvas.drawCircle(x, y, Math.max(1f, density * 1.2f), paint);
+                    }
+                }
+            } else if ("glass".equals(style)) {
+                paint.setColor(Color.argb(18 + intensity / 7, 255, 255, 255));
+                canvas.drawRoundRect(bounds.left + dp(8), bounds.top + dp(8),
+                        bounds.right - dp(8), bounds.top + h * 0.42f, dp(28), dp(28), paint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 
     private TextView label(String text, float size, int color, boolean bold) {
@@ -240,7 +378,7 @@ public class MainActivity extends ComponentActivity {
 
     private void buildShell() {
         root = column();
-        root.setBackgroundColor(pageBackground());
+        root.setBackground(pageBackgroundDrawable());
         setContentView(root);
 
         LinearLayout header = column();
@@ -302,7 +440,7 @@ public class MainActivity extends ComponentActivity {
         nav = row();
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(dp(6), dp(7), dp(6), dp(8));
-        nav.setBackgroundColor(surface());
+        nav.setBackground(shape(surface(), LINE, 0));
         root.addView(nav, lp(-1, 62));
         buildNav();
     }
@@ -312,6 +450,7 @@ public class MainActivity extends ComponentActivity {
         addNavItem("home", "⌂", "Beranda");
         addNavItem("search", "⌕", "Jelajah");
         addNavItem("library", "▤", "Koleksi");
+        addNavItem("studio", "✦", "Studio");
         addNavItem("profile", "◉", "Saya");
     }
 
@@ -334,11 +473,14 @@ public class MainActivity extends ComponentActivity {
         if (body == null) return;
         body.removeAllViews();
         buildNav();
-        root.setBackgroundColor(pageBackground());
+        root.setBackground(pageBackgroundDrawable());
+        nav.setBackground(shape(surface(), LINE, 0));
+        applySystemBars();
         if (searchInput != null && "search".equals(tab)) searchInput.requestFocus();
         switch (tab) {
             case "search": showSearch(); break;
             case "library": showLibrary(); break;
+            case "studio": showStudio(); break;
             case "profile": showProfile(); break;
             default: showHome(); break;
         }
@@ -456,14 +598,11 @@ public class MainActivity extends ComponentActivity {
         TextView customize = label("PERSONALISASI", 11, accent(), true);
         customize.setPadding(0, dp(22), 0, dp(10));
         body.addView(customize);
-        addCycleSetting("Tema aplikasi", "Pilih gelap, AMOLED, atau terang.", "theme",
-                new String[]{"dark", "amoled", "light"}, new String[]{"Gelap", "AMOLED", "Terang"});
-        addCycleSetting("Latar belakang", "Pilih nuansa dasar halaman.", "background",
-                new String[]{"midnight", "ocean", "aurora", "ember"}, new String[]{"Midnight", "Ocean", "Aurora", "Ember"});
-        addCycleSetting("Warna aksen", "Ubah warna ikon dan tombol.", "accent",
-                new String[]{"blue", "cyan", "violet", "orange", "green"}, new String[]{"Biru", "Cyan", "Ungu", "Oranye", "Hijau"});
-        addCycleSetting("Bingkai avatar", "Atur border avatar profil.", "avatar_frame",
-                new String[]{"glow", "gradient", "solid", "none"}, new String[]{"Glow", "Gradient", "Solid", "Tanpa border"});
+        body.addView(action("✦  Buka Studio Personalisasi ARYANZZ", accent(), Color.WHITE,
+                () -> renderTab("studio")), lp(-1, 48));
+        TextView studioHint = label("Atur warna, tema, border, background, efek animasi, dan avatar langsung di aplikasi.", 11, secondaryText(), false);
+        studioHint.setPadding(dp(2), dp(7), dp(2), dp(12));
+        body.addView(studioHint);
 
         LinearLayout avatarActions = row();
         avatarActions.addView(action("Pilih avatar", surface(), accent(), this::chooseAvatar), weightLp());
@@ -477,6 +616,343 @@ public class MainActivity extends ComponentActivity {
         about.setPadding(0, dp(22), 0, dp(8));
         body.addView(about);
         notice("Aplikasi independen ARYANZZ", "Bukan aplikasi resmi YouTube dan tidak berafiliasi dengan Google. Pemutar resmi YouTube tetap menampilkan kontrol dan iklan sesuai kebijakan YouTube.");
+    }
+
+    private void showStudio() {
+        sectionTitle("Studio Personalisasi", "Bangun tampilan ARYANZZ Tube dengan warna, border, background, avatar, dan efek pilihanmu.");
+
+        studioPreview = column();
+        studioPreview.setPadding(dp(18), dp(17), dp(18), dp(17));
+        studioPreview.setMinimumHeight(dp(148));
+        TextView eyebrow = label("LIVE DESIGN PREVIEW", 10, accent(), true);
+        studioPreview.addView(eyebrow);
+        studioPreviewTitle = label("ARYANZZ TUBE", 23, Color.WHITE, true);
+        studioPreviewTitle.setPadding(0, dp(7), 0, dp(3));
+        studioPreview.addView(studioPreviewTitle);
+        studioPreviewMeta = label("Satu identitas visual. Semua pilihan tersimpan di perangkat.", 12, Color.rgb(220, 230, 245), false);
+        studioPreview.addView(studioPreviewMeta);
+        studioPreviewButton = action("TOMBOL CONTOH", accent(), Color.WHITE, () -> toast("Ini pratinjau tombol ARYANZZ Tube."));
+        LinearLayout.LayoutParams previewButtonParams = lp(-2, 38);
+        previewButtonParams.topMargin = dp(13);
+        studioPreview.addView(studioPreviewButton, previewButtonParams);
+        body.addView(studioPreview, lp(-1, -2));
+        updateStudioPreview();
+        applyStudioMotion(studioPreview);
+
+        LinearLayout presetCard = studioCard("Preset tampilan", "Pilih satu gaya ARYANZZ, lalu ubah setiap warna sesuai seleramu.");
+        LinearLayout presetTop = row();
+        presetTop.addView(studioPresetButton("Midnight", "#8b5cf6", "#080d1c", "#111c33"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        presetTop.addView(studioPresetButton("Ocean", "#25b9df", "#061521", "#102b40"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout presetBottom = row();
+        presetBottom.addView(studioPresetButton("Violet", "#b36cff", "#10091f", "#24143b"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        presetBottom.addView(studioPresetButton("Emerald", "#36c99a", "#071a17", "#102c27"), new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout.LayoutParams presetRowParams = lp(-1, 44);
+        presetRowParams.bottomMargin = dp(8);
+        presetCard.addView(presetTop, presetRowParams);
+        presetCard.addView(presetBottom, lp(-1, 44));
+        body.addView(presetCard);
+
+        LinearLayout colors = studioCard("Color Studio", "Pilih warna sendiri dengan palet cepat atau masukkan kode HEX.");
+        addStudioColorSetting(colors, "Warna aksen", "accent_hex", "#8b5cf6");
+        addStudioColorSetting(colors, "Warna latar", "background_hex", "#080d1c");
+        addStudioColorSetting(colors, "Warna panel", "surface_hex", "#111c33");
+        addStudioColorSetting(colors, "Warna border", "design_border_color", "#38536b");
+        addStudioColorSetting(colors, "Background utama", "design_bg_a", "#101b2b");
+        addStudioColorSetting(colors, "Background kedua", "design_bg_b", "#1a3046");
+        body.addView(colors);
+
+        LinearLayout advanced = studioCard("Advanced Design Studio", "Atur garis tepi, radius, pola latar, dan efek gerak. Perubahan diterapkan ke komponen native aplikasi.");
+        addStudioChoice(advanced, "Mode layar", "Gelap, AMOLED, atau terang.", "theme",
+                new String[]{"dark", "amoled", "light"}, new String[]{"Gelap", "AMOLED", "Terang"});
+        addStudioChoice(advanced, "Gaya border", "Solid, dashed, double, dotted, groove, atau tanpa border.", "design_border_style",
+                new String[]{"solid", "dashed", "double", "dotted", "groove", "none"},
+                new String[]{"Solid", "Dashed", "Double", "Dotted", "Groove", "Tanpa border"});
+        addStudioSlider(advanced, "Ketebalan border", "Atur ketebalan garis tepi.", "design_border_width", 0, 6, 1, " px", false);
+        addStudioSlider(advanced, "Sudut / radius", "Atur kebulatan kartu dan panel.", "design_radius", 8, 32, 18, " px", false);
+        addStudioChoice(advanced, "Model background", "Pilih pola visual untuk latar aplikasi.", "design_bg_style",
+                new String[]{"gradient", "solid", "aurora", "grid", "dots", "glass", "animated"},
+                new String[]{"Gradient", "Solid", "Aurora", "Grid", "Dots", "Glass", "Animated gradient"});
+        addStudioChoice(advanced, "Efek gerak", "Pilih animasi halus pada pratinjau studio.", "design_effect",
+                new String[]{"none", "float", "pulse", "shimmer", "scan"},
+                new String[]{"Tanpa efek", "Floating", "Pulse", "Shimmer", "Scan line"});
+        addStudioSlider(advanced, "Kecepatan animasi", "0,5× sampai 2×.", "design_speed_tenths", 5, 20, 10, "×", true);
+        addStudioSlider(advanced, "Intensitas efek", "Atur kekuatan efek dari 0 sampai 100 persen.", "design_intensity", 0, 100, 42, "%", false);
+        Switch motion = new Switch(this);
+        motion.setText("Animasi antarmuka");
+        motion.setTextColor(primaryText());
+        motion.setTextSize(13);
+        motion.setChecked(prefs.getBoolean("motion_enabled", true));
+        motion.setOnCheckedChangeListener((button, checked) -> {
+            prefs.edit().putBoolean("motion_enabled", checked).apply();
+            applyStudioMotion(studioPreview);
+            if (studioStatus != null) studioStatus.setText(checked ? "Animasi antarmuka aktif." : "Animasi antarmuka dinonaktifkan.");
+        });
+        LinearLayout motionRow = row();
+        motionRow.addView(label("Animasi antarmuka", 13, primaryText(), true), new LinearLayout.LayoutParams(0, dp(46), 1));
+        motionRow.addView(motion, lp(-2, 46));
+        advanced.addView(motionRow);
+        body.addView(advanced);
+
+        LinearLayout avatar = studioCard("Avatar & bingkai", "Gunakan foto pilihanmu dan atur bingkai avatar profil.");
+        addStudioChoice(avatar, "Bingkai avatar", "Pilih gaya border untuk avatar.", "avatar_frame",
+                new String[]{"glow", "gradient", "solid", "none"},
+                new String[]{"Glow", "Gradient", "Solid", "Tanpa border"});
+        LinearLayout avatarActions = row();
+        avatarActions.addView(action("Pilih foto avatar", surface(), accent(), this::chooseAvatar),
+                new LinearLayout.LayoutParams(0, dp(42), 1));
+        avatarActions.addView(action("Hapus avatar", surface(), secondaryText(), () -> {
+            prefs.edit().remove("avatar_uri").apply();
+            renderTab("studio");
+        }), new LinearLayout.LayoutParams(0, dp(42), 1));
+        avatar.addView(avatarActions);
+        body.addView(avatar);
+
+        studioStatus = label("Ubah pengaturan untuk melihat pratinjau, lalu tekan Terapkan ke ARYANZZ Tube.", 11, secondaryText(), false);
+        studioStatus.setPadding(dp(2), dp(9), dp(2), dp(8));
+        body.addView(studioStatus);
+        body.addView(action("Terapkan ke ARYANZZ Tube", accent(), Color.WHITE, this::applyStudioAppearance), lp(-1, 48));
+        LinearLayout.LayoutParams resetParams = lp(-1, 44);
+        resetParams.topMargin = dp(8);
+        body.addView(action("Reset Studio", surface(), accent(), this::resetStudio), resetParams);
+        body.addView(label("Pengaturan personalisasi disimpan lokal di perangkat. Foto avatar tidak diunggah ke server ARYANZZ.", 10, secondaryText(), false), lp(-1, -2));
+    }
+
+    private LinearLayout studioCard(String title, String description) {
+        LinearLayout card = column();
+        card.setPadding(dp(13), dp(13), dp(13), dp(13));
+        card.setBackground(shape(surface(), LINE, 18));
+        card.addView(label(title, 15, primaryText(), true));
+        TextView sub = label(description, 11, secondaryText(), false);
+        sub.setPadding(0, dp(3), 0, dp(11));
+        card.addView(sub);
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.topMargin = dp(12);
+        body.addView(card, params);
+        return card;
+    }
+
+    private TextView studioPresetButton(String title, String accentHex, String backgroundHex, String surfaceHex) {
+        TextView button = action(title, parseColorOr(accentHex, accent()), Color.WHITE, () -> {
+            prefs.edit()
+                    .putString("theme", "dark")
+                    .putBoolean("studio_custom_colors", true)
+                    .putString("accent_hex", accentHex)
+                    .putString("background_hex", backgroundHex)
+                    .putString("surface_hex", surfaceHex)
+                    .putString("design_bg_a", backgroundHex)
+                    .putString("design_bg_b", surfaceHex)
+                    .apply();
+            updateStudioPreview();
+            if (studioStatus != null) studioStatus.setText("Preset " + title + " dipilih. Tekan Terapkan untuk mengubah seluruh aplikasi.");
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), 1);
+        params.setMargins(dp(3), 0, dp(3), 0);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private void addStudioColorSetting(LinearLayout card, String title, String key, String fallback) {
+        LinearLayout item = row();
+        TextView name = label(title, 12, primaryText(), true);
+        item.addView(name, new LinearLayout.LayoutParams(0, dp(44), 1));
+        String current = prefs.getString(key, fallback);
+        TextView color = action(current.toUpperCase(), parseColorOr(current, accent()), Color.WHITE,
+                () -> chooseStudioColor(title, key, fallback));
+        item.addView(color, lp(126, 40));
+        card.addView(item, lp(-1, 46));
+    }
+
+    private void chooseStudioColor(String title, String key, String fallback) {
+        LinearLayout content = column();
+        content.setPadding(dp(12), dp(8), dp(12), dp(4));
+        content.addView(label("Masukkan kode HEX enam digit atau pilih warna cepat.", 12, secondaryText(), false));
+        EditText hex = new EditText(this);
+        hex.setSingleLine(true);
+        hex.setTextColor(primaryText());
+        hex.setHintTextColor(secondaryText());
+        hex.setHint("#RRGGBB");
+        hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        hex.setText(prefs.getString(key, fallback));
+        content.addView(hex, lp(-1, 48));
+        LinearLayout swatches = row();
+        String[] palette = new String[]{"#8b5cf6", "#25b9df", "#36c99a", "#ff9d57", "#ef75ac", "#f2c94c"};
+        for (String color : palette) {
+            TextView chip = action("●", Color.parseColor(color), Color.WHITE, () -> hex.setText(color));
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(0, dp(38), 1);
+            chipParams.setMargins(dp(2), dp(4), dp(2), dp(4));
+            swatches.addView(chip, chipParams);
+        }
+        content.addView(swatches);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(content)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Simpan", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String value = hex.getText().toString().trim();
+            if (!value.matches("#[0-9a-fA-F]{6}")) {
+                hex.setError("Gunakan format #RRGGBB");
+                return;
+            }
+            SharedPreferences.Editor editor = prefs.edit().putString(key, value.toLowerCase());
+            if ("accent_hex".equals(key) || "background_hex".equals(key) || "surface_hex".equals(key)) {
+                editor.putBoolean("studio_custom_colors", true);
+            }
+            editor.apply();
+            updateStudioPreview();
+            if (studioStatus != null) studioStatus.setText(title + " diperbarui. Tekan Terapkan untuk memakai perubahan.");
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+
+    private void addStudioChoice(LinearLayout card, String title, String description, String key, String[] values, String[] names) {
+        LinearLayout item = column();
+        item.setPadding(0, dp(5), 0, dp(7));
+        item.addView(label(title, 13, primaryText(), true));
+        item.addView(label(description, 10, secondaryText(), false), lp(-1, -2));
+        String current = prefs.getString(key, values[0]);
+        int selected = 0;
+        for (int i = 0; i < values.length; i++) if (values[i].equals(current)) selected = i;
+        final int selectedIndex = selected;
+        item.addView(action("Saat ini: " + names[selectedIndex] + "  ·  Ubah", surface(), accent(), () -> {
+            new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, selectedIndex, (dialog, which) -> {
+                SharedPreferences.Editor editor = prefs.edit().putString(key, values[which]);
+                if ("theme".equals(key)) editor.putBoolean("studio_custom_colors", false);
+                editor.apply();
+                dialog.dismiss();
+                renderTab("studio");
+            }).setNegativeButton("Batal", null).show();
+        }), lp(-1, 40));
+        card.addView(item, lp(-1, -2));
+    }
+
+    private void addStudioSlider(LinearLayout card, String title, String description, String key,
+                                 int min, int max, int defaultValue, String suffix, boolean tenths) {
+        LinearLayout item = column();
+        item.setPadding(0, dp(5), 0, dp(8));
+        LinearLayout heading = row();
+        heading.addView(label(title, 12, primaryText(), true), new LinearLayout.LayoutParams(0, dp(28), 1));
+        TextView value = label("", 12, accent(), true);
+        value.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        heading.addView(value, lp(66, 28));
+        item.addView(heading);
+        item.addView(label(description, 10, secondaryText(), false), lp(-1, -2));
+        SeekBar seek = new SeekBar(this);
+        int current = prefs.getInt(key, defaultValue);
+        current = Math.max(min, Math.min(max, current));
+        seek.setMax(max - min);
+        seek.setProgress(current - min);
+        value.setText(studioSliderLabel(current, suffix, tenths));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                int actual = min + progress;
+                prefs.edit().putInt(key, actual).apply();
+                value.setText(studioSliderLabel(actual, suffix, tenths));
+                updateStudioPreview();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        item.addView(seek, lp(-1, 42));
+        card.addView(item, lp(-1, -2));
+    }
+
+    private String studioSliderLabel(int value, String suffix, boolean tenths) {
+        if (tenths) return String.format(java.util.Locale.US, "%.1f%s", value / 10f, suffix);
+        return value + suffix;
+    }
+
+    private void updateStudioPreview() {
+        if (studioPreview == null) return;
+        int a = prefs.getBoolean("studio_custom_colors", false)
+                ? parseColorOr(prefs.getString("background_hex", "#080d1c"), pageBackground()) : pageBackground();
+        int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
+        GradientDrawable preview = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{a, b});
+        preview.setCornerRadius(dp(prefs.getInt("design_radius", 18)));
+        int width = prefs.getInt("design_border_width", 1);
+        String borderStyle = prefs.getString("design_border_style", "solid");
+        if (width > 0 && !"none".equals(borderStyle)) {
+            int border = parseColorOr(prefs.getString("design_border_color", "#38536b"), LINE);
+            if ("dashed".equals(borderStyle)) preview.setStroke(dp(width), border, dp(7), dp(4));
+            else if ("dotted".equals(borderStyle)) preview.setStroke(dp(width), border, dp(2), dp(4));
+            else preview.setStroke(dp("double".equals(borderStyle) ? Math.max(2, width * 2) : width), border);
+        }
+        studioPreview.setBackground(preview);
+        if (studioPreviewTitle != null) studioPreviewTitle.setTextColor(Color.WHITE);
+        if (studioPreviewMeta != null) studioPreviewMeta.setTextColor(Color.rgb(224, 233, 247));
+        if (studioPreviewButton != null) studioPreviewButton.setBackground(shape(accent(), 0, 13));
+    }
+
+    private void applyStudioMotion(View target) {
+        if (studioMotionAnimator != null) {
+            studioMotionAnimator.cancel();
+            studioMotionAnimator = null;
+        }
+        if (target == null) return;
+        target.setTranslationY(0f);
+        target.setScaleX(1f);
+        target.setScaleY(1f);
+        target.setAlpha(1f);
+        if (!prefs.getBoolean("motion_enabled", true)) return;
+        String effect = prefs.getString("design_effect", "none");
+        float intensity = prefs.getInt("design_intensity", 42) / 100f;
+        float speed = Math.max(0.5f, prefs.getInt("design_speed_tenths", 10) / 10f);
+        ObjectAnimator animator;
+        if ("float".equals(effect)) {
+            float distance = dp(2f + intensity * 5f);
+            animator = ObjectAnimator.ofFloat(target, View.TRANSLATION_Y, 0f, -distance, 0f);
+        } else if ("pulse".equals(effect)) {
+            float scale = 1f + 0.006f + intensity * 0.025f;
+            animator = ObjectAnimator.ofFloat(target, View.SCALE_X, 1f, scale, 1f);
+            target.setPivotX(target.getWidth() / 2f);
+            target.setPivotY(target.getHeight() / 2f);
+        } else if ("shimmer".equals(effect)) {
+            animator = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, Math.max(0.76f, 1f - intensity * 0.24f), 1f);
+        } else if ("scan".equals(effect)) {
+            float distance = dp(1f + intensity * 3f);
+            animator = ObjectAnimator.ofFloat(target, View.TRANSLATION_Y, 0f, distance, 0f);
+        } else if ("animated".equals(prefs.getString("design_bg_style", ""))) {
+            animator = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, 0.94f, 1f);
+        } else {
+            return;
+        }
+        animator.setDuration((long) (2600f / speed));
+        animator.setRepeatCount(ValueAnimator.INFINITE);
+        animator.setRepeatMode(ValueAnimator.RESTART);
+        animator.start();
+        studioMotionAnimator = animator;
+    }
+
+    private void applyStudioAppearance() {
+        prefs.edit().putBoolean("design_enabled", true).apply();
+        renderTab(currentTab);
+        toast("Personalisasi ARYANZZ Tube berhasil diterapkan.");
+    }
+
+    private void resetStudio() {
+        prefs.edit()
+                .putString("theme", "dark")
+                .putBoolean("studio_custom_colors", true)
+                .putString("accent_hex", "#8b5cf6")
+                .putString("background_hex", "#080d1c")
+                .putString("surface_hex", "#111c33")
+                .putString("design_border_style", "solid")
+                .putString("design_border_color", "#38536b")
+                .putInt("design_border_width", 1)
+                .putInt("design_radius", 18)
+                .putString("design_bg_style", "gradient")
+                .putString("design_bg_a", "#101b2b")
+                .putString("design_bg_b", "#1a3046")
+                .putString("design_effect", "none")
+                .putInt("design_speed_tenths", 10)
+                .putInt("design_intensity", 42)
+                .putBoolean("motion_enabled", true)
+                .putBoolean("design_enabled", true)
+                .apply();
+        renderTab("studio");
     }
 
     private void addCycleSetting(String title, String description, String key, String[] values, String[] names) {
@@ -1019,7 +1495,7 @@ public class MainActivity extends ComponentActivity {
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } catch (Exception ignored) {}
             prefs.edit().putString("avatar_uri", uri.toString()).apply();
-            renderTab("profile");
+            renderTab(currentTab);
         }
     }
 
@@ -1076,6 +1552,7 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        if (studioMotionAnimator != null) studioMotionAnimator.cancel();
         io.shutdownNow();
     }
 }
