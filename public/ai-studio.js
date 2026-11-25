@@ -1592,16 +1592,7 @@ document.addEventListener("keydown",event=>{
 syncModeChooser();
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
-modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();renderModelPicker();updateCredits(credits);updateCost();void saveAiSettings();});
-window.addEventListener("aryanzz:ai-wallet-updated",renderModelPicker);
-window.addEventListener("aryanzz:membership-updated",()=>setTimeout(renderModelPicker,100));
-modelTrigger?.addEventListener("click",()=>openModelPicker(modelMenu?.hidden===true));
-document.addEventListener("pointerdown",event=>{
- if(modelMenu&&!modelMenu.hidden&&!modelPicker?.contains(event.target))closeModelPicker();
-});
-document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&modelMenu&&!modelMenu.hidden){closeModelPicker();modelTrigger?.focus();}
-});
+modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();updateCredits(credits);updateCost();void saveAiSettings();});
 providerChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 $("aryAiProviderSave").addEventListener("click",()=>void saveAiSettings());
 $("aryAiSettingsOpen").addEventListener("click",()=>void openGatewaySettings());
