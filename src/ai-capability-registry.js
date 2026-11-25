@@ -358,7 +358,7 @@ export const UNIVERSAL_INTELLIGENCE_GROUP_IDS=Object.freeze(definitions.map(row=
 export const CAPABILITY_MATCHER_IDS=Object.freeze(Object.keys(matchers));
 export function capabilityTaskGuidance(prompt,env={}){
  const text=String(prompt||"");
- const ids=CAPABILITY_MATCHER_IDS.filter(id=>matchers[id].test(text)).slice(0,7);
+ const ids=CAPABILITY_MATCHER_IDS.filter(id=>matchers[id].test(text)).slice(0,12);
  if(!ids.length)return "";
  const catalog=capabilityCatalog(env),statusById=new Map(catalog.map(item=>[item.id,item]));
  const rows=definitions.filter(row=>ids.includes(row[0])).map(row=>{
