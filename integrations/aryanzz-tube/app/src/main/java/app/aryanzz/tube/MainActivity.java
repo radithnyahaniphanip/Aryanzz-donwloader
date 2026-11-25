@@ -1575,6 +1575,17 @@ public class MainActivity extends ComponentActivity {
             } catch (Exception error) {
                 videoError = safeMessage(error);
             }
+            if (parsedVideos.isEmpty() && (token != null || !API_KEY.trim().isEmpty())) {
+                try {
+                    String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
+                            + URLEncoder.encode(query, "UTF-8");
+                    if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                    JSONObject result = requestJson(url, token);
+                    parsedVideos = parseVideos(result, true);
+                } catch (Exception error) {
+                    if (videoError.isEmpty()) videoError = safeMessage(error);
+                }
+            }
             try {
                 String endpoint = DONGHUA_CATALOG_API + "?page=1&q=" + URLEncoder.encode(query, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
