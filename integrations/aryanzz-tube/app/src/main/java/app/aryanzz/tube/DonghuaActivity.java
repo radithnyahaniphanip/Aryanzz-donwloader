@@ -1,6 +1,7 @@
 package app.aryanzz.tube;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -40,6 +41,7 @@ public class DonghuaActivity extends Activity {
     private boolean episodePage = false;
     private boolean playerExtracted = false;
     private String initialTarget = "";
+    private String requestedTitle = "Anime & Donghua";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +50,8 @@ public class DonghuaActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         buildPlayerShell();
 
+        requestedTitle = getIntent().getStringExtra("title");
+        if (requestedTitle == null || requestedTitle.trim().isEmpty()) requestedTitle = "Anime & Donghua";
         String requested = getIntent().getStringExtra("url");
         String target = isAllowedPage(requested) ? requested : DEFAULT_URL;
         initialTarget = target;
@@ -235,8 +239,16 @@ public class DonghuaActivity extends Activity {
                 if (isSafePlayerUrl(source)) {
                     playerExtracted = true;
                     playerReady = true;
-                    pageTitle.setText("ARYANZZ PLAYER");
                     Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
+                    if ("VIDEO".equals(kind) && isDirectMediaUrl(source)) {
+                        Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
+                        player.putExtra("stream_url", source);
+                        player.putExtra("video_title", requestedTitle);
+                        startActivity(player);
+                        finish();
+                        return;
+                    }
+                    pageTitle.setText("ARYANZZ PLAYER");
                     view.setVisibility(View.VISIBLE);
                     view.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
                     return;
@@ -271,6 +283,22 @@ public class DonghuaActivity extends Activity {
                     && uri.getUserInfo() == null
                     && !host.equalsIgnoreCase("localhost")
                     && !host.endsWith(".local");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean isDirectMediaUrl(String raw) {
+        try {
+            Uri uri = Uri.parse(raw);
+            String path = uri.getPath();
+            String query = uri.getQuery();
+            String lowerPath = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
+            String lowerQuery = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
+            return lowerPath.endsWith(".m3u8") || lowerPath.endsWith(".mp4")
+                    || lowerPath.endsWith(".m4v") || lowerPath.endsWith(".mpd")
+                    || lowerPath.endsWith(".webm") || lowerQuery.contains("format=m3u8")
+                    || lowerQuery.contains("type=video");
         } catch (Exception ignored) {
             return false;
         }
