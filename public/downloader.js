@@ -2066,7 +2066,7 @@ function socialNetworkPlan(selected=0){
           status.textContent=state.status==="processing"
             ?"Server sedang mengambil dan menggabungkan MP4 "+select.value+"p · "+Math.round(meter.value)+"%"
             :state.status==="ready"?"MP4 asli berhasil dibuat · dikirim ke pengunduh Chrome."
-            :state.status==="failed"?"Server menolak atau gagal memproses: "+String(state.error||"Tidak tersedia.").slice(0,150)
+            :state.status==="failed"?"Server gagal ["+String(state.errorCode||"YOUTUBE_HD_ERROR")+"]: "+String(state.error||"Tidak tersedia.").slice(0,120)+(state.retryable===false?" Tidak ada retry otomatis; gunakan opsi resmi.":" Coba lagi setelah jeda.")
             :"Menunggu proses MP4 di server…";
           if(state.status==="ready"){
             const actual=Number(state.actualHeight);
@@ -2075,7 +2075,7 @@ function socialNetworkPlan(selected=0){
               throw Error("Server belum memverifikasi tinggi piksel MP4 yang sebenarnya. File ditahan, jangan salah beri label "+expected+"p.");
             final=state;break;
           }
-          if(state.status==="failed")throw new Error(state.error||"Ekstraksi server gagal.");
+          if(state.status==="failed")throw new Error((state.errorCode?"["+state.errorCode+"] ":"")+(state.error||"Ekstraksi server gagal.")+(state.retryable===false?" Gunakan pemutar atau opsi resmi; tidak ada retry otomatis.":" Coba lagi setelah jeda."));
         }
         if(!final)throw new Error("Batas waktu pekerjaan MP4 terlampaui. Jangan mengulangi terlalu sering.");
         readyLink.href=base+"/file";
