@@ -109,7 +109,7 @@ const validCalendar=await executeConnectorAction(env,calendarDb,user.id,"calenda
 assert.equal(validCalendar.requiresConfirmation,true);
 assert.equal(validCalendar.pending.action,"calendar.create");
 const oversizedSheet=await executeConnectorAction(env,emptyDb,user.id,"sheets.update",{
- spreadsheetId:"12345678901234567890",range:"Sheet1!A1",values:[["x".repeat(6001)]]
+ spreadsheetId:"12345678901234567890",range:"Sheet1!A1:G1",values:[Array.from({length:7},()=>"x".repeat(900))]
 });
 assert.equal(oversizedSheet.ok,false,"Spreadsheet writes must remain fully reviewable before confirmation");
 assert.match(oversizedSheet.error,/6.000 karakter/);
