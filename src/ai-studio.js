@@ -763,7 +763,11 @@ export async function handleAIStudio(request,env){
   let thread=null;
   if(rawId){if(!isId(rawId))return reply({ok:false,error:"ID percakapan tidak valid."},400);
    thread=await ownerThread(db,user,rawId);if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);}
-  const prior=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
+  const priorRows=thread?(await db.prepare("SELECT role,content FROM ai_messages WHERE thread_id=?1 ORDER BY created_at DESC LIMIT 60").bind(thread.id).all()).results||[]:[];
+   // A legacy protected prompt may exist from before this security gate. If found,
+   // discard that thread context rather than feeding a prior extraction attempt
+   // (or its response) back into any provider on a later turn.
+   const prior=priorRows.some(row=>row.role==="user"&&classifyProtectedPromptRequest(row.content))?[]:priorRows;
   const taskText=!file?contextualTaskText(text,prior):text;
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
