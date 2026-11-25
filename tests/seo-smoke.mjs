@@ -121,10 +121,10 @@ assert.ok(youtubeApp.includes('data-choice="avatar"') && youtubeApp.includes('da
 assert.ok(youtubeApp.includes('id="quality"') && youtubeApp.includes('id="backgroundPlay"') && youtubeApp.includes('data-choice="sponsor"'), "Personalization studio must include player preference controls");
 assert.ok(youtubeApp.includes("localStorage") && youtubeApp.includes("ARYANZZ YouTube"), "Personalization preferences must be stored locally in the browser");
 assert.ok(youtubeApp.includes("belum diterapkan ke APK"), "The page must disclose that web preview settings are not yet applied to the APK");
-const personalizationScript = youtubeApp.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+const personalizationScript = youtubeApp.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
 assert.ok(personalizationScript, "Personalization page must include its controller script");
 new Function(personalizationScript);
-assert.ok(!/fetch\\s*\\(/i.test(personalizationScript), "Avatar personalization must not upload user images to a remote server");
+assert.ok(!/fetch\s*\(/i.test(personalizationScript), "Avatar personalization must not upload user images to a remote server");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
 for (const path of ["/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
