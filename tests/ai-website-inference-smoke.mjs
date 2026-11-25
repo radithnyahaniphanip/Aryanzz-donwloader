@@ -27,9 +27,12 @@ assert.equal(website.title,"ARYANZZ Downloader");
 assert.ok(website.text.includes("Alat kreatif"));
 assert.ok(!website.text.includes("alert("),"Script content should not be included");
 const aiHtml=read("public/index.html"),css=read("public/ai-chat-modern.css"),client=read("public/ai-studio.js");
-for(const id of ["aryAiAdvanced","aryAiAdvancedSummary","aryAiToolsToggle","aryAiPlugins","aryAiSaveCode","aryAiRunCode","aryAiCodePreview"]){
+for(const id of ["aryAiAdvanced","aryAiToolsToggle","aryAiPlugins","aryAiSaveCode","aryAiRunCode","aryAiCodePreview"]){
  assert.ok(aiHtml.includes('id="'+id+'"'),"Modern AI UI element missing "+id);
 }
+assert.ok(aiHtml.includes('id="aryAiModel"')&&aiHtml.includes('<option value="ary22" selected>ARYANZZ AI</option>')&&
+ aiHtml.includes('id="aryAiEffort"')&&aiHtml.includes('<option value="high" selected>Otomatis</option>'),
+ "Unified chat UI must keep one model and automatic reasoning without a tier picker");
 assert.ok(aiHtml.includes("/ai-tools-catalog.js")&&aiHtml.includes("/ai-chat-modern.css"));
 assert.ok(css.includes("#aiStudio .ary-ai-compact-toolbar"));
 assert.ok(client.includes('postLiveChat({')&&client.includes('application/x-ndjson')&&client.includes("aryAiCodePreview"));
