@@ -491,13 +491,29 @@ async function disconnectRequest(request,env,db,user){
  const connector=String(body&&body.connector||""),item=CONNECTORS.find(x=>x.id===connector);
  if(!item)return json({ok:false,error:"Connector tidak dikenal."},400);
  const row=await connectionRow(db,user.id,item.provider);
+ let providerRevoked=!row;
  if(row){
-  if(item.provider==="google"){
-   try{const token=await decryptValue(env,row.token_cipher,row.token_iv);if(token.access_token)await fetch("https://oauth2.googleapis.com/revoke?token="+encodeURIComponent(token.access_token),{method:"POST",signal:AbortSignal.timeout(8000)});}catch{}
-  }
+  try{
+   const token=await decryptValue(env,row.token_cipher,row.token_iv);
+   if(item.provider==="google"&&token.access_token){
+    const response=await fetch("https://oauth2.googleapis.com/revoke?token="+encodeURIComponent(token.access_token),{
+     method:"POST",signal:AbortSignal.timeout(8000),cache:"no-store"
+    });
+    providerRevoked=response.ok;
+   }else if(item.provider==="github"&&token.access_token&&env.GITHUB_OAUTH_CLIENT_ID&&env.GITHUB_OAUTH_CLIENT_SECRET){
+    const credentials=btoa(String(env.GITHUB_OAUTH_CLIENT_ID)+":"+String(env.GITHUB_OAUTH_CLIENT_SECRET));
+    const response=await fetch("https://api.github.com/applications/"+encodeURIComponent(String(env.GITHUB_OAUTH_CLIENT_ID))+"/grant",{
+     method:"DELETE",headers:{authorization:"Basic "+credentials,accept:"application/vnd.github+json",
+      "content-type":"application/json","x-github-api-version":"2026-03-10","user-agent":"ARYANZZ-AI"},
+     body:JSON.stringify({access_token:token.access_token}),signal:AbortSignal.timeout(8000),cache:"no-store"
+    });
+    providerRevoked=response.status===204;
+   }
+  }catch{providerRevoked=false;}
+  // Remove the local encrypted token even if the upstream revoke endpoint is unavailable.
   await db.prepare("DELETE FROM ai_connector_connections WHERE user_id=?1 AND provider=?2").bind(user.id,item.provider).run();
  }
- return json({ok:true,disconnected:item.provider});
+ return json({ok:true,disconnected:item.provider,providerRevoked});
 }
 async function actionRequest(request,env,db,user){
  const url=new URL(request.url);
