@@ -250,10 +250,6 @@ function updateCost(){
  const image=referenceEdit||selectedMode==="image",video=!referenceEdit&&selectedMode==="video",voice=!referenceEdit&&selectedMode==="voice",music=!referenceEdit&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- const externalReady=ownerGatewayAccess||membership.active||freeExternalChatEnabled;
- const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
- const autoMayUseExternal=externalReady&&anyExternal;
- const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
  const chatCost=0;
  const exactMath=!image&&!video&&!voice&&!music&&
   !window.ARYANZZComposerAttachment?.current()?.kind&&
@@ -1621,7 +1617,6 @@ $("aryAiSelectAll")?.addEventListener("click",()=>{
 $("aryAiDeleteSelected")?.addEventListener("click",()=>void deleteSelectedThreads());
 const openMembership=()=>{if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("membership");};
 $("aryAiBuyCredits").addEventListener("click",openMembership);
-$("aryAiTierUpgrade")?.addEventListener("click",openMembership);
 $("aryAiProfileTopUp").addEventListener("click",openMembership);
 $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
