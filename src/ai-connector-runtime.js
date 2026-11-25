@@ -86,12 +86,21 @@ export async function getAiConnectorCatalog(env,db,userId){
  await ensureConnectorTables(db);
  const rows=await db.prepare("SELECT provider,account_email,scopes_json FROM ai_connector_connections WHERE user_id=?1").bind(userId).all();
  const map=new Map((rows.results||[]).map(row=>[row.provider,row]));
- const implemented=CONNECTORS.map(item=>{
-  const row=map.get(item.provider),available=isConfigured(env,item.provider),connected=!!row&&hasRequiredScopes(row,item.id);
-  return {...item,available,connected,account:connected?String(row.account_email||""):null,
-   status:connected?"connected":available?"not_connected":"not_configured",
-   connectUrl:available?"/api/ai/connectors/"+item.provider+"/start?connector="+encodeURIComponent(item.id):null};
- });
+ const tokenReadable=new Map(),implemented=[];
+ for(const item of CONNECTORS){
+  const row=map.get(item.provider),available=isConfigured(env,item.provider);
+  let connected=!!row&&available&&hasRequiredScopes(row,item.id);
+  if(connected){
+   if(!tokenReadable.has(item.provider)){
+    try{await decryptValue(env,row.token_cipher,row.token_iv);tokenReadable.set(item.provider,true);}
+    catch{tokenReadable.set(item.provider,false);}
+   }
+   connected=tokenReadable.get(item.provider)===true;
+  }
+  implemented.push({...item,available,connected,account:connected?String(row.account_email||""):null,
+   status:connected?"connected":row&&available?"reconnect_required":available?"not_connected":"not_configured",
+   connectUrl:available?"/api/ai/connectors/"+item.provider+"/start?connector="+encodeURIComponent(item.id):null});
+ }
  const other=[
   ["Canva","🎨","Populer","Desain dan presentasi"],["ElevenLabs","▥","Baru & patut dicoba","Voice AI dan audio"],
   ["iCloud Mail","📨","Baru & patut dicoba","Email iCloud"],["iCloud Calendar","🗓️","Baru & patut dicoba","Kalender iCloud"],
