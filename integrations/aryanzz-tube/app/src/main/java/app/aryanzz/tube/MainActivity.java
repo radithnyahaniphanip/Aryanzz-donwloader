@@ -548,7 +548,37 @@ public class MainActivity extends ComponentActivity {
         sectionTitle("Temukan video", "Pilihan tontonan yang sedang ramai.");
         addCategoryChips();
         if (homeLoading && homeVideos.isEmpty()) {
-            notice("Menyiapkan beranda", "Sedang mengambil video pilihan. Tunggu sebentar atau coba     private void showDonghua() {
+            notice("Menyiapkan beranda", "Sedang mengambil video pilihan. Tunggu sebentar atau coba muat ulang.");
+            return;
+        }
+        if (homeVideos.isEmpty()) {
+            notice("Video belum tersedia", statusMessage.isEmpty() ? "Coba muat ulang beberapa saat lagi." : statusMessage);
+        } else {
+            addFeaturedVideo(homeVideos.get(0));
+            if (homeVideos.size() > 1) {
+                sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
+                addVideoList(homeVideos.subList(1, homeVideos.size()));
+            }
+        }
+        LinearLayout.LayoutParams refreshParams = lp(-1, 42);
+        refreshParams.topMargin = dp(4);
+        body.addView(action("Muat ulang rekomendasi", surface(), accent(), this::loadPopular), refreshParams);
+    }
+
+    private void showSearch() {
+        sectionTitle("Hasil pencarian", "");
+        if (searchLoading && videos.isEmpty()) {
+            notice("Sedang mencari", "Mencari video yang cocok dengan kata kunci kamu…");
+        } else if (!videos.isEmpty()) {
+            addVideoList(videos);
+        } else {
+            notice("Mulai mencari", statusMessage.isEmpty()
+                    ? "Masukkan judul, nama channel, musik, atau topik pada kolom pencarian di atas."
+                    : statusMessage);
+        }
+    }
+
+    private void showDonghua() {
         sectionTitle("Anime & Donghua", "Katalog dan episode terbaru");
         LinearLayout searchRow = row();
         searchRow.setPadding(dp(10), 0, dp(5), 0);
@@ -704,32 +734,6 @@ public class MainActivity extends ComponentActivity {
         intent.putExtra("url", url);
         intent.putExtra("title", title);
         startActivity(intent);
-    }
-
-    private void openDonghuaPage(String url) {
-        Intent intent = new Intent(this, DonghuaActivity.class);
-        intent.putExtra("url", url);
-        startActivity(intent);
-    }
-
-, atau topik pada kolom pencarian di atas."
-                    : statusMessage);
-        }
-    }
-
-    private void showDonghua() {
-        sectionTitle("Anime & Donghua", "");
-        notice("Katalog langsung", "Judul dan episode dibuka dari situs sumber. Episode baru akan tampil setelah sumber diperbarui dan halaman disegarkan; APK tidak perlu diinstal ulang.");
-        body.addView(action("▶  Episode terbaru", accent(), Color.WHITE,
-                () -> openDonghuaPage(DONGHUA_LATEST_URL)), lp(-1, 46));
-        LinearLayout.LayoutParams scheduleParams = lp(-1, 44);
-        scheduleParams.topMargin = dp(9);
-        body.addView(action("Jadwal tayang", surface(), accent(),
-                () -> openDonghuaPage("https://anichin.ro/schedule")), scheduleParams);
-        LinearLayout.LayoutParams catalogParams = lp(-1, 44);
-        catalogParams.topMargin = dp(8);
-        body.addView(action("Semua anime & donghua", surface(), accent(),
-                () -> openDonghuaPage("https://anichin.ro/anime")), catalogParams);
     }
 
     private void openDonghuaPage(String url) {
