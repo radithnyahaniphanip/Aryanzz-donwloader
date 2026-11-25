@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {
  getAiConnectorCatalog,connectorChatContext,connectorPlannerSystem,isConnectorIntent,
- parseConnectorPlan,executeConnectorAction,handleAiConnectorRoutes
+ parseConnectorPlan,executeConnectorAction,confirmPendingConnectorAction,handleAiConnectorRoutes
 } from "../src/ai-connector-runtime.js";
 import {
  capabilityCatalog,capabilityTaskGuidance,UNIVERSAL_INTELLIGENCE_GROUP_IDS,CAPABILITY_MATCHER_IDS
@@ -44,6 +44,11 @@ async function connectedRow(provider,scopes,accountId=provider+"-account"){
  return {provider,account_email:"owner@example.com",scopes_json:JSON.stringify(scopes),
   token_cipher:testB64url(new Uint8Array(cipher)),token_iv:testB64url(iv)};
 }
+const runtimeSource=readFileSync(new URL("../src/ai-connector-runtime.js",import.meta.url),"utf8");
+assert.ok(runtimeSource.includes('if(!scopeList.length)return fail("oauth_scopes_missing")'),
+ "OAuth must not infer granted scopes when the provider omits its scope response.");
+assert.ok(runtimeSource.includes("DELETE FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2 AND expires_at>=?3 RETURNING"),
+ "Pending writes must be claimed with one atomic delete before execution.");
 const catalog=await getAiConnectorCatalog({},emptyDb,user.id);
 assert.equal(catalog.length,35,"Directory preserves all third-party connector entries");
 assert.equal(catalog.find(x=>x.id==="gmail").available,false,"OAuth without server credentials must remain unavailable");
@@ -99,6 +104,55 @@ assert.equal(pending.requiresConfirmation,true,"Email sending must wait for expl
 assert.equal(pending.pending.action,"gmail.send");
 assert.match(pending.pending.summary,/recipient@example.com/);
 assert.equal(pending.pending.preview,"Baris pertama\nBaris kedua","The complete email body must be visible before confirmation");
+
+// Confirming a pending write must consume it atomically: concurrent clicks may
+// produce at most one provider-side write.
+function pendingStoreDb(connection){
+ let pending=null;
+ return {
+  prepare(sql){
+   let args=[];
+   return {
+    bind(...values){args=values;return this;},
+    async run(){
+     if(sql.includes("INSERT INTO ai_connector_pending_actions")){
+      pending={id:args[0],provider:args[2],action:args[3],payload_cipher:args[4],payload_iv:args[5],expires_at:args[6]};
+     }
+     return {success:true,meta:{changes:1}};
+    },
+    async all(){return {results:sql.includes("FROM ai_connector_connections")?[connection]:[]};},
+    async first(){
+     if(sql.includes("FROM ai_connector_connections"))return connection;
+     if(sql.includes("DELETE FROM ai_connector_pending_actions")&&pending&&
+       pending.id===args[0]&&args[1]===user.id&&pending.expires_at>=args[2]){
+      const claimed=pending;pending=null;return claimed;
+     }
+     return null;
+    }
+   };
+  }
+ };
+}
+const singleUseDb=pendingStoreDb(await connectedRow("google",googleScopes));
+const singleUseProposal=await executeConnectorAction(env,singleUseDb,user.id,"gmail.send",{
+ to:"recipient@example.com",subject:"One-use confirmation",body:"Only send once."
+});
+assert.equal(singleUseProposal.requiresConfirmation,true);
+const savedFetch=globalThis.fetch;let actualSends=0;
+try{
+ globalThis.fetch=async(url,options)=>{
+  assert.ok(String(url).includes("gmail.googleapis.com/gmail/v1/users/me/messages/send"));
+  assert.equal(options.method,"POST");actualSends++;
+  return Response.json({id:"sent-once",threadId:"thread-once"});
+ };
+ const attempts=await Promise.all([
+  confirmPendingConnectorAction(env,singleUseDb,user.id,singleUseProposal.pending.id),
+  confirmPendingConnectorAction(env,singleUseDb,user.id,singleUseProposal.pending.id)
+ ]);
+ assert.equal(attempts.filter(x=>x.ok&&x.sent).length,1,"Exactly one concurrent confirmation may send the email");
+ assert.equal(actualSends,1,"The provider must receive only one write request");
+}finally{globalThis.fetch=savedFetch;}
+
 const driveDb=mockDb([await connectedRow("google",[
  "https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"
 ])]);
