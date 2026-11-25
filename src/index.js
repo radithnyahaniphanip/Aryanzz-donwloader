@@ -4487,12 +4487,12 @@ const workerHandler = {async fetch(request,env){
       });
       if(!feedResponse.ok)return json({ok:false,error:"Pemeriksaan pembaruan belum tersedia."},503);
       const feed=await feedResponse.text();
-      const entries=Array.from(feed.matchAll(/<entry\b[^>]*>([\s\\S]*?)<\/entry>/gi),match=>match[1]);
+      const entries=Array.from(feed.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi),match=>match[1]);
       const entry=entries.find(item=>/<id[^>]*>[^<]*aryanzz-tube-\d+[^<]*<\/id>/i.test(item));
       const tagMatch=entry?.match(/<id[^>]*>[^<]*aryanzz-tube-(\d+)[^<]*<\/id>/i);
       if(!entry||!tagMatch)return json({ok:true,available:false,reason:"no_stable_release",currentVersionCode:0});
       const versionCode=Number(tagMatch[1]);
-      const titleMatch=entry.match(/<title[^>]*>([\s\\S]*?)<\/title>/i);
+      const titleMatch=entry.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       const publishedMatch=entry.match(/<published>([^<]+)<\/published>/i);
       const versionName=String(titleMatch?.[1]||("ARYANZZ Tube "+versionCode)).replace(/&amp;/g,"&").trim();
       return json({
