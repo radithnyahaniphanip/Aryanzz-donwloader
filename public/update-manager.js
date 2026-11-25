@@ -344,11 +344,11 @@ function showPublishedRelease(version,notes){
  if(!Array.isArray(notes)||!notes.length||document.getElementById("aryanzzReleaseAnnouncement"))return;
  const box=document.createElement("aside");box.id="aryanzzReleaseAnnouncement";
  box.setAttribute("role","status");box.setAttribute("aria-live","polite");
- box.style.cssText="position:fixed;z-index:99998;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:min(62dvh,560px);overflow:auto;display:grid;gap:10px;padding:15px;border:1px solid #647bb2;border-radius:17px;background:linear-gradient(145deg,#172746,#0b1729);color:#f4f7ff;box-shadow:0 16px 45px #000b;font:600 13px/1.45 system-ui,sans-serif";
+ box.style.cssText="position:fixed;z-index:99998;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:min(62dvh,560px);overflow:auto;display:grid;gap:10px;padding:15px;border:1px solid #647bb2;border-radius:17px;background:linear-gradient(145deg,#172746,#0b1729);color:#f4f7ff;box-shadow:0 16px 45px #000b;font:600 13px/1.45 system-ui,sans-serif;pointer-events:none";
  const head=document.createElement("div");head.style.cssText="display:flex;align-items:flex-start;justify-content:space-between;gap:10px";
  const title=document.createElement("strong");title.textContent="🎉 ARYANZZ baru diperbarui";
  const close=document.createElement("button");close.type="button";close.textContent="✕";close.setAttribute("aria-label","Tutup pengumuman pembaruan");
- close.style.cssText="flex:0 0 auto;border:1px solid #536b92;border-radius:9px;background:#203555;color:#fff;padding:5px 9px";
+ close.style.cssText="flex:0 0 auto;border:1px solid #536b92;border-radius:9px;background:#203555;color:#fff;padding:5px 9px;pointer-events:auto";
  head.append(title,close);
  const intro=document.createElement("p");intro.textContent="Versi "+version+" sudah aktif. Berikut ringkasan perubahan terbaru:";
  intro.style.cssText="margin:0;color:#c9d8ed;font-weight:500";
@@ -361,7 +361,7 @@ function showPublishedRelease(version,notes){
   row.append(name,body);list.append(row);
  }
  const view=document.createElement("button");view.type="button";view.textContent="Lihat catatan pembaruan";
- view.style.cssText="width:100%;border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850";
+ view.style.cssText="width:100%;border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850;pointer-events:auto";
  view.addEventListener("click",()=>{
   const bell=document.getElementById("aryNotifBell");
   if(bell){window.ARYANZZNotifications?.reloadReleaseNotes?.();bell.click();}
