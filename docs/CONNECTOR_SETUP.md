@@ -67,5 +67,6 @@ There are no delete, payment, permission-management, or arbitrary-URL actions. A
 - Deploy only after the validation workflow passes.
 - Open the live ARYANZZ site, connect a test account, verify one read action per provider, then verify each write action only after clicking its confirmation button.
 - Confirm that disconnecting a Google connector revokes the shared Google token and disconnects all Google Workspace entries for that ARYANZZ account.
+- Confirm that disconnecting GitHub revokes the OAuth grant at GitHub and deletes the encrypted local token. If provider revocation cannot be confirmed, the UI must tell the user to revoke ARYANZZ from GitHub account settings.
 
 The remaining catalog providers need their own official OAuth/API adapter, scoped permission model, action allowlist, tests, and production credentials before they can be marked available.
