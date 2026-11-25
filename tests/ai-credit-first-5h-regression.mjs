@@ -15,6 +15,8 @@ for(const effort of AI_EFFORTS){
 assert.equal(priceForAI(unified,effortOf("basic"),"chat"),0);
 assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'),
  "Chat ignores client model/effort and chooses the same server-side profile.");
+assert.ok(server.includes("const fallbackEngine=isUnmeteredChatProfile(profile)?null:"),
+ "The public chat engine must not switch to a different model on quota or capacity failures.");
 assert.ok(server.includes('const requestedProvider="aryanzz";let allowed=["aryanzz"],provider="aryanzz";'),
  "Chat must not silently change model/provider by account tier.");
 assert.ok(server.includes("if(unmeteredChat){freeMode=true;cost=0;reserved={refund:async()=>true};}"),
