@@ -33,3 +33,11 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 Video playback uses the official YouTube embedded player. YouTube may display its own advertising and player controls. This app does not remove/block those ads, download/cache YouTube audiovisual content, provide offline playback, or play YouTube audio in the background. The project adds original ARYANZZ navigation, local saved lists, and device-side personalization rather than copying YouTube's UI.
 
 ARYANZZ Tube is an independent application and is not an official YouTube or Google product.
+
+
+## In-app updates
+- The app checks `/api/tube/update` on launch and offers an update when a newer signed production release exists.
+- A user can also check manually from the profile screen. The app downloads the APK privately, verifies the SHA-256 digest when GitHub publishes one, and opens Android's package installer.
+- Android still requires the user to allow installation from ARYANZZ Tube and confirm the update. Silent installation is not available to ordinary sideloaded apps.
+- Automatic release publishing runs only on `main` and only when all four stable signing secrets are configured. The same private signing key must be used for every release so Android can update the installed app without uninstalling it.
+- Builds made with the temporary CI debug key are preview-only; they are not published to the in-app update feed. Configure the four signing secrets before installing the production build if you want future in-place updates.

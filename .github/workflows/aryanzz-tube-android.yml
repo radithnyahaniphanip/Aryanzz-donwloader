@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: aryanzz-tube-${{ github.ref_name }}
@@ -101,6 +101,25 @@ jobs:
           echo "- Android OAuth package: app.aryanzz.tube" >> "$GITHUB_STEP_SUMMARY"
           echo "- Signing certificate SHA-1: $SHA1" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/aryanzz-tube/signing-certificate.txt" | grep -E "SHA1:|SHA256:"
+      - name: Publish signed APK for in-app updates
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$ARYANZZ_BUILD_VARIANT" != "release" ]; then
+            echo "Skipping public release: stable Android signing secrets are not configured."
+            exit 0
+          fi
+          VERSION_CODE="$GITHUB_RUN_NUMBER"
+          VERSION_NAME="0.1.$VERSION_CODE"
+          TAG="aryanzz-tube-$VERSION_CODE"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" build-artifacts/aryanzz-tube.apk --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" build-artifacts/aryanzz-tube.apk --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE
+
+Signed ARYANZZ Tube Android update." --repo "$GITHUB_REPOSITORY"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: aryanzz-tube-apk
@@ -108,6 +127,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Install and launch on Android emulator
+        timeout-minutes: 8
         timeout-minutes: 8
         uses: reactivecircus/android-emulator-runner@v2
         with:

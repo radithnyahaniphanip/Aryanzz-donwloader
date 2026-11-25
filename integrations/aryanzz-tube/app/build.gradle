@@ -9,6 +9,7 @@ def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
 def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
 def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword].every { it != null && !it.isEmpty() }
+def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 
 android {
     namespace "app.aryanzz.tube"
@@ -18,8 +19,8 @@ android {
         applicationId "app.aryanzz.tube"
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName "0.1.0"
+        versionCode ciVersionCode
+        versionName "0.1.${ciVersionCode}"
         buildConfigField "String", "YOUTUBE_API_KEY", '"' + escapedApiKey + '"'
     }
 
@@ -51,4 +52,5 @@ android {
 dependencies {
     implementation "com.google.android.gms:play-services-auth:22.0.0"
     implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.core:core:1.15.0"
 }

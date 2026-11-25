@@ -26,6 +26,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -48,6 +50,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
+import androidx.core.content.FileProvider;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -63,12 +66,15 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -79,6 +85,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends ComponentActivity {
     private static final String SCOPE_YOUTUBE = "https://www.googleapis.com/auth/youtube.readonly";
     private static final int REQUEST_AVATAR = 7104;
+    private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
+    private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
 
@@ -102,6 +110,7 @@ public class MainActivity extends ComponentActivity {
     private LinearLayout studioPreview;
     private TextView studioPreviewTitle, studioPreviewMeta, studioPreviewButton, studioStatus;
     private ObjectAnimator studioMotionAnimator;
+    private JSONObject pendingUpdate;
 
     private final int BG = Color.rgb(8, 13, 23);
     private final int CARD = Color.rgb(17, 28, 46);
@@ -159,6 +168,7 @@ public class MainActivity extends ComponentActivity {
         buildShell();
         renderTab("home");
         if (!API_KEY.trim().isEmpty()) loadPopular();
+        checkForUpdates(false);
     }
 
     private void applySystemBars() {
@@ -608,6 +618,7 @@ public class MainActivity extends ComponentActivity {
         TextView studioHint = label("Atur warna, tema, border, background, efek animasi, dan avatar langsung di aplikasi.", 11, secondaryText(), false);
         studioHint.setPadding(dp(2), dp(7), dp(2), dp(12));
         body.addView(studioHint);
+        body.addView(action("Periksa pembaruan aplikasi", surface(), accent(), () -> checkForUpdates(true)), lp(-1, 42));
 
         LinearLayout avatarActions = row();
         avatarActions.addView(action("Pilih avatar", surface(), accent(), this::chooseAvatar), weightLp());
@@ -621,6 +632,126 @@ public class MainActivity extends ComponentActivity {
         about.setPadding(0, dp(22), 0, dp(8));
         body.addView(about);
         notice("Aplikasi independen ARYANZZ", "Bukan aplikasi resmi YouTube dan tidak berafiliasi dengan Google. Pemutar resmi YouTube tetap menampilkan kontrol dan iklan sesuai kebijakan YouTube.");
+    }
+
+    private void checkForUpdates(boolean manual) {
+        if (manual) toast("Memeriksa pembaruan ARYANZZ Tube…");
+        io.execute(() -> {
+            try {
+                JSONObject update = requestJson(UPDATE_MANIFEST_URL, null);
+                if (!update.optBoolean("ok", false)) throw new Exception(update.optString("error", "Pemeriksaan pembaruan gagal."));
+                if (!update.optBoolean("available", false) || update.optInt("versionCode", 0) <= BuildConfig.VERSION_CODE) {
+                    if (manual) main.post(() -> toast("ARYANZZ Tube sudah menggunakan versi terbaru."));
+                    return;
+                }
+                main.post(() -> showUpdatePrompt(update));
+            } catch (Exception error) {
+                if (manual) main.post(() -> toast("Tidak dapat memeriksa pembaruan: " + safeMessage(error)));
+            }
+        });
+    }
+
+    private void showUpdatePrompt(JSONObject update) {
+        String version = update.optString("versionName", "Versi baru");
+        String notes = update.optString("releaseNotes", "").trim();
+        if (notes.length() > 500) notes = notes.substring(0, 500) + "…";
+        String message = "Versi " + version + " tersedia. ARYANZZ Tube akan mengunduh APK dan membuka pemasang Android.";
+        if (!notes.isEmpty()) message += "\\n\\n" + notes;
+        new AlertDialog.Builder(this)
+                .setTitle("Pembaruan ARYANZZ Tube")
+                .setMessage(message)
+                .setNegativeButton("Nanti", null)
+                .setPositiveButton("Perbarui", (dialog, which) -> beginUpdateInstall(update))
+                .show();
+    }
+
+    private void beginUpdateInstall(JSONObject update) {
+        pendingUpdate = update;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivityForResult(settings, REQUEST_UPDATE_INSTALL_PERMISSION);
+            } catch (Exception error) {
+                toast("Izinkan pemasangan aplikasi dari ARYANZZ Tube melalui Pengaturan Android.");
+            }
+            return;
+        }
+        downloadUpdate(update);
+    }
+
+    private void downloadUpdate(JSONObject update) {
+        String rawUrl = update.optString("apkUrl", "");
+        if (!rawUrl.startsWith("https://github.com/")) {
+            toast("Tautan pembaruan tidak valid.");
+            return;
+        }
+        toast("Mengunduh pembaruan ARYANZZ Tube…");
+        io.execute(() -> {
+            File temporary = null;
+            try {
+                File directory = new File(getFilesDir(), "updates");
+                if (!directory.exists() && !directory.mkdirs()) throw new Exception("Folder pembaruan tidak dapat dibuat.");
+                File destination = new File(directory, "aryanzz-tube-update.apk");
+                temporary = new File(directory, "aryanzz-tube-update.apk.part");
+                HttpURLConnection connection = (HttpURLConnection) new URL(rawUrl).openConnection();
+                connection.setInstanceFollowRedirects(true);
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(90000);
+                connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/" + BuildConfig.VERSION_NAME);
+                int status = connection.getResponseCode();
+                if (status < 200 || status >= 300) throw new Exception("Server pembaruan mengembalikan HTTP " + status + ".");
+                long bytes = 0;
+                try (InputStream input = connection.getInputStream();
+                     FileOutputStream output = new FileOutputStream(temporary)) {
+                    byte[] buffer = new byte[32768];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        bytes += read;
+                        if (bytes > 150L * 1024L * 1024L) throw new Exception("Ukuran APK melebihi batas aman.");
+                        output.write(buffer, 0, read);
+                    }
+                    output.flush();
+                } finally {
+                    connection.disconnect();
+                }
+                if (bytes < 1000000L) throw new Exception("File APK terlalu kecil atau tidak lengkap.");
+                String expected = update.optString("sha256", "").trim().toLowerCase();
+                if (!expected.isEmpty() && !expected.equals(sha256(temporary))) {
+                    throw new Exception("Verifikasi SHA-256 APK gagal. Pembaruan dibatalkan.");
+                }
+                if (destination.exists() && !destination.delete()) throw new Exception("File pembaruan lama tidak dapat diganti.");
+                if (!temporary.renameTo(destination)) throw new Exception("File APK tidak dapat disiapkan.");
+                main.post(() -> installDownloadedUpdate(destination));
+            } catch (Exception error) {
+                if (temporary != null && temporary.exists()) temporary.delete();
+                main.post(() -> toast("Pembaruan gagal: " + safeMessage(error)));
+            }
+        });
+    }
+
+    private String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[32768];
+            int read;
+            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.US, "%02x", value & 0xff));
+        return hex.toString();
+    }
+
+    private void installDownloadedUpdate(File apk) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(install);
+        } catch (Exception error) {
+            toast("APK sudah diunduh, tetapi pemasang Android tidak dapat dibuka: " + safeMessage(error));
+        }
     }
 
     private void showStudio() {
@@ -1513,6 +1644,14 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_UPDATE_INSTALL_PERMISSION) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                if (pendingUpdate != null) downloadUpdate(pendingUpdate);
+            } else {
+                toast("Izin pemasangan belum diberikan. Pembaruan belum dipasang.");
+            }
+            return;
+        }
         if (requestCode == REQUEST_AVATAR && resultCode == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData();
             try {

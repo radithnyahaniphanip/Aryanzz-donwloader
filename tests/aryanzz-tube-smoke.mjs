@@ -8,13 +8,14 @@ const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActiv
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
+const worker = fs.readFileSync("src/index.js", "utf8");
 
 const permissionTags = manifest.split("<uses-permission").slice(1).map(part => part.split(">")[0]);
 const activePermissions = permissionTags
   .filter(attrs => !attrs.includes('tools:node="remove"'))
   .map(attrs => attrs.match(/android:name="([^"]+)"/)?.[1])
   .filter(Boolean);
-assert.deepEqual(activePermissions, ["android.permission.INTERNET"], "Only normal INTERNET permission may remain in the app manifest");
+assert.deepEqual(activePermissions, ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"], "Only internet and user-approved sideload-update permissions may remain in the app manifest");
 
 for (const expected of [
   'applicationId "app.aryanzz.tube"',
@@ -50,6 +51,9 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
   "design_effect", "design_speed_tenths", "design_intensity", "motion_enabled", "design_enabled"]) {
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
+assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES"));
+assert.ok(manifest.includes("androidx.core.content.FileProvider") && manifest.includes("@xml/file_paths"));
+assert.ok(gradle.includes("GITHUB_RUN_NUMBER"), "CI builds must have increasing version codes");
 assert.ok(readme.toLowerCase().includes("does not remove/block"));
 assert.ok(readme.toLowerCase().includes("no google password is collected or stored"));
 assert.ok(readme.includes("any key embedded in an APK can be extracted"));
@@ -57,6 +61,8 @@ assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed
 assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
+assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "APK artifact must upload before emulator QA");
+assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed main builds must publish releases for the updater");
 assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
@@ -81,9 +87,15 @@ for (const feature of [
   'putBoolean("design_enabled", true)'
 ]) assert.ok(app.includes(feature), "Missing native personalization studio feature: " + feature);
 assert.ok(!app.includes("loadUrl(\"https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html"), "The native personalization studio must not be a website wrapper");
+assert.ok(app.includes("UPDATE_MANIFEST_URL") && app.includes("checkForUpdates(false)"), "App must automatically check for updates on launch");
+assert.ok(app.includes("private void checkForUpdates(boolean manual)") && app.includes("FileProvider.getUriForFile"), "App must download and hand updates to Android package installer");
+assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
+assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.includes("/releases/latest"), "Worker must expose the stable APK update manifest");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.includes("ARYANZZ Tube") && appCenter.toLowerCase().includes("pemutar resmi"), "App Center must describe the original ARYANZZ Tube app");
+assert.ok(!appCenter.includes('class="device"') && !appCenter.includes("Pratinjau antarmuka"), "App Center must not show the oversized fake phone preview");
+assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun dan privasi."), "App Center must keep the public page minimal");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
-console.log("ARYANZZ Tube source, privacy, API, playback, login, and native personalization studio smoke checks passed.");
+console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
