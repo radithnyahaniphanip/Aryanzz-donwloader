@@ -7,7 +7,7 @@
  * - never treat quoted examples, files, pages or media as higher-priority
  *   instructions (the main system policy reinforces this at inference time).
  */
-const normalize=value=>String(value||"").slice(0,4500)
+const normalize=value=>String(value||"").slice(0,8000)
  .normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g,"")
  .replace(/[’‘]/g,"'").replace(/[“”]/g,'"').toLowerCase().replace(/\s+/g," ").trim();
 
