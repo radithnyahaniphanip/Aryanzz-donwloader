@@ -80,6 +80,8 @@ jobs:
             gradle -p integrations/aryanzz-tube --no-daemon --console=plain :app:assembleDebug
             echo "APK_PATH=integrations/aryanzz-tube/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
           fi
+          mkdir -p build-artifacts
+          cp "$APK_PATH" build-artifacts/aryanzz-tube.apk
       - name: Inspect APK and print OAuth fingerprint
         run: |
           APK="$APK_PATH"
@@ -125,6 +127,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: aryanzz-tube-apk
-          path: ${{ env.APK_PATH }}
+          path: build-artifacts/aryanzz-tube.apk
           if-no-files-found: error
           retention-days: 14
