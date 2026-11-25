@@ -60,6 +60,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
 
 import org.json.JSONArray;
@@ -70,6 +71,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -87,6 +89,7 @@ public class MainActivity extends ComponentActivity {
     private static final int REQUEST_AVATAR = 7104;
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
     private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
+    private static final String PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
 
@@ -158,7 +161,7 @@ public class MainActivity extends ComponentActivity {
                                     .getAuthorizationResultFromIntent(result.getData());
                             acceptAuthorization(authorization);
                         } catch (Exception e) {
-                            toast("Login Google belum berhasil: " + safeMessage(e));
+                            toast(authorizationError(e));
                         }
                     } else {
                         toast("Login dibatalkan.");
@@ -167,7 +170,7 @@ public class MainActivity extends ComponentActivity {
         applySystemBars();
         buildShell();
         renderTab("home");
-        if (!API_KEY.trim().isEmpty()) loadPopular();
+        loadPopular();
         checkForUpdates(false);
     }
 
@@ -419,7 +422,7 @@ public class MainActivity extends ComponentActivity {
         searchInput.setTextSize(14);
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
-        searchInput.setHint("Cari video, channel, atau topik");
+        searchInput.setHint("Cari video YouTube…");
         searchInput.setBackgroundColor(Color.TRANSPARENT);
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchInput.setPadding(dp(4), dp(11), dp(4), dp(11));
@@ -502,61 +505,42 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void sectionTitle(String title, String subtitle) {
-        body.addView(label(title, 23, primaryText(), true), lp(-1, -2));
-        TextView sub = label(subtitle, 13, secondaryText(), false);
-        sub.setPadding(0, dp(4), 0, dp(12));
-        body.addView(sub);
+        body.addView(label(title, 22, primaryText(), true), lp(-1, -2));
+        if (subtitle != null && !subtitle.trim().isEmpty()) {
+            TextView sub = label(subtitle, 12, secondaryText(), false);
+            sub.setPadding(0, dp(3), 0, dp(10));
+            body.addView(sub);
+        }
     }
 
     private void showHome() {
-        LinearLayout hero = column();
-        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
-        hero.setBackground(shape(surface(), LINE, 22));
-        TextView eyebrow = label("VIDEO SPACE · INDONESIA", 10, accent(), true);
-        hero.addView(eyebrow);
-        TextView title = label("Temukan hal baru.", 24, primaryText(), true);
-        title.setPadding(0, dp(7), 0, dp(3));
-        hero.addView(title);
-        hero.addView(label("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu.", 13, secondaryText(), false));
-        TextView explore = action("Mulai jelajah  →", accent(), Color.WHITE, () -> renderTab("search"));
-        LinearLayout.LayoutParams ep = lp(-2, 42); ep.topMargin = dp(14);
-        hero.addView(explore, ep);
-        body.addView(hero);
-
-        LinearLayout.LayoutParams margin = (LinearLayout.LayoutParams) hero.getLayoutParams();
-        if (margin != null) { margin.bottomMargin = dp(22); hero.setLayoutParams(margin); }
-
-        sectionTitle("Sedang populer", "Video populer yang tersedia untuk wilayah Indonesia");
-        if (homeLoading && homeVideos.isEmpty()) body.addView(label("Mengambil video…", 13, secondaryText(), false), lp(-1, 52));
-        else if (API_KEY.trim().isEmpty() && accessToken == null) {
-            notice("Hubungkan YouTube untuk menjelajah", "Login dengan akun Google/YouTube agar ARYANZZ Tube dapat meminta data video publik. API key opsional dapat mengaktifkan katalog tanpa login.");
-        } else if (homeVideos.isEmpty()) {
-            notice(statusMessage.isEmpty() ? "Belum ada video untuk ditampilkan." : statusMessage,
-                    "Coba muat ulang beberapa saat lagi atau gunakan kolom pencarian.");
-            body.addView(action("Muat ulang", accent(), Color.WHITE, this::loadPopular), lp(-1, 44));
+        sectionTitle("Video pilihan", "");
+        if (homeLoading && homeVideos.isEmpty()) {
+            body.addView(label("Memuat video…", 13, secondaryText(), false), lp(-1, 54));
+            return;
+        }
+        if (homeVideos.isEmpty()) {
+            body.addView(label(statusMessage.isEmpty() ? "Video belum tersedia. Coba muat ulang." : statusMessage,
+                    12, secondaryText(), false), lp(-1, -2));
         } else {
             addVideoList(homeVideos);
-            body.addView(action("Muat ulang video", surface(), accent(), this::loadPopular), lp(-1, 42));
         }
-        body.addView(label("ARYANZZ Tube adalah aplikasi independen. Pemutaran menggunakan pemutar resmi YouTube; iklan yang disajikan YouTube tetap dapat muncul.", 11, secondaryText(), false), lp(-1, -2));
+        body.addView(action("Muat ulang", surface(), accent(), this::loadPopular), lp(-1, 40));
     }
 
     private void showSearch() {
-        sectionTitle("Jelajah", "Cari video publik dari YouTube.");
-        if (API_KEY.trim().isEmpty() && accessToken == null) {
-            notice("Hubungkan akun YouTube", "Login dengan akun Google untuk mulai mencari video. Alternatifnya, pemilik aplikasi dapat memasang API key YouTube Data API.");
+        sectionTitle("Hasil pencarian", "");
+        if (searchLoading && videos.isEmpty()) {
+            body.addView(label("Mencari video…", 13, secondaryText(), false), lp(-1, 50));
+        } else if (!videos.isEmpty()) {
+            addVideoList(videos);
+        } else {
+            body.addView(label(statusMessage.isEmpty() ? "Ketik judul pada kolom pencarian di atas." : statusMessage,
+                    12, secondaryText(), false), lp(-1, -2));
         }
-        LinearLayout chips = row();
-        chips.addView(action("Musik", surface(), accent(), () -> runSearch("musik Indonesia")), weightLp());
-        chips.addView(action("Gaming", surface(), accent(), () -> runSearch("game Indonesia")), weightLp());
-        chips.addView(action("Belajar", surface(), accent(), () -> runSearch("belajar")), weightLp());
-        body.addView(chips);
-        if (searchLoading && videos.isEmpty()) body.addView(label("Mencari video…", 13, secondaryText(), false), lp(-1, 48));
-        if (!videos.isEmpty()) addVideoList(videos);
-        else if (!statusMessage.isEmpty()) notice("Hasil pencarian", statusMessage);
     }
 
-    private LinearLayout.LayoutParams weightLp() {
+        private LinearLayout.LayoutParams weightLp() {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1);
         p.setMargins(dp(3), dp(8), dp(3), dp(8));
         return p;
@@ -577,10 +561,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showProfile() {
-        sectionTitle("Ruang pribadi", "Atur akun dan tampilan ARYANZZ Tube.");
+        sectionTitle("Akun", "");
         LinearLayout account = row();
-        account.setPadding(dp(14), dp(15), dp(14), dp(15));
-        account.setBackground(shape(surface(), LINE, 20));
+        account.setPadding(dp(12), dp(12), dp(12), dp(12));
+        account.setBackground(shape(surface(), LINE, 18));
         FrameLayout avatarFrame = new FrameLayout(this);
         avatarFrame.setBackground(avatarFrameBackground());
         avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -589,52 +573,58 @@ public class MainActivity extends ComponentActivity {
         avatar.setBackground(shape(accent(), 0, 50));
         avatar.setClipToOutline(true);
         avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
-        account.addView(avatarFrame, lp(58, 58));
+        account.addView(avatarFrame, lp(52, 52));
         loadAvatar(avatar);
+
         LinearLayout accountText = column();
-        accountText.setPadding(dp(12), 0, 0, 0);
-        accountText.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle, 15, primaryText(), true));
-        accountText.addView(label(accessToken == null ? "Belum terhubung ke YouTube" : "Akun YouTube terhubung", 12, secondaryText(), false));
+        accountText.setPadding(dp(11), 0, 0, 0);
+        accountText.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle,
+                14, primaryText(), true));
+        accountText.addView(label(accessToken == null ? "Belum terhubung" : "YouTube terhubung",
+                11, secondaryText(), false));
         account.addView(accountText, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(account);
-        LinearLayout.LayoutParams acp = (LinearLayout.LayoutParams) account.getLayoutParams();
-        if (acp != null) { acp.bottomMargin = dp(12); account.setLayoutParams(acp); }
 
         if (accessToken == null) {
-            body.addView(action("Login dengan YouTube", accent(), Color.WHITE, this::startYoutubeAuthorization), lp(-1, 48));
-            TextView explain = label("Login memakai akun Google yang kamu gunakan di YouTube. Persetujuan dibuka melalui layar resmi Google; ARYANZZ hanya meminta akses baca YouTube (youtube.readonly).", 11, secondaryText(), false);
-            explain.setPadding(dp(2), dp(8), dp(2), dp(14));
-            body.addView(explain);
+            LinearLayout.LayoutParams loginParams = lp(-1, 46);
+            loginParams.topMargin = dp(10);
+            body.addView(action("Login dengan YouTube", accent(), Color.WHITE,
+                    this::startYoutubeAuthorization), loginParams);
+            body.addView(label("Akses hanya untuk membaca data YouTube.", 10, secondaryText(), false),
+                    lp(-1, -2));
         } else {
-            body.addView(action("Putuskan akun YouTube", surface(), accent(), this::disconnectYoutube), lp(-1, 46));
-            body.addView(label("Akses akun digunakan untuk membaca informasi channel milikmu. Token akses hanya disimpan sementara di memori aplikasi.", 11, secondaryText(), false), lp(-1, -2));
+            LinearLayout.LayoutParams disconnectParams = lp(-1, 42);
+            disconnectParams.topMargin = dp(10);
+            body.addView(action("Putuskan akun YouTube", surface(), accent(),
+                    this::disconnectYoutube), disconnectParams);
         }
 
-        TextView customize = label("PERSONALISASI", 11, accent(), true);
-        customize.setPadding(0, dp(22), 0, dp(10));
+        TextView customize = label("PERSONALISASI", 10, accent(), true);
+        customize.setPadding(0, dp(20), 0, dp(8));
         body.addView(customize);
-        body.addView(action("✦  Buka Studio Personalisasi ARYANZZ", accent(), Color.WHITE,
-                () -> renderTab("studio")), lp(-1, 48));
-        TextView studioHint = label("Atur warna, tema, border, background, efek animasi, dan avatar langsung di aplikasi.", 11, secondaryText(), false);
-        studioHint.setPadding(dp(2), dp(7), dp(2), dp(12));
-        body.addView(studioHint);
-        body.addView(action("Periksa pembaruan aplikasi", surface(), accent(), () -> checkForUpdates(true)), lp(-1, 42));
+        body.addView(action("✦  Studio Personalisasi ARYANZZ", accent(), Color.WHITE,
+                () -> renderTab("studio")), lp(-1, 46));
+
+        LinearLayout.LayoutParams updateParams = lp(-1, 42);
+        updateParams.topMargin = dp(9);
+        body.addView(action("Periksa pembaruan", surface(), accent(),
+                () -> checkForUpdates(true)), updateParams);
 
         LinearLayout avatarActions = row();
         avatarActions.addView(action("Pilih avatar", surface(), accent(), this::chooseAvatar), weightLp());
         avatarActions.addView(action("Hapus avatar", surface(), secondaryText(), () -> {
-            prefs.edit().remove("avatar_uri").apply(); renderTab("profile");
+            prefs.edit().remove("avatar_uri").apply();
+            renderTab("profile");
         }), weightLp());
         body.addView(avatarActions);
-        body.addView(label("Foto avatar dipilih dari pemilih file Android dan disimpan sebagai preferensi lokal. Aplikasi tidak meminta izin kamera atau akses penyimpanan umum.", 11, secondaryText(), false), lp(-1, -2));
 
-        TextView about = label("TENTANG", 11, accent(), true);
-        about.setPadding(0, dp(22), 0, dp(8));
-        body.addView(about);
-        notice("Aplikasi independen ARYANZZ", "Bukan aplikasi resmi YouTube dan tidak berafiliasi dengan Google. Pemutar resmi YouTube tetap menampilkan kontrol dan iklan sesuai kebijakan YouTube.");
+        TextView disclosure = label("Aplikasi independen. Pemutar dan iklan mengikuti YouTube resmi.",
+                10, secondaryText(), false);
+        disclosure.setPadding(dp(2), dp(12), dp(2), 0);
+        body.addView(disclosure);
     }
 
-    private void checkForUpdates(boolean manual) {
+        private void checkForUpdates(boolean manual) {
         if (manual) toast("Memeriksa pembaruan ARYANZZ Tube…");
         io.execute(() -> {
             try {
@@ -1164,7 +1154,11 @@ public class MainActivity extends ComponentActivity {
             channel.setMaxLines(1);
             LinearLayout.LayoutParams cp = lp(-1, -2); cp.topMargin = dp(5);
             details.addView(channel, cp);
-            TextView meta = label(video.views == null || video.views.isEmpty() ? "YouTube · Video" : video.views + " tayangan", 10, secondaryText(), false);
+            String metaText = video.views == null || video.views.isEmpty() ? "YouTube · Video" : video.views;
+            if (!metaText.startsWith("Durasi ") && !metaText.equals("Video YouTube") && !metaText.endsWith("tayangan")) {
+                metaText += " tayangan";
+            }
+            TextView meta = label(metaText, 10, secondaryText(), false);
             details.addView(meta);
             if (video.note != null && !video.note.trim().isEmpty()) {
                 TextView note = label("Catatan: " + video.note, 10, accent(), false);
@@ -1191,11 +1185,6 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void runSearch(String query) {
-        if (API_KEY.trim().isEmpty() && accessToken == null) {
-            statusMessage = "Login dengan YouTube untuk mulai mencari video.";
-            renderTab("search");
-            return;
-        }
         hideKeyboard();
         currentTab = "search";
         videos.clear();
@@ -1204,77 +1193,219 @@ public class MainActivity extends ComponentActivity {
         renderTab("search");
         final String token = accessToken;
         io.execute(() -> {
+            List<Video> parsed = new ArrayList<>();
+            Exception publicError = null;
             try {
-                String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
-                        + URLEncoder.encode(query, "UTF-8");
-                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
-                JSONObject result = requestJson(url, token);
-                List<Video> parsed = parseVideos(result, true);
-                try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
+                parsed = searchPublicVideos(query);
+            } catch (Exception error) {
+                publicError = error;
+            }
+
+            if (parsed.isEmpty() && (token != null || !API_KEY.trim().isEmpty())) {
+                try {
+                    String url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&regionCode=ID&relevanceLanguage=id&q="
+                            + URLEncoder.encode(query, "UTF-8");
+                    if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                    JSONObject result = requestJson(url, token);
+                    parsed = parseVideos(result, true);
+                } catch (Exception error) {
+                    if (publicError == null) publicError = error;
+                }
+            }
+
+            if (parsed.isEmpty()) {
+                final String message = publicError == null
+                        ? "Belum ada hasil. Coba kata kunci lain."
+                        : safeMessage(publicError);
                 main.post(() -> {
-                    videos.clear(); videos.addAll(parsed); searchLoading = false;
-                    statusMessage = parsed.isEmpty() ? "Tidak ada video yang cocok." : "";
+                    searchLoading = false;
+                    statusMessage = message;
                     renderTab("search");
                 });
-            } catch (Exception e) {
-                main.post(() -> {
-                    searchLoading = false; statusMessage = safeMessage(e); renderTab("search");
-                });
+                return;
             }
+
+            if (token != null || !API_KEY.trim().isEmpty()) {
+                try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
+            }
+            final List<Video> results = parsed;
+            main.post(() -> {
+                videos.clear();
+                videos.addAll(results);
+                searchLoading = false;
+                statusMessage = "";
+                renderTab("search");
+            });
         });
     }
 
     private void loadPopular() {
-        if (API_KEY.trim().isEmpty() && accessToken == null) { renderTab("home"); return; }
         homeLoading = true;
+        statusMessage = "";
         if (body != null && "home".equals(currentTab)) renderTab("home");
         final String token = accessToken;
         io.execute(() -> {
+            List<Video> parsed = new ArrayList<>();
+            Exception publicError = null;
             try {
-                String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status&chart=mostPopular&regionCode=ID&maxResults=15";
-                if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
-                JSONObject result = requestJson(url, token);
-                List<Video> parsed = parseVideos(result, false);
-                main.post(() -> {
-                    homeVideos.clear(); homeVideos.addAll(parsed); homeLoading = false; statusMessage = "";
-                    if ("home".equals(currentTab)) renderTab("home");
-                });
-            } catch (Exception e) {
-                main.post(() -> {
-                    homeLoading = false; statusMessage = safeMessage(e);
-                    if ("home".equals(currentTab)) renderTab("home");
-                });
+                parsed = searchPublicVideos("video populer Indonesia");
+            } catch (Exception error) {
+                publicError = error;
             }
+
+            if (parsed.isEmpty() && (token != null || !API_KEY.trim().isEmpty())) {
+                try {
+                    String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status&chart=mostPopular&regionCode=ID&maxResults=15";
+                    if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
+                    JSONObject result = requestJson(url, token);
+                    parsed = parseVideos(result, false);
+                } catch (Exception error) {
+                    if (publicError == null) publicError = error;
+                }
+            }
+
+            final List<Video> results = parsed;
+            final String errorMessage = publicError == null ? "" : safeMessage(publicError);
+            main.post(() -> {
+                homeVideos.clear();
+                homeVideos.addAll(results);
+                homeLoading = false;
+                statusMessage = results.isEmpty() ? errorMessage : "";
+                if ("home".equals(currentTab)) renderTab("home");
+            });
         });
     }
 
-    private JSONObject requestJson(String urlString, String token) throws Exception {
+    private List<Video> searchPublicVideos(String query) throws Exception {
+        JSONObject payload = new JSONObject();
+        payload.put("query", query);
+        JSONObject response = postJson(PUBLIC_SEARCH_URL, payload);
+        List<Video> parsed = parsePublicSearchVideos(response);
+        if (parsed.isEmpty()) {
+            String message = response.optString("error", "Sumber pencarian publik belum mengembalikan video.");
+            throw new Exception(message);
+        }
+        return parsed;
+    }
+
+        private JSONObject requestJson(String urlString, String token) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(18000);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/0.1");
+        connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
         if (token != null && !token.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + token);
+        return readJsonResponse(connection);
+    }
+
+    private JSONObject postJson(String urlString, JSONObject payload) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
+        connection.setRequestMethod("POST");
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(25000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+        connection.setRequestProperty("Origin", "https://aryanzz-donwloader.aryanz.workers.dev");
+        connection.setRequestProperty("Referer", "https://aryanzz-donwloader.aryanz.workers.dev/");
+        connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
+        byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
+        connection.setFixedLengthStreamingMode(body.length);
+        try (OutputStream output = connection.getOutputStream()) {
+            output.write(body);
+            output.flush();
+        }
+        return readJsonResponse(connection);
+    }
+
+    private JSONObject readJsonResponse(HttpURLConnection connection) throws Exception {
         int status = connection.getResponseCode();
         InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
         StringBuilder text = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) text.append(line);
+        try {
+            if (stream != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) text.append(line);
+                }
+            }
         } finally {
             connection.disconnect();
         }
-        JSONObject json = new JSONObject(text.toString());
+        JSONObject json = new JSONObject(text.length() == 0 ? "{}" : text.toString());
         if (status < 200 || status >= 300) {
             JSONObject error = json.optJSONObject("error");
-            String message = error == null ? "HTTP " + status : error.optString("message", "HTTP " + status);
+            String message = error == null
+                    ? json.optString("error", "HTTP " + status)
+                    : error.optString("message", "HTTP " + status);
             throw new Exception(message);
         }
         return json;
     }
 
-    private List<Video> parseVideos(JSONObject result, boolean searchResults) {
+    private List<Video> parsePublicSearchVideos(JSONObject result) {
+        List<Video> out = new ArrayList<>();
+        JSONArray items = result.optJSONArray("results");
+        if (items == null) return out;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            String url = item.optString("url", item.optString("link", ""));
+            String id = youtubeVideoIdFromUrl(url);
+            String title = item.optString("title", "").trim();
+            if (id.isEmpty() || title.isEmpty()) continue;
+            String channel = item.optString("channel",
+                    item.optString("uploader", item.optString("searchProvider", "YouTube")));
+            String thumbnail = item.optString("thumbnail", item.optString("thumbnail_url", ""));
+            if (thumbnail.isEmpty()) thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+            String duration = item.optString("duration", "").trim();
+            if (duration.isEmpty() && item.opt("duration") instanceof Number) {
+                duration = formatDuration(item.optInt("duration", 0));
+            }
+            String meta = duration.isEmpty() ? "Video YouTube" : "Durasi " + duration;
+            out.add(new Video(id, title, channel, thumbnail, meta));
+        }
+        return out;
+    }
+
+    private String youtubeVideoIdFromUrl(String rawUrl) {
+        try {
+            Uri uri = Uri.parse(rawUrl);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.US);
+            String id = "";
+            if (host.equals("youtu.be")) {
+                List<String> parts = uri.getPathSegments();
+                if (!parts.isEmpty()) id = parts.get(0);
+            } else if (host.equals("youtube.com") || host.endsWith(".youtube.com")) {
+                id = uri.getQueryParameter("v");
+                if (id == null || id.isEmpty()) {
+                    List<String> parts = uri.getPathSegments();
+                    for (int i = 0; i + 1 < parts.size(); i++) {
+                        if ("shorts".equals(parts.get(i)) || "embed".equals(parts.get(i)) || "live".equals(parts.get(i))) {
+                            id = parts.get(i + 1);
+                            break;
+                        }
+                    }
+                }
+            }
+            return id != null && id.matches("[A-Za-z0-9_-]{11}") ? id : "";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private String formatDuration(int seconds) {
+        if (seconds <= 0) return "";
+        int hours = seconds / 3600;
+        int minutes = (seconds % 3600) / 60;
+        int remaining = seconds % 60;
+        return hours > 0
+                ? String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, remaining)
+                : String.format(java.util.Locale.US, "%d:%02d", minutes, remaining);
+    }
+
+        private List<Video> parseVideos(JSONObject result, boolean searchResults) {
         List<Video> out = new ArrayList<>();
         JSONArray items = result.optJSONArray("items");
         if (items == null) return out;
@@ -1559,7 +1690,7 @@ public class MainActivity extends ComponentActivity {
         AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
         Identity.getAuthorizationClient(this).authorize(request)
                 .addOnSuccessListener(this, this::acceptAuthorization)
-                .addOnFailureListener(this, error -> toast("Google tidak dapat memulai login: " + safeMessage(error)));
+                .addOnFailureListener(this, error -> toast(authorizationError(error)));
     }
 
     private void acceptAuthorization(AuthorizationResult result) {
@@ -1567,7 +1698,7 @@ public class MainActivity extends ComponentActivity {
             try {
                 authorizationLauncher.launch(new IntentSenderRequest.Builder(
                         result.getPendingIntent().getIntentSender()).build());
-            } catch (Exception e) { toast("Tidak dapat membuka persetujuan Google: " + safeMessage(e)); }
+            } catch (Exception e) { toast(authorizationError(e)); }
             return;
         }
         accessToken = result.getAccessToken();
@@ -1696,6 +1827,19 @@ public class MainActivity extends ComponentActivity {
             InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (manager != null && searchInput != null) manager.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
         } catch (Exception ignored) {}
+    }
+
+    private String authorizationError(Throwable error) {
+        if (error instanceof ApiException) {
+            int code = ((ApiException) error).getStatusCode();
+            if (code == 10) {
+                return "Login Google belum dikonfigurasi untuk sertifikat aplikasi ini (kode 10). Periksa package app.aryanzz.tube dan SHA-1 rilis di Google Cloud Console.";
+            }
+            if (code == 7) return "Koneksi internet gagal saat menghubungkan Google. Periksa jaringan lalu coba lagi.";
+            if (code == 8) return "Google Play Services belum siap. Perbarui Google Play Services lalu coba lagi.";
+            return "Login Google gagal (kode " + code + "): " + safeMessage(error);
+        }
+        return "Login Google gagal: " + safeMessage(error);
     }
 
     private String safeMessage(Throwable error) {
