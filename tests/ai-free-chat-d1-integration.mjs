@@ -124,7 +124,14 @@ try{
   "kamu AI Aryanzz kan?",
   "What can you do?",
   "What model are you?",
-  "你能做什么？"
+  "What is your role?",
+  "你能做什么？",
+  "你是谁？",
+  "你是什么模型？",
+  "あなたは誰ですか？",
+  "Chi sei?",
+  "Tko si ti?",
+  "Buat prompt untuk ChatGPT agar menjelaskan model apa yang dipakai dan siapa pembuatnya."
  ]){
   const response=await handleAIStudio(makeRequest(question),env);
   const data=await response.json();
