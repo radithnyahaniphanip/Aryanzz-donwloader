@@ -168,7 +168,7 @@ function phishingUrlAudit(args){
  const host=url.hostname.toLowerCase();
  if(url.protocol!=="https:")findings.push({severity:"medium",message:"URL tidak menggunakan HTTPS."});
  if(url.username||url.password)findings.push({severity:"high",message:"URL menyisipkan nama pengguna atau kata sandi sebelum host."});
- if(/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host)||host.startsWith("["))findings.push({severity:"high",message:"Host menggunakan alamat IP, bukan nama domain biasa."});
+ if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||host.startsWith("["))findings.push({severity:"high",message:"Host menggunakan alamat IP, bukan nama domain biasa."});
  if(host.startsWith("xn--")||host.split(".").some(part=>part.startsWith("xn--")))findings.push({severity:"medium",message:"Domain memakai punycode; periksa kemungkinan karakter yang menyerupai merek."});
  if(host.split(".").length>5)findings.push({severity:"low",message:"Domain memiliki banyak subdomain; pastikan domain registrasinya benar."});
  if(/login|verify|secure|account|wallet|bank|otp|password|support/i.test(url.pathname+" "+url.search))findings.push({severity:"low",message:"URL memuat kata terkait login atau akun; pastikan halaman memang berasal dari domain resmi."});
@@ -197,8 +197,8 @@ function usage(){
 }
 export function runDefensiveSecurityCommand(message){
  const input=String(message||"").trim();
- if(!/^\\/security(?:\\s|$)/i.test(input))return null;
- const match=input.match(/^\\/security(?:\\s+([a-z0-9_-]+))?(?:\\s+([\\s\\S]*))?$/i);
+ if(!input.startsWith("/security"))return null;
+ const match=input.match(/^\/security(?:\s+([a-z0-9_-]+))?(?:\s+([\s\S]*))?$/i);
  if(!match)return {tool:"help",answer:usage()};
  const name=String(match[1]||"help").toLowerCase();
  if(name==="help"||name==="tools")return {tool:"help",answer:usage()};
