@@ -98,6 +98,20 @@ try {
   assert.equal(episodesJson.count, 2);
   assert.equal(new URL(fetchedUrl).pathname, "/anime/renegade-immortal");
 
+  let redirectCount = 0;
+  globalThis.fetch = async () => {
+    redirectCount++;
+    if (redirectCount === 1) {
+      return new Response("", { status: 302, headers: { location: "https://anichin.care/anime?order=update" } });
+    }
+    return new Response(catalogHtml, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const approvedDomainRedirect = await handleDonghuaApi(new Request("https://worker.test/api/donghua/catalog"));
+  const approvedDomainJson = await approvedDomainRedirect.json();
+  assert.equal(approvedDomainRedirect.status, 200, "The official .care landing domain may redirect to the allowlisted current .moe/.care source");
+  assert.equal(approvedDomainJson.ok, true);
+  assert.equal(approvedDomainJson.items.length, 2);
+
   const rejected = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?url=" + encodeURIComponent("https://evil.example/anime/renegade-immortal")));
   assert.equal(rejected.status, 400, "Episode API must reject untrusted source domains");
 
