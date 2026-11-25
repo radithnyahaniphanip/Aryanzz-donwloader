@@ -80,6 +80,12 @@ assert.equal(pending.ok,true);
 assert.equal(pending.requiresConfirmation,true,"Email sending must wait for explicit confirmation");
 assert.equal(pending.pending.action,"gmail.send");
 assert.match(pending.pending.summary,/recipient@example.com/);
+const driveDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify([
+ "https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"
+])}]);
+const drivePending=await executeConnectorAction(env,driveDb,user.id,"drive.create_text_file",{name:"Catatan ARYANZZ.txt",content:"Isi catatan uji"});
+assert.equal(drivePending.requiresConfirmation,true,"Google Drive writes must wait for explicit confirmation");
+assert.equal(drivePending.pending.action,"drive.create_text_file");
 const invalid=await executeConnectorAction(env,connectedDb,user.id,"gmail.send",{
  to:"not-an-email",subject:"",body:""
 });
