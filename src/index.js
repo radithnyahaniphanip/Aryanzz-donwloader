@@ -4567,7 +4567,7 @@ const workerHandler = {async fetch(request,env){
         if (pageResponse.ok) {
           const pageHtml = await pageResponse.text();
           const pageUrl = String(pageResponse.url || "");
-          const tagMatch = (pageUrl + " " + pageHtml).match(/aryanzz-tube-(\\d+)/i);
+          const tagMatch = (pageUrl + " " + pageHtml).match(/aryanzz-tube-(\d+)/i);
           if (tagMatch) {
             const versionCode = Number(tagMatch[1]);
             const assetUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-" + versionCode + "/aryanzz-tube.apk";
