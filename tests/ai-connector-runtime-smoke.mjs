@@ -22,7 +22,7 @@ function mockDb(rows=[]){
  };
 }
 const user={id:"ARY-TEST-USER",role:"member"};
-const rawKey=btoa("aryanzz-connector-test-key-32-bytes!");
+const rawKey=btoa("A".repeat(32));
 const env={
  ARYANZZ_CONNECTOR_ENCRYPTION_KEY:rawKey,
  GOOGLE_CLIENT_ID:"google-client-id",
