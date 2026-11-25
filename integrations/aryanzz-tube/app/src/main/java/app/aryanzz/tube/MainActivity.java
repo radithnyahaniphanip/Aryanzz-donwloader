@@ -1640,7 +1640,6 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void openPlayer(Video video) {
-        rememberHistory(video);
         verifyAndOpenPlayer(video);
     }
 
@@ -1665,6 +1664,7 @@ public class MainActivity extends ComponentActivity {
                     .setNegativeButton("Tutup", null).show();
             return;
         }
+        rememberHistory(video);
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("video_id", video.id);
         intent.putExtra("video_title", video.title);
