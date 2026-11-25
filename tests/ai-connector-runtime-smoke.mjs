@@ -216,6 +216,51 @@ const crossOrigin=await handleAiConnectorRoutes(
 );
 assert.equal(crossOrigin.status,403,"Connector actions must enforce same-origin requests");
 
+// Disconnecting GitHub must revoke the provider-side OAuth grant as well as
+// deleting the encrypted local token, without exposing the token in logs.
+const githubScopes=["read:user","user:email","public_repo"];
+const githubConnection=await connectedRow("github",githubScopes,"github-user-1");
+let localGithubDeleted=false,providerRevocationCalls=0;
+const disconnectDb={
+ prepare(sql){
+  let args=[];
+  return {
+   bind(...values){args=values;return this;},
+   async run(){
+    if(sql.includes("DELETE FROM ai_connector_connections"))localGithubDeleted=true;
+    return {success:true,meta:{changes:1}};
+   },
+   async first(){
+    return sql.includes("FROM ai_connector_connections")&&args[0]===user.id&&args[1]==="github"?githubConnection:null;
+   },
+   async all(){return {results:[]};}
+  };
+ }
+};
+const savedDisconnectFetch=globalThis.fetch;
+try{
+ globalThis.fetch=async(url,options)=>{
+  providerRevocationCalls++;
+  assert.equal(String(url),"https://api.github.com/applications/github-client-id/grant");
+  assert.equal(options.method,"DELETE");
+  assert.equal(options.headers.authorization,"Basic "+btoa("github-client-id:github-client-secret"));
+  assert.equal(JSON.parse(options.body).access_token,"test-access-token");
+  return new Response(null,{status:204});
+ };
+ const disconnected=await handleAiConnectorRoutes(
+  new Request("https://aryanzz.test/api/ai/connectors/disconnect",{
+   method:"POST",headers:{origin:"https://aryanzz.test","content-type":"application/json"},
+   body:JSON.stringify({connector:"github"})
+  }),env,user,disconnectDb
+ );
+ const result=await disconnected.json();
+ assert.equal(disconnected.status,200);
+ assert.equal(result.providerRevoked,true);
+ assert.equal(providerRevocationCalls,1);
+ assert.equal(localGithubDeleted,true);
+}finally{globalThis.fetch=savedDisconnectFetch;}
+
+
 assert.equal(UNIVERSAL_INTELLIGENCE_GROUP_IDS.length,37);
 assert.equal(CAPABILITY_MATCHER_IDS.length,37);
 assert.deepEqual([...CAPABILITY_MATCHER_IDS].sort(),[...UNIVERSAL_INTELLIGENCE_GROUP_IDS].sort(),
