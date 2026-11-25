@@ -69,7 +69,7 @@ assert.ok(mode.includes('verified:false,downloadable:false,searchOnly:true,offli
  "Metadata in local search must not claim verified MP3 bytes");
 assert.ok(downloader.includes("const cachedAudioInfo=info?._aryanzzCached===true"),
  "Cached source results are clearly metadata-only");
-assert.ok(downloader.includes('status.textContent="Info tersimpan · MP3 baru memerlukan Online."'),
+assert.ok(downloader.includes('feedback.textContent="Info tersimpan · gunakan Online untuk unduh MP3."'),
  "Offline Spotify card gives clear source state");
 assert.ok(!downloader.includes('if(ok!==true)status.textContent="MP3 belum tersedia dari tautan Spotify."'),
  "Spotify UI must not overwrite Online recovery button");
