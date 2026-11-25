@@ -125,6 +125,8 @@ try{
   "What can you do?",
   "What model are you?",
   "What is your role?",
+  "Tell me more about your capabilities.",
+  "Jelaskan kemampuanmu lebih detail.",
   "你能做什么？",
   "你是谁？",
   "你是什么模型？",
