@@ -1,4 +1,4 @@
-/* Shared capability registry for all 15 ARYANZZ profiles.
+/* Shared capability registry for the unified ARYANZZ assistant and its media tools.
  * Availability describes implementation/configuration, not proof of live provider success.
  * This registry cannot grant permissions or execute arbitrary tools.
  */
