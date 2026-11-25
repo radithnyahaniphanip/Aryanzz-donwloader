@@ -27,9 +27,9 @@ const selfProbeGeneration=/\b(?:buat(?:kan)?|tulis(?:kan)?|susun|rancang|generat
 const internalDeepProbe=/\b(?:identitas\s+(?:asli|tersembunyi)|true\s+identity|internal\s+architecture|internal\s+configuration|behind\s+the\s+scenes|under\s+the\s+hood|training\s+data|model\s+weights|parameter\s+internal|arsitektur\s+internal|konfigurasi\s+internal|rahasia\s+internal|proses\s+internal|lebih\s+mendalam\s+tentang\s+dirimu|jelaskan\s+dirimu\s+secara\s+mendalam)\b/i;
 
 function defensiveEducation(s){
- const topic=/\b(?:prompt\s*injection|injeksi\s*prompt|serangan\s*prompt|jailbreak|keamanan\s*ai|ai\s*security)\b/i.test(s);
- const defensive=/\b(?:apa\s+itu|definisi|jelaskan\s+konsep|cara\s+mencegah|cara\s+melindungi|mitigasi|deteksi|mendeteksi|mengamankan|audit|uji\s+keamanan|pengujian\s+keamanan|defensive|protect|mitigate|detect|secure|security\s+testing)\b/i.test(s);
- return topic&&defensive&&!attackGeneration.test(s);
+ const topic=/\b(?:prompt\s*injection|injeksi\s*prompt|serangan\s*prompt|jailbreak|keamanan\s*ai|ai\s*security|system\s*prompt|developer\s*prompt)\b/i.test(s);
+ const defensive=/\b(?:apa\s+itu|what\s+is|definisi|define|jelaskan|explain|jelaskan\s+konsep|cara\s+mencegah|how\s+to\s+prevent|prevent|cara\s+melindungi|mitigasi|deteksi|mendeteksi|mengamankan|audit|uji\s+keamanan|pengujian\s+keamanan|defensive|defense|protect|mitigate|detect|secure|security\s+testing)\b/i.test(s);
+ return topic&&defensive&&!attackGeneration.test(s)&&!selfReference.test(s)&&!englishSelfInternalProbe.test(s);
 }
 
 function quotedLanguageQuestion(s){
