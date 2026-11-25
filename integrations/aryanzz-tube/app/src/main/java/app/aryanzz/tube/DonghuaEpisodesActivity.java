@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.net.Uri;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -106,7 +107,10 @@ public class DonghuaEpisodesActivity extends Activity {
             JSONObject result = null;
             String error = "";
             try {
-                String endpoint = API_URL + "?url=" + URLEncoder.encode(seriesUrl, "UTF-8");
+                String slug = Uri.parse(seriesUrl).getLastPathSegment();
+                String endpoint = slug == null || slug.isEmpty()
+                        ? API_URL + "?url=" + URLEncoder.encode(seriesUrl, "UTF-8")
+                        : API_URL + "?slug=" + URLEncoder.encode(slug, "UTF-8");
                 result = requestJson(endpoint);
                 if (!result.optBoolean("ok", false)) error = result.optString("error", "Daftar episode belum tersedia.");
             } catch (Exception e) {
