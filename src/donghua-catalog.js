@@ -176,9 +176,13 @@ export async function handleDonghuaApi(request) {
     }
     if (requestUrl.pathname === "/api/donghua/episodes") {
       const raw = String(requestUrl.searchParams.get("url") || "").trim();
-      const seriesUrl = sourceUrl(raw);
-      if (!seriesUrl || !new URL(seriesUrl).pathname.startsWith("/anime/")) {
-        return json({ ok: false, error: "URL serial tidak valid." }, 400);
+      const rawSlug = String(requestUrl.searchParams.get("slug") || "").trim().toLowerCase();
+      const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug) ? rawSlug : "";
+      const seriesUrl = slug
+        ? sourceUrl("/anime/" + slug)
+        : sourceUrl(raw);
+      if ((!slug && rawSlug) || !seriesUrl || !new URL(seriesUrl).pathname.startsWith("/anime/")) {
+        return json({ ok: false, error: "URL atau slug serial tidak valid." }, 400);
       }
       const { html, finalUrl } = await fetchSourcePage(seriesUrl);
       const parsed = parseEpisodeList(html, finalUrl);
