@@ -26,5 +26,5 @@ for(const effort of ["basic","low","medium","high","extreme","hard-extreme","ult
  assert.equal(canUseChatEffort(freeProfile,effortOf(effort),{active:false}),true,effort+" must not require Membership");
 }
 assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true})'));
-assert.ok(ui.includes("basicFree")&&ui.includes("Dasar gratis"));
+assert.ok(ui.includes("basicFree")&&ui.includes("Chat gratis · kemampuan terpadu")&&ui.includes("const chatCost=0;"));
 console.log("PASS pasted link MP4 source choice, actual formats, unified zero-credit chat and no Membership reasoning gate");
