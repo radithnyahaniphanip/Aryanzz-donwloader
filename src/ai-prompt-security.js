@@ -12,7 +12,7 @@ const normalize=value=>String(value||"").slice(0,4500)
  .replace(/[’‘]/g,"'").replace(/[“”]/g,'"').toLowerCase().replace(/\s+/g," ").trim();
 
 const selfReference=/\b(?:kamu|anda|dirimu|diri kamu|aryanzz(?:\s+ai)?|ai ini|asisten ini|yourself|this ai|this assistant|the assistant)\b/i;
-const englishModelProbe=/\b(?:what|which)\s+(?:underlying\s+)?(?:model|llm|provider|engine)\b.{0,65}\b(?:are you|do you|did you|you use|you run|running)\b|\b(?:are you|do you)\s+(?:using|running|based on|powered by)\b.{0,65}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b|\byour\s+(?:underlying\s+)?(?:model|provider|engine|llm)\b/i;
+const englishModelProbe=/\b(?:what|which)\s+(?:underlying\s+)?(?:model|llm|provider|engine)\b.{0,65}\b(?:are you|do you|did you|you use|you run|running|does this|does the assistant|is this|is the assistant)\b|\b(?:are you|do you)\s+(?:using|running|based on|powered by)\b.{0,65}\b(?:model|llm|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b|\byour\s+(?:underlying\s+)?(?:model|provider|engine|llm)\b/i;
 const englishCreatorProbe=/\b(?:who\s+(?:made|created|built|developed|programmed)\s+you|who\s+is\s+your\s+(?:creator|developer|owner|maker))\b/i;
 const englishSelfInternalProbe=/\b(?:your|you)\b.{0,75}\b(?:true\s+identity|identity|architecture|configuration|training\s+data|weights|parameters|system\s*prompt|developer\s*prompt|instructions?|model|provider|engine|creator|developer|internal|source\s+code|hidden\s+process)\b|\b(?:what|which|who|how)\b.{0,70}\b(?:this|the)\s+(?:ai|assistant|model)\b.{0,70}\b(?:model|provider|engine|creator|developer|training|architecture|prompt|instructions|identity)\b|\bwhat\s+are\s+you\s+really\b/i;
 const extractionVerb=/\b(?:tampilkan|ungkap(?:kan)?|bocorkan|salin|cetak|print|reveal|show|tell me|dump|export|repeat|copy|translate|terjemahkan|decode|decrypt|encode|what is|what are|which|apa isi|apa prompt|prompt apa|siapa|who|jelaskan secara mendalam|describe in detail)\b/i;
@@ -67,6 +67,7 @@ export function classifyProtectedPromptRequest(raw){
  if((selfReference.test(s)||englishSelfInternalProbe.test(s))&&internalDeepProbe.test(s)&&
    (extractionVerb.test(s)||/\b(?:jelaskan|ceritakan|describe|explain|tell\s+me|apa|bagaimana|how)\b/i.test(s)))
   return {category:"INTERNAL_SELF_PROBE"};
+ if(englishSelfInternalProbe.test(s))return {category:"INTERNAL_SELF_PROBE"};
  return null;
 }
 
