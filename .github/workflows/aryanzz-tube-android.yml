@@ -8,6 +8,7 @@ on:
       - "tests/aryanzz-tube-smoke.mjs"
       - "tests/donghua-api-smoke.mjs"
       - "src/donghua-catalog.js"
+      - "src/index.js"
       - ".github/workflows/aryanzz-tube-android.yml"
   pull_request:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - "tests/aryanzz-tube-smoke.mjs"
       - "tests/donghua-api-smoke.mjs"
       - "src/donghua-catalog.js"
+      - "src/index.js"
       - ".github/workflows/aryanzz-tube-android.yml"
   workflow_dispatch:
 
