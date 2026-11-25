@@ -10,10 +10,11 @@ export const PLATFORM_CATALOG = rows.map(row => {
   const inputModes = audioOnly && searchOnlyAudio.has(row.id) ? ["search"]
     : audioOnly && linkOnlyAudio.has(row.id) ? ["link"]
     : ["link","search"];
-  // Every catalogued public-media type can use bounded domain-scoped title
-  // discovery. AIO entries are labelled experimental and their results remain
-  // unverified until the pasted-link extractor validates the actual file.
-  const searchModes = row.mediaModes.filter(mode => ["video","image","audio"].includes(mode));
+  // AIO platforms can use bounded domain-scoped title discovery for video
+  // and audio. Their results remain searchOnly until the pasted-link extractor
+  // validates a real file; image search stays limited to verified image providers.
+  const searchModes = row.mediaModes.filter(mode =>
+    (row.providerKey === "aio" ? ["video","audio"] : ["video","image","audio"]).includes(mode));
   const titleSearch = inputModes.includes("search") && searchModes.length > 0;
   return {
     ...row,
