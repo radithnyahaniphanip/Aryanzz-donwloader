@@ -108,20 +108,29 @@ function parseEpisodeList(html, baseUrl = SOURCE_ORIGIN) {
 }
 
 async function fetchSourcePage(url) {
-  const response = await fetch(url, {
-    method: "GET",
-    redirect: "follow",
-    headers: {
-      "accept": "text/html,application/xhtml+xml",
-      "user-agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-    },
-    signal: AbortSignal.timeout(12000)
-  });
-  const finalUrl = new URL(response.url || url);
-  if (finalUrl.protocol !== "https:" || finalUrl.hostname.toLowerCase() !== SOURCE_HOST) {
+  let currentUrl = sourceUrl(url);
+  if (!currentUrl) throw new Error("URL sumber tidak diizinkan.");
+  let response = null;
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    response = await fetch(currentUrl, {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        "accept": "text/html,application/xhtml+xml",
+        "user-agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (response.status < 300 || response.status >= 400) break;
+    const location = response.headers.get("location");
     await response.body?.cancel().catch(() => {});
-    throw new Error("Sumber mengalihkan permintaan ke domain yang tidak diizinkan.");
+    const nextUrl = location ? sourceUrl(location, currentUrl) : "";
+    if (!nextUrl) throw new Error("Sumber mengalihkan permintaan ke domain yang tidak diizinkan.");
+    if (redirects === 3) throw new Error("Terlalu banyak pengalihan dari situs sumber.");
+    currentUrl = nextUrl;
   }
+  if (!response) throw new Error("Situs sumber tidak merespons.");
+  const finalUrl = new URL(currentUrl);
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     throw new Error("Situs sumber merespons HTTP " + response.status + ".");
