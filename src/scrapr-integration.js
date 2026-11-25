@@ -250,6 +250,26 @@ export async function handleScraprApi(request,env){
   if(path.startsWith("/api/scrapr/youtube/mp4/"))return handleScraprYoutubeMp4(request,config);
   if(path.startsWith("/api/scrapr/youtube/audio/"))return handleScraprYoutubeAudio(request,config);
   if(path.startsWith("/api/scrapr/public/audio/"))return handleScraprYoutubeAudio(request,config);
+  if(path==="/api/scrapr/creative/health"&&request.method==="GET"){
+    if(!config)return respond({ok:true,connected:false,realFiles:false,premiumVideoAI:false,modes:[],
+      landscapeAnimation:false,studio3dAnimation:false,activeJobs:0,
+      message:"Mesin video lokal FFmpeg belum terhubung."});
+    try{
+      const result=await upstream(config,"/creative/health","GET",null,{},4500);
+      const data=result.data&&typeof result.data==="object"?result.data:{};
+      const range=data.videoDurationRange&&typeof data.videoDurationRange==="object"?data.videoDurationRange:{};
+      const connected=result.status===200&&data.ok===true;
+      return respond({ok:connected,connected,engine:String(data.engine||"").slice(0,80),
+        realFiles:data.realFiles===true,premiumVideoAI:data.premiumVideoAI===true,
+        modes:Array.isArray(data.modes)?data.modes.filter(x=>["voice","music","video"].includes(x)).slice(0,3):[],
+        landscapeAnimation:data.landscapeAnimation===true,studio3dAnimation:data.studio3dAnimation===true,
+        videoDurationRange:{min:Number(range.min)||0,max:Number(range.max)||0},
+        activeJobs:Number(data.activeJobs)||0},connected?200:502);
+    }catch(error){
+      return respond({ok:false,connected:false,realFiles:false,premiumVideoAI:false,modes:[],
+        message:"Mesin video lokal belum dapat dijangkau.",diagnostic:safeConnectionError(error)},502);
+    }
+  }
   if(path==="/api/scrapr/status"&&request.method==="GET"){
     if(!config)return respond({ok:true,connected:false,groups:GROUPS,
       message:"Scrapr Node.js belum dihubungkan. Semua metode tersedia sebagai paket, tetapi Cloudflare Workers tidak dapat menjalankan mesin Node ini secara langsung."});
