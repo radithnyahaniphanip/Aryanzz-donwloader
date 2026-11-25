@@ -33,7 +33,11 @@ for (const expected of [
   "ACTION_OPEN_DOCUMENT",
   "saved_videos",
   "editPrivateNote",
-  "Catatan pribadi"
+  "Catatan pribadi",
+  "loadVideoStatuses",
+  "madeForKids",
+  "autoplay=0",
+  "setMediaPlaybackRequiresUserGesture(true)"
 ]) assert.ok(app.includes(expected), "Missing app feature: " + expected);
 
 for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri"]) {
