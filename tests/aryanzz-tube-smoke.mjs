@@ -111,7 +111,7 @@ assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.include
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes('PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search"'), "Native Tube must use the existing public YouTube search backend");
 assert.ok(app.includes("private JSONObject postJson(") && app.includes("private List<Video> parsePublicSearchVideos("), "Native Tube must POST to the public search API and parse its results");
-assert.ok(app.includes("parsed = searchPublicVideos(query);"), "Search must work without a Google login or an embedded API key");
+assert.ok(app.includes("parsedVideos = searchPublicVideos(query);"), "Unified search must query public video search without requiring a Google login or embedded API key");
 assert.ok(app.includes('searchPublicVideos("video populer Indonesia")'), "Home must load public video recommendations without requiring login");
 const nativeSearchStart = app.indexOf("private void runSearch(String query)");
 const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchStart);
