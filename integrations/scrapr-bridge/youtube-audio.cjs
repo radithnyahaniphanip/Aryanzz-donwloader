@@ -17,7 +17,9 @@ const PUBLIC_AUDIO_HOSTS=[
   "audiomack.com","mixcloud.com","spreaker.com","podbean.com",
   "buzzsprout.com","acast.com","simplecast.com","transistor.fm",
   "captivate.fm","substack.com",
-  "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"
+  "tiktok.com","instagram.com","instagr.am","facebook.com","fb.watch","x.com","twitter.com",
+  "threads.net","threads.com","pinterest.com","pin.it","reddit.com","redd.it","snackvideo.com",
+  "capcut.com","bilibili.com","b23.tv","vimeo.com","dailymotion.com","dai.ly"
 ];
 function validatedPublicAudioUrl(value){
   if(typeof value!=="string"||value.length>850)return null;
