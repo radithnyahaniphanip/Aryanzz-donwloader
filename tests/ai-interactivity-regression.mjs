@@ -51,7 +51,8 @@ assert.ok(!chat.includes('addEventListener("click",downloadCode)'),"Code downloa
 assert.ok(!chat.includes('addEventListener("click",previewCode)'),"Code preview handler cannot receive a UI Event as code");
 assert.deepEqual(AI_EFFORTS.map(e=>e.id),
  ["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
-for(const id of ["ultra-extreme","astra-max"])assert.ok(html.includes('value="'+id+'"'));
+assert.ok(html.includes('id="aryAiEffort"')&&html.includes('value="high"'),"Chat uses one hidden automatic reasoning setting.");
+assert.ok(!html.includes('value="ultra-extreme"')&&!html.includes('value="astra-max"'),"The chat UI must not expose separate reasoning tiers.");
 assert.ok(priceForAI(profileOf("astrarail"),AI_EFFORTS.at(-1),"image")<=500);
 const engine=read("src/ai-inference.js");
 assert.ok(engine.includes("fast?3200:6000")&&engine.includes("requested+(fast?180:350)"),"Only explicit fast chat should use shorter generation limits; premium requests must be bounded to prevent provider errors");
