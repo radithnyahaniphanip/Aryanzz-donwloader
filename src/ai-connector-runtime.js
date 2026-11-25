@@ -262,7 +262,7 @@ function validateAction(action,args){
  }
  if(action==="calendar.list"){
   const timeMin=cleanString(args.timeMin,40),timeMax=cleanString(args.timeMax,40);
-  const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value);
+  const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
   if((timeMin&&!explicitOffset(timeMin))||(timeMax&&!explicitOffset(timeMax)))return fail("Waktu kalender harus menyertakan zona waktu, misalnya +07:00 untuk WIB.");
   const now=Date.now(),start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
   const from=Number.isFinite(start)?start:now,to=Number.isFinite(end)?end:now+7*86400000;
@@ -272,7 +272,7 @@ function validateAction(action,args){
  }
  if(action==="calendar.create"){
   const summary=cleanString(args.summary,180),start=cleanString(args.start,40),end=cleanString(args.end,40);
-  const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value);
+  const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
   if(!explicitOffset(start)||!explicitOffset(end))return fail("Waktu mulai dan selesai harus menyertakan zona waktu, misalnya +07:00 untuk WIB.");
   const startMs=Date.parse(start||""),endMs=Date.parse(end||"");
   if(!summary||!Number.isFinite(startMs)||!Number.isFinite(endMs)||startMs>=endMs||endMs-startMs>31*86400000)return fail("Acara memerlukan judul dan waktu mulai/selesai yang valid.");
