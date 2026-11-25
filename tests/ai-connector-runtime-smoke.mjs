@@ -36,10 +36,10 @@ const emptyDb=mockDb();
 const testKeyBytes=Uint8Array.from(atob(rawKey),c=>c.charCodeAt(0));
 const testCryptoKey=await crypto.subtle.importKey("raw",testKeyBytes,{name:"AES-GCM"},false,["encrypt"]);
 const testB64url=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
-async function connectedRow(provider,scopes,accountId=provider+"-account"){
+async function connectedRow(provider,scopes,accountId=provider+"-account",tokenOverrides={}){
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},testCryptoKey,new TextEncoder().encode(JSON.stringify({
-  access_token:"test-access-token",refresh_token:"test-refresh-token",account_id:accountId,expires_at:Date.now()+3600000
+  access_token:"test-access-token",refresh_token:"test-refresh-token",account_id:accountId,expires_at:Date.now()+3600000,...tokenOverrides
  })));
  return {provider,account_email:"owner@example.com",scopes_json:JSON.stringify(scopes),
   token_cipher:testB64url(new Uint8Array(cipher)),token_iv:testB64url(iv)};
