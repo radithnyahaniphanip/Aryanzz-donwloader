@@ -32,7 +32,7 @@ const env={AI:{run:()=>({response:"ok"})},ARYANZZ_EXTERNAL_AI_ENABLED:"true",
 const authorized=["aryanzz","gemini","openai","groq"];
 assert.equal(selectChatProvider(env,"auto","buat soal aljabar matematika",{allowed:authorized}),"openai");
 assert.equal(selectChatProvider(env,"auto","penjelasan fisika Newton",{allowed:authorized}),"gemini");
-assert.equal(selectChatProvider(env,"auto","jelaskan fungsi dan manfaat pembelajaran daring",{allowed:authorized}),"gemini");
+assert.equal(selectChatProvider(env,"auto","Jelaskan PAI tentang akhlak dan manfaatnya",{allowed:authorized}),"gemini");
 assert.equal(selectChatProvider(env,"auto","apa kabar?",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"gemini",
  "Free accounts do not use OpenAI without entitlement");
