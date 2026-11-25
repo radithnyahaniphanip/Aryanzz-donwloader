@@ -384,7 +384,8 @@ jobs:
     permissions:
       contents: write
       id-token: write
-    if: github.event_name != 'pull_request'
+    # Android-only releases must not redeploy the production Worker.
+    if: github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[TUBE-APK-ONLY]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
