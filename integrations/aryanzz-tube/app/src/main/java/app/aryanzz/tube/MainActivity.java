@@ -70,6 +70,7 @@ public class MainActivity extends ComponentActivity {
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
+    private final List<Video> homeVideos = new ArrayList<>();
     private final List<Video> savedVideos = new ArrayList<>();
 
     private LinearLayout root, body, nav;
@@ -363,12 +364,12 @@ public class MainActivity extends ComponentActivity {
         if (loading && videos.isEmpty()) body.addView(label("Mengambil video…", 13, secondaryText(), false), lp(-1, 52));
         else if (API_KEY.trim().isEmpty()) {
             notice("Pencarian belum diaktifkan", "Tambahkan secret YOUTUBE_DATA_API_KEY pada GitHub Actions untuk mengaktifkan katalog video resmi YouTube Data API.");
-        } else if (videos.isEmpty()) {
+        } else if (homeVideos.isEmpty()) {
             notice(statusMessage.isEmpty() ? "Belum ada video untuk ditampilkan." : statusMessage,
                     "Coba muat ulang beberapa saat lagi atau gunakan kolom pencarian.");
             body.addView(action("Muat ulang", accent(), Color.WHITE, this::loadPopular), lp(-1, 44));
         } else {
-            addVideoList(videos);
+            addVideoList(homeVideos);
             body.addView(action("Muat ulang video", surface(), accent(), this::loadPopular), lp(-1, 42));
         }
         body.addView(label("ARYANZZ Tube adalah aplikasi independen. Pemutaran menggunakan pemutar resmi YouTube; iklan yang disajikan YouTube tetap dapat muncul.", 11, secondaryText(), false), lp(-1, -2));
@@ -584,7 +585,7 @@ public class MainActivity extends ComponentActivity {
                 JSONObject result = requestJson(url, null);
                 List<Video> parsed = parseVideos(result, false);
                 main.post(() -> {
-                    videos.clear(); videos.addAll(parsed); loading = false; statusMessage = "";
+                    homeVideos.clear(); homeVideos.addAll(parsed); loading = false; statusMessage = "";
                     if ("home".equals(currentTab)) renderTab("home");
                 });
             } catch (Exception e) {
