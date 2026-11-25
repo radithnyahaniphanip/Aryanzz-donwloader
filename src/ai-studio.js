@@ -734,7 +734,7 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},
-    provider:visionProvider,engine:[...visionEngines].join(" + "),spent:cost,credits:await visibleAiCredits(db,user,membership),
+    spent:cost,credits:await visibleAiCredits(db,user,membership),
     sources:[],toolSuggestions:[]});
   }catch(error){
    const refunded=await refundFailedAi(charged,reserved);
@@ -919,7 +919,7 @@ export async function handleAIStudio(request,env){
      db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
-     model:profile.id,provider:"aryanzz",engine:greeting?"ARYANZZ Quick Greeting":verifiedMath?"ARYANZZ Math":"ARYANZZ Product Knowledge",usingFallback:false,partial:false,effort:effort.id,
+     model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,effort:effort.id,
      sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?{mode:"basic",windowLimit:false}:null});
@@ -1047,8 +1047,8 @@ export async function handleAIStudio(request,env){
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
-   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:profile.id,
-    provider:model.provider||provider,requestedProvider,engine:model.model,contributors:model.contributors||[model.provider||provider],usingFallback:model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
+   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
+    localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
     credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
     free:freeMode?{mode:"basic",windowLimit:false}:null});
    };
@@ -1155,8 +1155,7 @@ export async function handleAIStudio(request,env){
     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
    }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
-   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,model:profile.id,
-    engine:render.engine,provider:render.provider||"aryanzz",usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
+   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -1210,7 +1209,7 @@ export async function handleAIStudio(request,env){
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
    await verifyGeneratedMediaReady(audio.href,"audio");
    const history=await savedMediaSafe(db,user,body,"music",prompt,audio.href);
-   return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"google/lyria-3",effort:effort.id,duration:30,history,
+   return reply({ok:true,audio:audio.href,format:"mp3",effort:effort.id,duration:30,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -1272,7 +1271,7 @@ export async function handleAIStudio(request,env){
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
    await verifyGeneratedMediaReady(audio.href,"audio");
    const history=await savedMediaSafe(db,user,body,"voice",needsScript?brief+" · Naskah: "+narration.slice(0,400):narration,audio.href);
-   return reply({ok:true,audio:audio.href,format:"mp3",model:profile.id,engine:"xai/grok-tts",effort:effort.id,language:lang,voice,history,
+   return reply({ok:true,audio:audio.href,format:"mp3",effort:effort.id,language:lang,voice,history,
     script:needsScript?narration:null,scriptGenerated:needsScript,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
@@ -1329,7 +1328,7 @@ export async function handleAIStudio(request,env){
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    await verifyGeneratedMediaReady(video.href,"video");
    const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
-   return reply({ok:true,video:video.href,format:"mp4",prompt,model:profile.id,engine:"pruna/p-video",effort:effort.id,duration,aspectRatio:ratio,
+   return reply({ok:true,video:video.href,format:"mp4",prompt,effort:effort.id,duration,aspectRatio:ratio,
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
