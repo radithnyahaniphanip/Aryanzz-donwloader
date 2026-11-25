@@ -87,12 +87,16 @@ jobs:
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_BUILDS_API_TOKEN: ${{ secrets.CLOUDFLARE_BUILDS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node --input-type=module <<'NODE'
+          import {spawnSync} from "node:child_process";
           const account=process.env.CLOUDFLARE_ACCOUNT_ID;
-          const token=process.env.CLOUDFLARE_API_TOKEN;
+          const deployToken=process.env.CLOUDFLARE_API_TOKEN;
+          const token=process.env.CLOUDFLARE_BUILDS_API_TOKEN||deployToken;
           if(!account||!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment credentials");process.exit(0);}
+          console.log("CF_BUILDS_TOKEN_SOURCE",process.env.CLOUDFLARE_BUILDS_API_TOKEN?"dedicated-user-scoped-token":"existing-deployment-token");
           const builds=[
             "7b10fdb0-3490-4307-8c43-3c20df096bc4",
             "67e1ed2d-b024-480a-9778-ad25ace011cf"
@@ -103,7 +107,16 @@ jobs:
             .replace(/((?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|COOKIE|AUTHORIZATION)\s*[:=]\s*)[^\s,;]+/gi,"$1[REDACTED]")
             .replace(/[A-Za-z0-9_+/=-]{48,}/g,"[REDACTED]")
             .replace(/https?:\/\/[^\s"'<>]+/g,raw=>{try{const u=new URL(raw);u.search="";u.hash="";return u.origin+u.pathname}catch{return "[URL]"}})
+            .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[REDACTED_EMAIL]")
             .slice(0,1200);
+          if(deployToken){
+            for(const [label,args] of [["WHOAMI",["whoami"]],["DEPLOYMENTS",["deployments","status"]]]){
+              const result=spawnSync("npx",["--yes","wrangler@4.167.0",...args],{encoding:"utf8",env:process.env,timeout:30000});
+              console.log("CF_WRANGLER_"+label,"exit="+String(result.status));
+              const selected=(String(result.stdout||"")+"\n"+String(result.stderr||"")).split(/\r?\n/).filter(line=>/account|worker|deployment|version|created|production|error|permission|unauthorized/i.test(line)).slice(-35);
+              for(const line of selected)console.log("CF_WRANGLER_"+label+"_DETAIL",redact(line));
+            }
+          }
           for(const id of builds){
             const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+id;
             try{
