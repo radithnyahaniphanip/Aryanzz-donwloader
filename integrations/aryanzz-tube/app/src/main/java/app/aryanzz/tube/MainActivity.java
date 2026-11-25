@@ -416,12 +416,15 @@ public class MainActivity extends ComponentActivity {
         LinearLayout account = row();
         account.setPadding(dp(14), dp(15), dp(14), dp(15));
         account.setBackground(shape(surface(), LINE, 20));
+        FrameLayout avatarFrame = new FrameLayout(this);
+        avatarFrame.setBackground(avatarFrameBackground());
+        avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
         ImageView avatar = new ImageView(this);
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
         avatar.setBackground(shape(accent(), 0, 50));
         avatar.setClipToOutline(true);
-        LinearLayout.LayoutParams avp = lp(58, 58);
-        account.addView(avatar, avp);
+        avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
+        account.addView(avatarFrame, lp(58, 58));
         loadAvatar(avatar);
         LinearLayout accountText = column();
         accountText.setPadding(dp(12), 0, 0, 0);
@@ -870,12 +873,20 @@ public class MainActivity extends ComponentActivity {
         } else {
             image.setImageDrawable(shape(accent(), 0, 50));
         }
+    }
+
+    private GradientDrawable avatarFrameBackground() {
         String frame = prefs.getString("avatar_frame", "glow");
-        int stroke = "none".equals(frame) ? 0 : ("solid".equals(frame) ? Color.WHITE : accent());
-        if (stroke != 0) {
-            GradientDrawable border = shape(Color.TRANSPARENT, stroke, 50);
-            image.setForeground(border);
+        GradientDrawable drawable;
+        if ("gradient".equals(frame)) {
+            drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{accent(), Color.rgb(52, 218, 224), Color.rgb(112, 119, 255)});
+        } else {
+            drawable = new GradientDrawable();
+            drawable.setColor("none".equals(frame) ? surface() : ("solid".equals(frame) ? Color.WHITE : accent()));
         }
+        drawable.setShape(GradientDrawable.OVAL);
+        return drawable;
     }
 
     private void hideKeyboard() {
