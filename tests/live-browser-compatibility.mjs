@@ -73,6 +73,18 @@ async function openHome(context, label) {
 
   const build = await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content");
   assert.equal(build, EXPECTED_BUILD_VERSION, label + " HTML build ID mismatch: " + build);
+  const releaseBanner=page.locator("#aryanzzReleaseAnnouncement");
+  await releaseBanner.waitFor({state:"visible",timeout:10000}).catch(()=>{});
+  if(await releaseBanner.isVisible()){
+    const bannerPointers=await page.evaluate(()=>{
+      const box=document.querySelector("#aryanzzReleaseAnnouncement");
+      return {box:getComputedStyle(box).pointerEvents,close:getComputedStyle(box.querySelector('button[aria-label="Tutup pengumuman pembaruan"]')).pointerEvents,details:getComputedStyle(box.querySelector('button:not([aria-label])')).pointerEvents};
+    });
+    assert.equal(bannerPointers.box,"none",label+" release announcement must not intercept page navigation");
+    assert.equal(bannerPointers.close,"auto",label+" release announcement close button must remain interactive");
+    assert.equal(bannerPointers.details,"auto",label+" release notes button must remain interactive");
+    console.log("PASS "+label+" release announcement is visible and click-through.");
+  }
   const layout = await page.evaluate(() => {
     const rect = element => {
       const r = element.getBoundingClientRect();
@@ -226,6 +238,29 @@ async function openHome(context, label) {
         await page.locator("#aryAuthGate").waitFor({state:"hidden",timeout:15000});
       }
     }
+    // Production regression: ARYANZZ AI exposes one free 2.2 profile through
+    // a compact in-page picker; retired 1.7/2.0 IDs must never reappear.
+    await page.locator('nav.nav button[data-nav="allTools"]').click();
+    await page.locator('#allTools [data-panel="aiStudio"]').click();
+    await page.locator("#aiStudio").waitFor({state:"visible",timeout:15000});
+    await page.waitForFunction(()=>window.ARYANZZAiWalletReady===true,null,{timeout:20000});
+    await page.locator("#aryAiModelTrigger").click();
+    await page.locator("#aryAiModelMenu").waitFor({state:"visible",timeout:10000});
+    const modelPickerQA=await page.evaluate(()=>{
+      const root=document.querySelector("#aiStudio");
+      const rows=[...root.querySelectorAll("#aryAiModelMenu .ary-ai-model-option")].map(el=>el.innerText);
+      const native=root.querySelector("#aryAiModel");
+      const menu=root.querySelector("#aryAiModelMenu");
+      return {rows,label:root.querySelector("#aryAiModelLabel")?.textContent||"",
+        nativeDisplay:getComputedStyle(native).display,menuHeight:menu.getBoundingClientRect().height};
+    });
+    assert.ok(modelPickerQA.label.includes("ARYANZZ 2.2"),label+" free model should default to ARYANZZ 2.2: "+JSON.stringify(modelPickerQA));
+    assert.ok(modelPickerQA.rows.some(x=>x.includes("ARYANZZ 2.2")),label+" model picker must show ARYANZZ 2.2");
+    assert.ok(!modelPickerQA.rows.some(x=>/ARYANZZ 1\.7|ARYANZZ 2\.0|Rollz|Early/.test(x)),label+" retired 1.7/2.0 must not appear");
+    assert.ok(modelPickerQA.rows.some(x=>x.includes("Membership")),label+" paid model entries must explain Membership access");
+    assert.equal(modelPickerQA.nativeDisplay,"none",label+" must not open the native full-screen select");
+    assert.ok(modelPickerQA.menuHeight<=240,label+" mobile model menu must stay compact: "+JSON.stringify(modelPickerQA));
+    console.log("PASS "+label+" ARYANZZ 2.2 custom model picker, retired IDs and Membership labels.");
     await page.locator('nav.nav button[data-nav="home"]').click();
     await page.locator("#url").waitFor({ state: "visible", timeout: 15000 });
   } else {
