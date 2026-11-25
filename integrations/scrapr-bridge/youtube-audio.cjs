@@ -40,10 +40,15 @@ function mp3HeaderValid(bytes){
 function titleSafe(value){return String(value||"ARYANZZ Audio").replace(/[\u0000-\u001f\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,74)||"ARYANZZ Audio"}
 function createYoutubeAudioService(options={}){
   const run=options.spawn||spawn,now=options.now||Date.now;
-  const jobs=new Map(),rate=new Map(),pending=[];let active=0;
-  const send=(res,status,data)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end(JSON.stringify(data))};
+  const jobs=new Map(),rate=new Map(),pending=[];let active=0,youtubeVerificationBlockedUntil=0;
+  const send=(res,status,data,extraHeaders={})=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff",...extraHeaders});res.end(JSON.stringify(data))};
   const fail=(res,status,error)=>send(res,status,{ok:false,error});
-  const publicJob=job=>({ok:true,id:job.id,status:job.status,progress:job.progress,bitrate:job.bitrate,title:job.title,bytes:job.status==="ready"?job.bytes:0,fileReady:job.status==="ready",error:job.status==="failed"?job.error:null});
+  const verificationCooldownIssue=()=>{
+    const retryAfterSeconds=Math.max(1,Math.ceil((youtubeVerificationBlockedUntil-now())/1000));
+    return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds,
+      error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin tetap bisa diputar di browser, tetapi server belum diizinkan mengambil audio. Tunggu sekitar "+retryAfterSeconds+" detik sebelum mencoba lagi."};
+  };
+  const publicJob=job=>({ok:true,id:job.id,status:job.status,progress:job.progress,bitrate:job.bitrate,title:job.title,bytes:job.status==="ready"?job.bytes:0,fileReady:job.status==="ready",code:job.code||null,retryAfterSeconds:job.retryAfterSeconds||null,error:job.status==="failed"?job.error:null});
   const cleanup=()=>{for(const [id,job] of jobs)if(now()-job.createdAt>TTL&&job.status!=="processing"){try{if(job.dir)fs.rmSync(job.dir,{recursive:true,force:true})}catch{}jobs.delete(id)};for(const [ip,b] of rate)if(now()-b.start>60000)rate.delete(ip)};
   const timer=setInterval(cleanup,60000);timer.unref?.();
   function limited(req,write=false){
@@ -97,7 +102,12 @@ function createYoutubeAudioService(options={}){
       if(!mp3HeaderValid(header))throw Error("Hasil tidak memiliki tanda tangan MP3.");
       job.file=target;job.bytes=stat.size;job.progress=100;job.status="ready";
     }catch(error){
-      job.error=String(error?.message||"Sumber audio tidak tersedia.").slice(0,220);
+      const message=String(error?.message||"Sumber audio tidak tersedia.");
+      if(!job.sourceUrl&&/confirm you.?re not a bot|login_required|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(message)){
+        youtubeVerificationBlockedUntil=now()+90_000;
+        const issue=verificationCooldownIssue();
+        job.code=issue.code;job.retryAfterSeconds=issue.retryAfterSeconds;job.error=issue.error;
+      }else job.error=message.slice(0,220);
       job.status="failed";try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true})}catch{}
     }finally{active--}
   }
@@ -116,6 +126,11 @@ function createYoutubeAudioService(options={}){
       const publicSource=pathname==="/public/audio/jobs"?validatedPublicAudioUrl(body.sourceUrl):null;
       if((pathname==="/public/audio/jobs"?!publicSource:!audioValidId(body.videoId))||!RATES.has(Number(body.bitrate)))
         return fail(res,400,"Tautan audio publik atau bitrate MP3 tidak valid. Sumber streaming terlindungi tidak dapat diproses.");
+      if(!publicSource&&now()<youtubeVerificationBlockedUntil){
+        const issue=verificationCooldownIssue();
+        return send(res,issue.status,{ok:false,code:issue.code,retryable:issue.retryable,
+          retryAfterSeconds:issue.retryAfterSeconds,error:issue.error},{"retry-after":String(issue.retryAfterSeconds)});
+      }
       if(pending.length>=3)return fail(res,429,"Antrean MP3 penuh. Coba lagi sesudah pekerjaan sebelumnya selesai.");
       cleanup();
       let publicTitle="ARYANZZ Audio";
