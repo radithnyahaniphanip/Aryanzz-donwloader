@@ -40,4 +40,4 @@ const unauth=await handleAIStudio(new Request("https://aryanzz.test/api/ai/visio
 assert.equal(unauth.status,401,"Camera analysis requires account session, not arbitrary anonymous API calls");
 assert.ok(notes.includes("ARYANZZ diperbarui")&&notes.includes("Fitur terdampak:"));
 assert.ok(!notes.includes('countdown.className="ary-notif-countdown"'),"No 20-minute deletion countdown rendered");
-console.log("PASS ARYANZZ plus menu: camera/photo compress, text-file extraction, Plugin, 7 efforts, server vision auth/refund, readable release digest");
+console.log("PASS ARYANZZ plus menu: camera/photo compress, text-file extraction, Plugin, automatic reasoning, server vision auth/refund, readable release digest");
