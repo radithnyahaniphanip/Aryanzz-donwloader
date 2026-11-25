@@ -1845,7 +1845,7 @@ async function searchSocial(request){
     // Cross-provider results are appended only as explicit YouTube fallbacks
     // after the selected provider has no relevant title result.
     const verifiedUrls=new Set(verifiedResults.map(item=>item.url));
-    const resultLimit=100;
+    const resultLimit=desiredMode==="audio"?50:80;
     const searchOnlyCandidates=orderedCandidates
       .filter(item=>item?.url&&!verifiedUrls.has(item.url))
       .slice(0,resultLimit)
