@@ -704,13 +704,13 @@ public class MainActivity extends ComponentActivity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         player.setWebChromeClient(new WebChromeClient());
         player.setWebViewClient(new WebViewClient());
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'></head>"
-                + "<body style='margin:0;background:#000'><iframe width='100%' height='100%' "
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'><style>html,body{width:100%;height:100%;margin:0;background:#000}</style></head>"
+                + "<body><iframe width='100%' height='100%' "
                 + "src='https://www.youtube.com/embed/" + video.id
-                + "?autoplay=1&playsinline=1&rel=0' title='YouTube video player' "
+                + "?autoplay=1&playsinline=1&rel=0&origin=https%3A%2F%2Faryanzz-donwloader.aryanz.workers.dev' title='YouTube video player' "
                 + "frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share' allowfullscreen></iframe></body></html>";
         panel.addView(player, lp(-1, 225));
-        player.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null);
+        player.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", html, "text/html", "UTF-8", null);
         TextView channel = label(video.channel, 12, secondaryText(), false);
         channel.setPadding(0, dp(8), 0, dp(12));
         panel.addView(channel);
