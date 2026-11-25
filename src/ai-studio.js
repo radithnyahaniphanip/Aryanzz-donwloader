@@ -27,7 +27,7 @@ import {runDefensiveSecurityCommand} from "./ai-defensive-security.js";
 import {runAuthorizedRedTeamCommand} from "./ai-redteam.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {handleAiConnectorRoutes,getAiConnectorCatalog,connectorChatContext,connectorPlannerSystem,isConnectorIntent,parseConnectorPlan,executeConnectorAction} from "./ai-connector-runtime.js";
-import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
+import {publicAryanzzCapabilities} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,publicUnifiedChatCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
@@ -769,7 +769,6 @@ export async function handleAIStudio(request,env){
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
   const redTeamCommand=!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
   const securityCommand=redTeamCommand||(!file&&!codeTask?runDefensiveSecurityCommand(text):null);
-  const capabilityAnswer=!file&&!codeTask?(securityCommand?.answer||directCapabilityAnswer(text,env)):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
@@ -823,7 +822,7 @@ export async function handleAIStudio(request,env){
   // User-supplied model/provider values are ignored; media billing remains separate.
   const requestedProvider="aryanzz";let allowed=["aryanzz"],provider="aryanzz";
   const greeting=unmeteredChat&&!file&&!codeTask?basicGreeting(text):null;
-  const localBasic=!!securityCommand||unmeteredChat&&!!(capabilityAnswer||verifiedMath||greeting);
+  const localBasic=!!securityCommand||unmeteredChat&&!!(verifiedMath||greeting);
   // The existing owner opt-in may authorize a strictly free OpenRouter model
   // as a last resort. Never forward an attachment or secret-looking prompt.
   const freeBackupReady=false; // Never silently switch to a different chat model/provider.
@@ -902,8 +901,8 @@ export async function handleAIStudio(request,env){
      error:detail+" "+(freeMode?"Tidak ada kredit yang dipotong.":failedCreditsText(creditsRefunded))},category==="QUOTA"?429:502);
   };
   try{
-   if(verifiedMath||capabilityAnswer||greeting){
-    const localAnswer=verifiedMath||capabilityAnswer||greeting;
+   if(securityCommand||verifiedMath||greeting){
+    const localAnswer=securityCommand?.answer||verifiedMath||greeting;
     // Account-scoped, exact answer: no paid model inference, web lookup or
     // repeated ASTRA MAX review for a single elementary linear equation.
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
@@ -973,7 +972,6 @@ export async function handleAIStudio(request,env){
     "\nAKHIR LAMPIRAN. Periksa masalah dan berikan teks revisi lengkap; jangan mengaku format asli terjaga.\n":"";
    const messages=[...conversationContext(prior,codeTask?34000:quickTask?8500:effort.id==="low"?10000:24000,{codeTask}),
     {role:"user",content:skillPreferences+text+context+fileContext+analysisCSVContext(file,text,dataAnalysis)}];
-   const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text):"";
    const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const codeInstruction=codeTask?
@@ -999,7 +997,7 @@ export async function handleAIStudio(request,env){
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
-   const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT+" Gunakan satu standar kemampuan, bahasa, dan kualitas jawaban untuk semua pengguna. Model percakapan dan aturan kerja tetap sama; kedalaman pemrosesan menyesuaikan kompleksitas tugas secara otomatis, bukan membership atau label model. "+capabilityTaskGuidance(taskText,env)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+connectorRuntime.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[2]+shorthand+mathHelp+
+   const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT+" Gunakan satu standar kemampuan, bahasa, dan kualitas jawaban untuk semua pengguna. Model percakapan dan aturan kerja tetap sama; kedalaman pemrosesan menyesuaikan kompleksitas tugas secara otomatis, bukan membership atau label model. "+capabilityTaskGuidance(taskText,env)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+tools.context+" "+connectorRuntime.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[2]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan. "+SECURITY_POLICY_PROMPT;
    const execution=resolveTierExecutionPlan(profile,effort,membership,{quickTask,codeTask,fast:adaptive.id==="fast"});
    const thinking=execution?.thinking||"low";
