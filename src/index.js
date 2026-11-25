@@ -3155,8 +3155,12 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
       return page;
     })(),
     key==="tiktok"?fetchTikwmData(canonicalUrl,isTikTokPhotoRoute?7000:9000).then(data=>{
-      providerTitle=providerTitle||String(data.title||data.text||data.desc||"").slice(0,240);
       tikwmImages=providerImageCandidates({normalized:data}).filter(item=>item.type==="image").map(item=>({...item,source:"TikWM"}));
+      const tikwmTitle=String(data.title||data.text||data.desc||"").slice(0,240);
+      // An empty TikWM response is not authoritative metadata. For Photo Mode,
+      // keep the title from the canonical public gallery instead of replacing it
+      // with a provider's "no gallery" placeholder.
+      if(!isTikTokPhotoRoute||tikwmImages.length)providerTitle=providerTitle||tikwmTitle;
       if(isTikTokPhotoRoute)tikwmDiagnostic={ok:tikwmImages.length>0,imageCount:tikwmImages.length};
     }).catch(error=>{
       if(isTikTokPhotoRoute)tikwmDiagnostic={ok:false,error:String(error?.message||error).slice(0,140)};
