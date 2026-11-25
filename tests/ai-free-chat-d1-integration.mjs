@@ -65,26 +65,49 @@ try{
   assert.equal(trial.body.credits,37);assert.equal(trial.body.free.windowLimit,false);
  }
  const callsBeforeRetired=aiCalls;
- for(const retired of ["rollz17","early20"]){const result=await ask(retired);assert.notEqual(result.status,200,retired+" must be retired");}
- assert.equal(aiCalls,callsBeforeRetired,"Retired model IDs must never invoke inference");
- assert.equal(sqlite.prepare("SELECT used FROM ai_free_windows WHERE user_id=?").get(userId).used,10,"Legacy rolling counter must not change");
- for(const effort of ["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]){
-  const locked=await ask("ary22",effort);assert.equal(locked.status,403);assert.equal(locked.body.code,"AI_EFFORT_LOCKED");
+ // Legacy model/effort values are ignored at the chat API boundary:
+ // every account and every client version receives the same server-selected model.
+ for(const retired of ["rollz17","early20"]){
+  const result=await ask(retired,"astra-max");
+  assert.equal(result.status,200,retired+" must be normalized to the unified chat model");
+  assert.equal(result.body.model,"aryanzz-ai");
+  assert.equal(result.body.effort,"high");
+  assert.equal(result.body.spent,0);
+  assert.equal(result.body.unmetered,true);
  }
- assert.equal((await ask("topux","basic")).status,403);
- assert.equal((await ask("hxultra49","high")).status,403);
- assert.equal(await creditBalance(db,userId),37);
+ assert.equal(sqlite.prepare("SELECT used FROM ai_free_windows WHERE user_id=?").get(userId).used,10,"Legacy rolling counter must not change");
+ for(const effort of ["basic","low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]){
+  const result=await ask("ary22",effort);
+  assert.equal(result.status,200,effort+" must use the unified chat profile");
+  assert.equal(result.body.effort,"high");
+  assert.equal(result.body.spent,0);
+  assert.equal(result.body.unmetered,true);
+ }
+ for(const model of AI_PROFILES.map(x=>x.id)){
+  const result=await ask(model,"astra-max");
+  assert.equal(result.status,200,model+" must not switch the chat model");
+  assert.equal(result.body.model,"aryanzz-ai");
+  assert.equal(result.body.effort,"high");
+  assert.equal(result.body.spent,0);
+ }
+ assert.equal(await creditBalance(db,userId),37,"Free chat must not debit Credits");
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=0 WHERE user_id=?").run(userId);
- assert.equal((await ask("ary22")).status,200);
- assert.equal(aiCalls,13,"Locked requests never invoke model inference");
+ assert.equal((await ask("ary22","astra-max")).status,200,"Unified chat must remain available with a zero wallet");
  sqlite.prepare("INSERT INTO ai_membership_access(user_id,tier,period,expires_at,updated_at,source_order_id) VALUES(?,?,?,?,?,?)").run(userId,"starter","weekly",now+86400000,now,"verified-test-order");
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=37 WHERE user_id=?").run(userId);
- const paid=await ask("ary22","low");assert.equal(paid.status,200,JSON.stringify(paid.body));assert.equal(paid.body.spent,1);assert.equal(paid.body.credits,36);
- assert.equal(paid.body.freeMode,false);
+ const paid=await ask("hourfix","astra-max");
+ assert.equal(paid.status,200,JSON.stringify(paid.body));
+ assert.equal(paid.body.model,"aryanzz-ai");
+ assert.equal(paid.body.effort,"high");
+ assert.equal(paid.body.spent,0);
+ assert.equal(paid.body.credits,37,"Membership must not change chat model or charge for chat");
+ assert.equal(paid.body.freeMode,true);
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=0 WHERE user_id=?").run(userId);
- const empty=await ask("ary22","medium");assert.equal(empty.status,402);assert.equal(empty.body.code,"AI_PREMIUM_EFFORT_CREDITS_REQUIRED");
- assert.equal((await ask("ary22")).status,200);
- console.log("PASS real D1: 13 free Basic messages beyond retired window, 7 paid efforts locked, membership unlock and wallet protection");
+ const empty=await ask("hxultra49","extreme");
+ assert.equal(empty.status,200,"Unified chat must not be gated by membership or Credits");
+ assert.equal(empty.body.spent,0);
+ assert.equal(await creditBalance(db,userId),0);
+ console.log("PASS real D1: all chat tiers and legacy model IDs normalize to one free model with automatic high reasoning; no membership or Credits gate");
  const makeRequest=(message,live=false)=>new Request(url,{method:"POST",headers:{cookie:"aryanzz_session="+cookieValue,origin:"https://aryanzz.example","cf-connecting-ip":"192.0.2.8","content-type":"application/json",...(live?{accept:"application/x-ndjson"}:{})},body:JSON.stringify({message,model:"ary22",effort:"basic",provider:"auto"})});
  const callsBefore=aiCalls;
  const balanceBeforeSecurity=await creditBalance(db,userId);
