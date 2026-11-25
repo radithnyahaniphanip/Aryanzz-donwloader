@@ -153,7 +153,8 @@ try{
  const savedFetch=globalThis.fetch,savedAI=env.AI;
  try{
   env.ARYANZZ_EXTERNAL_AI_ENABLED="true";env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED="true";env.OPENROUTER_API_KEY="fake-test-key";env.OPENROUTER_CHAT_MODEL="paid/override";
-  env.AI={run:async()=>{throw Object.assign(Error("Quota exhausted"),{status:429});}};
+  const unifiedEngine=AI_PROFILES.find(p=>p.id==="ary22").engine,engineAttempts=[];
+  env.AI={run:async(engine)=>{engineAttempts.push(engine);throw Object.assign(Error("Quota exhausted"),{status:429});}};
   let backupCalls=0;
   globalThis.fetch=async(url,init)=>{backupCalls++;assert.equal(String(url),"https://openrouter.ai/api/v1/chat/completions");assert.equal(JSON.parse(init.body).model,"openrouter/free");return Response.json({choices:[{message:{content:"Membaca buku memperluas wawasan dan melatih konsentrasi."},finish_reason:"stop"}]});};
   const backup=await ask("ary22","basic","Apa manfaat membaca buku?");
@@ -162,8 +163,11 @@ try{
   assert.equal(Object.hasOwn(backup.body,"provider"),false);
   assert.equal(Object.hasOwn(backup.body,"engine"),false);
   assert.equal(backupCalls,0,"Even owner-enabled external settings cannot override the unified chat provider.");
+  assert.deepEqual(engineAttempts,[unifiedEngine],"Unified chat must not fall back to a second model.");
   const privateRequest=await ask("ary22","basic","Jelaskan token rahasia");assert.equal(privateRequest.status,429);
   assert.equal(backupCalls,0);
+  assert.ok(engineAttempts.length===2&&engineAttempts.every(engine=>engine===unifiedEngine),
+   "Every failed request must attempt only the same unified model.");
   assert.equal(await creditBalance(db,userId),0);
  }finally{globalThis.fetch=savedFetch;env.AI=savedAI;delete env.ARYANZZ_EXTERNAL_AI_ENABLED;delete env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED;delete env.OPENROUTER_API_KEY;delete env.OPENROUTER_CHAT_MODEL;}
 
