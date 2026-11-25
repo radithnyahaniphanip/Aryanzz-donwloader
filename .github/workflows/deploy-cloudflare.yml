@@ -75,6 +75,7 @@ jobs:
       - name: Run release smoke tests
         run: |
           node tests/guest-access-smoke.mjs
+          node tests/aryanzz-tube-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
           node tests/auth-login-turnstile-smoke.mjs
