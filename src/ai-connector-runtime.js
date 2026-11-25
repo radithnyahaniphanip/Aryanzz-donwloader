@@ -420,12 +420,20 @@ async function githubAction(env,db,userId,action,args){
  throw Error("GITHUB_ACTION_NOT_SUPPORTED");
 }
 function actionSummary(action,args){
- if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”. Isi: "+args.body.slice(0,190);
- if(action==="drive.create_text_file")return "Buat file teks “"+args.name+"” di Google Drive. Isi: "+args.content.slice(0,190);
- if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end+". "+String(args.description||"").slice(0,100);
- if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel). Data: "+JSON.stringify(args.values).slice(0,130);
- if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo+". Isi: "+String(args.body||"").slice(0,130);
+ if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”";
+ if(action==="drive.create_text_file")return "Buat file teks “"+args.name+"” di Google Drive";
+ if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end;
+ if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel)";
+ if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo;
  return "Jalankan aksi "+action;
+}
+function actionPreview(action,args){
+ if(action==="gmail.send")return args.body;
+ if(action==="drive.create_text_file")return args.content;
+ if(action==="calendar.create")return String(args.description||"");
+ if(action==="sheets.update")return JSON.stringify(args.values,null,2);
+ if(action==="github.issue.create")return String(args.body||"");
+ return "";
 }
 async function savePendingAction(env,db,userId,action,args){
  const id=crypto.randomUUID(),provider=ACTIONS[action].provider,encrypted=await encryptValue(env,args),now=Date.now();
@@ -433,7 +441,7 @@ async function savePendingAction(env,db,userId,action,args){
  await db.prepare("DELETE FROM ai_connector_pending_actions WHERE expires_at<?1").bind(now).run();
  await db.prepare("INSERT INTO ai_connector_pending_actions(id,user_id,provider,action,payload_cipher,payload_iv,expires_at,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
   .bind(id,userId,provider,action,encrypted.cipher,encrypted.iv,now+600000,now).run();
- return {id,action,summary:actionSummary(action,args),expiresAt:now+600000};
+ return {id,action,summary:actionSummary(action,args),preview:actionPreview(action,args),expiresAt:now+600000};
 }
 export async function executeConnectorAction(env,db,userId,action,args,options={}){
  const spec=ACTIONS[action];if(!spec)return {ok:false,error:"Aksi konektor tidak diizinkan."};
