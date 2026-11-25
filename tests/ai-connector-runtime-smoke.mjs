@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {
  getAiConnectorCatalog,connectorChatContext,connectorPlannerSystem,isConnectorIntent,
  parseConnectorPlan,executeConnectorAction,handleAiConnectorRoutes
@@ -81,12 +82,14 @@ assert.equal(pending.ok,true);
 assert.equal(pending.requiresConfirmation,true,"Email sending must wait for explicit confirmation");
 assert.equal(pending.pending.action,"gmail.send");
 assert.match(pending.pending.summary,/recipient@example.com/);
+assert.equal(pending.pending.preview,"Baris pertama\\nBaris kedua","The complete email body must be visible before confirmation");
 const driveDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify([
  "https://www.googleapis.com/auth/drive.readonly","https://www.googleapis.com/auth/drive.file"
 ])}]);
 const drivePending=await executeConnectorAction(env,driveDb,user.id,"drive.create_text_file",{name:"Catatan ARYANZZ.txt",content:"Isi catatan uji"});
 assert.equal(drivePending.requiresConfirmation,true,"Google Drive writes must wait for explicit confirmation");
 assert.equal(drivePending.pending.action,"drive.create_text_file");
+assert.equal(drivePending.pending.preview,"Isi catatan uji","The complete Drive file content must be visible before confirmation");
 const invalidCalendar=await executeConnectorAction(env,emptyDb,user.id,"calendar.create",{
  summary:"Rapat ARYANZZ",start:"2026-11-25T19:00:00",end:"2026-11-25T20:00:00"
 });
@@ -144,4 +147,7 @@ const skillContext=personalSkillContext({activeSkills:["deep_architect_coder"],c
 assert.match(skillContext,/codex/);
 assert.match(skillContext,/orchestration/);
 
+const chatUi=readFileSync(new URL("../public/ai-studio.js",import.meta.url),"utf8");
+assert.match(chatUi,/Tinjau isi lengkap sebelum menjalankan/);
+assert.match(chatUi,/review\\.addEventListener\\("change"/);
 console.log("PASS connector OAuth gating, encrypted pending writes, scoped Google/GitHub actions, task planning, and all 37 Universal Intelligence/Skill mappings");
