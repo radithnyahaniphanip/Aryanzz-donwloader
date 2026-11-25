@@ -96,6 +96,18 @@ assert.equal(ctrl.canDownload("https://www.tiktok.com/@creator/video/72500000000
 assert.equal(ctrl.sameAudioPlatform("https://www.tiktok.com/@creator/video/7250000000000000000","tiktok"),true);
 assert.equal(ctrl.canDownload("https://www.instagram.com/reel/CABCDEFGH1/"),true,
  "Public Instagram reel is an eligible audio input, not guaranteed accessible");
+for(const [url,platform] of [
+ ["https://www.facebook.com/watch/?v=1234567890","facebook"],
+ ["https://x.com/demo/status/1234567890","x"],
+ ["https://www.threads.net/@demo/post/1234567890","threads"],
+ ["https://www.pinterest.com/pin/1234567890/","pinterest"],
+ ["https://www.reddit.com/r/music/comments/abc123/public_audio/","reddit"],
+ ["https://www.bilibili.com/video/BV1234567890/","bilibili"]
+]){
+ assert.equal(ctrl.canDownload(url),true,"Public "+platform+" URLs should be eligible for bounded audio extraction");
+ assert.equal(ctrl.sameAudioPlatform(url,platform),true,"Source identity must be preserved for "+platform);
+}
+
 assert.equal(ctrl.canDownload("https://evil.example/media.mp4"),false,
  "Do not accept arbitrary media URLs for server-side conversion");
 const ok=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"youtube"},button,status,192);
@@ -127,10 +139,12 @@ await new Promise(resolve=>setTimeout(resolve,25));
 assert.equal(downloads.length,2,"Selecting a song in the same card must create an MP3 download");
 assert.ok(requests.filter(req=>req.path==="/api/scrapr/youtube/audio/jobs").length>=2);
 assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),"Audio choices must fit phone screens");
-assert.ok(page.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"'));
-assert.ok(page.includes('await window.ARYANZZAudioMP3.downloadSmart('),"Spotify button uses MP3 controller with offline-aware status");
+assert.ok(page.includes('search=make("button","primary ary-audio-v2-find","⌕ Cari sumber MP3 di ARYANZZ")'));
+assert.ok(page.includes('window.aryanzzFindAudioByTitle(query,"all")'),
+ "Spotify metadata should lead to an in-app public-source search, never an external redirect.");
+assert.ok(!page.includes("Putar di Spotify")&&!page.includes('play.href=info.externalUrl||url.href'),
+ "The downloader must not send audio playback to Spotify or another platform.");
 assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources retain their own platform MP3 action");
-assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
 const reported=[];
