@@ -2783,7 +2783,7 @@ function threadsCanonicalPostUrl(page,sharedUrl){
   return null;
 }
 
-async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
+async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000,diagnostics=null){
   const canonical=canonicalSocialPostUrl(rawUrl,key);
   if(key==="facebook")return resolveFacebookShareLink(canonical,timeoutMs);
   // /share/ is a wrapper. Only use post URLs proven by an official redirect,
@@ -2823,7 +2823,15 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
     };
     try{
       return await Promise.any([direct(),resolveTikTokShortLinkViaReader(canonical,Math.min(timeoutMs,5200))]);
-    }catch{return canonical;}
+    }catch(error){
+      if(diagnostics){
+        const failures=Array.isArray(error?.errors)
+          ?error.errors.map(item=>String(item?.message||item).slice(0,160))
+          :[String(error?.message||error).slice(0,160)];
+        diagnostics.value={ok:false,errors:failures};
+      }
+      return canonical;
+    }
   }
   try{
     const page=await fetchSocialPostHtml(canonical,timeoutMs);
@@ -3047,7 +3055,8 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const providerKey=freePlatformKey(rawUrl);
   const key=platformIdForUrl(rawUrl)||providerKey;
   if(!key)return null;
-  const canonicalUrl=await resolveSocialShortLink(rawUrl,key);
+  const shortLinkDiagnostics={};
+  const canonicalUrl=await resolveSocialShortLink(rawUrl,key,11000,shortLinkDiagnostics);
   let providerTitle="",providerImages=[],tikwmImages=[],tikwmDiagnostic=null;
   const isTikTokPhotoRoute=key==="tiktok"&&(()=>{try{return /\/photo\//i.test(new URL(canonicalUrl).pathname)}catch{return false}})();
   const providerUrl=FREE_MEDIA_API+"/api/download/"+(providerKey||key)+"?url="+encodeURIComponent(canonicalUrl);
@@ -3191,6 +3200,7 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const page=await tasks[1];
   await Promise.all([tasks[0],tasks[2],tasks[3],tasks[4],tasks[5]]);
   if(options.diagnostics&&isTikTokPhotoRoute)options.diagnostics.value={...(options.diagnostics.value||{}),tikwm:tikwmDiagnostic||{ok:false,error:"TikWM image fallback returned no gallery."}};
+  if(options.diagnostics&&shortLinkDiagnostics.value)options.diagnostics.value={...(options.diagnostics.value||{}),shortLinkResolution:shortLinkDiagnostics.value};
   const rawCandidates=[...(page?.images||[]).map(item=>({...item,type:"image",source:item.source||"post-page"})),...providerImages.map(item=>({...item,url:item.url,source:"provider",type:item.type||item.kind||item.media_type||"image",mime_type:item.mime_type||item.mime||item.content_type||"",width:item.width||item.w||0,height:item.height||item.h||0,ext:item.ext||item.extension||""})),...(oembedImage?[oembedImage]:[]),...weirdDlImages,...tikwmImages.map(item=>({...item,url:item.url,source:"TikWM",type:"image"}))];
   const seen=new Set(),images=[];
   for(const item of rawCandidates){
