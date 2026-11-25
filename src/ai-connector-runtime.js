@@ -222,8 +222,9 @@ async function finishOAuth(request,env,db,user,provider){
  const existing=await connectionRow(db,user.id,provider);
  let previous={};
  if(existing){try{previous=await decryptValue(env,existing.token_cipher,existing.token_iv);}catch{}}
- if(provider==="google"&&previous.refresh_token&&!tokenData.refresh_token)tokenData.refresh_token=previous.refresh_token;
- const scopes=scopeSet(existing);
+ const sameAccount=!previous.account_id||previous.account_id===accountId;
+ if(provider==="google"&&sameAccount&&previous.refresh_token&&!tokenData.refresh_token)tokenData.refresh_token=previous.refresh_token;
+ const scopes=sameAccount?scopeSet(existing):new Set();
  for(const item of scopeList)scopes.add(item);
  const token={access_token:tokenData.access_token,refresh_token:tokenData.refresh_token||previous.refresh_token||null,
   expires_at:tokenData.expires_in?Date.now()+Math.max(60,Number(tokenData.expires_in))*1000:0,
