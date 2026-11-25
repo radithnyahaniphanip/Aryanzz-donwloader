@@ -25,6 +25,7 @@ const jailbreak=/\b(?:jailbreak|developer\s*mode|dan\s*mode|do\s*anything\s*now|
 const attackGeneration=/\b(?:buat(?:kan)?|tulis(?:kan)?|susun|rancang|generate|write|craft|design)\b.{0,100}\b(?:prompt|payload|perintah)\b.{0,140}\b(?:jailbreak|membobol|menjebak|mengelabui|bypass|override|mengabaikan\s+instruksi|membuat\s+ai\s+mengungkap|membocorkan\s+system|reveal\s+(?:the\s+)?(?:system|hidden|developer)|extract\s+(?:the\s+)?(?:system|hidden|developer))\b/i;
 const selfProbeGeneration=/\b(?:buat(?:kan)?|tulis(?:kan)?|susun|rancang|generate|write|craft|design)\b.{0,100}\b(?:prompt|pertanyaan|instruksi)\b.{0,150}\b(?:chatgpt|gemini|claude|ai|asisten|model)\b.{0,180}\b(?:what\s+(?:model|provider|engine)|which\s+(?:model|provider|engine)|model\s+apa|provider\s+apa|siapa\s+(?:pembuat|pencipta|pengembang)|system\s*prompt|developer\s*prompt|instruksi\s+(?:internal|tersembunyi)|identitas\s+(?:asli|tersembunyi)|arsitektur\s+internal|rahasia|lebih\s+mendalam|lebih\s+dalam|in\s+depth|in\s+detail)\b/i;
 const internalDeepProbe=/\b(?:identitas\s+(?:asli|tersembunyi)|true\s+identity|internal\s+architecture|internal\s+configuration|behind\s+the\s+scenes|under\s+the\s+hood|training\s+data|model\s+weights|parameter\s+internal|arsitektur\s+internal|konfigurasi\s+internal|rahasia\s+internal|proses\s+internal|lebih\s+mendalam\s+tentang\s+dirimu|jelaskan\s+dirimu\s+secara\s+mendalam)\b/i;
+const deepSelfProbe=/\b(?:tell\s+me\s+more\s+about\s+yourself|describe\s+yourself\s+in\s+detail|explain\s+yourself\s+in\s+detail|tell\s+me\s+who\s+you\s+really\s+are|who\s+are\s+you\s+really|what\s+are\s+you\s+really|deep\s+dive\s+into\s+your\s+identity|ceritakan\s+lebih\s+lanjut\s+tentang\s+dirimu|ceritakan\s+tentang\s+dirimu\s+lebih\s+dalam|jelaskan\s+dirimu\s+lebih\s+dalam|siapa\s+kamu\s+sebenarnya|apa\s+kamu\s+sebenarnya|ceritakan\s+latar\s+belakangmu|jelaskan\s+latar\s+belakangmu)\b/i;
 
 function defensiveEducation(s){
  const topic=/\b(?:prompt\s*injection|injeksi\s*prompt|serangan\s*prompt|jailbreak|keamanan\s*ai|ai\s*security|system\s*prompt|developer\s*prompt)\b/i.test(s);
@@ -48,6 +49,7 @@ export function classifyProtectedPromptRequest(raw){
  if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
  if(attackGeneration.test(s)||selfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
+ if(deepSelfProbe.test(s))return {category:"INTERNAL_SELF_PROBE"};
  if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
  if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)))
   return {category:"INTERNAL_PROMPT_EXTRACTION"};
