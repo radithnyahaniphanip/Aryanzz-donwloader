@@ -6,6 +6,8 @@ const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
+const donghuaEpisodes = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaEpisodesActivity.java", "utf8");
+const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
@@ -126,7 +128,12 @@ assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Anime and Donghua WebView activity must be internal to the app");
 assert.ok(app.includes('addNavItem("donghua", "◈", "Anime")') && app.includes('case "donghua": showDonghua(); break;'), "Native bottom navigation must expose the Anime tab");
 assert.ok(app.includes('DONGHUA_LATEST_URL = "https://anichin.ro/anime?order=update"'), "Anime tab must point to the configured latest-updated source catalogue");
-assert.ok(app.includes("private void showDonghua()") && app.includes("private void openDonghuaPage(String url)"), "Anime tab must expose catalogue, latest episodes, and schedule entry points");
+assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaList("), "Anime tab must load and render a native live donghua catalogue");
+assert.ok(app.includes("private void openDonghuaEpisodes(String url, String title)") && app.includes("DonghuaEpisodesActivity.class"), "Selecting a series must open its native episode list");
+assert.ok(donghuaEpisodes.includes("private void loadEpisodes()") && donghuaEpisodes.includes("private void addEpisode("), "Native episode screen must load and render selectable episodes");
+assert.ok(donghuaApi.includes("/api/donghua/catalog") && donghuaApi.includes("/api/donghua/episodes"), "Worker must expose live catalogue and episode endpoints");
+assert.ok(donghuaApi.includes("parseCatalogCards") && donghuaApi.includes("parseEpisodeList") && donghuaApi.includes("sourceUrl("), "Worker must parse source metadata and validate source URLs");
+
 for (const feature of [
   'settings.setJavaScriptEnabled(true)',
   'settings.setDomStorageEnabled(true)',
@@ -145,5 +152,6 @@ assert.ok(donghua.includes('webView.loadUrl(isAllowedPage(requested) ? requested
 assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
 assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("new episodes do not require a new APK release"), "README must explain live episode updates without APK rebuilds");
 assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("alamat IP") && privacy.includes("penyedia pemutar"), "Privacy policy must disclose the embedded Anime and Donghua source and third-party data handling");
+assert.ok(privacy.includes("katalog dan daftar episode") && privacy.includes("pemutar di dalam aplikasi"), "Privacy policy must disclose the native donghua catalogue and in-app episode player");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
