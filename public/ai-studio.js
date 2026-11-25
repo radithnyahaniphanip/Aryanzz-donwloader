@@ -774,7 +774,20 @@ function addConnectorConfirmations(card,pendingActions){
   if(!pending||typeof pending.id!=="string")continue;
   const item=document.createElement("div");item.className="ary-ai-connector-pending";
   const summary=document.createElement("p");summary.textContent=String(pending.summary||"Aksi konektor").slice(0,260);
-  const button=document.createElement("button");button.type="button";button.textContent="✓ Konfirmasi dan jalankan";
+  let previewDetails=null;
+  if(typeof pending.preview==="string"&&pending.preview.length){
+   previewDetails=document.createElement("details");previewDetails.className="ary-ai-connector-preview";previewDetails.open=true;
+   const previewTitle=document.createElement("summary");previewTitle.textContent="Tinjau isi lengkap sebelum menjalankan";
+   const preview=document.createElement("pre");preview.textContent=pending.preview.slice(0,16000);
+   preview.style.whiteSpace="pre-wrap";preview.style.overflowWrap="anywhere";preview.style.maxHeight="220px";preview.style.overflow="auto";
+   previewDetails.append(previewTitle,preview);
+  }
+  const reviewLabel=document.createElement("label");reviewLabel.className="ary-ai-connector-review";
+  const review=document.createElement("input");review.type="checkbox";
+  const reviewText=document.createElement("span");reviewText.textContent="Saya sudah memeriksa isi dan tujuan tindakan ini.";
+  reviewLabel.append(review,reviewText);
+  const button=document.createElement("button");button.type="button";button.disabled=true;button.textContent="✓ Konfirmasi dan jalankan";
+  review.addEventListener("change",()=>{button.disabled=!review.checked;});
   const result=document.createElement("small");result.setAttribute("aria-live","polite");
   button.addEventListener("click",async()=>{
    button.disabled=true;button.textContent="Memproses…";result.textContent="Meminta layanan konektor…";
@@ -792,7 +805,7 @@ function addConnectorConfirmations(card,pendingActions){
     result.textContent="Aksi belum berhasil: "+String(error.message||"Kesalahan konektor").slice(0,180);
    }
   });
-  item.append(summary,button,result);row.append(item);
+  item.append(summary);if(previewDetails)item.append(previewDetails);item.append(reviewLabel,button,result);row.append(item);
  }
  if(row.querySelector("button"))card.append(row);
 }
