@@ -37,7 +37,7 @@ assert.ok(calls.every(x=>["HEAD","GET","OPTIONS"].includes(x.method)));
 assert.ok(calls.every(x=>x.redirect==="manual"));
 assert.ok(calls.every(x=>new URL(x.url).hostname==="app.example.com"));
 assert.ok(!calls.some(x=>/\.env|password|backup|admin\/login/i.test(new URL(x.url).pathname)));
-assert.equal(runAuthorizedRedTeamCommand("hello",{}),null);
+assert.equal(await runAuthorizedRedTeamCommand("hello",{}),null);
 assert.match((await runAuthorizedRedTeamCommand("/redteam help",{})).answer,/Authorized Red Team/);
 const blocked=await runAuthorizedRedTeamCommand('/redteam scan {"url":"https://app.example.com"}',{});
 assert.match(blocked.answer,/allowlist/);
