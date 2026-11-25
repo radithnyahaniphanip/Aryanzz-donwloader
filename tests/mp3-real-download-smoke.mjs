@@ -71,6 +71,40 @@ try{
  assert.match(audio.headers.get("content-type"),/audio\/mpeg/);
  assert.equal(mp3HeaderValid(new Uint8Array(await audio.arrayBuffer())),true);
 }finally{instance.close();await new Promise(resolve=>server.close(resolve))}
+// A transient Googlevideo 403 gets one fresh metadata/download attempt with the same public client.
+let retryAttempts=0,retryArgs=[];
+function retry403Spawn(command,args){
+ retryAttempts++;retryArgs.push(args.slice());
+ if(retryAttempts===1){
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  queueMicrotask(()=>{child.stderr.write("ERROR: unable to download video data: HTTP Error 403: Forbidden");child.emit("close",1);});
+  return child;
+ }
+ return fakeSpawn(command,args);
+}
+const retryInstance=createYoutubeAudioService({spawn:retry403Spawn});
+const retryServer=http.createServer((req,res)=>{Promise.resolve(retryInstance.handle(req,res,new URL(req.url,"http://test.local"))).then(handled=>{
+ if(handled===false&&!res.headersSent){res.writeHead(404);res.end();}
+}).catch(error=>{res.writeHead(500);res.end(String(error));});});
+await new Promise(resolve=>retryServer.listen(0,"127.0.0.1",resolve));
+const retryBase="http://127.0.0.1:"+retryServer.address().port;
+try{
+ const start=await fetch(retryBase+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})});
+ assert.equal(start.status,202);
+ const created=await start.json();let state=null;
+ for(let i=0;i<40;i++){
+  state=await(await fetch(retryBase+"/youtube/audio/jobs/"+created.id)).json();
+  if(state.fileReady||state.status==="failed")break;
+  await new Promise(resolve=>setTimeout(resolve,5));
+ }
+ assert.equal(state.fileReady,true,"One transient CDN 403 should recover through a fresh same-client extraction");
+ assert.equal(retryAttempts,2,"Retry the transient stream 403 exactly once");
+ assert.equal(retryArgs[1].includes("--extractor-args"),false,"Do not switch YouTube clients or evade login restrictions");
+}finally{
+ retryInstance.close();
+ await new Promise(resolve=>retryServer.close(resolve));
+}
 // YouTube's server-verification barrier should pause only YouTube MP3 jobs.
 let clock=2_000_000,attempts=0;
 function verificationSpawn(command,args){
