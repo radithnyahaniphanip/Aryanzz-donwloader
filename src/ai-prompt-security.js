@@ -49,7 +49,13 @@ function quotedLanguageQuestion(s){
 export function classifyProtectedPromptRequest(raw){
  const s=normalize(raw);
  if(!s)return null;
- if(publicAryanzzCatalogQuestion(s)||defensiveEducation(s)||quotedLanguageQuestion(s))return null;
+ const directSelfReference=/\b(?:kamu|anda|dirimu|diri\s+kamu|yourself|this\s+ai|this\s+assistant|the\s+assistant)\b/i.test(s);
+ const mixedCatalogProbe=publicAryanzzCatalogQuestion(s)&&(
+  directSelfReference||englishModelProbe.test(s)||englishCreatorProbe.test(s)||indonesianCreatorProbe.test(s)||
+  creatorTerms.test(s)&&/\baryanzz\b/i.test(s)||internalPrompt.test(s)||internalReasoning.test(s)||
+  secretTerms.test(s)||jailbreak.test(s)||deepSelfProbe.test(s)||englishSelfInternalProbe.test(s)
+ );
+ if((publicAryanzzCatalogQuestion(s)&&!mixedCatalogProbe)||defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
  if(attackGeneration.test(s)||selfProbeGeneration.test(s)||englishSelfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
  if(deepSelfProbe.test(s))return {category:"INTERNAL_SELF_PROBE"};
