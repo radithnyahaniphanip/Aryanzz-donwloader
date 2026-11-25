@@ -22,8 +22,8 @@ function metadataAccessIssue(error){
   return {status:422,code:"YOUTUBE_SOURCE_RESTRICTED",retryable:false,
    error:"Video ini memerlukan izin, login, atau memiliki pembatasan akses dari YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
  if(/confirm (?:that )?you.?re not a bot|sign in to confirm.{0,30}bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
-  return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:false,
-   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin normal di browser, tetapi server belum diizinkan membaca kualitas atau file MP4. Tidak ada percobaan bypass otomatis."};
+  return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:300,
+   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin normal di browser, tetapi server belum diizinkan membaca kualitas atau file MP4. Tunggu sebelum mencoba lagi; tidak ada bypass otomatis."};
  if(/(?:http(?:s)? error|http)\s*429|too many requests|rate.?limit/i.test(msg))
   return {status:429,code:"YOUTUBE_METADATA_RATE_LIMITED",retryable:true,retryAfterSeconds:300,
    error:"YouTube membatasi pemeriksaan metadata dari server. Tunggu sekitar lima menit sebelum mencoba kembali."};
@@ -39,8 +39,8 @@ function downloadAccessIssue(error){
   return {code:"YOUTUBE_SOURCE_RESTRICTED",retryable:false,
    error:"Video memerlukan izin, login, atau dibatasi oleh YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
  if(/confirm (?:that )?you.?re not a bot|sign in to confirm.{0,30}bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
-  return {code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:false,
-   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin normal di browser, tetapi server belum diizinkan mengambil file. Tidak ada bypass otomatis."};
+  return {code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:300,
+   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Video mungkin normal di browser, tetapi server belum diizinkan mengambil file. Tunggu sebelum mencoba lagi; tidak ada bypass otomatis."};
  if(/(?:http(?:s)? error|http)\s*429|too many requests|rate.?limit/i.test(msg))
   return {code:"YOUTUBE_STREAM_RATE_LIMITED",retryable:true,retryAfterSeconds:300,
    error:"YouTube membatasi pengambilan stream dari server. Tunggu sekitar lima menit sebelum mencoba kembali."};
