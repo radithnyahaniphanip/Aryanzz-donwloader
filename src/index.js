@@ -2979,8 +2979,8 @@ function normalizeWeirdDlInstagramData(data,rawUrl,requestUrl){
 }
 async function fetchTikTokCanonicalPhotoPage(canonicalUrl,timeoutMs=11000){
   const result=await fetchSocialPostHtml(canonicalUrl,timeoutMs);
-  const titleMatch=result.html.match(/<meta\\b[^>]*property=["']og:title["'][^>]*content=["']([^"']{1,300})["']/i)
-    ||result.html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+  const titleMatch=result.html.match(/<meta\b[^>]*property=["']og:title["'][^>]*content=["']([^"']{1,300})["']/i)
+    ||result.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title=String(titleMatch?.[1]||"TikTok Photo Mode").replace(/&amp;/gi,"&").slice(0,240);
   const parsed=extractSocialImageCandidates(result.html,result.url,"tiktok");
   const discovered=extractTikTokPhotoProxyImages(result.html);
