@@ -337,12 +337,31 @@ async function refreshGoogleToken(env,db,userId,token){
   .bind(encrypted.cipher,encrypted.iv,Date.now(),userId).run();
  return next.access_token;
 }
+async function refreshGitHubToken(env,db,userId,token){
+ if(!token.refresh_token||!env.GITHUB_OAUTH_CLIENT_ID||!env.GITHUB_OAUTH_CLIENT_SECRET)
+  throw Error("GITHUB_TOKEN_EXPIRED_RECONNECT_REQUIRED");
+ const response=await fetch("https://github.com/login/oauth/access_token",{method:"POST",
+  headers:{"content-type":"application/x-www-form-urlencoded",accept:"application/json"},
+  body:new URLSearchParams({client_id:String(env.GITHUB_OAUTH_CLIENT_ID),client_secret:String(env.GITHUB_OAUTH_CLIENT_SECRET),
+   grant_type:"refresh_token",refresh_token:token.refresh_token}),
+  signal:AbortSignal.timeout(15000),cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data.access_token)throw Error("GITHUB_TOKEN_REFRESH_FAILED_RECONNECT_REQUIRED");
+ const next={...token,access_token:data.access_token,refresh_token:data.refresh_token||token.refresh_token,
+  expires_at:data.expires_in?Date.now()+Math.max(60,Number(data.expires_in))*1000:0};
+ const encrypted=await encryptValue(env,next);
+ await db.prepare("UPDATE ai_connector_connections SET token_cipher=?1,token_iv=?2,updated_at=?3 WHERE user_id=?4 AND provider='github'")
+  .bind(encrypted.cipher,encrypted.iv,Date.now(),userId).run();
+ return next.access_token;
+}
 async function getAccessToken(env,db,userId,provider,connector){
  const row=await connectionRow(db,userId,provider);
  if(!row||!hasRequiredScopes(row,connector))throw Error("CONNECTOR_NOT_CONNECTED");
  const token=await decryptValue(env,row.token_cipher,row.token_iv);
  if(!token||!token.access_token)throw Error("CONNECTOR_TOKEN_INVALID");
- if(provider==="google"&&Number(token.expires_at||0)<Date.now()+60000)return refreshGoogleToken(env,db,userId,token);
+ const expiry=Number(token.expires_at||0);
+ if(provider==="google"&&expiry<Date.now()+60000)return refreshGoogleToken(env,db,userId,token);
+ if(provider==="github"&&expiry>0&&expiry<Date.now()+60000)return refreshGitHubToken(env,db,userId,token);
  return token.access_token;
 }
 function decodeGmailBody(value){
