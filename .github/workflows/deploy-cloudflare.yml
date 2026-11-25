@@ -483,6 +483,9 @@ jobs:
           GITHUB_OAUTH_CLIENT_SECRET: ${{ secrets.GITHUB_OAUTH_CLIENT_SECRET }}
         run: |
           set -euo pipefail
+          if [ -n "$ARYANZZ_CONNECTOR_ENCRYPTION_KEY" ]; then
+            node -e 'const value=process.env.ARYANZZ_CONNECTOR_ENCRYPTION_KEY; const bytes=/^[a-f0-9]{64}$/i.test(value)?Buffer.from(value,"hex"):Buffer.from(value,"base64"); if(bytes.length!==32)throw new Error("ARYANZZ_CONNECTOR_ENCRYPTION_KEY must decode to exactly 32 bytes.");'
+          fi
           for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ARYANZZ_CONNECTOR_ENCRYPTION_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GITHUB_OAUTH_CLIENT_ID GITHUB_OAUTH_CLIENT_SECRET; do
             value="$(printenv "$name" || true)"
             if [ -n "$value" ]; then
