@@ -133,7 +133,7 @@ public class DonghuaActivity extends Activity {
 
             @Override
             public void onHideCustomView() {
-                restoreFullscreen(false);
+                restoreFullscreen(true);
             }
         });
 
