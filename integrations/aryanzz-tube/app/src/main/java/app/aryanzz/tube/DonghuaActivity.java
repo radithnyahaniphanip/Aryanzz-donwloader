@@ -5,9 +5,13 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -29,6 +33,11 @@ public class DonghuaActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int previousSystemUiVisibility;
+    private TextView pageTitle;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private int playerProbeCount = 0;
+    private boolean playerReady = false;
+    private boolean episodePage = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,7 +47,10 @@ public class DonghuaActivity extends Activity {
         buildPlayerShell();
 
         String requested = getIntent().getStringExtra("url");
-        webView.loadUrl(isAllowedPage(requested) ? requested : DEFAULT_URL);
+        String target = isAllowedPage(requested) ? requested : DEFAULT_URL;
+        episodePage = Uri.parse(target).getLastPathSegment() != null
+                && Uri.parse(target).getLastPathSegment().matches(".*-episode-\\d+");
+        webView.loadUrl(target);
     }
 
     private void buildPlayerShell() {
@@ -61,13 +73,14 @@ public class DonghuaActivity extends Activity {
         });
         toolbar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
 
-        TextView title = new TextView(this);
-        title.setText("ANIME & DONGHUA");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(13);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.addView(title, new LinearLayout.LayoutParams(0, dp(44), 1));
+        pageTitle = new TextView(this);
+        pageTitle.setText("ANIME & DONGHUA");
+        pageTitle.setTextColor(Color.WHITE);
+        pageTitle.setTextSize(12);
+        pageTitle.setMaxLines(1);
+        pageTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        pageTitle.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(44), 1));
 
         TextView refresh = toolbarButton("↻", 25);
         refresh.setOnClickListener(v -> {
@@ -112,6 +125,12 @@ public class DonghuaActivity extends Activity {
             }
 
             @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                Log.w("ARYANZZ_DONGHUA_WEB", message.message() + " @ " + message.sourceId() + ":" + message.lineNumber());
+                return true;
+            }
+
+            @Override
             public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (fullscreenView != null) {
                     callback.onCustomViewHidden();
@@ -139,6 +158,28 @@ public class DonghuaActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (episodePage) {
+                    playerProbeCount = 0;
+                    playerReady = false;
+                    pageTitle.setText("MEMUAT PEMUTAR…");
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (episodePage) probePlayer(view);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    pageTitle.setText("HALAMAN GAGAL DIMUAT");
+                    Log.e("ARYANZZ_DONGHUA_WEB", "main_frame_error=" + error.getDescription());
+                }
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme();
@@ -153,6 +194,28 @@ public class DonghuaActivity extends Activity {
         page.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+    }
+
+    private void probePlayer(WebView view) {
+        if (!episodePage || playerReady || view == null || isFinishing()) return;
+        view.evaluateJavascript(
+                "(function(){var p=document.querySelector('#pembed');return !!(p&&p.querySelector('iframe,video,object,embed'));})()",
+                value -> {
+                    if (isFinishing()) return;
+                    if ("true".equals(value)) {
+                        playerReady = true;
+                        pageTitle.setText("PEMUTAR SIAP");
+                        Log.i("ARYANZZ_DONGHUA_WEB", "player_ready");
+                        return;
+                    }
+                    playerProbeCount++;
+                    if (playerProbeCount < 10) {
+                        main.postDelayed(() -> probePlayer(view), 1500);
+                    } else {
+                        pageTitle.setText("PEMUTAR BELUM MERESPONS");
+                        Log.w("ARYANZZ_DONGHUA_WEB", "player_not_ready_after_15s");
+                    }
+                });
     }
 
     private TextView toolbarButton(String text, int size) {
