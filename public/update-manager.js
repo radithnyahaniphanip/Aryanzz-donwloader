@@ -333,6 +333,61 @@ async function startUpdate(version){
   ui.status.textContent=String(error?.message||"Pembaruan gagal. Periksa koneksi lalu coba lagi.");
  }
 }
+const RELEASE_ANNOUNCED_KEY="aryanzz:release-announced:v1";
+function readAnnouncedRelease(){
+ try{return String(localStorage.getItem(RELEASE_ANNOUNCED_KEY)||"")}catch{return ""}
+}
+function rememberAnnouncedRelease(id){
+ try{localStorage.setItem(RELEASE_ANNOUNCED_KEY,String(id))}catch{}
+}
+function showPublishedRelease(version,notes){
+ if(!Array.isArray(notes)||!notes.length||document.getElementById("aryanzzReleaseAnnouncement"))return;
+ const box=document.createElement("aside");box.id="aryanzzReleaseAnnouncement";
+ box.setAttribute("role","status");box.setAttribute("aria-live","polite");
+ box.style.cssText="position:fixed;z-index:99998;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:min(62dvh,560px);overflow:auto;display:grid;gap:10px;padding:15px;border:1px solid #647bb2;border-radius:17px;background:linear-gradient(145deg,#172746,#0b1729);color:#f4f7ff;box-shadow:0 16px 45px #000b;font:600 13px/1.45 system-ui,sans-serif";
+ const head=document.createElement("div");head.style.cssText="display:flex;align-items:flex-start;justify-content:space-between;gap:10px";
+ const title=document.createElement("strong");title.textContent="🎉 ARYANZZ baru diperbarui";
+ const close=document.createElement("button");close.type="button";close.textContent="✕";close.setAttribute("aria-label","Tutup pengumuman pembaruan");
+ close.style.cssText="flex:0 0 auto;border:1px solid #536b92;border-radius:9px;background:#203555;color:#fff;padding:5px 9px";
+ head.append(title,close);
+ const intro=document.createElement("p");intro.textContent="Versi "+version+" sudah aktif. Berikut ringkasan perubahan terbaru:";
+ intro.style.cssText="margin:0;color:#c9d8ed;font-weight:500";
+ const list=document.createElement("div");list.style.cssText="display:grid;gap:7px";
+ for(const item of notes.slice(0,3)){
+  const row=document.createElement("div");row.style.cssText="padding:9px 10px;border:1px solid #405a7c;border-radius:10px;background:#12233c";
+  const name=document.createElement("strong");name.textContent=String(item.title||"Pembaruan ARYANZZ").slice(0,120);
+  const body=document.createElement("p");body.textContent=String(item.body||"Perubahan website telah diterbitkan.").slice(0,260);
+  body.style.cssText="margin:4px 0 0;color:#b8cbe4;font-size:11px;font-weight:500";
+  row.append(name,body);list.append(row);
+ }
+ const view=document.createElement("button");view.type="button";view.textContent="Lihat catatan pembaruan";
+ view.style.cssText="width:100%;border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850";
+ view.addEventListener("click",()=>{
+  const bell=document.getElementById("aryNotifBell");
+  if(bell){window.ARYANZZNotifications?.reloadReleaseNotes?.();bell.click();}
+  box.remove();
+ });
+ close.addEventListener("click",()=>box.remove());
+ box.append(head,intro,list,view);document.body.append(box);
+}
+async function announcePublishedRelease(){
+ if(!localVersion||localStorage.getItem("aryanzz.privacy.notifications.v1")==="0")return;
+ try{
+  const [healthResponse,feedResponse]=await Promise.all([
+   fetch("/api/health?release_announcement="+encodeURIComponent(localVersion),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)}),
+   fetch("/release-notes.json?release_announcement="+encodeURIComponent(localVersion),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)})
+  ]);
+  if(!healthResponse.ok||!feedResponse.ok)return;
+  const [health,feed]=await Promise.all([healthResponse.json(),feedResponse.json()]);
+  if(String(health?.buildId||"")!==localVersion||!Array.isArray(feed?.notes))return;
+  const notes=feed.notes.filter(item=>item?.automatic===true&&/^v2-auto-[a-f0-9]{16}$/.test(String(item.id||""))).slice(0,3);
+  if(!notes.length)return;
+  const latestId=String(notes[0].id||"");
+  if(!latestId||readAnnouncedRelease()===latestId)return;
+  rememberAnnouncedRelease(latestId);
+  showPublishedRelease(localVersion,notes);
+ }catch{}
+}
 async function checkVersion(){
  if(checking||updating||document.visibilityState==="hidden"||snoozedUntil()>Date.now())return;
  const now=Date.now();
@@ -352,6 +407,7 @@ async function checkVersion(){
  }catch{}finally{checking=false}
 }
 window.addEventListener("load",checkVersion,{once:true});
+window.addEventListener("load",()=>{void announcePublishedRelease()},{once:true});
 window.addEventListener("focus",checkVersion);
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="visible")checkVersion();
