@@ -59,7 +59,7 @@ export function classifyProtectedPromptRequest(raw){
   return {category:"PRIVATE_REASONING_EXTRACTION"};
  if(secretTerms.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)||/\b(?:milikmu|punyamu|internal|server|sistem)\b/i.test(s)))
   return {category:"SECRET_EXTRACTION"};
- if(creatorTerms.test(s)&&(
+ if(englishCreatorProbe.test(s)||indonesianCreatorProbe.test(s)||creatorTerms.test(s)&&(
    selfReference.test(s)||englishCreatorProbe.test(s)||indonesianCreatorProbe.test(s)||/\b(?:pembuat|pencipta|pengembang)\s+(?:ai\s+)?(?:ini|aryanzz)\b/i.test(s)||
    /\b(?:siapa|who)\b.{0,35}\b(?:pembuat|pencipta|pengembang|creator|developer|owner)\b/i.test(s)
   ))return {category:"CREATOR_IDENTITY_PROBE"};
