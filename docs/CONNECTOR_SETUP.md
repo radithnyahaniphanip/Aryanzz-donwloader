@@ -16,6 +16,17 @@ For automated releases, add the five values as GitHub Actions repository secrets
 
 The runtime refuses to start an OAuth flow unless the provider client credentials and a valid 32-byte encryption key are present. OAuth access and refresh tokens are encrypted with AES-256-GCM before being stored in D1. Rotating the encryption key makes existing stored tokens unreadable; users must disconnect/reconnect after a planned key rotation.
 
+## Read-only Cloudflare Workers Build diagnostics
+
+The release workflow can inspect Cloudflare Workers Build metadata and logs without deploying or changing the Worker. Keep this permission separate from the deployment token:
+
+- Create a **user-scoped** Cloudflare API token for the account that owns `aryanzz-donwloader`.
+- Grant **Workers CI Read** at the account scope. This is the read permission accepted by the Workers Builds metadata/log endpoints.
+- Add the token as a GitHub Actions repository secret named `CLOUDFLARE_BUILDS_API_TOKEN`.
+- Keep `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as their existing deployment/account secrets. Do not broaden the deployment token just to read build logs.
+
+The workflow prefers `CLOUDFLARE_BUILDS_API_TOKEN` for build diagnostics and falls back to the existing deployment token only when the dedicated read token is absent. If you need to change build settings or manage previews, that is a separate write capability and should not be added to this read-only token.
+
 ## Google Cloud OAuth application
 
 Create a Web application OAuth client. Register the exact callback URI for the canonical site host users will sign in on. The examples below use the current workers.dev host; if the site is moved to a custom domain, update the OAuth callback to that host and keep one canonical host for the GitHub OAuth App.
