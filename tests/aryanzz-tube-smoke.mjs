@@ -133,7 +133,7 @@ assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.inc
 assert.ok(app.includes("nav.setVisibility(View.GONE)") && app.includes("settingsMenuButton = action(\"⚙\""), "The old bottom navigation must be replaced by the top-right settings menu");
 assert.ok(app.includes("searchDonghuaItems") && app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "Unified Home search must return both YouTube videos and Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, channel, anime, donghua…")'), "Home search must advertise video, channel, anime, and donghua search");
-assert.ok(app.includes('https://anichin.moe/schedule'), "Anime schedule must use the current catalogue domain");
+assert.ok(app.includes('https://anichin.ro/schedule'), "Anime schedule must use the current catalogue domain");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video sampai di dalam APK."), "App Center must show the short approved ARYANZZ Tube description");
 assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must link directly to the latest APK asset, not GitHub Actions");
@@ -180,7 +180,7 @@ for (const feature of [
   'onHideCustomView()',
   'webView.canGoBack()',
   'webView.reload()',
-  'https://anichin.moe/anime?order=update'
+  'https://anichin.ro/anime?order=update'
 ]) assert.ok(donghua.includes(feature), "Missing in-app donghua playback behavior: " + feature);
 assert.ok(donghua.includes('String target = isAllowedPage(requested) ? requested : DEFAULT_URL;') && donghua.includes('webView.loadUrl(target);'), "WebView must validate its initial source URL before loading");
 assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
