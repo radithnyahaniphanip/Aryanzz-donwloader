@@ -196,6 +196,19 @@ jobs:
                   hasDownloadUrl:!!item.downloadUrl,hasPreviewUrl:!!item.previewUrl})),
                 error:String(info.error||info.downloadMessage||"").slice(0,220)
               }));
+              const match=candidate.url.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+              if(match){
+                const qualityResponse=await fetch(base+"/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(match[1]),
+                  {signal:timeout(50000),cache:"no-store"});
+                const qualityData=await qualityResponse.json().catch(()=>({}));
+                console.log("LIVE_TABOLA_BALE_RAILWAY_MP4_QUALITIES",JSON.stringify({
+                  http:qualityResponse.status,ok:qualityResponse.ok&&qualityData.ok!==false,
+                  videoId:match[1],heights:Array.isArray(qualityData.heights)?qualityData.heights:[],
+                  provider:qualityData.provider||qualityData.providerName||null,
+                  code:qualityData.code||null,retryable:qualityData.retryable===true,
+                  reason:String(qualityData.reason||qualityData.error||"").slice(0,260)
+                }));
+              }else console.log("LIVE_TABOLA_BALE_RAILWAY_MP4_QUALITIES",JSON.stringify({ok:false,error:"Video ID YouTube tidak ditemukan pada kandidat pertama."}));
             }else console.log("LIVE_TABOLA_BALE_FIRST_RESULT_PROBE",JSON.stringify({ok:false,error:"Pencarian tidak mengembalikan tautan HTTPS untuk diperiksa."}));
           }catch(error){
             console.log("LIVE_TABOLA_BALE_SEARCH_ERROR",String(error?.message||error).slice(0,260));
