@@ -62,8 +62,8 @@ function isConfigured(env,provider){
  return false;
 }
 function publicOrigin(request,env){
- const origin=String(env.ARYANZZ_PUBLIC_ORIGIN||new URL(request.url).origin);
- const url=new URL(origin);
+ // Keep OAuth on the exact host the signed-in browser used so host-only session cookies survive the callback.
+ const url=new URL(request.url);
  if(url.protocol!=="https:")throw Error("CONNECTOR_HTTPS_REQUIRED");
  return url.origin;
 }
