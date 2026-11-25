@@ -77,6 +77,13 @@ const unreadableDb=mockDb([{provider:"google",account_email:"owner@example.com",
 const unreadable=await getAiConnectorCatalog(env,unreadableDb,user.id);
 assert.equal(unreadable.find(x=>x.id==="gmail").connected,false,"Unreadable encrypted tokens must not be shown as connected");
 assert.equal(unreadable.find(x=>x.id==="gmail").status,"reconnect_required");
+const expiredNoRefreshDb=mockDb([await connectedRow("google",googleScopes,"google-expired",{
+ expires_at:Date.now()-60000,refresh_token:null
+})]);
+const expiredCatalog=await getAiConnectorCatalog(env,expiredNoRefreshDb,user.id);
+assert.equal(expiredCatalog.find(x=>x.id==="gmail").connected,false,
+ "Expired provider tokens without a refresh token must not remain falsely connected.");
+assert.equal(expiredCatalog.find(x=>x.id==="gmail").status,"reconnect_required");
 const runtime=await connectorChatContext(env,connectedDb,user.id);
 assert.equal(runtime.hasConnected,true);
 assert.ok(runtime.actions.some(x=>x.id==="gmail.search"));
