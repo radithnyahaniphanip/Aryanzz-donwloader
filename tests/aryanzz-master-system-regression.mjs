@@ -96,7 +96,7 @@ assert.deepEqual(requestTokens,[1000]);
 assert.ok(read("public/index.html").includes('id="aryAiTierCompare"'));
 assert.ok(read("public/ai-studio.js").includes("renderTierGuide()"));
 assert.ok(backend.includes("slice(0,researchPageBudget(effort))"));
-console.log("PASS 120 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
+console.log("PASS 104 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
 
 const {requestedVideoSettings}=await import("../src/ai-video-options.js");
 assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basic",aspectRatio:"16:9"}).credits,20);
