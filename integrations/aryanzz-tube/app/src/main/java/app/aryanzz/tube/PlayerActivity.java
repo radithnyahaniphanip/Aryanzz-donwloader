@@ -3,13 +3,11 @@ package app.aryanzz.tube;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
@@ -171,16 +169,8 @@ public class PlayerActivity extends Activity {
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(0, dp(44), 1);
         noteParams.leftMargin = dp(8);
         actionRow.addView(note, noteParams);
-        TextView open = button("Buka YouTube", this::openYouTube, false);
-        LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(0, dp(44), 1);
-        openParams.leftMargin = dp(8);
-        actionRow.addView(open, openParams);
         details.addView(actionRow);
 
-        TextView hint = text("Mini-player tersedia saat video sedang diputar dan diizinkan oleh pemutar.", 11,
-                Color.rgb(133, 151, 177), false);
-        hint.setPadding(dp(1), dp(16), dp(1), 0);
-        details.addView(hint);
         scroll.addView(details);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -353,10 +343,6 @@ public class PlayerActivity extends Activity {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("saved_videos", array.toString()).apply();
                     toast("Catatan tersimpan.");
                 }).show();
-    }
-
-    private void openYouTube() {
-        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + videoId)));
     }
 
     private void toast(String value) {
