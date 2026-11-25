@@ -320,7 +320,7 @@ jobs:
                 if(match){builds.add(match[1]);discovered++;}
               }
               console.log("CF_BUILD_ID_DISCOVERY",JSON.stringify({http:response.status,discovered,total:builds.size}));
-            }catch(error){console.log("CF_BUILD_ID_DISCOVERY_ERROR",redact(error?.message||error));}
+            }catch(error){console.log("CF_BUILD_ID_DISCOVERY_ERROR",String(error?.name||"Error").slice(0,60));}
           }
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
           const redact=value=>String(value??"")
