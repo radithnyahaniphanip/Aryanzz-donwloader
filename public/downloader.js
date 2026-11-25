@@ -1949,10 +1949,13 @@ function socialNetworkPlan(selected=0){
       }
       if(!response.ok||data.ok===false){
         const code=String(data.code||"");
+        const retryAfterSeconds=Math.max(0,Math.ceil(Number(data.retryAfterSeconds||response.headers.get("retry-after")||0)));
         const reason=code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
-          ?"Tautan dikenali, tetapi YouTube meminta pemeriksaan keamanan dari server Railway. Ini bukan bukti video kamu privat. Jangan klik ulang berkali-kali; unduh dari sumber resmi jika kamu punya hak akses."
+          ?"Tautan dikenali, tetapi YouTube meminta pemeriksaan keamanan dari server Railway. Ini bukan bukti video kamu privat. Jangan klik ulang berkali-kali; "+
+            (retryAfterSeconds>0?"coba lagi setelah sekitar "+retryAfterSeconds+" detik. ":"tunggu sebelum mencoba lagi. ")+
+            "Unduh dari sumber resmi jika kamu punya hak akses."
           :String(data.error||"Pemeriksaan server gagal.").slice(0,300);
-        const err=new Error("HTTP "+response.status+" · "+reason);err.code=code;throw err;
+        const err=new Error("HTTP "+response.status+" · "+reason);err.code=code;err.retryAfterSeconds=retryAfterSeconds;throw err;
       }
       return data;
     };
