@@ -82,6 +82,52 @@ jobs:
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
         run: npm test
+      - name: Live production YouTube link probe (metadata only; no download)
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          const signal=timeout=>AbortSignal.timeout(timeout);
+          try{
+            const healthResponse=await fetch(base+"/api/health",{signal:signal(12000),cache:"no-store"});
+            const health=await healthResponse.json().catch(()=>({}));
+            console.log("LIVE_WORKER_HEALTH",JSON.stringify({
+              http:healthResponse.status,ok:health.ok,version:health.version,
+              publicVersion:health.publicVersion,buildId:health.buildId,
+              securityActive:health.securityActive,youtubeDownloader:health.youtubeDownloader,
+              platformExtraction:health.platformExtraction,platformBackend:health.platformBackend
+            }));
+            const endpoint=new URL("/api/youtube/hybrid/info",base);
+            endpoint.searchParams.set("url","https://youtu.be/jzLN5gpR-Ac?si=4UCAJb1ut4kVqBrU");
+            const response=await fetch(endpoint,{signal:signal(60000),cache:"no-store"});
+            const data=await response.json().catch(()=>({}));
+            const formats=Array.isArray(data.formats)?data.formats:[];
+            const videoFormats=formats.filter(item=>item?.mode==="video");
+            const mp4Formats=videoFormats.filter(item=>String(item?.ext||"").toLowerCase()==="mp4");
+            const heights=[...new Set(mp4Formats.map(item=>Number(item.height)).filter(value=>Number.isFinite(value)&&value>0))].sort((a,b)=>a-b);
+            console.log("LIVE_YOUTUBE_LINK_PROBE",JSON.stringify({
+              http:response.status,ok:data.ok,videoId:data.videoId,title:data.title,
+              duration:data.duration,providerReady:data.providerReady,
+              providerName:data.providerName||null,provider:data.provider||null,
+              isLive:Boolean(data.isLive),isUpcoming:Boolean(data.isUpcoming),
+              isLiveArchive:Boolean(data.isLiveArchive),formatCount:formats.length,
+              videoFormatCount:videoFormats.length,mp4FormatCount:mp4Formats.length,
+              mp4Heights:heights,
+              providers:Array.isArray(data.providers)?data.providers.slice(0,8):[],
+              providerMessage:data.providerMessage||null,
+              diagnostics:Array.isArray(data.diagnostics)?data.diagnostics.slice(0,5).map(item=>({
+                provider:item.provider||null,status:item.status||null,
+                error:String(item.error||"").slice(0,180)
+              })):[]
+            }));
+            if(!response.ok||data.videoId!=="jzLN5gpR-Ac"||!data.providerReady||!videoFormats.length)process.exitCode=1;
+          }catch(error){
+            console.log("LIVE_YOUTUBE_LINK_PROBE_ERROR",String(error?.message||error).slice(0,300));
+            process.exitCode=1;
+          }
+          NODE
+
       - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
         continue-on-error: true
