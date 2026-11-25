@@ -32,11 +32,12 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 
 ## Anime & Donghua source portal
 
-- The native bottom navigation includes an **Anime** tab with shortcuts to the latest-updated catalogue, schedule, and full catalogue.
-- The current source is `https://anichin.ro`. The catalogue and episode pages are loaded live inside the Android app; refreshing the page reads the source's current episode list, so new episodes do not require a new APK release.
-- Episode playback uses the source website's own embedded player inside Android WebView. The integration enables JavaScript, DOM storage, third-party cookies for embedded players, user-gesture playback, and fullscreen custom views.
-- The app does not extract or proxy media URLs, download/cache episode files, bypass DRM, or circumvent source access controls. Actual playback depends on the source page and its player supporting the device's Android WebView.
-- If the source domain or playback implementation changes, update the source URL and verify playback on a physical Android device before publishing a production APK.
+- The native bottom navigation includes an **Anime** tab with a live poster catalogue, source-backed title search, latest episode labels, refresh, and pagination.
+- The Worker reads catalogue metadata from `https://anichin.ro` and exposes normalized JSON at `/api/donghua/catalog`; series episode lists are exposed at `/api/donghua/episodes`. Source HTML is parsed server-side and the API accepts only HTTPS pages on the configured source host.
+- Selecting a series opens a native episode list with episode number, title, subtitle status, and release date. New catalogue entries and episodes are picked up from the source API without a new APK build.
+- Selecting an episode opens its own source page in the app's internal Android WebView. JavaScript, DOM storage, third-party cookies, user-gesture playback, and fullscreen custom views are enabled for the source's player.
+- The app does not extract or proxy media streams, download/cache episode files, bypass DRM, or circumvent source access controls. Actual playback depends on the source's embedded player and its hosting providers supporting the device's Android WebView.
+- If the source's HTML structure or player changes, update the parser and verify catalogue search, episode selection, and actual playback on a physical Android device before publishing a production APK.
 
 ## YouTube platform limitations
 Video playback uses the official YouTube embedded player. YouTube may display its own advertising and player controls. This app does not remove/block those ads, download/cache YouTube audiovisual content, provide offline playback, or play YouTube audio in the background. The project adds original ARYANZZ navigation, local saved lists, and device-side personalization rather than copying YouTube's UI.
