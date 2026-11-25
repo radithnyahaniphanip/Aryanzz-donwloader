@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import {
+ getAiConnectorCatalog,connectorChatContext,connectorPlannerSystem,isConnectorIntent,
+ parseConnectorPlan,executeConnectorAction,handleAiConnectorRoutes
+} from "../src/ai-connector-runtime.js";
+import {
+ capabilityCatalog,capabilityTaskGuidance,UNIVERSAL_INTELLIGENCE_GROUP_IDS,CAPABILITY_MATCHER_IDS
+} from "../src/ai-capability-registry.js";
+import {PERSONAL_SKILLS,personalSkillContext} from "../src/ai-tool-config.js";
+
+function mockDb(rows=[]){
+ return {
+  prepare(sql){
+   return {
+    args:[],
+    bind(...args){this.args=args;return this;},
+    async run(){return {success:true};},
+    async all(){return {results:rows};},
+    async first(){return null;}
+   };
+  }
+ };
+}
+const user={id:"ARY-TEST-USER",role:"member"};
+const rawKey=btoa("aryanzz-connector-test-key-32-bytes!");
+const env={
+ ARYANZZ_CONNECTOR_ENCRYPTION_KEY:rawKey,
+ GOOGLE_CLIENT_ID:"google-client-id",
+ GOOGLE_CLIENT_SECRET:"google-client-secret",
+ GITHUB_OAUTH_CLIENT_ID:"github-client-id",
+ GITHUB_OAUTH_CLIENT_SECRET:"github-client-secret",
+ ARYANZZ_PUBLIC_ORIGIN:"https://aryanzz.test"
+};
+const emptyDb=mockDb();
+const catalog=await getAiConnectorCatalog({},emptyDb,user.id);
+assert.equal(catalog.length,35,"Directory preserves all third-party connector entries");
+assert.equal(catalog.find(x=>x.id==="gmail").available,false,"OAuth without server credentials must remain unavailable");
+assert.equal(catalog.find(x=>x.id==="gmail").connected,false,"No connection is inferred from a catalog item");
+const configured=await getAiConnectorCatalog(env,emptyDb,user.id);
+assert.equal(configured.find(x=>x.id==="gmail").available,true);
+assert.equal(configured.find(x=>x.id==="gmail").connected,false);
+assert.equal(configured.find(x=>x.id==="gmail").connectUrl,"/api/ai/connectors/google/start?connector=gmail");
+assert.equal(configured.find(x=>x.id==="github").available,true);
+assert.equal((await getAiConnectorCatalog({...env,ARYANZZ_CONNECTOR_ENCRYPTION_KEY:"bad"},emptyDb,user.id)).find(x=>x.id==="gmail").available,false,
+ "Invalid encryption keys must not enable OAuth");
+
+const googleScopes=[
+ "https://www.googleapis.com/auth/gmail.readonly",
+ "https://www.googleapis.com/auth/gmail.send"
+];
+const connectedDb=mockDb([{provider:"google",account_email:"owner@example.com",scopes_json:JSON.stringify(googleScopes)}]);
+const connected=await getAiConnectorCatalog(env,connectedDb,user.id);
+assert.equal(connected.find(x=>x.id==="gmail").connected,true);
+assert.equal(connected.find(x=>x.id==="drive").connected,false,"Google connection scopes must not imply access to other products");
+const runtime=await connectorChatContext(env,connectedDb,user.id);
+assert.equal(runtime.hasConnected,true);
+assert.ok(runtime.actions.some(x=>x.id==="gmail.search"));
+assert.ok(runtime.actions.some(x=>x.id==="gmail.send"&&x.write));
+assert.ok(!runtime.actions.some(x=>x.id==="drive.search"));
+assert.match(runtime.context,/Gmail/);
+assert.match(connectorPlannerSystem(runtime),/gmail.search/);
+assert.match(connectorPlannerSystem(runtime),/gmail.send/);
+assert.match(connectorPlannerSystem(runtime),/konfirmasi/i);
+
+assert.equal(isConnectorIntent("Tolong cari email invoice di Gmail"),true);
+assert.equal(isConnectorIntent("Buat event di Google Calendar"),true);
+assert.equal(isConnectorIntent("Apa itu Gmail?"),false);
+assert.deepEqual(parseConnectorPlan('{"actions":[{"action":"gmail.search","args":{"query":"from:finance"}}]}'),
+ [{action:"gmail.search",args:{query:"from:finance"}}]);
+assert.deepEqual(parseConnectorPlan('{"actions":[{"action":"fetch arbitrary URL","args":{"url":"https://evil.test"}}]}'),[]);
+assert.deepEqual(parseConnectorPlan('{"actions":[{"action":"gmail.search","args":{}},{"action":"gmail.search","args":{}}]}'),
+ [{action:"gmail.search",args:{} }]);
+assert.deepEqual(parseConnectorPlan('{"actions":[{"action":"gmail.search","args":{}},{"action":"drive.search","args":{}},{"action":"github.repos.search","args":{}}]}'),[]);
+assert.deepEqual(parseConnectorPlan("not json"),[]);
+
+const pending=await executeConnectorAction(env,connectedDb,user.id,"gmail.send",{
+ to:"recipient@example.com",subject:"Test ARYANZZ",body:"Baris pertama\nBaris kedua"
+});
+assert.equal(pending.ok,true);
+assert.equal(pending.requiresConfirmation,true,"Email sending must wait for explicit confirmation");
+assert.equal(pending.pending.action,"gmail.send");
+assert.match(pending.pending.summary,/recipient@example.com/);
+const invalid=await executeConnectorAction(env,connectedDb,user.id,"gmail.send",{
+ to:"not-an-email",subject:"",body:""
+});
+assert.equal(invalid.ok,false);
+assert.equal(invalid.error,"Email memerlukan alamat tujuan, subjek, dan isi yang valid.");
+assert.equal((await executeConnectorAction(env,emptyDb,user.id,"gmail.search",{query:"invoice"})).ok,false,
+ "A connector action cannot run until its own account and scopes are connected");
+assert.equal((await executeConnectorAction(env,connectedDb,user.id,"arbitrary.fetch",{url:"https://evil.test"})).ok,false);
+
+const catalogResponse=await handleAiConnectorRoutes(
+ new Request("https://aryanzz.test/api/ai/connectors",{method:"GET"}),env,user,emptyDb
+);
+assert.equal(catalogResponse.status,200);
+assert.equal((await catalogResponse.json()).connectors.length,35);
+const startMissing=await handleAiConnectorRoutes(
+ new Request("https://aryanzz.test/api/ai/connectors/google/start?connector=gmail"),{},user,emptyDb
+);
+assert.equal(startMissing.status,503,"OAuth must fail closed when provider secrets are absent");
+const crossOrigin=await handleAiConnectorRoutes(
+ new Request("https://aryanzz.test/api/ai/connectors/action",{method:"POST",headers:{origin:"https://evil.test","content-type":"application/json"},body:JSON.stringify({action:"gmail.search",args:{query:"invoice"}})}),
+ env,user,emptyDb
+);
+assert.equal(crossOrigin.status,403,"Connector actions must enforce same-origin requests");
+
+assert.equal(UNIVERSAL_INTELLIGENCE_GROUP_IDS.length,37);
+assert.equal(CAPABILITY_MATCHER_IDS.length,37);
+assert.deepEqual([...CAPABILITY_MATCHER_IDS].sort(),[...UNIVERSAL_INTELLIGENCE_GROUP_IDS].sort(),
+ "Every Universal Intelligence group must have a task matcher");
+assert.equal(capabilityCatalog().length,37);
+assert.match(capabilityTaskGuidance("Tolong lanjutkan repository GitHub dan buat issue"),/Repository Coding Agent/);
+assert.match(capabilityTaskGuidance("Tolong lanjutkan repository GitHub dan buat issue"),/Plugin Intelligence/);
+assert.match(capabilityTaskGuidance("Buat gambar dan video untuk presentasi"),/Visual Design Intelligence/);
+assert.equal(capabilityTaskGuidance("Halo"),"");
+const known=new Set(UNIVERSAL_INTELLIGENCE_GROUP_IDS);
+assert.ok(PERSONAL_SKILLS.every(skill=>(skill.capabilities||[]).every(id=>known.has(id))),
+ "Every built-in Skill must map only to known Universal Intelligence groups");
+const skillContext=personalSkillContext({activeSkills:["deep_architect_coder"],customSkills:[]},"Lanjutkan repository");
+assert.match(skillContext,/codex/);
+assert.match(skillContext,/orchestration/);
+
+console.log("PASS connector OAuth gating, encrypted pending writes, scoped Google/GitHub actions, task planning, and all 37 Universal Intelligence/Skill mappings");
