@@ -90,7 +90,6 @@ public class MainActivity extends ComponentActivity {
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
     private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
     private static final String PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search";
-    private static final String DONGHUA_LATEST_URL = "https://anichin.ro/anime?order=update";
     private static final String DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
@@ -625,6 +624,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void submitDonghuaSearch() {
+        hideKeyboard();
         if (donghuaSearchInput != null) donghuaQuery = donghuaSearchInput.getText().toString().trim();
         loadDonghuaCatalog(false);
     }
