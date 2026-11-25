@@ -6,6 +6,8 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - Native ARYANZZ home, discovery, saved-library, and profile screens.
 - Popular videos for Indonesia and manual video search.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
+- Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
+- No autoplay; playback begins only through the official YouTube player controls.
 - Saved video metadata and private notes stored locally on the device.
 - Local profile avatar, avatar frames, dark/AMOLED/light themes, background presets, and accent colors.
 - Only `INTERNET` is declared as an app permission. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
