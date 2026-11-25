@@ -66,6 +66,7 @@ assert.match(connectorPlannerSystem(runtime),/secara eksplisit meminta email dik
 
 assert.equal(isConnectorIntent("Tolong cari email invoice di Gmail"),true);
 assert.equal(isConnectorIntent("Buat event di Google Calendar"),true);
+assert.equal(isConnectorIntent("Lihat agenda saya besok"),true);
 assert.equal(isConnectorIntent("Apa itu Gmail?"),false);
 assert.deepEqual(parseConnectorPlan('{"actions":[{"action":"gmail.search","args":{"query":"from:finance"}}]}'),
  [{action:"gmail.search",args:{query:"from:finance"}}]);
