@@ -91,6 +91,17 @@ try {
     fetchedUrl = String(url);
     return new Response(seriesHtml, { status: 200, headers: { "content-type": "text/html" } });
   };
+  globalThis.fetch = async (url) => {
+    fetchedUrl = String(url);
+    return new Response(seriesHtml, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const slugEpisodesResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?slug=renegade-immortal"));
+  const slugEpisodesJson = await slugEpisodesResponse.json();
+  assert.equal(slugEpisodesResponse.status, 200, "A canonical series slug must resolve an episode list");
+  assert.equal(slugEpisodesJson.ok, true);
+  assert.equal(slugEpisodesJson.count, 2);
+  assert.equal(new URL(fetchedUrl).pathname, "/anime/renegade-immortal", "A slug must resolve only under the allowlisted /anime/ path");
+
   const episodesResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?url=" + encodeURIComponent("https://anichin.ro/anime/renegade-immortal")));
   const episodesJson = await episodesResponse.json();
   assert.equal(episodesResponse.status, 200);
@@ -111,6 +122,9 @@ try {
   assert.equal(approvedDomainRedirect.status, 200, "The official .care landing domain may redirect to the allowlisted current .moe/.care source");
   assert.equal(approvedDomainJson.ok, true);
   assert.equal(approvedDomainJson.items.length, 2);
+
+  const rejectedSlug = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?slug=../evil.example"));
+  assert.equal(rejectedSlug.status, 400, "Episode API must reject malformed series slugs");
 
   const rejected = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?url=" + encodeURIComponent("https://evil.example/anime/renegade-immortal")));
   assert.equal(rejected.status, 400, "Episode API must reject untrusted source domains");
