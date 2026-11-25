@@ -230,3 +230,211 @@ async function finishOAuth(request,env,db,user,provider){
   .bind(user.id,provider,accountEmail,JSON.stringify([...scopes]),encrypted.cipher,encrypted.iv,Date.now()).run();
  return Response.redirect(origin+"/?connector=connected&service="+encodeURIComponent(row.connector_id),302);
 }
+
+const cleanString=(value,max=200)=>typeof value==="string"&&value.trim().length>0&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value)?value.trim():null;
+const validEmail=value=>typeof value==="string"&&value.length<=254&&/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value);
+function validateAction(action,args){
+ const fail=error=>({ok:false,error});
+ if(action==="gmail.search"){
+  const query=cleanString(args.query,300);if(!query)return fail("Query email belum valid.");
+  return {ok:true,args:{query,maxResults:Math.max(1,Math.min(10,Number(args.maxResults)||5))}};
+ }
+ if(action==="gmail.read"){
+  const messageId=cleanString(args.messageId,180);if(!messageId||!/^[A-Za-z0-9_-]+$/.test(messageId))return fail("ID email tidak valid.");
+  return {ok:true,args:{messageId}};
+ }
+ if(action==="gmail.send"){
+  const to=cleanString(args.to,254),subject=cleanString(args.subject,180),body=cleanString(args.body,8000);
+  if(!to||!validEmail(to)||!subject||!body)return fail("Email memerlukan alamat tujuan, subjek, dan isi yang valid.");
+  return {ok:true,args:{to,subject,body}};
+ }
+ if(action==="drive.search"){
+  const query=cleanString(args.query,180);if(!query)return fail("Nama file Drive belum valid.");
+  return {ok:true,args:{query}};
+ }
+ if(action==="calendar.list"){
+  const timeMin=cleanString(args.timeMin,40),timeMax=cleanString(args.timeMax,40);
+  const start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||end-start>93*86400000)return fail("Rentang kalender harus valid dan maksimal 93 hari.");
+  const query=typeof args.query==="string"?cleanString(args.query,100):null;
+  return {ok:true,args:{timeMin:new Date(start).toISOString(),timeMax:new Date(end).toISOString(),query}};
+ }
+ if(action==="calendar.create"){
+  const summary=cleanString(args.summary,180),start=cleanString(args.start,40),end=cleanString(args.end,40);
+  const startMs=Date.parse(start||""),endMs=Date.parse(end||"");
+  if(!summary||!Number.isFinite(startMs)||!Number.isFinite(endMs)||startMs>=endMs||endMs-startMs>31*86400000)return fail("Acara memerlukan judul dan waktu mulai/selesai yang valid.");
+  const description=typeof args.description==="string"?args.description.slice(0,2000):"";
+  const timeZone=typeof args.timeZone==="string"&&/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)*$/.test(args.timeZone)?args.timeZone:"Asia/Jakarta";
+  return {ok:true,args:{summary,start:new Date(startMs).toISOString(),end:new Date(endMs).toISOString(),description,timeZone}};
+ }
+ if(action==="sheets.read"||action==="sheets.update"){
+  const spreadsheetId=cleanString(args.spreadsheetId,200),range=cleanString(args.range,120);
+  if(!spreadsheetId||!/^[A-Za-z0-9_-]{10,200}$/.test(spreadsheetId)||!range||!range.includes("!"))return fail("ID spreadsheet atau range belum valid.");
+  if(action==="sheets.read")return {ok:true,args:{spreadsheetId,range}};
+  const values=args.values;
+  if(!Array.isArray(values)||!values.length||values.length>30||values.some(row=>!Array.isArray(row)||!row.length||row.length>20||row.some(v=>!["string","number","boolean"].includes(typeof v)||String(v).length>1000)))return fail("Data sel tidak valid.");
+  if(values.reduce((sum,row)=>sum+row.length,0)>200)return fail("Maksimal 200 sel per perubahan.");
+  return {ok:true,args:{spreadsheetId,range,values}};
+ }
+ if(action==="github.repos.search"){
+  const query=cleanString(args.query,160);if(!query)return fail("Query repository belum valid.");
+  return {ok:true,args:{query}};
+ }
+ if(action==="github.issue.create"){
+  const owner=cleanString(args.owner,39),repo=cleanString(args.repo,100),title=cleanString(args.title,180);
+  const body=typeof args.body==="string"?args.body.slice(0,6000):"";
+  if(!owner||!repo||!title||!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner)||!/^[A-Za-z0-9_.-]{1,100}$/.test(repo))return fail("Repository dan judul issue belum valid.");
+  return {ok:true,args:{owner,repo,title,body}};
+ }
+ return fail("Aksi konektor tidak dikenal.");
+}
+async function apiJson(url,token,options={}){
+ const response=await fetch(url,{...options,headers:{accept:"application/json",authorization:"Bearer "+token,...(options.headers||{})},
+  signal:AbortSignal.timeout(18000),cache:"no-store"});
+ const raw=await response.text();let data={};
+ try{data=raw?JSON.parse(raw):{};}catch{data={};}
+ if(!response.ok)throw Error("API konektor menolak permintaan (HTTP "+response.status+"): "+String(data.error&&data.error.message||data.message||"akses atau izin tidak mencukupi").slice(0,180));
+ return data;
+}
+async function refreshGoogleToken(env,db,userId,token){
+ if(!token.refresh_token||!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)throw Error("GOOGLE_TOKEN_EXPIRED_RECONNECT_REQUIRED");
+ const response=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},
+  body:new URLSearchParams({client_id:String(env.GOOGLE_CLIENT_ID),client_secret:String(env.GOOGLE_CLIENT_SECRET),refresh_token:token.refresh_token,grant_type:"refresh_token"}),
+  signal:AbortSignal.timeout(15000),cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data.access_token)throw Error("GOOGLE_TOKEN_REFRESH_FAILED_RECONNECT_REQUIRED");
+ const next={...token,access_token:data.access_token,expires_at:Date.now()+Math.max(60,Number(data.expires_in)||3600)*1000};
+ const encrypted=await encryptValue(env,next);
+ await db.prepare("UPDATE ai_connector_connections SET token_cipher=?1,token_iv=?2,updated_at=?3 WHERE user_id=?4 AND provider='google'")
+  .bind(encrypted.cipher,encrypted.iv,Date.now(),userId).run();
+ return next.access_token;
+}
+async function getAccessToken(env,db,userId,provider,connector){
+ const row=await connectionRow(db,userId,provider);
+ if(!row||!hasRequiredScopes(row,connector))throw Error("CONNECTOR_NOT_CONNECTED");
+ const token=await decryptValue(env,row.token_cipher,row.token_iv);
+ if(!token||!token.access_token)throw Error("CONNECTOR_TOKEN_INVALID");
+ if(provider==="google"&&Number(token.expires_at||0)<Date.now()+60000)return refreshGoogleToken(env,db,userId,token);
+ return token.access_token;
+}
+function decodeGmailBody(value){
+ if(!value)return "";
+ try{return decoder.decode(unb64url(value));}catch{return "";}
+}
+function findGmailText(payload){
+ if(!payload)return "";
+ if(payload.body&&payload.body.data&&(!payload.mimeType||payload.mimeType==="text/plain"))return decodeGmailBody(payload.body.data);
+ for(const part of payload.parts||[]){const found=findGmailText(part);if(found)return found;}
+ return "";
+}
+async function googleAction(env,db,userId,action,args){
+ const connector=ACTIONS[action].connector,token=await getAccessToken(env,db,userId,"google",connector);
+ if(action==="gmail.search"){
+  const query=new URLSearchParams({q:args.query,maxResults:String(args.maxResults)});
+  const list=await apiJson("https://gmail.googleapis.com/gmail/v1/users/me/messages?"+query,token);
+  const results=[];
+  for(const item of (list.messages||[]).slice(0,args.maxResults)){
+   const detail=await apiJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+encodeURIComponent(item.id)+"?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date",token);
+   const headers=detail.payload&&detail.payload.headers||[];
+   const pick=name=>headers.find(x=>String(x.name).toLowerCase()===name.toLowerCase())?.value||"";
+   results.push({id:item.id,threadId:item.threadId||null,from:pick("From"),subject:pick("Subject"),date:pick("Date"),snippet:detail.snippet||""});
+  }
+  return {ok:true,action,results,resultCount:results.length};
+ }
+ if(action==="gmail.read"){
+  const detail=await apiJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/"+encodeURIComponent(args.messageId)+"?format=full",token);
+  const headers=detail.payload&&detail.payload.headers||[];
+  const pick=name=>headers.find(x=>String(x.name).toLowerCase()===name.toLowerCase())?.value||"";
+  return {ok:true,action,message:{id:detail.id,from:pick("From"),to:pick("To"),subject:pick("Subject"),date:pick("Date"),snippet:detail.snippet||"",body:findGmailText(detail.payload).slice(0,12000)}};
+ }
+ if(action==="gmail.send"){
+  const subjectEncoded="=?UTF-8?B?"+b64(utf8.encode(args.subject))+"?=";
+  const raw=["To: "+args.to,"Subject: "+subjectEncoded,"MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","",args.body].join("\r\n");
+  const data=await apiJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({raw:b64url(utf8.encode(raw))})});
+  return {ok:true,action,sent:true,messageId:data.id||null,threadId:data.threadId||null};
+ }
+ if(action==="drive.search"){
+  const escaped=args.query.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+  const query=new URLSearchParams({q:"trashed=false and name contains '"+escaped+"'",pageSize:"10",orderBy:"modifiedTime desc",fields:"files(id,name,mimeType,modifiedTime,webViewLink)"});
+  const data=await apiJson("https://www.googleapis.com/drive/v3/files?"+query,token);
+  return {ok:true,action,results:(data.files||[]).map(x=>({id:x.id,name:x.name,mimeType:x.mimeType,modifiedTime:x.modifiedTime,url:x.webViewLink||null}))};
+ }
+ if(action==="calendar.list"){
+  const query=new URLSearchParams({timeMin:args.timeMin,timeMax:args.timeMax,maxResults:"30",singleEvents:"true",orderBy:"startTime"});
+  if(args.query)query.set("q",args.query);
+  const data=await apiJson("https://www.googleapis.com/calendar/v3/calendars/primary/events?"+query,token);
+  return {ok:true,action,results:(data.items||[]).map(x=>({id:x.id,summary:x.summary||"",start:x.start?.dateTime||x.start?.date||"",end:x.end?.dateTime||x.end?.date||"",location:x.location||"",status:x.status||""}))};
+ }
+ if(action==="calendar.create"){
+  const event={summary:args.summary,description:args.description,start:{dateTime:args.start,timeZone:args.timeZone},end:{dateTime:args.end,timeZone:args.timeZone}};
+  const data=await apiJson("https://www.googleapis.com/calendar/v3/calendars/primary/events",token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(event)});
+  return {ok:true,action,created:true,event:{id:data.id,summary:data.summary,start:data.start?.dateTime,end:data.end?.dateTime,htmlLink:data.htmlLink||null}};
+ }
+ if(action==="sheets.read"){
+  const path=encodeURIComponent(args.spreadsheetId)+"/values/"+encodeURIComponent(args.range);
+  const data=await apiJson("https://sheets.googleapis.com/v4/spreadsheets/"+path,token);
+  return {ok:true,action,range:data.range||args.range,values:data.values||[]};
+ }
+ if(action==="sheets.update"){
+  const path=encodeURIComponent(args.spreadsheetId)+"/values/"+encodeURIComponent(args.range)+"?valueInputOption=USER_ENTERED";
+  const data=await apiJson("https://sheets.googleapis.com/v4/spreadsheets/"+path,token,{method:"PUT",headers:{"content-type":"application/json"},
+   body:JSON.stringify({range:args.range,majorDimension:"ROWS",values:args.values})});
+  return {ok:true,action,updated:true,updatedRange:data.updatedRange||args.range,updatedCells:data.updatedCells||0};
+ }
+ throw Error("GOOGLE_ACTION_NOT_SUPPORTED");
+}
+async function githubAction(env,db,userId,action,args){
+ const token=await getAccessToken(env,db,userId,"github","github");
+ if(action==="github.repos.search"){
+  const query=new URLSearchParams({q:args.query+" is:public",per_page:"10",sort:"updated"});
+  const data=await apiJson("https://api.github.com/search/repositories?"+query,token,{headers:{"x-github-api-version":"2022-11-28","user-agent":"ARYANZZ-AI"}});
+  return {ok:true,action,results:(data.items||[]).map(x=>({fullName:x.full_name,description:x.description||"",url:x.html_url,stars:x.stargazers_count,language:x.language||""}))};
+ }
+ if(action==="github.issue.create"){
+  const data=await apiJson("https://api.github.com/repos/"+encodeURIComponent(args.owner)+"/"+encodeURIComponent(args.repo)+"/issues",token,{method:"POST",
+   headers:{"content-type":"application/json","x-github-api-version":"2022-11-28","user-agent":"ARYANZZ-AI"},
+   body:JSON.stringify({title:args.title,body:args.body})});
+  return {ok:true,action,created:true,issue:{number:data.number,title:data.title,url:data.html_url,state:data.state}};
+ }
+ throw Error("GITHUB_ACTION_NOT_SUPPORTED");
+}
+function actionSummary(action,args){
+ if(action==="gmail.send")return "Kirim email ke "+args.to+" dengan subjek “"+args.subject+"”";
+ if(action==="calendar.create")return "Buat acara kalender “"+args.summary+"” pada "+args.start+" sampai "+args.end;
+ if(action==="sheets.update")return "Perbarui "+args.range+" pada spreadsheet "+args.spreadsheetId+" ("+args.values.reduce((n,r)=>n+r.length,0)+" sel)";
+ if(action==="github.issue.create")return "Buat issue “"+args.title+"” pada "+args.owner+"/"+args.repo;
+ return "Jalankan aksi "+action;
+}
+async function savePendingAction(env,db,userId,action,args){
+ const id=crypto.randomUUID(),provider=ACTIONS[action].provider,encrypted=await encryptValue(env,args),now=Date.now();
+ await ensureConnectorTables(db);
+ await db.prepare("DELETE FROM ai_connector_pending_actions WHERE expires_at<?1").bind(now).run();
+ await db.prepare("INSERT INTO ai_connector_pending_actions(id,user_id,provider,action,payload_cipher,payload_iv,expires_at,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
+  .bind(id,userId,provider,action,encrypted.cipher,encrypted.iv,now+600000,now).run();
+ return {id,action,summary:actionSummary(action,args),expiresAt:now+600000};
+}
+export async function executeConnectorAction(env,db,userId,action,args,options={}){
+ const spec=ACTIONS[action];if(!spec)return {ok:false,error:"Aksi konektor tidak diizinkan."};
+ const checked=validateAction(action,args||{});if(!checked.ok)return checked;
+ const catalog=await getAiConnectorCatalog(env,db,userId);
+ const connector=catalog.find(x=>x.id===spec.connector);
+ if(!connector||!connector.connected)return {ok:false,error:"Konektor "+spec.connector+" belum terhubung atau izinnya belum cukup."};
+ if(spec.write&&options.confirm!==true){
+  const pending=await savePendingAction(env,db,userId,action,checked.args);
+  return {ok:true,requiresConfirmation:true,pending};
+ }
+ try{
+  const result=spec.provider==="google"?await googleAction(env,db,userId,action,checked.args):await githubAction(env,db,userId,action,checked.args);
+  return {...result,requiresConfirmation:false};
+ }catch(error){return {ok:false,action,error:String(error?.message||"Konektor gagal menjalankan aksi.").slice(0,300)};}
+}
+export async function confirmPendingConnectorAction(env,db,userId,id){
+ if(typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id))return {ok:false,error:"ID konfirmasi tidak valid."};
+ await ensureConnectorTables(db);
+ const row=await db.prepare("SELECT id,provider,action,payload_cipher,payload_iv,expires_at FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2").bind(id,userId).first();
+ if(!row)return {ok:false,error:"Aksi konfirmasi tidak ditemukan atau sudah digunakan."};
+ await db.prepare("DELETE FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2").bind(id,userId).run();
+ if(Number(row.expires_at)<Date.now())return {ok:false,error:"Konfirmasi kedaluwarsa. Ajukan ulang aksinya."};
+ let args;try{args=await decryptValue(env,row.payload_cipher,row.payload_iv);}catch{return {ok:false,error:"Data konfirmasi tidak dapat dibaca."};}
+ return executeConnectorAction(env,db,userId,row.action,args,{confirm:true});
+}
