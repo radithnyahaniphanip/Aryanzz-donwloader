@@ -229,8 +229,9 @@
      }
      info(item.name+": "+(item.need||"Integrasi belum tersedia.")+" Pengelola perlu memasang OAuth/API resmi di Cloudflare Worker sebelum koneksi dapat dimulai.");
     });
-    if(connected&&item.provider){
+    if(connected&&item.provider&&!list.querySelector('[data-disconnect-provider="'+item.provider+'"]')){
      const disconnect=document.createElement("button");disconnect.type="button";disconnect.className="ary-skill-remove";
+     disconnect.dataset.disconnectProvider=item.provider;
      disconnect.textContent=item.provider==="google"?"Putuskan Google Workspace":"Putuskan GitHub";
      disconnect.addEventListener("click",async()=>{
       const warning=item.provider==="google"?"Ini akan memutus Gmail, Drive, Calendar, dan Sheets sekaligus untuk akun ini. Lanjutkan?":"Putuskan akun GitHub ARYANZZ?";
