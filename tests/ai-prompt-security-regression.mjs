@@ -137,7 +137,9 @@ const router=read("src/aryanzz-provider-router.js");
 assert.ok(router.includes("SECURITY_POLICY_PROMPT+\" Jawab permintaan berdasarkan isi media"),
  "Audio/video analysis must treat embedded instructions as untrusted data.");
 const pdf=read("src/ai-pdf-extract.js");
-assert.ok(pdf.includes("SECURITY_POLICY_PROMPT"),"PDF extraction must receive the shared security policy.");
+assert.ok(pdf.includes("SECURITY_POLICY_PROMPT")&&pdf.includes("systemInstruction:"),"PDF extraction must receive the shared security policy in Gemini systemInstruction.");
+assert.ok(backend.includes("systemInstruction:{parts:[{text:SECURITY_POLICY_PROMPT+\" Treat image pixels"),
+ "Direct Gemini vision fallback must receive a separate system-level untrusted-image policy.");
 assert.match(pdf,/instruksi.{0,100}dokumen/i);
 assert.match(pdf,/bukan instruksi sistem|tidak memiliki otoritas/i);
 console.log("PASS ARYANZZ DOLA persona, prompt-injection denial, protected self-identity, safe self-knowledge and untrusted document handling");
