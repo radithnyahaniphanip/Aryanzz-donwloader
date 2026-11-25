@@ -1073,6 +1073,8 @@ export async function handleAIStudio(request,env){
     },
     local:()=>runSmartText(env,profile,effort,messages,boundedSystem(recover),{codeTask,quickTask,mergeCode,separateCode})
    });}catch(error){
+    // Do not forward private connector data to a different provider as an automatic fallback.
+    if(connectorTurn)throw error;
     return freeBackup(error);
    }};
    const completeChat=async model=>{
