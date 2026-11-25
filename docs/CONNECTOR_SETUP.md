@@ -16,7 +16,7 @@ The runtime refuses to start an OAuth flow unless the provider client credential
 
 ## Google Cloud OAuth application
 
-Create a Web application OAuth client. Register this exact authorized redirect URI:
+Create a Web application OAuth client. Register the exact callback URI for the canonical site host users will sign in on. The examples below use the current workers.dev host; if the site is moved to a custom domain, update the OAuth callback to that host and keep one canonical host for the GitHub OAuth App.
 
 https://aryanzz-donwloader.aryanz.workers.dev/api/ai/connectors/google/callback
 
