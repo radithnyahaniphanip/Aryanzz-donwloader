@@ -14,6 +14,8 @@ on:
     paths:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
+      - "tests/donghua-api-smoke.mjs"
+      - "src/donghua-catalog.js"
       - ".github/workflows/aryanzz-tube-android.yml"
   workflow_dispatch:
 
