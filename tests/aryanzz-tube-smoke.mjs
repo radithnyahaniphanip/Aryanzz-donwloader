@@ -165,4 +165,12 @@ assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("se
 assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("without a new APK build"), "README must explain live episode updates without APK rebuilds");
 assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("daftar episode secara native") && privacy.includes("WebView internal ARYANZZ Tube"), "Privacy policy must disclose the native donghua catalogue and in-app episode player");
 
+assert.ok(app.includes('YOUTUBE_METADATA_URL') && app.includes("loadVideoDurations") && app.includes("parseDurationLabel"), "YouTube duration metadata must be enriched automatically without exposing null or undefined labels");
+assert.ok(app.includes('contentDetails') && app.includes('video.duration'), "YouTube Data API contentDetails must be retained as a video duration");
+assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes("launchPlayer(video);"), "Public YouTube embed playback must not require Google OAuth login");
+assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
+assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
+assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl("), "Donghua episodes must open the player-only embed inside ARYANZZ rather than leave the full source website visible");
+assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('view.loadDataWithBaseURL(source, playerOnlyHtml(kind, source)'), "Donghua source page must stay hidden while the in-app player view is prepared");
+
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
