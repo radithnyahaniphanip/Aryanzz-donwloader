@@ -51,7 +51,7 @@ async function openHome(context, label) {
   page.setDefaultTimeout(90000);
   await page.goto(WORKER_URL + "/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#url").waitFor({ state: "visible", timeout: 90000 });
-  await readyPublicGuest(page,label);
+  const identity = await readyPublicGuest(page,label);
   // The previous site eagerly loaded Turnstile inside a hidden auth modal
   // and Chrome Android later showed a permanently blank iframe container.
   // Assert no invisible challenge is initialized at page startup.
@@ -238,8 +238,9 @@ async function openHome(context, label) {
         await page.locator("#aryAuthGate").waitFor({state:"hidden",timeout:15000});
       }
     }
-    // Production regression: ARYANZZ AI exposes one free 2.2 profile through
-    // a compact in-page picker; retired 1.7/2.0 IDs must never reappear.
+    // Guests must remain blocked from private AI inference. Only a genuinely
+    // authenticated account should be expected to receive the private wallet
+    // and model picker; never weaken the production gate to satisfy browser QA.
     await page.locator('nav.nav button[data-nav="allTools"]').click();
     await page.locator('#allTools [data-panel="aiStudio"]').click();
     await page.locator("#aiStudio").waitFor({state:"visible",timeout:15000});
@@ -253,24 +254,32 @@ async function openHome(context, label) {
         statusError:document.querySelector("#aryAiStatus")?.dataset.error||"",httpStatus,apiOk,modelCount:modelIds.length,
         modelIds,apiError};
     });
-    assert.ok(walletState.ready,"AI wallet did not become ready: "+JSON.stringify(walletState));
-    await page.locator("#aryAiModelTrigger").click();
-    await page.locator("#aryAiModelMenu").waitFor({state:"visible",timeout:10000});
-    const modelPickerQA=await page.evaluate(()=>{
-      const root=document.querySelector("#aiStudio");
-      const rows=[...root.querySelectorAll("#aryAiModelMenu .ary-ai-model-option")].map(el=>el.innerText);
-      const native=root.querySelector("#aryAiModel");
-      const menu=root.querySelector("#aryAiModelMenu");
-      return {rows,label:root.querySelector("#aryAiModelLabel")?.textContent||"",
-        nativeDisplay:getComputedStyle(native).display,menuHeight:menu.getBoundingClientRect().height};
-    });
-    assert.ok(modelPickerQA.label.includes("ARYANZZ 2.2"),label+" free model should default to ARYANZZ 2.2: "+JSON.stringify(modelPickerQA));
-    assert.ok(modelPickerQA.rows.some(x=>x.includes("ARYANZZ 2.2")),label+" model picker must show ARYANZZ 2.2");
-    assert.ok(!modelPickerQA.rows.some(x=>/ARYANZZ 1\.7|ARYANZZ 2\.0|Rollz|Early/.test(x)),label+" retired 1.7/2.0 must not appear");
-    assert.ok(modelPickerQA.rows.some(x=>x.includes("Membership")),label+" paid model entries must explain Membership access");
-    assert.equal(modelPickerQA.nativeDisplay,"none",label+" must not open the native full-screen select");
-    assert.ok(modelPickerQA.menuHeight<=240,label+" mobile model menu must stay compact: "+JSON.stringify(modelPickerQA));
-    console.log("PASS "+label+" ARYANZZ 2.2 custom model picker, retired IDs and Membership labels.");
+    if(identity.role==="guest"){
+      assert.equal(walletState.httpStatus,403,label+" guest AI wallet must be denied by the server: "+JSON.stringify(walletState));
+      assert.match(walletState.apiError,/akun terdaftar|registered account/i,label+" guest denial must explain registration requirement.");
+      assert.ok(await page.locator("#aiStudio .ary-ai-access-gate").isVisible(),
+        label+" guest must see the AI registration gate.");
+      console.log("PASS "+label+" guest AI wallet remains locked; server returns 403 without exposing models.");
+    }else{
+      assert.ok(walletState.ready,"Authenticated AI wallet did not become ready: "+JSON.stringify(walletState));
+      await page.locator("#aryAiModelTrigger").click();
+      await page.locator("#aryAiModelMenu").waitFor({state:"visible",timeout:10000});
+      const modelPickerQA=await page.evaluate(()=>{
+        const root=document.querySelector("#aiStudio");
+        const rows=[...root.querySelectorAll("#aryAiModelMenu .ary-ai-model-option")].map(el=>el.innerText);
+        const native=root.querySelector("#aryAiModel");
+        const menu=root.querySelector("#aryAiModelMenu");
+        return {rows,label:root.querySelector("#aryAiModelLabel")?.textContent||"",
+          nativeDisplay:getComputedStyle(native).display,menuHeight:menu.getBoundingClientRect().height};
+      });
+      assert.ok(modelPickerQA.label.includes("ARYANZZ 2.2"),label+" free model should default to ARYANZZ 2.2: "+JSON.stringify(modelPickerQA));
+      assert.ok(modelPickerQA.rows.some(x=>x.includes("ARYANZZ 2.2")),label+" model picker must show ARYANZZ 2.2");
+      assert.ok(!modelPickerQA.rows.some(x=>/ARYANZZ 1\.7|ARYANZZ 2\.0|Rollz|Early/.test(x)),label+" retired 1.7/2.0 must not appear");
+      assert.ok(modelPickerQA.rows.some(x=>x.includes("Membership")),label+" paid model entries must explain Membership access");
+      assert.equal(modelPickerQA.nativeDisplay,"none",label+" must not open the native full-screen select");
+      assert.ok(modelPickerQA.menuHeight<=240,label+" mobile model menu must stay compact: "+JSON.stringify(modelPickerQA));
+      console.log("PASS "+label+" authenticated ARYANZZ 2.2 model picker, retired IDs and Membership labels.");
+    }
     await page.locator('nav.nav button[data-nav="home"]').click();
     await page.locator("#url").waitFor({ state: "visible", timeout: 15000 });
   } else {
