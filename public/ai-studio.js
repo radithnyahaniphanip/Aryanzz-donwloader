@@ -765,6 +765,36 @@ function addToolSuggestions(card,suggestions){
  }
  if(row.querySelector("button"))card.append(row);
 }
+function addConnectorConfirmations(card,pendingActions){
+ if(!Array.isArray(pendingActions)||!pendingActions.length)return;
+ const row=document.createElement("div");row.className="ary-ai-tool-recommendations ary-ai-connector-confirmations";
+ const title=document.createElement("small");title.textContent="Aksi konektor menunggu persetujuan kamu";
+ row.append(title);
+ for(const pending of pendingActions.slice(0,2)){
+  if(!pending||typeof pending.id!=="string")continue;
+  const item=document.createElement("div");item.className="ary-ai-connector-pending";
+  const summary=document.createElement("p");summary.textContent=String(pending.summary||"Aksi konektor").slice(0,260);
+  const button=document.createElement("button");button.type="button";button.textContent="✓ Konfirmasi dan jalankan";
+  const result=document.createElement("small");result.setAttribute("aria-live","polite");
+  button.addEventListener("click",async()=>{
+   button.disabled=true;button.textContent="Memproses…";result.textContent="Meminta layanan konektor…";
+   try{
+    const data=await post("connectors/confirm",{id:pending.id});
+    button.remove();
+    if(data.sent)result.textContent="Email berhasil dikirim.";
+    else if(data.created&&data.issue)result.textContent="Issue berhasil dibuat: "+String(data.issue.url||"");
+    else if(data.created&&data.event)result.textContent="Acara kalender berhasil dibuat: "+String(data.event.htmlLink||data.event.summary||"");
+    else if(data.updated)result.textContent="Spreadsheet berhasil diperbarui ("+String(data.updatedCells||0)+" sel).";
+    else result.textContent="Aksi konektor berhasil dijalankan.";
+   }catch(error){
+    button.disabled=false;button.textContent="Coba konfirmasi lagi";
+    result.textContent="Aksi belum berhasil: "+String(error.message||"Kesalahan konektor").slice(0,180);
+   }
+  });
+  item.append(summary,button,result);row.append(item);
+ }
+ if(row.querySelector("button"))card.append(row);
+}
 function addImage(src,text){
  const card=addMessage("assistant","");
  const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
@@ -1468,7 +1498,7 @@ async function send(){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);addConnectorConfirmations(response,data.pendingConnectorActions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
