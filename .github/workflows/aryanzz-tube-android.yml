@@ -2,13 +2,7 @@ name: ARYANZZ Tube Android APK
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "integrations/aryanzz-tube/**"
-      - "tests/aryanzz-tube-smoke.mjs"
-      - ".github/workflows/aryanzz-tube-android.yml"
-  pull_request:
-    branches: [main]
+    branches: [main, feature/aryanzz-tube-native-android]
     paths:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
@@ -19,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aryanzz-tube-${{ github.head_ref || github.ref_name }}
+  group: aryanzz-tube-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
