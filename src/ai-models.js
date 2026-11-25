@@ -1,10 +1,9 @@
 /*
- * ARYANZZ models are branded product profiles backed by actual Cloudflare models,
- * not separately trained proprietary networks. Availability and billing depend on
- * the owner's Cloudflare account. The model is picked on the SERVER.
- *
- * Model access depends on BOTH billing period and membership tier. Higher
- * paid plans retain access to lower models; free chat uses ARYANZZ 2.2 Basic.
+ * ARYANZZ product profiles are server-side execution configurations backed by
+ * actual provider models, not separately trained proprietary networks.
+ * Public chat always uses one server-selected model and automatic reasoning;
+ * membership and Credits do not change chat language, model or depth.
+ * Paid access remains relevant to separately billed media and owner tools.
  */
 export const BASIC_EFFORT=Object.freeze({id:"basic",label:"Dasar (Gratis)",factor:1,output:650,steps:4,detail:"Percakapan dasar, tanpa tingkat penalaran berbayar"});
 export const AI_EFFORTS=Object.freeze([
@@ -16,7 +15,7 @@ export const AI_EFFORTS=Object.freeze([
  {id:"ultra-extreme",label:"Ultra Extreme",factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
  {id:"astra-max",label:"Astra Max",factor:12,output:7600,steps:8,detail:"Analisis mendalam dengan revisi dan verifikasi konsistensi"}
 ]);
-// One featured model for every paid period × tier, exactly as advertised.
+// Internal media/owner execution profiles. These are not public chat tiers.
 export const AI_PLAN_MODELS=Object.freeze({
  weekly:Object.freeze({starter:"topux",pro:"arzrall",ultra:"ox30",max:"tirl36"}),
  monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
@@ -28,12 +27,12 @@ const tierForProfile=(id,period)=>{
 };
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
-// Basic chat is free; advanced efforts require active membership and credits.
+// The public chat profile is unified; media execution profiles keep separate access rules.
 export const UNMETERED_CHAT_MODELS=Object.freeze(["ary22"]);
 export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
  create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
-  "Satu model Dasar gratis untuk chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat. Penalaran lanjutan serta media memakai hak akses dan Credits.",{freeChat:true}),
+  "Satu model terpadu untuk seluruh percakapan, bahasa, analisis, belajar, kode dan dokumen. Chat selalu gratis dengan penalaran otomatis; media memakai hak akses dan Credits tersendiri.",{freeChat:true}),
  create("topux","ARYANZZ 2.4 Topux","weekly",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
