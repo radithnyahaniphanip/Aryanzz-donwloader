@@ -149,5 +149,5 @@ assert.match(skillContext,/orchestration/);
 
 const chatUi=readFileSync(new URL("../public/ai-studio.js",import.meta.url),"utf8");
 assert.match(chatUi,/Tinjau isi lengkap sebelum menjalankan/);
-assert.match(chatUi,/review\.addEventListener\\("change"/);
+assert.match(chatUi,/review\.addEventListener\("change"/);
 console.log("PASS connector OAuth gating, encrypted pending writes, scoped Google/GitHub actions, task planning, and all 37 Universal Intelligence/Skill mappings");
