@@ -99,6 +99,8 @@ public class MainActivity extends ComponentActivity {
     private final List<Video> videos = new ArrayList<>();
     private final List<Video> homeVideos = new ArrayList<>();
     private final List<Video> savedVideos = new ArrayList<>();
+    private final List<Video> historyVideos = new ArrayList<>();
+    private String libraryMode = "saved";
 
     private LinearLayout root, body, nav;
     private EditText searchInput;
@@ -154,6 +156,7 @@ public class MainActivity extends ComponentActivity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         loadSavedVideos();
+        loadHistoryVideos();
         authorizationLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartIntentSenderForResult(), result -> {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null) {
@@ -465,8 +468,7 @@ public class MainActivity extends ComponentActivity {
         addNavItem("search", "⌕", "Jelajah");
         addNavItem("donghua", "◈", "Anime");
         addNavItem("library", "▤", "Koleksi");
-        addNavItem("studio", "✦", "Studio");
-        addNavItem("profile", "◉", "Saya");
+        addNavItem("profile", "◉", "Profil");
     }
 
     private void addNavItem(String tab, String icon, String title) {
@@ -517,29 +519,36 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showHome() {
-        sectionTitle("Video pilihan", "");
+        sectionTitle("Temukan video", "Pilihan tontonan yang sedang ramai.");
+        addCategoryChips();
         if (homeLoading && homeVideos.isEmpty()) {
-            body.addView(label("Memuat video…", 13, secondaryText(), false), lp(-1, 54));
+            notice("Menyiapkan beranda", "Sedang mengambil video pilihan. Tunggu sebentar atau coba muat ulang.");
             return;
         }
         if (homeVideos.isEmpty()) {
-            body.addView(label(statusMessage.isEmpty() ? "Video belum tersedia. Coba muat ulang." : statusMessage,
-                    12, secondaryText(), false), lp(-1, -2));
+            notice("Video belum tersedia", statusMessage.isEmpty() ? "Coba muat ulang beberapa saat lagi." : statusMessage);
         } else {
-            addVideoList(homeVideos);
+            addFeaturedVideo(homeVideos.get(0));
+            if (homeVideos.size() > 1) {
+                sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
+                addVideoList(homeVideos.subList(1, homeVideos.size()));
+            }
         }
-        body.addView(action("Muat ulang", surface(), accent(), this::loadPopular), lp(-1, 40));
+        LinearLayout.LayoutParams refreshParams = lp(-1, 42);
+        refreshParams.topMargin = dp(4);
+        body.addView(action("Muat ulang rekomendasi", surface(), accent(), this::loadPopular), refreshParams);
     }
 
     private void showSearch() {
         sectionTitle("Hasil pencarian", "");
         if (searchLoading && videos.isEmpty()) {
-            body.addView(label("Mencari video…", 13, secondaryText(), false), lp(-1, 50));
+            notice("Sedang mencari", "Mencari video yang cocok dengan kata kunci kamu…");
         } else if (!videos.isEmpty()) {
             addVideoList(videos);
         } else {
-            body.addView(label(statusMessage.isEmpty() ? "Ketik judul pada kolom pencarian di atas." : statusMessage,
-                    12, secondaryText(), false), lp(-1, -2));
+            notice("Mulai mencari", statusMessage.isEmpty()
+                    ? "Masukkan judul, nama channel, musik, atau topik pada kolom pencarian di atas."
+                    : statusMessage);
         }
     }
 
@@ -571,17 +580,46 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showLibrary() {
-        sectionTitle("Koleksi saya", "Video yang kamu simpan tersimpan lokal di perangkat ini.");
-        if (savedVideos.isEmpty()) {
-            notice("Belum ada koleksi", "Tekan ikon simpan pada video untuk memasukkannya ke koleksi pribadi.");
-        } else {
-            addVideoList(savedVideos);
-            body.addView(action("Hapus semua koleksi", surface(), secondaryText(), () -> {
-                savedVideos.clear();
-                prefs.edit().remove("saved_videos").apply();
-                renderTab("library");
-            }), lp(-1, 42));
+        sectionTitle("Koleksi", "Video tersimpan dan riwayat tontonan di perangkat ini.");
+        LinearLayout tabs = row();
+        tabs.setPadding(0, dp(4), 0, dp(12));
+        TextView savedTab = action("Tersimpan", "saved".equals(libraryMode) ? accent() : surface(),
+                "saved".equals(libraryMode) ? Color.WHITE : secondaryText(), () -> {
+                    libraryMode = "saved";
+                    renderTab("library");
+                });
+        TextView historyTab = action("Riwayat", "history".equals(libraryMode) ? accent() : surface(),
+                "history".equals(libraryMode) ? Color.WHITE : secondaryText(), () -> {
+                    libraryMode = "history";
+                    renderTab("library");
+                });
+        tabs.addView(savedTab, new LinearLayout.LayoutParams(0, dp(40), 1));
+        LinearLayout.LayoutParams historyParams = new LinearLayout.LayoutParams(0, dp(40), 1);
+        historyParams.leftMargin = dp(8);
+        tabs.addView(historyTab, historyParams);
+        body.addView(tabs);
+
+        List<Video> active = "history".equals(libraryMode) ? historyVideos : savedVideos;
+        if (active.isEmpty()) {
+            notice("Belum ada " + ("history".equals(libraryMode) ? "riwayat tontonan" : "video tersimpan"),
+                    "Video yang kamu buka atau simpan akan muncul di sini.");
+            return;
         }
+        addVideoList(active);
+        TextView clear = action("Hapus " + ("history".equals(libraryMode) ? "riwayat" : "koleksi"),
+                surface(), secondaryText(), () -> {
+                    if ("history".equals(libraryMode)) {
+                        historyVideos.clear();
+                        prefs.edit().remove("history_videos").apply();
+                    } else {
+                        savedVideos.clear();
+                        prefs.edit().remove("saved_videos").apply();
+                    }
+                    renderTab("library");
+                });
+        LinearLayout.LayoutParams clearParams = lp(-1, 42);
+        clearParams.topMargin = dp(4);
+        body.addView(clear, clearParams);
     }
 
     private void showProfile() {
@@ -1160,47 +1198,127 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void addVideoList(List<Video> list) {
-        for (Video video : new ArrayList<>(list)) {
-            LinearLayout card = row();
-            card.setPadding(dp(9), dp(9), dp(9), dp(9));
-            card.setBackground(shape(surface(), LINE, 17));
-            ImageView thumb = new ImageView(this);
-            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumb.setBackground(shape(CARD_ALT, 0, 11));
-            card.addView(thumb, lp(116, 76));
-            if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
-            LinearLayout details = column();
-            details.setPadding(dp(10), 0, dp(4), 0);
-            TextView title = label(video.title, 13, primaryText(), true);
-            title.setMaxLines(2);
-            details.addView(title);
-            TextView channel = label(video.channel, 11, secondaryText(), false);
-            channel.setMaxLines(1);
-            LinearLayout.LayoutParams cp = lp(-1, -2); cp.topMargin = dp(5);
-            details.addView(channel, cp);
-            String metaText = video.views == null || video.views.isEmpty() ? "YouTube · Video" : video.views;
-            if (!metaText.startsWith("Durasi ") && !metaText.equals("Video YouTube") && !metaText.endsWith("tayangan")) {
-                metaText += " tayangan";
-            }
-            TextView meta = label(metaText, 10, secondaryText(), false);
-            details.addView(meta);
-            if (video.note != null && !video.note.trim().isEmpty()) {
-                TextView note = label("Catatan: " + video.note, 10, accent(), false);
-                note.setMaxLines(2);
-                details.addView(note);
-            }
-            card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView save = action(isSaved(video.id) ? "★" : "☆", CARD_ALT, accent(), () -> {
-                toggleSaved(video);
-                renderTab(currentTab);
-            });
-            card.addView(save, lp(38, 38));
-            card.setClickable(true);
-            card.setOnClickListener(v -> openPlayer(video));
-            LinearLayout.LayoutParams p = lp(-1, -2);
-            p.bottomMargin = dp(9);
-            body.addView(card, p);
+        addVideoGrid(list);
+    }
+
+    private void addCategoryChips() {
+        android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(this);
+        scroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        String[][] categories = new String[][]{
+                {"Untukmu", "video populer Indonesia"},
+                {"Musik", "musik Indonesia terbaru"},
+                {"Gaming", "gameplay Indonesia"},
+                {"Film", "trailer film terbaru"},
+                {"Belajar", "video edukasi Indonesia"},
+                {"Olahraga", "highlight olahraga"}
+        };
+        for (String[] category : categories) {
+            TextView chip = action(category[0], surface(), secondaryText(), () -> runSearch(category[1]));
+            LinearLayout.LayoutParams p = lp(-2, 36);
+            p.rightMargin = dp(8);
+            chips.addView(chip, p);
         }
+        scroller.addView(chips);
+        LinearLayout.LayoutParams p = lp(-1, 42);
+        p.bottomMargin = dp(12);
+        body.addView(scroller, p);
+    }
+
+    private void addFeaturedVideo(Video video) {
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(shape(CARD_ALT, LINE, 20));
+        hero.setClipToOutline(true);
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackgroundColor(CARD_ALT);
+        hero.addView(image, new FrameLayout.LayoutParams(-1, dp(206)));
+        if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
+
+        View scrim = new View(this);
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{Color.argb(238, 4, 8, 16), Color.TRANSPARENT}));
+        hero.addView(scrim, new FrameLayout.LayoutParams(-1, dp(118), Gravity.BOTTOM));
+
+        LinearLayout overlay = column();
+        overlay.setPadding(dp(15), dp(10), dp(15), dp(13));
+        overlay.addView(label("PILIHAN ARYANZZ", 9, Color.rgb(120, 218, 255), true));
+        TextView title = label(video.title, 17, Color.WHITE, true);
+        title.setMaxLines(2);
+        overlay.addView(title, lp(-1, -2));
+        TextView channel = label(video.channel, 10, Color.rgb(218, 226, 240), false);
+        channel.setPadding(0, dp(4), 0, 0);
+        overlay.addView(channel);
+        hero.addView(overlay, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+
+        TextView play = action("▶", Color.argb(210, 9, 15, 25), Color.WHITE, () -> openPlayer(video));
+        FrameLayout.LayoutParams playParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
+        playParams.setMargins(0, dp(12), dp(12), 0);
+        hero.addView(play, playParams);
+        hero.setOnClickListener(v -> openPlayer(video));
+        LinearLayout.LayoutParams p = lp(-1, 206);
+        p.bottomMargin = dp(20);
+        body.addView(hero, p);
+    }
+
+    private void addVideoGrid(List<Video> list) {
+        LinearLayout grid = column();
+        for (int i = 0; i < list.size(); i += 2) {
+            LinearLayout line = row();
+            line.setGravity(Gravity.TOP);
+            line.addView(videoTile(list.get(i)), new LinearLayout.LayoutParams(0, -2, 1));
+            if (i + 1 < list.size()) {
+                View gap = new View(this);
+                line.addView(gap, lp(10, 1));
+                line.addView(videoTile(list.get(i + 1)), new LinearLayout.LayoutParams(0, -2, 1));
+            } else {
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+            LinearLayout.LayoutParams p = lp(-1, -2);
+            p.bottomMargin = dp(16);
+            grid.addView(line, p);
+        }
+        body.addView(grid);
+    }
+
+    private LinearLayout videoTile(Video video) {
+        LinearLayout tile = column();
+        FrameLayout media = new FrameLayout(this);
+        media.setBackground(shape(CARD_ALT, LINE, 14));
+        media.setClipToOutline(true);
+        ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumb.setBackgroundColor(CARD_ALT);
+        media.addView(thumb, new FrameLayout.LayoutParams(-1, dp(104)));
+        if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
+
+        TextView save = action(isSaved(video.id) ? "✓" : "＋",
+                Color.argb(220, 8, 13, 23), Color.WHITE, () -> {
+                    toggleSaved(video);
+                    renderTab(currentTab);
+                });
+        FrameLayout.LayoutParams saveParams = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.RIGHT | Gravity.TOP);
+        saveParams.setMargins(0, dp(7), dp(7), 0);
+        media.addView(save, saveParams);
+        tile.addView(media, lp(-1, 104));
+
+        TextView title = label(video.title, 12, primaryText(), true);
+        title.setMaxLines(2);
+        title.setPadding(dp(1), dp(7), dp(1), 0);
+        tile.addView(title, lp(-1, 38));
+        TextView channel = label(video.channel, 10, secondaryText(), false);
+        channel.setMaxLines(1);
+        tile.addView(channel, lp(-1, 18));
+        String metaText = video.views == null || video.views.trim().isEmpty() ? "YouTube" : video.views;
+        if (!metaText.startsWith("Durasi ") && !metaText.equals("Video YouTube") && !metaText.endsWith("tayangan")) {
+            metaText += " tayangan";
+        }
+        TextView meta = label(metaText, 9, secondaryText(), false);
+        meta.setMaxLines(1);
+        tile.addView(meta, lp(-1, 17));
+        tile.setClickable(true);
+        tile.setOnClickListener(v -> openPlayer(video));
+        return tile;
     }
 
     private void submitSearch() {
@@ -1546,69 +1664,13 @@ public class MainActivity extends ComponentActivity {
                     .setNegativeButton("Tutup", null).show();
             return;
         }
-        Dialog dialog = new Dialog(this);
-        LinearLayout panel = column();
-        panel.setPadding(dp(12), dp(12), dp(12), dp(12));
-        panel.setBackground(shape(pageBackground(), LINE, 20));
-        TextView heading = label(video.title, 15, primaryText(), true);
-        heading.setMaxLines(2);
-        panel.addView(heading, lp(-1, -2));
-
-        WebView player = new WebView(this);
-        player.setBackgroundColor(Color.BLACK);
-        WebSettings settings = player.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setJavaScriptCanOpenWindowsAutomatically(false);
-        settings.setSupportMultipleWindows(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        player.setWebChromeClient(new WebChromeClient());
-        player.setWebViewClient(new WebViewClient());
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'><style>html,body{width:100%;height:100%;margin:0;background:#000}</style></head>"
-                + "<body><iframe width='100%' height='100%' "
-                + "src='https://www.youtube.com/embed/" + video.id
-                + "?autoplay=0&playsinline=1&rel=0&origin=https%3A%2F%2Faryanzz-donwloader.aryanz.workers.dev' title='YouTube video player' "
-                + "frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share' allowfullscreen></iframe></body></html>";
-        panel.addView(player, lp(-1, 225));
-        player.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", html, "text/html", "UTF-8", null);
-        TextView channel = label(video.channel, 12, secondaryText(), false);
-        channel.setPadding(0, dp(8), 0, dp(12));
-        panel.addView(channel);
-        LinearLayout actions = row();
-        actions.addView(action(isSaved(video.id) ? "Tersimpan" : "Simpan ke koleksi", accent(), Color.WHITE, () -> {
-            toggleSaved(video);
-            toast(isSaved(video.id) ? "Video disimpan." : "Video dihapus dari koleksi.");
-        }), new LinearLayout.LayoutParams(0, dp(42), 1));
-        TextView open = action("Buka di YouTube", surface(), accent(), () -> {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + video.id));
-            startActivity(intent);
-        });
-        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(0, dp(42), 1);
-        op.leftMargin = dp(8);
-        actions.addView(open, op);
-        panel.addView(actions);
-        TextView notes = action("✎  Catatan pribadi untuk video ini", surface(), accent(), () -> editPrivateNote(video));
-        LinearLayout.LayoutParams notesParams = lp(-1, 40);
-        notesParams.topMargin = dp(9);
-        panel.addView(notes, notesParams);
-        TextView disclaimer = label("Pemutaran disediakan oleh YouTube. Iklan dan kontrol pemutar mengikuti layanan resmi YouTube.", 10, secondaryText(), false);
-        disclaimer.setPadding(0, dp(10), 0, 0);
-        panel.addView(disclaimer);
-        dialog.setContentView(panel);
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
-        }
-        dialog.setOnDismissListener(d -> { player.stopLoading(); player.destroy(); });
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT);
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
+        rememberHistory(video);
+        Intent intent = new Intent(this, PlayerActivity.class);
+        intent.putExtra("video_id", video.id);
+        intent.putExtra("video_title", video.title);
+        intent.putExtra("video_channel", video.channel);
+        intent.putExtra("video_thumbnail", video.thumbnail);
+        startActivity(intent);
     }
 
     private void verifyAndOpenPlayer(Video video) {
@@ -1707,6 +1769,29 @@ public class MainActivity extends ComponentActivity {
                 if (o != null) savedVideos.add(Video.fromJson(o));
             }
         } catch (Exception ignored) {}
+    }
+
+    private void loadHistoryVideos() {
+        historyVideos.clear();
+        try {
+            JSONArray array = new JSONArray(prefs.getString("history_videos", "[]"));
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject o = array.optJSONObject(i);
+                if (o != null) historyVideos.add(Video.fromJson(o));
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void rememberHistory(Video video) {
+        if (video == null || video.id == null || video.id.isEmpty()) return;
+        for (int i = historyVideos.size() - 1; i >= 0; i--) {
+            if (video.id.equals(historyVideos.get(i).id)) historyVideos.remove(i);
+        }
+        historyVideos.add(0, video);
+        while (historyVideos.size() > 50) historyVideos.remove(historyVideos.size() - 1);
+        JSONArray array = new JSONArray();
+        for (Video item : historyVideos) array.put(item.toJson());
+        prefs.edit().putString("history_videos", array.toString()).apply();
     }
 
     private void startYoutubeAuthorization() {

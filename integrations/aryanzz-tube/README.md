@@ -4,7 +4,9 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 
 ## Prototype features
 - Native ARYANZZ home, discovery, saved-library, personalization studio, and profile screens.
-- Popular videos for Indonesia and manual video search.
+- A redesigned native home feed with a featured video, topic chips, a two-column thumbnail grid, and manual search.
+- Local saved videos, private notes, and a persistent 50-item watch history.
+- A dedicated full-screen player using the official YouTube IFrame Player API, with Android Picture-in-Picture while an eligible embedded video is actively playing.
 - Native Anime & Donghua tab with an in-app WebView portal for the configured source website.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
 - Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
@@ -39,7 +41,7 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 - If the source domain or playback implementation changes, update the source URL and verify playback on a physical Android device before publishing a production APK.
 
 ## YouTube platform limitations
-Video playback uses the official YouTube embedded player. YouTube may display its own advertising and player controls. This app does not remove/block those ads, download/cache YouTube audiovisual content, provide offline playback, or play YouTube audio in the background. The project adds original ARYANZZ navigation, local saved lists, and device-side personalization rather than copying YouTube's UI.
+YouTube playback uses the official YouTube IFrame Player API. YouTube may display its own advertising and player controls. The app supports Android Picture-in-Picture for an actively playing embedded video when the device and player permit it. It does not remove/block YouTube ads, download/cache YouTube audiovisual content, or promise YouTube background-audio playback; those behaviors remain governed by YouTube and its official player. Local saved videos, private notes, and watch history are stored on-device. The project uses original ARYANZZ navigation and visual design rather than copying GoTube or YouTube artwork.
 
 ARYANZZ Tube is an independent application and is not an official YouTube or Google product.
 
