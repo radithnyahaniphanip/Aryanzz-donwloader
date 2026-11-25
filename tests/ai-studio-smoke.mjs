@@ -247,7 +247,8 @@ assert.equal(editResult.actualDimensions.width,1024);
 console.log("PASS reference edit intent, bounded reference validation and real multipart payload");
 
 const {withInferenceDeadline,isInferenceTimeout,basicGreeting,runLiveChat}=await import("../src/ai-inference.js");
-assert.equal(basicGreeting("halo ai"),"Halo! Aku ARYANZZ AI. Ada yang bisa kubantu hari ini?");
+assert.equal(basicGreeting("halo ai"),"Halo! Ada yang bisa saya bantu hari ini?");
+assert.doesNotMatch(basicGreeting("halo ai"),/ARYANZZ AI|model|provider/i,"Greetings must not volunteer AI identity.");
 assert.equal(basicGreeting("halo ai tolong analisis foto"),null);
 await assert.rejects(withInferenceDeadline(()=>new Promise(()=>{}),10),isInferenceTimeout);
 let stalledCalls=0;
