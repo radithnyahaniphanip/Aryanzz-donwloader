@@ -103,7 +103,7 @@ function createYoutubeAudioService(options={}){
       job.file=target;job.bytes=stat.size;job.progress=100;job.status="ready";
     }catch(error){
       const message=String(error?.message||"Sumber audio tidak tersedia.");
-      if(!job.sourceUrl&&/confirm you.?re not a bot|login_required|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(message)){
+      if(!job.sourceUrl&&/sign in to confirm you are not a bot|confirm you are not a bot|confirm you.?re not a bot|login_required|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(message)){
         youtubeVerificationBlockedUntil=now()+90_000;
         const issue=verificationCooldownIssue();
         job.code=issue.code;job.retryAfterSeconds=issue.retryAfterSeconds;job.error=issue.error;
