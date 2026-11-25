@@ -104,10 +104,13 @@ jobs:
             console.log("LIVE_AI_CAPABILITY_STATUS",JSON.stringify({
               http:aiStatusResponse.status,ok:aiStatus.ok,ready:aiStatus.ready,
               imageReady:media.image===true,videoEnabled:aiStatus.videoEnabled===true,
+              localVideoFallbackReady:media.video===true,
+              premiumVideoEnabled:aiStatus.videoEnabled===true,
               voiceEnabled:aiStatus.voiceEnabled===true,musicEnabled:aiStatus.musicEnabled===true
             }));
             for(const [label,path] of [
               ["SCRAPR_STATUS","/api/scrapr/status"],
+              ["LOCAL_CREATIVE_HEALTH","/api/scrapr/creative/health"],
               ["RAILWAY_MP4_HEALTH","/api/scrapr/youtube/mp4/health"],
               ["RAILWAY_MP4_QUALITIES","/api/scrapr/youtube/mp4/qualities?id=jzLN5gpR-Ac"],
               ["RAILWAY_AUDIO_HEALTH","/api/scrapr/youtube/audio/health"]
@@ -119,6 +122,11 @@ jobs:
                   http:response.status,ok:data.ok===true,connected:data.connected,
                   provider:data.provider||null,version:data.version||null,
                   methodCount:Number(data.methodCount)||null,engine:data.engine||null,
+                  realFiles:data.realFiles===true,premiumVideoAI:data.premiumVideoAI===true,
+                  modes:Array.isArray(data.modes)?data.modes:[],
+                  landscapeAnimation:data.landscapeAnimation===true,
+                  studio3dAnimation:data.studio3dAnimation===true,
+                  videoDurationRange:data.videoDurationRange||null,
                   activeJobs:Number(data.activeJobs)||0,heights:Array.isArray(data.heights)?data.heights:[],
                   code:data.code||null,error:String(data.error||data.message||"").slice(0,220)
                 }));
