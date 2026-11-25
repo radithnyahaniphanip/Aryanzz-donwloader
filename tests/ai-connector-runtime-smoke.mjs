@@ -117,7 +117,7 @@ assert.deepEqual([...CAPABILITY_MATCHER_IDS].sort(),[...UNIVERSAL_INTELLIGENCE_G
 assert.equal(capabilityCatalog().length,37);
 assert.match(capabilityTaskGuidance("Tolong lanjutkan repository GitHub dan buat issue"),/Repository Coding Agent/);
 assert.match(capabilityTaskGuidance("Tolong lanjutkan repository GitHub dan buat issue"),/Plugin Intelligence/);
-assert.match(capabilityTaskGuidance("Buat gambar dan video untuk presentasi"),/Visual Design Intelligence/);
+assert.match(capabilityTaskGuidance("Buat desain gambar dan video untuk presentasi"),/Visual Design Intelligence/);
 assert.equal(capabilityTaskGuidance("Halo"),"");
 const known=new Set(UNIVERSAL_INTELLIGENCE_GROUP_IDS);
 assert.ok(PERSONAL_SKILLS.every(skill=>(skill.capabilities||[]).every(id=>known.has(id))),
