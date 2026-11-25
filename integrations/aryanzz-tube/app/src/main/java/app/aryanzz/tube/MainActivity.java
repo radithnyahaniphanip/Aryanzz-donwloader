@@ -652,7 +652,7 @@ public class MainActivity extends ComponentActivity {
         tools.addView(action("↻  Perbarui", surface(), accent(), () -> loadDonghuaCatalog(false)),
                 new LinearLayout.LayoutParams(0, dp(38), 1));
         TextView schedule = action("Jadwal tayang", surface(), accent(),
-                () -> openDonghuaPage("https://anichin.moe/schedule"));
+                () -> openDonghuaPage("https://anichin.ro/schedule"));
         LinearLayout.LayoutParams scheduleLp = new LinearLayout.LayoutParams(0, dp(38), 1);
         scheduleLp.leftMargin = dp(8);
         tools.addView(schedule, scheduleLp);
