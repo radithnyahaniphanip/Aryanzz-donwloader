@@ -152,7 +152,7 @@ for (const feature of [
 ]) assert.ok(donghua.includes(feature), "Missing in-app donghua playback behavior: " + feature);
 assert.ok(donghua.includes('webView.loadUrl(isAllowedPage(requested) ? requested : DEFAULT_URL)'), "WebView must validate its initial source URL");
 assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
-assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("new episodes do not require a new APK release"), "README must explain live episode updates without APK rebuilds");
+assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("without a new APK build"), "README must explain live episode updates without APK rebuilds");
 assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("alamat IP") && privacy.includes("penyedia pemutar"), "Privacy policy must disclose the embedded Anime and Donghua source and third-party data handling");
 assert.ok(privacy.includes("daftar episode secara native") && privacy.includes("WebView internal ARYANZZ Tube"), "Privacy policy must disclose the native donghua catalogue and in-app episode player");
 
