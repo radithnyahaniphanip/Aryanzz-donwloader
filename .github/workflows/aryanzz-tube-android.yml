@@ -65,6 +65,13 @@ jobs:
             fi
             echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
           fi
+      - name: Require stable signing for main branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ "$ARYANZZ_BUILD_VARIANT" != "release" ]; then
+            echo "::error::Main branch production builds require the stable Android signing key."
+            exit 1
+          fi
       - name: Build installable APK
         run: |
           if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
@@ -140,9 +147,10 @@ jobs:
         run: |
           echo "## Emulator QA warning" >> "$GITHUB_STEP_SUMMARY"
           echo "The hosted Android emulator did not complete its boot/install smoke test within the CI time budget." >> "$GITHUB_STEP_SUMMARY"
-          echo "The APK passed source/privacy checks, release signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
+          echo "The APK passed source/privacy checks, signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
+          echo "Production release publication was withheld because emulator QA did not pass." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish signed APK for in-app updates
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.emulator_qa.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
