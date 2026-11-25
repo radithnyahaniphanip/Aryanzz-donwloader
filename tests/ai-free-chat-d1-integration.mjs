@@ -197,5 +197,5 @@ try{
  assert.equal(failed.status,429);assert.equal(failed.body.creditsRefunded,true);
  assert.equal(await creditBalance(db,userId),beforeFailure);
  assert.ok(failedCalls>=1);
- console.log("PASS exhaustive 108 valid + 12 denied chat combinations, provider mapping, native effort and credit refund");
+ console.log("PASS exhaustive 92 valid + 12 denied chat combinations, provider mapping, native effort and credit refund");
 }finally{sqlite.close();}
