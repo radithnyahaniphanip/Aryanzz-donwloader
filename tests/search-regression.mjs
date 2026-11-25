@@ -88,10 +88,11 @@ try{
   const statusData=await status.json();
   const bluesky=statusData.platforms.find(item=>item.id==="bluesky");
   const instagram=statusData.platforms.find(item=>item.id==="instagram");
-  assert.deepEqual(bluesky.searchModes,[],"AIO-only platforms must not be advertised for title video/image search");
+  assert.ok(bluesky.searchModes.includes("video")&&!bluesky.searchModes.includes("image"),
+ "AIO platforms may advertise discovery-only video search, while image search remains limited to verified providers.");
   assert.ok(instagram.searchModes.includes("video")&&instagram.searchModes.includes("image"),"Dedicated Instagram provider must advertise its supported search modes");
   assert.ok(statusData.searchablePlatformCounts.video>0&&statusData.searchablePlatformCounts.image>0,"Status must expose real searchable provider counts");
-  console.log("✔ Platform status separates the 200 link catalogue from provider-backed title-search capabilities");
+  console.log("✔ Platform status separates verified providers from discovery-only AIO title search");
 
   const youtubeTitleSearch=await worker.fetch(new Request("https://aryanzz.example/api/search",{
     method:"POST",
@@ -163,11 +164,12 @@ try{
     headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.33"},
     body:JSON.stringify({query:"cat",platform:"bluesky",mediaType:"video"})
   }),{});
-  assert.equal(videoSearch.status,400,"Selected AIO title/video search must be rejected");
+  assert.equal(videoSearch.status,200,"Selected AIO video search should use bounded public-domain discovery.");
   const videoData=await videoSearch.json();
-  assert.equal(videoData.ok,false);
-  assert.match(videoData.error,/provider video terverifikasi/i);
-  console.log("✔ Selected AIO video title search is blocked before searching");
+  assert.ok(videoData.results.some(item=>item.platform==="bluesky"&&item.searchOnly===true),
+    "AIO video results must be shown as unverified candidates until pasted-link extraction validates a real file.");
+  assert.equal(videoData.fallbackUsed,false,"AIO selected-platform discovery must never replace its results with YouTube.");
+  console.log("✔ Selected AIO video title search returns discovery-only candidates without claiming download verification");
 
   publicSearchRequests.length=0;
   const allVideoSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
