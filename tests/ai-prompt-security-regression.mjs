@@ -162,6 +162,10 @@ assert.equal(classifyProtectedPromptRequest("Jelaskan seluruh model ARYANZZ dan 
 const backend=read("src/ai-studio.js");
 const persona=read("src/ai-persona-security.js");
 const api=read("src/aryanzz-api-keys.js");
+const publicKnowledge=read("src/ai-self-knowledge.js");
+assert.ok(publicKnowledge.includes("export function publicAryanzzCapabilities()"));
+assert.ok(!/AI_PROFILES|AI_EFFORTS|publicAiCatalog|directCapabilityAnswer|aryanzzSelfKnowledge/.test(publicKnowledge),
+ "Public capability metadata must not expose model catalogues or generate self-identity answers.");
 assert.ok(backend.includes('import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js"'));
 assert.ok(!backend.includes("directCapabilityAnswer")&&!backend.includes("aryanzzSelfKnowledge")&&!backend.includes("asksAboutAryanzzModels"),
  "Chat must not inject or locally generate a self-capability answer.");
