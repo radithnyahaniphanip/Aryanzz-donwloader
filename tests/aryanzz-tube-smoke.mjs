@@ -97,7 +97,7 @@ assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.include
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.includes("ARYANZZ Tube") && appCenter.toLowerCase().includes("pemutar resmi"), "App Center must describe the original ARYANZZ Tube app");
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video dengan identitas ARYANZZ"), "App Center must show only the original ARYANZZ Tube title and approved short description");
 assert.ok(!appCenter.includes('class="device"') && !appCenter.includes("Pratinjau antarmuka"), "App Center must not show the oversized fake phone preview");
 assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun dan privasi."), "App Center must keep the public page minimal");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
