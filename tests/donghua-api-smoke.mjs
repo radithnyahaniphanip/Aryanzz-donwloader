@@ -72,6 +72,7 @@ try {
   assert.equal(searchResponse.status, 200);
   assert.equal(searchJson.ok, true);
   assert.equal(searchJson.items.length, 2);
+  assert.equal(new URL(fetchedUrl).pathname, "/search", "Search must use the source's actual search route");
   assert.equal(new URL(fetchedUrl).searchParams.get("s"), "Renegade Immortal", "Search must use the source's native search query");
 
   globalThis.fetch = async (url) => {
