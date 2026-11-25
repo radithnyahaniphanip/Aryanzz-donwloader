@@ -12,6 +12,8 @@ assert.equal(idValid("abc"),false);
 assert.equal(heightValid(1080),true);
 assert.equal(heightValid(9999),false);
 assert.equal(metadataAccessIssue("Sign in to confirm you are not a bot").code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+assert.equal(metadataAccessIssue("Sign in to confirm you are not a bot").retryable,true);
+assert.equal(metadataAccessIssue("Sign in to confirm you are not a bot").retryAfterSeconds,300);
 assert.equal(metadataAccessIssue("Sign in to confirm your age").code,"YOUTUBE_SOURCE_RESTRICTED");
 assert.equal(metadataAccessIssue("HTTP Error 429: Too Many Requests").retryAfterSeconds,300);
 assert.equal(metadataAccessIssue("HTTP Error 403: Forbidden").code,"YOUTUBE_METADATA_ACCESS_DENIED");
