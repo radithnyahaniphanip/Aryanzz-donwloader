@@ -2,6 +2,7 @@ package app.aryanzz.tube;
 
 import android.accounts.Account;
 import android.app.Dialog;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -93,7 +94,7 @@ public class MainActivity extends ComponentActivity {
     private final int LINE = Color.rgb(40, 59, 85);
 
     private static class Video {
-        String id, title, channel, thumbnail, views;
+        String id, title, channel, thumbnail, views, note = "";
         Video(String id, String title, String channel, String thumbnail, String views) {
             this.id = id; this.title = title; this.channel = channel;
             this.thumbnail = thumbnail; this.views = views;
@@ -102,13 +103,15 @@ public class MainActivity extends ComponentActivity {
             JSONObject o = new JSONObject();
             try {
                 o.put("id", id); o.put("title", title); o.put("channel", channel);
-                o.put("thumbnail", thumbnail); o.put("views", views);
+                o.put("thumbnail", thumbnail); o.put("views", views); o.put("note", note);
             } catch (Exception ignored) {}
             return o;
         }
         static Video fromJson(JSONObject o) {
-            return new Video(o.optString("id"), o.optString("title"), o.optString("channel"),
+            Video video = new Video(o.optString("id"), o.optString("title"), o.optString("channel"),
                     o.optString("thumbnail"), o.optString("views"));
+            video.note = o.optString("note", "");
+            return video;
         }
     }
 
@@ -527,6 +530,11 @@ public class MainActivity extends ComponentActivity {
             details.addView(channel, cp);
             TextView meta = label(video.views == null || video.views.isEmpty() ? "YouTube · Video" : video.views + " tayangan", 10, secondaryText(), false);
             details.addView(meta);
+            if (video.note != null && !video.note.trim().isEmpty()) {
+                TextView note = label("Catatan: " + video.note, 10, accent(), false);
+                note.setMaxLines(2);
+                details.addView(note);
+            }
             card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
             TextView save = action(isSaved(video.id) ? "★" : "☆", CARD_ALT, accent(), () -> {
                 toggleSaved(video);
@@ -719,6 +727,10 @@ public class MainActivity extends ComponentActivity {
         op.leftMargin = dp(8);
         actions.addView(open, op);
         panel.addView(actions);
+        TextView notes = action("✎  Catatan pribadi untuk video ini", surface(), accent(), () -> editPrivateNote(video));
+        LinearLayout.LayoutParams notesParams = lp(-1, 40);
+        notesParams.topMargin = dp(9);
+        panel.addView(notes, notesParams);
         TextView disclaimer = label("Pemutaran disediakan oleh YouTube. Iklan dan kontrol pemutar mengikuti layanan resmi YouTube.", 10, secondaryText(), false);
         disclaimer.setPadding(0, dp(10), 0, 0);
         panel.addView(disclaimer);
@@ -736,6 +748,39 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    private void editPrivateNote(Video video) {
+        EditText input = new EditText(this);
+        input.setText(video.note == null ? "" : video.note);
+        input.setHint("Tulis ide, ringkasan, atau bagian penting dari video ini…");
+        input.setMinLines(3);
+        input.setMaxLines(6);
+        input.setGravity(Gravity.TOP);
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        new AlertDialog.Builder(this)
+                .setTitle("Catatan pribadi")
+                .setMessage("Catatan hanya disimpan di perangkat ini.")
+                .setView(input)
+                .setPositiveButton("Simpan", (dialog, which) -> {
+                    video.note = input.getText().toString().trim();
+                    if (!isSaved(video.id)) savedVideos.add(0, video);
+                    persistSavedVideos();
+                    toast("Catatan tersimpan di perangkat.");
+                })
+                .setNeutralButton("Hapus catatan", (dialog, which) -> {
+                    video.note = "";
+                    persistSavedVideos();
+                    toast("Catatan dihapus.");
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void persistSavedVideos() {
+        JSONArray array = new JSONArray();
+        for (Video v : savedVideos) array.put(v.toJson());
+        prefs.edit().putString("saved_videos", array.toString()).apply();
+    }
+
     private boolean isSaved(String id) {
         for (Video v : savedVideos) if (v.id.equals(id)) return true;
         return false;
@@ -748,9 +793,7 @@ public class MainActivity extends ComponentActivity {
         } else {
             savedVideos.add(0, video);
         }
-        JSONArray array = new JSONArray();
-        for (Video v : savedVideos) array.put(v.toJson());
-        prefs.edit().putString("saved_videos", array.toString()).apply();
+        persistSavedVideos();
     }
 
     private void loadSavedVideos() {
