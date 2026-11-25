@@ -229,8 +229,8 @@ jobs:
                 if(state.status==="ready")break;
                 if(state.status==="failed")throw Error(state.error||"MP4 rendering failed");
               }
-              if(state.status!=="ready"||state.fileReady!==true||Number(state.actualHeight)!==height||Number(state.bytes||state.size||0)<512)
-                throw Error("MP4 file not verified: "+JSON.stringify({status:state.status,fileReady:state.fileReady,actualHeight:state.actualHeight,bytes:state.bytes||state.size}));
+              if(state.status!=="ready"||state.fileReady!==true||Number(state.actualHeight)!==height)
+                throw Error("MP4 file not verified: "+JSON.stringify({status:state.status,fileReady:state.fileReady,actualHeight:state.actualHeight}));
               const file=await fetch(stateUrl+"/file",{headers:{Range:"bytes=0-1023"},signal:AbortSignal.timeout(20000),cache:"no-store"});
               const reader=file.body?.getReader();
               let sample=new Uint8Array();
@@ -238,8 +238,10 @@ jobs:
                 try{const first=await reader.read();sample=first.value||sample;}finally{await reader.cancel().catch(()=>{});}
               }
               const ftyp=sample.length>=8&&String.fromCharCode(...sample.slice(4,8))==="ftyp";
-              const ok=file.status===206&&(file.headers.get("content-type")||"").includes("video/mp4")&&sample.length>=512&&ftyp;
-              console.log("LIVE_MP4_REAL_FILE",JSON.stringify({ok,http:file.status,quality:height,actualHeight:state.actualHeight,bytes:state.bytes||state.size||null,sampleBytes:sample.length,ftyp,contentRange:file.headers.get("content-range")}));
+              const contentRange=file.headers.get("content-range")||"";
+              const fileBytes=Number(contentRange.split("/").at(-1));
+              const ok=file.status===206&&(file.headers.get("content-type")||"").includes("video/mp4")&&sample.length>=512&&ftyp&&fileBytes>512;
+              console.log("LIVE_MP4_REAL_FILE",JSON.stringify({ok,http:file.status,quality:height,actualHeight:state.actualHeight,bytes:fileBytes||null,sampleBytes:sample.length,ftyp,contentRange}));
               if(!ok)throw Error("MP4 range sample or file signature invalid");
             }catch(error){failures++;console.log("LIVE_MP4_REAL_FILE_ERROR",String(error?.message||error).slice(0,260));}
           }
