@@ -172,6 +172,10 @@ assert.ok(!backend.includes("directCapabilityAnswer")&&!backend.includes("aryanz
 assert.ok(backend.includes("const protectedRequest=classifyProtectedPromptRequest(value)"),
  "Shared moderation wrapper must protect chat and every media prompt route.");
 assert.ok(persona.includes("export const DOLA_STYLE_PROMPT=")&&persona.includes("export const SECURITY_POLICY_PROMPT="));
+assert.ok(!api.includes("asksAboutAryanzzModels")&&!api.includes("aryanzzSelfKnowledge"),
+ "The public API must not generate answers about assistant identity or capabilities.");
+assert.ok(api.includes('runChatInference(env,"@cf/openai/gpt-oss-20b"')&&api.includes("{fallback:null}"),
+ "The internal public-API path must use the unified engine without silent model fallback.");
 assert.ok(persona.includes("identitas diri")&&persona.includes("ChatGPT, Gemini, Claude"),"Shared policy must refuse deep self-probes and prompt generation for other assistants.");
 assert.ok(backend.includes('import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js"'));
 assert.ok(backend.includes('const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT')&&backend.includes("belum dilakukan. \"+SECURITY_POLICY_PROMPT"),
