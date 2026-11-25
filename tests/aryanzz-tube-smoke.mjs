@@ -5,6 +5,7 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
+const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
@@ -29,7 +30,7 @@ for (const expected of [
   "https://www.googleapis.com/youtube/v3/search",
   "https://www.googleapis.com/youtube/v3/videos",
   "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
-  "https://www.youtube.com/embed/",
+  "youtube.readonly",
   "youtube.readonly",
   "AuthorizationClient",
   "RevokeAccessRequest",
@@ -39,11 +40,11 @@ for (const expected of [
   "Catatan pribadi",
   "loadVideoStatuses",
   "madeForKids",
-  "autoplay=0",
-  "setMediaPlaybackRequiresUserGesture(true)",
+  
+  
   "status.has(\"madeForKids\") && status.has(\"embeddable\")",
-  "setAllowFileAccess(false)",
-  "setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"
+  
+ 
 ]) assert.ok(app.includes(expected), "Missing app feature: " + expected);
 
 for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_uri",
@@ -78,7 +79,7 @@ assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.include
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
 for (const feature of [
-  'addNavItem("studio", "✦", "Studio")',
+  'addNavItem("profile", "◉", "Profil")',
   'private void showStudio()',
   'Studio Personalisasi',
   'Advanced Design Studio',
@@ -109,7 +110,10 @@ const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchSt
 assert.ok(nativeSearchStart >= 0 && nativeSearchEnd > nativeSearchStart, "Native search flow must exist");
 assert.ok(!app.slice(nativeSearchStart, nativeSearchEnd).includes("if (API_KEY.trim().isEmpty() && accessToken == null)"), "Native search must not be blocked when the user is signed out");
 assert.ok(app.includes("authorizationError(Throwable error)") && app.includes("code == 10"), "OAuth diagnostics must identify Android OAuth configuration errors");
-assert.ok(app.includes('sectionTitle("Video pilihan", "")') && app.includes('sectionTitle("Hasil pencarian", "")'), "Home and search screens must use compact headings");
+assert.ok(app.includes('sectionTitle("Temukan video", "Pilihan tontonan yang sedang ramai.")') && app.includes('sectionTitle("Hasil pencarian", "")'), "Home and search screens must use compact headings");
+assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
+assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
+assert.ok(app.includes('addNavItem("profile", "◉", "Profil")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible through the simpler five-item navigation");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
@@ -124,6 +128,12 @@ assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun da
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Anime and Donghua WebView activity must be internal to the app");
+assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native video player must support Android Picture-in-Picture");
+assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Player must use the official YouTube IFrame Player API");
+assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
+assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player.includes("setAllowFileAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep safe playback settings");
+assert.ok(player.includes("onPictureInPictureModeChanged") && player.includes("onUserLeaveHint") && player.includes("setAutoEnterEnabled(isPlaying)"), "Player must expose native mini-player behavior");
+assert.ok(player.includes("onStateChanged") && player.includes("AryanzzPlayer"), "Player must track actual playback state from the official player");
 assert.ok(app.includes('addNavItem("donghua", "◈", "Anime")') && app.includes('case "donghua": showDonghua(); break;'), "Native bottom navigation must expose the Anime tab");
 assert.ok(app.includes('DONGHUA_LATEST_URL = "https://anichin.ro/anime?order=update"'), "Anime tab must point to the configured latest-updated source catalogue");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void openDonghuaPage(String url)"), "Anime tab must expose catalogue, latest episodes, and schedule entry points");
