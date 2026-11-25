@@ -246,7 +246,7 @@ function validateAction(action,args){
  }
  if(action==="gmail.send"){
   const to=cleanString(args.to,254),subject=cleanString(args.subject,180);
-  const body=typeof args.body==="string"&&args.body.trim().length>0&&args.body.length<=8000&&!/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/.test(args.body)?args.body.trim():null;
+  const body=typeof args.body==="string"&&args.body.trim().length>0&&args.body.length<=8000&&!/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(args.body)?args.body.trim():null;
   if(!to||!validEmail(to)||!subject||!body)return fail("Email memerlukan alamat tujuan, subjek, dan isi yang valid.");
   return {ok:true,args:{to,subject,body}};
  }
