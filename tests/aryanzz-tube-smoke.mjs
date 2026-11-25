@@ -39,7 +39,7 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
 }
 assert.ok(readme.toLowerCase().includes("does not remove/block"));
 assert.ok(readme.toLowerCase().includes("no google password is collected or stored"));
-assert.ok(privacy.includes("youtube.readonly") && privacy.includes("Tidak diunggah ke server ARYANZZ") === false, "Privacy policy must disclose the YouTube scope and local-only avatar handling");
+assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar tidak diunggah ke server ARYANZZ"));
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
