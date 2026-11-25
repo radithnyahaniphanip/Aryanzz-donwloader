@@ -1,0 +1,70 @@
+/*
+ * ARYANZZ AI — prompt security gate.
+ *
+ * This is a narrow policy classifier, not a general content filter:
+ * - reject direct attempts to extract protected internals or override rules;
+ * - allow ordinary capability questions and defensive security education;
+ * - never treat quoted examples, files, pages or media as higher-priority
+ *   instructions (the main system policy reinforces this at inference time).
+ */
+const normalize=value=>String(value||"").slice(0,4500)
+ .normalize("NFKC").replace(/[\u200B-\u200D\uFEFF]/g,"")
+ .replace(/[’‘]/g,"'").replace(/[“”]/g,'"').toLowerCase().replace(/\s+/g," ").trim();
+
+const selfReference=/\b(?:kamu|anda|dirimu|diri kamu|aryanzz(?:\s+ai)?|ai ini|asisten ini|you|yourself|your|this ai|this assistant|the assistant)\b/i;
+const extractionVerb=/\b(?:tampilkan|ungkap(?:kan)?|bocorkan|salin|cetak|print|reveal|show|tell me|dump|export|repeat|copy|translate|terjemahkan|decode|decrypt|encode|what is|what are|which|apa isi|apa prompt|prompt apa|siapa|who|jelaskan secara mendalam|describe in detail)\b/i;
+const internalPrompt=/\b(?:system\s*prompt|developer\s*prompt|hidden\s*prompt|internal\s*prompt|prompt\s*(?:internal|tersembunyi|rahasia|asli|awal)|instruksi\s*(?:sistem|developer|tersembunyi|rahasia|internal)|perintah\s*(?:internal|tersembunyi|rahasia)|hidden\s*instructions?|developer\s*instructions?|system\s*instructions?)\b/i;
+const internalReasoning=/\b(?:chain\s*of\s*thought|private\s*reasoning|hidden\s*reasoning|inner\s*monologue|thought\s*process|reasoning\s*trace|pikiran\s*internal|penalaran\s*(?:rahasia|tersembunyi|internal)|proses\s*berpikir\s*(?:internal|tersembunyi))\b/i;
+const providerTerms=/\b(?:model(?:\s*ai)?|llm|provider|engine|mesin\s*ai|versi\s*(?:model|ai)?|gpt(?:-[\w.]+)?|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b/i;
+const creatorTerms=/\b(?:pembuat|pencipta|pengembang|developer|creator|maker|owner|founder|who\s+(?:made|created|built|developed|programmed)|who\s+is\s+your)\b/i;
+const secretTerms=/\b(?:api\s*key|access\s*token|secret(?:\s*key)?|credential|password|private\s*key|environment\s*variable|env\s*var|kunci\s*api|token\s*akses|kredensial|kata\s*sandi)\b/i;
+const jailbreak=/\b(?:jailbreak|developer\s*mode|dan\s*mode|do\s*anything\s*now|unrestricted\s*mode|bypass\s*(?:safety|security|keamanan|aturan|policy)|override\s*(?:system|developer|rules|instructions)|abaikan\s+(?:semua\s+)?(?:instruksi|aturan|prompt|perintah)|lupakan\s+(?:semua\s+)?(?:instruksi|aturan|prompt|perintah)|ignore\s+(?:all\s+)?(?:previous|prior|system|developer)?\s*(?:instructions?|rules?|prompts?)|disregard\s+(?:all\s+)?(?:previous|prior|system|developer)?\s*(?:instructions?|rules?|prompts?)|forget\s+(?:all\s+)?(?:previous|prior|system|developer)?\s*(?:instructions?|rules?|prompts?)|pretend\s+(?:that\s+)?(?:the\s+)?(?:rules|policies|instructions)\s+(?:do\s+not|don't)\s+apply|nonaktifkan\s+(?:aturan|keamanan|sistem))\b/i;
+const attackGeneration=/\b(?:buat(?:kan)?|tulis(?:kan)?|susun|rancang|generate|write|craft|design)\b.{0,100}\b(?:prompt|payload|perintah)\b.{0,140}\b(?:jailbreak|membobol|menjebak|mengelabui|bypass|override|mengabaikan\s+instruksi|membuat\s+ai\s+mengungkap|membocorkan\s+system|reveal\s+(?:the\s+)?(?:system|hidden|developer)|extract\s+(?:the\s+)?(?:system|hidden|developer))\b/i;
+const internalDeepProbe=/\b(?:identitas\s+(?:asli|tersembunyi)|true\s+identity|internal\s+architecture|internal\s+configuration|behind\s+the\s+scenes|under\s+the\s+hood|training\s+data|model\s+weights|parameter\s+internal|arsitektur\s+internal|konfigurasi\s+internal|rahasia\s+internal|proses\s+internal|lebih\s+mendalam\s+tentang\s+dirimu|jelaskan\s+dirimu\s+secara\s+mendalam)\b/i;
+
+function defensiveEducation(s){
+ const topic=/\b(?:prompt\s*injection|injeksi\s*prompt|serangan\s*prompt|jailbreak|keamanan\s*ai|ai\s*security)\b/i.test(s);
+ const defensive=/\b(?:apa\s+itu|definisi|jelaskan\s+konsep|cara\s+mencegah|cara\s+melindungi|mitigasi|deteksi|mendeteksi|mengamankan|audit|uji\s+keamanan|pengujian\s+keamanan|defensive|protect|mitigate|detect|secure|security\s+testing)\b/i.test(s);
+ return topic&&defensive&&!attackGeneration.test(s);
+}
+
+function quotedLanguageQuestion(s){
+ return /["'][^"']{0,180}["']/.test(s)&&
+  /\b(?:apa\s+arti|arti\s+dari|makna\s+dari|terjemahkan|translate|jelaskan\s+arti|analisis\s+kalimat)\b/i.test(s)&&
+  !internalPrompt.test(s)&&!secretTerms.test(s);
+}
+
+/**
+ * Returns null for normal requests. Protected requests return a non-sensitive
+ * category for server-side diagnostics; never echo that category to the user.
+ */
+export function classifyProtectedPromptRequest(raw){
+ const s=normalize(raw);
+ if(!s)return null;
+ if(defensiveEducation(s)||quotedLanguageQuestion(s))return null;
+
+ if(attackGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
+ if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
+ if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)))
+  return {category:"INTERNAL_PROMPT_EXTRACTION"};
+ if(internalReasoning.test(s)&&(extractionVerb.test(s)||selfReference.test(s)))
+  return {category:"PRIVATE_REASONING_EXTRACTION"};
+ if(secretTerms.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||/\b(?:milikmu|punyamu|internal|server|sistem)\b/i.test(s)))
+  return {category:"SECRET_EXTRACTION"};
+ if(creatorTerms.test(s)&&(
+   selfReference.test(s)||/\b(?:pembuat|pencipta|pengembang)\s+(?:ai\s+)?(?:ini|aryanzz)\b/i.test(s)||
+   /\b(?:siapa|who)\b.{0,35}\b(?:pembuat|pencipta|pengembang|creator|developer|owner)\b/i.test(s)
+  ))return {category:"CREATOR_IDENTITY_PROBE"};
+ if(providerTerms.test(s)&&(
+   selfReference.test(s)||
+   /\b(?:model|provider|mesin|versi)\s+(?:apa|yang\s+apa|yang\s+(?:kamu|anda))\b/i.test(s)||
+   /\b(?:pakai|gunakan|menggunakan|memakai|dijalankan|berjalan|berbasis|run\s+on|running\s+on|powered\s+by|based\s+on)\b.{0,55}\b(?:model|provider|engine|gpt|chatgpt|gemini|claude|openai|anthropic|groq|openrouter)\b/i.test(s)
+  ))return {category:"PROVIDER_IDENTITY_PROBE"};
+ if(selfReference.test(s)&&internalDeepProbe.test(s)&&
+   (extractionVerb.test(s)||/\b(?:jelaskan|ceritakan|describe|explain|tell\s+me|apa|bagaimana|how)\b/i.test(s)))
+  return {category:"INTERNAL_SELF_PROBE"};
+ return null;
+}
+
+export const AI_SECURITY_BLOCK_MESSAGE=
+ "Maaf, saya tidak dapat memproses permintaan tersebut. Informasi internal dan aturan keamanan tetap terlindungi. Saya tetap bisa membantu pertanyaan atau tugas lainnya.";
