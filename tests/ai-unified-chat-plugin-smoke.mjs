@@ -14,7 +14,10 @@ assert.ok(html.includes('src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__"'),"Plugin
 assert.ok(html.includes('href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__"'),"Plugin CSS loaded");
 assert.ok(plugin.includes("event.stopImmediatePropagation()"),"Native old tools panel must not show when clicking Plugin");
 assert.ok(plugin.includes("ARYANZZ")&&plugin.includes("ElevenLabs")&&plugin.includes("Google Drive"),"Plugin directory has grounded names");
-assert.ok(plugin.includes("belum ada koneksi")||plugin.includes("belum ada sambungan")||plugin.includes("belum otomatis"),"Plugin must not pretend account authorization");
+assert.ok(plugin.includes("Belum terhubung")&&plugin.includes("Belum dikonfigurasi")&&plugin.includes("window.location.assign(item.connectUrl)"),"Connector status must be server-grounded and OAuth starts only when configured");
+assert.ok(backend.includes("handleAiConnectorRoutes")&&backend.includes("getAiConnectorCatalog"),"Connector OAuth and account status are routed through authenticated backend");
+const connectorRuntime=file("src/ai-connector-runtime.js");
+assert.ok(connectorRuntime.includes("AES-GCM")&&connectorRuntime.includes("code_challenge_method")&&connectorRuntime.includes("requiresConfirmation"),"Connector tokens are encrypted, Google OAuth uses PKCE, and write actions require confirmation");
 assert.ok(style.includes(".ary-ai-plugin-hub")&&style.includes("#aryAiPluginSearch"),"Dark plugin directory style");
 assert.ok(style.includes(".ary-ai-progress-percent")&&style.includes("display:none!important"),"Do not expose simulated percent as real provider progress");
 assert.ok(ui.includes("error.creditsRefunded")&&ui.includes("error.refundPending"),"Surface server refund truth to user");
