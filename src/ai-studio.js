@@ -23,6 +23,7 @@ import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-pro
 import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 import {researchLookup} from "./ai-auto-web.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
+import {runDefensiveSecurityCommand} from "./ai-defensive-security.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -777,7 +778,8 @@ export async function handleAIStudio(request,env){
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
-  const capabilityAnswer=!file&&!codeTask?directCapabilityAnswer(text,env):null;
+  const securityCommand=!file&&!codeTask?runDefensiveSecurityCommand(text):null;
+  const capabilityAnswer=!file&&!codeTask?(securityCommand?.answer||directCapabilityAnswer(text,env)):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
@@ -836,7 +838,7 @@ export async function handleAIStudio(request,env){
   // Free ARYANZZ profiles never call separately billed external providers.
   if(unmeteredChat)allowed=["aryanzz"];
   const greeting=unmeteredChat&&!file&&!codeTask?basicGreeting(text):null;
-  const localBasic=unmeteredChat&&!!(capabilityAnswer||verifiedMath||greeting);
+  const localBasic=!!securityCommand||unmeteredChat&&!!(capabilityAnswer||verifiedMath||greeting);
   // The existing owner opt-in may authorize a strictly free OpenRouter model
   // as a last resort. Never forward an attachment or secret-looking prompt.
   const freeBackupReady=unmeteredChat&&requestedProvider==="auto"&&!file&&env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&providerStatus(env).openrouter&&!/https?:\/\/|@|\b(?:password|kata sandi|api.?key|secret|token|otp|nik|nomor rekening|alamat rumah|nomor hp)\b|\b\d{9,}\b/i.test(text);
@@ -856,7 +858,7 @@ export async function handleAIStudio(request,env){
   // Starting with HX Ultra 4.9, retain the original premium prices.
   const premiumPricing=AI_PROFILES.findIndex(p=>p.id===profile.id)>=AI_PROFILES.findIndex(p=>p.id==="hxultra49");
   let deepReview=!quickTask&&!mergeCode&&!verifiedMath&&premiumPricing&&effortRank>=2&&externalModels.length>=2;
-  let cost=unmeteredChat?0:verifiedMath?1:premiumPricing?
+  let cost=securityCommand?0:unmeteredChat?0:verifiedMath?1:premiumPricing?
    (deepReview?24:provider==="aryanzz"?priceForAI(profile,effort,"chat"):provider==="ensemble"?24:12):
    priceForAI(profile,effort,"chat"),freeMode=false,creditDowngraded=false,limitedPaid=false;
   const requestedChatCost=cost;
@@ -889,7 +891,7 @@ export async function handleAIStudio(request,env){
   if(!charged.ok){await releaseShared();return reply(charged,429);}
   let reserved;
   try{
-   if(unmeteredChat){freeMode=true;cost=0;reserved={refund:async()=>true};}
+   if(unmeteredChat||securityCommand){freeMode=true;cost=0;reserved={refund:async()=>true};}
    else if(await visibleAiCredits(db,user,membership)>=cost&&cost>0)
     reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
   }catch(error){await charged.refund();await releaseShared();throw error;}
@@ -915,7 +917,7 @@ export async function handleAIStudio(request,env){
   };
   try{
    if(verifiedMath||capabilityAnswer||greeting){
-    const localAnswer=verifiedMath||capabilityAnswer||greeting;
+    const localAnswer=securityCommand?.answer||verifiedMath||capabilityAnswer||greeting;
     // Account-scoped, exact answer: no paid model inference, web lookup or
     // repeated ASTRA MAX review for a single elementary linear equation.
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
@@ -929,7 +931,7 @@ export async function handleAIStudio(request,env){
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
      model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,effort:effort.id,
-     sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false,
+     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:"Defensive Security Lab",description:"Audit lokal dan simulasi pertahanan tanpa mengakses akun, perangkat, atau jaringan pihak lain."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:freeMode?0:cost,freeMode,unmetered:freeMode&&unmeteredChat,limitedPaid,creditDowngraded,requestedCost:requestedChatCost,
      free:freeMode?{mode:"basic",windowLimit:false}:null});
    }
