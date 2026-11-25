@@ -6,6 +6,7 @@ const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
+const animePlayer = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/AnimePlayerActivity.java", "utf8");
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const donghuaEpisodes = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaEpisodesActivity.java", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
@@ -25,7 +26,11 @@ for (const expected of [
   'applicationId "app.aryanzz.tube"',
   "YOUTUBE_API_KEY",
   'play-services-auth:22.0.0',
-  'androidx.activity:activity:1.10.1'
+  'androidx.activity:activity:1.10.1',
+  'androidx.media3:media3-exoplayer:1.5.1',
+  'androidx.media3:media3-exoplayer-hls:1.5.1',
+  'androidx.media3:media3-exoplayer-dash:1.5.1',
+  'androidx.media3:media3-ui:1.5.1'
 ]) assert.ok(gradle.includes(expected), "Missing Gradle setting: " + expected);
 
 for (const expected of [
@@ -135,8 +140,16 @@ assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Anime and Donghua WebView activity must be internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native episode-list activity must be internal to the app");
+assert.ok(manifest.includes('android:name=".AnimePlayerActivity"') && manifest.includes('android:exported="false"'), "Native Media3 anime player must be internal to the app");
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native video player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Player must use the official YouTube IFrame Player API");
+assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show the redundant external YouTube action or helper paragraph");
+assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Anime and Donghua direct streams must use a native Media3 player with playback state handling");
+assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native player must recognize HLS, DASH, and MP4 media");
+assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native player must expose functional controls, fullscreen, and retry");
+assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")') && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'), "Native player must validate HTTPS media URLs and supported formats");
+assert.ok(donghua.includes("new Intent(DonghuaActivity.this, AnimePlayerActivity.class)") && donghua.includes("isDirectMediaUrl(source)"), "Direct media extracted from an authorized episode page must open in the native player");
+assert.ok(donghuaEpisodes.includes('intent.putExtra("title", title)'), "Episode title must be passed into the native player");
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
 assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player.includes("setAllowFileAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep safe playback settings");
 assert.ok(player.includes("onPictureInPictureModeChanged") && player.includes("onUserLeaveHint") && player.includes("setAutoEnterEnabled(isPlaying)"), "Player must expose native mini-player behavior");
