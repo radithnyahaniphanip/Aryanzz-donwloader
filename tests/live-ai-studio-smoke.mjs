@@ -6,7 +6,8 @@ assert.equal(response.status,200,"AI status endpoint must be reachable");
 const status=await response.json();
 assert.equal(status.ok,true);
 assert.equal(status.ready,true,"Cloudflare Workers AI must be bound to production Worker");
-assert.equal(status.storage,"Cloudflare D1");
+// Keep backend storage implementation private in the public status payload.
+assert.equal(status.conversationHistory,true,"Authenticated AI conversation history must be available");
 assert.equal(status.imagesPermanent,false,"Do not claim image permanence without R2");
 assert.equal(status.mediaSetup?.video,true,"Configured local or premium video route must be available");
 if(status.localVisualOnly){
