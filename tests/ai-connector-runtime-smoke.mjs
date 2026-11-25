@@ -260,6 +260,49 @@ try{
  assert.equal(localGithubDeleted,true);
 }finally{globalThis.fetch=savedDisconnectFetch;}
 
+// GitHub OAuth Apps with expiring tokens rotate both access and refresh tokens.
+// A refresh must persist the rotated pair before the API action proceeds.
+const expiredGithubConnection=await connectedRow("github",githubScopes,"github-user-2",{
+ expires_at:Date.now()-60000,refresh_token:"old-refresh-token"
+});
+let persistedGithubRefresh=false;
+const refreshDb={
+ prepare(sql){
+  let args=[];
+  return {
+   bind(...values){args=values;return this;},
+   async run(){
+    if(sql.includes("UPDATE ai_connector_connections")&&sql.includes("provider='github'"))persistedGithubRefresh=true;
+    return {success:true,meta:{changes:1}};
+   },
+   async all(){return {results:sql.includes("FROM ai_connector_connections")?[expiredGithubConnection]:[]};},
+   async first(){return sql.includes("FROM ai_connector_connections")?expiredGithubConnection:null;}
+  };
+ }
+};
+let refreshCalls=0,searchCalls=0;
+const savedRefreshFetch=globalThis.fetch;
+try{
+ globalThis.fetch=async(url,options)=>{
+  if(String(url)==="https://github.com/login/oauth/access_token"){
+   refreshCalls++;
+   const form=new URLSearchParams(options.body);
+   assert.equal(form.get("grant_type"),"refresh_token");
+   assert.equal(form.get("refresh_token"),"old-refresh-token");
+   return Response.json({access_token:"github-refreshed-access",refresh_token:"github-rotated-refresh",expires_in:28800});
+  }
+  assert.ok(String(url).startsWith("https://api.github.com/search/repositories?"));
+  searchCalls++;
+  assert.equal(options.headers.authorization,"Bearer github-refreshed-access");
+  return Response.json({items:[{full_name:"owner/repository",html_url:"https://github.com/owner/repository",stargazers_count:3}]});
+ };
+ const refreshed=await executeConnectorAction(env,refreshDb,user.id,"github.repos.search",{query:"aryanzz"});
+ assert.equal(refreshed.ok,true);
+ assert.equal(refreshCalls,1);
+ assert.equal(searchCalls,1);
+ assert.equal(persistedGithubRefresh,true,"Rotated GitHub access and refresh tokens must be encrypted and persisted");
+}finally{globalThis.fetch=savedRefreshFetch;}
+
 
 assert.equal(UNIVERSAL_INTELLIGENCE_GROUP_IDS.length,37);
 assert.equal(CAPABILITY_MATCHER_IDS.length,37);
