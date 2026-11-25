@@ -13,7 +13,7 @@ const takeover=runDefensiveSecurityTool("account_takeover_audit",{events:[
 ]});
 assert.ok(takeover.findings.some(x=>x.severity==="high"));
 const sim=runDefensiveSecurityTool("sim_swap_risk_audit",{signals:{unexpectedOtp:true,suddenSignalLoss:true}});
-assert.equal(sim.risk,"SEDANG");
+assert.equal(sim.risk,"TINGGI");
 const brute=runDefensiveSecurityTool("bruteforce_simulation",{attempts:12,threshold:5,windowSeconds:300});
 assert.equal(brute.facts.blocked,true);
 assert.equal(brute.facts.blockedAtAttempt,6);
