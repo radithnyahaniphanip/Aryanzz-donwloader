@@ -73,6 +73,17 @@ async function openHome(context, label) {
 
   const build = await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content");
   assert.equal(build, EXPECTED_BUILD_VERSION, label + " HTML build ID mismatch: " + build);
+  const releaseBanner=page.locator("#aryanzzReleaseAnnouncement");
+  if(await releaseBanner.isVisible({timeout:3000}).catch(()=>false)){
+    const bannerPointers=await page.evaluate(()=>{
+      const box=document.querySelector("#aryanzzReleaseAnnouncement");
+      return {box:getComputedStyle(box).pointerEvents,close:getComputedStyle(box.querySelector('button[aria-label="Tutup pengumuman pembaruan"]')).pointerEvents,details:getComputedStyle(box.querySelector('button:not([aria-label])')).pointerEvents};
+    });
+    assert.equal(bannerPointers.box,"none",label+" release announcement must not intercept page navigation");
+    assert.equal(bannerPointers.close,"auto",label+" release announcement close button must remain interactive");
+    assert.equal(bannerPointers.details,"auto",label+" release notes button must remain interactive");
+    console.log("PASS "+label+" release announcement is visible and click-through.");
+  }
   const layout = await page.evaluate(() => {
     const rect = element => {
       const r = element.getBoundingClientRect();
