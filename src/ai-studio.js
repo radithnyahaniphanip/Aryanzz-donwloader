@@ -891,7 +891,8 @@ export async function handleAIStudio(request,env){
   if(!charged.ok){await releaseShared();return reply(charged,429);}
   let reserved;
   try{
-   if(unmeteredChat||securityCommand){freeMode=true;cost=0;reserved={refund:async()=>true};}
+   if(unmeteredChat){freeMode=true;cost=0;reserved={refund:async()=>true};}
+   else if(securityCommand){freeMode=true;cost=0;reserved={refund:async()=>true};}
    else if(await visibleAiCredits(db,user,membership)>=cost&&cost>0)
     reserved=await reserveAiRequest(db,user,membership,cost,"chat","chat_"+profile.id+"_"+effort.id);
   }catch(error){await charged.refund();await releaseShared();throw error;}
