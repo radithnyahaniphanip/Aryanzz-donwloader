@@ -133,6 +133,16 @@ jobs:
           path: build-artifacts/aryanzz-tube.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Grant Android emulator access to KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::This runner does not expose /dev/kvm; Android x86_64 emulator QA cannot run."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          ls -l /dev/kvm
+          echo "KVM access is ready for the Android emulator."
       - name: Install and launch on Android emulator
         id: emulator_qa
         timeout-minutes: 8
