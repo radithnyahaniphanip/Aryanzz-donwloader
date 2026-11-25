@@ -191,10 +191,11 @@ async function finishOAuth(request,env,db,user,provider){
  if(url.searchParams.get("error"))return fail("oauth_denied");
  if(!state||!code||state.length>256||code.length>2048)return fail("oauth_response_invalid");
  const stateHash=b64url(await sha256(state));
- const row=await db.prepare("SELECT state_hash,user_id,provider,connector_id,verifier_cipher,verifier_iv,expires_at FROM ai_connector_oauth_states WHERE state_hash=?1 AND user_id=?2 AND provider=?3").bind(stateHash,user.id,provider).first();
- if(!row)return fail("oauth_state_invalid");
- await db.prepare("DELETE FROM ai_connector_oauth_states WHERE state_hash=?1").bind(stateHash).run();
- if(Number(row.expires_at)<Date.now())return fail("oauth_state_expired");
+ // Claim the OAuth state atomically. A callback can be consumed only once,
+ // even if a browser retries or two callback requests arrive concurrently.
+ const row=await db.prepare("DELETE FROM ai_connector_oauth_states WHERE state_hash=?1 AND user_id=?2 AND provider=?3 AND expires_at>=?4 RETURNING state_hash,user_id,provider,connector_id,verifier_cipher,verifier_iv,expires_at")
+  .bind(stateHash,user.id,provider,Date.now()).first();
+ if(!row)return fail("oauth_state_invalid_or_expired");
  let verifier;
  try{verifier=(await decryptValue(env,row.verifier_cipher,row.verifier_iv)).verifier;}catch{return fail("oauth_state_invalid");}
  const redirectUri=origin+"/api/ai/connectors/"+provider+"/callback";
