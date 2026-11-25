@@ -172,7 +172,7 @@ public class PlayerActivity extends Activity {
         scroll.addView(details);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        webView.loadDataWithBaseURL("https://www.youtube.com/", playerHtml(), "text/html", "UTF-8", null);
+        webView.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", playerHtml(), "text/html", "UTF-8", null);
         updatePipParams();
     }
 
