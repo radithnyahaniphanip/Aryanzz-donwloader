@@ -12,7 +12,7 @@ for(const model of AI_PROFILES)assert.ok(knowledge.includes(model.name),"Missing
 for(const effort of AI_EFFORTS)assert.ok(knowledge.includes(effort.label),"Missing effort "+effort.id);
 assert.equal(asksAboutAryanzzModels("Jelaskan fungsi, manfaat, pengertian dan seluruh model ARYANZZ dari awal sampai tertinggi"),true);
 assert.equal(asksAboutAryanzzModels("Buat kode JavaScript untuk kalkulator"),false);
-assert.equal(publicAryanzzCapabilities({active:false,tier:"free",period:"free"}).modelCount,15);
+assert.equal(publicAryanzzCapabilities({active:false,tier:"free",period:"free"}).modelCount,13);
 assert.equal(normalizeToolConfig({id:"custom-test",name:"Tool baru",mode:"chat",prompt:"Jelaskan"}).name,"Tool baru");
 assert.equal(normalizeToolConfig({id:"custom-test",name:"Tool baru",mode:"chat",prompt:"Jelaskan",url:"https://evil.test"}),null);
 assert.equal(normalizeToolConfig({id:"website",name:"New",mode:"shell"}),null);
