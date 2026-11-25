@@ -832,7 +832,7 @@ export async function handleAIStudio(request,env){
   const requestedProvider=providerOf(body?.provider||"auto");
   if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
   let allowed=allowedChatProviders(env,user,membership);
-  let provider=unmeteredChat?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{
+  let provider=securityCommand?"aryanzz":unmeteredChat?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{
    allowExternal:allowed.some(p=>p!=="aryanzz"),allowed
   });
   // Free ARYANZZ profiles never call separately billed external providers.
@@ -845,7 +845,7 @@ export async function handleAIStudio(request,env){
   if(!localBasic&&!freeBackupReady&&(!provider||!providerStatus(env)[provider]))
    return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",
     error:"Belum ada API AI yang siap. Aktifkan Groq, Gemini atau OpenRouter pada secret Worker."},503);
-  if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))
+  if(!securityCommand&&!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",
     error:"Penyedia ini tidak tersedia pada akses akun saat ini. API berbayar tidak digunakan otomatis untuk akun gratis."},403);
   let {profile,effort}=selection;
@@ -864,7 +864,7 @@ export async function handleAIStudio(request,env){
   const requestedChatCost=cost;
   // Guard against burning through the owner's external free API limits.
   // Only external-provider requests consume the external free daily quota.
-  const sharedFree=!verifiedMath&&!canUseExternal(user,membership)&&
+  const sharedFree=!securityCommand&&!verifiedMath&&!canUseExternal(user,membership)&&
    env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true"&&provider!=="aryanzz"&&
    allowed.some(p=>p!=="aryanzz");
   let sharedQuotaReserved=false;
