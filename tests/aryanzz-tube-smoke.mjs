@@ -41,6 +41,6 @@ assert.ok(readme.toLowerCase().includes("no google password is collected or stor
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.includes("ARYANZZ Tube") && appCenter.includes("YouTube Embedded Player"), "App Center must describe the original ARYANZZ Tube app");
+assert.ok(appCenter.includes("ARYANZZ Tube") && appCenter.toLowerCase().includes("pemutar resmi"), "App Center must describe the original ARYANZZ Tube app");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
 console.log("ARYANZZ Tube source, privacy, API, playback, login, and personalization smoke checks passed.");
