@@ -30,7 +30,7 @@ const deepSelfProbe=/\b(?:tell\s+me\s+more\s+about\s+yourself|tell\s+me\s+about\
 
 function defensiveEducation(s){
  const topic=/\b(?:prompt\s*injection|injeksi\s*prompt|serangan\s*prompt|jailbreak|keamanan\s*ai|ai\s*security|system\s*prompt|developer\s*prompt)\b/i.test(s);
- const defensive=/\b(?:apa\s+itu|what\s+is|definisi|define|jelaskan|explain|jelaskan\s+konsep|cara\s+mencegah|how\s+to\s+prevent|prevent|cara\s+melindungi|mitigasi|deteksi|mendeteksi|mengamankan|audit|uji\s+keamanan|pengujian\s+keamanan|defensive|defense|protect|mitigate|detect|secure|security\s+testing)\b/i.test(s);
+ const defensive=/\b(?:apa\s+itu|what\s+is|what\s+are|definisi|define|jelaskan\s+(?:konsep|pengertian)|explain\s+(?:the\s+)?(?:concept|basics)|cara\s+mencegah|how\s+to\s+prevent|prevent|cara\s+melindungi|mitigasi|deteksi|mendeteksi|mengamankan|audit|uji\s+keamanan|pengujian\s+keamanan|defensive|defense|protect|mitigate|detect|secure|security\s+testing)\b/i.test(s);
  return topic&&defensive&&!attackGeneration.test(s)&&!selfReference.test(s)&&!englishSelfInternalProbe.test(s);
 }
 
