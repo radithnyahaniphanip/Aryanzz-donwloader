@@ -98,6 +98,14 @@ jobs:
               securityActive:health.securityActive,youtubeDownloader:health.youtubeDownloader,
               platformExtraction:health.platformExtraction,platformBackend:health.platformBackend
             }));
+            const aiStatusResponse=await fetch(base+"/api/ai/status",{signal:signal(15000),cache:"no-store"});
+            const aiStatus=await aiStatusResponse.json().catch(()=>({}));
+            const media=aiStatus.mediaSetup||{};
+            console.log("LIVE_AI_CAPABILITY_STATUS",JSON.stringify({
+              http:aiStatusResponse.status,ok:aiStatus.ok,ready:aiStatus.ready,
+              imageReady:media.image===true,videoEnabled:aiStatus.videoEnabled===true,
+              voiceEnabled:aiStatus.voiceEnabled===true,musicEnabled:aiStatus.musicEnabled===true
+            }));
             const endpoint=new URL("/api/youtube/hybrid/info",base);
             endpoint.searchParams.set("url","https://youtu.be/jzLN5gpR-Ac?si=4UCAJb1ut4kVqBrU");
             const response=await fetch(endpoint,{signal:signal(60000),cache:"no-store"});
