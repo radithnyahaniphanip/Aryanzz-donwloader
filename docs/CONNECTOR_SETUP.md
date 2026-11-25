@@ -6,11 +6,13 @@ This release adds an account-scoped connector runtime for Google Workspace and G
 
 Set these in the production Worker environment. Do not paste credentials into chat, source files, commits, or client-side JavaScript.
 
-- ARYANZZ_CONNECTOR_ENCRYPTION_KEY — a random 32-byte key, Base64 encoded. Generate one with: openssl rand -base64 32
+- ARYANZZ_CONNECTOR_ENCRYPTION_KEY — a random 32-byte key, Base64 encoded. Generate one with: openssl rand -base64 32. The release workflow creates one directly in Cloudflare if absent and never rotates an existing key.
 - GOOGLE_CLIENT_ID
 - GOOGLE_CLIENT_SECRET
 - GITHUB_OAUTH_CLIENT_ID
 - GITHUB_OAUTH_CLIENT_SECRET
+
+For automated releases, add the five values as GitHub Actions repository secrets with these exact names. The workflow synchronizes supplied values to the primary Worker without printing them; if the OAuth client credentials are omitted, the corresponding connector remains unavailable. You may also set the secrets directly in the Cloudflare Worker dashboard.
 
 The runtime refuses to start an OAuth flow unless the provider client credentials and a valid 32-byte encryption key are present. OAuth access and refresh tokens are encrypted with AES-256-GCM before being stored in D1. Rotating the encryption key makes existing stored tokens unreadable; users must disconnect/reconnect after a planned key rotation.
 
