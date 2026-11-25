@@ -177,9 +177,9 @@ try{
  // binding is intentionally mocked: no production account or paid API is used.
  sqlite.prepare("UPDATE ai_membership_access SET tier=?,period=?,expires_at=? WHERE user_id=?").run("max","yearly",now+86400000,userId);
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=100000 WHERE user_id=?").run(userId);
- const entitlement={active:true,tier:"max",period:"yearly"};
- let passed=0,locked=0;
+ let passed=0;
  const requested=[];
+ const unifiedEngine=AI_PROFILES.find(p=>p.id==="ary22").engine;
  env.AI.run=async(engine,options)=>{
   requested.push({engine,options});
   const system=String(options.messages?.[0]?.content||"");
@@ -192,33 +192,31 @@ try{
   for(const effort of [BASIC_EFFORT,...AI_EFFORTS]){
    const before=await creditBalance(db,userId),calls=requested.length;
    const result=await ask(profile.id,effort.id,"Uraikan strategi menjaga kebiasaan membaca dan evaluasi hasilnya secara mendalam.","aryanzz");
-   if(!canUseChatEffort(profile,effort,entitlement)){
-    assert.equal(result.status,403,profile.id+"/"+effort.id);
-    assert.equal(requested.length,calls);
-    assert.equal(await creditBalance(db,userId),before);
-    locked++;continue;
-   }
    assert.equal(result.status,200,profile.id+"/"+effort.id+" "+JSON.stringify(result.body));
-   assert.equal(result.body.model,"aryanzz-ai");assert.equal(Object.hasOwn(result.body,"provider"),false);assert.equal(Object.hasOwn(result.body,"engine"),false);assert.equal(result.body.effort,effort.id);
-   assert.equal(result.body.spent,priceForAI(profile,effort,"chat"));
-   assert.equal(await creditBalance(db,userId),before-result.body.spent);
-   assert.ok(requested.slice(calls).some(x=>x.engine===profile.engine),profile.id+" did not call its mapped engine");
-   const main=requested.slice(calls).find(x=>x.engine===profile.engine);
-   const native=nativeReasoningOptions(profile.engine,effort);
-   if(native.reasoning_effort)assert.equal(main.options.reasoning_effort,native.reasoning_effort);
+   assert.equal(result.body.model,"aryanzz-ai");
+   assert.equal(Object.hasOwn(result.body,"provider"),false);
+   assert.equal(Object.hasOwn(result.body,"engine"),false);
+   assert.equal(result.body.effort,"high");
+   assert.equal(result.body.spent,0);
+   assert.equal(await creditBalance(db,userId),before,"Unified chat never debits membership Credits");
+   const callsForMessage=requested.slice(calls);
+   assert.ok(callsForMessage.some(x=>x.engine===unifiedEngine),profile.id+"/"+effort.id+" did not route to the unified model");
+   assert.ok(callsForMessage.every(x=>x.engine===unifiedEngine),"Client-supplied model IDs must never select a different engine");
+   const main=callsForMessage.find(x=>x.engine===unifiedEngine);
    assert.ok(main.options.max_completion_tokens>0);
    assert.ok(result.body.message.content.length>20);
    profilePass++;passed++;
   }
-  console.log("MODEL MATRIX "+profile.id+": "+profilePass+" valid chat combinations PASS");
+  console.log("UNIFIED INPUT MATRIX "+profile.id+": "+profilePass+" normalized chat combinations PASS");
  }
- assert.equal(passed,92);assert.equal(locked,12);
+ assert.equal(passed,104);
+ console.log("PASS exhaustive 104 legacy model/effort combinations normalize to one model, one reasoning standard and zero chat Credits");
  // Force all upstream calls to fail. A paid failure must release the actual wallet reservation.
  let failedCalls=0;env.AI.run=async()=>{failedCalls++;throw Object.assign(Error("Quota exhausted"),{status:429});};
  const beforeFailure=await creditBalance(db,userId);
  const failed=await ask("hourfix","astra-max","Uraikan strategi menjaga kebiasaan membaca dan evaluasi hasilnya secara mendalam.","aryanzz");
- assert.equal(failed.status,429);assert.equal(failed.body.creditsRefunded,true);
- assert.equal(await creditBalance(db,userId),beforeFailure);
+ assert.equal(failed.status,429);
+ assert.equal(await creditBalance(db,userId),beforeFailure,"Failed zero-cost unified chat must not alter the wallet");
  assert.ok(failedCalls>=1);
  console.log("PASS exhaustive 92 valid + 12 denied chat combinations, provider mapping, native effort and credit refund");
 }finally{sqlite.close();}
