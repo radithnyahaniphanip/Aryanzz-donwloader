@@ -93,7 +93,7 @@ assert.ok(ui.includes('modelOption.value="ary22"')&&ui.includes('effortOption.va
 assert.ok(source("public/ai-composer-plus.css").includes(".ary-ai-model-menu")&&source("public/ai-composer-plus.css").includes("max-height:min(34dvh,270px)"),"Android model menu stays bounded inside the page");
 const releaseManager=source("public/update-manager.js");
 assert.ok(releaseManager.includes("announcePublishedRelease")&&releaseManager.includes("aryanzzReleaseAnnouncement"),"A deployed release announces itself on the live site");
-assert.ok(ui.includes("chatCost=premiumPricing?"));
+assert.ok(ui.includes("const chatCost=0;"),"Every chat message uses the same zero-Credit model regardless of membership.");
 assert.ok(source("integrations/scrapr-bridge/ai-video-stitch.cjs").includes('square=ratio==="1:1"'));
 
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",GROQ_API_KEY:"mock-secret",GEMINI_API_KEY:"mock-secret",
