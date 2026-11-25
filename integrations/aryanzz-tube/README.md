@@ -1,30 +1,30 @@
 # ARYANZZ Tube
 
-An original Android video-workspace app built around the official YouTube Data API and YouTube embedded player.
+An original Android video workspace with ARYANZZ branding, the official YouTube Data API v3, Google authorization, and the official YouTube embedded player.
 
-## Current prototype scope
-- Original ARYANZZ visual identity and native Android screens.
-- Online YouTube video search through the official YouTube Data API v3.
-- Google/YouTube account authorization through Google Play services AuthorizationClient, requesting only `youtube.readonly`.
-- Personal local library with private notes; saved items remain on this device.
-- Official YouTube embedded player for playback.
-- Only the Android `INTERNET` permission is requested. No contacts, camera, microphone, location, or shared-storage permission.
+## Prototype features
+- Native ARYANZZ home, discovery, saved-library, and profile screens.
+- Popular videos for Indonesia and manual video search.
+- Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
+- Saved video metadata stored locally on the device.
+- Local profile avatar, avatar frames, dark/AMOLED/light themes, background presets, and accent colors.
+- Only `INTERNET` is declared as an app permission. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
+- No Google password is collected or stored.
 
-## Required Google Cloud setup
+## Google Cloud configuration
 1. Create/select a Google Cloud project and enable **YouTube Data API v3**.
-2. Create an API key for public search and restrict it to YouTube Data API v3.
+2. Optional: create an API key for public search and restrict it to YouTube Data API v3. Add it as GitHub Actions secret `YOUTUBE_DATA_API_KEY` or pass Gradle property `YOUTUBE_API_KEY` locally. If no API key is configured, users can search and load popular videos after granting the read-only YouTube scope.
 3. Register an Android OAuth client for package `app.aryanzz.tube` using the SHA-1 signing-certificate fingerprint printed by the Android build workflow.
-4. Keep the OAuth consent screen and privacy-policy information accurate. Request only the YouTube read-only scope used by this prototype.
-5. Add the API key as the GitHub Actions secret `YOUTUBE_DATA_API_KEY` (or provide it as Gradle property `YOUTUBE_API_KEY` for a local build).
-
-The app can still be compiled without the API key, but unauthenticated search will show a setup message. Account authorization requires the Android OAuth client to be registered for the app's signing certificate.
+4. Complete the OAuth consent-screen branding, app homepage, privacy policy, and any required verification steps. The user sees Google's own account/consent screen when connecting YouTube.
 
 ## Build
 ```bash
 gradle -p integrations/aryanzz-tube --no-daemon :app:assembleDebug
 ```
 
-## YouTube platform limitations
-Playback is rendered by the official YouTube embedded player. The app does not remove or block YouTube ads, download/cache YouTube audiovisual content, provide offline playback, or play YouTube audio in the background. Those behaviours are restricted by YouTube API policies. The app adds independent value through local video boards, private notes, and a focused personal video workspace.
+The GitHub Actions workflow builds an installable debug APK and publishes it as a 14-day workflow artifact. Debug builds are for testing, not a permanent Play Store signing identity.
 
-This is an independent ARYANZZ project, not an official YouTube application. It does not request or store the user's Google password.
+## YouTube platform limitations
+Video playback uses the official YouTube embedded player. YouTube may display its own advertising and player controls. This app does not remove/block those ads, download/cache YouTube audiovisual content, provide offline playback, or play YouTube audio in the background. The project adds original ARYANZZ navigation, local saved lists, and device-side personalization rather than copying YouTube's UI.
+
+ARYANZZ Tube is an independent application and is not an official YouTube or Google product.
