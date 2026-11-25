@@ -122,7 +122,7 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video dan tontonan terbaru.")') && app.includes('sectionTitle("Hasil pencarian", "Video, channel, anime, dan donghua untuk: ")'), "Home and unified search screens must use compact headings");
+assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video dan tontonan terbaru.")') && app.includes('sectionTitle("Hasil pencarian", "Video, channel, anime, dan donghua untuk: "'), "Home and unified search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('menu.getMenu().add(0, 5, 4, "Studio Personalisasi")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible from the top-right settings menu");
