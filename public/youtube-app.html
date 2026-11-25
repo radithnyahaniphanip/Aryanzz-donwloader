@@ -3,214 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d18">
-<meta name="description" content="Pilihan aplikasi Android open-source untuk menonton YouTube tanpa iklan, dengan fokus privasi. Coba pratinjau personalisasi ARYANZZ YouTube.">
+<meta name="theme-color" content="#080d17">
+<meta name="description" content="ARYANZZ Tube — aplikasi video Android independen dengan pencarian YouTube, login Google, koleksi pribadi, dan personalisasi.">
 <meta name="robots" content="index,follow">
 <meta name="author" content="ARYANZZ">
 <link rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html">
 <link rel="icon" href="/favicon.svg">
-<title>YouTube Tanpa Iklan · ARYANZZ App Center</title>
+<title>ARYANZZ Tube · Video, in your own space</title>
 <style>
-:root{color-scheme:dark;--bg:#070b14;--panel:#101a2b;--line:#263d60;--txt:#f4f7ff;--muted:#9aacc5;--blue:#568cff;--cyan:#38d8e8;--green:#61e3b0}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(850px 470px at 85% -10%,#1c4778 0,transparent 66%),radial-gradient(600px 380px at -15% 48%,#142747 0,transparent 70%),var(--bg);color:var(--txt);font:15px/1.65 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
-a{color:inherit}.shell{max-width:1100px;margin:auto;padding:20px 17px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:34px}.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:950;letter-spacing:2px}.logo{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#367cff,#29d4e8);box-shadow:0 8px 26px #367cff45}.back{font-size:12px;color:#c6d7ee;text-decoration:none;border:1px solid #2b4262;background:#101c2e;padding:9px 13px;border-radius:999px}.hero{text-align:center;padding:20px 8px 28px}.kicker{color:var(--cyan);font-size:10px;font-weight:900;letter-spacing:2.5px}.hero h1{max-width:760px;margin:12px auto;background:linear-gradient(100deg,#fff,#8eb9ff 48%,#48dce8);background-clip:text;color:transparent;font-size:clamp(35px,7vw,59px);line-height:1.08;letter-spacing:-1.8px}.hero p{max-width:650px;margin:0 auto;color:var(--muted);font-size:14px}.app-card{max-width:850px;margin:0 auto;padding:22px;border:1px solid #315078;border-radius:24px;background:linear-gradient(145deg,#14243aee,#0b1525f5);box-shadow:0 22px 65px #0005}.app-head{display:flex;align-items:center;gap:15px}.app-icon{width:64px;height:64px;flex:0 0 64px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,#2a8dff,#26c6d9);font-size:29px;box-shadow:0 10px 28px #268bff40}.app-head h2{margin:0;font-size:24px;letter-spacing:-.5px}.app-head p{margin:3px 0 0;color:var(--muted);font-size:13px}.version{display:inline-flex;gap:8px;flex-wrap:wrap;margin:18px 0 5px}.chip{border:1px solid #345174;background:#0d1b2d;color:#c7dcf7;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:800}.chip.good{border-color:#286d5d;color:#8af0ca;background:#0d2927}.desc{color:#c1d0e4;font-size:13px;margin:12px 0 18px}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 16px;border-radius:12px;text-decoration:none;font-size:13px;font-weight:850;cursor:pointer}.primary{border:0;background:linear-gradient(110deg,#367cff,#26bcd6);color:white;box-shadow:0 8px 22px #267bd633}.secondary{border:1px solid #3a5578;background:#101e32;color:#d6e6fb}.fine{margin:12px 0 0;color:#93a7c4;font-size:11px}.section{max-width:950px;margin:30px auto 0}.section h2{font-size:21px;margin:0 0 8px}.section-intro{margin:0 0 16px;color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.item{padding:15px;border:1px solid #263d5c;border-radius:16px;background:#0e192a}.item b{display:block;font-size:13px;margin-bottom:4px}.item p{margin:0;color:var(--muted);font-size:12px}
-.studio{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(300px,.98fr);gap:16px;align-items:stretch}.studio-panel{border:1px solid #2c4568;border-radius:22px;background:linear-gradient(150deg,#111e31,#0b1422);padding:18px;min-width:0}.studio-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.studio-title h3{margin:0;font-size:16px}.local-tag{font-size:10px;color:#8fe4c5;border:1px solid #285e52;background:#102c29;border-radius:999px;padding:5px 8px}.tabs{display:flex;gap:6px;padding:4px;background:#081321;border:1px solid #243b59;border-radius:13px;margin-bottom:15px}.tab{flex:1;border:0;border-radius:9px;background:transparent;color:#8fa4c0;padding:9px 5px;font:700 12px system-ui;cursor:pointer}.tab[aria-selected="true"]{background:#24456e;color:white;box-shadow:0 3px 10px #0003}.panel[hidden]{display:none}.field{margin:13px 0}.field label,.field-label{display:block;color:#d8e5f5;font-size:12px;font-weight:800;margin-bottom:7px}.field small{display:block;color:#849ab7;font-size:10px;margin-top:5px}.field input[type=text],.field select{width:100%;min-height:42px;padding:10px 12px;border-radius:11px;border:1px solid #30496b;background:#091523;color:#f4f7ff;font:13px system-ui;outline:none}.field input:focus,.field select:focus{border-color:#65a3ff;box-shadow:0 0 0 3px #4389ff22}.choice-grid{display:flex;gap:7px;flex-wrap:wrap}.choice{border:1px solid #304765;background:#0a1727;color:#c5d4e8;border-radius:10px;padding:8px 10px;font:700 11px system-ui;cursor:pointer;min-width:42px}.choice[aria-pressed="true"]{border-color:#73a8ff;background:#17365d;color:white;box-shadow:0 0 0 2px #4d91ff20}.swatch{width:32px;height:32px;border-radius:50%;border:2px solid #526b8c;cursor:pointer;position:relative}.swatch[aria-pressed="true"]{outline:2px solid white;outline-offset:3px}.swatch:focus-visible,.choice:focus-visible,.tab:focus-visible,.btn:focus-visible{outline:2px solid #9ac4ff;outline-offset:3px}.avatar-presets .choice{font-size:19px;min-width:44px;padding:5px}.upload{display:block;width:100%;font-size:11px;color:#aebfd5}.range-row{display:flex;align-items:center;gap:10px}.range-row input{width:100%;accent-color:#62a5ff}.range-value{font-size:11px;color:#bcd7f8;min-width:42px;text-align:right}.studio-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.studio-actions .btn{flex:1}.studio-note{color:#8ea3be;font-size:10px;margin:12px 0 0}
-.device-wrap{display:flex;align-items:center;justify-content:center;min-height:100%;padding:4px}.phone{--accent:#5a9bff;--surface:#121f32;--phone-text:#f4f7ff;--phone-muted:#9eafc7;--card-radius:16px;width:min(100%,340px);min-height:570px;padding:12px;border:7px solid #35465d;border-radius:34px;background:#080e18;box-shadow:0 25px 60px #0008;overflow:hidden;position:relative}.phone[data-theme="light"]{--surface:#f4f7fc;--phone-text:#17253a;--phone-muted:#61738c;background:#f4f7fc}.phone[data-theme="amoled"]{--surface:#080808;--phone-text:#f6f6f6;--phone-muted:#a2a2a2;background:#000}.phone[data-bg="ocean"]{background:radial-gradient(350px 250px at 90% 0%,#1b6590 0,transparent 68%),#07111d}.phone[data-bg="aurora"]{background:radial-gradient(280px 240px at 100% 0%,#7440a0 0,transparent 70%),radial-gradient(250px 200px at 0% 45%,#1a6570 0,transparent 70%),#0a1120}.phone[data-bg="sunset"]{background:radial-gradient(280px 220px at 100% 0%,#9d4d58 0,transparent 70%),radial-gradient(260px 200px at 0% 50%,#794a2d 0,transparent 70%),#17101b}.phone[data-bg="mono"]{background:linear-gradient(150deg,#292929,#050505)}.phone[data-bg="midnight"]{background:radial-gradient(320px 200px at 100% 0%,#173e70 0,transparent 70%),#080e18}.phone[data-theme="light"][data-bg="midnight"]{background:linear-gradient(150deg,#dce9fa,#f7faff)}.phone[data-theme="light"][data-bg="ocean"]{background:linear-gradient(145deg,#d8edff,#e7fbff)}.phone[data-theme="light"][data-bg="aurora"]{background:linear-gradient(145deg,#eee0ff,#dcf8f0)}.phone[data-theme="light"][data-bg="sunset"]{background:linear-gradient(145deg,#ffe0d5,#fff1dc)}.phone[data-theme="light"][data-bg="mono"]{background:linear-gradient(145deg,#e3e5e9,#f8f8f8)}.phone[data-theme="amoled"][data-bg]{background:#000}.phone-head{display:flex;align-items:center;justify-content:space-between;padding:5px 4px 13px;color:var(--phone-text)}.phone-brand{font-size:14px;font-weight:950;letter-spacing:.4px}.phone-brand span{color:var(--accent)}.phone-head-actions{display:flex;gap:10px;color:var(--phone-muted);font-size:16px}.profile-line{display:flex;align-items:center;gap:10px;padding:10px;border-radius:15px;background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}.avatar{width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),#33d3d3);color:white;font-size:23px;font-weight:900;overflow:hidden;position:relative}.avatar[data-shape="rounded"]{border-radius:15px}.avatar[data-frame="none"]{border:0;padding:0}.avatar[data-frame="solid"]{border:3px solid var(--accent);padding:2px}.avatar[data-frame="glow"]{border:3px solid white;box-shadow:0 0 0 3px var(--accent),0 0 18px var(--accent)}.avatar[data-frame="double"]{border:3px double var(--accent);padding:2px}.avatar img{width:100%;height:100%;object-fit:cover}.profile-copy{min-width:0}.profile-copy b{display:block;color:var(--phone-text);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.profile-copy small{color:var(--phone-muted);font-size:10px}.phone-section-title{display:flex;justify-content:space-between;align-items:center;margin:17px 3px 9px;color:var(--phone-text);font-size:12px;font-weight:850}.phone-section-title span{color:var(--accent);font-size:10px}.video-card{padding:7px;border-radius:var(--card-radius);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);margin-bottom:9px}.thumbnail{height:112px;border-radius:calc(var(--card-radius) - 5px);background:linear-gradient(135deg,#173f70,#258e9d 55%,#b07a4a);position:relative;overflow:hidden}.thumbnail:before{content:"";position:absolute;width:160px;height:160px;border-radius:50%;background:#ffffff19;right:-30px;top:-70px}.thumbnail:after{content:"▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:39px;height:39px;border-radius:50%;background:#06101d99;color:white;font-size:15px}.video-meta{display:flex;gap:8px;padding:8px 2px 2px}.mini-avatar{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;font-size:11px;flex:0 0 27px}.video-meta b{display:block;color:var(--phone-text);font-size:10px;line-height:1.4}.video-meta small{display:block;color:var(--phone-muted);font-size:9px}.phone-player{margin:8px 2px 42px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid color-mix(in srgb,var(--accent) 22%,transparent);color:var(--phone-muted);font-size:9px;text-align:center}.phone-nav{position:absolute;bottom:8px;left:12px;right:12px;border-radius:14px;background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);display:flex;justify-content:space-around;padding:9px 4px;color:var(--phone-muted);font-size:9px}.phone-nav b{color:var(--accent)}.permission{padding:16px;border:1px solid #725a31;border-radius:16px;background:#211b12;color:#dfcda9;font-size:12px}.permission strong{display:block;color:#ffe0a0;margin-bottom:5px}.permission p{margin:0}.steps{counter-reset:step;display:grid;gap:9px}.step{counter-increment:step;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid #263d5c;border-radius:14px;background:#0e192a;color:#c5d4e8;font-size:12px}.step:before{content:counter(step);width:25px;height:25px;flex:0 0 25px;display:grid;place-items:center;border-radius:9px;background:#1c3b61;color:#b9dcff;font-weight:900}.disclaimer{margin-top:18px;padding:13px 15px;border:1px solid #2a4262;border-radius:14px;background:#0c1626;color:#9fb2cd;font-size:11px}.footer{text-align:center;color:#71849f;font-size:11px;margin-top:30px}.footer a{color:#a9c7ed;text-decoration:none}
-@media(max-width:760px){.studio{grid-template-columns:1fr}.device-wrap{padding:8px 0 0}.phone{min-height:570px}.section{margin-top:25px}}@media(max-width:600px){.shell{padding:14px 13px 40px}.top{margin-bottom:23px}.hero{padding:14px 2px 22px}.hero h1{letter-spacing:-1.2px}.app-card{padding:17px;border-radius:20px}.app-head h2{font-size:21px}.grid{grid-template-columns:1fr}.actions{flex-direction:column}.actions .btn{width:100%}.back{font-size:11px;padding:8px 10px}.studio-panel{padding:14px}.phone{width:min(100%,340px)}}
+:root{color-scheme:dark;--bg:#080d17;--panel:#111d30;--panel2:#172840;--line:#29415f;--text:#f4f8ff;--muted:#a0b2ca;--blue:#5c8cff;--cyan:#35d4df;--green:#70e1bb}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#1c4779 0,transparent 65%),radial-gradient(650px 420px at -15% 50%,#142c4c 0,transparent 70%),var(--bg);color:var(--text);font:15px/1.65 system-ui,-apple-system,Segoe UI,Arial,sans-serif}a{color:inherit;text-decoration:none}.wrap{max-width:1100px;margin:auto;padding:20px 18px 64px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 24px}.brand{display:flex;align-items:center;gap:11px;font-weight:850;letter-spacing:.08em}.mark{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--cyan));font-size:20px;color:#fff}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.16em}.back{color:#c8d8ef;font-size:13px}.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;padding:30px 0 46px}.eyebrow{color:var(--cyan);font-weight:800;font-size:11px;letter-spacing:.18em}.hero h1{font-size:clamp(38px,6vw,64px);line-height:1.02;letter-spacing:-.045em;margin:14px 0}.hero h1 span{background:linear-gradient(90deg,#80aaff,#42dbe2);background-clip:text;color:transparent}.lead{color:#b7c7dd;max-width:540px;font-size:16px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:15px;font-weight:800;font-size:13px}.primary{background:linear-gradient(100deg,#477cff,#23bfd5);color:#fff;box-shadow:0 12px 34px #2778da33}.secondary{border:1px solid #3b5577;background:#13233a;color:#dbe9ff}.fine{font-size:11px;color:#8499b7;margin-top:13px}.device{max-width:365px;width:100%;margin:auto;padding:12px;border-radius:32px;border:1px solid #3b567b;background:linear-gradient(145deg,#1a2b45,#0a1220);box-shadow:0 35px 90px #0008;transform:rotate(1deg)}.screen{border-radius:23px;background:#080f1b;overflow:hidden;padding:16px}.appbar{display:flex;align-items:center;justify-content:space-between}.appbrand{font-weight:900;font-size:13px;letter-spacing:.1em}.appbrand b{color:var(--cyan)}.avatar{width:32px;height:32px;border-radius:50%;border:2px solid #51d5df;background:linear-gradient(135deg,#557eff,#39d5d9)}.search{margin:16px 0;padding:12px 13px;border:1px solid #2b4260;border-radius:13px;color:#91a7c5;font-size:11px}.hero-card{padding:16px;border-radius:17px;background:linear-gradient(135deg,#183c69,#14263d 65%,#17233d)}.hero-card small{color:#70dfe7;font-size:9px;font-weight:800;letter-spacing:.14em}.hero-card h3{font-size:21px;line-height:1.1;margin:9px 0}.hero-card p{font-size:10px;color:#a8bdd7;margin:0}.tile-head{font-size:12px;font-weight:800;margin:17px 0 9px}.video{display:flex;gap:10px;align-items:center;padding:9px;border:1px solid #20344e;background:#111e31;border-radius:13px;margin-bottom:8px}.thumb{width:92px;height:57px;border-radius:9px;background:linear-gradient(135deg,#335e9b,#4ac4c8 50%,#172f55);flex:none}.video:nth-child(3) .thumb{background:linear-gradient(135deg,#623d94,#df8e78)}.video:nth-child(4) .thumb{background:linear-gradient(135deg,#237b68,#a4be5d)}.video strong{display:block;font-size:10px;line-height:1.35}.video small{color:#8ea5c2;font-size:9px}.tabs{display:flex;justify-content:space-around;padding-top:12px;color:#8fa6c5;font-size:9px}.tabs b{color:#5ed9e2}.section{padding:30px 0}.section h2{font-size:26px;letter-spacing:-.02em;margin:0 0 8px}.section>p{color:var(--muted);margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.feature{background:#101c2d;border:1px solid var(--line);border-radius:19px;padding:18px}.feature .ico{font-size:22px}.feature h3{font-size:15px;margin:8px 0 4px}.feature p{font-size:12px;color:var(--muted);margin:0}.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{padding:20px;border:1px solid var(--line);border-radius:20px;background:#101c2d}.panel h3{margin:0 0 8px}.panel p,.panel li{font-size:13px;color:var(--muted)}.panel ul{padding-left:18px;margin-bottom:0}.notice{border:1px solid #665337;background:#211c16;color:#e9d4ae;border-radius:16px;padding:15px;font-size:12px;margin-top:14px}.foot{border-top:1px solid #263c57;margin-top:32px;padding-top:20px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:#8196b4;font-size:11px}
+@media(max-width:760px){.hero{grid-template-columns:1fr;padding-top:18px}.device{max-width:330px;transform:none}.grid{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr}.hero h1{font-size:46px}.top{padding-bottom:12px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.hero h1{font-size:40px}}
 </style>
 </head>
 <body>
-<div class="shell">
+<main class="wrap">
 <header class="top">
-<a class="brand" href="/" aria-label="Kembali ke ARYANZZ"><span class="logo" aria-hidden="true">A</span><span>ARYANZZ</span></a>
-<a class="back" href="/">← Kembali ke beranda</a>
+  <div class="brand"><span class="mark">A</span><span>ARYANZZ <small>APP STUDIO</small></span></div>
+  <a class="back" href="/">← Kembali ke Downloader</a>
 </header>
-<main>
+
 <section class="hero">
-<span class="kicker">ARYANZZ · ANDROID APP CENTER</span>
-<h1>Nonton YouTube tanpa gangguan iklan.</h1>
-<p>Temukan aplikasi Android alternatif yang berfokus pada privasi, pemutaran latar belakang, dan pengalaman menonton yang lebih bersih. Atur tampilan ARYANZZ melalui studio personalisasi di bawah.</p>
+  <div>
+    <div class="eyebrow">A NEW WAY TO EXPLORE VIDEO</div>
+    <h1>Meet <span>ARYANZZ Tube.</span></h1>
+    <p class="lead">Ruang menonton dengan identitas ARYANZZ sendiri. Jelajahi video YouTube, hubungkan akun Google, simpan tontonan, dan atur tampilan aplikasi sesuai gayamu.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/workflows/aryanzz-tube-android.yml" target="_blank" rel="noopener">↓ Lihat build APK</a>
+      <a class="btn secondary" href="#features">Kenali fiturnya</a>
+    </div>
+    <div class="fine">Prototype Android 0.1.0 · Android 7.0+ · Build uji tersedia melalui GitHub Actions</div>
+  </div>
+  <div class="device" aria-label="Pratinjau antarmuka ARYANZZ Tube">
+    <div class="screen">
+      <div class="appbar"><div class="appbrand">ARYANZZ <b>TUBE</b></div><div class="avatar"></div></div>
+      <div class="search">⌕ &nbsp; Cari video, channel, atau topik</div>
+      <div class="hero-card"><small>VIDEO SPACE · INDONESIA</small><h3>Temukan hal baru.</h3><p>Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu.</p></div>
+      <div class="tile-head">Sedang populer</div>
+      <div class="video"><div class="thumb"></div><div><strong>Jelajahi video pilihanmu</strong><small>Channel · YouTube</small></div></div>
+      <div class="video"><div class="thumb"></div><div><strong>Temukan topik yang kamu suka</strong><small>Musik · Hiburan</small></div></div>
+      <div class="video"><div class="thumb"></div><div><strong>Atur koleksi tontonan pribadi</strong><small>Tersimpan di perangkat</small></div></div>
+      <div class="tabs"><b>⌂ Beranda</b><span>⌕ Jelajah</span><span>▤ Koleksi</span><span>◉ Saya</span></div>
+    </div>
+  </div>
 </section>
-<section class="app-card" aria-labelledby="appTitle">
-<div class="app-head">
-<div class="app-icon" aria-hidden="true">▶</div>
-<div><h2 id="appTitle">LibreTube</h2><p>Klien YouTube alternatif · Open-source · Android</p></div>
-</div>
-<div class="version"><span class="chip good">Bebas iklan menurut pengembang</span><span class="chip">Versi F-Droid 32.1</span><span class="chip">Android 8.0+</span></div>
-<p class="desc">LibreTube menyatakan tidak menampilkan iklan atau pelacak. Fitur yang tersedia mencakup pemutaran latar belakang, SponsorBlock, playlist, unduhan, dan langganan channel. Tidak memerlukan Google Play Services atau login akun Google.</p>
-<div class="actions">
-<a class="btn primary" href="https://f-droid.org/repo/com.github.libretube_72.apk" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">↓ Unduh APK resmi · 8,8 MB</a>
-<a class="btn secondary" href="https://f-droid.org/en/packages/com.github.libretube/" target="_blank" rel="noopener noreferrer">Versi & informasi APK</a>
-<a class="btn secondary" href="https://libretube.dev/" target="_blank" rel="noopener noreferrer">Situs resmi pengembang ↗</a>
-</div>
-<p class="fine">File APK disediakan langsung oleh repositori F-Droid, bukan diunggah ulang atau dimodifikasi oleh ARYANZZ.</p>
-</section>
 
-<section class="section" id="personalization">
-<h2>Studio Personalisasi ARYANZZ</h2>
-<p class="section-intro">Coba avatar, bingkai, warna aksen, latar belakang, dan preferensi pemutar. Pratinjau berubah langsung saat kamu memilih pengaturan.</p>
-<div class="studio">
-<div class="studio-panel">
-<div class="studio-title"><h3>Pengaturan tampilan</h3><span class="local-tag">Tersimpan di perangkat</span></div>
-<div class="tabs" role="tablist" aria-label="Kategori pengaturan">
-<button class="tab" type="button" role="tab" id="tab-appearance" aria-selected="true" aria-controls="panel-appearance" data-tab="appearance">Tampilan</button>
-<button class="tab" type="button" role="tab" id="tab-profile" aria-selected="false" aria-controls="panel-profile" data-tab="profile">Avatar</button>
-<button class="tab" type="button" role="tab" id="tab-player" aria-selected="false" aria-controls="panel-player" data-tab="player">Pemutar</button>
-</div>
-
-<div class="panel" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance">
-<div class="field"><span class="field-label">Mode tema</span><div class="choice-grid" data-choice="theme"><button class="choice" data-value="dark" aria-pressed="true">Dark</button><button class="choice" data-value="light" aria-pressed="false">Light</button><button class="choice" data-value="amoled" aria-pressed="false">AMOLED</button></div></div>
-<div class="field"><span class="field-label">Background aplikasi</span><div class="choice-grid" data-choice="background"><button class="choice" data-value="midnight" aria-pressed="true">Midnight</button><button class="choice" data-value="ocean" aria-pressed="false">Ocean</button><button class="choice" data-value="aurora" aria-pressed="false">Aurora</button><button class="choice" data-value="sunset" aria-pressed="false">Sunset</button><button class="choice" data-value="mono" aria-pressed="false">Mono</button></div></div>
-<div class="field"><span class="field-label">Warna aksen</span><div class="choice-grid" data-choice="accent">
-<button class="swatch" style="background:#5a9bff" data-value="#5a9bff" aria-label="Biru" aria-pressed="true"></button>
-<button class="swatch" style="background:#35c9d0" data-value="#35c9d0" aria-label="Cyan" aria-pressed="false"></button>
-<button class="swatch" style="background:#a879ff" data-value="#a879ff" aria-label="Ungu" aria-pressed="false"></button>
-<button class="swatch" style="background:#ff8b62" data-value="#ff8b62" aria-label="Oranye" aria-pressed="false"></button>
-<button class="swatch" style="background:#ed6d9b" data-value="#ed6d9b" aria-label="Pink" aria-pressed="false"></button>
-<button class="swatch" style="background:#65c58b" data-value="#65c58b" aria-label="Hijau" aria-pressed="false"></button>
-</div></div>
-<div class="field"><span class="field-label">Bentuk kartu video</span><div class="choice-grid" data-choice="cards"><button class="choice" data-value="soft" aria-pressed="true">Rounded</button><button class="choice" data-value="square" aria-pressed="false">Square</button><button class="choice" data-value="pill" aria-pressed="false">Extra round</button></div></div>
-</div>
-
-<div class="panel" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
-<div class="field"><label for="profileName">Nama profil</label><input id="profileName" type="text" maxlength="28" value="ARYANZZ User" autocomplete="off"><small>Nama ini hanya untuk pratinjau lokal.</small></div>
-<div class="field"><span class="field-label">Pilih avatar</span><div class="choice-grid avatar-presets" data-choice="avatar"><button class="choice" data-value="A" aria-pressed="true">A</button><button class="choice" data-value="😎" aria-pressed="false">😎</button><button class="choice" data-value="🎧" aria-pressed="false">🎧</button><button class="choice" data-value="🎮" aria-pressed="false">🎮</button><button class="choice" data-value="🌙" aria-pressed="false">🌙</button><button class="choice" data-value="🚀" aria-pressed="false">🚀</button></div></div>
-<div class="field"><label for="avatarUpload">Atau gunakan foto sendiri</label><input class="upload" id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp"><small>Foto diproses di browser ini dan tidak dikirim ke server. Maksimal 3 MB sebelum kompresi.</small></div>
-<div class="field"><span class="field-label">Bentuk avatar</span><div class="choice-grid" data-choice="avatarShape"><button class="choice" data-value="circle" aria-pressed="true">Lingkaran</button><button class="choice" data-value="rounded" aria-pressed="false">Rounded square</button></div></div>
-<div class="field"><span class="field-label">Border avatar</span><div class="choice-grid" data-choice="frame"><button class="choice" data-value="none" aria-pressed="false">None</button><button class="choice" data-value="solid" aria-pressed="true">Solid</button><button class="choice" data-value="glow" aria-pressed="false">Glow</button><button class="choice" data-value="double" aria-pressed="false">Double</button></div></div>
-<div class="field"><label for="frameColor">Warna border</label><input id="frameColor" type="color" value="#5a9bff" style="width:100%;height:38px;border:0;background:transparent"></div>
-</div>
-
-<div class="panel" id="panel-player" role="tabpanel" aria-labelledby="tab-player" hidden>
-<div class="field"><label for="quality">Kualitas video pilihan</label><select id="quality"><option value="auto">Otomatis</option><option value="480">480p</option><option value="720">720p HD</option><option value="1080" selected>1080p Full HD</option><option value="1440">1440p 2K</option><option value="2160">2160p 4K</option></select></div>
-<div class="field"><label for="speed">Kecepatan pemutaran</label><select id="speed"><option>0.75×</option><option>1×</option><option>1.25×</option><option>1.5×</option><option>1.75×</option><option>2×</option></select></div>
-<div class="field"><span class="field-label">Pemutaran latar belakang</span><div class="choice-grid" data-choice="backgroundPlay"><button class="choice" data-value="on" aria-pressed="true">Aktif</button><button class="choice" data-value="off" aria-pressed="false">Nonaktif</button></div></div>
-<div class="field"><span class="field-label">Lewati segmen sponsor</span><div class="choice-grid" data-choice="sponsor"><button class="choice" data-value="on" aria-pressed="true">Aktif</button><button class="choice" data-value="off" aria-pressed="false">Nonaktif</button></div></div>
-<div class="field"><span class="field-label">Autoplay video berikutnya</span><div class="choice-grid" data-choice="autoplay"><button class="choice" data-value="on" aria-pressed="true">Aktif</button><button class="choice" data-value="off" aria-pressed="false">Nonaktif</button></div></div>
-<p class="studio-note">Pengaturan pemutar di panel ini adalah rancangan preferensi untuk APK ARYANZZ mendatang. Saat ini belum mengubah pemutaran LibreTube yang diunduh dari F-Droid.</p>
-</div>
-
-<div class="studio-actions">
-<button class="btn primary" type="button" id="saveSettings">Simpan preferensi</button>
-<button class="btn secondary" type="button" id="resetSettings">Reset</button>
-</div>
-<p class="studio-note" id="saveStatus" role="status" aria-live="polite">Perubahan pratinjau belum disimpan.</p>
-</div>
-
-<div class="studio-panel">
-<div class="studio-title"><h3>Pratinjau aplikasi</h3><span class="local-tag">Live preview</span></div>
-<div class="device-wrap">
-<div class="phone" id="phonePreview" data-theme="dark" data-bg="midnight">
-<div class="phone-head"><div class="phone-brand">ARYANZZ <span>YouTube</span></div><div class="phone-head-actions"><span>⌕</span><span>⋮</span></div></div>
-<div class="profile-line"><div class="avatar" id="avatarPreview" data-frame="solid" data-shape="circle"><span id="avatarText">A</span></div><div class="profile-copy"><b id="previewName">ARYANZZ User</b><small>Personal profile · Lokal</small></div></div>
-<div class="phone-section-title">Rekomendasi <span>Untuk kamu</span></div>
-<div class="video-card" id="videoCard"><div class="thumbnail"></div><div class="video-meta"><div class="mini-avatar">A</div><div><b>Eksplorasi dunia dalam kualitas tinggi</b><small>ARYANZZ Studio · 128 rb ditonton</small></div></div></div>
-<div class="video-card" id="videoCard2"><div class="thumbnail" style="background:linear-gradient(135deg,#542d76,#c05d6b 55%,#e1a15a)"></div><div class="video-meta"><div class="mini-avatar">▶</div><div><b>Musik dan video favorit kamu</b><small>Daily Mix · 52 rb ditonton</small></div></div></div>
-<div class="phone-player" id="playerPreview">1080p · 1× · Background ON · SponsorBlock ON</div>
-<div class="phone-nav"><b>⌂ Beranda</b><span>⌕ Cari</span><span>▣ Koleksi</span><span>◉ Profil</span></div>
-</div>
-</div>
-</div>
-</div>
+<section class="section" id="features">
+  <h2>Dibangun dengan gaya ARYANZZ.</h2>
+  <p>Bukan salinan tampilan YouTube. Navigasi, komponen, warna, dan personalisasinya dibuat sendiri.</p>
+  <div class="grid">
+    <article class="feature"><div class="ico">⌕</div><h3>Jelajah video</h3><p>Cari video publik melalui YouTube Data API dengan wilayah Indonesia.</p></article>
+    <article class="feature"><div class="ico">▶</div><h3>Pemutar resmi</h3><p>Video diputar melalui YouTube Embedded Player dan kontrol resminya.</p></article>
+    <article class="feature"><div class="ico">▤</div><h3>Koleksi pribadi</h3><p>Simpan daftar video di perangkat tanpa mengunggah koleksimu ke server ARYANZZ.</p></article>
+    <article class="feature"><div class="ico">✦</div><h3>Personalisasi</h3><p>Avatar, bingkai avatar, tema AMOLED, latar belakang, dan warna aksen.</p></article>
+  </div>
 </section>
 
 <section class="section">
-<h2>Fitur utama LibreTube</h2>
-<div class="grid">
-<div class="item"><b>◉ Tanpa iklan & pelacakan</b><p>Pengembang menyatakan LibreTube menghadirkan pengalaman menonton tanpa iklan dan tracker.</p></div>
-<div class="item"><b>♫ Putar di latar belakang</b><p>Lanjutkan audio saat berpindah aplikasi atau layar dikunci.</p></div>
-<div class="item"><b>⏭ SponsorBlock</b><p>Dukungan untuk melewati segmen sponsor yang ditandai komunitas.</p></div>
-<div class="item"><b>▤ Playlist & unduhan</b><p>Kelola daftar putar, langganan channel, dan unduhan media.</p></div>
-</div>
+  <h2>Akun dan privasi.</h2>
+  <div class="split">
+    <div class="panel">
+      <h3>Login Google / YouTube</h3>
+      <p>Ketika pengguna memilih Hubungkan akun, aplikasi membuka alur persetujuan resmi Google dan meminta cakupan baca YouTube saja. Kata sandi Google tidak pernah dimasukkan ke ARYANZZ Tube.</p>
+    </div>
+    <div class="panel">
+      <h3>Izin aplikasi</h3>
+      <ul>
+        <li>Akses internet untuk mengambil data video.</li>
+        <li>Tidak meminta kamera, mikrofon, kontak, atau lokasi.</li>
+        <li>Avatar dipilih melalui pemilih dokumen Android.</li>
+        <li>Pengaturan dan koleksi tersimpan lokal di perangkat.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="notice"><strong>Catatan penting:</strong> ARYANZZ Tube adalah aplikasi independen, bukan produk resmi YouTube atau Google. Pemutar YouTube tetap mengikuti ketentuan dan kontrol resminya, sehingga iklan YouTube dapat muncul. Aplikasi ini tidak memblokir iklan, mengunduh video YouTube, atau menyediakan pemutaran audio latar belakang.</div>
 </section>
+
 <section class="section">
-<h2>Soal izin aplikasi</h2>
-<div class="permission">
-<strong>Privasi tetap penting — baca izin sebelum memasang.</strong>
-<p>Daftar F-Droid mencantumkan izin teknis untuk jaringan, layanan latar depan (sinkronisasi dan pemutaran media), notifikasi, mulai saat perangkat dinyalakan, serta menjaga perangkat tetap aktif. Tidak tercantum izin kamera, mikrofon, kontak, atau lokasi. Beberapa izin layanan diperlukan agar pemutaran latar belakang berfungsi.</p>
-</div>
+  <h2>Unduh versi uji.</h2>
+  <p>APK debug dibangun dan diperiksa melalui GitHub Actions. Buka workflow, pilih build yang berhasil, lalu unduh artefak <strong>aryanzz-tube-debug-apk</strong>. Artefak build uji disimpan selama 14 hari.</p>
+  <a class="btn primary" href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/workflows/aryanzz-tube-android.yml" target="_blank" rel="noopener">Buka halaman build APK ↗</a>
+  <div class="fine">Login Google/YouTube baru aktif setelah OAuth Android client dikonfigurasi untuk package dan SHA-1 sertifikat build.</div>
 </section>
-<section class="section">
-<h2>Cara memasang APK</h2>
-<div class="steps">
-<div class="step">Tekan tombol <b>Unduh APK resmi</b> di atas.</div>
-<div class="step">Buka file APK yang selesai diunduh. Android mungkin meminta izin satu kali agar Chrome boleh memasang aplikasi dari sumber ini.</div>
-<div class="step">Periksa sumber dan nama aplikasi, lalu lanjutkan pemasangan melalui Android.</div>
-<div class="step">Untuk pembaruan otomatis, gunakan aplikasi F-Droid. Unduhan APK langsung tidak memberikan notifikasi pembaruan dari F-Droid.</div>
-</div>
-</section>
-<div class="disclaimer">Penting: Studio personalisasi di atas saat ini merupakan pratinjau web; preferensi hanya disimpan di browser/perangkat ini dan belum diterapkan ke APK. LibreTube adalah proyek pihak ketiga yang independen, bukan produk resmi YouTube maupun ARYANZZ. Login akun Google tidak didukung. Ketersediaan pemutaran dapat berubah mengikuti perubahan teknis pada YouTube.</div>
+
+<footer class="foot"><span>© ARYANZZ · Tube 0.1.0</span><span>Independent Android video workspace</span></footer>
 </main>
-<footer class="footer">ARYANZZ App Center · <a href="/">Kembali ke ARYANZZ Downloader</a></footer>
-</div>
-<script>
-(function(){
-  "use strict";
-  const STORE="aryanzz-youtube-preview-settings-v1";
-  const defaults={theme:"dark",background:"midnight",accent:"#5a9bff",cards:"soft",name:"ARYANZZ User",avatar:"A",avatarShape:"circle",frame:"solid",frameColor:"#5a9bff",avatarImage:"",quality:"1080",speed:"1×",backgroundPlay:"on",sponsor:"on",autoplay:"on"};
-  let state={...defaults};
-  const $=id=>document.getElementById(id);
-  const phone=$("phonePreview"),avatar=$("avatarPreview"),avatarText=$("avatarText");
-  const safeRead=()=>{try{const value=JSON.parse(localStorage.getItem(STORE)||"{}");return value&&typeof value==="object"?value:{}}catch{return {}}};
-  const setChoice=(key,value)=>{document.querySelectorAll('[data-choice="'+key+'"] .choice,[data-choice="'+key+'"] .swatch').forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.value===value)));state[key]=value;render();};
-  function render(){
-    phone.dataset.theme=state.theme;phone.dataset.bg=state.background;phone.style.setProperty("--accent",state.accent);
-    $("previewName").textContent=state.name.trim()||"ARYANZZ User";
-    avatar.dataset.shape=state.avatarShape;avatar.dataset.frame=state.frame;avatar.style.setProperty("--accent",state.frameColor||state.accent);
-    avatarText.textContent=state.avatar;
-    avatar.querySelector("img")?.remove();
-    if(state.avatarImage){const img=document.createElement("img");img.alt="Avatar profil";img.src=state.avatarImage;avatarText.hidden=true;avatar.appendChild(img)}else{avatarText.hidden=false}
-    const radius=state.cards==="square"?"5px":state.cards==="pill"?"24px":"16px";
-    phone.style.setProperty("--card-radius",radius);
-    $("quality").value=state.quality;$("speed").value=state.speed;
-    $("playerPreview").textContent=(state.quality==="auto"?"Auto":state.quality+"p")+" · "+state.speed+" · Background "+(state.backgroundPlay==="on"?"ON":"OFF")+" · SponsorBlock "+(state.sponsor==="on"?"ON":"OFF");
-    $("frameColor").value=state.frameColor||state.accent;
-    $("profileName").value=state.name;
-    document.querySelectorAll("[data-choice]").forEach(group=>{const key=group.dataset.choice;group.querySelectorAll(".choice,.swatch").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.value===state[key])))});
-    $("saveStatus").textContent="Pratinjau diperbarui. Tekan Simpan preferensi untuk menyimpan di browser ini.";
-  }
-  function load(){
-    const stored=safeRead();state={...defaults,...stored};
-    if(!["dark","light","amoled"].includes(state.theme))state.theme=defaults.theme;
-    if(!["midnight","ocean","aurora","sunset","mono"].includes(state.background))state.background=defaults.background;
-    if(!/^#[0-9a-f]{6}$/i.test(state.accent))state.accent=defaults.accent;
-    if(!["none","solid","glow","double"].includes(state.frame))state.frame=defaults.frame;
-    render();
-  }
-  document.querySelectorAll("[data-choice]").forEach(group=>{
-    group.addEventListener("click",event=>{
-      const button=event.target.closest("button[data-value]");if(!button)return;
-      if(group.dataset.choice==="avatar"){state.avatarImage="";$("avatarUpload").value=""}
-      setChoice(group.dataset.choice,button.dataset.value);
-    });
-  });
-  document.querySelectorAll("[data-tab]").forEach(tab=>{
-    tab.addEventListener("click",()=>{
-      document.querySelectorAll("[data-tab]").forEach(item=>item.setAttribute("aria-selected",String(item===tab)));
-      document.querySelectorAll(".panel").forEach(panel=>panel.hidden=panel.id!=="panel-"+tab.dataset.tab);
-    });
-  });
-  $("profileName").addEventListener("input",event=>{state.name=event.target.value.slice(0,28);$("previewName").textContent=state.name||"ARYANZZ User"});
-  $("frameColor").addEventListener("input",event=>{state.frameColor=event.target.value;avatar.style.setProperty("--accent",state.frameColor)});
-  $("quality").addEventListener("change",event=>{state.quality=event.target.value});
-  $("speed").addEventListener("change",event=>{state.speed=event.target.value});
-  $("avatarUpload").addEventListener("change",event=>{
-    const file=event.target.files&&event.target.files[0];if(!file)return;
-    if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>3*1024*1024){$("saveStatus").textContent="Pilih gambar PNG, JPG, atau WebP maksimal 3 MB.";event.target.value="";return}
-    const reader=new FileReader();
-    reader.onload=()=>{const image=new Image();image.onload=()=>{const canvas=document.createElement("canvas");canvas.width=256;canvas.height=256;const ctx=canvas.getContext("2d");const size=Math.min(image.width,image.height);ctx.drawImage(image,(image.width-size)/2,(image.height-size)/2,size,size,0,0,256,256);state.avatarImage=canvas.toDataURL("image/jpeg",.82);render()};image.onerror=()=>{$("saveStatus").textContent="Gambar tidak dapat dibaca."};image.src=reader.result};
-    reader.readAsDataURL(file);
-  });
-  $("saveSettings").addEventListener("click",()=>{
-    try{localStorage.setItem(STORE,JSON.stringify(state));$("saveStatus").textContent="Preferensi berhasil disimpan hanya di browser/perangkat ini."}
-    catch{$("saveStatus").textContent="Penyimpanan browser penuh atau dinonaktifkan. Pratinjau tetap aktif selama halaman terbuka."}
-  });
-  $("resetSettings").addEventListener("click",()=>{
-    try{localStorage.removeItem(STORE)}catch{}
-    state={...defaults};$("avatarUpload").value="";render();$("saveStatus").textContent="Pengaturan pratinjau dikembalikan ke awal.";
-  });
-  load();
-})();
-</script>
 </body>
 </html>
