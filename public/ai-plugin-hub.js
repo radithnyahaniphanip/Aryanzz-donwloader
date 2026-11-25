@@ -104,10 +104,11 @@
   section(list,"Skill percakapan");
   if(loadingSkills){const p=document.createElement("p");p.textContent="Memuat skill akun…";list.append(p);return;}
   if(!personalState||stateAccount!==accountKey()){const p=document.createElement("p");p.textContent="Masuk ke akun terdaftar untuk mengatur skill.";list.append(p);return;}
-  const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
+  const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")+" "+(item.capabilities||[]).join(" ")).includes(q);
   for(const item of skillCatalog.filter(matches)){
    const enabled=personalState.activeSkills.includes(item.id);
-   entry(list,{...item,icon:"✦"},item.description,enabled?"✓":"＋",()=>{
+   const linkedGroups=Array.isArray(item.capabilities)&&item.capabilities.length?"Universal Intelligence: "+item.capabilities.join(" · "):"";
+   entry(list,{...item,icon:"✦"},[item.description,linkedGroups].filter(Boolean).join(" · "),enabled?"✓":"＋",()=>{
     const ids=personalState.activeSkills;
     void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
    });
