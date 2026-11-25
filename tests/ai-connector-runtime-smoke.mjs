@@ -47,6 +47,8 @@ async function connectedRow(provider,scopes,accountId=provider+"-account"){
 const runtimeSource=readFileSync(new URL("../src/ai-connector-runtime.js",import.meta.url),"utf8");
 assert.ok(runtimeSource.includes('if(!scopeList.length)return fail("oauth_scopes_missing")'),
  "OAuth must not infer granted scopes when the provider omits its scope response.");
+assert.ok(runtimeSource.includes("refresh_token:tokenData.refresh_token||(sameAccount?previous.refresh_token:null)"),
+ "A refresh token may only be carried forward when the newly authorized account matches the previous account.");
 assert.ok(runtimeSource.includes("DELETE FROM ai_connector_pending_actions WHERE id=?1 AND user_id=?2 AND expires_at>=?3 RETURNING"),
  "Pending writes must be claimed with one atomic delete before execution.");
 const catalog=await getAiConnectorCatalog({},emptyDb,user.id);
