@@ -128,6 +128,55 @@ jobs:
             ?mediaResult.value:{ok:false,error:String(mediaResult.reason?.message||mediaResult.reason).slice(0,240)}));
           NODE
 
+      - name: Live production Tabola Bale title-search probe (no download)
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          const timeout=ms=>AbortSignal.timeout(ms);
+          try{
+            const response=await fetch(base+"/api/social/search",{method:"POST",
+              headers:{"content-type":"application/json"},
+              body:JSON.stringify({platform:"all",query:"Tabola Bale",mediaType:"video"}),
+              signal:timeout(65000),cache:"no-store"});
+            const data=await response.json().catch(()=>({}));
+            const results=Array.isArray(data.results)?data.results:[];
+            console.log("LIVE_TABOLA_BALE_SEARCH",JSON.stringify({
+              http:response.status,ok:response.ok&&data.ok===true,query:data.query||"Tabola Bale",
+              resultCount:results.length,verifiedCount:Number(data.verifiedCount)||0,
+              searchOnlyCount:Number(data.searchOnlyCount)||0,unavailableCount:Number(data.unavailableCount)||0,
+              fallbackUsed:data.fallbackUsed===true,youtubeFallbackAttempted:data.youtubeFallbackAttempted===true,
+              providerSearchTargetCount:Number(data.platformSearchTargetCount)||0,
+              samples:results.slice(0,12).map(item=>{
+                let host="";try{host=new URL(item.url).hostname}catch{}
+                return {title:String(item.title||"").slice(0,120),platform:item.platform||null,host,
+                  verified:item.verified===true,downloadable:item.downloadable===true,searchOnly:item.searchOnly===true};
+              }),error:String(data.error||"").slice(0,220)
+            }));
+            const candidate=results.find(item=>item&&typeof item.url==="string"&&item.url.startsWith("https://"));
+            if(candidate){
+              const check=await fetch(base+"/api/platform/info",{method:"POST",
+                headers:{"content-type":"application/json"},
+                body:JSON.stringify({url:candidate.url,expectedPlatform:String(candidate.platform||"all"),fast:true}),
+                signal:timeout(45000),cache:"no-store"});
+              const info=await check.json().catch(()=>({}));
+              const formats=Array.isArray(info.formats)?info.formats:[];
+              console.log("LIVE_TABOLA_BALE_FIRST_RESULT_PROBE",JSON.stringify({
+                http:check.status,ok:check.ok&&info.ok!==false,platform:info.platform||candidate.platform||null,
+                title:String(info.title||candidate.title||"").slice(0,140),providerName:info.providerName||null,
+                providerReady:info.providerReady===true,formatCount:formats.length,
+                formats:formats.slice(0,12).map(item=>({mode:item.mode||item.type||null,ext:item.ext||null,
+                  height:Number(item.height)||null,videoOnly:item.videoOnly===true,
+                  hasDownloadUrl:!!item.downloadUrl,hasPreviewUrl:!!item.previewUrl})),
+                error:String(info.error||info.downloadMessage||"").slice(0,220)
+              }));
+            }else console.log("LIVE_TABOLA_BALE_FIRST_RESULT_PROBE",JSON.stringify({ok:false,error:"Pencarian tidak mengembalikan tautan HTTPS untuk diperiksa."}));
+          }catch(error){
+            console.log("LIVE_TABOLA_BALE_SEARCH_ERROR",String(error?.message||error).slice(0,260));
+          }
+          NODE
+
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
         continue-on-error: true
