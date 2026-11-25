@@ -15,7 +15,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 1. Create/select a Google Cloud project and enable **YouTube Data API v3**.
 2. Optional: create an API key for public search and restrict it to YouTube Data API v3. Add it as GitHub Actions secret `YOUTUBE_DATA_API_KEY` or pass Gradle property `YOUTUBE_API_KEY` locally. If no API key is configured, users can search and load popular videos after granting the read-only YouTube scope.
 3. Register an Android OAuth client for package `app.aryanzz.tube` using the SHA-1 signing-certificate fingerprint printed by the Android build workflow.
-4. Complete the OAuth consent-screen branding, app homepage, privacy policy, and any required verification steps. The user sees Google's own account/consent screen when connecting YouTube.
+4. Complete the OAuth consent-screen branding, set the app homepage to `https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html`, set the privacy policy to `https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html`, and complete any required verification steps. The user sees Google's own account/consent screen when connecting YouTube.
 
 ## Build
 ```bash
