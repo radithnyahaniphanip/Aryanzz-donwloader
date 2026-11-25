@@ -1,9 +1,6 @@
 /* ARYANZZ connector runtime. */
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:JSON_HEADERS});
-export function isConnectorIntent(text){
- return /\b(?:gmail|email|drive|calendar|sheets|github)\b/i.test(String(text||""));
-}
 
 const CONNECTORS=[
  {id:"gmail",provider:"google",name:"Gmail",icon:"✉️",group:"Populer",desc:"Cari dan baca email; kirim email setelah konfirmasi.",need:"Google OAuth dengan izin Gmail read/send."},
@@ -458,92 +455,6 @@ export async function confirmPendingConnectorAction(env,db,userId,id){
  return executeConnectorAction(env,db,userId,row.action,args,{confirm:true});
 }
 
-async function startOAuth(request,env,db,user,provider,connector){
- if(!isConfigured(env,provider))return json({ok:false,error:"OAuth "+provider+" belum dikonfigurasi di Cloudflare Worker."},503);
- if(provider==="google"&&!Object.hasOwn(GOOGLE_SCOPE,connector))return json({ok:false,error:"Connector Google tidak dikenal."},400);
- if(provider==="github"&&connector!=="github")return json({ok:false,error:"Connector GitHub tidak dikenal."},400);
- await ensureConnectorTables(db);
- const state=randomToken(32),verifier=randomToken(48),challenge=b64url(await sha256(verifier)),stateHash=b64url(await sha256(state));
- const encrypted=await encryptValue(env,{verifier}),now=Date.now();
- await db.prepare("DELETE FROM ai_connector_oauth_states WHERE expires_at<?1").bind(now).run();
- await db.prepare("INSERT INTO ai_connector_oauth_states(state_hash,user_id,provider,connector_id,verifier_cipher,verifier_iv,expires_at,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
-  .bind(stateHash,user.id,provider,connector,encrypted.cipher,encrypted.iv,now+600000,now).run();
- const origin=publicOrigin(request,env),redirectUri=origin+"/api/ai/connectors/"+provider+"/callback";
- const auth=provider==="google"?new URL("https://accounts.google.com/o/oauth2/v2/auth"):new URL("https://github.com/login/oauth/authorize");
- auth.searchParams.set("client_id",String(provider==="google"?env.GOOGLE_CLIENT_ID:env.GITHUB_OAUTH_CLIENT_ID));
- auth.searchParams.set("redirect_uri",redirectUri);
- auth.searchParams.set("response_type","code");
- auth.searchParams.set("state",state);
- if(provider==="google"){
-  auth.searchParams.set("scope",["openid","email","profile",...GOOGLE_SCOPE[connector]].join(" "));
-  auth.searchParams.set("access_type","offline");
-  auth.searchParams.set("include_granted_scopes","true");
-  auth.searchParams.set("prompt","consent");
-  auth.searchParams.set("code_challenge",challenge);
-  auth.searchParams.set("code_challenge_method","S256");
- }else{
-  auth.searchParams.set("scope",GITHUB_SCOPE.join(" "));
-  auth.searchParams.set("allow_signup","true");
- }
- return Response.redirect(auth.toString(),302);
-}
-async function finishOAuth(request,env,db,user,provider){
- const url=new URL(request.url),state=String(url.searchParams.get("state")||""),code=String(url.searchParams.get("code")||"");
- const origin=publicOrigin(request,env);
- const fail=reason=>Response.redirect(origin+"/?connector=error&reason="+encodeURIComponent(reason),302);
- if(url.searchParams.get("error"))return fail("oauth_denied");
- if(!state||!code||state.length>256||code.length>2048)return fail("oauth_response_invalid");
- const stateHash=b64url(await sha256(state));
- const row=await db.prepare("SELECT state_hash,user_id,provider,connector_id,verifier_cipher,verifier_iv,expires_at FROM ai_connector_oauth_states WHERE state_hash=?1 AND user_id=?2 AND provider=?3")
-  .bind(stateHash,user.id,provider).first();
- if(!row)return fail("oauth_state_invalid");
- await db.prepare("DELETE FROM ai_connector_oauth_states WHERE state_hash=?1").bind(stateHash).run();
- if(Number(row.expires_at)<Date.now())return fail("oauth_state_expired");
- let verifier;
- try{verifier=(await decryptValue(env,row.verifier_cipher,row.verifier_iv)).verifier;}catch{return fail("oauth_state_invalid");}
- const redirectUri=origin+"/api/ai/connectors/"+provider+"/callback";
- const tokenUrl=provider==="google"?"https://oauth2.googleapis.com/token":"https://github.com/login/oauth/access_token";
- const form={client_id:String(provider==="google"?env.GOOGLE_CLIENT_ID:env.GITHUB_OAUTH_CLIENT_ID),
-  client_secret:String(provider==="google"?env.GOOGLE_CLIENT_SECRET:env.GITHUB_OAUTH_CLIENT_SECRET),code,redirect_uri:redirectUri};
- if(provider==="google"){form.grant_type="authorization_code";form.code_verifier=verifier;}
- const tokenResponse=await fetch(tokenUrl,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",accept:"application/json"},
-  body:new URLSearchParams(form),signal:AbortSignal.timeout(18000),cache:"no-store"});
- const tokenData=await tokenResponse.json().catch(()=>({}));
- if(!tokenResponse.ok||!tokenData.access_token)return fail("oauth_token_exchange_failed");
- let accountEmail="",accountId="",scopeList=[];
- if(provider==="google"){
-  const profile=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{headers:{authorization:"Bearer "+tokenData.access_token},
-   signal:AbortSignal.timeout(12000),cache:"no-store"});
-  const identity=await profile.json().catch(()=>({}));
-  if(!profile.ok||!identity.sub)return fail("oauth_identity_failed");
-  accountEmail=String(identity.email||"").slice(0,254);
-  accountId=String(identity.sub);
-  scopeList=String(tokenData.scope||"").split(/\s+/).filter(Boolean);
-  if(!scopeList.length)scopeList=["openid","email","profile",...GOOGLE_SCOPE[row.connector_id]];
- }else{
-  const profile=await fetch("https://api.github.com/user",{headers:{authorization:"Bearer "+tokenData.access_token,accept:"application/vnd.github+json",
-   "x-github-api-version":"2022-11-28","user-agent":"ARYANZZ-AI"},signal:AbortSignal.timeout(12000),cache:"no-store"});
-  const identity=await profile.json().catch(()=>({}));
-  if(!profile.ok||!identity.id)return fail("oauth_identity_failed");
-  accountEmail=String(identity.email||identity.login||"").slice(0,254);
-  accountId=String(identity.id);
-  scopeList=String(tokenData.scope||"").split(/[,\s]+/).filter(Boolean);
-  if(!scopeList.length)scopeList=GITHUB_SCOPE;
- }
- const existing=await connectionRow(db,user.id,provider);
- let previous={};
- if(existing){try{previous=await decryptValue(env,existing.token_cipher,existing.token_iv);}catch{}}
- if(provider==="google"&&previous.refresh_token&&!tokenData.refresh_token)tokenData.refresh_token=previous.refresh_token;
- const scopes=scopeSet(existing);
- for(const item of scopeList)scopes.add(item);
- const token={access_token:tokenData.access_token,refresh_token:tokenData.refresh_token||previous.refresh_token||null,
-  expires_at:tokenData.expires_in?Date.now()+Math.max(60,Number(tokenData.expires_in))*1000:0,
-  token_type:tokenData.token_type||"Bearer",account_id:accountId};
- const encrypted=await encryptValue(env,token);
- await db.prepare("INSERT INTO ai_connector_connections(user_id,provider,account_email,scopes_json,token_cipher,token_iv,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(user_id,provider) DO UPDATE SET account_email=excluded.account_email,scopes_json=excluded.scopes_json,token_cipher=excluded.token_cipher,token_iv=excluded.token_iv,updated_at=excluded.updated_at")
-  .bind(user.id,provider,accountEmail,JSON.stringify([...scopes]),encrypted.cipher,encrypted.iv,Date.now()).run();
- return Response.redirect(origin+"/?connector=connected&service="+encodeURIComponent(row.connector_id),302);
-}
 async function disconnectRequest(request,env,db,user){
  const url=new URL(request.url);
  if(request.headers.get("origin")!==url.origin)return json({ok:false,error:"Origin ditolak."},403);
