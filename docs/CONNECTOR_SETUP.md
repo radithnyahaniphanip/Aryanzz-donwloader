@@ -40,7 +40,7 @@ The runtime requests read:user, user:email, and public_repo. This supports publi
 ## Supported actions in this version
 
 - Gmail: search messages, read a message, send an email after confirmation.
-- Google Drive: search files by name.
+- Google Drive: search files by name, create a text file after confirmation.
 - Google Calendar: list events, create an event after confirmation.
 - Google Sheets: read a range, update up to 200 cells after confirmation.
 - GitHub: search public repositories, create an issue after confirmation.
