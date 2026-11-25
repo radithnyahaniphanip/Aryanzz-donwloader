@@ -7,6 +7,12 @@ on:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
       - ".github/workflows/aryanzz-tube-android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/aryanzz-tube/**"
+      - "tests/aryanzz-tube-smoke.mjs"
+      - ".github/workflows/aryanzz-tube-android.yml"
   workflow_dispatch:
 
 permissions:
@@ -65,6 +71,13 @@ jobs:
             fi
             echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
           fi
+      - name: Require stable signing for main branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ "$ARYANZZ_BUILD_VARIANT" != "release" ]; then
+            echo "::error::Main branch production builds require the stable Android signing key."
+            exit 1
+          fi
       - name: Build installable APK
         run: |
           if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
@@ -116,7 +129,7 @@ jobs:
           retention-days: 14
       - name: Install and launch on Android emulator
         id: emulator_qa
-        timeout-minutes: 5
+        timeout-minutes: 8
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -125,7 +138,8 @@ jobs:
           arch: x86_64
           profile: pixel_2
           force-avd-creation: true
-          emulator-boot-timeout: 240
+          emulator-boot-timeout: 360
+          disable-linux-hw-accel: false
           disable-spellchecker: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
@@ -140,9 +154,10 @@ jobs:
         run: |
           echo "## Emulator QA warning" >> "$GITHUB_STEP_SUMMARY"
           echo "The hosted Android emulator did not complete its boot/install smoke test within the CI time budget." >> "$GITHUB_STEP_SUMMARY"
-          echo "The APK passed source/privacy checks, release signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
+          echo "The APK passed source/privacy checks, signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
+          echo "Production release publication was withheld because emulator QA did not pass." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish signed APK for in-app updates
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.emulator_qa.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
