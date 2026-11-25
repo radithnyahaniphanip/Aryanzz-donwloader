@@ -25,7 +25,8 @@ const catalogHtml = `
 
 const catalog = parseCatalogCards(catalogHtml);
 assert.equal(catalog.length, 2, "Both series and search-result cards must be parsed");
-assert.equal(catalog[0].title, "Renegade Immortal Episode 168");
+assert.equal(catalog[0].title, "Renegade Immortal");
+assert.equal(catalog[0].latestTitle, "Renegade Immortal Episode 168");
 assert.equal(catalog[0].episode, "Ep 168");
 assert.equal(catalog[0].language, "Sub");
 assert.equal(catalog[0].type, "Donghua");
