@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('aryanzz-pr-{0}', github.event.pull_request.number) || 'aryanzz-cloudflare-production' }}
@@ -288,6 +289,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_BUILDS_API_TOKEN: ${{ secrets.CLOUDFLARE_BUILDS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node --input-type=module <<'NODE'
           import {spawnSync} from "node:child_process";
@@ -296,12 +300,28 @@ jobs:
           const token=process.env.CLOUDFLARE_BUILDS_API_TOKEN||deployToken;
           if(!account||!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment credentials");process.exit(0);}
           console.log("CF_BUILDS_TOKEN_SOURCE",process.env.CLOUDFLARE_BUILDS_API_TOKEN?"dedicated-user-scoped-token":"existing-deployment-token");
-          const builds=[
-            "c68959e5-be67-4e61-96d4-ec9ce0cd6e4c",
-            "8144c671-1d64-420b-8912-f40f968743bd",
-            "7b10fdb0-3490-4307-8c43-3c20df096bc4",
-            "67e1ed2d-b024-480a-9778-ad25ace011cf"
-          ];
+          const builds=new Set([
+            "8144c671-1d64-420b-8912-f40f968743bd"
+          ]);
+          const githubToken=process.env.GITHUB_TOKEN;
+          const repository=process.env.GITHUB_REPOSITORY;
+          const headSha=process.env.PR_HEAD_SHA;
+          if(githubToken&&repository&&headSha){
+            try{
+              const response=await fetch("https://api.github.com/repos/"+repository+"/commits/"+headSha+"/check-runs?per_page=100",{
+                headers:{Authorization:"Bearer "+githubToken,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
+                signal:AbortSignal.timeout(12000)
+              });
+              const data=await response.json().catch(()=>({}));
+              let discovered=0;
+              for(const check of Array.isArray(data.check_runs)?data.check_runs:[]){
+                if(!String(check.name||"").includes("Workers Builds")||!check.details_url)continue;
+                const match=String(check.details_url).match(/\/builds\/([0-9a-f-]{36})(?:$|[?#])/i);
+                if(match){builds.add(match[1]);discovered++;}
+              }
+              console.log("CF_BUILD_ID_DISCOVERY",JSON.stringify({http:response.status,discovered,total:builds.size}));
+            }catch(error){console.log("CF_BUILD_ID_DISCOVERY_ERROR",redact(error?.message||error));}
+          }
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
           const redact=value=>String(value??"")
             .replace(/Bearer\s+[^\s"'<>]+/gi,"Bearer [REDACTED]")
