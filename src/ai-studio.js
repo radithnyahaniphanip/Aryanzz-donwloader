@@ -318,8 +318,10 @@ async function runSmartText(env,profile,effort,messages,system,{codeTask=false,q
    options.messages[0].content+=" Gunakan rencana berikut sebagai catatan tugas, verifikasi sendiri asumsi dan jangan menyalinnya mentah: "+outline.text.slice(0,1500);
   }catch(error){console.warn("[ARYANZZ_AI] optional_planning_skipped",error?.category||aiErrorCategory(error));}
  }
- const fallbackEngine=profile.engine==="@cf/google/gemma-4-26b-a4b-it"?
-  "@cf/openai/gpt-oss-20b":"@cf/google/gemma-4-26b-a4b-it";
+ // Public unified chat must never switch to a different engine on failure.
+ const fallbackEngine=isUnmeteredChatProfile(profile)?null:
+  profile.engine==="@cf/google/gemma-4-26b-a4b-it"?
+   "@cf/openai/gpt-oss-20b":"@cf/google/gemma-4-26b-a4b-it";
  const draft=await runChatInference(env,profile.engine,options,{
   // Disclose the serving engine when the selected premium primary is unavailable.
   fallback:fallbackEngine,fast:effort.id==="low"||quickTask,strictBudget:true
