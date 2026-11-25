@@ -474,6 +474,29 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
   }catch{}
   return json({ok:true,platform:"spotify",type:"audio",mediaMode:"audio",title,artist,thumbnail,embedUrl,externalUrl,spotifyType:kind,spotifyId:id,providerName:"Spotify official embed",provider:"Spotify Embed Player",providerReady:true,directDownloadAvailable:false,formats:[],message:"Pemutar resmi Spotify siap. Login Spotify mungkin diperlukan; sebagian konten hanya menyediakan cuplikan sesuai kebijakan Spotify."});
 }
+async function verifiedScraprMp4Fallback(rawUrl,requestUrl,env,platform,timeoutMs=11000){
+  const scraped=await resolveScraprMediaFallback(rawUrl,env,platform,timeoutMs);
+  if(!scraped?.downloads?.length)return null;
+  const media=scraped.downloads
+    .filter(item=>!/image|photo|thumbnail/i.test(String(item.type||"")+" "+String(item.quality||"")))
+    .map(item=>({type:"video",label:(item.quality||"MP4")+" · Scrapr",quality:item.quality,url:item.url}));
+  if(!media.length)return null;
+  const mapped=freeProviderMediaInfo({normalized:{title:scraped.title,thumbnail:scraped.thumbnail,media}},rawUrl,requestUrl);
+  const candidates=(mapped?.formats||[]).filter(item=>item.mode==="video"&&!item.videoOnly&&item.ext==="mp4"&&item.downloadUrl);
+  for(const item of candidates.slice(0,5)){
+    try{
+      const probe=new URL(item.downloadUrl);probe.searchParams.set("probe","1");
+      const response=await socialMediaFile(new Request(probe.href));
+      const proof=await response.json().catch(()=>({}));
+      if(response.ok&&proof.valid===true&&proof.mimeType==="video/mp4"&&proof.extension==="mp4"){
+        return json({...mapped,ok:true,providerName:"Scrapr verified MP4 fallback",
+          provider:scraped.provider,fallbackUsed:true,scraprMethod:scraped.method,
+          directDownloadAvailable:true,formats:[{...item,ext:"mp4",mimeType:"video/mp4",verified:true}]});
+      }
+    }catch{}
+  }
+  return null;
+}
 async function platformMediaInfo(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const raw=String(body?.url||"").trim();
@@ -484,12 +507,23 @@ async function platformMediaInfo(request,env){
   if(parsed.protocol==="http:"&&platformEntry)parsed.protocol="https:";
   if(!platformEntry)return json({ok:false,error:"GAGAL — domain tautan tidak dikenali sebagai platform yang didukung."},400);
   const key=platformEntry.providerKey;
+  const requestedMp4=String(body?.format||body?.mediaFormat||"").toLowerCase()==="mp4";
   const expected=String(body?.expectedPlatform||"").toLowerCase();
   if(!expected||expected==="all")return json({ok:false,error:"Pilih satu platform khusus. AI Search lintas platform tidak menggunakan endpoint unduhan ini."},400);
   const expectedEntry=PLATFORM_CATALOG_BY_ID.get(expected);
   if(key==="aio"){
     if(!expectedEntry||expectedEntry.id!==platformEntry.id)return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
     const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+    // Generic catalogue platforms can still use a verified Scrapr MP4 method
+    // when the public page exposes metadata but no complete progressive file.
+    if(requestedMp4&&["reddit","bilibili"].includes(platformEntry.id)){
+      const data=await original.clone().json().catch(()=>({}));
+      const hasMp4=Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="video"&&item?.ext==="mp4"&&!item?.videoOnly&&item?.downloadUrl);
+      if(hasMp4||data.isLive||data.isUpcoming)return original;
+      const recovered=await verifiedScraprMp4Fallback(parsed.href,request.url,env,platformEntry.id,body?.fast===true?6500:11000);
+      if(recovered)return recovered;
+      return original;
+    }
     // Bandcamp may block the generic page extractor; check the two existing
     // Scrapr audio providers, but surface only actual audio bytes.
     if(platformEntry.id!=="bandcamp")return original;
@@ -524,12 +558,19 @@ async function platformMediaInfo(request,env){
   // Only rescue failed PUBLIC posts. Never override a valid native result,
   // login/private/DRM errors, or live-stream status.
   const withScraprRescue=async original=>{
-    if(!["tiktok","instagram","threads","soundcloud"].includes(key))return original;
     const originalData=await original.clone().json().catch(()=>({}));
+    const hasCompleteMp4=Array.isArray(originalData?.formats)&&originalData.formats.some(item=>
+      item?.mode==="video"&&item?.ext==="mp4"&&!item?.videoOnly&&item?.downloadUrl);
+    const hasAnyMedia=Array.isArray(originalData?.formats)&&originalData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
     if(original.status===401||original.status===403||originalData?.errorType==="login_required"
       ||originalData?.isLive||originalData?.isUpcoming
-      ||(original.ok&&Array.isArray(originalData?.formats)
-        &&originalData.formats.some(item=>item?.mode==="video"||item?.mode==="audio")))return original;
+      ||(requestedMp4?hasCompleteMp4:hasAnyMedia))return original;
+    const rescuePlatforms=["tiktok","instagram","threads","soundcloud","facebook","twitter","pinterest","bandcamp","bilibili"];
+    if(!rescuePlatforms.includes(key))return original;
+    if(requestedMp4){
+      const recovered=await verifiedScraprMp4Fallback(parsed.href,request.url,env,key,body?.fast===true?6500:11000);
+      return recovered||original;
+    }
     const scraped=await resolveScraprMediaFallback(parsed.href,env,key,body?.fast===true?6500:11000);
     if(!scraped)return original;
     const media=scraped.downloads.map(item=>{
@@ -566,13 +607,15 @@ async function platformMediaInfo(request,env){
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
   if(body?.fast===true||key==="threads")return withScraprRescue(primary);
   const primaryData=await primary.clone().json().catch(()=>({}));
-  const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-  if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
+  const primaryHasAnyMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
+  const primaryHasMp4=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"&&item?.ext==="mp4"&&!item?.videoOnly&&item?.downloadUrl);
+  if((requestedMp4?primaryHasMp4:primaryHasAnyMedia)||primaryData?.isLive||primaryData?.isUpcoming)return primary;
   try{
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
     const fallbackData=await fallback.clone().json().catch(()=>({}));
-    const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-    if(fallbackHasMedia)return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
+    const fallbackHasAnyMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
+    const fallbackHasMp4=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"&&item?.ext==="mp4"&&!item?.videoOnly&&item?.downloadUrl);
+    if(requestedMp4?fallbackHasMp4:fallbackHasAnyMedia)return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
     if(fallbackData?.isLive||fallbackData?.isUpcoming)return fallback;
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
