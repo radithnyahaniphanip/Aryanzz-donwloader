@@ -2395,12 +2395,19 @@ function socialNetworkPlan(selected=0){
       };
       updateLinkKindEvidence(0);
       if(selectedPlatform==="spotify"&&info?.embedUrl){
-        // Spotify exposes public metadata, not unrestricted audio bytes. Never
-        // send the user to Spotify or pretend its protected stream is an MP3.
+        // Render only Spotify's official embed. A public embed is playback,
+        // not a downloadable MP3 stream; protected audio is never fabricated.
         if(!document.getElementById("aryAudioResultCss")){
           const sheet=make("link");sheet.id="aryAudioResultCss";sheet.rel="stylesheet";
-          sheet.href="/audio-result-clean.css?v=2.7";document.head.append(sheet);
+          sheet.href="/audio-result-clean.css?v=2.8";document.head.append(sheet);
         }
+        let spotifyEmbed=null;
+        try{
+          const candidate=new URL(String(info.embedUrl||""));
+          if(candidate.protocol==="https:"&&candidate.origin==="https://open.spotify.com"&&
+             candidate.pathname.startsWith("/embed/")&&!candidate.username&&!candidate.password)
+            spotifyEmbed=candidate;
+        }catch{}
         box.replaceChildren();
         const card=make("section","ary-audio-v2");
         const head=make("div","ary-audio-v2-head");
@@ -2410,14 +2417,27 @@ function socialNetworkPlan(selected=0){
           cover.alt="Sampul lagu";cover.loading="lazy";head.append(cover);
         }else head.append(make("span","ary-audio-v2-placeholder","♫"));
         const details=make("div","ary-audio-v2-info");
-        details.append(make("span","ary-audio-v2-source","METADATA AUDIO"),
+        details.append(make("span","ary-audio-v2-source","SPOTIFY · PEMUTAR RESMI"),
           make("h3","ary-audio-v2-title",info.title||"Audio"));
         if(String(info.artist||"").trim())details.append(make("small","ary-audio-v2-artist",info.artist));
         head.append(details);
-        const note=make("p","muted","Sumber ini hanya menyediakan metadata publik, bukan file MP3 yang dapat diunduh. Cari rekaman publik yang cocok di ARYANZZ; hasilnya akan diperiksa sebelum diunduh.");
-        const search=make("button","primary ary-audio-v2-find","⌕ Cari sumber MP3 di ARYANZZ");
+        const player=make("div","ary-audio-v2-player");
+        if(spotifyEmbed){
+          const frame=make("iframe","ary-audio-v2-spotify-frame");
+          frame.src=spotifyEmbed.href;
+          frame.title="Pemutar resmi Spotify · "+String(info.title||"Audio").slice(0,120);
+          frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";
+          frame.allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+          frame.allowFullscreen=true;
+          player.setAttribute("aria-label","Pemutar resmi Spotify");
+          player.append(frame);
+        }else player.hidden=true;
+        const note=make("p","muted",spotifyEmbed
+          ?"Putar langsung di pemutar resmi Spotify di dalam ARYANZZ. Lagu penuh mungkin memerlukan akun Spotify. File MP3 dari stream terlindungi tidak dapat diambil; kamu bisa mencari rekaman publik yang dapat diunduh."
+          :"URL pemutar Spotify tidak lolos validasi keamanan. Buka ulang tautan Spotify untuk mencoba lagi.");
+        const search=make("button","primary ary-audio-v2-find","⌕ Cari sumber MP3 publik di ARYANZZ");
         const status=make("small","ary-audio-v2-status","");
-        search.type="button";
+        search.type="button";search.disabled=!spotifyEmbed;
         search.addEventListener("click",()=>{
           const query=[info.title,info.artist].filter(Boolean).join(" ").trim();
           if(!query){status.textContent="Masukkan judul lagu tertentu untuk mencari sumber audio publik.";return;}
@@ -2427,7 +2447,9 @@ function socialNetworkPlan(selected=0){
           status.textContent="Mencari sumber audio publik di ARYANZZ…";
           window.aryanzzFindAudioByTitle(query,"all");
         });
-        card.append(head,note,search,status);box.append(card);return;
+        card.append(head);
+        if(spotifyEmbed)card.append(player);
+        card.append(note,search,status);box.append(card);return;
       }
       const isTikTokResolvedPhotoPost=isTikTokPlatform&&/\/photo\//i.test(String(info?.canonicalUrl||""));
       const hasAnyFormat=Array.isArray(info.formats)&&info.formats.length>0;
