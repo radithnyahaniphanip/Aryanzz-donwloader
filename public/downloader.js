@@ -2390,12 +2390,11 @@ function socialNetworkPlan(selected=0){
       };
       updateLinkKindEvidence(0);
       if(selectedPlatform==="spotify"&&info?.embedUrl){
-        // Spotify metadata does not expose downloadable full-track MP3 files.
-        // Keep the UI compact and route optional discovery through title search,
-        // never mislabel a different recording as the Spotify original.
+        // Spotify exposes public metadata, not unrestricted audio bytes. Never
+        // send the user to Spotify or pretend its protected stream is an MP3.
         if(!document.getElementById("aryAudioResultCss")){
           const sheet=make("link");sheet.id="aryAudioResultCss";sheet.rel="stylesheet";
-          sheet.href="/audio-result-clean.css?v=2.6";document.head.append(sheet);
+          sheet.href="/audio-result-clean.css?v=2.7";document.head.append(sheet);
         }
         box.replaceChildren();
         const card=make("section","ary-audio-v2");
@@ -2404,54 +2403,26 @@ function socialNetworkPlan(selected=0){
         if(/^https:\/\//i.test(art)){
           const cover=make("img","ary-audio-v2-cover");cover.src=art;
           cover.alt="Sampul lagu";cover.loading="lazy";head.append(cover);
-        }else{
-          head.append(make("span","ary-audio-v2-placeholder","♫"));
-        }
+        }else head.append(make("span","ary-audio-v2-placeholder","♫"));
         const details=make("div","ary-audio-v2-info");
-        details.append(
-          make("span","ary-audio-v2-source","SPOTIFY · AUDIO"),
-          make("h3","ary-audio-v2-title",info.title||"Audio Spotify")
-        );
+        details.append(make("span","ary-audio-v2-source","METADATA AUDIO"),
+          make("h3","ary-audio-v2-title",info.title||"Audio"));
         if(String(info.artist||"").trim())details.append(make("small","ary-audio-v2-artist",info.artist));
         head.append(details);
-        const actions=make("div","ary-audio-v2-actions");
-        // Spotify embeds own the (+), (•••) and "Preview" UI and may limit playback.
-        // Do not disguise or crop those official controls: open Spotify in its
-        // legitimate player instead; in-page full playback requires playable bytes.
-        const play=make("a","primary ary-audio-v2-play","▶ Putar di Spotify");
-        play.href=info.externalUrl||url.href;
-        play.target="_blank";play.rel="noopener noreferrer";
-        const isCollection=["playlist","album","show"].includes(info.spotifyType);
-        play.textContent="▶ Putar";play.setAttribute("aria-label","Putar di Spotify");
-        if(isCollection){
-          const browse=make("button","tag ary-audio-v2-list","♫ Pilih lagu");
-          browse.type="button";
-          browse.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
-          actions.append(play,browse);
-        }else{
-          const download=make("button","tag ary-audio-v2-find","⬇ Download MP3");
-          download.type="button";
-          const status=make("small","ary-audio-v2-status","");
-          status.hidden=true;status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-          if(info.offlineMetadataOnly||window.ARYANZZ_NETWORK_MODE==="offline"){
-            status.hidden=false;
-            status.textContent="Info tersimpan · MP3 baru memerlukan Online.";
+        const note=make("p","muted","Sumber ini hanya menyediakan metadata publik, bukan file MP3 yang dapat diunduh. Cari rekaman publik yang cocok di ARYANZZ; hasilnya akan diperiksa sebelum diunduh.");
+        const search=make("button","primary ary-audio-v2-find","⌕ Cari sumber MP3 di ARYANZZ");
+        const status=make("small","ary-audio-v2-status","");
+        search.type="button";
+        search.addEventListener("click",()=>{
+          const query=[info.title,info.artist].filter(Boolean).join(" ").trim();
+          if(!query){status.textContent="Masukkan judul lagu tertentu untuk mencari sumber audio publik.";return;}
+          if(typeof window.aryanzzFindAudioByTitle!=="function"){
+            status.textContent="Pencarian audio belum siap. Buka menu Smart Search dan pilih Audio / MP3.";return;
           }
-          download.addEventListener("click",async()=>{
-            status.hidden=false;
-            if(!window.ARYANZZAudioMP3?.downloadSmart){
-              status.textContent="Mesin MP3 belum dimuat. Muat ulang halaman.";return;
-            }
-            await window.ARYANZZAudioMP3.downloadSmart({
-              url:url.href,title:info.title,artist:info.artist,platform:"spotify"
-            },download,status,192);
-          });
-          actions.append(play,download);
-          card.append(head,actions,status);
-        }
-        if(isCollection)card.append(head,actions);
-        box.append(card);
-        return;
+          status.textContent="Mencari sumber audio publik di ARYANZZ…";
+          window.aryanzzFindAudioByTitle(query,"all");
+        });
+        card.append(head,note,search,status);box.append(card);return;
       }
       const isTikTokResolvedPhotoPost=isTikTokPlatform&&/\/photo\//i.test(String(info?.canonicalUrl||""));
       const hasAnyFormat=Array.isArray(info.formats)&&info.formats.length>0;
@@ -2740,9 +2711,13 @@ function socialNetworkPlan(selected=0){
             url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
           },downloadButton,feedback,192));
           audioCard.append(downloadButton,feedback);
-          const sourceLink=make("a","ary-audio-source-link","▶ Putar di "+(catalogPlatform?.name||"platform asal"));
-          sourceLink.href=info.externalUrl||url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
-          audioCard.append(sourceLink);
+          const playableAudio=(info.formats||[]).find(item=>
+            item?.mode==="audio"&&typeof item.previewUrl==="string"&&item.previewUrl.startsWith("/api/social-file"));
+          if(playableAudio){
+            window.ARYANZZAudioMP3?.mountPlayer?.(audioCard,new URL(playableAudio.previewUrl,location.origin).href,{
+              title:info.title,thumbnail:info.thumbnail,platform:catalogPlatform?.name||selectedPlatform
+            });
+          }
           return;
         }
         if(isYouTube){
@@ -2756,8 +2731,7 @@ function socialNetworkPlan(selected=0){
               ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
               :"Resolusi yang tersedia akan muncul di menu kualitas di bawah.")
           );
-          const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
-          original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
+          // Preview stays embedded inside ARYANZZ; no external platform redirect.
           // Even without a public Hybrid stream, offer YouTube preview and
           // the real Railway server that can combine video with audio.
           const videoId=url.hostname.toLowerCase().includes("youtu.be")
