@@ -275,6 +275,7 @@ function validateAction(action,args){
   const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
   if((timeMin&&!explicitOffset(timeMin))||(timeMax&&!explicitOffset(timeMax)))return fail("Waktu kalender harus menyertakan zona waktu, misalnya +07:00 untuk WIB.");
   const now=Date.now(),start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
+  if((timeMin&&!Number.isFinite(start))||(timeMax&&!Number.isFinite(end)))return fail("Tanggal kalender tidak valid.");
   const from=Number.isFinite(start)?start:now,to=Number.isFinite(end)?end:now+7*86400000;
   if(from>=to||to-from>93*86400000)return fail("Rentang kalender harus valid dan maksimal 93 hari.");
   const query=typeof args.query==="string"?cleanString(args.query,100):null;
