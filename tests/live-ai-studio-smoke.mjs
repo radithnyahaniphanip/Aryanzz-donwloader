@@ -10,14 +10,17 @@ assert.equal(status.ready,true,"Cloudflare Workers AI must be bound to productio
 assert.equal(status.conversationHistory,true,"Authenticated AI conversation history must be available");
 assert.equal(status.imagesPermanent,false,"Do not claim image permanence without R2");
 assert.equal(status.mediaSetup?.video,true,"Configured local or premium video route must be available");
-if(status.localVisualOnly){
- assert.equal(status.videoEnabled,false,"Premium video stays disabled in local-only mode");
- assert.equal(status.videoModel,"railway-procedural");
- const creative=await fetch("https://scrapr-node-production.up.railway.app/creative/health",{cache:"no-store"});
- assert.equal(creative.status,200);
- const health=await creative.json();
- assert.equal(health.studio3dAnimation,true,"Production local renderer must support studio scenes");
-}else assert.equal(status.videoEnabled,true);
+// Public status deliberately avoids disclosing internal engine identifiers.
+// Verify the separately exposed, truthful local creative fallback instead.
+assert.equal(status.mediaSetup?.voice,true,"Voice route must be configured");
+assert.equal(status.mediaSetup?.music,true,"Music route must be configured");
+const creativeResponse=await get("/api/scrapr/creative/health");
+assert.equal(creativeResponse.status,200,"Local creative health route must be reachable");
+const creative=await creativeResponse.json();
+assert.equal(creative.connected,true,"Worker must reach the Railway creative renderer");
+assert.equal(creative.realFiles,true,"The local fallback must produce real files");
+assert.equal(creative.premiumVideoAI,false,"FFmpeg output must not be labelled premium generative video");
+assert.equal(creative.studio3dAnimation,true,"Production local renderer must support studio scenes");
 console.log("PASS: Workers AI, provider status, and D1 are active.");
 
 const guest=await get("/api/auth/guest/bootstrap");
