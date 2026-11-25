@@ -105,7 +105,7 @@ export async function handleAryanzzPublicAPI(request,env){
  if(!charged)return reply({ok:false,code:"ARYANZZ_CREDITS_EMPTY",error:"Kredit akun pemilik tidak mencukupi."},402);
  try{
   const maxTokens=Math.max(250,Math.min(2000,Number(body?.max_tokens)||900));
-  const selfKnowledge=asksAboutAryanzzModels(messages.at(-1)?.content)?aryanzzSelfKnowledge():"";
+  const selfKnowledge=asksAboutAryanzzModels(messages.at(-1)?.content)?aryanzzSelfKnowledge(messages.at(-1)?.content):"";
   const sharedSystem=DOLA_STYLE_PROMPT+" Kamu ARYANZZ AI. Jawab permintaan pengguna secara relevan dan akurat. "+selfKnowledge+" "+SECURITY_POLICY_PROMPT;
   const answer=provider==="aryanzz"?await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
    messages:[{role:"system",content:sharedSystem},...messages],
