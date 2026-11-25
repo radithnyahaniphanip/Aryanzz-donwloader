@@ -133,7 +133,8 @@ assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includ
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
 assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player.includes("setAllowFileAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep safe playback settings");
 assert.ok(player.includes("onPictureInPictureModeChanged") && player.includes("onUserLeaveHint") && player.includes("setAutoEnterEnabled(isPlaying)"), "Player must expose native mini-player behavior");
-assert.ok(player.includes("onStateChanged") && player.includes("AryanzzPlayer"), "Player must track actual playback state from the official player");
+assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
+assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
 assert.ok(app.includes('addNavItem("donghua", "◈", "Anime")') && app.includes('case "donghua": showDonghua(); break;'), "Native bottom navigation must expose the Anime tab");
 assert.ok(app.includes('DONGHUA_LATEST_URL = "https://anichin.ro/anime?order=update"'), "Anime tab must point to the configured latest-updated source catalogue");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void openDonghuaPage(String url)"), "Anime tab must expose catalogue, latest episodes, and schedule entry points");
