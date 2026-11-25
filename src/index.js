@@ -161,11 +161,46 @@ function freeProviderMediaInfo(data,rawUrl,requestUrl){
   const duration=Number(normalized?.duration||rawResult.duration||rawResult.video?.duration||0)||null;
   const width=Number(normalized?.width||normalized?.videoWidth||normalized?.video_width||normalized?.video?.width||rawResult.width||rawResult.video?.width||data?.width)||null;
   const height=Number(normalized?.height||normalized?.videoHeight||normalized?.video_height||normalized?.video?.height||rawResult.height||rawResult.video?.height||data?.height)||null;
+  const imageItems=mediaItems.filter(item=>{
+    const kind=String(item?.type||item?.kind||item?.label||"").toLowerCase();
+    const mime=String(item?.mimeType||item?.mime_type||item?.mime||"").toLowerCase();
+    const ext=String(item?.ext||item?.extension||"").toLowerCase();
+    return mime.startsWith("image/")||/image|photo|picture/.test(kind)||["jpg","jpeg","png","gif","webp","avif","bmp"].includes(ext);
+  });
+  const rawSlides=Array.isArray(normalized?.slides)?normalized.slides:
+    Array.isArray(normalized?.videoSlides)?normalized.videoSlides:
+    Array.isArray(normalized?.clips)?normalized.clips:
+    Array.isArray(rawResult.slides)?rawResult.slides:
+    Array.isArray(rawResult.videoSlides)?rawResult.videoSlides:[];
+  const slides=rawSlides.slice(0,35).map(item=>({
+    type:String(item?.type||item?.kind||item?.mode||"").slice(0,24),
+    mode:String(item?.mode||item?.type||item?.kind||"").slice(0,24),
+    title:String(item?.title||item?.desc||"").slice(0,100)
+  }));
+  const slideVideoCount=slides.filter(item=>["video","video/mp4","video/webm"].includes(String(item.type||item.mode).toLowerCase())).length;
+  const explicitVideoCount=Number(normalized?.videoCount||normalized?.video_count||normalized?.clipCount||rawResult.videoCount||rawResult.video_count||rawResult.clipCount||0)||0;
+  const videoCount=Math.max(explicitVideoCount,slideVideoCount);
+  const photoCount=Math.max(Number(normalized?.photoCount||normalized?.photo_count||normalized?.imageCount||rawResult.photoCount||rawResult.imageCount||0)||0,imageItems.length,
+    Array.isArray(normalized?.images)?normalized.images.length:0,
+    Array.isArray(normalized?.photos)?normalized.photos.length:0);
+  const isLive=[normalized?.isLive,normalized?.is_live,normalized?.liveNow,normalized?.live_now,rawResult.isLive,rawResult.is_live,rawResult.liveNow].some(value=>value===true||value===1||String(value).toLowerCase()==="true");
+  const isUpcoming=[normalized?.isUpcoming,normalized?.is_upcoming,rawResult.isUpcoming,rawResult.is_upcoming].some(value=>value===true||value===1||String(value).toLowerCase()==="true");
+  const isLiveArchive=[normalized?.isLiveArchive,normalized?.is_live_archive,normalized?.isReplay,normalized?.is_replay,rawResult.isLiveArchive,rawResult.is_live_archive].some(value=>value===true||value===1||String(value).toLowerCase()==="true");
+  const isVideoSlideshow=normalized?.isVideoSlideshow===true||normalized?.isVideoCarousel===true||rawResult.isVideoSlideshow===true||rawResult.isVideoCarousel===true||slideVideoCount>1;
+  const isCarousel=normalized?.isCarousel===true||normalized?.is_carousel===true||rawResult.isCarousel===true||photoCount>1;
+  const hasVideo=formats.some(item=>item.mode==="video"),hasAudio=formats.some(item=>item.mode==="audio");
+  const explicitKind=String(normalized?.contentKind||normalized?.content_kind||rawResult.contentKind||rawResult.content_kind||"").toLowerCase();
+  const contentKind=explicitKind||(
+    isLive?"live":isUpcoming?"upcoming-live":isLiveArchive?"live-replay":
+    isVideoSlideshow?"video-carousel":hasVideo&&photoCount>0?"mixed-video-photo":
+    photoCount>1?"photo-carousel":photoCount>0?"photo":hasVideo?"video":hasAudio?"audio":"unknown"
+  );
+  const mediaKinds=[hasVideo?"video":"",photoCount>0?"photo":"",hasAudio?"audio":"",isLive?"live":"",isLiveArchive?"live-replay":""].filter(Boolean);
   if(!formats.length)return null;
   formats.sort((a,b)=>a.mode===b.mode?(b.height-a.height):a.mode==="video"?-1:1);
   const platformKey=platformIdForUrl(rawUrl)||freePlatformKey(rawUrl);
   const mp4Formats=formats.filter(item=>item.mode==="video"&&!item.videoOnly&&["mp4","m4v"].includes(item.ext));
-  return {ok:true,providerName:"Public API",providerReady:true,provider:"Free public provider",platform:platformKey,title,filename:title,uploader,duration,thumbnail,width,height,aspectRatio:width&&height?width/height:null,type:formats.some(x=>x.mode==="video")?"video":"audio",formats,capabilities:{linkAccepted:true,preview:formats.some(item=>item.mode==="video"||item.mode==="audio"),mp4:mp4Formats.length>0,audio:formats.some(item=>item.mode==="audio"),mp4Qualities:[...new Set(mp4Formats.map(item=>item.height).filter(Boolean))]}};
+  return {ok:true,providerName:"Public API",providerReady:true,provider:"Free public provider",platform:platformKey,title,filename:title,uploader,duration,thumbnail,width,height,aspectRatio:width&&height?width/height:null,type:formats.some(x=>x.mode==="video")?"video":"audio",formats,slides,videoCount,photoCount,isCarousel,isVideoSlideshow,contentKind,mediaKinds,isLive,isUpcoming,isLiveArchive,capabilities:{linkAccepted:true,preview:formats.some(item=>item.mode==="video"||item.mode==="audio"),mp4:mp4Formats.length>0,audio:formats.some(item=>item.mode==="audio"),mp4Qualities:[...new Set(mp4Formats.map(item=>item.height).filter(Boolean))]}};
 }
 
 async function verifyTikTokPhotoVideoFormats(info,canonicalUrl){
@@ -2942,6 +2977,28 @@ function normalizeWeirdDlInstagramData(data,rawUrl,requestUrl){
   }
   return null;
 }
+async function fetchTikTokCanonicalPhotoPage(canonicalUrl,timeoutMs=11000){
+  const result=await fetchSocialPostHtml(canonicalUrl,timeoutMs);
+  const titleMatch=result.html.match(/<meta\\b[^>]*property=["']og:title["'][^>]*content=["']([^"']{1,300})["']/i)
+    ||result.html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+  const title=String(titleMatch?.[1]||"TikTok Photo Mode").replace(/&amp;/gi,"&").slice(0,240);
+  const parsed=extractSocialImageCandidates(result.html,result.url,"tiktok");
+  const discovered=extractTikTokPhotoProxyImages(result.html);
+  const candidates=[...parsed,...discovered];
+  const photoMode=candidates.filter(item=>{try{return /photomode-image/i.test(new URL(item.url).pathname)}catch{return false}});
+  const source=photoMode.length?photoMode:candidates;
+  const seen=new Set(),images=[];
+  for(const item of source){
+    const safe=safePublicMediaUrl(item?.url);if(!safe||seen.has(safe.href))continue;
+    const ext=imageExtensionFromUrl(safe.href)||"jpg";
+    if(!SOCIAL_IMAGE_EXTENSIONS.has(ext)&&! /photomode-image/i.test(safe.pathname))continue;
+    seen.add(safe.href);
+    images.push({url:safe.href,type:"image",ext,source:photoMode.length?"TikTok canonical Photo Mode page":"TikTok canonical public page"});
+    if(images.length>=35)break;
+  }
+  if(!images.length)throw new Error("Halaman TikTok canonical tidak memuat URL foto galeri publik.");
+  return {url:result.url,html:result.html,title,images};
+}
 async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const providerKey=freePlatformKey(rawUrl);
   const key=platformIdForUrl(rawUrl)||providerKey;
@@ -2964,14 +3021,31 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
     }).catch(()=>{}):Promise.resolve(),
     (async()=>{
       if(isTikTokPhotoRoute){
-        let page=null;
-        try{
-          const proxyData=await fetchTikTokPhotoEmbedProxy(canonicalUrl,Number(options.proxyTimeoutMs)||22000);
-          providerTitle=providerTitle||proxyData.title;
-          page={url:canonicalUrl,html:"",title:proxyData.title,images:proxyData.images};
-          if(options.diagnostics)options.diagnostics.value={source:"TikTok Photo Mode",proxy:{ok:true,source:proxyData.source,imageCount:proxyData.images.length}};
-        }catch(error){
-          if(options.diagnostics)options.diagnostics.value={source:"TikTok Photo Mode",proxy:{ok:false,error:String(error?.message||error).slice(0,200)}};
+        const [proxyResult,pageResult]=await Promise.allSettled([
+          fetchTikTokPhotoEmbedProxy(canonicalUrl,Number(options.proxyTimeoutMs)||22000),
+          fetchTikTokCanonicalPhotoPage(canonicalUrl,Number(options.timeoutMs)||11000)
+        ]);
+        const proxyData=proxyResult.status==="fulfilled"?proxyResult.value:null;
+        const canonicalPage=pageResult.status==="fulfilled"?pageResult.value:null;
+        const combined=[],seenPhotoUrls=new Set();
+        // Prefer the actual Photo Mode page's complete gallery, then fill gaps
+        // from the embed reader. Never treat the post cover as the whole carousel
+        // when photomode-image URLs are available.
+        for(const item of [...(canonicalPage?.images||[]),...(proxyData?.images||[])]){
+          const safe=safePublicMediaUrl(item?.url);if(!safe||seenPhotoUrls.has(safe.href))continue;
+          seenPhotoUrls.add(safe.href);combined.push({...item,url:safe.href,type:"image"});
+          if(combined.length>=35)break;
+        }
+        let page=combined.length?{
+          url:canonicalPage?.url||canonicalUrl,html:canonicalPage?.html||"",
+          title:canonicalPage?.title||proxyData?.title||"TikTok Photo Mode",images:combined
+        }:null;
+        if(options.diagnostics)options.diagnostics.value={
+          source:"TikTok Photo Mode",
+          canonicalPage:pageResult.status==="fulfilled"?{ok:true,imageCount:canonicalPage?.images?.length||0}:{ok:false,error:String(pageResult.reason?.message||pageResult.reason).slice(0,180)},
+          embedProxy:proxyResult.status==="fulfilled"?{ok:true,source:proxyData?.source,imageCount:proxyData?.images?.length||0}:{ok:false,error:String(proxyResult.reason?.message||proxyResult.reason).slice(0,180)}
+        };
+        if(!page?.images?.length){
           try{
             const photoData=await fetchTikTokPhotoImageData(canonicalUrl,Number(options.photoTimeoutMs)||7500);
             providerTitle=providerTitle||photoData.title;
