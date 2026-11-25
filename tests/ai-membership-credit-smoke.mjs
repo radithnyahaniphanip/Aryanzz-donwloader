@@ -189,8 +189,8 @@ assert.ok(aiBrowser.includes('post("music",{prompt:text,threadId:requestedThread
 assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,prompt:voiceScript?undefined:text,')&&
  aiBrowser.includes('model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"'),
  "Voice over must carry selected model plus either ready script or idea for script generation");
-assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
- "UI must select the plan's featured model on first entry");
+assert.ok(!aiBrowser.includes("catalog.access?.featuredModelId"),
+ "Unified chat must not select a different server model from the membership tier");
 for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
  "Throls Pro 3.7","Astrail 4.0","Ultra 4.4","HX Ultra 4.9",
  "Astra Rail","Zoux Ultra","Throx Folr","Hour Fix"])
