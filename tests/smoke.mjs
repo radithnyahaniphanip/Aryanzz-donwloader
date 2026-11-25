@@ -31,6 +31,7 @@ const ownerJs=file("../public/owner.js");
 const ownerCss=file("../public/owner.css");
 const audioStudioJs=file("../public/audio-studio.js");
 const audioStudioCss=file("../public/audio-studio.css");
+const workspaceLayoutJs=file("../public/workspace-layout.js");
 const ffmpegBootstrap=file("../public/ffmpeg-worker-bootstrap.js");
 const imageStudioJs=file("../public/image-studio.js");
 const imageStudioCss=file("../public/image-studio.css");
