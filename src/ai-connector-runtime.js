@@ -122,7 +122,7 @@ export async function connectorChatContext(env,db,userId){
 }
 export function connectorPlannerSystem(context){
  const rows=(context&&context.actions||[]).map(item=>({action:item.id,description:item.description,confirmationRequired:item.write}));
- const schemas={"gmail.search":"{query:string,maxResults?:1..10}","gmail.read":"{messageId:string}","gmail.send":"{to:string,subject:string,body:string}","drive.search":"{query:string}","drive.create_text_file":"{name:string,content:string}","calendar.list":"{timeMin?:ISO,timeMax?:ISO,query?:string}; jika waktu tidak ada, server memakai 7 hari ke depan","calendar.create":"{summary:string,start:ISO,end:ISO,description?:string,timeZone?:IANA}","sheets.read":"{spreadsheetId:string,range:string contoh Sheet1!A1:D10}","sheets.update":"{spreadsheetId:string,range:string,values:array}","github.repos.search":"{query:string}","github.issue.create":"{owner:string,repo:string,title:string,body?:string}"};
+ const schemas={"gmail.search":"{query:string,maxResults?:1..10}","gmail.read":"{messageId:string}","gmail.send":"{to:string,subject:string,body:string}","drive.search":"{query:string}","drive.create_text_file":"{name:string,content:string}","calendar.list":"{timeMin?:ISO8601-with-offset,timeMax?:ISO8601-with-offset,query?:string}; jika waktu tidak ada, server memakai 7 hari ke depan","calendar.create":"{summary:string,start:ISO8601-with-offset,end:ISO8601-with-offset,description?:string,timeZone?:IANA}; waktu tanpa offset ditolak, default zona Asia/Jakarta","sheets.read":"{spreadsheetId:string,range:string contoh Sheet1!A1:D10}","sheets.update":"{spreadsheetId:string,range:string,values:array}","github.repos.search":"{query:string}","github.issue.create":"{owner:string,repo:string,title:string,body?:string}"};
  return "Kamu perencana aksi konektor ARYANZZ. Pilih hanya aksi dari daftar yang diizinkan. Jangan membuat endpoint, URL, scope, konektor, atau nama aksi baru. Jangan bertindak untuk pertanyaan hipotetis. gmail.send hanya boleh dipilih bila pengguna secara eksplisit meminta email dikirim, bukan sekadar dibuatkan draf atau ditulis. drive.create_text_file hanya bila pengguna meminta file disimpan ke Drive. calendar.create hanya bila pengguna meminta acara dibuat di kalender. sheets.update hanya bila pengguna meminta perubahan data. github.issue.create hanya bila pengguna meminta issue dibuat. Jangan mengarang parameter wajib; jika kurang, kembalikan actions kosong. Aksi baca boleh dijalankan bila jelas diminta. Aksi tulis hanya diajukan sebagai proposal dan menunggu klik konfirmasi. Jangan meminta password, token, OTP, atau kredensial. Maksimal 2 aksi dan 1 aksi tulis. Kembalikan JSON murni tanpa Markdown: {\"actions\":[{\"action\":\"...\",\"args\":{...}}]}. Jika tidak ada aksi, kembalikan {\"actions\":[]}. Skema parameter: "+JSON.stringify(schemas)+". Aksi yang diizinkan: "+JSON.stringify(rows)+". Waktu saat ini UTC: "+new Date().toISOString()+". Zona waktu default kalender: Asia/Jakarta.";
 }
 export function isConnectorIntent(text){
@@ -262,6 +262,8 @@ function validateAction(action,args){
  }
  if(action==="calendar.list"){
   const timeMin=cleanString(args.timeMin,40),timeMax=cleanString(args.timeMax,40);
+  const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value);
+  if((timeMin&&!explicitOffset(timeMin))||(timeMax&&!explicitOffset(timeMax)))return fail("Waktu kalender harus menyertakan zona waktu, misalnya +07:00 untuk WIB.");
   const now=Date.now(),start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
   const from=Number.isFinite(start)?start:now,to=Number.isFinite(end)?end:now+7*86400000;
   if(from>=to||to-from>93*86400000)return fail("Rentang kalender harus valid dan maksimal 93 hari.");
@@ -270,6 +272,8 @@ function validateAction(action,args){
  }
  if(action==="calendar.create"){
   const summary=cleanString(args.summary,180),start=cleanString(args.start,40),end=cleanString(args.end,40);
+  const explicitOffset=value=>typeof value==="string"&&/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value);
+  if(!explicitOffset(start)||!explicitOffset(end))return fail("Waktu mulai dan selesai harus menyertakan zona waktu, misalnya +07:00 untuk WIB.");
   const startMs=Date.parse(start||""),endMs=Date.parse(end||"");
   if(!summary||!Number.isFinite(startMs)||!Number.isFinite(endMs)||startMs>=endMs||endMs-startMs>31*86400000)return fail("Acara memerlukan judul dan waktu mulai/selesai yang valid.");
   const description=typeof args.description==="string"?args.description.slice(0,2000):"";
