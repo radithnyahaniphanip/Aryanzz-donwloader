@@ -129,6 +129,38 @@ jobs:
                 error:String(item.error||"").slice(0,180)
               })):[]
             }));
+            const rangeProbe=async(kind,format)=>{
+              if(!format?.url){console.log("LIVE_YOUTUBE_RANGE_PROBE",kind,"skipped-no-direct-url");return;}
+              try{
+                const direct=new URL(format.url);
+                const allowed=direct.protocol==="https:"&&(
+                  direct.hostname.endsWith("googlevideo.com")||
+                  direct.hostname.includes("youtube")||
+                  direct.hostname.includes("piped")||
+                  direct.hostname.includes("invidious")
+                );
+                if(!allowed){console.log("LIVE_YOUTUBE_RANGE_PROBE",kind,"skipped-untrusted-host");return;}
+                const rangeResponse=await fetch(direct,{headers:{Range:"bytes=0-1023",Accept:"*/*"},signal:signal(15000),redirect:"follow"});
+                let bytes=0;
+                if(rangeResponse.body){
+                  const reader=rangeResponse.body.getReader();
+                  try{const first=await reader.read();bytes=first.value?.byteLength||0;}finally{await reader.cancel().catch(()=>{});}
+                }
+                console.log("LIVE_YOUTUBE_RANGE_PROBE",JSON.stringify({
+                  kind,http:rangeResponse.status,bytesRead:bytes,
+                  contentType:rangeResponse.headers.get("content-type"),
+                  contentRange:rangeResponse.headers.get("content-range"),
+                  acceptRanges:rangeResponse.headers.get("accept-ranges"),
+                  host:direct.hostname,ext:format.ext||null,
+                  height:Number(format.height)||null,videoOnly:Boolean(format.videoOnly),
+                  hasAudio:format.hasAudio===true
+                }));
+              }catch(error){console.log("LIVE_YOUTUBE_RANGE_PROBE_ERROR",kind,String(error?.message||error).slice(0,200));}
+            };
+            const videoCandidate=mp4Formats.find(item=>Number(item.height)===1080)||mp4Formats.find(item=>Number(item.height)===720)||mp4Formats[0];
+            const audioCandidate=formats.find(item=>item.mode==="audio"&&["m4a","mp4"].includes(String(item.ext||"").toLowerCase()))||formats.find(item=>item.mode==="audio");
+            await rangeProbe("video-mp4",videoCandidate);
+            await rangeProbe("audio-source",audioCandidate);
             if(!response.ok||data.videoId!=="jzLN5gpR-Ac"||!data.providerReady||!videoFormats.length)process.exitCode=1;
           }catch(error){
             console.log("LIVE_YOUTUBE_LINK_PROBE_ERROR",String(error?.message||error).slice(0,300));
