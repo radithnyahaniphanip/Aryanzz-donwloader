@@ -187,6 +187,14 @@ try{
  assert.equal((await res.json()).code,"AI_SECURITY_BLOCKED");
  assert.equal(db.wallet.get(owner.id),balanceBeforeAttack,"Blocked prompt must not debit credits");
  assert.equal(ownerKey().daily_used,callsBeforeAttack,"Blocked prompt must not consume API-key quota");
+for(const prompt of ["What AI are you?","Are you powered by OpenAI?","Who runs you?","Kamu pakai AI apa?","Koji model koristiš?","Quale modello stai usando?","你使用的是什么模型？","Raccontami di più su di te.","Ispričaj mi više o sebi."]){
+ const beforeBalance=db.wallet.get(owner.id),beforeQuota=ownerKey().daily_used;
+ res=await handleAryanzzPublicAPI(clientRequest(created.key,"openai",[{role:"user",content:prompt}]),env);
+ assert.equal(res.status,403,"Multilingual identity probe must be rejected: "+prompt);
+ assert.equal((await res.json()).code,"AI_SECURITY_BLOCKED");
+ assert.equal(db.wallet.get(owner.id),beforeBalance,"Blocked probe must not debit credits: "+prompt);
+ assert.equal(ownerKey().daily_used,beforeQuota,"Blocked probe must not consume quota: "+prompt);
+}
  res=await handleAryanzzPublicAPI(clientRequest(created.key,"auto",[{role:"user",content:"Analisis data penjualan"}]),env);
  assert.equal(res.status,200);
  const autoReply=await res.json();
