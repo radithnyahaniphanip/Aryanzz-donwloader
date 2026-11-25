@@ -29,7 +29,7 @@ import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,
 import {handleAiConnectorRoutes,getAiConnectorCatalog,connectorChatContext,connectorPlannerSystem,isConnectorIntent,parseConnectorPlan,executeConnectorAction} from "./ai-connector-runtime.js";
 import {publicAryanzzCapabilities} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicAiCatalog,publicUnifiedChatCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
+import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,isUnmeteredChatProfile,publicUnifiedChatCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
    Scrapr is a media extractor, not an AI inference provider. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
