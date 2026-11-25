@@ -33,7 +33,7 @@ const ACTIONS={
 };
 const utf8=new TextEncoder(),decoder=new TextDecoder();
 const b64=bytes=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(""));
-const unb64=value=>Uint8Array.from(atob(String(value||"")),c=>c.charCodeAt(0));
+const unb64=value=>{let raw=String(value||"");raw+="=".repeat((4-raw.length%4)%4);return Uint8Array.from(atob(raw),c=>c.charCodeAt(0));};
 const b64url=bytes=>b64(bytes).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const unb64url=value=>unb64(String(value||"").replace(/-/g,"+").replace(/_/g,"/"));
 const randomToken=(size=32)=>{const bytes=crypto.getRandomValues(new Uint8Array(size));return b64url(bytes);};
@@ -122,7 +122,8 @@ export async function connectorChatContext(env,db,userId){
 }
 export function connectorPlannerSystem(context){
  const rows=(context&&context.actions||[]).map(item=>({action:item.id,description:item.description,confirmationRequired:item.write}));
- return "Kamu perencana aksi konektor ARYANZZ. Pilih hanya aksi dari daftar yang diizinkan. Jangan membuat endpoint, URL, scope, konektor, atau nama aksi baru. Jangan bertindak untuk pertanyaan hipotetis. Jangan mengarang parameter wajib; jika kurang, kembalikan actions kosong. Aksi baca boleh dijalankan bila jelas diminta. Aksi tulis hanya diajukan sebagai proposal dan menunggu klik konfirmasi. Jangan meminta password, token, OTP, atau kredensial. Maksimal 2 aksi dan 1 aksi tulis. Kembalikan JSON murni tanpa Markdown: {\"actions\":[{\"action\":\"...\",\"args\":{...}}]}. Jika tidak ada aksi, kembalikan {\"actions\":[]}. Aksi yang diizinkan: "+JSON.stringify(rows)+".";
+ const schemas={"gmail.search":"{query:string,maxResults?:1..10}","gmail.read":"{messageId:string}","gmail.send":"{to:string,subject:string,body:string}","drive.search":"{query:string}","calendar.list":"{timeMin?:ISO,timeMax?:ISO,query?:string}; jika waktu tidak ada, server memakai 7 hari ke depan","calendar.create":"{summary:string,start:ISO,end:ISO,description?:string,timeZone?:IANA}","sheets.read":"{spreadsheetId:string,range:string contoh Sheet1!A1:D10}","sheets.update":"{spreadsheetId:string,range:string,values:array}","github.repos.search":"{query:string}","github.issue.create":"{owner:string,repo:string,title:string,body?:string}"};
+ return "Kamu perencana aksi konektor ARYANZZ. Pilih hanya aksi dari daftar yang diizinkan. Jangan membuat endpoint, URL, scope, konektor, atau nama aksi baru. Jangan bertindak untuk pertanyaan hipotetis. Jangan mengarang parameter wajib; jika kurang, kembalikan actions kosong. Aksi baca boleh dijalankan bila jelas diminta. Aksi tulis hanya diajukan sebagai proposal dan menunggu klik konfirmasi. Jangan meminta password, token, OTP, atau kredensial. Maksimal 2 aksi dan 1 aksi tulis. Kembalikan JSON murni tanpa Markdown: {\"actions\":[{\"action\":\"...\",\"args\":{...}}]}. Jika tidak ada aksi, kembalikan {\"actions\":[]}. Skema parameter: "+JSON.stringify(schemas)+". Aksi yang diizinkan: "+JSON.stringify(rows)+". Waktu saat ini UTC: "+new Date().toISOString()+". Zona waktu default kalender: Asia/Jakarta.";
 }
 export function isConnectorIntent(text){
  const s=String(text||"");
@@ -244,7 +245,8 @@ function validateAction(action,args){
   return {ok:true,args:{messageId}};
  }
  if(action==="gmail.send"){
-  const to=cleanString(args.to,254),subject=cleanString(args.subject,180),body=cleanString(args.body,8000);
+  const to=cleanString(args.to,254),subject=cleanString(args.subject,180);
+  const body=typeof args.body==="string"&&args.body.trim().length>0&&args.body.length<=8000&&!/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/.test(args.body)?args.body.trim():null;
   if(!to||!validEmail(to)||!subject||!body)return fail("Email memerlukan alamat tujuan, subjek, dan isi yang valid.");
   return {ok:true,args:{to,subject,body}};
  }
@@ -254,10 +256,11 @@ function validateAction(action,args){
  }
  if(action==="calendar.list"){
   const timeMin=cleanString(args.timeMin,40),timeMax=cleanString(args.timeMax,40);
-  const start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
-  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||end-start>93*86400000)return fail("Rentang kalender harus valid dan maksimal 93 hari.");
+  const now=Date.now(),start=Date.parse(timeMin||""),end=Date.parse(timeMax||"");
+  const from=Number.isFinite(start)?start:now,to=Number.isFinite(end)?end:now+7*86400000;
+  if(from>=to||to-from>93*86400000)return fail("Rentang kalender harus valid dan maksimal 93 hari.");
   const query=typeof args.query==="string"?cleanString(args.query,100):null;
-  return {ok:true,args:{timeMin:new Date(start).toISOString(),timeMax:new Date(end).toISOString(),query}};
+  return {ok:true,args:{timeMin:new Date(from).toISOString(),timeMax:new Date(to).toISOString(),query}};
  }
  if(action==="calendar.create"){
   const summary=cleanString(args.summary,180),start=cleanString(args.start,40),end=cleanString(args.end,40);
