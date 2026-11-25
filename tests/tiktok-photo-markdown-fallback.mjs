@@ -3,6 +3,8 @@ import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
 const photoUrl="https://www.tiktok.com/@demo/photo/1234567890123456789";
+const shortPhotoUrl="https://vt.tiktok.com/ZSs683RKe/";
+const canonicalPhotoHtml=`<html><head><title>Canonical TikTok Photo Gallery</title><meta property="og:title" content="Canonical TikTok Photo Gallery"></head><body><script>window.gallery=${JSON.stringify(images)};</script></body></html>`;
 const images=[
   "https://p16-common-sign.tiktokcdn-us.com/tos-alisg-i-photomode-sg/first~tplv-photomode-image.jpeg?dr=9616&x-expires=1795053600&x-signature=first",
   "https://p16-common-sign.tiktokcdn-us.com/tos-alisg-i-photomode-sg/second~tplv-photomode-image.jpeg?dr=9616&x-expires=1795053600&x-signature=second"
@@ -28,6 +30,7 @@ let failCorsDev=false;
 let failCorsTools=false;
 let failRelay=false;
 let failReader=false;
+let failCanonicalPage=false;
 let tikwmMode="empty";
 
 try{
@@ -60,6 +63,13 @@ try{
       if(failReader)return new Response("rate limited",{status:429});
       return new Response(markdown,{status:200,headers:{"content-type":"text/plain; charset=utf-8"}});
     }
+    if(url.hostname==="vt.tiktok.com"&&url.pathname==="/ZSs683RKe/"){
+      return new Response(null,{status:302,headers:{location:photoUrl}});
+    }
+    if(url.hostname==="www.tiktok.com"&&url.pathname==="/@demo/photo/1234567890123456789"){
+      if(failCanonicalPage)return new Response("TikTok temporarily blocked",{status:403});
+      return new Response(canonicalPhotoHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
+    }
     if(url.hostname==="www.tikwm.com"&&url.pathname==="/api/"){
       tikwmCalls++;
       const data=tikwmMode==="gallery"
@@ -78,9 +88,9 @@ try{
     throw new Error("Unexpected mocked fetch: "+url.href);
   };
 
-  async function extract(){
+  async function extract(rawUrl=photoUrl){
     const requestUrl=new URL("https://aryanzz.example/api/image/extract");
-    requestUrl.searchParams.set("url",photoUrl);
+    requestUrl.searchParams.set("url",rawUrl);
     return worker.fetch(new Request(requestUrl.href),{});
   }
   function assertGallery(data){
@@ -133,15 +143,23 @@ try{
   assert.equal(tikwmCalls,5);
 
   tikwmMode="empty";
-  const unavailableResponse=await extract();
+  const canonicalFallback=await extract(shortPhotoUrl);
+  assert.equal(canonicalFallback.status,200,"The exact vt.tiktok.com share link should resolve to the canonical Photo Mode page when all embed readers fail.");
+  const canonicalData=await canonicalFallback.json();
+  assert.equal(canonicalData.title,"Canonical TikTok Photo Gallery");
+  assertGallery(canonicalData);
+  assert.equal(tikwmCalls,6);
+
+  failCanonicalPage=true;
+  const unavailableResponse=await extract(shortPhotoUrl);
   assert.equal(unavailableResponse.status,503,"temporary provider limits must not be mislabeled as a missing public gallery (404)");
   const unavailable=await unavailableResponse.json();
   assert.equal(unavailable.code,"PROVIDER_TEMPORARILY_UNAVAILABLE");
   assert.equal(unavailable.retryable,true);
   assert.ok(unavailable.error.includes("membatasi permintaan"));
-  assert.equal(unavailable.sourceUrl,photoUrl);
-  assert.equal(tikwmCalls,6);
-  console.log("ARYANZZ TikTok Photo Mode layered relays, TikWM fallback and honest retryable provider-outage response regression passed.");
+  assert.equal(unavailable.sourceUrl,shortPhotoUrl);
+  assert.equal(tikwmCalls,7);
+  console.log("ARYANZZ TikTok Photo Mode short-link canonical-page fallback, layered relays and honest retryable outage regression passed.");
 }finally{
   globalThis.fetch=originalFetch;
 }
