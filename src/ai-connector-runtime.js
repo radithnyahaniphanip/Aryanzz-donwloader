@@ -127,7 +127,7 @@ export function connectorPlannerSystem(context){
 }
 export function isConnectorIntent(text){
  const s=String(text||"");
- return /\b(?:gmail|email|e-mail|drive|calendar|kalender|jadwal|sheets|spreadsheet|github|repository|repo|issue)\b/i.test(s)&&
+ return /\b(?:gmail|email|e-mail|drive|calendar|kalender|jadwal|agenda|sheets|spreadsheet|github|repository|repo|issue)\b/i.test(s)&&
   /\b(?:cari|temukan|baca|lihat|cek|periksa|tampilkan|buat|tulis|kirim|jadwalkan|ubah|update|isi|tambahkan|search|read|show|check|create|send|schedule|find)\b/i.test(s);
 }
 export function parseConnectorPlan(text){
