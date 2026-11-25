@@ -3700,6 +3700,82 @@ async function hybridInnerTubePlayer(videoId,client){
   const liveManifest=hybridMediaUrl(streaming.hlsManifestUrl||"","https://www.youtube.com");
   return {ok:true,providerReady:true,providerName:"Hybrid",provider:"YouTube InnerTube",instance:"https://www.youtube.com",videoId,title:String(details.title||"Video YouTube").slice(0,300),thumbnail,duration:Number(details.lengthSeconds)||null,uploader:String(details.author||"").slice(0,160),isLive,isUpcoming,isLiveArchive,liveStatus:isLive?"LIVE":isUpcoming?"UPCOMING":isLiveArchive?"ARCHIVE":null,liveManifestUrl:liveManifest?.href||null,liveManifestAvailable:Boolean(liveManifest||streaming.dashManifestUrl),liveEmbedUrl:"https://www.youtube-nocookie.com/embed/"+videoId,formats:formats.map((item,index)=>({...item,id:"f"+index,instance:"https://www.youtube.com",provider:"YouTube InnerTube"})),message:isLive?"Siaran langsung YouTube terdeteksi.":isUpcoming?"Siaran YouTube akan dimulai.":isLiveArchive?"Arsip siaran YouTube terdeteksi.":"Stream YouTube tersedia melalui jalur cadangan."};
 }
+function youtubeIsoDurationSeconds(value) {
+  const match = String(value || "").match(/^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/i);
+  if (!match) return 0;
+  return (Number(match[1] || 0) * 3600) + (Number(match[2] || 0) * 60) + Number(match[3] || 0);
+}
+
+async function youtubePublicMetadata(request, env) {
+  const requestUrl = new URL(request.url);
+  const ids = [...new Set(String(requestUrl.searchParams.get("ids") || "")
+    .split(",").map(value => value.trim()).filter(value => /^[A-Za-z0-9_-]{11}$/.test(value)))].slice(0, 15);
+  if (!ids.length) return json({ ok: false, error: "Masukkan satu atau lebih ID video YouTube yang valid." }, 400);
+
+  const metadata = new Map();
+  const apiKey = String(env?.YOUTUBE_API_KEY || "").trim();
+  if (apiKey) {
+    try {
+      const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
+      endpoint.searchParams.set("part", "contentDetails");
+      endpoint.searchParams.set("id", ids.join(","));
+      endpoint.searchParams.set("key", apiKey);
+      const response = await fetch(endpoint.href, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(6500),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok && Array.isArray(data?.items)) {
+        for (const item of data.items) {
+          const id = String(item?.id || "");
+          const seconds = youtubeIsoDurationSeconds(item?.contentDetails?.duration);
+          if (ids.includes(id) && seconds > 0 && seconds <= 86400) metadata.set(id, seconds);
+        }
+      }
+    } catch {}
+  }
+
+  const missing = ids.filter(id => !metadata.has(id));
+  const clients = [HYBRID_INNERTUBE_CLIENTS[0], HYBRID_INNERTUBE_CLIENTS[2]].filter(Boolean);
+  const queue = missing.slice();
+  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length) {
+      const id = queue.shift();
+      for (const client of clients) {
+        try {
+          const response = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "accept": "application/json",
+              "origin": "https://www.youtube.com",
+              "referer": "https://www.youtube.com/",
+              "user-agent": client.ua,
+              "x-youtube-client-name": client.header,
+              "x-youtube-client-version": client.version
+            },
+            body: JSON.stringify({ context: { client: client.context }, videoId: id }),
+            signal: AbortSignal.timeout(5500),
+            cache: "no-store"
+          });
+          const data = await response.json().catch(() => null);
+          const seconds = Number(data?.videoDetails?.lengthSeconds || 0);
+          if (response.ok && seconds > 0 && seconds <= 86400) {
+            metadata.set(id, Math.floor(seconds));
+            break;
+          }
+        } catch {}
+      }
+    }
+  });
+  await Promise.all(workers);
+  return json({
+    ok: true,
+    items: ids.map(id => ({ id, durationSeconds: metadata.get(id) || 0 }))
+  });
+}
+
 async function hybridInnerTubeGroup(videoId){
   const settled=await Promise.all(HYBRID_INNERTUBE_CLIENTS.map(async client=>{
     try{return {ok:true,result:await hybridInnerTubePlayer(videoId,client)}}
@@ -4527,6 +4603,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
+  if(url.pathname==="/api/youtube/metadata"&&request.method==="GET")return youtubePublicMetadata(request,env);
   if(url.pathname==="/api/youtube/status"&&request.method==="GET")return json({ok:true,service:"ARYANZZ YouTube Backend",youtubeDownloader:true,provider:"Dynamic Piped + Invidious hybrid",paidProvider:false,cobalt:false,supportedAudio:["M4A","MP3","WEBM","OPUS"],supportedVideo:["360","480","720","1080","1440","2160","4320"]});
   if(url.pathname==="/api/youtube/hybrid/info"&&request.method==="GET")return hybridYoutubeInfo(request);
   if(url.pathname==="/api/youtube/hybrid/validate"&&request.method==="GET")return hybridYoutubeValidate(request);
