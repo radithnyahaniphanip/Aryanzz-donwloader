@@ -1,5 +1,5 @@
-const SOURCE_ORIGIN = "https://anichin.ro";
-const SOURCE_HOST = "anichin.ro";
+const SOURCE_ORIGIN = "https://anichin.moe";
+const SOURCE_HOSTS = new Set(["anichin.moe", "anichin.care"]);
 
 function decodeEntities(value) {
   return String(value || "")
@@ -31,7 +31,7 @@ function attribute(markup, name) {
 function sourceUrl(raw, base = SOURCE_ORIGIN) {
   try {
     const url = new URL(decodeEntities(raw), base);
-    if (url.protocol !== "https:" || url.hostname.toLowerCase() !== SOURCE_HOST || url.username || url.password) return "";
+    if (url.protocol !== "https:" || !SOURCE_HOSTS.has(url.hostname.toLowerCase()) || url.username || url.password) return "";
     url.hash = "";
     return url.href;
   } catch {
