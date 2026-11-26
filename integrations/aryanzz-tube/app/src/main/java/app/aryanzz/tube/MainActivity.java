@@ -170,6 +170,21 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    private static class Channel {
+        String id, title, url, handle, avatar, subscriberCount, videoCount;
+        boolean verified;
+        Channel(JSONObject o) {
+            id = o.optString("id");
+            title = o.optString("title");
+            url = o.optString("url");
+            handle = o.optString("handle");
+            avatar = o.optString("avatar");
+            subscriberCount = o.optString("subscriberCount");
+            videoCount = o.optString("videoCount");
+            verified = o.optBoolean("verified", false);
+        }
+    }
+
     private static class DonghuaItem {
         String id, title, latestTitle, image, pageUrl, seriesUrl, episodeUrl, episode, language, type;
         boolean isEpisode;
@@ -578,15 +593,19 @@ public class MainActivity extends ComponentActivity {
                 notice("Sedang mencari", "Mencari di video YouTube serta katalog anime dan donghua…");
                 return;
             }
+            if (!channelResults.isEmpty()) {
+                sectionTitle("Channel", "Channel yang cocok dengan pencarian");
+                addChannelList(channelResults);
+            }
             if (!videos.isEmpty()) {
-                sectionTitle("Video", "Hasil video dan channel");
+                sectionTitle("Video", "Hasil video");
                 addVideoList(videos);
             }
             if (!searchDonghuaItems.isEmpty()) {
                 sectionTitle("Anime & Donghua", "Hasil katalog dan episode terbaru");
                 addDonghuaGrid(searchDonghuaItems);
             }
-            if (videos.isEmpty() && searchDonghuaItems.isEmpty()) {
+            if (videos.isEmpty() && channelResults.isEmpty() && searchDonghuaItems.isEmpty()) {
                 notice("Belum ada hasil", statusMessage.isEmpty()
                         ? "Coba judul lain atau periksa koneksi internet."
                         : statusMessage);
@@ -596,6 +615,7 @@ public class MainActivity extends ComponentActivity {
             body.addView(action("Hapus pencarian", surface(), accent(), () -> {
                 activeSearchQuery = "";
                 videos.clear();
+                channelResults.clear();
                 searchDonghuaItems.clear();
                 statusMessage = "";
                 if (searchInput != null) searchInput.setText("");
@@ -1665,6 +1685,7 @@ public class MainActivity extends ComponentActivity {
         if (query.isEmpty()) {
             activeSearchQuery = "";
             videos.clear();
+            channelResults.clear();
             searchDonghuaItems.clear();
             statusMessage = "";
             renderTab("home");
@@ -1678,6 +1699,7 @@ public class MainActivity extends ComponentActivity {
         activeSearchQuery = query;
         currentTab = "home";
         videos.clear();
+        channelResults.clear();
         searchDonghuaItems.clear();
         searchLoading = true;
         statusMessage = "";
@@ -1685,9 +1707,16 @@ public class MainActivity extends ComponentActivity {
         final String token = accessToken;
         io.execute(() -> {
             List<Video> parsedVideos = new ArrayList<>();
+            List<Channel> parsedChannels = new ArrayList<>();
             List<DonghuaItem> parsedAnime = new ArrayList<>();
             String videoError = "";
+            String channelError = "";
             String animeError = "";
+            try {
+                parsedChannels = searchPublicChannels(query);
+            } catch (Exception error) {
+                channelError = safeMessage(error);
+            }
             try {
                 parsedVideos = searchPublicVideos(query);
             } catch (Exception error) {
@@ -1726,18 +1755,23 @@ public class MainActivity extends ComponentActivity {
                 }
             }
             final List<Video> videoResults = parsedVideos;
+            final List<Channel> channelResultsFound = parsedChannels;
             final List<DonghuaItem> animeResults = parsedAnime;
             final String finalVideoError = videoError;
+            final String finalChannelError = channelError;
             final String finalAnimeError = animeError;
             main.post(() -> {
                 videos.clear();
                 videos.addAll(videoResults);
+                channelResults.clear();
+                channelResults.addAll(channelResultsFound);
                 searchDonghuaItems.clear();
                 searchDonghuaItems.addAll(animeResults);
                 searchLoading = false;
-                if (videoResults.isEmpty() && animeResults.isEmpty()) {
-                    statusMessage = !finalAnimeError.isEmpty() ? finalAnimeError
-                            : (!finalVideoError.isEmpty() ? finalVideoError : "Belum ada hasil. Coba kata kunci lain.");
+                if (videoResults.isEmpty() && channelResultsFound.isEmpty() && animeResults.isEmpty()) {
+                    statusMessage = !finalChannelError.isEmpty() ? finalChannelError
+                            : (!finalAnimeError.isEmpty() ? finalAnimeError
+                            : (!finalVideoError.isEmpty() ? finalVideoError : "Belum ada hasil. Coba kata kunci lain."));
                 } else {
                     statusMessage = "";
                 }
@@ -1785,6 +1819,58 @@ public class MainActivity extends ComponentActivity {
                 if ("home".equals(currentTab)) renderTab("home");
             });
         });
+    }
+
+    private List<Channel> searchPublicChannels(String query) throws Exception {
+        JSONObject payload = new JSONObject();
+        payload.put("query", query);
+        JSONObject response = postJson("https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/channels/search", payload);
+        List<Channel> out = new ArrayList<>();
+        JSONArray items = response.optJSONArray("results");
+        if (items == null) return out;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null || item.optString("url").isEmpty()) continue;
+            out.add(new Channel(item));
+        }
+        return out;
+    }
+
+    private void addChannelList(List<Channel> list) {
+        for (Channel channel : list) {
+            LinearLayout card = row();
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(11), dp(10), dp(12), dp(10));
+            card.setBackground(shape(surface(), LINE, 14));
+            ImageView avatar = new ImageView(this);
+            avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatar.setBackground(shape(CARD_ALT, 0, 40));
+            avatar.setClipToOutline(true);
+            card.addView(avatar, new LinearLayout.LayoutParams(dp(56), dp(56)));
+            if (!channel.avatar.isEmpty()) loadThumbnail(channel.avatar, avatar);
+
+            LinearLayout info = column();
+            info.setPadding(dp(11), 0, 0, 0);
+            TextView name = label(channel.title + (channel.verified ? "  ✓" : ""), 14, primaryText(), true);
+            name.setMaxLines(1);
+            info.addView(name, lp(-1, 22));
+            String meta = channel.handle.isEmpty() ? "" : "@" + channel.handle;
+            if (!channel.subscriberCount.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + channel.subscriberCount;
+            if (!channel.videoCount.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + channel.videoCount + " video";
+            info.addView(label(meta, 10, secondaryText(), false), lp(-1, 20));
+            card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView arrow = label("›", 24, secondaryText(), true);
+            card.addView(arrow, lp(22, 36));
+            card.setClickable(true);
+            card.setOnClickListener(v -> {
+                Intent intent = new Intent(this, ChannelActivity.class);
+                intent.putExtra("channel_url", channel.url);
+                startActivity(intent);
+            });
+            LinearLayout.LayoutParams p = lp(-1, -2);
+            p.bottomMargin = dp(8);
+            body.addView(card, p);
+        }
     }
 
     private List<Video> searchPublicVideos(String query) throws Exception {
