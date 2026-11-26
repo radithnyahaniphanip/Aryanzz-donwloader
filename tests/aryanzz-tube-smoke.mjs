@@ -209,6 +209,6 @@ assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
-assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source)') && donghua.includes("webContainer"), "Donghua source page must stay hidden while the selected server plays in a separate in-app WebView");
+assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source);') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
