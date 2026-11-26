@@ -306,18 +306,13 @@ assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.inc
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4") && animePlayer.includes("setDefaultRequestProperties(requestHeaders)") && animePlayer.includes("validatedReferer()"), "Native player must recognize HLS, DASH, MP4, and send validated source headers");
 assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native player must expose functional controls, fullscreen, and retry");
 assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")') && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'), "Native player must validate HTTPS media URLs and supported formats");
-assert.ok(donghua.includes("launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime)") && donghua.includes("isDirectMediaUrl(source)") && donghua.includes("mediaUrl:source"), "Direct media discovered in an episode player page must open in the native player with its source page as referer");
-assert.ok(donghua.includes("shouldInterceptRequest(WebView view, WebResourceRequest request)")
-  && donghua.includes("nativeMediaLaunchPending.compareAndSet(false, true)")
-  && donghua.includes("nativeMediaMimeType(mediaUrl)")
-  && donghua.includes("launchNativeMediaPlayer(mediaUrl, requestReferer, mimeType)"),
-  "The app must detect public MP4/HLS/DASH/WebM requests exposed by embedded server players and hand them to Media3 without proxying the stream");
-assert.ok([".m3u8", ".mpd", ".mp4", ".m4v", ".webm"].every(extension => donghua.includes('path.endsWith("' + extension + '")'))
-  && !donghua.includes('lowerQuery.contains("type=video")'),
-  "Native stream detection must cover supported media formats without treating generic video pages as direct streams");
-assert.ok(donghua.includes("playerWebView.pauseTimers()") && donghua.includes("playerWebView.resumeTimers()")
-  && donghua.includes("nativeMediaPlayerOpened = true") && !donghua.includes("startActivity(player);\n        finish();"),
-  "Opening the native Donghua player must pause the embedded page and preserve the server page as a fallback on Back");
+assert.ok(interceptBlock.includes("return null;") && !interceptBlock.includes("launchNativeMediaPlayer")
+  && donghua.includes("playerWebView.loadUrl(target)") && !donghua.toLowerCase().includes("anichin"),
+  "Anime and Donghua must keep official provider playback in its own WebView without extracting, proxying, or rewriting protected media streams");
+assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")')
+  && animePlayer.includes('p.endsWith(".mpd")') && animePlayer.includes('p.endsWith(".webm")')
+  && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'),
+  "Native Media3 playback must accept only explicitly supplied HTTPS HLS, DASH, MP4, M4V, and WebM media URLs");
 assert.ok(interceptBlock.includes("return null;") && !interceptBlock.includes("launchNativeMediaPlayer"),
   "Official provider pages must play in their own player without extracting protected media URLs");
 assert.ok(donghuaEpisodes.includes('new Intent(this, PlayerActivity.class)') && donghuaEpisodes.includes('putExtra("video_id", videoId)')
