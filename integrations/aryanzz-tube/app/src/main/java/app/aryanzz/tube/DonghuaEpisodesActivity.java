@@ -167,7 +167,7 @@ public class DonghuaEpisodesActivity extends Activity {
                 totalEpisodes = episodeItems.size();
 
                 body.addView(label("Video episode dari kanal resmi", 17, TEXT, true), lp(-1, 32));
-                TextView note = label("Pemutaran memakai YouTube Player resmi. Video hanya ditampilkan jika kanal distributor, izin embed, dan wilayah Indonesia mengizinkan.", 10, MUTED, false);
+                TextView note = label("Pemutaran memakai player resmi YouTube atau Bilibili. Video hanya ditampilkan jika izin embed, status akses, dan wilayah distributor mengizinkan.", 10, MUTED, false);
                 note.setMaxLines(3);
                 LinearLayout.LayoutParams noteLp = lp(-1, -2);
                 noteLp.bottomMargin = dp(10);
@@ -289,7 +289,7 @@ public class DonghuaEpisodesActivity extends Activity {
         }
 
         addOfficialProviderButtons(data.optJSONArray("watchProviders"), data.optJSONArray("officialChannels"));
-        TextView sourceNote = label("Metadata: AniList · Artwork milik pemegang hak masing-masing · Video: kanal distributor resmi", 9, MUTED, false);
+        TextView sourceNote = label("Metadata: " + data.optString("source", "sumber publik terverifikasi") + " · Artwork milik pemegang hak masing-masing · Video: kanal distributor resmi", 9, MUTED, false);
         sourceNote.setMaxLines(2);
         LinearLayout.LayoutParams sourceLp = lp(-1, -2);
         sourceLp.topMargin = dp(8);
@@ -338,6 +338,9 @@ public class DonghuaEpisodesActivity extends Activity {
         String channel = episode.optString("channel", episode.optString("provider", "Kanal resmi"));
         String duration = episode.optString("duration");
         String videoId = episode.optString("videoId");
+        String episodeProvider = episode.optString("provider", "YouTube");
+        String episodeUrl = episode.optString("url", "");
+        String embedUrl = episode.optString("embedUrl", "");
         String thumbnailValue = episode.optString("thumbnail", "").trim();
 
         LinearLayout tile = new LinearLayout(this);
@@ -393,6 +396,20 @@ public class DonghuaEpisodesActivity extends Activity {
         tile.addView(details, lp(-1, -2));
 
         tile.setOnClickListener(v -> {
+            if ("Bilibili".equalsIgnoreCase(episodeProvider)) {
+                String target = embedUrl.startsWith("https://player.bilibili.com/")
+                        ? embedUrl : episodeUrl;
+                if (!target.startsWith("https://www.bilibili.com/bangumi/play/ep")
+                        && !target.startsWith("https://player.bilibili.com/")) return;
+                Intent intent = new Intent(this, DonghuaActivity.class);
+                intent.putExtra("url", target);
+                intent.putExtra("title", title);
+                intent.putExtra("series_title", requestedTitle);
+                intent.putExtra("episode_thumbnail", thumbnailValue);
+                intent.putExtra("official_provider_page", true);
+                startActivity(intent);
+                return;
+            }
             if (!videoId.matches("[A-Za-z0-9_-]{11}")) return;
             Intent intent = new Intent(this, PlayerActivity.class);
             intent.putExtra("video_id", videoId);
@@ -488,7 +505,9 @@ public class DonghuaEpisodesActivity extends Activity {
             if (!(host.equals("s1.anilist.co") || host.equals("s2.anilist.co")
                     || host.equals("s3.anilist.co") || host.equals("s4.anilist.co")
                     || host.equals("i.ytimg.com") || host.equals("img.youtube.com")
-                    || host.endsWith(".ytimg.com"))) return null;
+                    || host.endsWith(".ytimg.com") || host.endsWith(".hdslb.com")
+                    || host.endsWith(".bstarstatic.com") || host.equals("media.kitsu.app")
+                    || host.equals("media.kitsu.io"))) return null;
             connection = (HttpURLConnection) new URL(sourceUrl).openConnection();
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
