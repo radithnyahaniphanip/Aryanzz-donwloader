@@ -326,7 +326,9 @@ assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
 assert.ok(donghua.includes('blockedNotice') &&
   donghua.includes('pengumuman domain, bukan halaman episode'),
   "Donghua preview must not present a provider domain-announcement page as a playable episode");
-assert.ok(donghua.includes("NodeFilter.SHOW_TEXT") && donghua.includes("/anichin/i") && donghua.includes("launchNativeMediaPlayer"), "Donghua player must remove source-page Anichin labels and extract direct media URLs");
+assert.ok(donghua.includes("frameHost") && donghua.includes("blockedNotice") && donghua.includes("launchNativeMediaPlayer")
+  && !donghua.includes("NodeFilter.SHOW_TEXT"),
+  "Donghua player must reject source-domain announcement pages, preserve embedded ownership marks, and extract direct media URLs when available");
 assert.ok(donghua.includes('cleanPlayerChromeScript()') &&
   donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')') &&
   donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')'),
