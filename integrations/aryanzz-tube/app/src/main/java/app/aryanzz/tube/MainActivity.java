@@ -354,20 +354,23 @@ public class MainActivity extends ComponentActivity {
 
     private Drawable pageBackgroundDrawable() {
         String theme = prefs.getString("theme", "dark");
-        if ("light".equals(theme) || "amoled".equals(theme)
-                || prefs.getBoolean("tube_lite_mode", false)
+        if (prefs.getBoolean("tube_lite_mode", false)
                 || prefs.getBoolean("tube_battery_saver", false)
                 || (!prefs.getBoolean("design_enabled", false) && !prefs.getBoolean("texture_enabled", false))) {
             return new ColorDrawable(pageBackground());
         }
-        int a = parseColorOr(prefs.getString("design_bg_a", "#101b2b"), pageBackground());
-        int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
+        int a = pageBackground();
+        int b = "amoled".equals(theme) ? Color.BLACK : blend(a, accent(), "light".equals(theme) ? 0.12f : 0.18f);
+        if (prefs.getBoolean("design_enabled", false) && !prefs.getBoolean("texture_enabled", false)) {
+            a = parseColorOr(prefs.getString("design_bg_a", "#101b2b"), a);
+            b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), b);
+        }
         String style = prefs.getBoolean("texture_enabled", false)
                 ? prefs.getString("texture_style", "aurora")
                 : prefs.getString("design_bg_style", "gradient");
         return new StudioBackgroundDrawable(style, a, b, accent(),
                 getResources().getDisplayMetrics().density,
-                prefs.getInt("design_intensity", 42));
+                prefs.getInt("texture_strength", 70));
     }
 
     private GradientDrawable shape(int color, int stroke, int radius) {
@@ -427,7 +430,7 @@ public class MainActivity extends ComponentActivity {
             canvas.drawRect(bounds, paint);
             paint.setShader(null);
             if ("aurora".equals(style)) {
-                int glowColor = Color.argb(Math.round(24 + intensity * 0.55f),
+                int glowColor = Color.argb(Math.round(45 + intensity * 1.5f),
                         Color.red(glow), Color.green(glow), Color.blue(glow));
                 paint.setShader(new RadialGradient(bounds.left + w * 0.78f, bounds.top + h * 0.22f,
                         Math.max(w, h) * 0.72f, new int[]{glowColor, Color.TRANSPARENT},
@@ -435,21 +438,27 @@ public class MainActivity extends ComponentActivity {
                 canvas.drawRect(bounds, paint);
                 paint.setShader(null);
             } else if ("grid".equals(style)) {
-                paint.setColor(Color.argb(25 + intensity / 5, 220, 235, 255));
+                paint.setColor(Color.argb(35 + intensity, Color.red(glow), Color.green(glow), Color.blue(glow)));
                 paint.setStrokeWidth(Math.max(1f, density));
                 for (float x = bounds.left; x <= bounds.right; x += dp(24)) canvas.drawLine(x, bounds.top, x, bounds.bottom, paint);
                 for (float y = bounds.top; y <= bounds.bottom; y += dp(24)) canvas.drawLine(bounds.left, y, bounds.right, y, paint);
             } else if ("dots".equals(style)) {
-                paint.setColor(Color.argb(30 + intensity / 4, 225, 238, 255));
+                paint.setColor(Color.argb(45 + intensity, Color.red(glow), Color.green(glow), Color.blue(glow)));
                 for (float y = bounds.top + dp(12); y < bounds.bottom; y += dp(24)) {
                     for (float x = bounds.left + dp(12); x < bounds.right; x += dp(24)) {
-                        canvas.drawCircle(x, y, Math.max(1f, density * 1.2f), paint);
+                        canvas.drawCircle(x, y, Math.max(1f, density * 1.7f), paint);
                     }
                 }
             } else if ("glass".equals(style)) {
-                paint.setColor(Color.argb(18 + intensity / 7, 255, 255, 255));
-                canvas.drawRoundRect(bounds.left + dp(8), bounds.top + dp(8),
-                        bounds.right - dp(8), bounds.top + h * 0.42f, dp(28), dp(28), paint);
+                for (int i = 0; i < 4; i++) {
+                    float y = bounds.top + h * i / 4f + dp(8);
+                    paint.setShader(new LinearGradient(bounds.left, y, bounds.right, y + h / 4f,
+                            Color.argb(30 + intensity, Color.red(glow), Color.green(glow), Color.blue(glow)),
+                            Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                    canvas.drawRoundRect(bounds.left + dp(8), y, bounds.right - dp(8),
+                            y + h / 4f - dp(12), dp(26), dp(26), paint);
+                    paint.setShader(null);
+                }
             }
         }
 
@@ -695,17 +704,29 @@ public class MainActivity extends ComponentActivity {
 
     private void showSettingsHub() {
         sectionTitle("Pusat Pengaturan", null);
+        LinearLayout hero = column();
+        hero.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable hubGradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{blend(pageBackground(), accent(), 0.33f), surface()});
+        hubGradient.setCornerRadius(dp(20));
+        hero.setBackground(hubGradient);
+        hero.addView(label("ARYANZZ SPACE", 11, accent(), true), lp(-1, 20));
+        hero.addView(label("Jelajahi · Personalisasi · Nobar", 16, primaryText(), true), lp(-1, 32));
+        body.addView(hero, lp(-1, -2));
+        sectionTitle("Jelajahi", null);
 
         LinearLayout first = row();
         addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
         addHubTile(first, "◎", "Channel", this::openChannelHub);
         addHubRow(first, 0);
 
+        sectionTitle("Akun & koleksi", null);
         LinearLayout second = row();
         addHubTile(second, "●", "Profil", () -> renderTab("profile"));
         addHubTile(second, "▣", "Koleksi", () -> renderTab("library"));
         addHubRow(second, 9);
 
+        sectionTitle("Kontrol aplikasi", null);
         LinearLayout third = row();
         addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"));
         addHubTile(third, "◉", "Nobar", () ->
@@ -717,7 +738,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void addHubRow(LinearLayout row, int topMargin) {
-        LinearLayout.LayoutParams params = lp(-1, 84);
+        LinearLayout.LayoutParams params = lp(-1, 96);
         params.topMargin = dp(topMargin);
         body.addView(row, params);
     }
@@ -1688,25 +1709,62 @@ public class MainActivity extends ComponentActivity {
         body.addView(themes, themesLp);
 
         sectionTitle("Tekstur latar", null);
-        LinearLayout textures = row();
+        boolean reduced = prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false);
         String activeTexture = prefs.getString("texture_style", "aurora");
-        String[][] textureOptions = new String[][]{{"Aurora","aurora"},{"Grid","grid"},{"Dots","dots"},{"Glass","glass"}};
+        boolean enabled = prefs.getBoolean("texture_enabled", false);
+        String[][] textureOptions = new String[][]{{"Polos","solid"},{"Aurora","aurora"},{"Grid","grid"},{"Dots","dots"},{"Glass","glass"}};
+        if (reduced) body.addView(label("Mode ringan aktif · tekstur dijeda", 12, secondaryText(), true), lp(-1, 32));
+        LinearLayout textures = row();
         for (String[] option : textureOptions) {
-            boolean selected = activeTexture.equals(option[1]) && prefs.getBoolean("texture_enabled", false);
-            TextView chip = action(option[0], selected ? accent() : surface(),
-                    selected ? Color.WHITE : primaryText(), () -> {
-                        prefs.edit().putBoolean("texture_enabled", true).putString("texture_style", option[1]).apply();
-                        renderTab("settings");
-                    });
-            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-            if (textures.getChildCount() > 0) chipLp.leftMargin = dp(6);
-            textures.addView(chip, chipLp);
+            if (textures.getChildCount() == 3) {
+                body.addView(textures, lp(-1, 98));
+                textures = row();
+            }
+            final String style = option[1];
+            boolean selected = "solid".equals(style) ? !enabled : enabled && activeTexture.equals(style);
+            LinearLayout tile = column();
+            tile.setPadding(dp(4), dp(4), dp(4), dp(4));
+            tile.setBackground(shape(selected ? accent() : surface(), LINE, 12));
+            View sample = new View(this);
+            int base = pageBackground();
+            sample.setBackground("solid".equals(style) ? new ColorDrawable(base)
+                    : new StudioBackgroundDrawable(style, base, blend(base, accent(), 0.16f), accent(),
+                        getResources().getDisplayMetrics().density, prefs.getInt("texture_strength", 70)));
+            tile.addView(sample, lp(-1, 58));
+            TextView caption = label(option[0] + (selected ? " ✓" : ""), 11,
+                    selected ? Color.WHITE : primaryText(), true);
+            caption.setGravity(Gravity.CENTER);
+            tile.addView(caption, lp(-1, 26));
+            tile.setContentDescription(option[0]);
+            tile.setClickable(!reduced);
+            tile.setAlpha(reduced ? 0.55f : 1f);
+            if (!reduced) tile.setOnClickListener(v -> {
+                prefs.edit().putBoolean("texture_enabled", !"solid".equals(style)).putString("texture_style", style).apply();
+                renderTab("settings");
+            });
+            LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, dp(92), 1);
+            if (textures.getChildCount() > 0) tileLp.leftMargin = dp(6);
+            textures.addView(tile, tileLp);
         }
-        LinearLayout.LayoutParams textureLp = lp(-1, 38);
-        textureLp.bottomMargin = dp(8);
-        body.addView(textures, textureLp);
-
-        addSettingsToggle("Tekstur latar aktif", "Gunakan pola halus pada tema gelap.", "texture_enabled");
+        body.addView(textures, lp(-1, 98));
+        TextView strength = label("Intensitas tekstur · " + prefs.getInt("texture_strength", 70) + "%", 12, primaryText(), true);
+        body.addView(strength, lp(-1, 26));
+        SeekBar slider = new SeekBar(this);
+        slider.setMax(100);
+        slider.setProgress(prefs.getInt("texture_strength", 70));
+        slider.setEnabled(enabled && !reduced);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onProgressChanged(SeekBar bar, int value, boolean user) {
+                if (!user) return;
+                prefs.edit().putInt("texture_strength", value).apply();
+                strength.setText("Intensitas tekstur · " + value + "%");
+                root.setBackground(pageBackgroundDrawable());
+            }
+            public void onStopTrackingTouch(SeekBar bar) { renderTab("settings"); }
+        });
+        body.addView(slider, lp(-1, 42));
+        sectionTitle("Performa", null);
         addSettingsToggle("Animasi antarmuka", "Transisi halus; dapat dimatikan kapan saja.", "motion_enabled");
         addSettingsToggle("Mode Lite", "Mengurangi elemen bergerak dan mematikan pramuat Shorts.", "tube_lite_mode");
         addSettingsToggle("Hemat baterai", "Mematikan animasi, pramuat Shorts, dan putar otomatis.", "tube_battery_saver");
