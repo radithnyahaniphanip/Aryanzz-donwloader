@@ -158,10 +158,12 @@ assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_
   "Visible Cari buttons must be removed while Home and Donghua searches remain available through the keyboard");
 assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
-  && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"'),
-  "The central hub must expose Donghua, Channel, Profile, Library, Studio and Settings");
-assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");'),
-  "Back navigation must return feature pages to the central hub and the hub to Home");
+  && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"')
+  && app.includes('settingsMenuButton.setContentDescription("Pusat Pengaturan")') && app.includes('tile.setContentDescription(title)'),
+  "The central hub must expose accessible Donghua, Channel, Profile, Library, Studio and Settings shortcuts");
+assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");')
+  && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
+  "Back navigation must return feature pages to the central hub and Home navigation must clear active searches");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
