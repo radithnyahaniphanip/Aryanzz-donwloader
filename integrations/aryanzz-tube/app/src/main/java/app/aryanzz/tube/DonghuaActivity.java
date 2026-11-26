@@ -16,6 +16,7 @@ import android.webkit.CookieManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -550,9 +551,9 @@ public class DonghuaActivity extends Activity {
         try {
             Uri base = Uri.parse(initialTarget);
             if (value.startsWith("/")) {
-                return base.buildUpon().clearQuery().clearFragment().encodedPath(value).build().toString();
+                return base.buildUpon().clearQuery().fragment(null).encodedPath(value).build().toString();
             }
-            return base.buildUpon().clearQuery().clearFragment().encodedPath("/" + value).build().toString();
+            return base.buildUpon().clearQuery().fragment(null).encodedPath("/" + value).build().toString();
         } catch (Exception ignored) {
             return "";
         }
