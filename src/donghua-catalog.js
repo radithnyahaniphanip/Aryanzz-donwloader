@@ -419,7 +419,8 @@ async function detailResponse(requestUrl, env) {
   if (!type || !Number.isSafeInteger(id) || id <= 0) {
     return json({ ok: false, error: "ID judul dan jenis katalog tidak valid." }, 400);
   }
-  const key = "detail:" + type + ":" + id;
+  const apiKey = String(env?.YOUTUBE_API_KEY || "").trim();
+  const key = "detail:" + type + ":" + id + ":" + (apiKey ? "with-official-video-search" : "metadata-only");
   const cached = cacheRead(key);
   if (cached) return json(cached);
   const data = await fetchGraphQL(DETAIL_QUERY, { id });
@@ -429,7 +430,6 @@ async function detailResponse(requestUrl, env) {
   }
   const normalized = normalizeMedia(media, type);
   if (!normalized) return json({ ok: false, error: "Metadata judul tidak lengkap." }, 502);
-  const apiKey = String(env?.YOUTUBE_API_KEY || "").trim();
   const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
   const channels = fallbackOfficialChannels(normalized.title, type);
   const response = {
