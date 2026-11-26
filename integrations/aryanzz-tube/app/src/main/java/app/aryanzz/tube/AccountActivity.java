@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -78,7 +79,7 @@ public class AccountActivity extends Activity {
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setSafeBrowsingEnabled(true);
+        if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(webView, true);
@@ -135,6 +136,7 @@ public class AccountActivity extends Activity {
         String mode = getIntent().getStringExtra("mode");
         if (!"register".equals(mode)) mode = "login";
         String script = "(function(){"
+                + "if(window.__aryanzzTubeAccountHooked)return;window.__aryanzzTubeAccountHooked=true;"
                 + "var send=function(){"
                 + "var u=window.aryanzzAuthUser;"
                 + "if(!u||!u.id||u.role==='guest')return;"
