@@ -337,10 +337,9 @@ public class DonghuaActivity extends Activity {
         WebSettings playerSettings = playerWebView.getSettings();
         playerSettings.setJavaScriptEnabled(true);
         playerSettings.setDomStorageEnabled(true);
-        // The episode player is a deliberate playback surface. Allow the
-        // embedded provider to start its media element; the episode list and
-        // source page remain behind the user's explicit tap.
-        playerSettings.setMediaPlaybackRequiresUserGesture(false);
+        // Keep autoplay disabled in ordinary viewing; Nobar may start media
+        // automatically so its host can synchronize the room.
+        playerSettings.setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty());
         playerSettings.setAllowFileAccess(false);
         playerSettings.setAllowContentAccess(false);
         playerSettings.setJavaScriptCanOpenWindowsAutomatically(false);
