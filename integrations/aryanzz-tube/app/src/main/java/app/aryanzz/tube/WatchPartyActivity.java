@@ -308,7 +308,7 @@ public class WatchPartyActivity extends Activity {
         }), new LinearLayout.LayoutParams(0, dp(42), 1));
         LinearLayout.LayoutParams shareLp = new LinearLayout.LayoutParams(0, dp(42), 1);
         shareLp.leftMargin = dp(8);
-        invites.addView(button("Bagikan kode undangan", ACCENT, Color.WHITE, this::shareRoom), shareLp);
+        invites.addView(button("Bagikan undangan", ACCENT, Color.WHITE, this::shareRoom), shareLp);
         codeCard.addView(invites, top(lp(-1, 42), 9));
         body.addView(codeCard, top(lp(-1, -2), 12));
 
