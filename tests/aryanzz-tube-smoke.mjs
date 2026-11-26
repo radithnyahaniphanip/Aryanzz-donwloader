@@ -325,8 +325,8 @@ assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes(
 
 
 assert.ok(manifest.includes('android:name=".WatchPartyActivity"'), "Nobar activity must be registered");
-assert.ok(app.includes('new Intent(this, WatchPartyActivity.class)') && app.includes('"◉  Nobar"'),
-  "Profile must expose the Nobar room list");
+assert.ok(app.includes('addHubTile(fourth, "◉", "Nobar", "Tonton bersama"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
+  "The central hub must expose the Nobar room list");
 assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.class)') && donghua.includes('putExtra("episode_url", initialTarget)'),
   "Episode player must open a Nobar room for the current episode");
 assert.ok(donghua.includes("syncRoomTick") && donghua.includes("readVideoStateScript") &&
