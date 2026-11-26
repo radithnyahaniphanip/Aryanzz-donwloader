@@ -4149,7 +4149,7 @@ export async function youtubeHomeFeed(request){
     const rawIndex=continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length);
     if(!/^\d+$/.test(rawIndex))return json({ok:false,error:"Token rekomendasi tidak valid."},400);
     fallbackIndex=Number(rawIndex);
-    if(!Number.isSafeInteger(fallbackIndex)||fallbackIndex<0||fallbackIndex>=YOUTUBE_HOME_FALLBACK_QUERIES.length)
+    if(!Number.isSafeInteger(fallbackIndex)||fallbackIndex<0||fallbackIndex>1000000)
       return json({ok:false,error:"Halaman rekomendasi tidak tersedia."},400);
   }
 
@@ -4197,9 +4197,10 @@ export async function youtubeHomeFeed(request){
   }
 
   const index=fallbackIndex===null?0:fallbackIndex;
-  const candidates=YOUTUBE_HOME_FALLBACK_QUERIES
-    .slice(index,Math.min(index+3,YOUTUBE_HOME_FALLBACK_QUERIES.length))
-    .map((query,offset)=>({query,index:index+offset}));
+  const candidates=Array.from({length:Math.min(3,YOUTUBE_HOME_FALLBACK_QUERIES.length)},(_,offset)=>{
+    const candidateIndex=index+offset;
+    return {query:YOUTUBE_HOME_FALLBACK_QUERIES[candidateIndex%YOUTUBE_HOME_FALLBACK_QUERIES.length],index:candidateIndex};
+  });
   const attempts=candidates.map(async candidate=>{
     const fallback=await hybridYouTubeSearch(candidate.query);
     const results=(fallback?.results||[])
@@ -4220,8 +4221,7 @@ export async function youtubeHomeFeed(request){
   try{
     const chosen=await Promise.any(attempts);
     const nextIndex=chosen.index+1;
-    const next=nextIndex<YOUTUBE_HOME_FALLBACK_QUERIES.length
-      ?YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex:null;
+    const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex;
     return json({
       ok:true,results:chosen.results,continuation:next,hasMore:Boolean(next),
       provider:"YouTube public recommendation fallback",
@@ -4250,18 +4250,21 @@ async function youtubeHtmlChannelSearch(query,parentSignal){
     const channels=[],seen=new Set();
     collectYouTubeChannelItems(data,channels,seen);
     const relevant=channels.filter(item=>publicSearchRelevance(query,item.title+" "+item.handle)>=0.16);
-    return relevant.length?{ok:true,results:relevant.slice(0,12),provider:"YouTube public channel results"}:null;
+    const tokens=collectYouTubeContinuationTokens(data);
+    return relevant.length?{ok:true,results:relevant.slice(0,12),continuation:tokens.length?tokens[tokens.length-1]:"",provider:"YouTube public channel results"}:null;
   }catch{return null;}
 }
 
-async function hybridInnerTubeChannelSearch(query,parentSignal){
+async function hybridInnerTubeChannelSearch(query,parentSignal,continuation=""){
   const attempts=HYBRID_INNERTUBE_CLIENTS.map(async client=>{
     const timeout=AbortSignal.timeout(9000);
     const signal=parentSignal?AbortSignal.any([parentSignal,timeout]):timeout;
     const response=await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
       method:"POST",
       headers:{"content-type":"application/json","accept":"application/json","origin":"https://www.youtube.com","referer":"https://www.youtube.com/","user-agent":client.ua,"x-youtube-client-name":client.header,"x-youtube-client-version":client.version},
-      body:JSON.stringify({context:{client:client.context},query,params:"EgIQAg%3D%3D"}),
+      body:JSON.stringify(continuation
+        ?{context:{client:client.context},continuation}
+        :{context:{client:client.context},query,params:"EgIQAg%3D%3D"}),
       signal,cache:"no-store"
     });
     const data=await response.json().catch(()=>null);
@@ -4270,24 +4273,33 @@ async function hybridInnerTubeChannelSearch(query,parentSignal){
     collectYouTubeChannelItems(data,results,seen);
     const relevant=results.filter(item=>publicSearchRelevance(query,item.title+" "+item.handle)>=0.16);
     if(!relevant.length)throw new Error("YouTube did not return channel results");
-    return {ok:true,results:relevant.slice(0,12),provider:"YouTube official channel search"};
+    const tokens=collectYouTubeContinuationTokens(data);
+    return {ok:true,results:relevant.slice(0,12),continuation:tokens.length?tokens[tokens.length-1]:"",provider:"YouTube official channel search"};
   });
   try{return await Promise.any(attempts);}catch{return null;}
 }
 
-async function searchYouTubeChannels(request){
+export async function searchYouTubeChannels(request){
   let body;try{body=await request.json();}catch{return json({ok:false,error:"Body JSON tidak valid."},400);}
   const query=String(body?.query||"").replace(/\s+/g," ").trim();
+  const continuation=String(body?.continuation||"").trim();
   if(query.length<2||query.length>120)return json({ok:false,error:"Masukkan nama channel minimal 2 karakter."},400);
+  if(continuation.length>12000)return json({ok:false,error:"Token halaman channel tidak valid."},400);
   const controller=new AbortController();
-  const attempts=[
-    youtubeHtmlChannelSearch(query,controller.signal).then(result=>{if(!result?.results?.length)throw new Error("No HTML channel results");return result;}),
-    hybridInnerTubeChannelSearch(query,controller.signal).then(result=>{if(!result?.results?.length)throw new Error("No InnerTube channel results");return result;})
-  ];
   let result=null;
-  try{result=await Promise.any(attempts);}catch{}
+  if(continuation){
+    try{result=await hybridInnerTubeChannelSearch(query,controller.signal,continuation);}catch{}
+  }else{
+    const attempts=[
+      youtubeHtmlChannelSearch(query,controller.signal).then(value=>{if(!value?.results?.length)throw new Error("No HTML channel results");return value;}),
+      hybridInnerTubeChannelSearch(query,controller.signal).then(value=>{if(!value?.results?.length)throw new Error("No InnerTube channel results");return value;})
+    ];
+    try{result=await Promise.any(attempts);}catch{}
+  }
   controller.abort();
-  return json({ok:true,query,results:Array.isArray(result?.results)?result.results:[],provider:result?.provider||"YouTube public channel search"});
+  const next=String(result?.continuation||"").trim();
+  return json({ok:true,query,results:Array.isArray(result?.results)?result.results:[],
+    continuation:next||null,hasMore:Boolean(next),provider:result?.provider||"YouTube public channel search"});
 }
 
 function youtubeChannelTabKey(title){
@@ -4554,14 +4566,16 @@ export async function youtubeChannelDetail(request){
   });
 }
 
-async function hybridInnerTubeSearch(query,parentSignal){
+async function hybridInnerTubeSearch(query,parentSignal,continuation=""){
   const attempts=HYBRID_INNERTUBE_CLIENTS.map(async client=>{
     const timeout=AbortSignal.timeout(7000);
     const signal=parentSignal?AbortSignal.any([parentSignal,timeout]):timeout;
     const response=await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
       method:"POST",
       headers:{"content-type":"application/json","accept":"application/json","origin":"https://www.youtube.com","referer":"https://www.youtube.com/","user-agent":client.ua,"x-youtube-client-name":client.header,"x-youtube-client-version":client.version},
-      body:JSON.stringify({context:{client:client.context},query,params:"EgIQAQ%3D%3D"}),
+      body:JSON.stringify(continuation
+        ?{context:{client:client.context},continuation}
+        :{context:{client:client.context},query,params:"EgIQAQ%3D%3D"}),
       signal,cache:"no-store"
     });
     const data=await response.json().catch(()=>null);
@@ -4569,7 +4583,8 @@ async function hybridInnerTubeSearch(query,parentSignal){
     const results=[],seen=new Set();
     collectYouTubeSearchItems(data,results,seen);
     if(!results.length)throw new Error("YouTube search "+client.name+" tidak mengembalikan video.");
-    return {ok:true,results:results.slice(0,20),provider:"YouTube official InnerTube search"};
+    const tokens=collectYouTubeContinuationTokens(data);
+    return {ok:true,results:results.slice(0,20),continuation:tokens.length?tokens[tokens.length-1]:"",provider:"YouTube official InnerTube search"};
   });
   try{return await Promise.any(attempts);}catch{return null;}
 }
@@ -4597,7 +4612,9 @@ async function youtubeHtmlSearch(query,parentSignal){
     collectYouTubeSearchItems(parsed,results,seen);
     const relevant=results.filter(item=>publicSearchRelevance(query,item.title+" "+(item.channel||""))>=0.16);
     if(!relevant.length)return null;
-    return {ok:true,results:relevant.slice(0,20).map(item=>({...item,searchProvider:"YouTube public results page"})),provider:"YouTube public results page"};
+    const tokens=collectYouTubeContinuationTokens(parsed);
+    return {ok:true,results:relevant.slice(0,20).map(item=>({...item,searchProvider:"YouTube public results page"})),
+      continuation:tokens.length?tokens[tokens.length-1]:"",provider:"YouTube public results page"};
   }catch{return null;}
 }
 async function hybridYouTubeSearch(query){
@@ -4665,12 +4682,28 @@ async function freeYouTubeSearch(query,queryVariants=null){
   if(!results.length)return json({error:"Sumber pencarian publik YouTube sedang tidak mengembalikan hasil. Coba lagi sebentar."},502);
   return json({ok:true,query,results:results.slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:item.searchProvider||"YouTube public search"})),provider:"Public API · pencarian kata kunci terkait",searchOnlyCount:results.length});
 }
-async function searchYouTube(request,env){
+export async function searchYouTube(request,env={}){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const query=String(body?.query||"").replace(/\s+/g," ").trim();
+  const continuation=String(body?.continuation||"").trim();
   if(query.length<2)return json({error:"Masukkan minimal 2 karakter untuk mencari judul video."},400);
   if(query.length>160)return json({error:"Judul pencarian maksimal 160 karakter."},400);
+  if(continuation.length>12000)return json({error:"Token halaman pencarian tidak valid."},400);
+  if(continuation){
+    const page=await hybridInnerTubeSearch(query,null,continuation);
+    if(!page?.results?.length)return json({ok:false,error:"Halaman pencarian berikutnya belum tersedia. Coba muat ulang pencarian.",retryable:true},502);
+    const next=String(page.continuation||"").trim();
+    return json({ok:true,query,results:page.results,continuation:next||null,hasMore:Boolean(next),
+      provider:page.provider||"YouTube official search",fallbackUsed:false});
+  }
   const publicFallback=async()=>{
+    const primary=await hybridInnerTubeSearch(query);
+    if(primary?.results?.length){
+      const next=String(primary.continuation||"").trim();
+      return json({ok:true,query,results:primary.results.map(item=>({...item,platform:"youtube",mediaMode:"video",
+        verified:false,downloadable:false,searchOnly:true,searchProvider:item.searchProvider||primary.provider})),
+        continuation:next||null,hasMore:Boolean(next),provider:primary.provider||"YouTube official search"});
+    }
     const variants=socialSearchQueryVariants(query).slice(0,5);
     const hybridLists=await Promise.all(variants.map(term=>hybridYouTubeSearch(term)));
     const seen=new Set(),hybridResults=[];
@@ -4699,7 +4732,12 @@ async function searchYouTube(request,env){
     const data=await response.json().catch(()=>({}));
     if(response.ok){
       const results=Array.isArray(data.results)?data.results.filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url)).slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:item.verified===true&&item.downloadable===true,downloadable:item.downloadable===true,searchOnly:!(item.verified===true&&item.downloadable===true),searchProvider:item.searchProvider||"ARYANZZ extraction backend"})):[];
-      if(results.length)return json({ok:true,query,results,provider:"ARYANZZ extraction backend",searchOnlyCount:results.filter(item=>item.searchOnly).length});
+      if(results.length){
+        const page=await hybridInnerTubeSearch(query);
+        const next=String(page?.continuation||"").trim();
+        return json({ok:true,query,results,continuation:next||null,hasMore:Boolean(next),
+          provider:"ARYANZZ extraction backend",searchOnlyCount:results.filter(item=>item.searchOnly).length});
+      }
     }
   }catch{}
   // A configured backend can still be offline, rate-limited, or return an empty result.
