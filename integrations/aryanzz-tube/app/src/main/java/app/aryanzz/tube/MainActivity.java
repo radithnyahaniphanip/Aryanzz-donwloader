@@ -136,6 +136,7 @@ public class MainActivity extends ComponentActivity {
     private boolean donghuaGenresLoaded = false;
     private String activeSearchQuery = "";
     private boolean donghuaLoading = false;
+    private int donghuaRequestToken = 0;
     private boolean donghuaLoaded = false;
     private boolean donghuaHasMore = true;
     private int donghuaPage = 0;
@@ -1113,9 +1114,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void loadDonghuaCatalog(boolean append) {
-        if (donghuaLoading || (append && !donghuaHasMore)) return;
+        // A new search or genre selection supersedes an in-flight catalogue request.
+        // Only pagination is blocked while another page request is active.
+        if (append && (donghuaLoading || !donghuaHasMore)) return;
+        final int requestToken = ++donghuaRequestToken;
         final int requestedPage = append ? donghuaPage + 1 : 1;
         final String query = donghuaQuery;
+        final String genre = donghuaGenre;
         donghuaLoading = true;
         donghuaError = "";
         if (!append) {
@@ -1132,7 +1137,7 @@ public class MainActivity extends ComponentActivity {
             try {
                 String endpoint = DONGHUA_CATALOG_API + "?page=" + requestedPage;
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
-                else if (!donghuaGenre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(donghuaGenre, "UTF-8");
+                else if (!genre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(genre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
                 JSONArray items = response.optJSONArray("items");
                 if (items != null) {
@@ -1149,6 +1154,7 @@ public class MainActivity extends ComponentActivity {
             final boolean nextHasMore = hasMore;
             final String finalError = error;
             main.post(() -> {
+                if (requestToken != donghuaRequestToken) return;
                 if (append) donghuaItems.addAll(parsed);
                 else {
                     donghuaItems.clear();
