@@ -299,7 +299,7 @@ for (const feature of [
   'case "settings": showSettings(); break;',
   'renderTab("settings")',
   'setTubeTheme("amoled")',
-  'Kebijakan Privasi',
+  'Privasi',
   'tube_profile_exp',
   'tube_profile_coins',
   'tube_checkin_streak',
