@@ -299,8 +299,8 @@ public class WatchPartyActivity extends Activity {
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.addView(button("▶  Buka episode", ACCENT, Color.WHITE, this::openEpisode), lp(-1, 40));
         if (isHost()) {
-            actions.addView(button("Mulai / tandai sedang tayang", CARD, ACCENT, () -> setState("playing"), top(lp(-1, 38), 7)));
-            actions.addView(button("Jeda tayangan", CARD, ACCENT, () -> setState("paused"), top(lp(-1, 38), 7)));
+            actions.addView(button("Mulai / tandai sedang tayang", CARD, ACCENT, () -> setState("playing")), top(lp(-1, 38), 7));
+            actions.addView(button("Jeda tayangan", CARD, ACCENT, () -> setState("paused")), top(lp(-1, 38), 7));
         }
         actions.addView(button(isHost() ? "Tutup room" : "Keluar room", CARD, MUTED,
                 isHost() ? this::closeRoom : this::leaveRoom), top(lp(-1, 38), 7));
