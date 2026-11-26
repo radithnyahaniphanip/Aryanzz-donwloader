@@ -19,9 +19,13 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class DonghuaActivity extends Activity {
     private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
@@ -31,6 +35,9 @@ public class DonghuaActivity extends Activity {
     private LinearLayout toolbar;
     private WebView webView;
     private ProgressBar progress;
+    private LinearLayout serverRow;
+    private JSONArray serverOptions = new JSONArray();
+    private int selectedServer = -1;
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int previousSystemUiVisibility;
@@ -100,6 +107,10 @@ public class DonghuaActivity extends Activity {
                 playerExtracted = false;
                 playerReady = false;
                 playerProbeCount = 0;
+                selectedServer = -1;
+                serverOptions = new JSONArray();
+                if (serverRow != null) serverRow.removeAllViews();
+                if (serverRow != null && serverRow.getParent() instanceof HorizontalScrollView) ((View) serverRow.getParent()).setVisibility(View.GONE);
                 pageTitle.setText("MENYIAPKAN PEMUTAR");
                 webView.setVisibility(View.INVISIBLE);
                 webView.loadUrl(initialTarget);
@@ -218,51 +229,147 @@ public class DonghuaActivity extends Activity {
         setContentView(root);
     }
 
+    private static final String SERVER_SELECTOR =
+            "#playeroptionsul li,#playeroptions li,.player-options li,.server-list li,.player-servers li,.server-option,.server-item,[data-server],[data-embed]";
+
     private void extractPlayer(WebView view) {
         if (!episodePage || playerExtracted || view == null || isFinishing()) return;
         String script = "(function(){"
-                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player');"
-                + "if(!root)return '';"
+                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player')||document;"
                 + "var video=root.querySelector('video');"
-                + "if(video){var source=video.currentSrc||video.src||(video.querySelector('source')&&video.querySelector('source').src);"
-                + "if(source)return 'VIDEO|'+source;}"
-                + "var frame=root.querySelector('iframe');"
-                + "if(frame){var src=frame.src||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||'';"
-                + "if(src)return 'IFRAME|'+src;}"
-                + "return '';})()";
+                + "var source='';var kind='';"
+                + "if(video){source=video.currentSrc||video.src||(video.querySelector('source')&&video.querySelector('source').src)||'';if(source)kind='VIDEO';}"
+                + "if(!source){var frame=root.querySelector('iframe');if(frame){source=frame.src||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||'';if(source)kind='IFRAME';}}"
+                + "var selector=" + JSONObject.quote(SERVER_SELECTOR) + ";"
+                + "var candidates=Array.from(document.querySelectorAll(selector)).slice(0,6);"
+                + "var options=candidates.map(function(el,index){"
+                + "var a=el.matches('a')?el:el.querySelector('a');"
+                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\\\s+/g,' ').trim().slice(0,32);"
+                + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||"
+                + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('href')))||'';"
+                + "if(url&&url.charAt(0)==='#')url='';"
+                + "return {label:label||('Server '+(index+1)),url:url,index:index};"
+                + "}).filter(function(item){return item.url||item.label;});"
+                + "return JSON.stringify({kind:kind,source:source,options:options});"
+                + "})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || playerExtracted) return;
             String result = decodeJavascriptString(value);
-            if (result.startsWith("VIDEO|") || result.startsWith("IFRAME|")) {
-                String kind = result.substring(0, result.indexOf('|'));
-                String source = result.substring(result.indexOf('|') + 1).trim();
-                if (isSafePlayerUrl(source)) {
-                    playerExtracted = true;
-                    playerReady = true;
-                    Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
-                    if ("VIDEO".equals(kind) && isDirectMediaUrl(source)) {
-                        Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
-                        player.putExtra("stream_url", source);
-                        player.putExtra("video_title", requestedTitle);
-                        startActivity(player);
-                        finish();
+            try {
+                JSONObject parsed = new JSONObject(result);
+                JSONArray options = parsed.optJSONArray("options");
+                if (options != null && options.length() > 0) {
+                    serverOptions = options;
+                    renderServerOptions();
+                    if (selectedServer < 0) {
+                        selectedServer = 0;
+                        selectServer(0);
                         return;
                     }
-                    pageTitle.setText("ARYANZZ PLAYER");
-                    view.setVisibility(View.VISIBLE);
-                    view.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
+                }
+                String kind = parsed.optString("kind", "");
+                String source = parsed.optString("source", "").trim();
+                if (!source.isEmpty() && isSafePlayerUrl(source)) {
+                    openPlayerSource(kind.isEmpty() ? "IFRAME" : kind, source);
                     return;
                 }
+            } catch (Exception ignored) {
+                Log.w("ARYANZZ_DONGHUA_WEB", "player_probe_json_invalid");
             }
             playerProbeCount++;
-            if (playerProbeCount < 12) {
-                main.postDelayed(() -> extractPlayer(view), 1200);
+            if (playerProbeCount < 16) {
+                main.postDelayed(() -> extractPlayer(view), 1000);
             } else {
                 pageTitle.setText("PEMUTAR TIDAK TERSEDIA");
                 Log.w("ARYANZZ_DONGHUA_WEB", "no_supported_player_source");
                 view.setVisibility(View.VISIBLE);
             }
         });
+    }
+
+    private void renderServerOptions() {
+        if (serverRow == null) return;
+        serverRow.removeAllViews();
+        for (int i = 0; i < serverOptions.length(); i++) {
+            JSONObject option = serverOptions.optJSONObject(i);
+            if (option == null) continue;
+            final int index = i;
+            String label = option.optString("label", "").trim();
+            if (label.isEmpty()) label = "Server " + (i + 1);
+            TextView chip = toolbarButton(label, 12);
+            chip.setTextColor(i == selectedServer ? Color.WHITE : Color.rgb(175, 190, 213));
+            chip.setPadding(dp(13), 0, dp(13), 0);
+            chip.setBackground(roundRect(i == selectedServer ? Color.rgb(100, 74, 190) : Color.rgb(23, 34, 52), dp(18)));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(34));
+            p.rightMargin = dp(8);
+            chip.setOnClickListener(v -> selectServer(index));
+            serverRow.addView(chip, p);
+        }
+        if (serverRow.getChildCount() == 0) {
+            TextView single = toolbarButton("Server 1", 12);
+            single.setTextColor(Color.WHITE);
+            single.setPadding(dp(13), 0, dp(13), 0);
+            single.setBackground(roundRect(Color.rgb(100, 74, 190), dp(18)));
+            serverRow.addView(single, new LinearLayout.LayoutParams(-2, dp(34)));
+        }
+        if (serverRow.getParent() instanceof HorizontalScrollView) {
+            ((View) serverRow.getParent()).setVisibility(View.VISIBLE);
+        }
+    }
+
+    private GradientDrawable roundRect(int color, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(radius);
+        return drawable;
+    }
+
+    private void selectServer(int index) {
+        if (index < 0 || index >= serverOptions.length() || webView == null) return;
+        selectedServer = index;
+        JSONObject option = serverOptions.optJSONObject(index);
+        if (option == null) return;
+        renderServerOptions();
+        String source = option.optString("url", "").trim();
+        if (!source.isEmpty()) {
+            String normalized = source;
+            if (normalized.startsWith("//")) normalized = "https:" + normalized;
+            if (!normalized.startsWith("https://")) {
+                normalized = Uri.parse(initialTarget).buildUpon().encodedPath(normalized).build().toString();
+            }
+            if (isSafePlayerUrl(normalized)) {
+                openPlayerSource("IFRAME", normalized);
+                return;
+            }
+        }
+
+        pageTitle.setText("MEMUAT SERVER " + (index + 1));
+        playerExtracted = false;
+        playerProbeCount = 0;
+        String clickScript = "(function(){var els=Array.from(document.querySelectorAll("
+                + JSONObject.quote(SERVER_SELECTOR) + "));var el=els[" + index + "];if(el){el.click();return 'clicked';}return 'missing';})()";
+        webView.evaluateJavascript(clickScript, result -> {
+            if (isFinishing()) return;
+            main.postDelayed(() -> extractPlayer(webView), 700);
+        });
+    }
+
+    private void openPlayerSource(String kind, String source) {
+        if (playerExtracted || !isSafePlayerUrl(source)) return;
+        playerExtracted = true;
+        playerReady = true;
+        Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
+        if ("VIDEO".equals(kind) && isDirectMediaUrl(source)) {
+            Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
+            player.putExtra("stream_url", source);
+            player.putExtra("video_title", requestedTitle);
+            startActivity(player);
+            finish();
+            return;
+        }
+        pageTitle.setText("ARYANZZ PLAYER");
+        webView.setVisibility(View.VISIBLE);
+        webView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
     }
 
     private String decodeJavascriptString(String value) {
