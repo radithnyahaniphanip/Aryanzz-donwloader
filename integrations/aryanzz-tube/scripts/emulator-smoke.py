@@ -30,9 +30,38 @@ def has_label(value):
     return any(node.get("text") == value for node in nodes())
 
 
+def visible_texts():
+    result = []
+    for node in nodes():
+        value = node.get("text") or node.get("content-desc")
+        if value and value not in result:
+            result.append(value)
+    return result
+
+
 def assert_text(value):
     if not has_text(value):
-        raise SystemExit("UI smoke failed: missing " + value)
+        raise SystemExit("UI smoke failed: missing " + value + " | visible=" + repr(visible_texts()[:80]))
+
+
+def wait_for_text(value, timeout=15):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if has_text(value):
+            return
+        time.sleep(0.5)
+    assert_text(value)
+
+
+def wait_for_text_count(value, minimum, timeout=20):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        count = sum(1 for node in nodes() if node.get("text") == value)
+        if count >= minimum:
+            return
+        time.sleep(0.5)
+    raise SystemExit("UI smoke failed: expected at least " + str(minimum)
+                     + " visible copies of " + value + " | visible=" + repr(visible_texts()[:100]))
 
 
 def wait_for_visible_text_containing(value, timeout_seconds=30):
@@ -74,12 +103,18 @@ def back_to(value):
         raise SystemExit("UI smoke failed: did not return to " + value)
 
 
-def search(desc, query, action_desc):
+def search(desc, query, submit_desc=None, expect=None):
     tap_desc(desc)
     adb("shell", "input", "text", query.replace(" ", "%s"))
-    time.sleep(0.5)
-    tap_desc(action_desc)
-    time.sleep(8)
+    if submit_desc:
+        tap_desc(submit_desc)
+    else:
+        # Exercise the physical/ADB Enter path, not just the on-screen icon.
+        adb("shell", "input", "keyevent", "66")
+    if expect:
+        wait_for_text(expect, 15)
+    else:
+        time.sleep(8)
     adb("shell", "pidof", "app.aryanzz.tube")
 
 
@@ -96,6 +131,10 @@ for item in ["Donghua", "Channel", "Profil", "Koleksi", "Studio", "Pengaturan", 
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Anime dan Donghua")
+# Search immediately after opening Donghua, while its first catalogue request may
+# still be in flight. The newer query must supersede that initial request.
+search("Pencarian Anime dan Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
+wait_for_text_count("Renegade Immortal", 2, 20)
 back_to("Pusat Pengaturan")
 
 tap_desc("Channel")
@@ -120,15 +159,15 @@ adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 assert_text("Rekomendasi video YouTube dan Shorts.")
 wait_for_visible_text_containing("PILIHAN ARYANZZ", 30)
-search("Pencarian YouTube", "Miawaug", "Jalankan pencarian YouTube")
+search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 wait_for_visible_text_containing("MiawAug", 25)
 back_to("Rekomendasi video YouTube dan Shorts.")
 
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
-search("Pencarian Anime dan Donghua", "Battle Through the Heavens", "Jalankan pencarian Donghua")
 assert_text("Anime & Donghua")
+assert_text("Pencarian Anime dan Donghua")
 wait_for_visible_text_containing("Battle Through the Heavens", 30)
 adb("shell", "pidof", "app.aryanzz.tube")
 
