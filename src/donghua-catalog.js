@@ -188,7 +188,7 @@ function normalizeMedia(media, type) {
   };
 }
 
-async function fetchGraphQL(query, variables) {
+async function fetchGraphQL(query, variables, timeoutMs = 12000) {
   const response = await fetch(ANILIST_ENDPOINT, {
     method: "POST",
     headers: {
@@ -197,7 +197,7 @@ async function fetchGraphQL(query, variables) {
       "user-agent": "ARYANZZ-Tube/1.0 (catalog metadata)"
     },
     body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store"
   });
   const payload = await response.json().catch(() => null);
@@ -245,8 +245,17 @@ function durationLabel(seconds) {
 
 function episodeNumber(title, fallback) {
   const text = String(title || "");
-  const match = text.match(/\b(?:episode|ep\.?|e)\s*0*(\d{1,4})(?!\d)/i) || text.match(/第\s*0*(\d{1,4})\s*[集话話]/);
-  return match ? match[1] : String(fallback);
+  const patterns = [
+    /第\s*0*(\d{1,4})\s*(?:集|话|話|期|回)/i,
+    /\b(?:episode|ep\.?)\s*0*(\d{1,4})(?!\d)/i,
+    /\bS\s*\d+\s*[-_. ]?\s*E\s*0*(\d{1,4})(?!\d)/i,
+    /\bE\s*0*(\d{1,4})(?!\d)/i
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match[1];
+  }
+  return String(fallback);
 }
 
 function regionAllowsIndonesia(details) {
@@ -352,7 +361,7 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
 async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   const queryTitle = String(title || "").trim().slice(0, 120);
   if (!queryTitle || !apiKey) return [];
-  const cacheKey = "official-videos-v4:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
+  const cacheKey = "official-videos-v5:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
   const cached = cacheRead(cacheKey);
   if (cached) return cached;
   // Query distributors one at a time. Stop as soon as a valid official source
@@ -363,7 +372,7 @@ async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   }
   for (const channel of channels) {
     const candidates = await searchOfficialChannel(channel, queryTitle, apiKey);
-    const videos = aliases.length ? filterOfficialVideosByAliases(candidates, aliases) : candidates;
+    const videos = aliases.length ? filterOfficialDonghuaEpisodes(candidates, aliases) : candidates;
     if (videos.length) return cacheWrite(cacheKey, videos, 15 * 60 * 1000);
   }
   return cacheWrite(cacheKey, [], 2 * 60 * 1000);
@@ -380,6 +389,42 @@ function filterOfficialVideosByAliases(videos, aliases) {
   });
 }
 
+function filterOfficialDonghuaEpisodes(videos, aliases) {
+  const compilationOrExtra = /合集|合辑|全季|全集|全\s*\d+\s*(?:集|话|話)|collection|compilation|complete\s+season|full\s+season|full\s+episodes|all\s+episodes|special|特辑|特別|特别篇|番外|花絮|幕后|making\s+of|reaction|trailer|teaser|preview|opening|ending|amv|promo|shorts/i;
+  const episodeMarker = /第\s*0*\d{1,4}\s*(?:集|话|話|期|回)|\b(?:episode|ep\.?)\s*0*\d{1,4}\b|\bS\s*\d+\s*[-_. ]?\s*E\s*0*\d{1,4}\b/i;
+  return filterOfficialVideosByAliases(videos, aliases)
+    .filter(video => {
+      const title = String(video?.title || "").trim();
+      return title && !compilationOrExtra.test(title) && episodeMarker.test(title);
+    })
+    .map(video => ({ ...video, number: episodeNumber(video.title, video.number) }))
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+}
+
+// Verified Kitsu records for the three distinct Mo Dao Zu Shi seasons.
+// A shared Chinese title alone is insufficient to identify the season.
+function moDaoSeasonForTitle(title) {
+  const s = String(title || "").normalize("NFKC");
+  if (/完结篇|完結篇|最终季|最終季|final\s+season|season\s*(?:3|three)\b|第\s*三\s*季|魔道祖师\s*3|mo dao zu shi\s*3\b|\bS0?3\s*E/i.test(s)) return 3;
+  if (/羡云篇|羨雲篇|season\s*(?:2|two)\b|第\s*二\s*季|魔道祖师\s*2|mo dao zu shi\s*2\b|\bS0?2\s*E/i.test(s)) return 2;
+  return 1;
+}
+
+function selectSeriesEpisodes(videos, sourceId, episodeCount = 0) {
+  const season = {"41036":1,"42163":2,"43083":3}[String(sourceId).replace(/^kitsu-/,"")];
+  if (!season) return videos;
+  const byNumber = new Map();
+  for (const video of videos) {
+    if (moDaoSeasonForTitle(video.title) !== season) continue;
+    const number = Number(video.number);
+    if (!Number.isInteger(number) || number <= 0 || (episodeCount > 0 && number > episodeCount)) continue;
+    const previous = byNumber.get(number);
+    // Prefer a result with an actual thumbnail; otherwise preserve discovery order.
+    if (!previous || (!previous.thumbnail && video.thumbnail)) byNumber.set(number, video);
+  }
+  return [...byNumber.values()].sort((a,b)=>Number(a.number)-Number(b.number));
+}
+
 function fallbackOfficialChannels(title, type) {
   const query = encodeURIComponent(String(title || ""));
   return officialSearchChannels(type).map(channel => ({
@@ -392,6 +437,7 @@ function fallbackOfficialChannels(title, type) {
 
 
 const KITSU_ENDPOINT = "https://kitsu.app/api/edge";
+const KITSU_DONGHUA_VERIFIED_IDS = new Set(["12611"]);
 const KITSU_DONGHUA_SEED_QUERIES = [
   "Link Click",
   "The King's Avatar",
@@ -432,14 +478,14 @@ async function fetchKitsuJson(pathOrUrl) {
   return payload;
 }
 
-async function fetchBilibiliJson(path, params = {}) {
+async function fetchBilibiliJson(path, params = {}, timeoutMs = 12000) {
   const endpoint = new URL(path, BILIBILI_API);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && String(value) !== "") endpoint.searchParams.set(key, String(value));
   }
   const response = await fetch(endpoint.href, {
     headers: BILIBILI_HEADERS,
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store"
   });
   const payload = await response.json().catch(() => null);
@@ -501,9 +547,34 @@ function normalizeBilibiliSeason(item) {
 
 function hasKitsuChineseTitle(item) {
   const titles = item?.attributes?.titles || {};
-  // Kitsu's en_cn field is a Chinese romanized title; zh_cn alone is only a
-  // translation and can also appear on Japanese anime records.
-  return Boolean(String(titles.en_cn || "").trim());
+  // Prefer Kitsu's en_cn field. A small, manually verified allowlist covers
+  // established Chinese donghua records whose Kitsu entry only has en_jp/zh_cn.
+  return Boolean(String(titles.en_cn || "").trim()) ||
+    KITSU_DONGHUA_VERIFIED_IDS.has(String(item?.id || ""));
+}
+
+function normalizeKitsuSearchText(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[^a-z0-9\u3400-\u9fff]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function matchesKitsuDonghuaQuery(item, query) {
+  const needle = normalizeKitsuSearchText(query);
+  if (!needle) return true;
+  const attributes = item?.attributes || {};
+  const titles = attributes.titles || {};
+  const aliases = Array.isArray(attributes.abbreviatedTitles) ? attributes.abbreviatedTitles : [];
+  const values = [...Object.values(titles), attributes.canonicalTitle, attributes.slug, ...aliases];
+  const tokens = needle.split(" ").filter(Boolean);
+  return values.some(value => {
+    const normalized = normalizeKitsuSearchText(value);
+    return normalized && (normalized.includes(needle) || tokens.every(token => normalized.includes(token)));
+  });
 }
 
 function normalizeKitsuMedia(item, included = [], mediaType = "anime") {
@@ -657,7 +728,8 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
       endpoint.searchParams.set("sort", "-userCount");
       endpoint.searchParams.set("include", "genres");
       endpoint.searchParams.set("filter[text]", term);
-      return fetchKitsuJson(endpoint.href);
+      const payload = await fetchKitsuJson(endpoint.href);
+      return { term, payload };
     }));
 
     const byId = new Map();
@@ -665,9 +737,10 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
       successfulSearches++;
-      const payload = result.value;
+      const { term, payload } = result.value;
       const rawItems = Array.isArray(payload.data) ? payload.data : [];
       for (const item of rawItems) {
+        if (!matchesKitsuDonghuaQuery(item, term)) continue;
         if (!hasKitsuChineseTitle(item)) continue;
         const subtype = String(item?.attributes?.subtype || "").toLowerCase();
         if (!["ona", "tv", "movie", "ova", "special"].includes(subtype)) continue;
@@ -801,15 +874,16 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
   if (!normalized || normalized.id !== String(id)) return json({ ok: false, error: "Judul tidak ditemukan pada katalog Kitsu." }, 404);
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
   const titles = item?.attributes?.titles || {};
+  const moDaoSeason = type === "donghua" ? {"41036":1,"42163":2,"43083":3}[numericId] : 0;
   const aliases = type === "donghua"
-    ? [titles.zh_cn, titles.en_cn, normalized.title]
+    ? [titles.zh_cn, titles.en_cn, normalized.title, ...(moDaoSeason ? ["魔道祖师","The Founder of Diabolism","Mo Dao Zu Shi"] : [])]
     : [normalized.title];
-  const searchTitle = type === "donghua"
+  const searchTitle = moDaoSeason === 2 ? "魔道祖师 羡云篇" : moDaoSeason === 3 ? "魔道祖师 完结篇" : type === "donghua"
     ? String(titles.zh_cn || titles.en_cn || normalized.title)
     : normalized.title;
   const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
   const episodes = type === "donghua"
-    ? filterOfficialVideosByAliases(candidates, aliases)
+    ? selectSeriesEpisodes(filterOfficialDonghuaEpisodes(candidates, aliases), numericId, Number(item?.attributes?.episodeCount) || 0)
     : candidates;
   const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
   const response = {
@@ -831,8 +905,8 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
 
 async function bilibiliScheduleResponse() {
   const [animeResult, donghuaResult] = await Promise.allSettled([
-    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 7 }),
-    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 7 })
+    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 7 }, 4000),
+    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 7 }, 4000)
   ]);
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(day => ({ day, items: [] }));
   let total = 0;
@@ -894,7 +968,7 @@ async function jikanScheduleResponse() {
   for (let page = 1; page <= 2; page++) {
     try {
       const response = await fetch("https://api.jikan.moe/v4/schedules?sfw=true&page=" + page, {
-        headers: {accept: "application/json"}, signal: AbortSignal.timeout(7000)
+        headers: {accept: "application/json"}, signal: AbortSignal.timeout(3000)
       });
       if (!response.ok) break;
       const payload = await response.json();
@@ -1051,7 +1125,7 @@ async function detailResponse(requestUrl, env) {
       : normalized.title;
     const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
     const episodes = type === "donghua"
-      ? filterOfficialVideosByAliases(candidates, aliases)
+      ? filterOfficialDonghuaEpisodes(candidates, aliases)
       : candidates;
     const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
     const response = {
@@ -1108,7 +1182,7 @@ async function scheduleResponse() {
       perPage: 50,
       after: now,
       before: now + 7 * 24 * 60 * 60
-    });
+    }, 4000);
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
       .map(day => ({ day, items: [] }));
     const schedules = data.Page?.airingSchedules || [];
@@ -1203,3 +1277,5 @@ export async function handleDonghuaApi(request, env = {}) {
 }
 
 export { GENRES, OFFICIAL_CHANNELS, normalizeMedia, isoDurationSeconds, regionAllowsIndonesia };
+
+export { selectSeriesEpisodes };
