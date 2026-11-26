@@ -28,12 +28,17 @@ function attribute(markup, name) {
   return decodeEntities(match ? (match[1] ?? match[2] ?? match[3] ?? "") : "");
 }
 
+function isSourceHost(host) {
+  const value = String(host || "").toLowerCase().replace(/\.$/, "");
+  return Array.from(SOURCE_HOSTS).some(root => value === root || value.endsWith("." + root));
+}
+
 function sourceUrl(raw, base = SOURCE_ORIGIN) {
   const value = decodeEntities(raw).trim();
   if (!value) return "";
   try {
     const url = new URL(value, base);
-    if (url.protocol !== "https:" || !SOURCE_HOSTS.has(url.hostname.toLowerCase()) || url.username || url.password) return "";
+    if (url.protocol !== "https:" || !isSourceHost(url.hostname) || url.username || url.password) return "";
     url.hash = "";
     return url.href;
   } catch {
@@ -101,19 +106,38 @@ function parseGenreLinks(markup, baseUrl = SOURCE_ORIGIN) {
 }
 
 function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
-  const title = cleanText(firstMatch(html, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
-    || cleanText(firstMatch(html, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
-  const synopsisMatch = String(html || "").match(/<h[23]\b[^>]*>[^<]*(?:Synopsis|Sinopsis)[^<]*<\/h[23]>\s*<p\b[^>]*>([\s\S]*?)<\/p>/i);
-  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
-    || firstMatch(html, /<img\b[^>]*>/i);
-  const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(html, baseUrl);
-  const status = cleanText(firstMatch(html, /Status:\s*(?:<\/b>)?\s*([^<\n]+)/i));
-  const rating = cleanText(firstMatch(html, /(?:Rating|Score)\s*:?\s*(?:<\/b>)?\s*([0-9]+(?:\.[0-9]+)?)/i));
-  const year = cleanText(firstMatch(html, /(?:Released|Year):?\s*(?:<\/b>)?\s*(20\d{2})/i));
-  const type = cleanText(firstMatch(html, /Type:?\s*(?:<\/b>)?\s*([^<\n]+)/i));
+  const source = String(html || "");
+  const title = cleanText(firstMatch(source, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
+    || cleanText(firstMatch(source, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
+  const synopsisHeading = source.match(/<h[23]\b[^>]*>\s*(?:Synopsis|Sinopsis)\s*<\/h[23]>/i);
+  let synopsis = "";
+  if (synopsisHeading && Number.isInteger(synopsisHeading.index)) {
+    const afterHeading = source.slice(synopsisHeading.index + synopsisHeading[0].length,
+      synopsisHeading.index + synopsisHeading[0].length + 6000);
+    const paragraph = afterHeading.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+    if (paragraph) synopsis = cleanText(paragraph[1]);
+  }
+  if (!synopsis) {
+    const synopsisBlock = firstMatch(source, /<(?:div|section)\b[^>]*class=["'][^"']*(?:synopsis|description)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i);
+    synopsis = cleanText(synopsisBlock);
+  }
+  const imageTag = firstMatch(source, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
+    || firstMatch(source, /<img\b[^>]*>/i);
+  const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(source, baseUrl);
+  const labeledValue = label => {
+    const match = source.match(new RegExp("<(?:b|strong)\\b[^>]*>\\s*" + label
+      + "\\s*:?\\s*</(?:b|strong)>\\s*([^<\\n]+)", "i"));
+    return cleanText(match ? match[1] : "");
+  };
+  const status = labeledValue("Status");
+  const ratingText = labeledValue("Rating") || labeledValue("Score");
+  const rating = ratingText.match(/[0-9]+(?:\.[0-9]+)?/)?.[0] || "";
+  const released = labeledValue("Released") || labeledValue("Year");
+  const year = released.match(/20\d{2}/)?.[0] || "";
+  const type = labeledValue("Type");
   return {
-    title, image, synopsis: cleanText(synopsisMatch ? synopsisMatch[1] : ""),
-    genres: parseGenreLinks(html, baseUrl), status, rating, year, type
+    title, image, synopsis,
+    genres: parseGenreLinks(source, baseUrl), status, rating, year, type
   };
 }
 
