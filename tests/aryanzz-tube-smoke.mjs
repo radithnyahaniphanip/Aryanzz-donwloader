@@ -184,7 +184,7 @@ assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")')
   && app.includes('searchIcon.setOnClickListener(v -> submitSearch())')
   && app.includes('icon.setContentDescription("Jalankan pencarian channel")')
-  && app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua")')
+  && app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")')
   && app.includes('donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())'),
   "Home, Channel and Donghua search icons must be accessible and actionable without a visible Cari button");
 assert.ok(app.includes('private int donghuaRequestToken = 0;')
@@ -211,18 +211,86 @@ assert.ok(!appCenter.includes('class="device"') && !appCenter.includes("Pratinja
 assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun dan privasi."), "App Center must keep the public page minimal");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
 
-assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Anime and Donghua WebView activity must be internal to the app");
-assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native episode-list activity must be internal to the app");
-assert.ok(manifest.includes('android:name=".AnimePlayerActivity"') && manifest.includes('android:exported="false"'), "Native Media3 anime player must be internal to the app");
-assert.ok(manifest.includes('android:name=".DonghuaScheduleActivity"') && donghuaSchedule.includes('API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule"'), "Native schedule screen must use the live schedule API");
-assert.ok(app.includes("DONGHUA_IMAGE_API") && app.includes("YOUTUBE_THUMBNAIL_API") && app.includes("thumbnailProxyUrl("), "Main feed must proxy Donghua and YouTube artwork with a direct fallback");
+assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
+assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
+assert.ok(manifest.includes('android:name=".AnimePlayerActivity"') && manifest.includes('android:exported="false"'), "Native Media3 player must remain internal to the app");
+assert.ok(manifest.includes('android:name=".DonghuaScheduleActivity"') && donghuaSchedule.includes('API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule"'), "Native schedule screen must use the live AniList schedule API");
+assert.ok(app.includes("YOUTUBE_THUMBNAIL_API") && app.includes("thumbnailProxyUrl(") && !app.toLowerCase().includes("anichin"), "Main feed must not use Anichin artwork or URLs");
 assert.ok(app.includes("private final ExecutorService thumbnailIo = Executors.newFixedThreadPool(4)") && app.includes("thumbnailIo.execute(() ->"),
-  "Home and Donghua artwork must load on a dedicated executor instead of blocking feed and search requests");
-assert.ok(donghuaSchedule.includes("IMAGE_API_URL") && donghuaSchedule.includes("fetchImageBitmap("), "Donghua schedule posters must use the image proxy fallback");
+  "Home and catalogue artwork must load on a dedicated executor");
+assert.ok(donghuaSchedule.includes("fetchImageBitmap(url)") && !donghuaSchedule.includes("IMAGE_API_URL") && !donghuaSchedule.toLowerCase().includes("anichin"),
+  "Schedule posters must load from AniList artwork without an Anichin proxy or Referer");
 assert.ok(donghuaEpisodes.includes("private final ExecutorService imageIo = Executors.newFixedThreadPool(4)") && donghuaEpisodes.includes("imageIo.execute(() ->")
   && donghuaSchedule.includes("private final ExecutorService imageIo = Executors.newFixedThreadPool(4)") && donghuaSchedule.includes("imageIo.execute(() ->"),
-  "Donghua episode and schedule posters must not block their catalogue and schedule requests");
+  "Episode and schedule artwork must load off the UI thread");
 
+assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
+assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
+assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
+assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
+
+assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard(")
+  && donghuaSchedule.includes('putExtra("media_id"') && donghuaSchedule.includes('putExtra("catalog_type"'),
+  "Schedule cards must open the selected Anime or Donghua detail by AniList ID");
+assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
+
+assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
+assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show redundant external YouTube actions");
+assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Native Media3 player must remain available for authorized direct media");
+assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native Media3 player must recognize HLS, DASH and MP4");
+assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native Media3 player must expose controls, fullscreen and retry");
+
+assert.ok(donghuaEpisodes.includes('API_URL + "?id="') && donghuaEpisodes.includes('&type=') && donghuaEpisodes.includes('getIntent().getStringExtra("media_id")'),
+  "Anime and Donghua detail must use the stable AniList media ID and catalogue type");
+assert.ok(donghuaEpisodes.includes('new Intent(this, PlayerActivity.class)') && donghuaEpisodes.includes('putExtra("video_id", videoId)')
+  && donghuaEpisodes.includes('episode.optBoolean("embeddable", false)'),
+  "Only public, embeddable official YouTube episode results may open the in-app player directly");
+assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(") && donghuaEpisodes.includes('putExtra("official_provider_page", true)')
+  && donghuaEpisodes.includes('putExtra("video_channel", channel)'),
+  "Official provider links must open in the in-app provider view and episode cards must preserve channel attribution");
+assert.ok(donghuaEpisodes.includes("episodeFallbackBackground(number, title)") && !donghuaEpisodes.includes("IMAGE_PROXY_URL")
+  && !donghuaEpisodes.toLowerCase().includes("anichin"),
+  "Episode cards must use their own official thumbnail or a distinct fallback, never a cloned poster or Anichin asset");
+
+assert.ok(app.includes('action("Anime"') && app.includes('action("Donghua"') && app.includes('private String donghuaType = "donghua";')
+  && app.includes("private void switchDonghuaType(String type)") && app.includes('"?type=" + URLEncoder.encode(donghuaType'),
+  "Native catalogue must have separate Anime and Donghua filters backed by the matching country catalogue");
+assert.ok(app.includes("private void openDonghuaEpisodes(String mediaId, String title, String catalogType)")
+  && app.includes('putExtra("media_id", mediaId)') && app.includes('putExtra("catalog_type", catalogType)'),
+  "Selecting a catalogue card must open its AniList detail by media ID and media type");
+assert.ok(app.includes('DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres"')
+  && app.includes("private void loadDonghuaGenres()") && app.includes('response.optJSONArray("genres")'),
+  "Anime and Donghua catalogue must load the shared live genre list");
+
+const workerGenreBlock = donghuaApi.match(/const GENRES = \[([\s\S]*?)\];/)?.[1] || "";
+const workerGenreNames = [...workerGenreBlock.matchAll(/\{ name:/g)];
+assert.equal(workerGenreNames.length, 14, "AniList-backed catalogue must define the supported genre set");
+const appGenreBlock = app.match(/String\[\]\[\] genres = new String\[\]\[\]\{([\s\S]*?)\};/)?.[1] || "";
+const appGenreRows = [...appGenreBlock.matchAll(/\{"([^"]+)",\s*"([^"]*)"\}/g)];
+assert.equal(appGenreRows.length, 15, "Native genre chips must include the 14 supported genres plus the All filter");
+
+assert.ok(donghuaApi.includes("ANILIST_ENDPOINT") && donghuaApi.includes("fetchGraphQL") && donghuaApi.includes("countryOfOrigin")
+  && donghuaApi.includes("OFFICIAL_CHANNELS") && donghuaApi.includes("fetchOfficialVideos")
+  && donghuaApi.includes("regionAllowsIndonesia") && !donghuaApi.toLowerCase().includes("anichin"),
+  "Worker must use AniList metadata and official distributor channels, not Anichin HTML or server scraping");
+assert.ok(worker.includes('if(url.pathname.startsWith("/api/donghua/"))return handleDonghuaApi(request,env);'),
+  "Worker must pass its YouTube API secret into the official-episode discovery route");
+assert.ok(donghua.includes('DEFAULT_URL = "https://anilist.co/"') && donghua.includes("isAllowedPage(requested)")
+  && donghua.includes('"bilibili.com"') && donghua.includes('"iq.com"') && donghua.includes('"youtube.com"')
+  && !donghua.toLowerCase().includes("anichin"),
+  "In-app provider viewer must allow official provider domains and never fall back to Anichin");
+const interceptBlock = donghua.match(/shouldInterceptRequest\(WebView view, WebResourceRequest request\)\s*\{([\s\S]*?)\n            \}/)?.[1] || "";
+assert.ok(interceptBlock.includes("return null;") && !interceptBlock.includes("launchNativeMediaPlayer"),
+  "Official provider pages must play in their own player; ARYANZZ must not extract or rewrite protected media URLs");
+assert.ok(donghua.includes('getBooleanExtra("official_provider_page", false)') && donghua.includes("playerWebView.loadUrl(target)")
+  && donghua.includes('setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty())'),
+  "Official providers must open in-app with normal user-gesture playback and preserve the Nobar WebView path");
+assert.ok(donghua.includes("private void syncRoomTick()") && donghua.includes("readVideoStateScript") && donghua.includes("applyVideoStateScript"),
+  "Nobar may synchronize only the HTML5 player state exposed by the official provider page");
+
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from the central settings hub");
+assert.ok(privacy.includes("4A. Anime & Donghua"), "Privacy policy must disclose the native Anime and Donghua catalogue");
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
 assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
@@ -309,13 +377,10 @@ assert.ok(app.includes('contentDetails') && app.includes('video.duration'), "You
 assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes("launchPlayer(video);"), "Public YouTube embed playback must not require Google OAuth login");
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
-assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
-const serverSelector = donghua.match(/private static final String SERVER_SELECTOR =\s*"([^"]+)"/)?.[1] || "";
-assert.ok(serverSelector.includes("#playeroptionsul li") && !serverSelector.includes("[data-src]") && !serverSelector.includes("[data-url]")
-  && donghua.includes("return !!url||/server|player|mirror|embed/i.test(label)"),
-  "Donghua server detection must ignore unrelated lazy-loaded images and keep only actual server/player options");
-assert.ok(donghua.includes('requestHeaders.put("Referer", initialTarget)') && donghua.includes("playerWebView.loadUrl(source, requestHeaders)"),
-  "External episode players must receive the source-page referer when opened in the in-app WebView");
+assert.ok(donghua.includes("isAllowedPage(") && donghua.includes("isFirstPartyHost(")
+  && donghua.includes('"crunchyroll.com"') && donghua.includes('"netflix.com"')
+  && donghua.includes("playerWebView.loadUrl(target)"),
+  "Provider navigation must be limited to recognized HTTPS streaming services and load the official player page in-app");
 assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
   donghua.includes('enterRatioFullscreen(false)') &&
   donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
@@ -337,18 +402,20 @@ assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
   "Donghua fullscreen must fill the device screen, hide only app chrome, preserve episode details outside fullscreen, and recalculate preview size");
-assert.ok(donghua.includes('serverScroll = null;') && donghua.includes('serverRow = null;')
-  && !donghua.includes('page.addView(serverScroll')
-  && donghua.includes('failedServerIndices') && donghua.includes('selectServer(nextIndex)')
-  && donghua.includes('Mencoba jalur pemutaran lain'),
-  "Donghua must hide all server controls and rotate sources internally with automatic failover");
+assert.ok(donghua.includes('getBooleanExtra("official_provider_page", false)')
+  && !donghua.includes('loadServerOptionsFromApi(target)')
+  && !donghua.includes('playerWebView.loadUrl(source, requestHeaders)'),
+  "Legacy third-party server selection and automatic scraping must not be used for Anime or Donghua playback");
 assert.ok(animePlayer.includes('enterRatioFullscreen(true)') &&
   animePlayer.includes('enterRatioFullscreen(false)') &&
   animePlayer.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
   animePlayer.includes('SCREEN_ORIENTATION_PORTRAIT') &&
   animePlayer.includes('exitFullscreen()'),
   "Direct video player must use the same orientation-aware 16:9 and 9:16 fullscreen behavior");
-assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source, requestHeaders)') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
+assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(target)')
+  && donghua.includes("webContainer") && donghua.includes("Halaman pemutar resmi dimuat")
+  && !donghua.includes("loadServerOptionsFromApi(target)"),
+  "Official provider playback must load its own player in-app without the old third-party server failover flow");
 
 
 for (const feature of [
@@ -426,14 +493,13 @@ assert.ok(app.includes('homeSwipeRefresh.setOnRefreshListener(this::refreshHomeF
   && app.includes('homeSwipeRefresh.setEnabled(canRefresh)')
   && app.includes('homeContinuation = ""'),
   "YouTube-style pull-to-refresh must reset the feed cursor while preserving existing content until fresh data arrives");
-assert.ok(donghuaEpisodes.includes('episodeFallbackBackground(number, title)')
-  && !donghuaEpisodes.includes('bitmap = fetchImageBitmap(seriesImage')
-  && donghuaEpisodes.includes('episodeThumbnail = thumbnailValue'),
-  "Episode cards must not clone the series poster when episode-specific artwork is missing");
-assert.ok(donghuaApi.includes("seenEpisodeThumbnails")
-  && !donghuaApi.includes("parseOpenGraphImage(episodeHtml, episodeFinalUrl) || parsed.image")
-  && !donghuaApi.includes("if (!episode.thumbnail) episode.thumbnail = parsed.image"),
-  "The live Donghua API must deduplicate episode stills and never substitute the series poster");
+assert.ok(donghuaEpisodes.includes("episodeFallbackBackground(number, title)")
+  && donghuaEpisodes.includes('episode.optString("thumbnail", "")')
+  && !donghuaEpisodes.includes("IMAGE_PROXY_URL"),
+  "Episode cards must use unique official YouTube thumbnails or a generated fallback rather than duplicating series artwork");
+assert.ok(donghuaApi.includes("OFFICIAL_CHANNELS") && donghuaApi.includes("videoEmbeddable")
+  && donghuaApi.includes("regionRestriction") && donghuaApi.includes("status?.embeddable !== true"),
+  "The live Anime and Donghua API must filter to official channels, embeddable public videos and Indonesia region rights");
 assert.ok(channelActivity.includes("autoFillPages < 2")
   && channelActivity.includes('Color.rgb(45, 139, 255)')
   && worker.includes('JSON.stringify(pageHeader).includes("VERIFIED")'),
