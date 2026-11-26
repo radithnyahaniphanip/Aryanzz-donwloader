@@ -5,6 +5,9 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
+const accountActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/AccountActivity.java", "utf8");
+const appIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
+const notificationIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_notification.xml", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
 const animePlayer = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/AnimePlayerActivity.java", "utf8");
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
@@ -24,7 +27,7 @@ const activePermissions = permissionTags
   .filter(attrs => !attrs.includes('tools:node="remove"'))
   .map(attrs => attrs.match(/android:name="([^"]+)"/)?.[1])
   .filter(Boolean);
-assert.deepEqual(activePermissions, ["android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"], "Only internet and user-approved sideload-update permissions may remain in the app manifest");
+assert.deepEqual(activePermissions, ["android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.REQUEST_INSTALL_PACKAGES"], "Only internet and user-approved sideload-update permissions may remain in the app manifest");
 
 for (const expected of [
   'applicationId "app.aryanzz.tube"',
@@ -130,11 +133,18 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.")') && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)'), "Home and YouTube-only search screens must use compact headings");
+assert.ok(app.includes('sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")')
+  && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
+  && app.includes("SwipeRefreshLayout") && app.includes("refreshHomeFeed()")
+  && app.includes("homeRequestToken") && !app.includes('action("Muat ulang beranda"'),
+  "Home must retain an infinite paginated feed and use pull-to-refresh without a reload button");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
-assert.ok(app.includes('addHubTile(third, "✦", "Studio", () -> renderTab("studio"))'), "Studio must remain accessible from the central settings hub");
+assert.ok(!app.includes('addHubTile(third, "✦", "Studio"')
+  && !app.includes('addHubTile(fourth, "▦", "Jadwal"')
+  && app.includes('startActivity(new Intent(this, DonghuaScheduleActivity.class))'),
+  "Studio and the standalone schedule tile must be removed; schedule belongs inside Anime & Donghua");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
@@ -183,9 +193,10 @@ assert.ok(app.includes('private int donghuaRequestToken = 0;')
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
 assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
-  && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"')
+  && app.includes('addHubTile(third, "⚙", "Pengaturan"') && app.includes('addHubTile(third, "◉", "Nobar"')
+  && !app.includes('addHubTile(third, "✦", "Studio"') && !app.includes('addHubTile(fourth, "▦", "Jadwal"')
   && app.includes('settingsMenuButton.setContentDescription("Pusat Pengaturan")') && app.includes('tile.setContentDescription(title)'),
-  "The central hub must expose accessible Donghua, Channel, Profile, Library, Studio and Settings shortcuts");
+  "The central hub must expose only Donghua, Channel, Profile, Library, Settings and Nobar shortcuts");
 assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");')
   && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
   "Back navigation must return feature pages to the central hub and Home navigation must clear active searches");
@@ -324,9 +335,11 @@ assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
   "Donghua fullscreen must fill the device screen, hide only app chrome, preserve episode details outside fullscreen, and recalculate preview size");
-assert.ok(donghua.includes('serverScroll = new HorizontalScrollView(this)') &&
-  !donghua.includes('HorizontalScrollView serverScroll = new HorizontalScrollView(this)'),
-  "Donghua fullscreen must retain and restore the server selector view");
+assert.ok(donghua.includes('serverScroll = null;') && donghua.includes('serverRow = null;')
+  && !donghua.includes('page.addView(serverScroll')
+  && donghua.includes('failedServerIndices') && donghua.includes('selectServer(nextIndex)')
+  && donghua.includes('Mencoba jalur pemutaran lain'),
+  "Donghua must hide all server controls and rotate sources internally with automatic failover");
 assert.ok(animePlayer.includes('enterRatioFullscreen(true)') &&
   animePlayer.includes('enterRatioFullscreen(false)') &&
   animePlayer.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
@@ -358,8 +371,12 @@ for (const feature of [
   'tube_battery_saver',
   'Hadiah harian',
   'Style Shop',
-  'Jadwal'
-]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
+  'showAccountBackgroundPicker()',
+  'showModePreview(boolean batterySaver)',
+  'applyPerformanceSettings()',
+  'Periksa update',
+  'Privasi'
+]) assert.ok(app.includes(feature), "Missing native profile/settings feature: " + feature);
 assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('case "settings": showSettings(); break;') &&
   app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
@@ -375,8 +392,51 @@ assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes(
   "Daily check-in must persist its claim date and EXP reward");
 
 
+
+assert.ok(app.includes('openAccountActivity("login")') && app.includes('openAccountActivity("register")')
+  && app.includes('private void openAccountActivity(String mode)')
+  && manifest.includes('android:name=".AccountActivity"'),
+  "Profile must offer separate ARYANZZ sign-in and registration entry points");
+assert.ok(accountActivity.includes('window.ARYANZZAccount.open(')
+  && accountActivity.includes("aryanzz:auth-change")
+  && accountActivity.includes("aryanzztube://account?payload=")
+  && accountActivity.includes("CookieManager.getInstance()"),
+  "Native account flow must reuse the website's real login/register system and return the authenticated account");
+assert.ok(app.includes("postUpdateNotification(update)")
+  && app.includes("NotificationCompat.Builder")
+  && app.includes('setContentTitle("Pembaruan ARYANZZ Tube tersedia")')
+  && manifest.includes("android.permission.POST_NOTIFICATIONS")
+  && notificationIcon.includes("<vector"),
+  "New APK versions must trigger a real Android notification with an app-owned icon");
+assert.ok(app.includes("showModePreview(boolean batterySaver)")
+  && app.includes("applyPerformanceSettings()")
+  && animePlayer.includes("setPlayWhenReady(!batterySaver)")
+  && app.includes("animateEntrance(")
+  && app.includes("texture_style"),
+  "Lite and battery modes, motion, and background textures must affect real app behavior");
+assert.ok(app.includes('action("Masuk"') && app.includes('action("Daftar"')
+  && app.includes("openPrivacyPage()")
+  && !app.includes('addSettingsActionCard("Pembaruan"')
+  && !app.includes('addSettingsActionCard("Privasi"')
+  && !app.includes('addSettingsActionCard("Studio Personalisasi"'),
+  "Settings must stay compact while account, privacy and update actions remain available in Profile");
+assert.ok(app.includes('homeSwipeRefresh.setOnRefreshListener(this::refreshHomeFeed)')
+  && app.includes('homeSwipeRefresh.setEnabled(canRefresh)')
+  && app.includes('homeContinuation = ""'),
+  "YouTube-style pull-to-refresh must reset the feed cursor while preserving existing content until fresh data arrives");
+assert.ok(app.includes('episodeFallbackBackground(number, title)')
+  && !donghuaEpisodes.includes('bitmap = fetchImageBitmap(seriesImage')
+  && donghuaEpisodes.includes('episodeThumbnail = thumbnailValue'),
+  "Episode cards must not clone the series poster when episode-specific artwork is missing");
+assert.ok(channelActivity.includes("autoFillPages < 2")
+  && channelActivity.includes('Color.rgb(45, 139, 255)')
+  && worker.includes('JSON.stringify(pageHeader).includes("VERIFIED")'),
+  "Channel pages must show a grounded blue verification badge and automatically fill short video/playlist/live pages");
+assert.ok(appIcon.includes("#45D5E6") && appIcon.includes("#8D75FF"),
+  "The adaptive app icon must use the new ARYANZZ play mark and palette");
+
 assert.ok(manifest.includes('android:name=".WatchPartyActivity"'), "Nobar activity must be registered");
-assert.ok(app.includes('addHubTile(fourth, "◉", "Nobar"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
+assert.ok(app.includes('addHubTile(third, "◉", "Nobar"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
   "The central hub must expose the Nobar room list");
 assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.class)') && donghua.includes('putExtra("episode_url", initialTarget)'),
   "Episode player must open a Nobar room for the current episode");
