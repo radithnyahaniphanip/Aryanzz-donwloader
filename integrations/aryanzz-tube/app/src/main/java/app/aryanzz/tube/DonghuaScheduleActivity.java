@@ -339,7 +339,8 @@ public class DonghuaScheduleActivity extends Activity {
             connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
             connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
             String host = android.net.Uri.parse(requestUrl).getHost();
-            if (host == null || !(host.equalsIgnoreCase("s4.anilist.co") || host.equalsIgnoreCase("s2.anilist.co"))) return null;
+            if (host == null || !(host.equalsIgnoreCase("s1.anilist.co") || host.equalsIgnoreCase("s2.anilist.co")
+                    || host.equalsIgnoreCase("s3.anilist.co") || host.equalsIgnoreCase("s4.anilist.co"))) return null;
             int status = connection.getResponseCode();
             String contentType = connection.getContentType();
             if (status != 200 || contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) return null;
