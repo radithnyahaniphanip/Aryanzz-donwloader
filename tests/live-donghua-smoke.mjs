@@ -16,8 +16,8 @@ async function getJson(path, label) {
       response = await request(path, { headers: { accept: "application/json" } });
       bodyText = await response.text();
     } catch (error) {
-      if (attempt === 0) {
-        await sleep(700);
+      if (attempt < 2) {
+        await sleep(900 * (attempt + 1));
         continue;
       }
       throw new Error(label + " request failed: " + String(error?.message || error));
