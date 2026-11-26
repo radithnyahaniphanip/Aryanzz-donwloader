@@ -38,7 +38,6 @@ import java.util.concurrent.Executors;
 
 public class DonghuaScheduleActivity extends Activity {
     private static final String API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule";
-    private static final String IMAGE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/image";
     private static final int BG = Color.rgb(8, 13, 23);
     private static final int CARD = Color.rgb(17, 28, 46);
     private static final int CARD_ALT = Color.rgb(22, 37, 59);
@@ -241,7 +240,8 @@ public class DonghuaScheduleActivity extends Activity {
         card.setClickable(true);
         card.setOnClickListener(v -> {
             Intent intent = new Intent(this, DonghuaEpisodesActivity.class);
-            intent.putExtra("url", item.optString("seriesUrl"));
+            intent.putExtra("media_id", item.optString("id"));
+            intent.putExtra("catalog_type", item.optString("type", "donghua"));
             intent.putExtra("title", item.optString("title"));
             startActivity(intent);
         });
@@ -321,8 +321,7 @@ public class DonghuaScheduleActivity extends Activity {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         imageIo.execute(() -> {
-            Bitmap bitmap = fetchImageBitmap(IMAGE_API_URL + "?url=" + android.net.Uri.encode(url));
-            if (bitmap == null) bitmap = fetchImageBitmap(url);
+            Bitmap bitmap = fetchImageBitmap(url);
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
                 if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
@@ -339,7 +338,8 @@ public class DonghuaScheduleActivity extends Activity {
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
             connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
-            connection.setRequestProperty("Referer", "https://anichin.ro/");
+            String host = android.net.Uri.parse(requestUrl).getHost();
+            if (host == null || !(host.equalsIgnoreCase("s4.anilist.co") || host.equalsIgnoreCase("s2.anilist.co"))) return null;
             int status = connection.getResponseCode();
             String contentType = connection.getContentType();
             if (status != 200 || contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) return null;
