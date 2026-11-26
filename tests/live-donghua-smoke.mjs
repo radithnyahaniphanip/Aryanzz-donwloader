@@ -18,18 +18,22 @@ if (first.response.status !== 200 || !first.payload?.ok) {
 }
 if (first.response.status !== 200 || !first.payload?.ok) {
   const probes = [
-    ["Kitsu", "https://kitsu.io/api/edge/anime?page%5Blimit%5D=2&sort=-userCount"],
-    ["Kitsu-app", "https://kitsu.app/api/edge/anime?page%5Blimit%5D=2"],
-    ["Bilibili-Guochuang", "https://api.bilibili.com/pgc/season/index/result?season_type=4&type=1&page=1&pagesize=2&season_version=-1&spoken_language_type=-1&area=-1&is_finish=-1"],
-    ["Jikan", "https://api.jikan.moe/v4/anime?q=quanzhi%20gaoshou&sfw=true&limit=2"]
+    { name: "Kitsu", url: "https://kitsu.io/api/edge/anime?page%5Blimit%5D=2&sort=-userCount", headers: { accept: "application/vnd.api+json" } },
+    { name: "Kitsu-app", url: "https://kitsu.app/api/edge/anime?page%5Blimit%5D=2", headers: { accept: "application/vnd.api+json" } },
+    { name: "Bilibili-Guochuang", url: "https://api.bilibili.com/pgc/season/index/result?season_type=4&type=1&page=1&pagesize=2&season_version=-1&spoken_language_type=-1&area=-1&is_finish=-1", headers: { accept: "application/json", referer: "https://www.bilibili.com/" } },
+    { name: "Bilibili-Anime", url: "https://api.bilibili.com/pgc/season/index/result?season_type=1&type=1&page=1&pagesize=2&season_version=-1&spoken_language_type=-1&area=2&is_finish=-1", headers: { accept: "application/json", referer: "https://www.bilibili.com/" } },
+    { name: "Bilibili-SeasonDetail", url: "https://api.bilibili.com/pgc/view/web/season?season_id=28747", headers: { accept: "application/json", referer: "https://www.bilibili.com/" } },
+    { name: "Bilibili-SeasonSections", url: "https://api.bilibili.com/pgc/web/season/section?season_id=28747", headers: { accept: "application/json", referer: "https://www.bilibili.com/" } },
+    { name: "Bilibili-Timeline", url: "https://api.bilibili.com/pgc/web/timeline?types=4&before=0&after=7", headers: { accept: "application/json", referer: "https://www.bilibili.com/" } },
+    { name: "Jikan", url: "https://api.jikan.moe/v4/anime?q=quanzhi%20gaoshou&sfw=true&limit=2", headers: { accept: "application/json" } }
   ];
-  for (const [name, url] of probes) {
+  for (const probe of probes) {
     try {
-      const response = await fetch(url, { headers: { accept: "application/json", "user-agent": "ARYANZZ-Provider-Probe/1.0" }, signal: AbortSignal.timeout(10000) });
+      const response = await fetch(probe.url, { headers: { ...probe.headers, "user-agent": "ARYANZZ-Provider-Probe/1.0" }, signal: AbortSignal.timeout(10000) });
       const body = await response.text();
-      console.log("DONGHUA_PROVIDER_PROBE", JSON.stringify({ name, status: response.status, body: body.slice(0, 1800) }));
+      console.log("DONGHUA_PROVIDER_PROBE", JSON.stringify({ name: probe.name, status: response.status, body: body.slice(0, 1800) }));
     } catch (error) {
-      console.log("DONGHUA_PROVIDER_PROBE", JSON.stringify({ name, error: String(error?.message || error).slice(0, 240) }));
+      console.log("DONGHUA_PROVIDER_PROBE", JSON.stringify({ name: probe.name, error: String(error?.message || error).slice(0, 240) }));
     }
   }
 }
