@@ -36,14 +36,14 @@ const secondVideoPage = {
 const firstChannelPage = {
   contents: { twoColumnSearchResultsRenderer: { primaryContents: {
     sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: [
-      channel("UC12345678901234567890", "Channel search page one", "ChannelOne"),
+      channel("UC12345678901234567890", "MiawAug Channel search page one", "MiawAugOne"),
       { continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: "channel-search-next" } } } }
     ] } }] }
   } } }
 };
 const secondChannelPage = {
   onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [
-    { itemSectionRenderer: { contents: [channel("UC09876543210987654321", "Channel search page two", "ChannelTwo")] } }
+    { itemSectionRenderer: { contents: [channel("UC09876543210987654321", "MiawAug Channel search page two", "MiawAugTwo")] } }
   ] } }]
 };
 
@@ -109,7 +109,7 @@ try {
   const firstChannel = await firstChannelResponse.json();
   assert.equal(firstChannelResponse.status, 200);
   assert.equal(firstChannel.ok, true);
-  assert.equal(firstChannel.results[0].title, "Channel search page one");
+  assert.equal(firstChannel.results[0].title, "MiawAug Channel search page one");
   assert.equal(firstChannel.continuation, "channel-search-next");
   assert.equal(firstChannel.hasMore, true);
 
@@ -119,7 +119,7 @@ try {
   }));
   const secondChannel = await secondChannelResponse.json();
   assert.equal(secondChannelResponse.status, 200);
-  assert.equal(secondChannel.results[0].title, "Channel search page two");
+  assert.equal(secondChannel.results[0].title, "MiawAug Channel search page two");
   assert.equal(secondChannel.hasMore, false);
 
   const invalid = await searchYouTube(new Request("https://worker.test/api/search", {
