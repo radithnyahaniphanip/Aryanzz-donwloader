@@ -263,6 +263,8 @@ assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.
 assert.ok(donghua.includes("syncRoomTick") && donghua.includes("readVideoStateScript") &&
   donghua.includes("applyVideoStateScript") && donghua.includes('setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty())'),
   "Nobar player should attempt best-effort HTML5 playback synchronization without bypassing cross-origin restrictions");
+assert.ok(donghua.includes("p.then(function(){return true;}).catch(function(){return false;})"),
+  "Nobar viewer status must only report playback sync success after the player accepts play()");
 assert.ok(watchPartyActivity.includes('optBoolean("isHost", false)') &&
   watchPartyActivity.includes('main.postDelayed(pollTask, 6000)'),
   "Nobar room controls must use server-authorized host status and refresh room presence");
