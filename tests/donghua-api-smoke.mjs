@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { handleDonghuaApi, parseCatalogCards, parseEpisodeList } from "../src/donghua-catalog.js";
+import { handleDonghuaApi, parseCatalogCards, parseEpisodeList, parseSchedule } from "../src/donghua-catalog.js";
 
 const catalogHtml = `
 <article class="bs">
@@ -41,6 +41,10 @@ const seriesHtml = `
 <article class="post-23">
   <div class="thumbook"><div class="thumb"><img src="/storage/media/2026/10/renegade-immortal.webp"/></div></div>
   <div class="infox"><h1 class="entry-title">Renegade Immortal</h1></div>
+  <h2>Synopsis</h2><p>Wang Lin begins his cultivation journey.</p>
+  <div><b>Status:</b> Ongoing <b>Released:</b> 2026 <b>Type:</b> Donghua <b>Rating:</b> 8.83</div>
+  <a href="https://anichin.ro/genres/action" rel="tag">Action</a>
+  <a href="https://anichin.ro/genres/fantasy" rel="tag">Fantasy</a>
   <div class="eplister"><ul>
     <li data-index="1"><a href="https://anichin.ro/renegade-immortal-episode-168">
       <div class="epl-num">168</div><div class="epl-title">Renegade Immortal Episode 168</div>
@@ -59,6 +63,37 @@ assert.equal(parsedSeries.episodes.length, 2);
 assert.equal(parsedSeries.episodes[0].number, "168");
 assert.equal(parsedSeries.episodes[0].date, "November 22, 2026");
 assert.equal(parsedSeries.episodes[0].url, "https://anichin.ro/renegade-immortal-episode-168");
+assert.equal(parsedSeries.genres.map(x => x.name).join(","), "Action,Fantasy");
+assert.equal(parsedSeries.synopsis, "Wang Lin begins his cultivation journey.");
+assert.equal(parsedSeries.status, "Ongoing");
+assert.equal(parsedSeries.year, "2026");
+assert.equal(parsedSeries.type, "Donghua");
+assert.equal(parsedSeries.rating, "8.83");
+
+const scheduleHtml = `
+<div class="bixbox schedulepage sch_monday">
+  <div class="bs"><div class="bsx"><a href="https://anichin.ro/anime/spirit-realm-walker" title="Spirit Realm Walker">
+    <div class="bt"><span class="epx cndwn" data-rlsdt="1795608660">12:11</span><span class="sb Sub">14</span></div>
+    <img src="/storage/media/2026/10/spirit-realm-walker.webp"/><div class="tt">Spirit Realm Walker</div>
+  </a></div></div>
+</div><div class="clear"></div>
+<div class="bixbox schedulepage sch_tuesday">
+  <div class="bs"><div class="bsx"><a href="https://anichin.ro/anime/renegade-immortal" title="Renegade Immortal">
+    <div class="bt"><span class="epx cndwn" data-rlsdt="1796083200">00:00</span><span class="sb Sub">168</span></div>
+    <img src="/storage/media/2026/10/renegade-immortal.webp"/><div class="tt">Renegade Immortal</div>
+  </a></div></div>
+</div><div class="clear"></div>`;
+const schedule = parseSchedule(scheduleHtml);
+assert.equal(schedule.length, 7, "Schedule must always include all seven days");
+assert.equal(schedule[0].day, "Monday");
+assert.equal(schedule[0].items.length, 1);
+assert.equal(schedule[0].items[0].title, "Spirit Realm Walker");
+assert.equal(schedule[0].items[0].episode, "14");
+assert.equal(schedule[0].items[0].releaseAt, 1795608660);
+assert.equal(schedule[0].items[0].image, "https://anichin.ro/storage/media/2026/10/spirit-realm-walker.webp");
+assert.equal(schedule[1].day, "Tuesday");
+assert.equal(schedule[1].items[0].title, "Renegade Immortal");
+
 
 const originalFetch = globalThis.fetch;
 try {
@@ -67,6 +102,19 @@ try {
     fetchedUrl = String(url);
     return new Response(catalogHtml, { status: 200, headers: { "content-type": "text/html" } });
   };
+  const genreResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/catalog?genre=action&page=2"));
+  const genreJson = await genreResponse.json();
+  assert.equal(genreResponse.status, 200);
+  assert.equal(genreJson.ok, true);
+  assert.equal(genreJson.genre, "action");
+  assert.equal(new URL(fetchedUrl).pathname, "/genres/action");
+  assert.equal(new URL(fetchedUrl).searchParams.get("page"), "2");
+
+  const genresResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/genres"));
+  const genresJson = await genresResponse.json();
+  assert.equal(genresResponse.status, 200);
+  assert.ok(genresJson.genres.some(item => item.slug === "martial-arts"));
+
   const searchResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/catalog?q=Renegade%20Immortal"));
   const searchJson = await searchResponse.json();
   assert.equal(searchResponse.status, 200);
@@ -109,6 +157,17 @@ try {
   assert.equal(episodesJson.count, 2);
   assert.equal(new URL(fetchedUrl).pathname, "/anime/renegade-immortal");
 
+  globalThis.fetch = async (url) => {
+    fetchedUrl = String(url);
+    return new Response(scheduleHtml, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const scheduleResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/schedule"));
+  const scheduleJson = await scheduleResponse.json();
+  assert.equal(scheduleResponse.status, 200);
+  assert.equal(scheduleJson.ok, true);
+  assert.equal(scheduleJson.total, 2);
+  assert.equal(new URL(fetchedUrl).pathname, "/schedule");
+
   let redirectCount = 0;
   globalThis.fetch = async () => {
     redirectCount++;
@@ -136,4 +195,4 @@ try {
   globalThis.fetch = originalFetch;
 }
 
-console.log("Donghua catalogue, native search, episode parsing, source-host validation, and API smoke checks passed.");
+console.log("Donghua catalogue, genres, episode metadata, schedule parsing, source-host validation, and API smoke checks passed.");
