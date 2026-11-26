@@ -283,6 +283,8 @@ for (const behavior of [
   'maxParticipants',
   'messages'
 ]) assert.ok(membershipStore.includes(behavior), "Missing Nobar room safety/behavior: " + behavior);
+assert.ok(membershipStore.includes("currentParticipant.lastSeenAt = now"),
+  "Player room-state polling must keep the current participant presence alive");
 assert.ok(worker.includes('/api/tube/nobar/') && worker.includes('aryanzz-tube-nobar-global-v1'),
   "Nobar requests must route to the isolated persistent room store");
 assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
