@@ -96,6 +96,8 @@ public class MainActivity extends ComponentActivity {
     private static final String PUBLIC_HOME_FEED_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/home-feed";
     private static final String YOUTUBE_METADATA_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/metadata";
     private static final String DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog";
+    private static final String DONGHUA_IMAGE_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/image";
+    private static final String YOUTUBE_THUMBNAIL_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/hybrid/thumbnail";
     private static final String DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
@@ -2356,19 +2358,57 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void loadThumbnail(String url, ImageView target) {
+        if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setConnectTimeout(10000); c.setReadTimeout(10000);
-                Bitmap bitmap;
-                try (InputStream in = c.getInputStream()) { bitmap = BitmapFactory.decodeStream(in); }
-                c.disconnect();
-                if (bitmap != null) main.post(() -> {
-                    if (url.equals(target.getTag())) target.setImageBitmap(bitmap);
-                });
-            } catch (Exception ignored) {}
+            String proxy = thumbnailProxyUrl(url);
+            Bitmap bitmap = fetchThumbnailBitmap(proxy, url);
+            if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(url, url);
+            Bitmap finalBitmap = bitmap;
+            if (finalBitmap != null) main.post(() -> {
+                if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
+            });
         });
+    }
+
+    private String thumbnailProxyUrl(String raw) {
+        try {
+            Uri uri = Uri.parse(raw);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            boolean donghuaImage = host.equals("anichin.ro") || host.endsWith(".anichin.ro")
+                    || host.equals("anichin.moe") || host.endsWith(".anichin.moe")
+                    || host.equals("anichin.care") || host.endsWith(".anichin.care");
+            if (donghuaImage) return DONGHUA_IMAGE_API + "?url=" + Uri.encode(raw);
+            boolean youtubeImage = host.equals("i.ytimg.com") || host.equals("img.youtube.com")
+                    || host.equals("yt3.ggpht.com") || host.equals("yt4.ggpht.com")
+                    || host.endsWith(".ytimg.com") || host.endsWith(".googleusercontent.com");
+            if (youtubeImage) return YOUTUBE_THUMBNAIL_API + "?url=" + Uri.encode(raw);
+        } catch (Exception ignored) {}
+        return raw;
+    }
+
+    private Bitmap fetchThumbnailBitmap(String requestUrl, String originalUrl) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(requestUrl).openConnection();
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
+            connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
+            String host = Uri.parse(originalUrl).getHost();
+            if (host != null && !host.isEmpty()) connection.setRequestProperty("Referer", "https://" + host + "/");
+            int status = connection.getResponseCode();
+            String contentType = connection.getContentType();
+            if (status != 200 || contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) return null;
+            try (InputStream in = connection.getInputStream()) {
+                return BitmapFactory.decodeStream(in);
+            }
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private void openPlayer(Video video) {
