@@ -866,7 +866,7 @@ public class DonghuaActivity extends Activity {
     }
 
     private String applyVideoStateScript(String stateJson) {
-        return "(function(s){function findVideo(doc,depth){if(!doc||depth>3)return null;try{var v=doc.querySelector('video');if(v)return v;var frames=doc.querySelectorAll('iframe');for(var i=0;i<frames.length;i++){try{var child=frames[i].contentDocument||frames[i].contentWindow.document;var found=findVideo(child,depth+1);if(found)return found;}catch(e){}}}catch(e){}return null;}var v=findVideo(document,0);if(!v)return false;var target=Math.max(0,(Number(s.positionMs)||0)/1000);try{if(Math.abs((v.currentTime||0)-target)>2.5)v.currentTime=target;if(s.status==='playing'&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}else if(s.status!=='playing'&&!v.paused){v.pause();}return true;}catch(e){return false;}})(" + stateJson + ")";
+        return "(function(s){function findVideo(doc,depth){if(!doc||depth>3)return null;try{var v=doc.querySelector('video');if(v)return v;var frames=doc.querySelectorAll('iframe');for(var i=0;i<frames.length;i++){try{var child=frames[i].contentDocument||frames[i].contentWindow.document;var found=findVideo(child,depth+1);if(found)return found;}catch(e){}}}catch(e){}return null;}var v=findVideo(document,0);if(!v)return false;var target=Math.max(0,(Number(s.positionMs)||0)/1000);try{if(Math.abs((v.currentTime||0)-target)>2.5)v.currentTime=target;if(s.status==='playing'&&v.paused){var p=v.play();if(p&&p.then)return p.then(function(){return true;}).catch(function(){return false;});}else if(s.status!=='playing'&&!v.paused){v.pause();}return true;}catch(e){return false;}})(" + stateJson + ")";
     }
 
     private void restoreFullscreen(boolean notifyWebView) {
