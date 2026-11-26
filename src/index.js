@@ -4127,13 +4127,13 @@ function collectYouTubeContinuationTokens(value,out=[],depth=0){
 
 const YOUTUBE_HOME_FALLBACK_QUERIES = [
   "video populer Indonesia",
-  "musik Indonesia terbaru",
   "gaming Indonesia",
   "video lucu Indonesia",
   "film trailer Indonesia",
   "edukasi Indonesia",
   "olahraga Indonesia",
   "teknologi Indonesia",
+  "musik Indonesia terbaru",
   "shorts Indonesia"
 ];
 const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
@@ -4197,9 +4197,11 @@ export async function youtubeHomeFeed(request){
   }
 
   const index=fallbackIndex===null?0:fallbackIndex;
-  const query=YOUTUBE_HOME_FALLBACK_QUERIES[index];
-  try{
-    const fallback=await hybridYouTubeSearch(query);
+  const candidates=YOUTUBE_HOME_FALLBACK_QUERIES
+    .map((query,offset)=>({query,index:index+offset}))
+    .slice(index,Math.min(index+3,YOUTUBE_HOME_FALLBACK_QUERIES.length));
+  const attempts=candidates.map(async candidate=>{
+    const fallback=await hybridYouTubeSearch(candidate.query);
     const results=(fallback?.results||[])
       .filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url))
       .slice(0,30)
@@ -4212,16 +4214,19 @@ export async function youtubeHomeFeed(request){
         searchOnly:!(item.verified===true&&item.downloadable===true),
         searchProvider:item.searchProvider||item.provider||"YouTube public search"
       }));
-    if(results.length){
-      const nextIndex=index+1;
-      const next=nextIndex<YOUTUBE_HOME_FALLBACK_QUERIES.length
-        ?YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex:null;
-      return json({
-        ok:true,results,continuation:next,hasMore:Boolean(next),
-        provider:"YouTube public recommendation fallback",
-        fallbackUsed:true,query,updatedAt:new Date().toISOString()
-      });
-    }
+    if(!results.length)throw new Error("No public recommendations for "+candidate.query);
+    return {results,query:candidate.query,index:candidate.index};
+  });
+  try{
+    const chosen=await Promise.any(attempts);
+    const nextIndex=chosen.index+1;
+    const next=nextIndex<YOUTUBE_HOME_FALLBACK_QUERIES.length
+      ?YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex:null;
+    return json({
+      ok:true,results:chosen.results,continuation:next,hasMore:Boolean(next),
+      provider:"YouTube public recommendation fallback",
+      fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
+    });
   }catch{}
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
