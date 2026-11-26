@@ -216,7 +216,8 @@ def tap_text(value):
     for _ in range(8):
         width, height = display_size()
         for node in nodes():
-            if node.get("text") != value and node.get("content-desc") != value:
+            if (node.get("text", "").casefold() != value.casefold()
+                    and node.get("content-desc", "").casefold() != value.casefold()):
                 continue
             if not is_fully_visible(node, width, height):
                 continue
