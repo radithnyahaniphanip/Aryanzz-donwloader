@@ -135,7 +135,8 @@ if (episode.thumbnail) posterTargets.push({
   url: episode.thumbnail
 });
 const uniquePosters = [...new Map(posterTargets.map(target => [target.url, target])).values()];
-assert.ok(uniquePosters.length > 0, "Catalogue and episode pages must provide poster artwork");
+assert.ok(uniquePosters.length >= checkedSeries.length,
+  "Every checked Donghua series must provide poster artwork");
 const checkedPosters = await mapLimit(uniquePosters, 3, async target => {
   const imageResponse = await request("/api/donghua/image?url=" + encodeURIComponent(target.url), {
     headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" }
