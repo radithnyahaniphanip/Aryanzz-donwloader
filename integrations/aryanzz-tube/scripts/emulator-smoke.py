@@ -270,7 +270,7 @@ if is_main_release:
     # The production Worker deploy runs alongside the APK workflow on main.
     # Retry the live search so emulator QA waits for the AniList API deployment.
     for attempt in range(8):
-        search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
+        search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog")
         if has_visible_result_containing("Renegade Immortal"):
             break
         time.sleep(8)
