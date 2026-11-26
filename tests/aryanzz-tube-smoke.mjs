@@ -164,10 +164,23 @@ assert.ok(workflow.includes('python3 integrations/aryanzz-tube/scripts/emulator-
   && !workflow.includes('python3 - <<\'PY\''),
   "Android emulator QA must execute the checked-in Python smoke script rather than an inline shell heredoc");
 assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator navigation smoke script must be versioned with the app");
-assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH') && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
-  && app.includes('private boolean isSearchAction(int actionId, KeyEvent event)')
-  && (app.match(/isSearchAction\(actionId, event\)/g) || []).length >= 3,
-  "Visible Cari buttons must be removed while Home, Channel and Donghua searches all handle the keyboard search/Enter action");
+assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH')
+  && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
+  && app.includes('private void bindSearchInput(EditText input, Runnable submit)')
+  && (app.match(/bindSearchInput\\(/g) || []).length >= 4
+  && app.includes('input.setOnKeyListener(')
+  && app.includes('event.getAction() == KeyEvent.ACTION_DOWN'),
+  "Visible Cari buttons must stay removed while Home, Channel and Donghua searches submit through IME and Enter");
+assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")')
+  && app.includes('searchIcon.setOnClickListener(v -> submitSearch())')
+  && app.includes('icon.setContentDescription("Jalankan pencarian channel")')
+  && app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua")')
+  && app.includes('donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())'),
+  "Home, Channel and Donghua search icons must be accessible and actionable without a visible Cari button");
+assert.ok(app.includes('private int donghuaRequestToken = 0;')
+  && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
+  && app.includes('if (requestToken != donghuaRequestToken) return;'),
+  "A fresh Donghua search must supersede an in-flight initial catalogue request");
 assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
   && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"')
