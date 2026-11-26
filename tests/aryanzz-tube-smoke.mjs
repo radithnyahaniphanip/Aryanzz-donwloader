@@ -227,7 +227,7 @@ assert.ok(donghuaEpisodes.includes("private final ExecutorService imageIo = Exec
 
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
-assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
+assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request,env)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
 assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard(")
