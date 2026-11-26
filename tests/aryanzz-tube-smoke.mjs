@@ -10,6 +10,8 @@ const animePlayer = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/A
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const donghuaEpisodes = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaEpisodesActivity.java", "utf8");
 const donghuaSchedule = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaScheduleActivity.java", "utf8");
+const watchPartyActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/WatchPartyActivity.java", "utf8");
+const membershipStore = fs.readFileSync("src/membership-store.js", "utf8");
 const channelActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ChannelActivity.java", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
@@ -251,5 +253,38 @@ assert.ok(app.includes('putBoolean("tube_style_owned_" + which, true)') && app.i
   "Style Shop purchases must deduct locally earned coins and persist ownership");
 assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes('putInt("tube_profile_exp", exp)'),
   "Daily check-in must persist its claim date and EXP reward");
+
+
+assert.ok(manifest.includes('android:name=".WatchPartyActivity"'), "Nobar activity must be registered");
+assert.ok(app.includes('new Intent(this, WatchPartyActivity.class)') && app.includes('"◉  Nobar"'),
+  "Profile must expose the Nobar room list");
+assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.class)') && donghua.includes('putExtra("episode_url", initialTarget)'),
+  "Episode player must open a Nobar room for the current episode");
+for (const endpoint of [
+  '/api/tube/nobar/rooms',
+  '/api/tube/nobar/join',
+  '/api/tube/nobar/leave',
+  '/api/tube/nobar/heartbeat',
+  '/api/tube/nobar/state',
+  '/api/tube/nobar/chat',
+  '/api/tube/nobar/close'
+]) assert.ok(membershipStore.includes(endpoint), "Missing Nobar API endpoint: " + endpoint);
+for (const behavior of [
+  'safeEpisodeUrl',
+  'room.hostId !== session.id',
+  'room.hostId === session.id',
+  'lastSeenAt',
+  'maxParticipants',
+  'messages'
+]) assert.ok(membershipStore.includes(behavior), "Missing Nobar room safety/behavior: " + behavior);
+assert.ok(worker.includes('/api/tube/nobar/') && worker.includes('aryanzz-tube-nobar-global-v1'),
+  "Nobar requests must route to the isolated persistent room store");
+assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
+  watchPartyActivity.includes('heartbeatAndRefresh') &&
+  watchPartyActivity.includes('Bagikan kode undangan') &&
+  watchPartyActivity.includes('Buka episode'),
+  "Native Nobar must persist device identity, refresh presence, share room codes and open the selected episode");
+assert.ok(workflow.includes('node tests/tube-watch-party-smoke.mjs'),
+  "Android CI must execute the Nobar backend regression test");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
