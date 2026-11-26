@@ -138,8 +138,8 @@ public class ChannelActivity extends Activity {
 
     private void renderChannel(JSONObject result) {
         body.removeAllViews();
-        JSONObject channel = result.optJSONObject("channel");
-        if (channel == null) channel = new JSONObject();
+        JSONObject channelData = result.optJSONObject("channel");
+        final JSONObject channel = channelData == null ? new JSONObject() : channelData;
         String title = channel.optString("title", "YouTube Channel");
         String avatarUrl = channel.optString("avatar", "");
         String bannerUrl = channel.optString("banner", "");
