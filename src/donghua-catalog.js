@@ -54,7 +54,7 @@ const GENRES = [
 ];
 
 function parseOpenGraphImage(html, baseUrl = SOURCE_ORIGIN) {
-  const tags = String(html || "").match(/<meta\\b[^>]*>/gi) || [];
+  const tags = String(html || "").match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const key = (attribute(tag, "property") || attribute(tag, "name")).toLowerCase();
     if (key === "og:image" || key === "twitter:image") {
@@ -68,7 +68,7 @@ function parseOpenGraphImage(html, baseUrl = SOURCE_ORIGIN) {
 function parseGenreLinks(markup, baseUrl = SOURCE_ORIGIN) {
   const genres = [];
   const seen = new Set();
-  const pattern = /<a\\b[^>]*href=["']([^"']*\\/genres\\/([a-z0-9-]+)[^"']*)["'][^>]*>([\\s\\S]*?)<\\/a>/gi;
+  const pattern = /<a\b[^>]*href=["']([^"']*\/genres\/([a-z0-9-]+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of String(markup || "").matchAll(pattern)) {
     const slug = String(match[2] || "").toLowerCase();
     const name = cleanText(match[3]);
@@ -81,16 +81,16 @@ function parseGenreLinks(markup, baseUrl = SOURCE_ORIGIN) {
 }
 
 function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
-  const title = cleanText(firstMatch(html, /<h1\\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\\s\\S]*?)<\\/h1>/i))
-    || cleanText(firstMatch(html, /<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i));
-  const synopsisMatch = String(html || "").match(/<h[23]\\b[^>]*>[^<]*(?:Synopsis|Sinopsis)[^<]*<\\/h[23]>\\s*<p\\b[^>]*>([\\s\\S]*?)<\\/p>/i);
-  const imageTag = firstMatch(html, /<div\\b[^>]*class=["'][^"']*\\bthumb\\b[^"']*["'][^>]*>[\\s\\S]*?<img\\b[^>]*>/i);
+  const title = cleanText(firstMatch(html, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
+    || cleanText(firstMatch(html, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
+  const synopsisMatch = String(html || "").match(/<h[23]\b[^>]*>[^<]*(?:Synopsis|Sinopsis)[^<]*<\/h[23]>\s*<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i);
   const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl)
     || parseOpenGraphImage(html, baseUrl);
-  const status = cleanText(firstMatch(html, /Status:\\s*(?:<\\/b>)?\\s*([^<\\n]+)/i));
-  const rating = cleanText(firstMatch(html, /(?:Rating|Score)\\s*[: ]\\s*([0-9]+(?:\\.[0-9]+)?)/i));
-  const year = cleanText(firstMatch(html, /(?:Released|Year):?\\s*(?:<\\/b>)?\\s*(20\\d{2})/i));
-  const type = cleanText(firstMatch(html, /Type:?\\s*(?:<\\/b>)?\\s*([^<\\n]+)/i));
+  const status = cleanText(firstMatch(html, /Status:\s*(?:<\/b>)?\s*([^<\n]+)/i));
+  const rating = cleanText(firstMatch(html, /(?:Rating|Score)\s*[: ]\s*([0-9]+(?:\.[0-9]+)?)/i));
+  const year = cleanText(firstMatch(html, /(?:Released|Year):?\s*(?:<\/b>)?\s*(20\d{2})/i));
+  const type = cleanText(firstMatch(html, /Type:?\s*(?:<\/b>)?\s*([^<\n]+)/i));
   return {
     title, image, synopsis: cleanText(synopsisMatch ? synopsisMatch[1] : ""),
     genres: parseGenreLinks(html, baseUrl), status, rating, year, type
@@ -115,21 +115,21 @@ async function mapLimit(items, limit, mapper) {
 function parseSchedule(html, baseUrl = SOURCE_ORIGIN) {
   const days = [];
   const names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-  const sectionPattern = /<div\\b[^>]*class=["'][^"']*\\bschedulepage\\b[^"']*\\bsch_(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b[^"']*["'][^>]*>([\\s\\S]*?)(?=<div\\b[^>]*class=["'][^"']*\\bschedulepage\\b[^"']*\\bsch_|<div\\b[^>]*class=["'][^"']*\\bclear\\b[^"']*><\\/div>|$)/gi;
+  const sectionPattern = /<div\b[^>]*class=["'][^"']*\bschedulepage\b[^"']*\bsch_(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[^"']*["'][^>]*>([\s\S]*?)(?=<div\b[^>]*class=["'][^"']*\bschedulepage\b[^"']*\bsch_|<div\b[^>]*class=["'][^"']*\bclear\b[^"']*><\/div>|$)/gi;
   for (const section of String(html || "").matchAll(sectionPattern)) {
     const day = section[1].toLowerCase();
     const entries = [];
-    for (const linkMatch of String(section[2] || "").matchAll(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/gi)) {
+    for (const linkMatch of String(section[2] || "").matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
       const tagStart = String(linkMatch[0]).slice(0, String(linkMatch[0]).indexOf(">") + 1);
       const url = sourceUrl(attribute(tagStart, "href"), baseUrl);
       if (!url || !new URL(url).pathname.startsWith("/anime/")) continue;
       const cardHtml = linkMatch[1];
-      const imageTag = firstMatch(cardHtml, /<img\\b[^>]*>/i);
-      const timerTag = firstMatch(cardHtml, /<span\\b[^>]*class=["'][^"']*\\bepx\\b[^"']*["'][^>]*>/i);
-      const episodeTag = firstMatch(cardHtml, /<span\\b[^>]*class=["'][^"']*\\bsb\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/span>/i);
+      const imageTag = firstMatch(cardHtml, /<img\b[^>]*>/i);
+      const timerTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bepx\b[^"']*["'][^>]*>/i);
+      const episodeTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bsb\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
       const timestamp = Number(attribute(timerTag, "data-rlsdt")) || 0;
       const title = attribute(tagStart, "title")
-        || cleanText(firstMatch(cardHtml, /<div\\b[^>]*class=["'][^"']*\\btt\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i));
+        || cleanText(firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btt\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
       const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl);
       if (!title) continue;
       entries.push({
