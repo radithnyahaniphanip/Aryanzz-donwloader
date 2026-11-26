@@ -65,10 +65,9 @@ public class WatchPartyActivity extends Activity {
 
     private final Runnable pollTask = new Runnable() {
         @Override public void run() {
-            if (!roomCode.isEmpty() && !isFinishing()) {
-                heartbeatAndRefresh();
-                main.postDelayed(this, 6000);
-            }
+            if (roomCode.isEmpty() || isFinishing()) return;
+            heartbeatAndRefresh();
+            main.postDelayed(this, 6000);
         }
     };
 
