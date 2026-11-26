@@ -403,7 +403,8 @@ function fallbackOfficialChannels(title, type) {
 
 
 const KITSU_ENDPOINT = "https://kitsu.app/api/edge";
-const KITSU_DONGHUA_VERIFIED_IDS = new Set(["12611"]);\nconst KITSU_DONGHUA_SEED_QUERIES = [
+const KITSU_DONGHUA_VERIFIED_IDS = new Set(["12611"]);
+const KITSU_DONGHUA_SEED_QUERIES = [
   "Link Click",
   "The King's Avatar",
   "Fog Hill of Five Elements",
