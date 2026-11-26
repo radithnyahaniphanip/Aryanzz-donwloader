@@ -666,14 +666,20 @@ public class DonghuaActivity extends Activity {
         if (view == null || isFinishing() || token != playerAttemptToken || currentServerUrl.isEmpty()) return;
         String script = "(function(){var body=(document.body&&document.body.innerText||'').slice(0,1800);"
                 + "var video=document.querySelector('video');var frame=document.querySelector('iframe');"
-                + "var title=document.title||'';var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(title+' '+body);"
-                + "return JSON.stringify({notFound:notFound,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title});})()";
+                + "var title=document.title||'';var text=title+' '+body;"
+                + "var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(text);"
+                + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text);"
+                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title});})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || token != playerAttemptToken) return;
             try {
                 JSONObject state = new JSONObject(decodeJavascriptString(value));
                 if (state.optBoolean("notFound", false)) {
                     handleServerFailure("Server mengembalikan halaman 404 / file tidak ditemukan.");
+                    return;
+                }
+                if (state.optBoolean("blockedNotice", false)) {
+                    handleServerFailure("Server menampilkan pengumuman domain, bukan halaman episode yang dapat diputar.");
                     return;
                 }
                 if (state.optBoolean("video", false) || state.optBoolean("frame", false)) {
