@@ -94,12 +94,24 @@ assert.equal(leftResponse.status, 200);
 const left = await leftResponse.json();
 assert.equal(left.room.participantCount, 1);
 
+const nextHostToken = "d".repeat(64);
+const nextJoinResponse = await store.fetch(request("/api/tube/nobar/join", nextHostToken, "POST", {
+  code, displayName: "Next host"
+}));
+assert.equal(nextJoinResponse.status, 200);
+const hostLeaveResponse = await store.fetch(request("/api/tube/nobar/leave", hostToken, "POST", { code }));
+assert.equal(hostLeaveResponse.status, 200);
+const promotedRoom = await (await store.fetch(request("/api/tube/nobar/room?code=" + code, nextHostToken))).json();
+assert.equal(promotedRoom.ok, true);
+assert.equal(promotedRoom.room.isHost, true, "The next active participant must become host after the original host leaves");
+assert.equal(promotedRoom.room.participants[0].role, "host");
+
 const invalidEpisode = await store.fetch(request("/api/tube/nobar/rooms", "c".repeat(64), "POST", {
   episodeUrl: "https://evil.example/renegade-immortal-episode-168"
 }));
 assert.equal(invalidEpisode.status, 400, "Room creation must reject unapproved episode domains");
 
-const closedResponse = await store.fetch(request("/api/tube/nobar/close", hostToken, "POST", { code }));
+const closedResponse = await store.fetch(request("/api/tube/nobar/close", nextHostToken, "POST", { code }));
 assert.equal(closedResponse.status, 200);
 const emptyRooms = await (await store.fetch(request("/api/tube/nobar/rooms", hostToken))).json();
 assert.equal(emptyRooms.count, 0, "Closing a room must remove it from the active room list");
