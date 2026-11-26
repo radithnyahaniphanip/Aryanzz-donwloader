@@ -379,7 +379,7 @@ public class DonghuaActivity extends Activity {
     }
 
     private static final String SERVER_SELECTOR =
-            "#playeroptionsul li,#playeroptions li,.player-options li,.server-list li,.player-servers li,.server-option,.server-item,[data-server],[data-embed]";
+            "#playeroptionsul li,#playeroptions li,.player-options li,.playeroptions li,.server-list li,.player-servers li,.dooplay_player_option,.server-option,.server-item,[data-server],[data-embed],[data-iframe],[data-href]";
 
     private void extractPlayer(WebView view) {
         if (!episodePage || playerExtracted || view == null || isFinishing()) return;
@@ -390,12 +390,12 @@ public class DonghuaActivity extends Activity {
                 + "if(video){source=video.currentSrc||video.src||(video.querySelector('source')&&video.querySelector('source').src)||'';if(source)kind='VIDEO';}"
                 + "if(!source){var frame=root.querySelector('iframe');if(frame){source=frame.src||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||'';if(source)kind='IFRAME';}}"
                 + "var selector=" + JSONObject.quote(SERVER_SELECTOR) + ";"
-                + "var candidates=Array.from(document.querySelectorAll(selector)).slice(0,6);"
+                + "var candidates=Array.from(document.querySelectorAll(selector)).slice(0,12);"
                 + "var options=candidates.map(function(el,index){"
                 + "var a=el.matches('a')?el:el.querySelector('a');"
                 + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim().slice(0,32);"
-                + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||"
-                + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('href')))||'';"
+                + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||el.getAttribute('data-iframe')||el.getAttribute('data-href')||"
+                + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('data-iframe')||a.getAttribute('data-href')||a.getAttribute('href')))||'';"
                 + "if(url&&url.charAt(0)==='#')url='';"
                 + "return {label:label||('Server '+(index+1)),url:url,index:index};"
                 + "}).filter(function(item){return item.url||item.label;});"
