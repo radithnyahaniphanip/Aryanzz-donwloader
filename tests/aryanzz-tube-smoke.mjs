@@ -430,6 +430,10 @@ assert.ok(donghuaEpisodes.includes('episodeFallbackBackground(number, title)')
   && !donghuaEpisodes.includes('bitmap = fetchImageBitmap(seriesImage')
   && donghuaEpisodes.includes('episodeThumbnail = thumbnailValue'),
   "Episode cards must not clone the series poster when episode-specific artwork is missing");
+assert.ok(donghuaApi.includes("seenEpisodeThumbnails")
+  && !donghuaApi.includes("parseOpenGraphImage(episodeHtml, episodeFinalUrl) || parsed.image")
+  && !donghuaApi.includes("if (!episode.thumbnail) episode.thumbnail = parsed.image"),
+  "The live Donghua API must deduplicate episode stills and never substitute the series poster");
 assert.ok(channelActivity.includes("autoFillPages < 2")
   && channelActivity.includes('Color.rgb(45, 139, 255)')
   && worker.includes('JSON.stringify(pageHeader).includes("VERIFIED")'),
