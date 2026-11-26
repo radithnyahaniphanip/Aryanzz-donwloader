@@ -4201,9 +4201,8 @@ export async function youtubeHomeFeed(request){
     const candidateIndex=index+offset;
     return {query:YOUTUBE_HOME_FALLBACK_QUERIES[candidateIndex%YOUTUBE_HOME_FALLBACK_QUERIES.length],index:candidateIndex};
   });
-  const attempts=candidates.map(async candidate=>{
-    const fallback=await hybridYouTubeSearch(candidate.query);
-    const results=(fallback?.results||[])
+  const normalizeHomeResults=(items,provider)=>(
+    (Array.isArray(items)?items:[])
       .filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url))
       .slice(0,30)
       .map(item=>({
@@ -4213,21 +4212,39 @@ export async function youtubeHomeFeed(request){
         verified:item.verified===true&&item.downloadable===true,
         downloadable:item.downloadable===true,
         searchOnly:!(item.verified===true&&item.downloadable===true),
-        searchProvider:item.searchProvider||item.provider||"YouTube public search"
-      }));
-    if(!results.length)throw new Error("No public recommendations for "+candidate.query);
-    return {results,query:candidate.query,index:candidate.index};
+        searchProvider:item.searchProvider||item.provider||provider||"YouTube public search"
+      }))
+  );
+  const attempts=candidates.map(async candidate=>{
+    const fallback=await hybridYouTubeSearch(candidate.query);
+    const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+    if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
+    return {results,query:candidate.query,index:candidate.index,provider:fallback?.provider||"YouTube public instances"};
   });
-  try{
-    const chosen=await Promise.any(attempts);
+  let chosen=null;
+  try{chosen=await Promise.any(attempts);}catch{}
+
+  // The Home feed must share the same proven free-search fallback as title search.
+  // InnerTube, public Piped and Invidious instances can all be unavailable together.
+  // Do not turn that provider outage into an empty Home screen when the free API still works.
+  if(!chosen){
+    const freeAttempts=candidates.map(async candidate=>{
+      const items=await freeYouTubeSearchItems(candidate.query,null,25000);
+      const results=normalizeHomeResults(items,"YouTube free public search");
+      if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
+      return {results,query:candidate.query,index:candidate.index,provider:"YouTube free public search"};
+    });
+    try{chosen=await Promise.any(freeAttempts);}catch{}
+  }
+  if(chosen){
     const nextIndex=chosen.index+1;
     const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex;
     return json({
       ok:true,results:chosen.results,continuation:next,hasMore:Boolean(next),
-      provider:"YouTube public recommendation fallback",
+      provider:chosen.provider||"YouTube public recommendation fallback",
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
-  }catch{}
+  }
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
     retryable:true
