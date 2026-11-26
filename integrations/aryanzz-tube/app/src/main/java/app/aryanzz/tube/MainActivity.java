@@ -518,15 +518,16 @@ public class MainActivity extends ComponentActivity {
         searchRow.addView(searchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
         TextView searchIcon = label("⌕", 23, accent(), true);
         searchIcon.setGravity(Gravity.CENTER);
+        searchIcon.setContentDescription("Cari di YouTube");
+        searchIcon.setClickable(true);
+        searchIcon.setFocusable(true);
+        searchIcon.setOnClickListener(v -> submitSearch());
         searchRow.addView(searchIcon, lp(36, 38));
         header.addView(searchRow, lp(-1, 52));
         LinearLayout.LayoutParams searchMargin = (LinearLayout.LayoutParams) searchRow.getLayoutParams();
         searchMargin.topMargin = dp(13);
         searchRow.setLayoutParams(searchMargin);
-        searchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (isSearchAction(actionId, event)) { submitSearch(); return true; }
-            return false;
-        });
+        bindSearchSubmit(searchInput, this::submitSearch);
 
         headerDivider = new View(this);
         headerDivider.setBackgroundColor(LINE);
@@ -754,6 +755,11 @@ public class MainActivity extends ComponentActivity {
         field.setBackground(shape(surface(), LINE, 15));
         TextView icon = label("⌕", 22, accent(), true);
         icon.setGravity(Gravity.CENTER);
+        icon.setContentDescription("Cari channel");
+        icon.setClickable(true);
+        icon.setFocusable(true);
+        icon.setOnClickListener(v -> runChannelHubSearch(
+                channelHubSearchInput == null ? "" : channelHubSearchInput.getText().toString().trim()));
         field.addView(icon, lp(30, 44));
         channelHubSearchInput = new EditText(this);
         channelHubSearchInput.setSingleLine(true);
@@ -767,13 +773,8 @@ public class MainActivity extends ComponentActivity {
         channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         channelHubSearchInput.setText(channelHubQuery);
         field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
-        channelHubSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (isSearchAction(actionId, event)) {
-                runChannelHubSearch(channelHubSearchInput.getText().toString().trim());
-                return true;
-            }
-            return false;
-        });
+        bindSearchSubmit(channelHubSearchInput, () ->
+                runChannelHubSearch(channelHubSearchInput.getText().toString().trim()));
         LinearLayout.LayoutParams fieldLp = lp(-1, 50);
         fieldLp.bottomMargin = dp(12);
         body.addView(field, fieldLp);
@@ -1030,11 +1031,12 @@ public class MainActivity extends ComponentActivity {
         searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView donghuaSearchIcon = label("⌕", 22, accent(), true);
         donghuaSearchIcon.setGravity(Gravity.CENTER);
+        donghuaSearchIcon.setContentDescription("Cari Donghua");
+        donghuaSearchIcon.setClickable(true);
+        donghuaSearchIcon.setFocusable(true);
+        donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch());
         searchRow.addView(donghuaSearchIcon, lp(34, 38));
-        donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (isSearchAction(actionId, event)) { submitDonghuaSearch(); return true; }
-            return false;
-        });
+        bindSearchSubmit(donghuaSearchInput, this::submitDonghuaSearch);
         LinearLayout.LayoutParams searchParams = lp(-1, 48);
         searchParams.bottomMargin = dp(12);
         body.addView(searchRow, searchParams);
@@ -2311,6 +2313,26 @@ public class MainActivity extends ComponentActivity {
         tile.setClickable(true);
         tile.setOnClickListener(v -> openPlayer(video));
         return tile;
+    }
+
+    private void bindSearchSubmit(EditText input, Runnable submit) {
+        input.setOnEditorActionListener((view, actionId, event) -> {
+            if (isSearchAction(actionId, event)) {
+                submit.run();
+                return true;
+            }
+            return false;
+        });
+        // Hardware Enter and adb/emulator Enter arrive as key events rather than
+        // IME_ACTION_SEARCH. Handle ACTION_DOWN so the submit runs exactly once.
+        input.setOnKeyListener((view, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_ENTER && event != null
+                    && event.getAction() == KeyEvent.ACTION_DOWN) {
+                submit.run();
+                return true;
+            }
+            return false;
+        });
     }
 
     private boolean isSearchAction(int actionId, KeyEvent event) {
