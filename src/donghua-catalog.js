@@ -653,8 +653,10 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
       if (!normalized) continue;
       if (genre && !normalized.genres.some(value => value.toLowerCase() === genre.toLowerCase())) continue;
       const rank = Number(item?.attributes?.userCount || 0);
-      const previous = byId.get(normalized.id);
-      if (!previous || rank > previous.rank) byId.set(normalized.id, { rank, item: normalized });
+      const providerId = "kitsu-" + normalized.id;
+      normalized.id = providerId;
+      const previous = byId.get(providerId);
+      if (!previous || rank > previous.rank) byId.set(providerId, { rank, item: normalized });
     }
   }
   if (successfulSearches === 0) throw new Error("Kitsu tidak dapat diakses dari Worker.");
@@ -764,7 +766,8 @@ async function bilibiliDetailResponse(id) {
 
 async function kitsuDetailResponse(id, env, mediaType = "anime") {
   const type = mediaType === "donghua" ? "donghua" : "anime";
-  const payload = await fetchKitsuJson("/anime/" + encodeURIComponent(String(id)) + "?include=genres");
+  const numericId = String(id).replace(/^kitsu-/, "");
+  const payload = await fetchKitsuJson("/anime/" + encodeURIComponent(numericId) + "?include=genres");
   const item = payload.data;
   if (type === "donghua" && !hasKitsuChineseTitle(item)) {
     return json({ ok: false, error: "Judul tidak memiliki metadata asal Tiongkok pada Kitsu." }, 404);
@@ -780,6 +783,7 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
     source: "Kitsu",
     sourceAttribution: "Metadata dari Kitsu; video hanya dari kanal distributor resmi yang diizinkan untuk embed di YouTube.",
     ...normalized,
+    id: type === "donghua" ? "kitsu-" + numericId : normalized.id,
     episodes,
     count: episodes.length,
     total: episodes.length,
@@ -907,10 +911,13 @@ async function catalogResponse(requestUrl) {
 
 async function detailResponse(requestUrl, env) {
   const type = normalizedType(requestUrl.searchParams.get("type"));
-  const id = Number.parseInt(requestUrl.searchParams.get("id") || "", 10);
-  if (!type || !Number.isSafeInteger(id) || id <= 0) {
+  const rawId = String(requestUrl.searchParams.get("id") || "").trim();
+  const isKitsuDonghuaId = type === "donghua" && /^kitsu-[1-9][0-9]*$/.test(rawId);
+  const id = Number.parseInt(isKitsuDonghuaId ? rawId.slice(6) : rawId, 10);
+  if (!type || !Number.isSafeInteger(id) || id <= 0 || (!isKitsuDonghuaId && !/^[1-9][0-9]*$/.test(rawId))) {
     return json({ ok: false, error: "ID judul dan jenis katalog tidak valid." }, 400);
   }
+  if (isKitsuDonghuaId) return await kitsuDetailResponse(id, env, "donghua");
   try {
     const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
     const key = "detail:" + type + ":" + id + ":" + (apiKey ? "with-official-video-search" : "metadata-only");
