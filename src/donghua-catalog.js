@@ -419,7 +419,7 @@ async function detailResponse(requestUrl, env) {
   if (!type || !Number.isSafeInteger(id) || id <= 0) {
     return json({ ok: false, error: "ID judul dan jenis katalog tidak valid." }, 400);
   }
-  const apiKey = String(env?.YOUTUBE_API_KEY || "").trim();
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
   const key = "detail:" + type + ":" + id + ":" + (apiKey ? "with-official-video-search" : "metadata-only");
   const cached = cacheRead(key);
   if (cached) return json(cached);
