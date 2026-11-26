@@ -82,7 +82,7 @@ def scroll_until_text(value, max_swipes=5):
         if has_text(value):
             return
         size_output = adb("shell", "wm", "size").stdout
-        match = re.search(r"(\\d+)x(\\d+)", size_output)
+        match = re.search(r"(\d+)x(\d+)", size_output)
         width, height = (int(match.group(1)), int(match.group(2))) if match else (1080, 1920)
         x = width // 2
         adb("shell", "input", "swipe",
@@ -90,8 +90,6 @@ def scroll_until_text(value, max_swipes=5):
             str(x), str(int(height * 0.34)), "350")
         time.sleep(0.7)
     assert_text(value)
-
-
 
 
 def wait_for_visible_text_containing(value, timeout_seconds=30):
