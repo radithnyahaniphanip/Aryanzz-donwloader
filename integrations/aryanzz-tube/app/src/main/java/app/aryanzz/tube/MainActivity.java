@@ -31,6 +31,7 @@ import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -523,7 +524,7 @@ public class MainActivity extends ComponentActivity {
         searchMargin.topMargin = dp(13);
         searchRow.setLayoutParams(searchMargin);
         searchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitSearch(); return true; }
+            if (isSearchAction(actionId, event)) { submitSearch(); return true; }
             return false;
         });
 
@@ -767,7 +768,7 @@ public class MainActivity extends ComponentActivity {
         channelHubSearchInput.setText(channelHubQuery);
         field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
         channelHubSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+            if (isSearchAction(actionId, event)) {
                 runChannelHubSearch(channelHubSearchInput.getText().toString().trim());
                 return true;
             }
@@ -1031,7 +1032,7 @@ public class MainActivity extends ComponentActivity {
         donghuaSearchIcon.setGravity(Gravity.CENTER);
         searchRow.addView(donghuaSearchIcon, lp(34, 38));
         donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitDonghuaSearch(); return true; }
+            if (isSearchAction(actionId, event)) { submitDonghuaSearch(); return true; }
             return false;
         });
         LinearLayout.LayoutParams searchParams = lp(-1, 48);
@@ -2310,6 +2311,13 @@ public class MainActivity extends ComponentActivity {
         tile.setClickable(true);
         tile.setOnClickListener(v -> openPlayer(video));
         return tile;
+    }
+
+    private boolean isSearchAction(int actionId, KeyEvent event) {
+        return actionId == EditorInfo.IME_ACTION_SEARCH
+                || (event != null
+                && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                && event.getAction() == KeyEvent.ACTION_UP);
     }
 
     private void submitSearch() {
