@@ -106,7 +106,6 @@ public class MainActivity extends ComponentActivity {
     private static final String PUBLIC_HOME_FEED_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/home-feed";
     private static final String YOUTUBE_METADATA_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/metadata";
     private static final String DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog";
-    private static final String DONGHUA_IMAGE_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/image";
     private static final String YOUTUBE_THUMBNAIL_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/hybrid/thumbnail";
     private static final String DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres";
     private static final String PREFS = "aryanzz_tube_preferences";
@@ -152,6 +151,7 @@ public class MainActivity extends ComponentActivity {
     private int donghuaPage = 0;
     private String donghuaQuery = "";
     private String donghuaGenre = "";
+    private String donghuaType = "donghua";
     private String donghuaError = "";
     private EditText donghuaSearchInput;
     private ScrollView mainScroll;
@@ -982,29 +982,35 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showDonghua() {
-        sectionTitle("Anime & Donghua", "Pilih genre, temukan serial, lalu langsung buka daftar episode.");
+        sectionTitle("Anime & Donghua", "Katalog luas dari metadata AniList dengan pilihan tontonan dari distributor resmi.");
+
+        LinearLayout typeTabs = row();
+        TextView animeTab = action("Anime", "anime".equals(donghuaType) ? accent() : surface(),
+                "anime".equals(donghuaType) ? Color.WHITE : secondaryText(), () -> switchDonghuaType("anime"));
+        TextView donghuaTab = action("Donghua", "donghua".equals(donghuaType) ? accent() : surface(),
+                "donghua".equals(donghuaType) ? Color.WHITE : secondaryText(), () -> switchDonghuaType("donghua"));
+        typeTabs.addView(animeTab, new LinearLayout.LayoutParams(0, dp(40), 1));
+        LinearLayout.LayoutParams donghuaTabLp = new LinearLayout.LayoutParams(0, dp(40), 1);
+        donghuaTabLp.leftMargin = dp(8);
+        typeTabs.addView(donghuaTab, donghuaTabLp);
+        LinearLayout.LayoutParams typeTabsLp = lp(-1, 44);
+        typeTabsLp.bottomMargin = dp(8);
+        body.addView(typeTabs, typeTabsLp);
 
         android.widget.HorizontalScrollView genreScroller = new android.widget.HorizontalScrollView(this);
         genreScroller.setHorizontalScrollBarEnabled(false);
         LinearLayout genreRow = row();
         String[][] genres = new String[][]{
                 {"Semua", ""}, {"Action", "action"}, {"Adventure", "adventure"},
-                {"Comedy", "comedy"}, {"Cultivation", "cultivation"}, {"Demons", "demons"},
-                {"Drama", "drama"}, {"Fantasy", "fantasy"}, {"Friendship", "friendship"},
-                {"Game", "game"}, {"Gourmet", "gourmet"}, {"Historical", "historical"},
-                {"Horror", "horror"}, {"Isekai", "isekai"}, {"Magic", "magic"},
-                {"Martial Arts", "martial-arts"}, {"Mystery", "mystery"}, {"Psychological", "psychological"},
-                {"Reincarnation", "reincarnation"}, {"Romance", "romance"}, {"School", "school"},
-                {"Sci-fi", "sci-fi"}, {"Slice of Life", "slice-of-life"}, {"Supernatural", "supernatural"},
-                {"Super Power", "super-power"}, {"Suspense", "suspense"}, {"Thriller", "thriller"},
-                {"Time Travel", "time-travel"}, {"Urban Fantasy", "urban-fantasy"}, {"Video Game", "video-game"}
+                {"Comedy", "comedy"}, {"Drama", "drama"}, {"Fantasy", "fantasy"},
+                {"Horror", "horror"}, {"Mystery", "mystery"}, {"Psychological", "psychological"},
+                {"Romance", "romance"}, {"Sci-Fi", "sci-fi"}, {"Slice of Life", "slice-of-life"},
+                {"Sports", "sports"}, {"Supernatural", "supernatural"}, {"Thriller", "thriller"}
         };
         if (!donghuaGenres.isEmpty()) {
             genres = new String[donghuaGenres.size() + 1][2];
             genres[0] = new String[]{"Semua", ""};
-            for (int i = 0; i < donghuaGenres.size(); i++) {
-                genres[i + 1] = donghuaGenres.get(i);
-            }
+            for (int i = 0; i < donghuaGenres.size(); i++) genres[i + 1] = donghuaGenres.get(i);
         }
         for (String[] genre : genres) {
             boolean selected = donghuaGenre.equals(genre[1]);
@@ -1034,15 +1040,15 @@ public class MainActivity extends ComponentActivity {
         donghuaSearchInput.setTextSize(13);
         donghuaSearchInput.setTextColor(primaryText());
         donghuaSearchInput.setHintTextColor(secondaryText());
-        donghuaSearchInput.setHint("Cari judul Anime atau Donghua");
-        donghuaSearchInput.setContentDescription("Pencarian Anime dan Donghua");
+        donghuaSearchInput.setHint("anime".equals(donghuaType) ? "Cari judul Anime" : "Cari judul Donghua");
+        donghuaSearchInput.setContentDescription("Pencarian " + ("anime".equals(donghuaType) ? "Anime" : "Donghua"));
         donghuaSearchInput.setBackgroundColor(Color.TRANSPARENT);
         donghuaSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         donghuaSearchInput.setText(donghuaQuery);
         searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView donghuaSearchIcon = label("⌕", 22, accent(), true);
         donghuaSearchIcon.setGravity(Gravity.CENTER);
-        donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua");
+        donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog");
         donghuaSearchIcon.setClickable(true);
         donghuaSearchIcon.setFocusable(true);
         donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch());
@@ -1084,6 +1090,21 @@ public class MainActivity extends ComponentActivity {
         }
         if (!donghuaLoaded && !donghuaLoading) loadDonghuaCatalog(false);
         if (!donghuaGenresLoaded && !donghuaGenresLoading) loadDonghuaGenres();
+    }
+
+    private void switchDonghuaType(String type) {
+        if (!"anime".equals(type) && !"donghua".equals(type)) return;
+        if (donghuaType.equals(type)) return;
+        donghuaType = type;
+        donghuaGenre = "";
+        donghuaQuery = "";
+        donghuaItems.clear();
+        donghuaPage = 0;
+        donghuaHasMore = true;
+        donghuaLoaded = false;
+        donghuaError = "";
+        if (donghuaSearchInput != null) donghuaSearchInput.setText("");
+        loadDonghuaCatalog(false);
     }
 
     private void loadDonghuaGenres() {
@@ -1145,7 +1166,7 @@ public class MainActivity extends ComponentActivity {
             boolean hasMore = false;
             String error = "";
             try {
-                String endpoint = DONGHUA_CATALOG_API + "?page=" + requestedPage;
+                String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(donghuaType, "UTF-8") + "&page=" + requestedPage;
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
                 else if (!genre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(genre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
@@ -1153,7 +1174,7 @@ public class MainActivity extends ComponentActivity {
                 if (items != null) {
                     for (int i = 0; i < items.length(); i++) {
                         JSONObject item = items.optJSONObject(i);
-                        if (item != null && !item.optString("pageUrl").isEmpty()) parsed.add(new DonghuaItem(item));
+                        if (item != null && !item.optString("id").isEmpty() && !item.optString("pageUrl").isEmpty()) parsed.add(new DonghuaItem(item));
                     }
                 }
                 if (!response.optBoolean("ok", false)) error = response.optString("error", "Katalog belum tersedia.");
@@ -1211,8 +1232,8 @@ public class MainActivity extends ComponentActivity {
             card.setClickable(true);
             card.setOnClickListener(v -> {
                 String seriesUrl = item.seriesUrl;
-                if (!seriesUrl.isEmpty()) openDonghuaEpisodes(seriesUrl, item.title);
-                else openDonghuaPage(item.episodeUrl.isEmpty() ? item.pageUrl : item.episodeUrl);
+                if (!item.id.isEmpty()) openDonghuaEpisodes(item.id, item.title, donghuaType);
+                else openDonghuaPage(seriesUrl.isEmpty() ? item.pageUrl : seriesUrl);
             });
             LinearLayout.LayoutParams p = lp(-1, -2);
             p.bottomMargin = dp(9);
@@ -1273,15 +1294,16 @@ public class MainActivity extends ComponentActivity {
         tile.setFocusable(true);
         tile.setOnClickListener(v -> {
             String seriesUrl = item.seriesUrl;
-            if (!seriesUrl.isEmpty()) openDonghuaEpisodes(seriesUrl, item.title);
-            else openDonghuaPage(item.episodeUrl.isEmpty() ? item.pageUrl : item.episodeUrl);
+            if (!item.id.isEmpty()) openDonghuaEpisodes(item.id, item.title, donghuaType);
+            else openDonghuaPage(seriesUrl.isEmpty() ? item.pageUrl : seriesUrl);
         });
         return tile;
     }
 
-    private void openDonghuaEpisodes(String url, String title) {
+    private void openDonghuaEpisodes(String mediaId, String title, String catalogType) {
         Intent intent = new Intent(this, DonghuaEpisodesActivity.class);
-        intent.putExtra("url", url);
+        intent.putExtra("media_id", mediaId);
+        intent.putExtra("catalog_type", catalogType);
         intent.putExtra("title", title);
         startActivity(intent);
     }
@@ -3350,10 +3372,6 @@ public class MainActivity extends ComponentActivity {
         try {
             Uri uri = Uri.parse(raw);
             String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-            boolean donghuaImage = host.equals("anichin.ro") || host.endsWith(".anichin.ro")
-                    || host.equals("anichin.moe") || host.endsWith(".anichin.moe")
-                    || host.equals("anichin.care") || host.endsWith(".anichin.care");
-            if (donghuaImage) return DONGHUA_IMAGE_API + "?url=" + Uri.encode(raw);
             boolean youtubeImage = host.equals("i.ytimg.com") || host.equals("img.youtube.com")
                     || host.equals("yt3.ggpht.com") || host.equals("yt4.ggpht.com")
                     || host.endsWith(".ytimg.com") || host.endsWith(".googleusercontent.com");
