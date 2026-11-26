@@ -88,7 +88,7 @@ function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
   const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl)
     || parseOpenGraphImage(html, baseUrl);
   const status = cleanText(firstMatch(html, /Status:\s*(?:<\/b>)?\s*([^<\n]+)/i));
-  const rating = cleanText(firstMatch(html, /(?:Rating|Score)\s*[: ]\s*([0-9]+(?:\.[0-9]+)?)/i));
+  const rating = cleanText(firstMatch(html, /(?:Rating|Score)\s*:?\s*(?:<\/b>)?\s*([0-9]+(?:\.[0-9]+)?)/i));
   const year = cleanText(firstMatch(html, /(?:Released|Year):?\s*(?:<\/b>)?\s*(20\d{2})/i));
   const type = cleanText(firstMatch(html, /Type:?\s*(?:<\/b>)?\s*([^<\n]+)/i));
   return {
