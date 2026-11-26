@@ -373,6 +373,7 @@ public class DonghuaActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (!"GET".equalsIgnoreCase(request.getMethod())) return null;
                 Uri uri = request.getUrl();
                 String mediaUrl = uri == null ? "" : uri.toString();
                 String mimeType = nativeMediaMimeType(mediaUrl);
@@ -1033,6 +1034,10 @@ public class DonghuaActivity extends Activity {
         if (playerWebView != null) {
             playerWebView.onResume();
             playerWebView.resumeTimers();
+        }
+        if (nativeMediaPlayerOpened) {
+            nativeMediaPlayerOpened = false;
+            nativeMediaLaunchPending.set(false);
         }
     }
 
