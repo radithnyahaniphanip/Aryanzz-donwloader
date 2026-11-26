@@ -1797,7 +1797,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void addSettingsToggle(String title, String description, String key) {
-        boolean enabled = prefs.getBoolean(key, false);
+        boolean enabled = prefs.getBoolean(key, "motion_enabled".equals(key));
         LinearLayout card = column();
         card.setPadding(dp(13), dp(11), dp(13), dp(11));
         card.setBackground(shape(surface(), LINE, 14));
