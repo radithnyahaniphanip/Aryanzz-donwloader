@@ -1,6 +1,8 @@
+import json
 import os
 import re
 import subprocess
+import urllib.request
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -146,6 +148,31 @@ def scroll_until_visible_text(value, max_swipes=8):
     assert_visible_text(value)
 
 
+def wait_for_donghua_api_ready(timeout_seconds=180):
+    url = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/episodes?id=127401&type=donghua"
+    deadline = time.time() + timeout_seconds
+    last_status = "Worker belum selesai deploy"
+    while time.time() < deadline:
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "ARYANZZ-Tube-Android-Smoke/1.0"})
+            with urllib.request.urlopen(request, timeout=12) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if payload.get("provider") != "AniList + kanal distributor resmi":
+                last_status = "Worker masih memakai API katalog lama"
+            elif payload.get("streamStatus") == "youtube_api_key_required":
+                raise SystemExit("UI smoke failed: Cloudflare Worker is missing YOUTUBE_API_KEY or YOUTUBE_DATA_API_KEY.")
+            elif payload.get("streamStatus") in ("ready", "no_public_episode_found"):
+                return
+            else:
+                last_status = "Status episode API tidak dikenal"
+        except SystemExit:
+            raise
+        except Exception as error:
+            last_status = type(error).__name__
+        time.sleep(8)
+    raise SystemExit("UI smoke failed: official AniList episode API did not become ready: " + last_status)
+
+
 def wait_for_visible_text_containing(value, timeout_seconds=30):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
@@ -237,6 +264,9 @@ assert_text_containing("Jadwal tayang")
 # still be in flight. The newer query must supersede that initial request.
 is_main_release = os.environ.get("GITHUB_REF") == "refs/heads/main"
 if is_main_release:
+    # Wait for the Worker release and verify its server-side YouTube Data API
+    # secret is configured before accepting the APK build.
+    wait_for_donghua_api_ready()
     # The production Worker deploy runs alongside the APK workflow on main.
     # Retry the live search so emulator QA waits for the AniList API deployment.
     for attempt in range(8):
