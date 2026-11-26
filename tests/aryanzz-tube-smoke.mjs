@@ -117,7 +117,7 @@ assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes('PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search"'), "Native Tube must use the existing public YouTube search backend");
 assert.ok(app.includes("private JSONObject postJson(") && app.includes("private List<Video> parsePublicSearchVideos("), "Native Tube must POST to the public search API and parse its results");
-assert.ok(app.includes("parsedVideos = searchPublicVideos(query);"), "Unified search must query public video search without requiring a Google login or embedded API key");
+assert.ok(app.includes('searchPublicVideosPage(query, "")') && app.includes("parsedVideos = parsePublicSearchVideos(response);"), "Unified search must query paginated public YouTube results without requiring a Google login or embedded API key");
 assert.ok(app.includes('searchPublicVideos("video populer Indonesia")'), "Home must load public video recommendations without requiring login");
 const nativeSearchStart = app.indexOf("private void runSearch(String query)");
 const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchStart);
@@ -128,7 +128,7 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.")') && app.includes('sectionTitle("Hasil pencarian", "Video dan channel YouTube untuk: "'), "Home and YouTube-only search screens must use compact headings");
+assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.")') && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)'), "Home and YouTube-only search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('menu.getMenu().add(0, 5, 4, "Studio Personalisasi")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible from the top-right settings menu");
@@ -136,10 +136,10 @@ assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur t
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
-assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("homeFallbackQueryIndex = HOME_FALLBACK_QUERIES.length"), "Home feed must stop repeating fallback categories after server pagination is exhausted");
-assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && app.includes('addNavItem("search", "⌕", "Cari")') && app.includes('addNavItem("donghua", "◈", "Donghua")') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes("settingsMenuButton = action(\"⚙\""), "Native bottom navigation must keep Home, Search, Donghua, Library and Profile separate");
+assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
+assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && app.includes('addNavItem("search", "⌕", "Cari")') && app.includes('addNavItem("donghua", "◈", "Donghua")') && app.includes('addNavItem("channels", "◎", "Channel")') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('menu.getMenu().add(0, 3, 2, "Koleksi")'), "Native bottom navigation must expose Home, Search, Donghua, Channel and Profile while keeping Library in the menu");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
-assert.ok(app.includes('searchInput.setHint("Cari video atau channel YouTube…")') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "Global search must be limited to Home and YouTube Search, not Profile or Donghua");
+assert.ok(app.includes('searchInput.setHint("channels".equals(tab) ? "Cari channel YouTube…" : "Cari video atau channel YouTube…")') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "Global search must be scoped to Home, YouTube Search and Channel discovery, not Profile or Donghua");
 const homeStart = app.indexOf("private void showHome()");
 const homeEnd = app.indexOf("private void showSearch()", homeStart);
 const homeCode = app.slice(homeStart, homeEnd);
@@ -148,9 +148,9 @@ const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
-assert.ok(app.includes('sectionTitle("Channel", "Channel yang cocok")') && app.includes("addChannelList(channelResults)"), "YouTube search results must display matching channels");
+assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void showChannels()") && app.includes("private void runChannelSearch(String query)"), "YouTube search and the dedicated Channel tab must display matching public channels");
 assert.ok(app.includes('donghuaSearchInput.setHint("Cari judul Anime atau Donghua")') && app.includes("submitDonghuaSearch"), "Donghua must keep its own independent catalogue search");
-assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab) || "search".equals(tab)'), "Header visibility must be limited to Home and YouTube Search");
+assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab) || "search".equals(tab) || "channels".equals(tab)'), "Header visibility must include the dedicated Channel search without leaking into other tabs");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
@@ -170,7 +170,7 @@ assert.ok(app.includes("DONGHUA_IMAGE_API") && app.includes("YOUTUBE_THUMBNAIL_A
 assert.ok(donghuaSchedule.includes("IMAGE_API_URL") && donghuaSchedule.includes("fetchImageBitmap("), "Donghua schedule posters must use the image proxy fallback");
 
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
-assert.ok(app.includes("searchPublicChannels(query)") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class"), "Unified search must display matching channel cards and open the selected channel");
+assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
 assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
 assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
 
@@ -181,10 +181,10 @@ assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includ
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Player must use the official YouTube IFrame Player API");
 assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show the redundant external YouTube action or helper paragraph");
 assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Anime and Donghua direct streams must use a native Media3 player with playback state handling");
-assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native player must recognize HLS, DASH, and MP4 media");
+assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4") && animePlayer.includes("setDefaultRequestProperties(requestHeaders)") && animePlayer.includes("validatedReferer()"), "Native player must recognize HLS, DASH, MP4, and send validated source headers");
 assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native player must expose functional controls, fullscreen, and retry");
 assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")') && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'), "Native player must validate HTTPS media URLs and supported formats");
-assert.ok(donghua.includes("new Intent(DonghuaActivity.this, AnimePlayerActivity.class)") && donghua.includes("isDirectMediaUrl(source)"), "Direct media extracted from an authorized episode page must open in the native player");
+assert.ok(donghua.includes("launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime)") && donghua.includes("isDirectMediaUrl(source)") && donghua.includes("mediaUrl:source"), "Direct MP4 media discovered in an episode player page must open in the native player with its source page as referer");
 assert.ok(donghuaEpisodes.includes('intent.putExtra("title", title)'), "Episode title must be passed into the native player");
 assert.ok(donghuaEpisodes.includes('API_URL + "?slug="') && donghuaEpisodes.includes("getLastPathSegment()"), "Native episode listing must use the canonical series slug endpoint");
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
