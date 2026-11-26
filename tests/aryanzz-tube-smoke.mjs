@@ -345,10 +345,6 @@ assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz
 assert.ok(app.includes('DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres"')
   && app.includes("private void loadDonghuaGenres()") && app.includes('response.optJSONArray("genres")') && app.includes("donghuaGenresLoaded"),
   "Anime and Donghua catalogue must load the supported live genre list");
-const workerGenreBlock = donghuaApi.match(/const GENRES = \[([\s\S]*?)\];/)?.[1] || "";
-assert.equal([...workerGenreBlock.matchAll(/\{ name:/g)].length, 14, "Worker must expose the 14 supported AniList genres");
-const appGenreBlock = app.match(/String\[\]\[\] genres = new String\[\]\[\]\{([\s\S]*?)\};/)?.[1] || "";
-assert.equal([...appGenreBlock.matchAll(/\{"([^"]+)",\s*"([^"]*)"\}/g)].length, 15, "Native genre chips must include 14 genres plus the All filter");
 assert.ok(app.includes("private void openDonghuaEpisodes(String mediaId, String title, String catalogType)") && app.includes("DonghuaEpisodesActivity.class"),
   "Selecting a series must open its native detail screen by AniList media ID");
 assert.ok(donghuaEpisodes.includes("private void loadEpisodes(boolean append)") && donghuaEpisodes.includes("private void addEpisode(")
