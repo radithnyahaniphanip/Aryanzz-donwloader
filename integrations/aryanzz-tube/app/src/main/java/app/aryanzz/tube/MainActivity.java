@@ -531,10 +531,9 @@ public class MainActivity extends ComponentActivity {
         scroll.addView(body);
         scroll.setOnScrollChangeListener((View view, int scrollY, int oldScrollY, int oldX, int oldY) -> {
             if (scrollY + view.getHeight() >= body.getHeight() - dp(520)) {
-                if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
-                    loadHomeFeedPage(true);
-                } else if ("search".equals(currentTab) || "channels".equals(currentTab)) {
-                    loadMoreSearchResults();
+                if ("home".equals(currentTab)) {
+                    if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
+                    else loadMoreSearchResults();
                 }
             }
         });
@@ -553,9 +552,7 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setBackground(shape(surface(), LINE, 0));
         addNavItem("home", "⌂", "Beranda");
-        addNavItem("search", "⌕", "Cari");
         addNavItem("donghua", "◈", "Donghua");
-        addNavItem("channels", "◎", "Channel");
         addNavItem("profile", "●", "Profil");
     }
 
@@ -568,7 +565,6 @@ public class MainActivity extends ComponentActivity {
         menu.getMenu().add(0, 4, 3, "Profil & Pengaturan");
         menu.getMenu().add(0, 5, 4, "Studio Personalisasi");
         menu.getMenu().add(0, 6, 5, "Pengaturan");
-        menu.getMenu().add(0, 7, 6, "Channel YouTube");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: renderTab("home"); return true;
@@ -577,7 +573,6 @@ public class MainActivity extends ComponentActivity {
                 case 4: renderTab("profile"); return true;
                 case 5: renderTab("studio"); return true;
                 case 6: renderTab("settings"); return true;
-                case 7: renderTab("channels"); return true;
                 default: return false;
             }
         });
@@ -606,17 +601,18 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void updateHeaderForTab(String tab) {
-        boolean showSearch = "home".equals(tab) || "search".equals(tab) || "channels".equals(tab);
+        boolean showSearch = "home".equals(tab);
         if (searchRow != null) searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE);
         if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
         if (searchInput != null) {
-            searchInput.setHint("channels".equals(tab) ? "Cari channel YouTube…" : "Cari video atau channel YouTube…");
+            searchInput.setHint("Cari video, Shorts, atau channel YouTube…");
             searchInput.setTextColor(primaryText());
             searchInput.setHintTextColor(secondaryText());
         }
     }
 
     private void renderTab(String tab) {
+        if ("search".equals(tab) || "channels".equals(tab)) tab = "home";
         if (!"studio".equals(tab) && studioMotionAnimator != null) {
             studioMotionAnimator.cancel();
             studioMotionAnimator = null;
@@ -640,10 +636,7 @@ public class MainActivity extends ComponentActivity {
         root.setBackground(pageBackgroundDrawable());
         nav.setBackground(shape(surface(), LINE, 0));
         applySystemBars();
-        if (searchInput != null && ("search".equals(tab) || "channels".equals(tab)) && activeSearchQuery.isEmpty()) searchInput.requestFocus();
         switch (tab) {
-            case "search": showSearch(); break;
-            case "channels": showChannels(); break;
             case "donghua": showDonghua(); break;
             case "library": showLibrary(); break;
             case "studio": showStudio(); break;
@@ -664,6 +657,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showHome() {
+        if (!activeSearchQuery.isEmpty()) {
+            showSearch();
+            return;
+        }
         sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.");
         addCategoryChips();
 
@@ -698,8 +695,7 @@ public class MainActivity extends ComponentActivity {
     private void showSearch() {
         if (activeSearchQuery.isEmpty()) {
             sectionTitle("Cari di YouTube", "Cari video, Shorts, dan channel publik tanpa mencampur katalog Donghua.");
-            notice("Mulai mencari", "Masukkan judul video, nama kreator, atau nama channel di kolom pencarian.");
-            body.addView(action("Jelajahi channel YouTube", surface(), accent(), () -> renderTab("channels")), lp(-1, 42));
+            notice("Mulai mencari", "Masukkan judul video, nama kreator, atau nama channel di kolom pencarian Beranda.");
             return;
         }
 
@@ -743,71 +739,6 @@ public class MainActivity extends ComponentActivity {
             if (searchInput != null) searchInput.setText("");
             renderTab("home");
         }), clearParams);
-    }
-
-    private void showChannels() {
-        sectionTitle("Channel YouTube", "Temukan kreator dan buka halaman channel mereka.");
-        if (activeSearchQuery.isEmpty()) {
-            notice("Jelajahi kreator", "Cari nama channel apa pun atau mulai dari salah satu topik berikut.");
-            String[][] topics = new String[][]{
-                    {"Gaming Indonesia", "gaming Indonesia"},
-                    {"Musik Indonesia", "musik Indonesia"},
-                    {"Edukasi", "edukasi Indonesia"},
-                    {"Teknologi", "teknologi Indonesia"},
-                    {"Animasi", "animasi Indonesia"},
-                    {"Olahraga", "olahraga Indonesia"}
-            };
-            for (int i = 0; i < topics.length; i += 2) {
-                LinearLayout topicRow = row();
-                final String firstTopicTitle = topics[i][0];
-                final String firstTopicQuery = topics[i][1];
-                topicRow.addView(action(firstTopicTitle, surface(), accent(),
-                        () -> runChannelSearch(firstTopicQuery)), new LinearLayout.LayoutParams(0, dp(40), 1));
-                if (i + 1 < topics.length) {
-                    final String secondTopicTitle = topics[i + 1][0];
-                    final String secondTopicQuery = topics[i + 1][1];
-                    LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, dp(40), 1);
-                    second.leftMargin = dp(8);
-                    topicRow.addView(action(secondTopicTitle, surface(), accent(),
-                            () -> runChannelSearch(secondTopicQuery)), second);
-                }
-                LinearLayout.LayoutParams rowLp = lp(-1, 42);
-                rowLp.bottomMargin = dp(8);
-                body.addView(topicRow, rowLp);
-            }
-            return;
-        }
-        sectionTitle("Hasil channel", activeSearchQuery);
-        if (searchLoading && channelResults.isEmpty()) {
-            notice("Mencari channel", "Mengambil channel publik dari YouTube…");
-            return;
-        }
-        if (!channelResults.isEmpty()) {
-            addChannelList(channelResults);
-        } else {
-            notice("Channel belum ditemukan", statusMessage.isEmpty()
-                    ? "Coba nama channel atau kata kunci yang lebih spesifik."
-                    : statusMessage);
-        }
-        if (searchMoreLoading) {
-            body.addView(label("Memuat channel berikutnya…", 11, secondaryText(), false), lp(-1, 34));
-        } else if (!channelSearchContinuation.isEmpty()) {
-            LinearLayout.LayoutParams moreLp = lp(-1, 42);
-            moreLp.topMargin = dp(8);
-            body.addView(action("Muat channel lainnya", surface(), accent(), this::loadMoreSearchResults), moreLp);
-        }
-        LinearLayout.LayoutParams clearLp = lp(-1, 40);
-        clearLp.topMargin = dp(8);
-        body.addView(action("Hapus pencarian channel", surface(), secondaryText(), () -> {
-            activeSearchQuery = "";
-            channelResults.clear();
-            channelSearchContinuation = "";
-            searchLoading = false;
-            searchMoreLoading = false;
-            statusMessage = "";
-            if (searchInput != null) searchInput.setText("");
-            renderTab("channels");
-        }), clearLp);
     }
 
     private void showDonghua() {
@@ -2184,20 +2115,6 @@ public class MainActivity extends ComponentActivity {
 
     private void submitSearch() {
         String query = searchInput == null ? "" : searchInput.getText().toString().trim();
-        if ("channels".equals(currentTab)) {
-            if (query.isEmpty()) {
-                activeSearchQuery = "";
-                channelResults.clear();
-                channelSearchContinuation = "";
-                searchLoading = false;
-                searchMoreLoading = false;
-                statusMessage = "";
-                renderTab("channels");
-            } else {
-                runChannelSearch(query);
-            }
-            return;
-        }
         if (query.isEmpty()) {
             activeSearchQuery = "";
             videos.clear();
@@ -2224,7 +2141,7 @@ public class MainActivity extends ComponentActivity {
         searchMoreLoading = false;
         searchLoading = true;
         statusMessage = "";
-        renderTab("search");
+        renderTab("home");
         final String token = accessToken;
         io.execute(() -> {
             List<Video> parsedVideos = new ArrayList<>();
@@ -2288,56 +2205,16 @@ public class MainActivity extends ComponentActivity {
                 } else {
                     statusMessage = "";
                 }
-                if ("search".equals(currentTab)) renderTab("search");
-            });
-        });
-    }
-
-    private void runChannelSearch(String query) {
-        hideKeyboard();
-        activeSearchQuery = query;
-        if (searchInput != null && !query.equals(searchInput.getText().toString())) searchInput.setText(query);
-        channelResults.clear();
-        videos.clear();
-        videoSearchContinuation = "";
-        channelSearchContinuation = "";
-        searchMoreLoading = false;
-        searchLoading = true;
-        statusMessage = "";
-        renderTab("channels");
-        io.execute(() -> {
-            List<Channel> parsed = new ArrayList<>();
-            String next = "";
-            String error = "";
-            try {
-                JSONObject response = searchPublicChannelsPage(query, "");
-                parsed = parsePublicSearchChannels(response);
-                next = response.optString("continuation", "");
-                if ("null".equalsIgnoreCase(next)) next = "";
-            } catch (Exception failure) {
-                error = safeMessage(failure);
-            }
-            final List<Channel> found = parsed;
-            final String nextToken = next;
-            final String finalError = error;
-            main.post(() -> {
-                if (!query.equals(activeSearchQuery)) return;
-                channelResults.clear();
-                channelResults.addAll(found);
-                channelSearchContinuation = nextToken;
-                searchLoading = false;
-                statusMessage = found.isEmpty() ? (finalError.isEmpty() ? "Tidak ada channel yang cocok." : finalError) : "";
-                if ("channels".equals(currentTab)) renderTab("channels");
+                if ("home".equals(currentTab)) renderTab("home");
             });
         });
     }
 
     private void loadMoreSearchResults() {
         if (searchMoreLoading || searchLoading) return;
-        boolean channelsOnly = "channels".equals(currentTab);
         final String query = activeSearchQuery;
         if (query.isEmpty()) return;
-        final String videoToken = channelsOnly ? "" : videoSearchContinuation;
+        final String videoToken = videoSearchContinuation;
         final String channelToken = channelSearchContinuation;
         if (videoToken.isEmpty() && channelToken.isEmpty()) return;
         searchMoreLoading = true;
@@ -2398,8 +2275,8 @@ public class MainActivity extends ComponentActivity {
                 if (!finalVideoError.isEmpty() || !finalChannelError.isEmpty()) {
                     statusMessage = !finalChannelError.isEmpty() ? finalChannelError : finalVideoError;
                 }
-                if (targetTab.equals(currentTab) && ("search".equals(currentTab) || "channels".equals(currentTab))) {
-                    renderTab(currentTab);
+                if (targetTab.equals(currentTab) && "home".equals(currentTab)) {
+                    renderTab("home");
                     if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
                 }
             });
