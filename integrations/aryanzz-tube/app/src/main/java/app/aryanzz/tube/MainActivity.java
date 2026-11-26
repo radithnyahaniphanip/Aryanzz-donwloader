@@ -507,6 +507,7 @@ public class MainActivity extends ComponentActivity {
         searchRow.setBackground(shape(surface(), LINE, 18));
         searchInput = new EditText(this);
         searchInput.setSingleLine(true);
+        searchInput.setInputType(InputType.TYPE_CLASS_TEXT);
         searchInput.setTextSize(14);
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
@@ -527,10 +528,7 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams searchMargin = (LinearLayout.LayoutParams) searchRow.getLayoutParams();
         searchMargin.topMargin = dp(13);
         searchRow.setLayoutParams(searchMargin);
-        searchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (isSearchAction(actionId, event)) { submitSearch(); return true; }
-            return false;
-        });
+        bindSearchInput(searchInput, this::submitSearch);
 
         headerDivider = new View(this);
         headerDivider.setBackgroundColor(LINE);
@@ -763,13 +761,8 @@ public class MainActivity extends ComponentActivity {
         channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         channelHubSearchInput.setText(channelHubQuery);
         field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
-        channelHubSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (isSearchAction(actionId, event)) {
-                runChannelHubSearch(channelHubSearchInput.getText().toString().trim());
-                return true;
-            }
-            return false;
-        });
+        bindSearchInput(channelHubSearchInput, () ->
+                runChannelHubSearch(channelHubSearchInput.getText().toString().trim()));
         LinearLayout.LayoutParams fieldLp = lp(-1, 50);
         fieldLp.bottomMargin = dp(12);
         body.addView(field, fieldLp);
@@ -1015,6 +1008,7 @@ public class MainActivity extends ComponentActivity {
         searchRow.setBackground(shape(surface(), LINE, 14));
         donghuaSearchInput = new EditText(this);
         donghuaSearchInput.setSingleLine(true);
+        donghuaSearchInput.setInputType(InputType.TYPE_CLASS_TEXT);
         donghuaSearchInput.setTextSize(13);
         donghuaSearchInput.setTextColor(primaryText());
         donghuaSearchInput.setHintTextColor(secondaryText());
@@ -1031,10 +1025,7 @@ public class MainActivity extends ComponentActivity {
         donghuaSearchIcon.setFocusable(true);
         donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch());
         searchRow.addView(donghuaSearchIcon, lp(34, 38));
-        donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (isSearchAction(actionId, event)) { submitDonghuaSearch(); return true; }
-            return false;
-        });
+        bindSearchInput(donghuaSearchInput, this::submitDonghuaSearch);
         LinearLayout.LayoutParams searchParams = lp(-1, 48);
         searchParams.bottomMargin = dp(12);
         body.addView(searchRow, searchParams);
@@ -2318,6 +2309,25 @@ public class MainActivity extends ComponentActivity {
                 || (event != null
                 && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                 && event.getAction() == KeyEvent.ACTION_UP);
+    }
+
+    private void bindSearchInput(EditText input, Runnable submit) {
+        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        input.setOnEditorActionListener((view, actionId, event) -> {
+            if (isSearchAction(actionId, event)) {
+                submit.run();
+                return true;
+            }
+            return false;
+        });
+        input.setOnKeyListener((view, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_ENTER && event != null
+                    && event.getAction() == KeyEvent.ACTION_UP) {
+                submit.run();
+                return true;
+            }
+            return false;
+        });
     }
 
     private void submitSearch() {
