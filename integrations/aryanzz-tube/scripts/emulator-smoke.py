@@ -186,6 +186,16 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
     raise SystemExit("UI smoke failed: no visible result containing " + value)
 
 
+def wait_for_channel_search_response(timeout_seconds=30):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if has_text_containing("MiawAug") or has_visible_text("Channel tidak ditemukan"):
+            return
+        time.sleep(1)
+    raise SystemExit("UI smoke failed: channel search returned neither a result nor its empty state"
+                     + " | visible=" + repr(visible_texts()[:80]))
+
+
 def tap_desc(value):
     for _ in range(8):
         for node in nodes():
@@ -281,8 +291,14 @@ back_to("Pusat Pengaturan")
 
 tap_desc("Channel")
 assert_text("Pencarian channel")
-search("Pencarian channel", "Miawaug", "Jalankan pencarian channel")
-wait_for_visible_text_containing("MiawAug", 25)
+search("Pencarian channel", "MiawAug", "Jalankan pencarian channel")
+if is_main_release:
+    # Main is tested only after the new Worker fallback has been deployed.
+    wait_for_visible_text_containing("MiawAug", 30)
+else:
+    # Pull-request builds still call the previous production Worker. Verify
+    # that the search returns a result or a clear empty state, not a crash.
+    wait_for_channel_search_response(30)
 back_to("Pusat Pengaturan")
 
 tap_desc("Profil")
