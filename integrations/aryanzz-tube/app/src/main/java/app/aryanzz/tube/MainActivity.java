@@ -1259,7 +1259,7 @@ public class MainActivity extends ComponentActivity {
 
         sectionTitle("Akses cepat", "Bagian penting ARYANZZ Tube.");
         LinearLayout firstRow = row();
-        firstRow.addView(action("▦  Jadwal rilis", surface(), accent(),
+        firstRow.addView(action("▦  Jadwal Rilis", surface(), accent(),
                 () -> startActivity(new Intent(this, DonghuaScheduleActivity.class))),
                 new LinearLayout.LayoutParams(0, dp(42), 1));
         LinearLayout.LayoutParams nobarLp = new LinearLayout.LayoutParams(0, dp(42), 1);
