@@ -105,6 +105,15 @@ def assert_text_containing(value):
                          + " | visible=" + repr(visible_texts()[:80]))
 
 
+def has_visible_result_containing(value):
+    needle = value.casefold()
+    return any(
+        node.get("class") != "android.widget.EditText"
+        and needle in node.get("text", "").casefold()
+        for node in nodes()
+    )
+
+
 def wait_for_text(value, timeout=15):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -232,7 +241,7 @@ if is_main_release:
     # Retry the live search so emulator QA waits for the AniList API deployment.
     for attempt in range(8):
         search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
-        if has_label("Renegade Immortal"):
+        if has_visible_result_containing("Renegade Immortal"):
             break
         time.sleep(8)
     wait_for_text_count("Renegade Immortal", 2, 60)
