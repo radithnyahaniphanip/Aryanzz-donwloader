@@ -480,7 +480,9 @@ function normalizeBilibiliSeason(item) {
 
 function hasKitsuChineseTitle(item) {
   const titles = item?.attributes?.titles || {};
-  return Boolean(String(titles.zh_cn || "").trim() || String(titles.en_cn || "").trim());
+  // Kitsu's en_cn field is a Chinese romanized title; zh_cn alone is only a
+  // translation and can also appear on Japanese anime records.
+  return Boolean(String(titles.en_cn || "").trim());
 }
 
 function normalizeKitsuMedia(item, included = [], mediaType = "anime") {
@@ -623,48 +625,51 @@ async function kitsuCatalogResponse(page, query, genre, sort) {
 }
 
 async function kitsuDonghuaCatalogResponse(page, query, genre) {
-  const cacheKey = "catalog:kitsu:donghua:" + page + ":" + query.toLowerCase() + ":" + genre;
-  const cached = cacheRead(cacheKey);
-  if (cached) return cached;
+  const cacheKey = "catalog:kitsu:donghua:data:" + query.toLowerCase() + ":" + genre;
+  let allItems = cacheRead(cacheKey);
 
-  const searchTerms = query ? [query] : KITSU_DONGHUA_SEED_QUERIES;
-  const results = await Promise.allSettled(searchTerms.map(async term => {
-    const endpoint = new URL(KITSU_ENDPOINT + "/anime");
-    endpoint.searchParams.set("page[limit]", "20");
-    endpoint.searchParams.set("sort", "-userCount");
-    endpoint.searchParams.set("include", "genres");
-    endpoint.searchParams.set("filter[text]", term);
-    return fetchKitsuJson(endpoint.href);
-  }));
+  if (!Array.isArray(allItems)) {
+    const searchTerms = query ? [query] : KITSU_DONGHUA_SEED_QUERIES;
+    const results = await Promise.allSettled(searchTerms.map(async term => {
+      const endpoint = new URL(KITSU_ENDPOINT + "/anime");
+      endpoint.searchParams.set("page[limit]", "20");
+      endpoint.searchParams.set("sort", "-userCount");
+      endpoint.searchParams.set("include", "genres");
+      endpoint.searchParams.set("filter[text]", term);
+      return fetchKitsuJson(endpoint.href);
+    }));
 
-  const byId = new Map();
-  let successfulSearches = 0;
-  for (const result of results) {
-    if (result.status !== "fulfilled") continue;
-    successfulSearches++;
-    const payload = result.value;
-    const rawItems = Array.isArray(payload.data) ? payload.data : [];
-    for (const item of rawItems) {
-      if (!hasKitsuChineseTitle(item)) continue;
-      const subtype = String(item?.attributes?.subtype || "").toLowerCase();
-      if (!["ona", "tv", "movie", "ova", "special"].includes(subtype)) continue;
-      if (item?.attributes?.nsfw === true) continue;
-      const normalized = normalizeKitsuMedia(item, payload.included, "donghua");
-      if (!normalized) continue;
-      if (genre && !normalized.genres.some(value => value.toLowerCase() === genre.toLowerCase())) continue;
-      const rank = Number(item?.attributes?.userCount || 0);
-      const providerId = "kitsu-" + normalized.id;
-      normalized.id = providerId;
-      const previous = byId.get(providerId);
-      if (!previous || rank > previous.rank) byId.set(providerId, { rank, item: normalized });
+    const byId = new Map();
+    let successfulSearches = 0;
+    for (const result of results) {
+      if (result.status !== "fulfilled") continue;
+      successfulSearches++;
+      const payload = result.value;
+      const rawItems = Array.isArray(payload.data) ? payload.data : [];
+      for (const item of rawItems) {
+        if (!hasKitsuChineseTitle(item)) continue;
+        const subtype = String(item?.attributes?.subtype || "").toLowerCase();
+        if (!["ona", "tv", "movie", "ova", "special"].includes(subtype)) continue;
+        if (item?.attributes?.nsfw === true) continue;
+        const normalized = normalizeKitsuMedia(item, payload.included, "donghua");
+        if (!normalized) continue;
+        if (genre && !normalized.genres.some(value => value.toLowerCase() === genre.toLowerCase())) continue;
+        const rank = Number(item?.attributes?.userCount || 0);
+        const providerId = "kitsu-" + normalized.id;
+        normalized.id = providerId;
+        const previous = byId.get(providerId);
+        if (!previous || rank > previous.rank) byId.set(providerId, { rank, item: normalized });
+      }
     }
+    if (successfulSearches === 0) throw new Error("Kitsu tidak dapat diakses dari Worker.");
+    allItems = Array.from(byId.values())
+      .sort((a, b) => b.rank - a.rank || a.item.title.localeCompare(b.item.title))
+      .map(entry => entry.item);
+    cacheWrite(cacheKey, allItems);
   }
-  if (successfulSearches === 0) throw new Error("Kitsu tidak dapat diakses dari Worker.");
-  const allItems = Array.from(byId.values())
-    .sort((a, b) => b.rank - a.rank || a.item.title.localeCompare(b.item.title))
-    .map(entry => entry.item);
+
   const start = (page - 1) * 24;
-  const response = {
+  return {
     ok: true,
     provider: "Kitsu",
     source: "Kitsu",
@@ -679,7 +684,6 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
     total: allItems.length,
     updatedAt: new Date().toISOString()
   };
-  return cacheWrite(cacheKey, response);
 }
 
 async function bilibiliDetailResponse(id) {
