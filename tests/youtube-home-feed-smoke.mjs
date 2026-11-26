@@ -70,7 +70,7 @@ try {
     }
     if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
       const payload = JSON.parse(options.body);
-      const isInitial = allowPopularFallback && payload.query === "video populer Indonesia";
+      const isInitial = allowPopularFallback && payload.query === "video viral Indonesia";
       const isSecondPageFallback = allowVideoLucu && payload.query === "video lucu Indonesia";
       const isLoopedFallback = allowLoopedVideoLucu && payload.query === "video lucu Indonesia";
       const title = isInitial
@@ -101,7 +101,7 @@ try {
   assert.equal(fallbackResponse.status, 200);
   assert.equal(fallback.ok, true);
   assert.equal(fallback.fallbackUsed, true);
-  assert.equal(fallback.query, "video populer Indonesia");
+  assert.equal(fallback.query, "video viral Indonesia");
   assert.equal(fallback.results[0].title, "Video Populer Indonesia - Feed Fallback Test");
   assert.equal(fallback.continuation, "aryanzz-home-feed:1");
   assert.equal(fallback.hasMore, true);
