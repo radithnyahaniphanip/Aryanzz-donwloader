@@ -43,7 +43,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DonghuaActivity extends Activity {
-    private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
+    private static final String DEFAULT_URL = "https://anilist.co/";
     private static final String SERVER_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/servers?url=";
     private static final String SERVER_SOURCE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/server-source?hash=";
 
@@ -803,9 +803,7 @@ public class DonghuaActivity extends Activity {
                 + "var frameHost='';try{frameHost=new URL(frameSrc,location.href).hostname||'';}catch(e){}"
                 + "var title=document.title||'';var text=title+' '+body;"
                 + "var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(text);"
-                + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text)"
-                + "||/(^|\\.)anichin\\.care$/i.test(frameHost)||/anichin\\.care/i.test(frameSrc)"
-                + "||(/anichin/i.test(frameHost)&&/(care|notice|announcement)/i.test(frameSrc));"
+                + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text);"
                 + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,frameSrc:frameSrc,frameHost:frameHost,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || token != playerAttemptToken) return;
@@ -1076,10 +1074,18 @@ public class DonghuaActivity extends Activity {
     }
 
     private boolean isFirstPartyHost(String host) {
-        return host != null && (host.equalsIgnoreCase("anichin.ro") || host.equalsIgnoreCase("anichin.moe")
-                || host.equalsIgnoreCase("anichin.care") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.ro")
-                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.moe")
-                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.care"));
+        if (host == null) return false;
+        String value = host.toLowerCase(java.util.Locale.ROOT);
+        String[] allowed = new String[]{
+                "anilist.co", "youtube.com", "youtube-nocookie.com", "youtu.be",
+                "bilibili.com", "iq.com", "wetv.vip", "v.qq.com", "youku.com",
+                "crunchyroll.com", "netflix.com", "primevideo.com", "disneyplus.com",
+                "hulu.com", "hidive.com", "viu.com", "vidio.com"
+        };
+        for (String domain : allowed) {
+            if (value.equals(domain) || value.endsWith("." + domain)) return true;
+        }
+        return false;
     }
 
     private int dp(float value) {
