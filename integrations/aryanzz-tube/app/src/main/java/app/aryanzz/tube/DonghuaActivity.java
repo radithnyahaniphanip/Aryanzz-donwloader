@@ -2,6 +2,8 @@ package app.aryanzz.tube;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -50,6 +52,17 @@ public class DonghuaActivity extends Activity {
     private WebChromeClient sharedChromeClient;
     private ProgressBar progress;
     private LinearLayout serverRow;
+    private HorizontalScrollView serverScroll;
+    private LinearLayout playerDetails;
+    private LinearLayout ratioRow;
+    private TextView fullscreenExit;
+    private int normalVideoHeight = 0;
+    private boolean ratioFullscreen = false;
+    private int previousRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+    private int previousCustomRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+    private int selectedRatioWidth = 16;
+    private int selectedRatioHeight = 9;
+    private boolean customFullscreenOrientationApplied = false;
     private JSONArray serverOptions = new JSONArray();
     private int selectedServer = -1;
     private View fullscreenView;
@@ -241,6 +254,11 @@ public class DonghuaActivity extends Activity {
                 fullscreenView = view;
                 fullscreenCallback = callback;
                 previousSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+                previousCustomRequestedOrientation = getRequestedOrientation();
+                customFullscreenOrientationApplied = true;
+                setRequestedOrientation(selectedRatioWidth > selectedRatioHeight
+                        ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
                 root.removeView(page);
                 root.addView(view, new FrameLayout.LayoutParams(-1, -1));
                 getWindow().getDecorView().setSystemUiVisibility(
@@ -367,6 +385,14 @@ public class DonghuaActivity extends Activity {
         webContainer = new FrameLayout(this);
         webContainer.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         webContainer.addView(playerWebView, new FrameLayout.LayoutParams(-1, -1));
+        fullscreenExit = toolbarButton("✕", 18);
+        fullscreenExit.setTextColor(Color.WHITE);
+        fullscreenExit.setBackground(roundRect(Color.argb(190, 12, 20, 34), dp(22)));
+        fullscreenExit.setVisibility(View.GONE);
+        FrameLayout.LayoutParams fullscreenExitLp = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+        fullscreenExitLp.setMargins(0, dp(12), dp(12), 0);
+        fullscreenExit.setOnClickListener(v -> exitRatioFullscreen());
+        webContainer.addView(fullscreenExit, fullscreenExitLp);
         page.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
 
@@ -380,15 +406,32 @@ public class DonghuaActivity extends Activity {
             serverScroll.addView(serverRow, new HorizontalScrollView.LayoutParams(-2, dp(42)));
             page.addView(serverScroll, new LinearLayout.LayoutParams(-1, dp(48)));
 
-            int widthDp = Math.round(getResources().getDisplayMetrics().widthPixels
-                    / getResources().getDisplayMetrics().density);
-            int videoHeightDp = Math.min(dp(300), dp(Math.round(widthDp * 9f / 16f)));
-            page.addView(webContainer, new LinearLayout.LayoutParams(-1, videoHeightDp));
+            ratioRow = new LinearLayout(this);
+            ratioRow.setGravity(Gravity.CENTER_VERTICAL);
+            ratioRow.setPadding(dp(12), dp(4), dp(12), dp(4));
+            TextView wideRatio = toolbarButton("16:9  ⛶", 12);
+            wideRatio.setTextColor(Color.WHITE);
+            wideRatio.setPadding(dp(15), 0, dp(15), 0);
+            wideRatio.setBackground(roundRect(Color.rgb(100, 74, 190), dp(18)));
+            wideRatio.setOnClickListener(v -> enterRatioFullscreen(true));
+            ratioRow.addView(wideRatio, new LinearLayout.LayoutParams(-2, dp(34)));
+            TextView tallRatio = toolbarButton("9:16  ⛶", 12);
+            tallRatio.setTextColor(Color.rgb(190, 203, 224));
+            tallRatio.setPadding(dp(15), 0, dp(15), 0);
+            tallRatio.setBackground(roundRect(Color.rgb(23, 34, 52), dp(18)));
+            LinearLayout.LayoutParams tallRatioLp = new LinearLayout.LayoutParams(-2, dp(34));
+            tallRatioLp.leftMargin = dp(8);
+            ratioRow.addView(tallRatio, tallRatioLp);
+            tallRatio.setOnClickListener(v -> enterRatioFullscreen(false));
+            page.addView(ratioRow, new LinearLayout.LayoutParams(-1, dp(44)));
 
-            LinearLayout details = new LinearLayout(this);
-            details.setOrientation(LinearLayout.VERTICAL);
-            details.setPadding(dp(16), dp(14), dp(16), dp(18));
-            details.setBackgroundColor(Color.rgb(8, 13, 23));
+            updateNormalVideoHeight();
+            page.addView(webContainer, new LinearLayout.LayoutParams(-1, normalVideoHeight));
+
+            playerDetails = new LinearLayout(this);
+            playerDetails.setOrientation(LinearLayout.VERTICAL);
+            playerDetails.setPadding(dp(16), dp(14), dp(16), dp(18));
+            playerDetails.setBackgroundColor(Color.rgb(8, 13, 23));
             String displaySeries = requestedSeries.trim().isEmpty() ? requestedTitle : requestedSeries;
             playerTitle = new TextView(this);
             playerTitle.setText(displaySeries);
@@ -396,22 +439,22 @@ public class DonghuaActivity extends Activity {
             playerTitle.setTextSize(18);
             playerTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             playerTitle.setMaxLines(2);
-            details.addView(playerTitle, new LinearLayout.LayoutParams(-1, -2));
+            playerDetails.addView(playerTitle, new LinearLayout.LayoutParams(-1, -2));
             playerSubtitle = new TextView(this);
             playerSubtitle.setText(requestedSeries.trim().isEmpty() ? "Episode" : requestedTitle);
             playerSubtitle.setTextColor(Color.rgb(157, 174, 198));
             playerSubtitle.setTextSize(12);
             LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(-1, -2);
             subtitleLp.topMargin = dp(5);
-            details.addView(playerSubtitle, subtitleLp);
+            playerDetails.addView(playerSubtitle, subtitleLp);
             playerStatus = new TextView(this);
             playerStatus.setText("Menyiapkan pemutar…");
             playerStatus.setTextColor(Color.rgb(157, 174, 198));
             playerStatus.setTextSize(11);
             LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, -2);
             statusLp.topMargin = dp(10);
-            details.addView(playerStatus, statusLp);
-            page.addView(details, new LinearLayout.LayoutParams(-1, -2));
+            playerDetails.addView(playerStatus, statusLp);
+            page.addView(playerDetails, new LinearLayout.LayoutParams(-1, -2));
         } else {
             page.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
         }
@@ -869,12 +912,72 @@ public class DonghuaActivity extends Activity {
         return "(function(s){function findVideo(doc,depth){if(!doc||depth>3)return null;try{var v=doc.querySelector('video');if(v)return v;var frames=doc.querySelectorAll('iframe');for(var i=0;i<frames.length;i++){try{var child=frames[i].contentDocument||frames[i].contentWindow.document;var found=findVideo(child,depth+1);if(found)return found;}catch(e){}}}catch(e){}return null;}var v=findVideo(document,0);if(!v)return false;var target=Math.max(0,(Number(s.positionMs)||0)/1000);try{if(Math.abs((v.currentTime||0)-target)>2.5)v.currentTime=target;if(s.status==='playing'&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});return false;}else if(s.status!=='playing'&&!v.paused){v.pause();}return true;}catch(e){return false;}})(" + stateJson + ")";
     }
 
+    private void updateNormalVideoHeight() {
+        int widthDp = Math.round(getResources().getDisplayMetrics().widthPixels
+                / getResources().getDisplayMetrics().density);
+        normalVideoHeight = Math.min(dp(300), dp(Math.round(widthDp * 9f / 16f)));
+        if (normalVideoHeight < dp(120)) normalVideoHeight = dp(120);
+    }
+
+    private void enterRatioFullscreen(boolean landscape) {
+        if (!episodePage || webContainer == null || ratioFullscreen) return;
+        selectedRatioWidth = landscape ? 16 : 9;
+        selectedRatioHeight = landscape ? 9 : 16;
+        previousRequestedOrientation = getRequestedOrientation();
+        previousSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+        ratioFullscreen = true;
+        setRequestedOrientation(landscape
+                ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        toolbar.setVisibility(View.GONE);
+        progress.setVisibility(View.GONE);
+        if (serverScroll != null) serverScroll.setVisibility(View.GONE);
+        if (ratioRow != null) ratioRow.setVisibility(View.GONE);
+        if (playerDetails != null) playerDetails.setVisibility(View.GONE);
+        fullscreenExit.setVisibility(View.VISIBLE);
+        webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    private void exitRatioFullscreen() {
+        if (!ratioFullscreen) return;
+        ratioFullscreen = false;
+        if (fullscreenExit != null) fullscreenExit.setVisibility(View.GONE);
+        getWindow().getDecorView().setSystemUiVisibility(previousSystemUiVisibility);
+        toolbar.setVisibility(View.VISIBLE);
+        if (progress != null) progress.setVisibility(View.GONE);
+        if (serverScroll != null) serverScroll.setVisibility(serverRow != null && serverRow.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+        if (ratioRow != null) ratioRow.setVisibility(View.VISIBLE);
+        if (playerDetails != null) playerDetails.setVisibility(View.VISIBLE);
+        updateNormalVideoHeight();
+        webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, normalVideoHeight));
+        setRequestedOrientation(previousRequestedOrientation);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (episodePage && !ratioFullscreen && fullscreenView == null && webContainer != null) {
+            updateNormalVideoHeight();
+            webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, normalVideoHeight));
+        }
+    }
+
     private void restoreFullscreen(boolean notifyWebView) {
         if (fullscreenView == null) return;
         root.removeView(fullscreenView);
         fullscreenView = null;
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         getWindow().getDecorView().setSystemUiVisibility(previousSystemUiVisibility);
+        if (customFullscreenOrientationApplied) {
+            customFullscreenOrientationApplied = false;
+            setRequestedOrientation(previousCustomRequestedOrientation);
+        }
         WebChromeClient.CustomViewCallback callback = fullscreenCallback;
         fullscreenCallback = null;
         if (notifyWebView && callback != null) callback.onCustomViewHidden();
@@ -884,6 +987,8 @@ public class DonghuaActivity extends Activity {
     public void onBackPressed() {
         if (fullscreenView != null) {
             exitFullscreen();
+        } else if (ratioFullscreen) {
+            exitRatioFullscreen();
         } else if (episodePage) {
             finish();
         } else if (webView != null && webView.canGoBack()) {
