@@ -13,6 +13,26 @@ async function getJson(path) {
 }
 
 const first = await getJson("/api/donghua/catalog?type=donghua&page=1");
+if (first.response.status !== 200 || !first.payload?.ok) {
+  console.error("LIVE_DONGHUA_CATALOG_FAILURE", JSON.stringify({ status: first.response.status, contentType: first.response.headers.get("content-type"), payload: first.payload }));
+  const probes = [
+    ["Bilibili", "https://api.bilibili.com/pgc/season/index/result?season_type=4&type=1&page=1&pagesize=2&season_version=-1&spoken_language_type=-1&area=-1&is_finish=-1"],
+    ["Bilibili-timeline", "https://api.bilibili.com/pgc/web/timeline?types=4&before=0&after=7"],
+    ["Kitsu", "https://kitsu.app/api/edge/anime?page%5Blimit%5D=2&sort=-userCount"]
+  ];
+  for (const [name, url] of probes) {
+    try {
+      const response = await fetch(url, {
+        headers: { accept: name === "Kitsu" ? "application/vnd.api+json" : "application/json", referer: "https://www.bilibili.com/", "user-agent": "Mozilla/5.0 (compatible; ARYANZZ-Tube/1.0)" },
+        signal: AbortSignal.timeout(12000)
+      });
+      const body = await response.text();
+      console.error("LIVE_DONGHUA_PROVIDER_PROBE", JSON.stringify({ name, status: response.status, body: body.slice(0, 1000) }));
+    } catch (error) {
+      console.error("LIVE_DONGHUA_PROVIDER_PROBE", JSON.stringify({ name, error: String(error?.message || error).slice(0, 240) }));
+    }
+  }
+}
 assert.equal(first.response.status, 200, "Donghua catalogue endpoint must respond.");
 assert.ok(first.payload && first.payload.ok, "Donghua catalogue must return valid JSON.");
 assert.ok(["AniList", "Bilibili"].includes(first.payload.provider), "Donghua must use a verified metadata provider.");
