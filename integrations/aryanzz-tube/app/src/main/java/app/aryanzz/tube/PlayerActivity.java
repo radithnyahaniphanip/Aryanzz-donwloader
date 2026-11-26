@@ -225,7 +225,9 @@ public class PlayerActivity extends Activity {
         try {
             PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder()
                     .setAspectRatio(new Rational(16, 9));
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(isPlaying);
+            // Keep Android's automatic Home-to-PiP transition disabled.
+            // Users can still enter PiP explicitly with the Mini player button.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(false);
             setPictureInPictureParams(builder.build());
         } catch (Exception ignored) {}
     }
@@ -245,14 +247,6 @@ public class PlayerActivity extends Activity {
             enterPictureInPictureMode(params);
         } catch (Exception error) {
             toast("Mini-player tidak dapat dibuka pada perangkat ini.");
-        }
-    }
-
-    @Override public void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                && isPlaying && !inFullscreen) {
-            enterMiniPlayer();
         }
     }
 
