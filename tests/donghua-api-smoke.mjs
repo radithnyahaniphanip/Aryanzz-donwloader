@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import assert from "node:assert/strict";
 import { handleDonghuaApi, parseCatalogCards, parseEpisodeList, parseSchedule, parsePlayerOptions } from "../src/donghua-catalog.js";
 
 const catalogHtml = `
