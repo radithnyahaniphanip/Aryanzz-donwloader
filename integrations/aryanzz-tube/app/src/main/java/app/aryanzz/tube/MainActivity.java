@@ -508,6 +508,7 @@ public class MainActivity extends ComponentActivity {
         searchRow.setBackground(shape(surface(), LINE, 18));
         searchInput = new EditText(this);
         searchInput.setSingleLine(true);
+        searchInput.setInputType(InputType.TYPE_CLASS_TEXT);
         searchInput.setTextSize(14);
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
@@ -519,7 +520,7 @@ public class MainActivity extends ComponentActivity {
         searchRow.addView(searchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
         TextView searchIcon = label("⌕", 23, accent(), true);
         searchIcon.setGravity(Gravity.CENTER);
-        searchIcon.setContentDescription("Cari di YouTube");
+        searchIcon.setContentDescription("Jalankan pencarian YouTube");
         searchIcon.setClickable(true);
         searchIcon.setFocusable(true);
         searchIcon.setOnClickListener(v -> submitSearch());
@@ -528,7 +529,7 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams searchMargin = (LinearLayout.LayoutParams) searchRow.getLayoutParams();
         searchMargin.topMargin = dp(13);
         searchRow.setLayoutParams(searchMargin);
-        bindSearchSubmit(searchInput, this::submitSearch);
+        bindSearchInput(searchInput, this::submitSearch);
 
         headerDivider = new View(this);
         headerDivider.setBackgroundColor(LINE);
@@ -667,71 +668,58 @@ public class MainActivity extends ComponentActivity {
     private void showSettingsHub() {
         sectionTitle("Pusat Pengaturan", null);
 
-        LinearLayout welcome = row();
-        welcome.setGravity(Gravity.CENTER_VERTICAL);
-        welcome.setPadding(dp(15), dp(14), dp(15), dp(14));
-        GradientDrawable welcomeBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(accent(), Color.BLACK, 0.18f), blend(accent(), pageBackground(), 0.72f)});
-        welcomeBg.setCornerRadius(dp(20));
-        welcome.setBackground(welcomeBg);
-        TextView gear = label("⚙", 27, Color.WHITE, true);
-        gear.setGravity(Gravity.CENTER);
-        welcome.addView(gear, lp(46, 46));
-        LinearLayout welcomeText = column();
-        welcomeText.setPadding(dp(12), 0, 0, 0);
-        welcomeText.addView(label("ARYANZZ TUBE", 10, Color.WHITE, true), lp(-1, 18));
-        welcomeText.addView(label("Akses fitur & pengaturan", 14, Color.WHITE, true), lp(-1, 23));
-        welcome.addView(welcomeText, new LinearLayout.LayoutParams(0, -2, 1));
-        body.addView(welcome, lp(-1, 76));
-
         LinearLayout first = row();
-        addHubTile(first, "◈", "Donghua", "Anime & episode", () -> renderTab("donghua"));
-        addHubTile(first, "◎", "Channel", "Cari kreator", this::openChannelHub);
-        LinearLayout.LayoutParams firstLp = lp(-1, 106);
-        firstLp.topMargin = dp(12);
-        body.addView(first, firstLp);
+        addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
+        addHubTile(first, "◎", "Channel", this::openChannelHub);
+        addHubRow(first, 0);
 
         LinearLayout second = row();
-        addHubTile(second, "●", "Profil", "Akun & progres", () -> renderTab("profile"));
-        addHubTile(second, "▣", "Koleksi", "Tersimpan & riwayat", () -> renderTab("library"));
-        LinearLayout.LayoutParams secondLp = lp(-1, 106);
-        secondLp.topMargin = dp(9);
-        body.addView(second, secondLp);
+        addHubTile(second, "●", "Profil", () -> renderTab("profile"));
+        addHubTile(second, "▣", "Koleksi", () -> renderTab("library"));
+        addHubRow(second, 9);
 
         LinearLayout third = row();
-        addHubTile(third, "✦", "Studio", "Personalisasi", () -> renderTab("studio"));
-        addHubTile(third, "⚙", "Pengaturan", "Tema & aplikasi", () -> renderTab("settings"));
-        LinearLayout.LayoutParams thirdLp = lp(-1, 106);
-        thirdLp.topMargin = dp(9);
-        body.addView(third, thirdLp);
+        addHubTile(third, "✦", "Studio", () -> renderTab("studio"));
+        addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"));
+        addHubRow(third, 9);
 
         LinearLayout fourth = row();
-        addHubTile(fourth, "▦", "Jadwal", "Rilis donghua", () ->
+        addHubTile(fourth, "▦", "Jadwal", () ->
                 startActivity(new Intent(this, DonghuaScheduleActivity.class)));
-        addHubTile(fourth, "◉", "Nobar", "Tonton bersama", () ->
+        addHubTile(fourth, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
-        LinearLayout.LayoutParams fourthLp = lp(-1, 106);
-        fourthLp.topMargin = dp(9);
-        body.addView(fourth, fourthLp);
+        addHubRow(fourth, 9);
 
         body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
-                lp(-1, 28));
+                lp(-1, 26));
     }
 
-    private void addHubTile(LinearLayout row, String glyph, String title, String subtitle, Runnable run) {
+    private void addHubRow(LinearLayout row, int topMargin) {
+        LinearLayout.LayoutParams params = lp(-1, 84);
+        params.topMargin = dp(topMargin);
+        body.addView(row, params);
+    }
+
+    private void addHubTile(LinearLayout row, String glyph, String title, Runnable run) {
         LinearLayout tile = column();
-        tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(dp(13), dp(11), dp(11), dp(10));
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(7), dp(8), dp(7), dp(8));
         tile.setBackground(shape(surface(), LINE, 17));
-        TextView icon = label(glyph, 22, accent(), true);
+
+        TextView icon = label(glyph, 24, accent(), true);
         icon.setGravity(Gravity.CENTER);
-        tile.addView(icon, lp(-1, 30));
-        tile.addView(label(title, 13, primaryText(), true), lp(-1, 21));
-        tile.addView(label(subtitle, 10, secondaryText(), false), lp(-1, 18));
+        tile.addView(icon, lp(-1, 34));
+
+        TextView name = label(title, 12, primaryText(), true);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(1);
+        tile.addView(name, lp(-1, 22));
+
         tile.setClickable(true);
         tile.setFocusable(true);
         tile.setContentDescription(title);
         tile.setOnClickListener(v -> run.run());
+
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -1, 1);
         if (row.getChildCount() > 0) tileLp.leftMargin = dp(9);
         row.addView(tile, tileLp);
@@ -756,7 +744,7 @@ public class MainActivity extends ComponentActivity {
         field.setBackground(shape(surface(), LINE, 15));
         TextView icon = label("⌕", 22, accent(), true);
         icon.setGravity(Gravity.CENTER);
-        icon.setContentDescription("Cari channel");
+        icon.setContentDescription("Jalankan pencarian channel");
         icon.setClickable(true);
         icon.setFocusable(true);
         icon.setOnClickListener(v -> runChannelHubSearch(
@@ -774,7 +762,7 @@ public class MainActivity extends ComponentActivity {
         channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         channelHubSearchInput.setText(channelHubQuery);
         field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bindSearchSubmit(channelHubSearchInput, () ->
+        bindSearchInput(channelHubSearchInput, () ->
                 runChannelHubSearch(channelHubSearchInput.getText().toString().trim()));
         LinearLayout.LayoutParams fieldLp = lp(-1, 50);
         fieldLp.bottomMargin = dp(12);
@@ -1021,6 +1009,7 @@ public class MainActivity extends ComponentActivity {
         searchRow.setBackground(shape(surface(), LINE, 14));
         donghuaSearchInput = new EditText(this);
         donghuaSearchInput.setSingleLine(true);
+        donghuaSearchInput.setInputType(InputType.TYPE_CLASS_TEXT);
         donghuaSearchInput.setTextSize(13);
         donghuaSearchInput.setTextColor(primaryText());
         donghuaSearchInput.setHintTextColor(secondaryText());
@@ -1032,12 +1021,12 @@ public class MainActivity extends ComponentActivity {
         searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView donghuaSearchIcon = label("⌕", 22, accent(), true);
         donghuaSearchIcon.setGravity(Gravity.CENTER);
-        donghuaSearchIcon.setContentDescription("Cari Donghua");
+        donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua");
         donghuaSearchIcon.setClickable(true);
         donghuaSearchIcon.setFocusable(true);
         donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch());
         searchRow.addView(donghuaSearchIcon, lp(34, 38));
-        bindSearchSubmit(donghuaSearchInput, this::submitDonghuaSearch);
+        bindSearchInput(donghuaSearchInput, this::submitDonghuaSearch);
         LinearLayout.LayoutParams searchParams = lp(-1, 48);
         searchParams.bottomMargin = dp(12);
         body.addView(searchRow, searchParams);
@@ -1434,8 +1423,8 @@ public class MainActivity extends ComponentActivity {
                 accessToken == null ? this::startYoutubeAuthorization : this::disconnectYoutube), lp(-1, 40));
 
         LinearLayout actions = row();
-        addHubTile(actions, "▣", "Koleksi", "Riwayat & simpan", () -> renderTab("library"));
-        addHubTile(actions, "✦", "Style Shop", "Tema profil", this::showStyleShop);
+        addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
+        addHubTile(actions, "✦", "Style Shop", this::showStyleShop);
         LinearLayout.LayoutParams actionsLp = lp(-1, 96);
         actionsLp.topMargin = dp(9);
         body.addView(actions, actionsLp);
@@ -2321,7 +2310,15 @@ public class MainActivity extends ComponentActivity {
         return tile;
     }
 
-    private void bindSearchSubmit(EditText input, Runnable submit) {
+    private boolean isSearchAction(int actionId, KeyEvent event) {
+        return actionId == EditorInfo.IME_ACTION_SEARCH
+                || (event != null
+                && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                && event.getAction() == KeyEvent.ACTION_DOWN);
+    }
+
+    private void bindSearchInput(EditText input, Runnable submit) {
+        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         input.setOnEditorActionListener((view, actionId, event) -> {
             if (isSearchAction(actionId, event)) {
                 submit.run();
@@ -2329,23 +2326,14 @@ public class MainActivity extends ComponentActivity {
             }
             return false;
         });
-        // Hardware Enter and adb/emulator Enter arrive as key events rather than
-        // IME_ACTION_SEARCH. Handle ACTION_DOWN so the submit runs exactly once.
         input.setOnKeyListener((view, keyCode, event) -> {
             if (keyCode == KeyEvent.KEYCODE_ENTER && event != null
-                    && event.getAction() == KeyEvent.ACTION_DOWN) {
+                    && event.getAction() == KeyEvent.ACTION_UP) {
                 submit.run();
                 return true;
             }
             return false;
         });
-    }
-
-    private boolean isSearchAction(int actionId, KeyEvent event) {
-        return actionId == EditorInfo.IME_ACTION_SEARCH
-                || (event != null
-                && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
-                && event.getAction() == KeyEvent.ACTION_UP);
     }
 
     private void submitSearch() {

@@ -40,6 +40,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DonghuaActivity extends Activity {
     private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
@@ -90,6 +91,8 @@ public class DonghuaActivity extends Activity {
     private int playerAttemptToken = 0;
     private boolean serverApiLoading = false;
     private boolean serverApiLoaded = false;
+    private final AtomicBoolean nativeMediaLaunchPending = new AtomicBoolean(false);
+    private volatile boolean nativeMediaPlayerOpened = false;
     private String watchPartyCode = "";
     private String watchPartyToken = "";
     private boolean roomSyncBusy = false;
@@ -192,6 +195,8 @@ public class DonghuaActivity extends Activity {
                 playerReady = false;
                 playerProbeCount = 0;
                 selectedServer = -1;
+                nativeMediaLaunchPending.set(false);
+                nativeMediaPlayerOpened = false;
                 serverOptions = new JSONArray();
                 serverApiLoaded = false;
                 loadServerOptionsFromApi(initialTarget);
@@ -364,6 +369,39 @@ public class DonghuaActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (!request.isForMainFrame()) return;
                 handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (!"GET".equalsIgnoreCase(request.getMethod())) return null;
+                Uri uri = request.getUrl();
+                String mediaUrl = uri == null ? "" : uri.toString();
+                String mimeType = nativeMediaMimeType(mediaUrl);
+                if (!mimeType.isEmpty() && !nativeMediaPlayerOpened
+                        && nativeMediaLaunchPending.compareAndSet(false, true)) {
+                    final int token = playerAttemptToken;
+                    String referer = "";
+                    java.util.Map<String, String> headers = request.getRequestHeaders();
+                    if (headers != null) {
+                        for (java.util.Map.Entry<String, String> entry : headers.entrySet()) {
+                            if ("referer".equalsIgnoreCase(entry.getKey())) {
+                                referer = entry.getValue();
+                                break;
+                            }
+                        }
+                    }
+                    if (referer == null || referer.isEmpty()) referer = currentServerUrl;
+                    if (referer == null || referer.isEmpty()) referer = initialTarget;
+                    final String requestReferer = referer;
+                    main.post(() -> {
+                        if (isFinishing() || token != playerAttemptToken || nativeMediaPlayerOpened) {
+                            nativeMediaLaunchPending.set(false);
+                            return;
+                        }
+                        launchNativeMediaPlayer(mediaUrl, requestReferer, mimeType);
+                    });
+                }
+                return null;
             }
 
             @Override
@@ -643,6 +681,8 @@ public class DonghuaActivity extends Activity {
         if (index < 0 || index >= serverOptions.length() || webView == null) return;
         selectedServer = index;
         failedServerIndices.remove(index);
+        nativeMediaLaunchPending.set(false);
+        nativeMediaPlayerOpened = false;
         playerAttemptToken++;
         JSONObject option = serverOptions.optJSONObject(index);
         if (option == null) return;
@@ -699,7 +739,7 @@ public class DonghuaActivity extends Activity {
         playerReady = false;
         Log.i("ARYANZZ_DONGHUA_WEB", "player_source_selected=" + kind);
         if (isDirectMediaUrl(source)) {
-            launchNativeMediaPlayer(source, initialTarget, "");
+            launchNativeMediaPlayer(source, initialTarget, nativeMediaMimeType(source));
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
@@ -895,44 +935,114 @@ public class DonghuaActivity extends Activity {
         }
     }
 
+    private String nativeMediaMimeType(String raw) {
+        try {
+            Uri uri = Uri.parse(raw);
+            String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
+            String query = uri.getEncodedQuery() == null ? ""
+                    : Uri.decode(uri.getEncodedQuery()).toLowerCase(java.util.Locale.ROOT);
+
+            if (path.endsWith(".m3u8") || query.contains("format=m3u8")
+                    || query.contains("type=application/vnd.apple.mpegurl")
+                    || query.contains("mime=application/vnd.apple.mpegurl")
+                    || query.contains("type=application/x-mpegurl")
+                    || query.contains("mime=application/x-mpegurl")) {
+                return "application/vnd.apple.mpegurl";
+            }
+            if (path.endsWith(".mpd") || query.contains("format=mpd")
+                    || query.contains("type=application/dash+xml")
+                    || query.contains("mime=application/dash+xml")) {
+                return "application/dash+xml";
+            }
+            if (path.endsWith(".mp4") || path.endsWith(".m4v")
+                    || query.contains("format=mp4") || query.contains("mime=video/mp4")
+                    || query.contains("type=video/mp4")) {
+                return "video/mp4";
+            }
+            if (path.endsWith(".webm") || query.contains("format=webm")
+                    || query.contains("mime=video/webm") || query.contains("type=video/webm")) {
+                return "video/webm";
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
     private boolean isDirectMediaUrl(String raw) {
-        return isDirectMediaUrl(raw, "");
+        return !nativeMediaMimeType(raw).isEmpty();
     }
 
     private boolean isDirectMediaUrl(String raw, String mimeType) {
-        try {
-            Uri uri = Uri.parse(raw);
-            String path = uri.getPath();
-            String query = uri.getQuery();
-            String lowerPath = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
-            String lowerQuery = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
-            String mime = mimeType == null ? "" : mimeType.toLowerCase(java.util.Locale.ROOT);
-            return lowerPath.endsWith(".m3u8") || lowerPath.endsWith(".mp4")
-                    || lowerPath.endsWith(".m4v") || lowerPath.endsWith(".mpd")
-                    || lowerPath.endsWith(".webm") || lowerQuery.contains("format=m3u8")
-                    || lowerQuery.contains("type=video") || mime.equals("video/mp4")
-                    || mime.equals("video/webm") || mime.contains("mpegurl") || mime.contains("dash+xml");
-        } catch (Exception ignored) {
-            return false;
-        }
+        String declaredMime = mimeType == null ? "" : mimeType.toLowerCase(java.util.Locale.ROOT);
+        return declaredMime.contains("mpegurl") || declaredMime.contains("dash+xml")
+                || declaredMime.startsWith("video/mp4") || declaredMime.startsWith("video/webm")
+                || isDirectMediaUrl(raw);
     }
 
     private void launchNativeMediaPlayer(String source, String referer, String mimeType) {
-        if (!isSafePlayerUrl(source) || !isDirectMediaUrl(source, mimeType)) return;
-        playerAttemptToken++;
+        if (!isSafePlayerUrl(source) || !isDirectMediaUrl(source, mimeType)) {
+            nativeMediaLaunchPending.set(false);
+            return;
+        }
+        if (nativeMediaPlayerOpened) return;
+
+        nativeMediaPlayerOpened = true;
+        nativeMediaLaunchPending.set(true);
+        if (playerWebView != null) {
+            playerWebView.evaluateJavascript(
+                    "(function(){document.querySelectorAll('video').forEach(function(v){try{v.pause();}catch(e){}});return true;})()",
+                    null);
+            playerWebView.onPause();
+            playerWebView.pauseTimers();
+        }
+
         Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
         player.putExtra("stream_url", source);
         player.putExtra("video_title", requestedTitle);
         player.putExtra("series_title", requestedSeries);
         player.putExtra("episode_thumbnail", episodeThumbnail);
         player.putExtra("referer_url", referer == null || referer.isEmpty() ? initialTarget : referer);
-        player.putExtra("mime_type", mimeType == null ? "" : mimeType);
-        startActivity(player);
-        finish();
+        player.putExtra("mime_type", mimeType == null || mimeType.isEmpty()
+                ? nativeMediaMimeType(source) : mimeType);
+        try {
+            startActivity(player);
+        } catch (Exception error) {
+            nativeMediaPlayerOpened = false;
+            nativeMediaLaunchPending.set(false);
+            if (playerWebView != null) {
+                playerWebView.resumeTimers();
+                playerWebView.onResume();
+            }
+            if (playerStatus != null) playerStatus.setText("Pemutar native tidak dapat dibuka. Gunakan server yang tersedia.");
+            Log.w("ARYANZZ_DONGHUA_WEB", "native_player_launch_failed=" + error.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        if (playerWebView != null) {
+            playerWebView.onPause();
+            playerWebView.pauseTimers();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+        if (playerWebView != null) {
+            playerWebView.onResume();
+            playerWebView.resumeTimers();
+        }
+        if (nativeMediaPlayerOpened) {
+            nativeMediaPlayerOpened = false;
+            nativeMediaLaunchPending.set(false);
+        }
     }
 
     private String playerOnlyHtml(String kind, String source) {
-        String safe = source.replace("&", "&amp;").replace("\"", "&quot;")
+        String safe = source.replace("&", "&amp;").replace("\\", "&#92;").replace("\"", "&quot;")
                 .replace("<", "&lt;").replace(">", "&gt;");
         String media = "VIDEO".equals(kind)
                 ? "<video controls playsinline webkit-playsinline preload='metadata' style='width:100%;height:100%;object-fit:contain;background:#000'><source src=\"" + safe + "\"></video>"

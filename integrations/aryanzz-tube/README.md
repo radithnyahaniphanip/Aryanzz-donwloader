@@ -7,7 +7,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - A redesigned native home feed with a featured video, topic chips, a two-column thumbnail grid, and manual search.
 - Local saved videos, private notes, and a persistent 50-item watch history.
 - A dedicated full-screen player using the official YouTube IFrame Player API, with Android Picture-in-Picture while an eligible embedded video is actively playing.
-- Native Anime & Donghua tab with an in-app WebView portal for the configured source website.
+- Native Donghua catalogue and episode screens, opened from the central settings hub; the bottom navigation contains only Beranda.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
 - Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
 - No autoplay; playback begins only through the official YouTube player controls.
@@ -34,11 +34,13 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 
 ## Anime & Donghua source portal
 
-- The native bottom navigation includes an **Anime** tab with a live poster catalogue, source-backed title search, latest episode labels, refresh, and pagination.
+- The bottom navigation contains only **Beranda**. Donghua, Channel, Profil, Koleksi, Studio, Pengaturan, Jadwal, and Nobar are opened from the compact central settings hub. Donghua has its own live poster catalogue, title search, latest-episode labels, refresh, and pagination.
 - The Worker reads catalogue metadata from `https://anichin.ro` and exposes normalized JSON at `/api/donghua/catalog`; series episode lists are exposed at `/api/donghua/episodes`. Source HTML is parsed server-side and the API accepts only HTTPS pages on the configured source host.
 - Selecting a series opens a native episode list with episode number, title, subtitle status, and release date. New catalogue entries and episodes are picked up from the source API without a new APK build.
-- Selecting an episode opens its own source page in the app's internal Android WebView. JavaScript, DOM storage, third-party cookies, user-gesture playback, and fullscreen custom views are enabled for the source's player.
-- The app does not extract or proxy media streams, download/cache episode files, bypass DRM, or circumvent source access controls. Actual playback depends on the source's embedded player and its hosting providers supporting the device's Android WebView.
+- Selecting an episode opens the selected provider page inside a restricted in-app WebView so the app can identify the available server and player.
+- When the provider exposes a direct HTTPS MP4, HLS, DASH, or WebM media request, ARYANZZ Tube hands that URL and its source-page Referer to the native Media3 player. The embedded page is paused while the native player is open; pressing Back returns to the selected server page.
+- If a provider only exposes a cross-origin iframe player or does not expose a supported direct media URL, playback remains in that provider's in-app embedded player. Some providers may not expose a controllable stream to the app.
+- The app does not proxy, download, or cache episode media, bypass DRM, or circumvent source access controls. Encrypted or access-restricted streams may remain unsupported, and actual playback still depends on the source provider.
 - If the source's HTML structure or player changes, update the parser and verify catalogue search, episode selection, and actual playback on a physical Android device before publishing a production APK.
 
 

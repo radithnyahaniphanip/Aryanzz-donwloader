@@ -134,7 +134,7 @@ assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan S
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
-assert.ok(app.includes('addHubTile(third, "✦", "Studio", "Personalisasi", () -> renderTab("studio"))'), "Studio must remain accessible from the central settings hub");
+assert.ok(app.includes('addHubTile(third, "✦", "Studio", () -> renderTab("studio"))'), "Studio must remain accessible from the central settings hub");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
@@ -143,6 +143,12 @@ assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.incl
 assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && !app.includes('addNavItem("donghua"') && !app.includes('addNavItem("profile"') && !app.includes('addNavItem("channels"') && !app.includes('addNavItem("search"') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('nav.setGravity(Gravity.CENTER)') && app.includes('private void showSettingsHub()'), "Bottom navigation must contain only Home; all other sections belong in the central settings hub");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
+assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&
+  (app.match(/bindSearchInput\(/g) || []).length >= 4,
+  "Home, Channel and Donghua search fields must support both IME Search and Enter key submission");
+assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
+assert.ok(app.includes('icon.setContentDescription("Jalankan pencarian channel")') && app.includes("runChannelHubSearch("), "The Channel search icon must submit the query without a separate Cari button");
+assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
 const homeStart = app.indexOf("private void showHome()");
 const homeEnd = app.indexOf("private void showSearch()", homeStart);
 const homeCode = app.slice(homeStart, homeEnd);
@@ -160,21 +166,21 @@ assert.ok(workflow.includes('python3 integrations/aryanzz-tube/scripts/emulator-
 assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator navigation smoke script must be versioned with the app");
 assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH')
   && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
-  && app.includes('private void bindSearchSubmit(EditText input, Runnable submit)')
-  && (app.match(/bindSearchSubmit\(/g) || []).length >= 4
+  && app.includes('private void bindSearchInput(EditText input, Runnable submit)')
+  && (app.match(/bindSearchInput\\(/g) || []).length >= 4
   && app.includes('input.setOnKeyListener(')
   && app.includes('event.getAction() == KeyEvent.ACTION_DOWN'),
-  "Visible Cari buttons must stay removed while all search fields submit through IME actions and hardware Enter");
-assert.ok(app.includes('searchIcon.setContentDescription("Cari di YouTube")')
+  "Visible Cari buttons must stay removed while Home, Channel and Donghua searches submit through IME and Enter");
+assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")')
   && app.includes('searchIcon.setOnClickListener(v -> submitSearch())')
-  && app.includes('icon.setContentDescription("Cari channel")')
-  && app.includes('donghuaSearchIcon.setContentDescription("Cari Donghua")')
+  && app.includes('icon.setContentDescription("Jalankan pencarian channel")')
+  && app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua")')
   && app.includes('donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())'),
-  "Home, Channel and Donghua search icons must be accessible and perform the search without a text button");
+  "Home, Channel and Donghua search icons must be accessible and actionable without a visible Cari button");
 assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
-  "A fresh Donghua search must supersede an in-flight initial catalogue request instead of being dropped");
+  "A fresh Donghua search must supersede an in-flight initial catalogue request");
 assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
   && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"')
@@ -221,7 +227,21 @@ assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.inc
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4") && animePlayer.includes("setDefaultRequestProperties(requestHeaders)") && animePlayer.includes("validatedReferer()"), "Native player must recognize HLS, DASH, MP4, and send validated source headers");
 assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native player must expose functional controls, fullscreen, and retry");
 assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")') && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'), "Native player must validate HTTPS media URLs and supported formats");
-assert.ok(donghua.includes("launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime)") && donghua.includes("isDirectMediaUrl(source)") && donghua.includes("mediaUrl:source"), "Direct MP4 media discovered in an episode player page must open in the native player with its source page as referer");
+assert.ok(donghua.includes("launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime)") && donghua.includes("isDirectMediaUrl(source)") && donghua.includes("mediaUrl:source"), "Direct media discovered in an episode player page must open in the native player with its source page as referer");
+assert.ok(donghua.includes("shouldInterceptRequest(WebView view, WebResourceRequest request)")
+  && donghua.includes("nativeMediaLaunchPending.compareAndSet(false, true)")
+  && donghua.includes("nativeMediaMimeType(mediaUrl)")
+  && donghua.includes("launchNativeMediaPlayer(mediaUrl, requestReferer, mimeType)"),
+  "The app must detect public MP4/HLS/DASH/WebM requests exposed by embedded server players and hand them to Media3 without proxying the stream");
+assert.ok([".m3u8", ".mpd", ".mp4", ".m4v", ".webm"].every(extension => donghua.includes('path.endsWith("' + extension + '")'))
+  && !donghua.includes('lowerQuery.contains("type=video")'),
+  "Native stream detection must cover supported media formats without treating generic video pages as direct streams");
+assert.ok(donghua.includes("playerWebView.pauseTimers()") && donghua.includes("playerWebView.resumeTimers()")
+  && donghua.includes("nativeMediaPlayerOpened = true") && !donghua.includes("startActivity(player);\n        finish();"),
+  "Opening the native Donghua player must pause the embedded page and preserve the server page as a fallback on Back");
+assert.ok(donghua.includes('if (!"GET".equalsIgnoreCase(request.getMethod())) return null;') &&
+  donghua.includes("if (nativeMediaPlayerOpened) {\n            nativeMediaPlayerOpened = false;\n            nativeMediaLaunchPending.set(false);"),
+  "Native stream detection must ignore non-GET requests and allow a second native playback after returning with Back");
 assert.ok(donghuaEpisodes.includes('intent.putExtra("title", title)'), "Episode title must be passed into the native player");
 assert.ok(donghuaEpisodes.includes('API_URL + "?slug="') && donghuaEpisodes.includes("getLastPathSegment()"), "Native episode listing must use the canonical series slug endpoint");
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
@@ -234,10 +254,20 @@ assert.ok(player.includes("onPictureInPictureModeChanged") &&
   "Player must keep manual Mini player support without automatically entering PiP when leaving the app or clearing Recents");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('addHubTile(first, "◈", "Donghua", "Anime & episode", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Donghua must be accessible from the central settings hub");
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Donghua must be accessible from the central settings hub");
+assert.ok(app.includes("private void addHubTile(LinearLayout row, String glyph, String title, Runnable run)")
+  && app.includes("private void addHubRow(LinearLayout row, int topMargin)")
+  && !app.includes("Anime & episode") && !app.includes("Tersimpan & riwayat"),
+  "The central settings hub must use compact icon tiles without redundant explanatory text");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"'), "Anime tab must use the live catalogue API");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("), "Anime tab must load and render a genre-filtered native poster grid");
 assert.ok(app.includes('DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres"') && app.includes("private void loadDonghuaGenres()") && app.includes('response.optJSONArray("genres")') && app.includes("donghuaGenresLoaded"), "Anime tab must load the complete live genre list and retain its offline fallback");
+const workerGenreBlock = donghuaApi.match(/const GENRES = \[([\s\S]*?)\];/)?.[1] || "";
+const workerGenreNames = [...workerGenreBlock.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+assert.equal(workerGenreNames.length, 29, "Worker must define all 29 Donghua genres");
+const appGenreBlock = app.match(/String\[\]\[\] genres = new String\[\]\[\]\{([\s\S]*?)\};/)?.[1] || "";
+const appGenreRows = [...appGenreBlock.matchAll(/\{"([^"]+)",\s*"([^"]*)"\}/g)];
+assert.equal(appGenreRows.length, 30, "Native genre chips must include the 29 genres plus the All filter");
 assert.ok(app.includes("private void openDonghuaEpisodes(String url, String title)") && app.includes("DonghuaEpisodesActivity.class"), "Selecting a series must open its native episode list");
 assert.ok(donghuaEpisodes.includes("private void loadEpisodes(boolean append)") && donghuaEpisodes.includes("private void addEpisode(") && donghuaEpisodes.includes("&thumbnails=1"), "Native episode screen must load paginated episodes with episode-specific thumbnails");
 assert.ok(donghuaEpisodes.includes("DonghuaActivity.class") && donghuaEpisodes.includes('API_URL + "?slug="'), "Selecting a native episode must open the in-app source player after loading episode metadata");
@@ -330,7 +360,7 @@ for (const feature of [
   'Style Shop',
   'Jadwal'
 ]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
-assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", "Tema & aplikasi", () -> renderTab("settings"))') &&
+assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('case "settings": showSettings(); break;') &&
   app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
   "The top-right settings button must open the redesigned central hub and expose the full settings page");
@@ -346,7 +376,7 @@ assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes(
 
 
 assert.ok(manifest.includes('android:name=".WatchPartyActivity"'), "Nobar activity must be registered");
-assert.ok(app.includes('addHubTile(fourth, "◉", "Nobar", "Tonton bersama"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
+assert.ok(app.includes('addHubTile(fourth, "◉", "Nobar"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
   "The central hub must expose the Nobar room list");
 assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.class)') && donghua.includes('putExtra("episode_url", initialTarget)'),
   "Episode player must open a Nobar room for the current episode");
