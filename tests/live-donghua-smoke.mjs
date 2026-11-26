@@ -45,6 +45,15 @@ assert.ok(episode?.url, "Episode list must expose a playable source page URL");
 const servers = await getJson("/api/donghua/servers?url=" + encodeURIComponent(episode.url), "Donghua player servers");
 assert.ok(Array.isArray(servers.servers), "Player server response must contain a servers array");
 assert.ok(Number(servers.count) > 0, "At least one server option must be detected for a playable episode");
+const firstServer = servers.servers[0];
+assert.ok(firstServer?.hash && firstServer?.label, "Server list must expose a selectable source hash and label");
+const resolvedServer = await getJson(
+  "/api/donghua/server-source?hash=" + encodeURIComponent(firstServer.hash),
+  "Donghua selected server source"
+);
+assert.match(String(resolvedServer.url || ""), /^https:\/\//, "Selected server must resolve to a secure iframe URL");
+assert.ok(["iframe", "video"].includes(String(resolvedServer.type || "").toLowerCase()),
+  "Selected server must declare a supported player type");
 
 const posterUrl = episode.thumbnail || episodes.image || series.image;
 assert.ok(posterUrl, "Series or episode must provide poster artwork");
