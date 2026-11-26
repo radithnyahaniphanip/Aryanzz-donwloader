@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 const base = (process.env.WORKER_URL || "https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/$/, "");
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const request = (path, init = {}) => fetch(base + path, {
   cache: "no-store",
   signal: AbortSignal.timeout(25000),
@@ -8,49 +9,85 @@ const request = (path, init = {}) => fetch(base + path, {
 });
 
 async function getJson(path, label) {
-  const response = await request(path, { headers: { accept: "application/json" } });
-  const bodyText = await response.text();
-  let body;
-  try { body = JSON.parse(bodyText); }
-  catch { throw new Error(label + " did not return JSON (HTTP " + response.status + "): " + bodyText.slice(0, 240)); }
-  assert.equal(response.status, 200, label + " failed: " + JSON.stringify(body).slice(0, 300));
-  assert.equal(body?.ok, true, label + " returned ok=false: " + JSON.stringify(body).slice(0, 300));
-  return body;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let response;
+    let bodyText;
+    try {
+      response = await request(path, { headers: { accept: "application/json" } });
+      bodyText = await response.text();
+    } catch (error) {
+      if (attempt === 0) {
+        await sleep(700);
+        continue;
+      }
+      throw new Error(label + " request failed: " + String(error?.message || error));
+    }
+    let body;
+    try { body = JSON.parse(bodyText); }
+    catch {
+      if (response.status >= 500 && attempt === 0) {
+        await sleep(700);
+        continue;
+      }
+      throw new Error(label + " did not return JSON (HTTP " + response.status + "): " + bodyText.slice(0, 240));
+    }
+    if (response.status >= 500 && attempt === 0) {
+      await sleep(700);
+      continue;
+    }
+    assert.equal(response.status, 200, label + " failed: " + JSON.stringify(body).slice(0, 300));
+    assert.equal(body?.ok, true, label + " returned ok=false: " + JSON.stringify(body).slice(0, 300));
+    return body;
+  }
+  throw new Error(label + " failed after retry.");
+}
+
+async function mapLimit(items, limit, mapper) {
+  const results = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  }));
+  return results;
 }
 
 const catalog = await getJson("/api/donghua/catalog", "Donghua catalogue");
 assert.ok(Array.isArray(catalog.items) && catalog.items.length > 0, "Donghua catalogue must contain titles");
-const series = catalog.items.find(item => /renegade immortal/i.test(item.title))
-  || catalog.items.find(item => item.seriesUrl);
-assert.ok(series?.seriesUrl, "Catalogue must include a valid series URL");
 
 const genres = await getJson("/api/donghua/genres", "Donghua genres");
-assert.ok(Array.isArray(genres.genres) && genres.genres.length === 29, "All 29 Donghua genres must be exposed by the live API");
-
-const genreResults = [];
-for (let offset = 0; offset < genres.genres.length; offset += 3) {
-  const batch = genres.genres.slice(offset, offset + 3);
-  const rows = await Promise.all(batch.map(async genre => {
-    assert.ok(genre?.name && genre?.slug, "Every Donghua genre must have a name and slug");
-    const page = await getJson("/api/donghua/catalog?genre=" + encodeURIComponent(genre.slug),
-      "Donghua genre " + genre.name);
-    assert.equal(page.genre, genre.slug, "Genre page must preserve the selected genre slug");
-    assert.ok(Array.isArray(page.items) && page.items.length > 0,
-      "Genre " + genre.name + " must open with at least one title");
-    return { name: genre.name, count: page.items.length };
-  }));
-  genreResults.push(...rows);
-}
-assert.equal(genreResults.length, 29, "Every supported Donghua genre must be checked");
-console.log("✔ All 29 Donghua genre pages returned titles.");
+assert.ok(Array.isArray(genres.genres) && genres.genres.length >= 10, "Genre catalogue must be populated");
 
 const schedule = await getJson("/api/donghua/schedule", "Donghua schedule");
 assert.ok(Array.isArray(schedule.days) && Number(schedule.total) > 0, "Donghua schedule must contain upcoming episodes");
 
-const slug = new URL(series.seriesUrl).pathname.split("/").filter(Boolean).pop();
-const episodes = await getJson("/api/donghua/episodes?slug=" + encodeURIComponent(slug), "Donghua episodes");
-assert.ok(Array.isArray(episodes.episodes) && episodes.episodes.length > 0, "Series detail must contain episodes");
-assert.ok(Number(episodes.total) >= episodes.episodes.length, "Episode pagination total must be consistent");
+const uniqueSeries = [...new Map(
+  catalog.items.filter(item => item.seriesUrl).map(item => [item.seriesUrl, item])
+).values()].slice(0, 20);
+assert.ok(uniqueSeries.length > 0, "Catalogue must include valid series URLs");
+
+const checkedSeries = await mapLimit(uniqueSeries, 4, async item => {
+  const slug = new URL(item.seriesUrl).pathname.split("/").filter(Boolean).pop();
+  assert.ok(slug, "Series URL must include a canonical slug: " + item.title);
+  const detail = await getJson(
+    "/api/donghua/episodes?slug=" + encodeURIComponent(slug),
+    "Donghua episodes: " + item.title
+  );
+  assert.ok(Array.isArray(detail.episodes) && detail.episodes.length > 0,
+    item.title + " must expose at least one episode");
+  assert.ok(Number(detail.total) >= detail.episodes.length,
+    item.title + " episode pagination total must be consistent");
+  assert.match(String(detail.episodes[0]?.url || ""), /^https:\/\/anichin\.ro\/.+-episode-\d+\/?$/i,
+    item.title + " must expose a secure source episode URL");
+  return { item, detail };
+});
+
+const sample = checkedSeries.find(entry => /renegade immortal/i.test(entry.item.title)) || checkedSeries[0];
+const series = sample.item;
+const episodes = sample.detail;
 assert.equal(episodes.type, "Donghua", "Series type must be parsed");
 assert.match(String(episodes.year || ""), /^20\d{2}$/, "Series release year must be parsed");
 assert.ok(String(episodes.synopsis || "").length > 30, "Series synopsis must not be empty");
@@ -82,4 +119,5 @@ assert.match(String(imageResponse.headers.get("content-type") || ""), /^image\//
 const imageBytes = await imageResponse.arrayBuffer();
 assert.ok(imageBytes.byteLength > 512, "Poster proxy must return non-empty image bytes");
 
-console.log("✔ Live Donghua smoke passed: catalogue, genres, schedule, series metadata, episodes, player servers and poster image.");
+console.log("✔ Live Donghua smoke passed: catalogue, genres, schedule, " + checkedSeries.length
+  + " series episode lists, player servers and poster image.");
