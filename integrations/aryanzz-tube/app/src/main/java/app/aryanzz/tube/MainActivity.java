@@ -568,10 +568,24 @@ public class MainActivity extends ComponentActivity {
 
     private void showTopMenu() {
         if ("hub".equals(currentTab)) {
-            renderTab("home");
+            openHome();
         } else {
             renderTab("hub");
         }
+    }
+
+    private void openHome() {
+        if ("home".equals(currentTab) && !activeSearchQuery.isEmpty()) {
+            activeSearchQuery = "";
+            videos.clear();
+            channelResults.clear();
+            videoSearchContinuation = "";
+            channelSearchContinuation = "";
+            searchLoading = false;
+            searchMoreLoading = false;
+            if (searchInput != null) searchInput.setText("");
+        }
+        renderTab("home");
     }
 
     private void addNavItem(String tab, String icon, String title) {
@@ -589,7 +603,10 @@ public class MainActivity extends ComponentActivity {
         item.setClickable(true);
         item.setFocusable(true);
         item.setContentDescription(title);
-        item.setOnClickListener(v -> renderTab(tab));
+        item.setOnClickListener(v -> {
+            if ("home".equals(tab)) openHome();
+            else renderTab(tab);
+        });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(132), -1);
         nav.addView(item, params);
     }
@@ -3374,9 +3391,10 @@ public class MainActivity extends ComponentActivity {
 
     @Override public void onBackPressed() {
         if ("home".equals(currentTab)) {
-            super.onBackPressed();
+            if (!activeSearchQuery.isEmpty()) openHome();
+            else super.onBackPressed();
         } else if ("hub".equals(currentTab)) {
-            renderTab("home");
+            openHome();
         } else {
             renderTab("hub");
         }
