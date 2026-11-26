@@ -3008,9 +3008,17 @@ public class MainActivity extends ComponentActivity {
 
             LinearLayout info = column();
             info.setPadding(dp(11), 0, 0, 0);
-            TextView name = label(channel.title + (channel.verified ? "  ✓" : ""), 14, primaryText(), true);
+            LinearLayout nameRow = row();
+            TextView name = label(channel.title, 14, primaryText(), true);
             name.setMaxLines(1);
-            info.addView(name, lp(-1, 22));
+            nameRow.addView(name, new LinearLayout.LayoutParams(0, dp(22), 1));
+            if (channel.verified) {
+                TextView verified = label("✓", 10, Color.WHITE, true);
+                verified.setGravity(Gravity.CENTER);
+                verified.setBackground(shape(Color.rgb(45, 139, 255), 0, 18));
+                nameRow.addView(verified, lp(18, 18));
+            }
+            info.addView(nameRow, lp(-1, 22));
             String meta = channel.handle.isEmpty() ? "" : "@" + channel.handle;
             if (!channel.subscriberCount.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + channel.subscriberCount;
             if (!channel.videoCount.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + channel.videoCount + " video";
