@@ -182,6 +182,7 @@ assert.ok(donghuaEpisodes.includes("private void loadEpisodes(boolean append)") 
 assert.ok(donghuaEpisodes.includes("DonghuaActivity.class") && donghuaEpisodes.includes('API_URL + "?slug="'), "Selecting a native episode must open the in-app source player after loading episode metadata");
 assert.ok(donghuaApi.includes("/api/donghua/catalog") && donghuaApi.includes("/api/donghua/episodes"), "Worker must expose live catalogue and episode endpoints");
 assert.ok(donghuaApi.includes("parseCatalogCards") && donghuaApi.includes("parseEpisodeList") && donghuaApi.includes("parseSchedule") && donghuaApi.includes("/api/donghua/genres") && donghuaApi.includes("/api/donghua/schedule") && donghuaApi.includes("sourceUrl("), "Worker must parse source metadata, genres, schedules and validate source URLs");
+assert.ok(worker.includes('if(url.pathname.startsWith("/api/donghua/"))return handleDonghuaApi(request);'), "Worker must route every Donghua API endpoint, including genres and schedule");
 for (const feature of [
   'settings.setJavaScriptEnabled(true)',
   'settings.setDomStorageEnabled(true)',

@@ -287,8 +287,9 @@ public class DonghuaEpisodesActivity extends Activity {
         String date = episode.optString("date");
         String language = episode.optString("language");
         String url = episode.optString("url");
-        String thumbnail = episode.optString("thumbnail", seriesImage);
-        if (thumbnail.isEmpty()) thumbnail = seriesImage;
+        String thumbnailValue = episode.optString("thumbnail", seriesImage);
+        if (thumbnailValue.isEmpty()) thumbnailValue = seriesImage;
+        final String episodeThumbnail = thumbnailValue;
 
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -304,7 +305,7 @@ public class DonghuaEpisodesActivity extends Activity {
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackgroundColor(CARD_ALT);
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
-        if (!thumbnail.isEmpty()) loadImage(thumbnail, image);
+        if (!episodeThumbnail.isEmpty()) loadImage(episodeThumbnail, image);
 
         TextView episodeBadge = label("EP " + (number.isEmpty() ? "—" : number), 9, Color.WHITE, true);
         episodeBadge.setGravity(Gravity.CENTER);
@@ -342,7 +343,7 @@ public class DonghuaEpisodesActivity extends Activity {
             intent.putExtra("url", url);
             intent.putExtra("title", title);
             intent.putExtra("series_title", requestedTitle);
-            intent.putExtra("episode_thumbnail", thumbnail);
+            intent.putExtra("episode_thumbnail", episodeThumbnail);
             startActivity(intent);
         });
 
