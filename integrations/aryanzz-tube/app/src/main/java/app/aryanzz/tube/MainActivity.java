@@ -497,6 +497,7 @@ public class MainActivity extends ComponentActivity {
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
 
         settingsMenuButton = action("⚙", surface(), accent(), this::showTopMenu);
+        settingsMenuButton.setContentDescription("Pusat Pengaturan");
         brandRow.addView(settingsMenuButton, lp(42, 40));
         header.addView(brandRow);
 
@@ -708,6 +709,7 @@ public class MainActivity extends ComponentActivity {
         tile.addView(label(subtitle, 10, secondaryText(), false), lp(-1, 18));
         tile.setClickable(true);
         tile.setFocusable(true);
+        tile.setContentDescription(title);
         tile.setOnClickListener(v -> run.run());
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -1, 1);
         if (row.getChildCount() > 0) tileLp.leftMargin = dp(9);
