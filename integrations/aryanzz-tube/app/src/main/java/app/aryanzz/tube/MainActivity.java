@@ -1792,6 +1792,7 @@ public class MainActivity extends ComponentActivity {
     private void runSearch(String query) {
         hideKeyboard();
         activeSearchQuery = query;
+        if (searchInput != null && !query.equals(searchInput.getText().toString())) searchInput.setText(query);
         videos.clear();
         channelResults.clear();
         searchLoading = true;
