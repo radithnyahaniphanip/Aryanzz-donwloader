@@ -241,6 +241,9 @@ assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
   "Donghua fullscreen must fill the device screen, hide only app chrome, preserve episode details outside fullscreen, and recalculate preview size");
+assert.ok(donghua.includes('serverScroll = new HorizontalScrollView(this)') &&
+  !donghua.includes('HorizontalScrollView serverScroll = new HorizontalScrollView(this)'),
+  "Donghua fullscreen must retain and restore the server selector view");
 assert.ok(animePlayer.includes('enterRatioFullscreen(true)') &&
   animePlayer.includes('enterRatioFullscreen(false)') &&
   animePlayer.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
