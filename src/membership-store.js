@@ -485,6 +485,8 @@ export class MembershipStore {
         return null;
       }
       room.participants = active;
+      const currentParticipant = active.find(person => person.id === session.id);
+      if (currentParticipant) currentParticipant.lastSeenAt = now;
       if (!active.some(person => person.id === room.hostId)) {
         room.hostId = active[0].id;
         room.hostName = active[0].name;
