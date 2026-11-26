@@ -1,7 +1,7 @@
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 const CACHE = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const IMAGE_HOSTS = new Set(["s4.anilist.co", "s2.anilist.co", "i.ytimg.com", "img.youtube.com", "yt3.ggpht.com"]);
+const IMAGE_HOSTS = new Set(["s1.anilist.co", "s2.anilist.co", "s3.anilist.co", "s4.anilist.co", "i.ytimg.com", "img.youtube.com", "yt3.ggpht.com"]);
 const STREAMING_HOSTS = [
   "youtube.com", "youtu.be", "bilibili.com", "iq.com", "wetv.vip", "v.qq.com",
   "youku.com", "crunchyroll.com", "netflix.com", "primevideo.com", "disneyplus.com",
@@ -261,63 +261,47 @@ function officialSearchChannels(type) {
   return OFFICIAL_CHANNELS[type] || [];
 }
 
-async function fetchOfficialVideos(title, type, apiKey) {
-  const queryTitle = String(title || "").trim().slice(0, 120);
-  if (!queryTitle || !apiKey) return [];
-  const cacheKey = "official-videos:" + type + ":" + queryTitle.toLowerCase();
-  const cached = cacheRead(cacheKey);
-  if (cached) return cached;
-  const channels = officialSearchChannels(type);
-  const searches = await Promise.all(channels.map(async channel => {
-    const endpoint = new URL("https://www.googleapis.com/youtube/v3/search");
-    endpoint.searchParams.set("part", "snippet");
-    endpoint.searchParams.set("type", "video");
-    endpoint.searchParams.set("channelId", channel.id);
-    endpoint.searchParams.set("q", queryTitle);
-    endpoint.searchParams.set("maxResults", "8");
-    endpoint.searchParams.set("order", "relevance");
-    endpoint.searchParams.set("regionCode", "ID");
-    endpoint.searchParams.set("safeSearch", "moderate");
-    endpoint.searchParams.set("videoEmbeddable", "true");
-    endpoint.searchParams.set("videoSyndicated", "true");
-    endpoint.searchParams.set("key", apiKey);
-    try {
-      const response = await fetch(endpoint.href, {
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(9000),
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(data?.items)) return [];
-      return data.items.map(item => ({
-        videoId: String(item?.id?.videoId || ""),
-        channelId: String(item?.snippet?.channelId || ""),
-        channel: channel.name,
-        searchTitle: String(item?.snippet?.title || ""),
-        publishedAt: String(item?.snippet?.publishedAt || ""),
-        thumbnail: String(item?.snippet?.thumbnails?.maxres?.url || item?.snippet?.thumbnails?.high?.url || item?.snippet?.thumbnails?.medium?.url || "")
-      })).filter(item => /^[A-Za-z0-9_-]{11}$/.test(item.videoId) && item.channelId === channel.id);
-    } catch {
-      return [];
-    }
-  }));
-  const candidates = [];
-  const seen = new Set();
-  for (const list of searches) {
-    for (const item of list) {
-      if (seen.has(item.videoId)) continue;
-      seen.add(item.videoId);
-      candidates.push(item);
-    }
-  }
-  if (!candidates.length) return cacheWrite(cacheKey, [], 2 * 60 * 1000);
-  const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
-  endpoint.searchParams.set("part", "snippet,contentDetails,status");
-  endpoint.searchParams.set("id", candidates.map(item => item.videoId).join(","));
+async function searchOfficialChannel(channel, queryTitle, apiKey) {
+  const endpoint = new URL("https://www.googleapis.com/youtube/v3/search");
+  endpoint.searchParams.set("part", "snippet");
+  endpoint.searchParams.set("type", "video");
+  endpoint.searchParams.set("channelId", channel.id);
+  endpoint.searchParams.set("q", queryTitle);
+  endpoint.searchParams.set("maxResults", "8");
+  endpoint.searchParams.set("order", "relevance");
+  endpoint.searchParams.set("regionCode", "ID");
+  endpoint.searchParams.set("safeSearch", "moderate");
+  endpoint.searchParams.set("videoEmbeddable", "true");
+  endpoint.searchParams.set("videoSyndicated", "true");
   endpoint.searchParams.set("key", apiKey);
-  let details = [];
+  let candidates = [];
   try {
     const response = await fetch(endpoint.href, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(data?.items)) return [];
+    candidates = data.items.map(item => ({
+      videoId: String(item?.id?.videoId || ""),
+      channelId: String(item?.snippet?.channelId || ""),
+      channel: channel.name,
+      searchTitle: String(item?.snippet?.title || ""),
+      publishedAt: String(item?.snippet?.publishedAt || ""),
+      thumbnail: String(item?.snippet?.thumbnails?.maxres?.url || item?.snippet?.thumbnails?.high?.url || item?.snippet?.thumbnails?.medium?.url || "")
+    })).filter(item => /^[A-Za-z0-9_-]{11}$/.test(item.videoId) && item.channelId === channel.id);
+  } catch {
+    return [];
+  }
+  if (!candidates.length) return [];
+  const endpointDetails = new URL("https://www.googleapis.com/youtube/v3/videos");
+  endpointDetails.searchParams.set("part", "snippet,contentDetails,status");
+  endpointDetails.searchParams.set("id", candidates.map(item => item.videoId).join(","));
+  endpointDetails.searchParams.set("key", apiKey);
+  let details = [];
+  try {
+    const response = await fetch(endpointDetails.href, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(9000),
       cache: "no-store"
@@ -356,7 +340,22 @@ async function fetchOfficialVideos(title, type, apiKey) {
     });
   }
   result.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  return cacheWrite(cacheKey, result.slice(0, 24), 15 * 60 * 1000);
+  return result.slice(0, 24);
+}
+
+async function fetchOfficialVideos(title, type, apiKey) {
+  const queryTitle = String(title || "").trim().slice(0, 120);
+  if (!queryTitle || !apiKey) return [];
+  const cacheKey = "official-videos:" + type + ":" + queryTitle.toLowerCase();
+  const cached = cacheRead(cacheKey);
+  if (cached) return cached;
+  // Query distributors one at a time. Stop as soon as a valid official source
+  // is found so a single detail view does not spend quota across every channel.
+  for (const channel of officialSearchChannels(type)) {
+    const videos = await searchOfficialChannel(channel, queryTitle, apiKey);
+    if (videos.length) return cacheWrite(cacheKey, videos, 15 * 60 * 1000);
+  }
+  return cacheWrite(cacheKey, [], 2 * 60 * 1000);
 }
 
 function fallbackOfficialChannels(title, type) {
