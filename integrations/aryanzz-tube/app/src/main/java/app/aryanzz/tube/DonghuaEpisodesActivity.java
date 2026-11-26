@@ -321,6 +321,7 @@ public class DonghuaEpisodesActivity extends Activity {
                 Intent intent = new Intent(this, DonghuaActivity.class);
                 intent.putExtra("url", target);
                 intent.putExtra("title", requestedTitle);
+                intent.putExtra("official_provider_page", true);
                 startActivity(intent);
             });
             LinearLayout.LayoutParams buttonLp = lp(-1, 40);
