@@ -103,10 +103,10 @@ try {
   assert.equal(fallback.continuation, "aryanzz-home-feed:1");
   assert.equal(fallback.hasMore, true);
 
+  allowVideoLucu = true;
   const fallbackNextResponse = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A1"
   ));
-  allowVideoLucu = true;
   const fallbackNext = await fallbackNextResponse.json();
   assert.equal(fallbackNextResponse.status, 200);
   assert.equal(fallbackNext.ok, true);
