@@ -131,6 +131,50 @@ try {
   assert.equal(fallbackLoop.continuation, "aryanzz-home-feed:12");
   assert.equal(fallbackLoop.hasMore, true);
 
+  // If browse, InnerTube search, YouTube HTML, Piped and Invidious all fail,
+  // Home must still use the same free public-search provider as title search.
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false"
+      || address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (/^https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i.test(address)
+      || /^https:\/\/(?:inv\.|invidious\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      const query = new URL(address).searchParams.get("query") || "Home";
+      return new Response(JSON.stringify({
+        success: true,
+        normalized: { items: [{
+          title: "Free public Home fallback · " + query,
+          url: "https://youtube.com/watch?v=abcdefghijk",
+          thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+          channel: "ARYANZZ QA Channel"
+        }] }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("Unexpected fallback request: " + address);
+  };
+  const freeFallbackResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const freeFallback = await freeFallbackResponse.json();
+  assert.equal(freeFallbackResponse.status, 200);
+  assert.equal(freeFallback.ok, true);
+  assert.equal(freeFallback.fallbackUsed, true);
+  assert.equal(freeFallback.provider, "YouTube free public search");
+  assert.ok(freeFallback.results.length > 0);
+  assert.match(freeFallback.results[0].title, /^Free public Home fallback/);
+  assert.equal(freeFallback.results[0].searchOnly, true);
+  assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
+
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
   ));
