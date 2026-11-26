@@ -160,7 +160,7 @@ assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('ad
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
   && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"'),
   "The central hub must expose Donghua, Channel, Profile, Library, Studio and Settings");
-assert.ok(app.includes('private void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");'),
+assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");'),
   "Back navigation must return feature pages to the central hub and the hub to Home");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
