@@ -128,6 +128,9 @@ public class DonghuaActivity extends Activity {
                     playerWebView.loadUrl("about:blank");
                     playerWebView.setVisibility(View.GONE);
                 }
+                playerAttemptToken++;
+                failedServerIndices.clear();
+                currentServerUrl = "";
                 playerExtracted = false;
                 playerReady = false;
                 playerProbeCount = 0;
