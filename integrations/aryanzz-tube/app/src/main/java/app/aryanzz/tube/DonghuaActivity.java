@@ -802,7 +802,8 @@ public class DonghuaActivity extends Activity {
                 + "var title=document.title||'';var text=title+' '+body;"
                 + "var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(text);"
                 + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text)"
-                + "||/(^|\\.)anichin\\.care$/i.test(frameHost)||/anichin\\.care/i.test(frameSrc);"
+                + "||/(^|\\.)anichin\\.care$/i.test(frameHost)||/anichin\\.care/i.test(frameSrc)"
+                + "||(/anichin/i.test(frameHost)&&/(care|notice|announcement)/i.test(frameSrc));"
                 + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,frameSrc:frameSrc,frameHost:frameHost,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || token != playerAttemptToken) return;
@@ -858,10 +859,8 @@ public class DonghuaActivity extends Activity {
                 + "}"
                 + "document.querySelectorAll('header,nav,footer,h1,h2,h3,.entry-title,.breadcrumb,.site-header,.site-footer,.ads,.ad,.banner,.share').forEach(function(el){"
                 + "if(el!==root&&!el.contains(root)&&!root.contains(el))el.style.setProperty('display','none','important');});"
-                + "var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),textNode;"
-                + "while((textNode=walker.nextNode())){if(/anichin/i.test(textNode.nodeValue||'')){var parent=textNode.parentElement;"
-                + "if(parent&&parent!==document.body&&parent!==root&&!parent.contains(media))parent.style.setProperty('display','none','important');"
-                + "else if(parent===root)textNode.nodeValue='';}}"
+                // Keep embedded ownership notices and video pixels intact; only hide
+                // the surrounding source-site navigation and advertisement chrome.
                 + "document.documentElement.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
                 + "document.body.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
                 + "root.style.setProperty('display','block','important');root.style.setProperty('position','relative','important');"
