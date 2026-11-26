@@ -4378,10 +4378,19 @@ function youtubeChannelHeader(data,basePath,searchResult=null){
   const dynamicTitle=viewModel.title?.dynamicTextViewModel?.text;
   const avatarNode=findYouTubeNode(data,node=>node.avatar?.thumbnails||node.avatarViewModel?.image?.sources);
   const bannerNode=findYouTubeNode(data,node=>node.banner?.thumbnails||node.image?.bannerViewModel?.image?.sources);
-  const avatar=highestYouTubeThumbnail(metadata.avatar?.thumbnails||header.avatar?.thumbnails
-    ||avatarNode?.avatar?.thumbnails||avatarNode?.avatarViewModel?.image?.sources||[]);
-  const banner=highestYouTubeThumbnail(header.banner?.thumbnails||header.mobileBanner?.thumbnails
-    ||bannerNode?.banner?.thumbnails||bannerNode?.image?.bannerViewModel?.image?.sources||[]);
+  const avatarCandidates=[
+    metadata.avatar?.thumbnails,header.avatar?.thumbnails,
+    avatarNode?.avatar?.thumbnails,avatarNode?.avatarViewModel?.image?.sources,
+    viewModel.image?.decoratedAvatarViewModel?.avatar?.avatarViewModel?.image?.sources,
+    viewModel.image?.avatarViewModel?.image?.sources
+  ];
+  const bannerCandidates=[
+    header.banner?.thumbnails,header.mobileBanner?.thumbnails,
+    bannerNode?.banner?.thumbnails,bannerNode?.image?.bannerViewModel?.image?.sources,
+    viewModel.banner?.image?.sources,viewModel.banner?.sources
+  ];
+  const avatar=highestYouTubeThumbnail(avatarCandidates.find(items=>Array.isArray(items)&&items.length)||[]);
+  const banner=highestYouTubeThumbnail(bannerCandidates.find(items=>Array.isArray(items)&&items.length)||[]);
   const canonical=String(metadata.vanityChannelUrl||header.navigationEndpoint?.browseEndpoint?.canonicalBaseUrl||"").trim();
   const url=canonical.startsWith("https://")?canonical:
     (canonical.startsWith("/")?"https://www.youtube.com"+canonical:(searchResult?.url||"https://www.youtube.com"+basePath));
