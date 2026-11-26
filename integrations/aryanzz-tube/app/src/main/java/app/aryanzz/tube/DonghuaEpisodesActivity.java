@@ -405,9 +405,11 @@ public class DonghuaEpisodesActivity extends Activity {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            Bitmap bitmap = fetchImageBitmap(url);
+            Bitmap bitmap = fetchImageBitmap(url, true);
+            if (bitmap == null) bitmap = fetchImageBitmap(url, false);
             if (bitmap == null && !seriesImage.isEmpty() && !seriesImage.equals(url)) {
-                bitmap = fetchImageBitmap(seriesImage);
+                bitmap = fetchImageBitmap(seriesImage, true);
+                if (bitmap == null) bitmap = fetchImageBitmap(seriesImage, false);
             }
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
@@ -416,11 +418,11 @@ public class DonghuaEpisodesActivity extends Activity {
         });
     }
 
-    private Bitmap fetchImageBitmap(String sourceUrl) {
+    private Bitmap fetchImageBitmap(String sourceUrl, boolean useProxy) {
         HttpURLConnection connection = null;
         try {
-            String proxyUrl = IMAGE_PROXY_URL + Uri.encode(sourceUrl);
-            connection = (HttpURLConnection) new URL(proxyUrl).openConnection();
+            String requestUrl = useProxy ? IMAGE_PROXY_URL + Uri.encode(sourceUrl) : sourceUrl;
+            connection = (HttpURLConnection) new URL(requestUrl).openConnection();
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
             connection.setInstanceFollowRedirects(true);
