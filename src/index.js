@@ -4229,7 +4229,8 @@ export async function youtubeHomeFeed(request){
   });
   // Keep the free source in the same race as hybrid providers. On a cold start
   // its first request has already been running alongside the official browse call.
-  const freeAttempts=candidates.map(async (candidate,offset)=>{
+  const freeCandidates=earlyFreeHomeFallbackPromise?[candidates[0]]:candidates;
+  const freeAttempts=freeCandidates.map(async (candidate,offset)=>{
     const items=offset===0&&earlyFreeHomeFallbackPromise
       ?await earlyFreeHomeFallbackPromise
       :await freeYouTubeSearchItems(candidate.query,null,25000);
