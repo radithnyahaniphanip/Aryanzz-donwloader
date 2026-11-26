@@ -52,6 +52,7 @@ jobs:
         run: |
           node tests/aryanzz-tube-smoke.mjs
           node tests/donghua-api-smoke.mjs
+          node tests/youtube-home-feed-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
