@@ -6,7 +6,10 @@ const config=read(".github/workflows/deploy-cloudflare.yml");
 const publicHtml=read("public/index.html");
 const statusUrl="https://aryanzz.example/api/playlist/status";
 for(const key of ["YOUTUBE_DATA_API_KEY","SPOTIFY_CLIENT_ID","SPOTIFY_CLIENT_SECRET"]){
- assert.ok(config.includes(key+": $"+ "{{ secrets."+key+" }}"),"Optional GitHub secret "+key+" must be mapped");
+ const mapped=key==="YOUTUBE_DATA_API_KEY"
+  ? config.includes('YOUTUBE_DATA_API_KEY: ${{ secrets.YOUTUBE_DATA_API_KEY || secrets.YOUTUBE_API_KEY }}')
+  : config.includes(key+": $"+ "{{ secrets."+key+" }}");
+ assert.ok(mapped,"Optional GitHub secret "+key+" must be mapped without exposing it to the APK.");
  assert.ok(config.includes("wrangler secret put"),"Worker secrets must never be exported to frontend");
  assert.ok(!publicHtml.includes(key),"Provider secrets must not be exposed in HTML");
 }
