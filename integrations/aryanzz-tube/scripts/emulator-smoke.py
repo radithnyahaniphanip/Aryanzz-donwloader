@@ -164,28 +164,59 @@ def scroll_until_visible_text(value, max_swipes=8):
 
 
 def wait_for_donghua_api_ready(timeout_seconds=180):
-    url = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/episodes?id=127401&type=donghua"
+    catalog_url = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog?type=donghua&page=1"
     deadline = time.time() + timeout_seconds
     last_status = "Worker belum selesai deploy"
+    headers = {"User-Agent": "ARYANZZ-Tube-Android-Smoke/1.0"}
     while time.time() < deadline:
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": "ARYANZZ-Tube-Android-Smoke/1.0"})
-            with urllib.request.urlopen(request, timeout=12) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            if payload.get("provider") != "AniList + kanal distributor resmi":
-                last_status = "Worker masih memakai API katalog lama"
-            elif payload.get("streamStatus") == "youtube_api_key_required":
-                raise SystemExit("UI smoke failed: Cloudflare Worker is missing YOUTUBE_API_KEY or YOUTUBE_DATA_API_KEY.")
-            elif payload.get("streamStatus") in ("ready", "no_public_episode_found"):
-                return
+            catalog_request = urllib.request.Request(catalog_url, headers=headers)
+            with urllib.request.urlopen(catalog_request, timeout=12) as response:
+                catalog = json.loads(response.read().decode("utf-8"))
+            provider = str(catalog.get("provider", ""))
+            items = catalog.get("items")
+            if not catalog.get("ok") or provider not in ("AniList", "Bilibili") or not isinstance(items, list) or not items:
+                last_status = "Katalog Donghua belum mengembalikan metadata resmi"
             else:
-                last_status = "Status episode API tidak dikenal"
+                media_id = str(items[0].get("id", "")).strip()
+                if not re.fullmatch(r"[1-9][0-9]*", media_id):
+                    last_status = "ID judul dari provider tidak valid"
+                else:
+                    detail_url = (
+                        "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/episodes?id="
+                        + media_id + "&type=donghua"
+                    )
+                    detail_request = urllib.request.Request(detail_url, headers=headers)
+                    with urllib.request.urlopen(detail_request, timeout=18) as response:
+                        detail = json.loads(response.read().decode("utf-8"))
+                    detail_provider = str(detail.get("provider", ""))
+                    stream_status = str(detail.get("streamStatus", ""))
+                    if not detail.get("ok"):
+                        last_status = "Detail episode provider resmi belum tersedia"
+                    elif provider == "AniList":
+                        if detail_provider != "AniList + kanal distributor resmi":
+                            last_status = "Provider detail AniList tidak cocok dengan katalog"
+                        elif stream_status == "youtube_api_key_required":
+                            raise SystemExit("UI smoke failed: Cloudflare Worker is missing YOUTUBE_API_KEY or YOUTUBE_DATA_API_KEY.")
+                        elif stream_status in ("ready", "no_public_episode_found"):
+                            return
+                        else:
+                            last_status = "Status episode AniList tidak dikenal"
+                    elif provider == "Bilibili":
+                        if detail_provider != "Bilibili + kanal distributor resmi":
+                            last_status = "Provider detail Bilibili tidak cocok dengan katalog"
+                        elif not isinstance(detail.get("episodes"), list):
+                            last_status = "Daftar episode Bilibili tidak valid"
+                        elif stream_status in ("ready", "official_page_only", "no_public_episode_found"):
+                            return
+                        else:
+                            last_status = "Status episode Bilibili tidak dikenal"
         except SystemExit:
             raise
         except Exception as error:
             last_status = type(error).__name__
         time.sleep(8)
-    raise SystemExit("UI smoke failed: official AniList episode API did not become ready: " + last_status)
+    raise SystemExit("UI smoke failed: official Donghua catalogue and episode API did not become ready: " + last_status)
 
 
 def wait_for_visible_text_containing(value, timeout_seconds=30):
