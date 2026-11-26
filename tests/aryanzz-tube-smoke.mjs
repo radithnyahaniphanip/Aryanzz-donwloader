@@ -134,7 +134,7 @@ assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan S
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
-assert.ok(app.includes('addHubTile(third, "✦", "Studio", "Personalisasi", () -> renderTab("studio"))'), "Studio must remain accessible from the central settings hub");
+assert.ok(app.includes('addHubTile(third, "✦", "Studio", () -> renderTab("studio"))'), "Studio must remain accessible from the central settings hub");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
@@ -208,7 +208,15 @@ assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.inc
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4") && animePlayer.includes("setDefaultRequestProperties(requestHeaders)") && animePlayer.includes("validatedReferer()"), "Native player must recognize HLS, DASH, MP4, and send validated source headers");
 assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native player must expose functional controls, fullscreen, and retry");
 assert.ok(animePlayer.includes('p.endsWith(".m3u8")') && animePlayer.includes('p.endsWith(".mp4")') && animePlayer.includes('"https".equalsIgnoreCase(uri.getScheme())'), "Native player must validate HTTPS media URLs and supported formats");
-assert.ok(donghua.includes("launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime)") && donghua.includes("isDirectMediaUrl(source)") && donghua.includes("mediaUrl:source"), "Direct MP4 media discovered in an episode player page must open in the native player with its source page as referer");
+assert.ok(donghua.includes("launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime)") && donghua.includes("isDirectMediaUrl(source)") && donghua.includes("mediaUrl:source"), "Direct media discovered in an episode player page must open in the native player with its source page as referer");
+assert.ok(donghua.includes("shouldInterceptRequest(WebView view, WebResourceRequest request)")
+  && donghua.includes("nativeMediaLaunchPending.compareAndSet(false, true)")
+  && donghua.includes("nativeMediaMimeType(mediaUrl)")
+  && donghua.includes("launchNativeMediaPlayer(mediaUrl, requestReferer, mimeType)"),
+  "The app must detect public MP4/HLS/DASH/WebM requests exposed by embedded server players and hand them to Media3 without proxying the stream");
+assert.ok(donghua.includes("playerWebView.pauseTimers()") && donghua.includes("playerWebView.resumeTimers()")
+  && donghua.includes("nativeMediaPlayerOpened = true") && !donghua.includes("startActivity(player);\n        finish();"),
+  "Opening the native Donghua player must pause the embedded page and preserve the server page as a fallback on Back");
 assert.ok(donghuaEpisodes.includes('intent.putExtra("title", title)'), "Episode title must be passed into the native player");
 assert.ok(donghuaEpisodes.includes('API_URL + "?slug="') && donghuaEpisodes.includes("getLastPathSegment()"), "Native episode listing must use the canonical series slug endpoint");
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
@@ -221,7 +229,11 @@ assert.ok(player.includes("onPictureInPictureModeChanged") &&
   "Player must keep manual Mini player support without automatically entering PiP when leaving the app or clearing Recents");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('addHubTile(first, "◈", "Donghua", "Anime & episode", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Donghua must be accessible from the central settings hub");
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Donghua must be accessible from the central settings hub");
+assert.ok(app.includes("private void addHubTile(LinearLayout row, String glyph, String title, Runnable run)")
+  && app.includes("private void addHubRow(LinearLayout row, int topMargin)")
+  && !app.includes("Anime & episode") && !app.includes("Tersimpan & riwayat"),
+  "The central settings hub must use compact icon tiles without redundant explanatory text");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"'), "Anime tab must use the live catalogue API");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("), "Anime tab must load and render a genre-filtered native poster grid");
 assert.ok(app.includes('DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres"') && app.includes("private void loadDonghuaGenres()") && app.includes('response.optJSONArray("genres")') && app.includes("donghuaGenresLoaded"), "Anime tab must load the complete live genre list and retain its offline fallback");
@@ -317,7 +329,7 @@ for (const feature of [
   'Style Shop',
   'Jadwal'
 ]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
-assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", "Tema & aplikasi", () -> renderTab("settings"))') &&
+assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('case "settings": showSettings(); break;') &&
   app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
   "The top-right settings button must open the redesigned central hub and expose the full settings page");
