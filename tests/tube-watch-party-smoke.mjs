@@ -47,6 +47,10 @@ assert.equal(listed.count, 1, "Active rooms must be discoverable");
 assert.equal(listed.rooms[0].code, code);
 assert.equal(Object.hasOwn(listed.rooms[0], "episodeUrl"), false, "Public room discovery must not expose the full episode URL");
 assert.equal(Object.hasOwn(listed.rooms[0], "participants"), false, "Public room discovery must not expose participant names");
+const beforeAnonymousDiscovery = (await storage.get("tube-nobar:room:" + code)).updatedAt;
+await store.fetch(request("/api/tube/nobar/rooms", "e".repeat(64)));
+const afterAnonymousDiscovery = (await storage.get("tube-nobar:room:" + code)).updatedAt;
+assert.equal(afterAnonymousDiscovery, beforeAnonymousDiscovery, "Public room discovery must not rewrite room activity timestamps");
 
 const unjoinedRoomResponse = await store.fetch(request("/api/tube/nobar/room?code=" + code, viewerToken));
 assert.equal(unjoinedRoomResponse.status, 403, "Unjoined devices must not read participant lists or room chat");
@@ -116,4 +120,4 @@ assert.equal(closedResponse.status, 200);
 const emptyRooms = await (await store.fetch(request("/api/tube/nobar/rooms", hostToken))).json();
 assert.equal(emptyRooms.count, 0, "Closing a room must remove it from the active room list");
 
-console.log("ARYANZZ Tube Nobar room creation, join, host permissions, chat, presence, source validation and close checks passed.");
+console.log("ARYANZZ Tube Nobar room creation, join, host handoff, host permissions, chat, presence, source validation and close checks passed.");
