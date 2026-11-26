@@ -36,6 +36,7 @@ import java.util.concurrent.Executors;
 
 public class DonghuaEpisodesActivity extends Activity {
     private static final String API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/episodes";
+    private static final String IMAGE_PROXY_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/image?url=";
     private static final int BG = Color.rgb(8, 13, 23);
     private static final int CARD = Color.rgb(17, 28, 46);
     private static final int CARD_ALT = Color.rgb(22, 37, 59);
@@ -168,6 +169,7 @@ public class DonghuaEpisodesActivity extends Activity {
                     body.removeAllViews();
                     seriesData = finalResult;
                     seriesImage = finalResult.optString("image", "");
+                    totalEpisodes = finalResult.optInt("total", finalResult.optInt("count", 0));
                     renderSeriesHeader(finalResult);
                     episodeGrid = new LinearLayout(this);
                     episodeGrid.setOrientation(LinearLayout.VERTICAL);
@@ -400,27 +402,43 @@ public class DonghuaEpisodesActivity extends Activity {
     }
 
     private void loadImage(String url, ImageView target) {
-        if (url == null || url.isEmpty()) return;
+        if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            try {
-                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(9000);
-                connection.setReadTimeout(9000);
-                connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
-                String sourceHost = Uri.parse(seriesUrl).getHost();
-                if (sourceHost != null && !sourceHost.isEmpty()) {
-                    connection.setRequestProperty("Referer", "https://" + sourceHost + "/");
-                }
-                Bitmap bitmap;
-                try (InputStream input = connection.getInputStream()) { bitmap = BitmapFactory.decodeStream(input); }
-                connection.disconnect();
-                if (bitmap != null) main.post(() -> {
-                    if (url.equals(target.getTag())) target.setImageBitmap(bitmap);
-                });
-            } catch (Exception ignored) {}
+            Bitmap bitmap = fetchImageBitmap(url);
+            if (bitmap == null && !seriesImage.isEmpty() && !seriesImage.equals(url)) {
+                bitmap = fetchImageBitmap(seriesImage);
+            }
+            Bitmap finalBitmap = bitmap;
+            if (finalBitmap != null) main.post(() -> {
+                if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
+            });
         });
+    }
+
+    private Bitmap fetchImageBitmap(String sourceUrl) {
+        HttpURLConnection connection = null;
+        try {
+            String proxyUrl = IMAGE_PROXY_URL + Uri.encode(sourceUrl);
+            connection = (HttpURLConnection) new URL(proxyUrl).openConnection();
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "image/avif,image/webp,image/png,image/jpeg,image/*");
+            connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
+            int status = connection.getResponseCode();
+            String contentType = connection.getContentType();
+            if (status != 200 || contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) {
+                return null;
+            }
+            try (InputStream input = connection.getInputStream()) {
+                return BitmapFactory.decodeStream(input);
+            }
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private TextView label(String text, float size, int color, boolean bold) {
