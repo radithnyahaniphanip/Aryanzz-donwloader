@@ -35,13 +35,17 @@ if (first.response.status !== 200 || !first.payload?.ok) {
 }
 assert.equal(first.response.status, 200, "Donghua catalogue endpoint must respond.");
 assert.ok(first.payload && first.payload.ok, "Donghua catalogue must return valid JSON.");
-assert.ok(["AniList", "Bilibili"].includes(first.payload.provider), "Donghua must use a verified metadata provider.");
+assert.ok(["AniList", "Bilibili", "Kitsu"].includes(first.payload.provider), "Donghua must use a verified metadata provider.");
 assert.equal(first.payload.countryOfOrigin, "CN");
 assert.ok(Array.isArray(first.payload.items) && first.payload.items.length > 0, "Donghua catalogue should return current entries.");
 assert.ok(first.payload.items.every(item => item.type === "Donghua" && item.id && item.pageUrl));
 if (first.payload.provider === "Bilibili") {
   assert.ok(first.payload.items.every(item => item.pageUrl.startsWith("https://www.bilibili.com/bangumi/play/ss")));
   assert.ok(first.payload.items.every(item => /^https:\/\/i\d\.hdslb\.com\//.test(item.image)), "Donghua posters must use official Bilibili artwork.");
+} else if (first.payload.provider === "Kitsu") {
+  assert.ok(first.payload.items.every(item => item.pageUrl.startsWith("https://kitsu.app/anime/")));
+  assert.ok(first.payload.items.every(item => /^https:\/\/media\.kitsu\.(app|io)\//.test(item.image)), "Donghua posters must use Kitsu artwork.");
+  assert.ok(first.payload.items.every(item => item.countryOfOrigin === "CN"));
 } else {
   assert.ok(first.payload.items.every(item => /^https:\/\/s[1-4]\.anilist\.co\//.test(item.image)), "AniList posters must not be sourced from unofficial mirrors.");
 }
@@ -69,7 +73,7 @@ if (detail.payload.source === "Bilibili") {
     assert.match(item.embedUrl, /^https:\/\/player\.bilibili\.com\/player\.html\?/);
   }
 } else {
-  assert.equal(detail.payload.provider, "AniList + kanal distributor resmi");
+  assert.equal(detail.payload.provider, detail.payload.source + " + kanal distributor resmi");
   if (detail.payload.streamStatus === "ready") {
     assert.ok(detail.payload.episodes.length > 0, "Ready stream status requires actual official episode videos.");
     for (const item of detail.payload.episodes) {

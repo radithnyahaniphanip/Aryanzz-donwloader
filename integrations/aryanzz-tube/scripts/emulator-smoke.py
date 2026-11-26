@@ -175,11 +175,11 @@ def wait_for_donghua_api_ready(timeout_seconds=180):
                 catalog = json.loads(response.read().decode("utf-8"))
             provider = str(catalog.get("provider", ""))
             items = catalog.get("items")
-            if not catalog.get("ok") or provider not in ("AniList", "Bilibili") or not isinstance(items, list) or not items:
+            if not catalog.get("ok") or provider not in ("AniList", "Bilibili", "Kitsu") or not isinstance(items, list) or not items:
                 last_status = "Katalog Donghua belum mengembalikan metadata resmi"
             else:
                 media_id = str(items[0].get("id", "")).strip()
-                if not re.fullmatch(r"[1-9][0-9]*", media_id):
+                if not re.fullmatch(r"(?:kitsu-)?[1-9][0-9]*", media_id):
                     last_status = "ID judul dari provider tidak valid"
                 else:
                     detail_url = (
@@ -193,15 +193,15 @@ def wait_for_donghua_api_ready(timeout_seconds=180):
                     stream_status = str(detail.get("streamStatus", ""))
                     if not detail.get("ok"):
                         last_status = "Detail episode provider resmi belum tersedia"
-                    elif provider == "AniList":
-                        if detail_provider != "AniList + kanal distributor resmi":
-                            last_status = "Provider detail AniList tidak cocok dengan katalog"
+                    elif provider in ("AniList", "Kitsu"):
+                        if detail_provider != provider + " + kanal distributor resmi":
+                            last_status = "Provider detail " + provider + " tidak cocok dengan katalog"
                         elif stream_status == "youtube_api_key_required":
                             raise SystemExit("UI smoke failed: Cloudflare Worker is missing YOUTUBE_API_KEY or YOUTUBE_DATA_API_KEY.")
                         elif stream_status in ("ready", "no_public_episode_found"):
                             return
                         else:
-                            last_status = "Status episode AniList tidak dikenal"
+                            last_status = "Status episode " + provider + " tidak dikenal"
                     elif provider == "Bilibili":
                         if detail_provider != "Bilibili + kanal distributor resmi":
                             last_status = "Provider detail Bilibili tidak cocok dengan katalog"
