@@ -29,8 +29,10 @@ function attribute(markup, name) {
 }
 
 function sourceUrl(raw, base = SOURCE_ORIGIN) {
+  const value = decodeEntities(raw).trim();
+  if (!value) return "";
   try {
-    const url = new URL(decodeEntities(raw), base);
+    const url = new URL(value, base);
     if (url.protocol !== "https:" || !SOURCE_HOSTS.has(url.hostname.toLowerCase()) || url.username || url.password) return "";
     url.hash = "";
     return url.href;
