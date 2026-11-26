@@ -8,6 +8,8 @@ on:
       - "tests/aryanzz-tube-smoke.mjs"
       - "tests/donghua-api-smoke.mjs"
       - "tests/youtube-channel-smoke.mjs"
+      - "tests/youtube-search-smoke.mjs"
+      - "tests/youtube-home-feed-smoke.mjs"
       - "src/donghua-catalog.js"
       - "src/index.js"
       - ".github/workflows/aryanzz-tube-android.yml"
@@ -56,6 +58,7 @@ jobs:
           node tests/donghua-api-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
           node tests/youtube-channel-smoke.mjs
+          node tests/youtube-search-smoke.mjs
           node tests/tube-watch-party-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
