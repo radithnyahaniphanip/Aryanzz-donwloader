@@ -109,25 +109,39 @@ function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
   const source = String(html || "");
   const title = cleanText(firstMatch(source, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
     || cleanText(firstMatch(source, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
-  const synopsisHeading = source.match(/<h[23]\b[^>]*>\s*(?:Synopsis|Sinopsis)\s*<\/h[23]>/i);
+
+  // Source pages vary between plain headings, headings with icons, and
+  // wrapper divs. Match the rendered heading text rather than requiring an
+  // exact empty <h2>Synopsis</h2> element.
+  const headings = source.match(/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi) || [];
+  const synopsisHeading = headings.find(tag => /\b(?:Synopsis|Sinopsis)\b/i.test(cleanText(tag)));
   let synopsis = "";
-  if (synopsisHeading && Number.isInteger(synopsisHeading.index)) {
-    const afterHeading = source.slice(synopsisHeading.index + synopsisHeading[0].length,
-      synopsisHeading.index + synopsisHeading[0].length + 6000);
-    const paragraph = afterHeading.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
-    if (paragraph) synopsis = cleanText(paragraph[1]);
+  if (synopsisHeading) {
+    const headingIndex = source.indexOf(synopsisHeading);
+    const afterHeading = source.slice(headingIndex + synopsisHeading.length,
+      headingIndex + synopsisHeading.length + 8000);
+    const nextHeading = afterHeading.search(/<h[1-6]\b/i);
+    const section = nextHeading >= 0 ? afterHeading.slice(0, nextHeading) : afterHeading;
+    const paragraph = section.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+    if (paragraph) {
+      synopsis = cleanText(paragraph[1]);
+    } else {
+      const block = section.match(/<(?:div|section|article)\b[^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
+      synopsis = cleanText(block ? block[1] : section);
+    }
   }
   if (!synopsis) {
-    const synopsisBlock = firstMatch(source, /<(?:div|section)\b[^>]*class=["'][^"']*(?:synopsis|description)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i);
+    const synopsisBlock = firstMatch(source, /<(?:div|section|article)\b[^>]*(?:class|id)=["'][^"']*(?:synopsis|description|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
     synopsis = cleanText(synopsisBlock);
   }
+
   const imageTag = firstMatch(source, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
     || firstMatch(source, /<img\b[^>]*>/i);
   const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(source, baseUrl);
   const labeledValue = label => {
     const match = source.match(new RegExp("<(?:b|strong)\\b[^>]*>\\s*" + label
-      + "\\s*:?\\s*</(?:b|strong)>\\s*([^<\\n]+)", "i"));
-    return cleanText(match ? match[1] : "");
+      + "\\b\\s*:?\\s*([^<]*)</(?:b|strong)>\\s*([^<\\n]*)", "i"));
+    return cleanText(match ? [match[1], match[2]].filter(Boolean).join(" ") : "");
   };
   const status = labeledValue("Status");
   const ratingText = labeledValue("Rating") || labeledValue("Score");
