@@ -179,7 +179,7 @@ def wait_for_donghua_api_ready(timeout_seconds=180):
                 last_status = "Katalog Donghua belum mengembalikan metadata resmi"
             else:
                 media_id = str(items[0].get("id", "")).strip()
-                if not re.fullmatch(r"[1-9][0-9]*", media_id):
+                if not re.fullmatch(r"(?:kitsu-)?[1-9][0-9]*", media_id):
                     last_status = "ID judul dari provider tidak valid"
                 else:
                     detail_url = (
