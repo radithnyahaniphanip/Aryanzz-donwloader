@@ -9,6 +9,7 @@ const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/Player
 const animePlayer = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/AnimePlayerActivity.java", "utf8");
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const donghuaEpisodes = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaEpisodesActivity.java", "utf8");
+const donghuaSchedule = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaScheduleActivity.java", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
@@ -135,7 +136,7 @@ assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.inc
 assert.ok(app.includes("nav.setVisibility(View.GONE)") && app.includes("settingsMenuButton = action(\"⚙\""), "The old bottom navigation must be replaced by the top-right settings menu");
 assert.ok(app.includes("searchDonghuaItems") && app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "Unified Home search must return both YouTube videos and Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, channel, anime, donghua…")'), "Home search must advertise video, channel, anime, and donghua search");
-assert.ok(app.includes('https://anichin.ro/schedule'), "Anime schedule must use the current catalogue domain");
+assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video sampai di dalam APK."), "App Center must show the short approved ARYANZZ Tube description");
 assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must link directly to the latest APK asset, not GitHub Actions");
@@ -148,6 +149,10 @@ assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Anime and Donghua WebView activity must be internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native episode-list activity must be internal to the app");
 assert.ok(manifest.includes('android:name=".AnimePlayerActivity"') && manifest.includes('android:exported="false"'), "Native Media3 anime player must be internal to the app");
+assert.ok(manifest.includes('android:name=".DonghuaScheduleActivity"') && donghuaSchedule.includes('API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule"'), "Native schedule screen must use the live schedule API");
+assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard("), "Native schedule screen must render day filters and series cards");
+assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
+
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native video player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Player must use the official YouTube IFrame Player API");
 assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show the redundant external YouTube action or helper paragraph");
@@ -165,12 +170,12 @@ assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("sh
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
 assert.ok(app.includes('menu.getMenu().add(0, 2, 1, "Anime & Donghua")') && app.includes('case "donghua": showDonghua(); break;'), "Anime must be accessible from the top-right settings menu");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"'), "Anime tab must use the live catalogue API");
-assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaList("), "Anime tab must load and render a native live donghua catalogue");
+assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("), "Anime tab must load and render a genre-filtered native poster grid");
 assert.ok(app.includes("private void openDonghuaEpisodes(String url, String title)") && app.includes("DonghuaEpisodesActivity.class"), "Selecting a series must open its native episode list");
-assert.ok(donghuaEpisodes.includes("private void loadEpisodes()") && donghuaEpisodes.includes("private void addEpisode("), "Native episode screen must load and render selectable episodes");
-assert.ok(donghuaEpisodes.includes("DonghuaActivity.class") && donghuaEpisodes.includes('API_URL + "?url="'), "Selecting a native episode must open the in-app source player after loading episode metadata");
+assert.ok(donghuaEpisodes.includes("private void loadEpisodes(boolean append)") && donghuaEpisodes.includes("private void addEpisode(") && donghuaEpisodes.includes("&thumbnails=1"), "Native episode screen must load paginated episodes with episode-specific thumbnails");
+assert.ok(donghuaEpisodes.includes("DonghuaActivity.class") && donghuaEpisodes.includes('API_URL + "?slug="'), "Selecting a native episode must open the in-app source player after loading episode metadata");
 assert.ok(donghuaApi.includes("/api/donghua/catalog") && donghuaApi.includes("/api/donghua/episodes"), "Worker must expose live catalogue and episode endpoints");
-assert.ok(donghuaApi.includes("parseCatalogCards") && donghuaApi.includes("parseEpisodeList") && donghuaApi.includes("sourceUrl("), "Worker must parse source metadata and validate source URLs");
+assert.ok(donghuaApi.includes("parseCatalogCards") && donghuaApi.includes("parseEpisodeList") && donghuaApi.includes("parseSchedule") && donghuaApi.includes("/api/donghua/genres") && donghuaApi.includes("/api/donghua/schedule") && donghuaApi.includes("sourceUrl("), "Worker must parse source metadata, genres, schedules and validate source URLs");
 for (const feature of [
   'settings.setJavaScriptEnabled(true)',
   'settings.setDomStorageEnabled(true)',
@@ -195,7 +200,7 @@ assert.ok(app.includes('contentDetails') && app.includes('video.duration'), "You
 assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes("launchPlayer(video);"), "Public YouTube embed playback must not require Google OAuth login");
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
-assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl("), "Donghua episodes must open the player-only embed inside ARYANZZ rather than leave the full source website visible");
-assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('view.loadDataWithBaseURL(source, playerOnlyHtml(kind, source)'), "Donghua source page must stay hidden while the in-app player view is prepared");
+assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
+assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source)') && donghua.includes("webContainer"), "Donghua source page must stay hidden while the selected server plays in a separate in-app WebView");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
