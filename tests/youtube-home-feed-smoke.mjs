@@ -60,7 +60,9 @@ try {
   assert.equal(next.ok, true);
   assert.equal(next.results[0].title, "Feed video two");
 
+  let allowPopularFallback = true;
   let allowVideoLucu = false;
+  let allowLoopedVideoLucu = false;
   globalThis.fetch = async (url, options = {}) => {
     const address = String(url);
     if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
@@ -68,13 +70,14 @@ try {
     }
     if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
       const payload = JSON.parse(options.body);
-      const isInitial = payload.query === "video populer Indonesia";
+      const isInitial = allowPopularFallback && payload.query === "video populer Indonesia";
       const isSecondPageFallback = allowVideoLucu && payload.query === "video lucu Indonesia";
+      const isLoopedFallback = allowLoopedVideoLucu && payload.query === "video lucu Indonesia";
       const title = isInitial
         ? "Video Populer Indonesia - Feed Fallback Test"
-        : "Video Lucu Indonesia - Feed Fallback Test";
-      const id = isInitial ? "zyxwvutsrqp" : "abcdefghijk";
-      const items = isInitial || isSecondPageFallback ? [makeVideo(id, title)] : [];
+        : (isLoopedFallback ? "Video Lucu Indonesia - Feed Fallback Loop Test" : "Video Lucu Indonesia - Feed Fallback Test");
+      const id = isInitial ? "zyxwvutsrqp" : (isLoopedFallback ? "ponmlkjihgf" : "abcdefghijk");
+      const items = isInitial || isSecondPageFallback || isLoopedFallback ? [makeVideo(id, title)] : [];
       return new Response(JSON.stringify({
         contents: { twoColumnSearchResultsRenderer: { primaryContents: {
           sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: items } }] }
@@ -102,6 +105,7 @@ try {
   assert.equal(fallback.results[0].title, "Video Populer Indonesia - Feed Fallback Test");
   assert.equal(fallback.continuation, "aryanzz-home-feed:1");
   assert.equal(fallback.hasMore, true);
+  allowPopularFallback = false;
 
   allowVideoLucu = true;
   const fallbackNextResponse = await youtubeHomeFeed(new Request(
@@ -113,6 +117,19 @@ try {
   assert.equal(fallbackNext.query, "video lucu Indonesia");
   assert.equal(fallbackNext.results[0].title, "Video Lucu Indonesia - Feed Fallback Test");
   assert.equal(fallbackNext.continuation, "aryanzz-home-feed:3");
+  allowVideoLucu = false;
+
+  allowLoopedVideoLucu = true;
+  const fallbackLoopResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A9"
+  ));
+  const fallbackLoop = await fallbackLoopResponse.json();
+  assert.equal(fallbackLoopResponse.status, 200);
+  assert.equal(fallbackLoop.ok, true);
+  assert.equal(fallbackLoop.query, "video lucu Indonesia", "The fallback cursor must wrap around the category list after the final category");
+  assert.equal(fallbackLoop.results[0].title, "Video Lucu Indonesia - Feed Fallback Loop Test");
+  assert.equal(fallbackLoop.continuation, "aryanzz-home-feed:12");
+  assert.equal(fallbackLoop.hasMore, true);
 
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"

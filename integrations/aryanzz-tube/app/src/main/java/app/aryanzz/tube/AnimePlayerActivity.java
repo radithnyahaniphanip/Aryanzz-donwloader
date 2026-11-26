@@ -27,6 +27,10 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
 @UnstableApi
 public class AnimePlayerActivity extends Activity {
     private static final int BG = Color.rgb(8, 11, 18);
@@ -46,6 +50,8 @@ public class AnimePlayerActivity extends Activity {
     private LinearLayout ratioRow;
     private int previousRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private String streamUrl = "";
+    private String refererUrl = "";
+    private String mimeType = "";
     private String videoTitle = "Anime & Donghua";
     private boolean fullscreen = false;
     private int previousSystemUi;
@@ -59,6 +65,10 @@ public class AnimePlayerActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         streamUrl = getIntent().getStringExtra("stream_url");
+        refererUrl = getIntent().getStringExtra("referer_url");
+        mimeType = getIntent().getStringExtra("mime_type");
+        if (refererUrl == null) refererUrl = "";
+        if (mimeType == null) mimeType = "";
         String suppliedTitle = getIntent().getStringExtra("video_title");
         if (suppliedTitle != null && !suppliedTitle.trim().isEmpty()) videoTitle = suppliedTitle.trim();
 
@@ -165,10 +175,19 @@ public class AnimePlayerActivity extends Activity {
 
     private void initializePlayer() {
         try {
+            Map<String, String> requestHeaders = new HashMap<>();
+            requestHeaders.put("Accept", "video/mp4,video/webm,application/vnd.apple.mpegurl,application/dash+xml,*/*;q=0.8");
+            String safeReferer = validatedReferer();
+            if (!safeReferer.isEmpty()) {
+                requestHeaders.put("Referer", safeReferer);
+                Uri page = Uri.parse(safeReferer);
+                requestHeaders.put("Origin", page.getScheme() + "://" + page.getAuthority());
+            }
             DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                    .setUserAgent("ARYANZZ Tube Android")
-                    .setConnectTimeoutMs(15000)
-                    .setReadTimeoutMs(30000)
+                    .setUserAgent("Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+                    .setDefaultRequestProperties(requestHeaders)
+                    .setConnectTimeoutMs(20000)
+                    .setReadTimeoutMs(45000)
                     .setAllowCrossProtocolRedirects(false);
 
             DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(http);
@@ -202,7 +221,8 @@ public class AnimePlayerActivity extends Activity {
 
                 @Override
                 public void onPlayerError(PlaybackException error) {
-                    status.setText("Video tidak dapat diputar. Periksa koneksi atau pilih sumber resmi lain.");
+                    String detail = safeMessage(error);
+                    status.setText("Gagal memutar: " + detail);
                     View retry = (View) details.getTag();
                     if (retry != null) retry.setVisibility(View.VISIBLE);
                 }
@@ -213,12 +233,15 @@ public class AnimePlayerActivity extends Activity {
             String lowerPath = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
             String query = Uri.parse(streamUrl).getQuery();
             String lowerQuery = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
-            if (lowerPath.endsWith(".m3u8") || lowerQuery.contains("format=m3u8")) {
+            String declaredMime = mimeType == null ? "" : mimeType.toLowerCase(Locale.ROOT);
+            if (declaredMime.contains("mpegurl") || lowerPath.endsWith(".m3u8") || lowerQuery.contains("format=m3u8")) {
                 item.setMimeType(MimeTypes.APPLICATION_M3U8);
-            } else if (lowerPath.endsWith(".mpd")) {
+            } else if (declaredMime.contains("dash+xml") || lowerPath.endsWith(".mpd")) {
                 item.setMimeType(MimeTypes.APPLICATION_MPD);
-            } else if (lowerPath.endsWith(".mp4") || lowerPath.endsWith(".m4v")) {
+            } else if (declaredMime.startsWith("video/mp4") || lowerPath.endsWith(".mp4") || lowerPath.endsWith(".m4v")) {
                 item.setMimeType(MimeTypes.VIDEO_MP4);
+            } else if (declaredMime.startsWith("video/webm") || lowerPath.endsWith(".webm")) {
+                item.setMimeType(MimeTypes.VIDEO_WEBM);
             }
 
             player.setMediaItem(item.build());
@@ -229,6 +252,17 @@ public class AnimePlayerActivity extends Activity {
             View retry = (View) details.getTag();
             if (retry != null) retry.setVisibility(View.VISIBLE);
         }
+    }
+
+    private String validatedReferer() {
+        try {
+            Uri uri = Uri.parse(refererUrl);
+            if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && !uri.getHost().isEmpty() && uri.getUserInfo() == null) {
+                return uri.toString();
+            }
+        } catch (Exception ignored) {}
+        return "";
     }
 
     private void updatePlayerAspectRatio(float aspectRatio) {
