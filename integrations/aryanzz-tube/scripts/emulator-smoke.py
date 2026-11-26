@@ -1,5 +1,8 @@
+import json
+import os
 import re
 import subprocess
+import urllib.request
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -22,17 +25,76 @@ def nodes():
     return list(dump_ui().iter("node"))
 
 
+def normalize_text(value):
+    """Normalize Android labels so UI checks ignore capitalization differences."""
+    return str(value or "").strip().casefold()
+
+
+def display_size():
+    size_output = adb("shell", "wm", "size").stdout
+    match = re.search(r"(\d+)x(\d+)", size_output)
+    return (int(match.group(1)), int(match.group(2))) if match else (1080, 1920)
+
+
+def node_bounds(node):
+    coords = [int(item) for item in re.findall(r"-?\d+", node.get("bounds", ""))]
+    return coords if len(coords) == 4 else None
+
+
+def is_fully_visible(node, width, height):
+    bounds = node_bounds(node)
+    if not bounds:
+        return False
+    left, top, right, bottom = bounds
+    return left >= 0 and top >= 0 and right <= width and bottom <= height and right > left and bottom > top
+
+
+def has_visible_text(value):
+    needle = normalize_text(value)
+    width, height = display_size()
+    return any(
+        (normalize_text(node.get("text")) == needle
+         or normalize_text(node.get("content-desc")) == needle)
+        and is_fully_visible(node, width, height)
+        for node in nodes()
+    )
+
+
+def assert_visible_text(value):
+    if not has_visible_text(value):
+        raise SystemExit("UI smoke failed: text is not fully visible on screen: " + value
+                         + " | visible=" + repr(visible_texts()[:80]))
+
+
+def wait_for_visible_text(value, timeout=15):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if has_visible_text(value):
+            return
+        time.sleep(0.5)
+    assert_visible_text(value)
+
+
 def has_text(value):
-    return any(node.get("text") == value or node.get("content-desc") == value for node in nodes())
+    needle = normalize_text(value)
+    return any(
+        normalize_text(node.get("text")) == needle
+        or normalize_text(node.get("content-desc")) == needle
+        for node in nodes()
+    )
 
 
 def has_label(value):
-    return any(node.get("text") == value for node in nodes())
+    needle = normalize_text(value)
+    return any(normalize_text(node.get("text")) == needle for node in nodes())
 
 
 def visible_texts():
     result = []
+    width, height = display_size()
     for node in nodes():
+        if not is_fully_visible(node, width, height):
+            continue
         value = node.get("text") or node.get("content-desc")
         if value and value not in result:
             result.append(value)
@@ -42,6 +104,30 @@ def visible_texts():
 def assert_text(value):
     if not has_text(value):
         raise SystemExit("UI smoke failed: missing " + value + " | visible=" + repr(visible_texts()[:80]))
+
+
+def has_text_containing(value):
+    needle = normalize_text(value)
+    return any(
+        needle in (normalize_text(node.get("text")) + " "
+                   + normalize_text(node.get("content-desc")))
+        for node in nodes()
+    )
+
+
+def assert_text_containing(value):
+    if not has_text_containing(value):
+        raise SystemExit("UI smoke failed: missing text containing " + value
+                         + " | visible=" + repr(visible_texts()[:80]))
+
+
+def has_visible_result_containing(value):
+    needle = normalize_text(value)
+    return any(
+        node.get("class") != "android.widget.EditText"
+        and needle in normalize_text(node.get("text"))
+        for node in nodes()
+    )
 
 
 def wait_for_text(value, timeout=15):
@@ -55,19 +141,81 @@ def wait_for_text(value, timeout=15):
 
 def wait_for_text_count(value, minimum, timeout=20):
     deadline = time.time() + timeout
+    needle = normalize_text(value)
     while time.time() < deadline:
-        count = sum(1 for node in nodes() if node.get("text") == value)
+        count = sum(1 for node in nodes() if normalize_text(node.get("text")) == needle)
         if count >= minimum:
             return
         time.sleep(0.5)
     raise SystemExit("UI smoke failed: expected at least " + str(minimum)
                      + " visible copies of " + value + " | visible=" + repr(visible_texts()[:100]))
 
+def scroll_until_visible_text(value, max_swipes=8):
+    for _ in range(max_swipes):
+        if has_visible_text(value):
+            return
+        width, height = display_size()
+        x = width // 2
+        adb("shell", "input", "swipe",
+            str(x), str(int(height * 0.82)),
+            str(x), str(int(height * 0.32)), "350")
+        time.sleep(0.7)
+    assert_visible_text(value)
+
+
+def wait_for_donghua_api_ready(timeout_seconds=180):
+    url = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/episodes?id=127401&type=donghua"
+    deadline = time.time() + timeout_seconds
+    last_status = "Worker belum selesai deploy"
+    while time.time() < deadline:
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "ARYANZZ-Tube-Android-Smoke/1.0"})
+            with urllib.request.urlopen(request, timeout=12) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if payload.get("provider") != "AniList + kanal distributor resmi":
+                last_status = "Worker masih memakai API katalog lama"
+            elif payload.get("streamStatus") == "youtube_api_key_required":
+                raise SystemExit("UI smoke failed: Cloudflare Worker is missing YOUTUBE_API_KEY or YOUTUBE_DATA_API_KEY.")
+            elif payload.get("streamStatus") in ("ready", "no_public_episode_found"):
+                return
+            else:
+                last_status = "Status episode API tidak dikenal"
+        except SystemExit:
+            raise
+        except Exception as error:
+            last_status = type(error).__name__
+        time.sleep(8)
+    raise SystemExit("UI smoke failed: official AniList episode API did not become ready: " + last_status)
+
+
+def wait_for_visible_text_containing(value, timeout_seconds=30):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        for node in nodes():
+            if node.get("class") == "android.widget.EditText":
+                continue
+            text = node.get("text", "")
+            if normalize_text(value) in normalize_text(text):
+                return
+        time.sleep(1)
+    raise SystemExit("UI smoke failed: no visible result containing " + value)
+
+
+def wait_for_channel_search_response(timeout_seconds=30):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if has_text_containing("MiawAug") or has_visible_text("Channel tidak ditemukan"):
+            return
+        time.sleep(1)
+    raise SystemExit("UI smoke failed: channel search returned neither a result nor its empty state"
+                     + " | visible=" + repr(visible_texts()[:80]))
+
 
 def tap_desc(value):
+    needle = normalize_text(value)
     for _ in range(8):
         for node in nodes():
-            if node.get("content-desc") == value:
+            if normalize_text(node.get("content-desc")) == needle:
                 bounds = node.get("bounds", "")
                 coords = [int(item) for item in re.findall(r"-?\d+", bounds)]
                 if len(coords) == 4:
@@ -78,6 +226,27 @@ def tap_desc(value):
                     return
         time.sleep(0.5)
     raise SystemExit("UI smoke failed: no accessible control " + value)
+
+
+def tap_text(value):
+    needle = normalize_text(value)
+    for _ in range(8):
+        width, height = display_size()
+        for node in nodes():
+            if (normalize_text(node.get("text")) != needle
+                    and normalize_text(node.get("content-desc")) != needle):
+                continue
+            if not is_fully_visible(node, width, height):
+                continue
+            bounds = node_bounds(node)
+            left, top, right, bottom = bounds
+            adb("shell", "input", "tap",
+                str((left + right) // 2), str((top + bottom) // 2))
+            time.sleep(0.8)
+            return
+        time.sleep(0.5)
+    raise SystemExit("UI smoke failed: no fully visible control with text " + value
+                     + " | visible=" + repr(visible_texts()[:80]))
 
 
 def back_to(value):
@@ -112,25 +281,48 @@ assert_text("Pencarian YouTube")
 # Home is the only bottom-navigation destination; settings opens the hub.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
-for item in ["Donghua", "Channel", "Profil", "Koleksi", "Studio", "Pengaturan", "Jadwal", "Nobar"]:
+for item in ["Donghua", "Channel", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
     assert_text(item)
 
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
-assert_text("Pencarian Anime dan Donghua")
+assert_text("Pencarian Donghua")
+assert_text_containing("Jadwal tayang")
 # Search immediately after opening Donghua, while its first catalogue request may
 # still be in flight. The newer query must supersede that initial request.
-search("Pencarian Anime dan Donghua", "Renegade Immortal", "Cari Donghua")
-wait_for_text_count("Renegade Immortal", 2, 20)
+is_main_release = os.environ.get("GITHUB_REF") == "refs/heads/main"
+if is_main_release:
+    # Wait for the Worker release and verify its server-side YouTube Data API
+    # secret is configured before accepting the APK build.
+    wait_for_donghua_api_ready()
+    # The production Worker deploy runs alongside the APK workflow on main.
+    # Retry the live search so emulator QA waits for the AniList API deployment.
+    for attempt in range(8):
+        search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog")
+        if has_visible_result_containing("Renegade Immortal"):
+            break
+        time.sleep(8)
+    wait_for_text_count("Renegade Immortal", 2, 60)
+else:
+    print("Skipping live Donghua API result check on pull-request builds; the AniList Worker deploy is gated on merge.")
 back_to("Pusat Pengaturan")
 
 tap_desc("Channel")
 assert_text("Pencarian channel")
-search("Pencarian channel", "Miawaug", "Cari channel")
+search("Pencarian channel", "MiawAug", "Jalankan pencarian channel")
+if is_main_release:
+    # Main is tested only after the new Worker fallback has been deployed.
+    wait_for_visible_text_containing("MiawAug", 30)
+else:
+    # Pull-request builds still call the previous production Worker. Verify
+    # that the search returns a result or a clear empty state, not a crash.
+    wait_for_channel_search_response(30)
 back_to("Pusat Pengaturan")
 
 tap_desc("Profil")
 assert_text("Profil")
+assert_text("Masuk")
+assert_text("Daftar")
 assert_text("Hadiah harian")
 back_to("Pusat Pengaturan")
 
@@ -138,20 +330,36 @@ tap_desc("Pengaturan")
 assert_text("Pengaturan")
 assert_text("Mode Lite")
 assert_text("Hemat baterai")
+assert_text("Tekstur latar")
 assert_text("AMOLED")
+scroll_until_visible_text("Preview Lite")
+assert_visible_text("Preview baterai")
+tap_text("Preview Lite")
+wait_for_visible_text("Pratinjau Mode Lite")
+assert_visible_text("Efek visual minimal")
+tap_text("Tutup")
+wait_for_visible_text("Preview baterai")
+tap_text("Preview baterai")
+wait_for_visible_text("Pratinjau Hemat baterai")
+assert_visible_text("Tanpa autoplay")
+tap_text("Tutup")
 back_to("Pusat Pengaturan")
 
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
-assert_text("Rekomendasi video YouTube dan Shorts.")
+assert_text("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
+wait_for_visible_text_containing("PILIHAN ARYANZZ", 30)
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
-back_to("Rekomendasi video YouTube dan Shorts.")
+wait_for_visible_text_containing("MiawAug", 25)
+back_to("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
 
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
-assert_text("Pencarian Anime dan Donghua")
+assert_text("Pencarian Donghua")
+if is_main_release:
+    wait_for_visible_text_containing("Renegade Immortal", 120)
 adb("shell", "pidof", "app.aryanzz.tube")
 
 print("ARYANZZ Tube UI navigation and search smoke passed.")

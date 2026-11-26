@@ -62,6 +62,7 @@ public class ChannelActivity extends Activity {
     private boolean videoHeadingAdded = false;
     private boolean playlistHeadingAdded = false;
     private boolean postHeadingAdded = false;
+    private int autoFillPages = 0;
     private int loadGeneration = 0;
 
     @Override
@@ -117,11 +118,12 @@ public class ChannelActivity extends Activity {
     }
 
     private void loadChannel(String tab, boolean append) {
-        if (loading || channelUrl.isEmpty() || (append && continuation.isEmpty())) return;
+        if (channelUrl.isEmpty() || (append && (loading || continuation.isEmpty()))) return;
         loading = true;
         final int requestId = ++loadGeneration;
         if (!append) {
             activeTab = tab;
+            autoFillPages = 0;
             continuation = "";
             hasMore = false;
             contentGrid = null;
@@ -206,9 +208,18 @@ public class ChannelActivity extends Activity {
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(dp(13), 0, 0, 0);
-        TextView channelTitle = label(title + (channel.optBoolean("verified") ? "  ✓" : ""), 21, TEXT, true);
+        LinearLayout channelNameRow = new LinearLayout(this);
+        channelNameRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView channelTitle = label(title, 21, TEXT, true);
         channelTitle.setMaxLines(2);
-        names.addView(channelTitle, lp(-1, -2));
+        channelNameRow.addView(channelTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        if (channel.optBoolean("verified")) {
+            TextView verified = label("✓", 11, Color.WHITE, true);
+            verified.setGravity(Gravity.CENTER);
+            verified.setBackground(shape(Color.rgb(45, 139, 255), 0, 20));
+            channelNameRow.addView(verified, lp(20, 20));
+        }
+        names.addView(channelNameRow, lp(-1, -2));
         String handle = channel.optString("handle", "");
         String meta = handle.isEmpty() ? "" : "@" + handle;
         String subscribers = channel.optString("subscriberCount", "");
@@ -419,6 +430,13 @@ public class ChannelActivity extends Activity {
             LinearLayout.LayoutParams moreLp = lp(-1, 42);
             moreLp.topMargin = dp(8);
             contentGrid.addView(moreButton, moreLp);
+            if (autoFillPages < 2 && channelScroll != null
+                    && body.getHeight() < channelScroll.getHeight() + dp(120)) {
+                autoFillPages++;
+                channelScroll.post(() -> {
+                    if (!loading && hasMore && !isFinishing()) loadChannel(activeTab, true);
+                });
+            }
         }
     }
 
@@ -473,7 +491,7 @@ public class ChannelActivity extends Activity {
     private String tabKey(String title) {
         String value = title == null ? "" : title.toLowerCase(java.util.Locale.ROOT);
         if (value.contains("short")) return "shorts";
-        if (value.contains("live")) return "live";
+        if (value.contains("live") || value.contains("stream")) return "live";
         if (value.contains("playlist")) return "playlists";
         if (value.contains("community") || value.contains("post")) return "community";
         if (value.contains("video")) return "videos";

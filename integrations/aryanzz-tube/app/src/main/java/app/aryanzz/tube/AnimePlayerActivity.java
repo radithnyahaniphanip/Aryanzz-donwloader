@@ -246,7 +246,10 @@ public class AnimePlayerActivity extends Activity {
 
             player.setMediaItem(item.build());
             player.prepare();
-            player.setPlayWhenReady(true);
+            boolean batterySaver = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE)
+                    .getBoolean("tube_battery_saver", false);
+            player.setPlayWhenReady(!batterySaver);
+            if (batterySaver && status != null) status.setText("Hemat baterai aktif · tekan Play untuk memulai.");
         } catch (Exception error) {
             status.setText("Pemutar gagal disiapkan: " + safeMessage(error));
             View retry = (View) details.getTag();
@@ -284,10 +287,12 @@ public class AnimePlayerActivity extends Activity {
         }
         player.seekTo(0);
         player.prepare();
-        player.setPlayWhenReady(true);
+        boolean batterySaver = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE)
+                .getBoolean("tube_battery_saver", false);
+        player.setPlayWhenReady(!batterySaver);
         View retry = (View) details.getTag();
         if (retry != null) retry.setVisibility(View.GONE);
-        status.setText("Mencoba memuat video kembali…");
+        status.setText(batterySaver ? "Hemat baterai aktif · tekan Play untuk memulai." : "Mencoba memuat video kembali…");
     }
 
     private boolean isValidMediaUrl(String raw) {

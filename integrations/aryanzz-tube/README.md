@@ -7,7 +7,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - A redesigned native home feed with a featured video, topic chips, a two-column thumbnail grid, and manual search.
 - Local saved videos, private notes, and a persistent 50-item watch history.
 - A dedicated full-screen player using the official YouTube IFrame Player API, with Android Picture-in-Picture while an eligible embedded video is actively playing.
-- Native Anime & Donghua tab with an in-app WebView portal for the configured source website.
+- Native Donghua catalogue and episode screens, opened from the central settings hub; the bottom navigation contains only Beranda.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
 - Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
 - No autoplay; playback begins only through the official YouTube player controls.
@@ -34,13 +34,15 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 
 ## Anime & Donghua source portal
 
-- The native bottom navigation includes an **Anime** tab with a live poster catalogue, source-backed title search, latest episode labels, refresh, and pagination.
-- The Worker reads catalogue metadata from `https://anichin.ro` and exposes normalized JSON at `/api/donghua/catalog`; series episode lists are exposed at `/api/donghua/episodes`. Source HTML is parsed server-side and the API accepts only HTTPS pages on the configured source host.
-- Selecting a series opens a native episode list with episode number, title, subtitle status, and release date. New catalogue entries and episodes are picked up from the source API without a new APK build.
-- Selecting an episode opens its own source page in the app's internal Android WebView. JavaScript, DOM storage, third-party cookies, user-gesture playback, and fullscreen custom views are enabled for the source's player.
-- The app does not extract or proxy media streams, download/cache episode files, bypass DRM, or circumvent source access controls. Actual playback depends on the source's embedded player and its hosting providers supporting the device's Android WebView.
-- If the source's HTML structure or player changes, update the parser and verify catalogue search, episode selection, and actual playback on a physical Android device before publishing a production APK.
-
+- The bottom navigation contains only **Beranda**. Anime, Donghua, Channel, Profil, Koleksi, Pengaturan, Jadwal, and Nobar remain available from the central settings hub.
+- Anime and Donghua are separate catalogue filters. Metadata, title search, synopsis, genres, season year, episode counts, and cover artwork are loaded from the public AniList GraphQL API. Anime entries are filtered to Japan (JP); Donghua entries are filtered to China (CN). Catalogue pages refresh through the Worker without a new APK build.
+- Artwork is served from AniList image hosts. Artwork and series characters remain the property of their respective rights holders; ARYANZZ does not remove ownership marks, watermarks, copyright notices, or licensing restrictions.
+- Episode discovery is restricted to verified distributor channels configured in the Worker: Muse Asia, Muse Indonesia, Ani-One Asia, Made By Bilibili, YOUKU Animation, and iQIYI Animation. The Worker uses the server-side YOUTUBE_API_KEY secret to search these channels, then checks that a video is public, embeddable, and not blocked in Indonesia. Trailers, previews, openings, short clips, and member-only titles are excluded from the episode list.
+- Official YouTube episodes open directly inside ARYANZZ Tube through the official YouTube IFrame Player API. If a title has no public episode that can be embedded in Indonesia, the app shows the official provider/channel links instead of inventing a playable source.
+- AniList streaming links are limited to recognized provider domains such as Bilibili, iQIYI, WeTV, YOUKU, Crunchyroll, Netflix, and other supported services. These pages open in the app's restricted provider WebView; playback, account requirements, region availability, DRM, and subscriptions remain controlled by the provider.
+- The legacy third-party server scraper and Anichin source path are disabled. ARYANZZ does not extract protected media URLs, proxy or download episode media, bypass DRM, remove provider branding, or circumvent access controls. The official provider's own player remains responsible for playback and may show its own branding or advertising.
+- Configure the Cloudflare Worker secret YOUTUBE_API_KEY for server-side YouTube Data API access. Do not place this key in the Android APK. If the secret is unavailable, metadata and official provider links still work, but automatic discovery of embeddable episode videos is unavailable.
+- Before publishing, verify catalogue search, Anime/Donghua switching, poster loading, official episode eligibility, actual YouTube playback, provider WebView fallback, and schedule cards on a physical Android device. YouTube and streaming-provider availability can change by region and licensing window.
 
 ## YouTube platform limitations
 YouTube playback uses the official YouTube IFrame Player API. YouTube may display its own advertising and player controls. The app supports Android Picture-in-Picture for an actively playing embedded video when the device and player permit it. It does not remove/block YouTube ads, download/cache YouTube audiovisual content, or promise YouTube background-audio playback; those behaviors remain governed by YouTube and its official player. Local saved videos, private notes, and watch history are stored on-device. The project uses original ARYANZZ navigation and visual design rather than copying GoTube or YouTube artwork.

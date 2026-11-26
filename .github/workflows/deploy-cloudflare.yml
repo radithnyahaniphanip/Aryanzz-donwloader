@@ -80,9 +80,6 @@ jobs:
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
-      - name: Inspect live Anichin player bootstrap (read-only diagnostic)
-        continue-on-error: true
-        run: node tests/inspect-anichin-player.mjs
       - name: Run auth, payment, and release regression tests
         run: |
           node tests/auth-login-turnstile-smoke.mjs
@@ -92,7 +89,7 @@ jobs:
         continue-on-error: true
         run: npm test
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -206,7 +203,7 @@ jobs:
           NODE
 
       - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -513,6 +510,18 @@ jobs:
               echo "::notice::Worker setting $name is not supplied; any existing Cloudflare value is left unchanged."
             fi
           done
+      - name: Require YouTube Data API secret for official Anime and Donghua episodes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          secret_names="$(wrangler secret list --format json)"
+          if ! printf '%s' "$secret_names" | jq -e 'type == "array" and any(.[]; .name == "YOUTUBE_API_KEY" or .name == "YOUTUBE_DATA_API_KEY")' >/dev/null; then
+            echo "::error::Official Anime/Donghua episode search requires a Cloudflare Worker secret named YOUTUBE_API_KEY or YOUTUBE_DATA_API_KEY. Configure it in Cloudflare before releasing."
+            exit 1
+          fi
+          echo "Official Anime/Donghua YouTube Data API secret is present (name only; value never read or logged)."
       - name: Provision persistent AUTH_SESSION_SECRET when absent
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -40,9 +40,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DonghuaActivity extends Activity {
-    private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
+    private static final String DEFAULT_URL = "https://anilist.co/";
     private static final String SERVER_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/servers?url=";
     private static final String SERVER_SOURCE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/server-source?hash=";
 
@@ -90,6 +91,8 @@ public class DonghuaActivity extends Activity {
     private int playerAttemptToken = 0;
     private boolean serverApiLoading = false;
     private boolean serverApiLoaded = false;
+    private final AtomicBoolean nativeMediaLaunchPending = new AtomicBoolean(false);
+    private volatile boolean nativeMediaPlayerOpened = false;
     private String watchPartyCode = "";
     private String watchPartyToken = "";
     private boolean roomSyncBusy = false;
@@ -120,17 +123,19 @@ public class DonghuaActivity extends Activity {
         String requested = getIntent().getStringExtra("url");
         String target = isAllowedPage(requested) ? requested : DEFAULT_URL;
         initialTarget = target;
-        episodePage = Uri.parse(target).getLastPathSegment() != null
-                && Uri.parse(target).getLastPathSegment().matches(".*-episode-\\d+");
+        episodePage = getIntent().getBooleanExtra("official_provider_page", false) || !watchPartyCode.isEmpty();
+        currentServerUrl = episodePage ? target : "";
 
         buildPlayerShell();
         if (episodePage) {
-            pageTitle.setText("ARYANZZ PLAYER");
-            if (playerStatus != null) playerStatus.setText("Mencari server video…");
+            pageTitle.setText("SUMBER RESMI");
+            if (playerStatus != null) playerStatus.setText("Memuat pemutar resmi…");
             webView.setVisibility(View.INVISIBLE);
-            loadServerOptionsFromApi(target);
+            playerWebView.setVisibility(View.VISIBLE);
+            playerWebView.loadUrl(target);
+        } else {
+            webView.loadUrl(target);
         }
-        webView.loadUrl(target);
         if (!watchPartyCode.isEmpty()) main.postDelayed(roomSyncTask, 5000);
     }
 
@@ -192,13 +197,15 @@ public class DonghuaActivity extends Activity {
                 playerReady = false;
                 playerProbeCount = 0;
                 selectedServer = -1;
+                nativeMediaLaunchPending.set(false);
+                nativeMediaPlayerOpened = false;
                 serverOptions = new JSONArray();
                 serverApiLoaded = false;
                 loadServerOptionsFromApi(initialTarget);
                 if (serverRow != null) serverRow.removeAllViews();
                 if (serverRow != null && serverRow.getParent() instanceof HorizontalScrollView) ((View) serverRow.getParent()).setVisibility(View.GONE);
                 pageTitle.setText("ARYANZZ PLAYER");
-                if (playerStatus != null) playerStatus.setText("Mencari server video…");
+                if (playerStatus != null) playerStatus.setText("Menyiapkan pemutar video…");
                 if (playerWebView != null) {
                     playerWebView.stopLoading();
                     playerWebView.loadUrl("about:blank");
@@ -308,7 +315,7 @@ public class DonghuaActivity extends Activity {
                     if (episodePage && playerWebView != null) {
                         webView.setVisibility(View.INVISIBLE);
                         playerWebView.setVisibility(View.VISIBLE);
-                        showPlayerUnavailable("Situs sumber tidak dapat dimuat. Periksa koneksi atau coba server lain.");
+                        showPlayerUnavailable("Situs sumber tidak dapat dimuat. Periksa koneksi lalu coba muat ulang.");
                     } else {
                         webView.setVisibility(View.VISIBLE);
                     }
@@ -332,6 +339,8 @@ public class DonghuaActivity extends Activity {
         WebSettings playerSettings = playerWebView.getSettings();
         playerSettings.setJavaScriptEnabled(true);
         playerSettings.setDomStorageEnabled(true);
+        // Keep autoplay disabled in ordinary viewing; Nobar may start media
+        // automatically so its host can synchronize the room.
         playerSettings.setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty());
         playerSettings.setAllowFileAccess(false);
         playerSettings.setAllowContentAccess(false);
@@ -343,27 +352,35 @@ public class DonghuaActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 if (playerStatus != null && !currentServerUrl.isEmpty()) {
-                    playerStatus.setText("Menghubungkan ke server video…");
+                    playerStatus.setText("Menghubungkan ke pemutar…");
                 }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!currentServerUrl.isEmpty() && playerWebView.getVisibility() == View.VISIBLE) {
-                    inspectPlayerPage(view, playerAttemptToken, 0);
+                if (!currentServerUrl.isEmpty() && playerWebView.getVisibility() == View.VISIBLE
+                        && playerStatus != null) {
+                    playerStatus.setText("Halaman pemutar resmi dimuat. Tekan Play jika video belum berjalan.");
                 }
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (response == null || response.getStatusCode() < 400 || !request.isForMainFrame()) return;
-                handleServerFailure("HTTP " + response.getStatusCode());
+                if (playerStatus != null) playerStatus.setText("Penyedia resmi menolak halaman ini (HTTP " + response.getStatusCode() + "). Coba sumber resmi lain.");
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (!request.isForMainFrame()) return;
-                handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
+                if (playerStatus != null) playerStatus.setText("Koneksi ke penyedia resmi gagal. Periksa jaringan lalu coba lagi.");
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                // Keep playback inside the provider's own official player.
+                // Do not extract, proxy, or rewrite protected media URLs.
+                return null;
             }
 
             @Override
@@ -390,14 +407,11 @@ public class DonghuaActivity extends Activity {
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
 
         if (episodePage) {
-            serverScroll = new HorizontalScrollView(this);
-            serverScroll.setHorizontalScrollBarEnabled(false);
-            serverScroll.setVisibility(View.GONE);
-            serverRow = new LinearLayout(this);
-            serverRow.setGravity(Gravity.CENTER_VERTICAL);
-            serverRow.setPadding(dp(12), dp(7), dp(12), dp(7));
-            serverScroll.addView(serverRow, new HorizontalScrollView.LayoutParams(-2, dp(42)));
-            page.addView(serverScroll, new LinearLayout.LayoutParams(-1, dp(48)));
+            // Provider selection is intentionally internal. The player rotates
+            // through healthy sources automatically and never exposes broken
+            // "Server 1/2/3" controls to viewers.
+            serverScroll = null;
+            serverRow = null;
 
             ratioRow = new LinearLayout(this);
             ratioRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -507,11 +521,11 @@ public class DonghuaActivity extends Activity {
                     selectedServer = -1;
                     failedServerIndices.clear();
                     renderServerOptions();
-                    if (playerStatus != null) playerStatus.setText("Memuat " + options.length() + " pilihan server…");
+                    if (playerStatus != null) playerStatus.setText("Mencari sumber video yang tersedia…");
                     selectServer(0);
                 } else {
                     Log.w("ARYANZZ_DONGHUA_WEB", "server_api_empty_or_unavailable");
-                    if (playerStatus != null) playerStatus.setText("Mencari server dari halaman sumber…");
+                    if (playerStatus != null) playerStatus.setText("Menyiapkan sumber video…");
                     if (webView != null) extractPlayer(webView);
                 }
             });
@@ -602,7 +616,7 @@ public class DonghuaActivity extends Activity {
                 webView.setVisibility(View.INVISIBLE);
                 if (playerWebView != null) {
                     playerWebView.setVisibility(View.VISIBLE);
-                    showPlayerUnavailable("Server video belum memberikan pemutar yang dapat dibuka. Coba muat ulang atau pilih server lain jika tersedia.");
+                    showPlayerUnavailable("Sumber video belum memberikan pemutar yang dapat dibuka. Coba muat ulang beberapa saat lagi.");
                 }
             }
         });
@@ -643,6 +657,8 @@ public class DonghuaActivity extends Activity {
         if (index < 0 || index >= serverOptions.length() || webView == null) return;
         selectedServer = index;
         failedServerIndices.remove(index);
+        nativeMediaLaunchPending.set(false);
+        nativeMediaPlayerOpened = false;
         playerAttemptToken++;
         JSONObject option = serverOptions.optJSONObject(index);
         if (option == null) return;
@@ -651,7 +667,7 @@ public class DonghuaActivity extends Activity {
         playerExtracted = false;
         playerReady = false;
         currentServerUrl = "";
-        if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (index + 1) + "…");
+        if (playerStatus != null) playerStatus.setText("Menghubungkan ke sumber video…");
         if (playerWebView != null) {
             playerWebView.stopLoading();
             playerWebView.loadUrl("about:blank");
@@ -670,7 +686,7 @@ public class DonghuaActivity extends Activity {
             return;
         }
 
-        pageTitle.setText("MEMUAT SERVER " + (index + 1));
+        pageTitle.setText("MENYIAPKAN VIDEO");
         playerExtracted = false;
         playerProbeCount = 0;
         String clickScript = "(function(){var selector=" + JSONObject.quote(SERVER_SELECTOR) + ";"
@@ -699,11 +715,11 @@ public class DonghuaActivity extends Activity {
         playerReady = false;
         Log.i("ARYANZZ_DONGHUA_WEB", "player_source_selected=" + kind);
         if (isDirectMediaUrl(source)) {
-            launchNativeMediaPlayer(source, initialTarget, "");
+            launchNativeMediaPlayer(source, initialTarget, nativeMediaMimeType(source));
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
-        if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (selectedServer + 1) + "…");
+        if (playerStatus != null) playerStatus.setText("Menghubungkan ke pemutar…");
         webView.setVisibility(View.INVISIBLE);
         playerWebView.setVisibility(View.VISIBLE);
         playerWebView.stopLoading();
@@ -760,10 +776,12 @@ public class DonghuaActivity extends Activity {
                 + "if(video&&!source){var sourceNode=video.querySelector('source[src]');if(sourceNode)source=sourceNode.src||sourceNode.getAttribute('src')||'';}"
                 + "var mediaType=video?(video.getAttribute('type')||''):'';"
                 + "if(video&&!mediaType){var typeNode=video.querySelector('source[type]');if(typeNode)mediaType=typeNode.getAttribute('type')||'';}"
+                + "var frameSrc=frame?(frame.getAttribute('src')||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||''):'';"
+                + "var frameHost='';try{frameHost=new URL(frameSrc,location.href).hostname||'';}catch(e){}"
                 + "var title=document.title||'';var text=title+' '+body;"
                 + "var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(text);"
                 + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text);"
-                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
+                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,frameSrc:frameSrc,frameHost:frameHost,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || token != playerAttemptToken) return;
             try {
@@ -818,10 +836,8 @@ public class DonghuaActivity extends Activity {
                 + "}"
                 + "document.querySelectorAll('header,nav,footer,h1,h2,h3,.entry-title,.breadcrumb,.site-header,.site-footer,.ads,.ad,.banner,.share').forEach(function(el){"
                 + "if(el!==root&&!el.contains(root)&&!root.contains(el))el.style.setProperty('display','none','important');});"
-                + "var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),textNode;"
-                + "while((textNode=walker.nextNode())){if(/anichin/i.test(textNode.nodeValue||'')){var parent=textNode.parentElement;"
-                + "if(parent&&parent!==document.body&&parent!==root&&!parent.contains(media))parent.style.setProperty('display','none','important');"
-                + "else if(parent===root)textNode.nodeValue='';}}"
+                // Keep embedded ownership notices and video pixels intact; only hide
+                // the surrounding source-site navigation and advertisement chrome.
                 + "document.documentElement.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
                 + "document.body.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
                 + "root.style.setProperty('display','block','important');root.style.setProperty('position','relative','important');"
@@ -839,7 +855,7 @@ public class DonghuaActivity extends Activity {
         playerExtracted = false;
         playerAttemptToken++;
         if (playerStatus != null) {
-            playerStatus.setText("Server " + (selectedServer + 1) + " gagal. Mencoba server berikutnya…");
+            playerStatus.setText("Sumber belum merespons. Mencoba jalur pemutaran lain…");
         }
         int next = -1;
         int count = serverOptions.length();
@@ -850,18 +866,18 @@ public class DonghuaActivity extends Activity {
                 break;
             }
         }
-        Log.w("ARYANZZ_DONGHUA_WEB", "server_failed=" + (selectedServer + 1) + " reason=" + reason);
+        Log.w("ARYANZZ_DONGHUA_WEB", "source_attempt_failed=" + reason);
         if (next >= 0) {
             final int nextIndex = next;
             main.postDelayed(() -> selectServer(nextIndex), 500);
         } else {
-            showPlayerUnavailable("Semua server yang terdeteksi gagal dimuat. Coba muat ulang halaman atau periksa kembali nanti.");
+            showPlayerUnavailable("Sumber video belum dapat diputar saat ini. Coba muat ulang beberapa saat lagi.");
         }
     }
 
     private void showPlayerUnavailable(String message) {
         if (playerWebView == null) return;
-        if (playerStatus != null) playerStatus.setText("Server belum dapat diputar. Pilih server lain atau coba lagi.");
+        if (playerStatus != null) playerStatus.setText("Video belum tersedia. Coba muat ulang.");
         String safe = message == null ? "Sumber video belum tersedia." : message
                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
@@ -895,44 +911,114 @@ public class DonghuaActivity extends Activity {
         }
     }
 
+    private String nativeMediaMimeType(String raw) {
+        try {
+            Uri uri = Uri.parse(raw);
+            String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
+            String query = uri.getEncodedQuery() == null ? ""
+                    : Uri.decode(uri.getEncodedQuery()).toLowerCase(java.util.Locale.ROOT);
+
+            if (path.endsWith(".m3u8") || query.contains("format=m3u8")
+                    || query.contains("type=application/vnd.apple.mpegurl")
+                    || query.contains("mime=application/vnd.apple.mpegurl")
+                    || query.contains("type=application/x-mpegurl")
+                    || query.contains("mime=application/x-mpegurl")) {
+                return "application/vnd.apple.mpegurl";
+            }
+            if (path.endsWith(".mpd") || query.contains("format=mpd")
+                    || query.contains("type=application/dash+xml")
+                    || query.contains("mime=application/dash+xml")) {
+                return "application/dash+xml";
+            }
+            if (path.endsWith(".mp4") || path.endsWith(".m4v")
+                    || query.contains("format=mp4") || query.contains("mime=video/mp4")
+                    || query.contains("type=video/mp4")) {
+                return "video/mp4";
+            }
+            if (path.endsWith(".webm") || query.contains("format=webm")
+                    || query.contains("mime=video/webm") || query.contains("type=video/webm")) {
+                return "video/webm";
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
     private boolean isDirectMediaUrl(String raw) {
-        return isDirectMediaUrl(raw, "");
+        return !nativeMediaMimeType(raw).isEmpty();
     }
 
     private boolean isDirectMediaUrl(String raw, String mimeType) {
-        try {
-            Uri uri = Uri.parse(raw);
-            String path = uri.getPath();
-            String query = uri.getQuery();
-            String lowerPath = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
-            String lowerQuery = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
-            String mime = mimeType == null ? "" : mimeType.toLowerCase(java.util.Locale.ROOT);
-            return lowerPath.endsWith(".m3u8") || lowerPath.endsWith(".mp4")
-                    || lowerPath.endsWith(".m4v") || lowerPath.endsWith(".mpd")
-                    || lowerPath.endsWith(".webm") || lowerQuery.contains("format=m3u8")
-                    || lowerQuery.contains("type=video") || mime.equals("video/mp4")
-                    || mime.equals("video/webm") || mime.contains("mpegurl") || mime.contains("dash+xml");
-        } catch (Exception ignored) {
-            return false;
-        }
+        String declaredMime = mimeType == null ? "" : mimeType.toLowerCase(java.util.Locale.ROOT);
+        return declaredMime.contains("mpegurl") || declaredMime.contains("dash+xml")
+                || declaredMime.startsWith("video/mp4") || declaredMime.startsWith("video/webm")
+                || isDirectMediaUrl(raw);
     }
 
     private void launchNativeMediaPlayer(String source, String referer, String mimeType) {
-        if (!isSafePlayerUrl(source) || !isDirectMediaUrl(source, mimeType)) return;
-        playerAttemptToken++;
+        if (!isSafePlayerUrl(source) || !isDirectMediaUrl(source, mimeType)) {
+            nativeMediaLaunchPending.set(false);
+            return;
+        }
+        if (nativeMediaPlayerOpened) return;
+
+        nativeMediaPlayerOpened = true;
+        nativeMediaLaunchPending.set(true);
+        if (playerWebView != null) {
+            playerWebView.evaluateJavascript(
+                    "(function(){document.querySelectorAll('video').forEach(function(v){try{v.pause();}catch(e){}});return true;})()",
+                    null);
+            playerWebView.onPause();
+            playerWebView.pauseTimers();
+        }
+
         Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
         player.putExtra("stream_url", source);
         player.putExtra("video_title", requestedTitle);
         player.putExtra("series_title", requestedSeries);
         player.putExtra("episode_thumbnail", episodeThumbnail);
         player.putExtra("referer_url", referer == null || referer.isEmpty() ? initialTarget : referer);
-        player.putExtra("mime_type", mimeType == null ? "" : mimeType);
-        startActivity(player);
-        finish();
+        player.putExtra("mime_type", mimeType == null || mimeType.isEmpty()
+                ? nativeMediaMimeType(source) : mimeType);
+        try {
+            startActivity(player);
+        } catch (Exception error) {
+            nativeMediaPlayerOpened = false;
+            nativeMediaLaunchPending.set(false);
+            if (playerWebView != null) {
+                playerWebView.resumeTimers();
+                playerWebView.onResume();
+            }
+            if (playerStatus != null) playerStatus.setText("Pemutar native tidak dapat dibuka. Gunakan server yang tersedia.");
+            Log.w("ARYANZZ_DONGHUA_WEB", "native_player_launch_failed=" + error.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        if (playerWebView != null) {
+            playerWebView.onPause();
+            playerWebView.pauseTimers();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+        if (playerWebView != null) {
+            playerWebView.onResume();
+            playerWebView.resumeTimers();
+        }
+        if (nativeMediaPlayerOpened) {
+            nativeMediaPlayerOpened = false;
+            nativeMediaLaunchPending.set(false);
+        }
     }
 
     private String playerOnlyHtml(String kind, String source) {
-        String safe = source.replace("&", "&amp;").replace("\"", "&quot;")
+        String safe = source.replace("&", "&amp;").replace("\\", "&#92;").replace("\"", "&quot;")
                 .replace("<", "&lt;").replace(">", "&gt;");
         String media = "VIDEO".equals(kind)
                 ? "<video controls playsinline webkit-playsinline preload='metadata' style='width:100%;height:100%;object-fit:contain;background:#000'><source src=\"" + safe + "\"></video>"
@@ -965,10 +1051,18 @@ public class DonghuaActivity extends Activity {
     }
 
     private boolean isFirstPartyHost(String host) {
-        return host != null && (host.equalsIgnoreCase("anichin.ro") || host.equalsIgnoreCase("anichin.moe")
-                || host.equalsIgnoreCase("anichin.care") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.ro")
-                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.moe")
-                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".anichin.care"));
+        if (host == null) return false;
+        String value = host.toLowerCase(java.util.Locale.ROOT);
+        String[] allowed = new String[]{
+                "anilist.co", "youtube.com", "youtube-nocookie.com", "youtu.be",
+                "bilibili.com", "iq.com", "wetv.vip", "v.qq.com", "youku.com",
+                "crunchyroll.com", "netflix.com", "primevideo.com", "disneyplus.com",
+                "hulu.com", "hidive.com", "viu.com", "vidio.com"
+        };
+        for (String domain : allowed) {
+            if (value.equals(domain) || value.endsWith("." + domain)) return true;
+        }
+        return false;
     }
 
     private int dp(float value) {

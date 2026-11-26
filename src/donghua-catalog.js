@@ -1,584 +1,551 @@
-const SOURCE_ORIGIN = "https://anichin.ro";
-const SOURCE_HOSTS = new Set(["anichin.ro", "anichin.care", "anichin.moe"]);
-
-function decodeEntities(value) {
-  return String(value || "")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
-}
-
-function cleanText(markup) {
-  return decodeEntities(String(markup || "")
-    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " "))
-    .replace(/[\u00a0\s]+/g, " ")
-    .trim();
-}
-
-function attribute(markup, name) {
-  const escaped = name.replace(/[.*+?^{}()|[\]\\]/g, "\\$&");
-  const match = String(markup || "").match(new RegExp("(?:^|\\s)" + escaped + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i"));
-  return decodeEntities(match ? (match[1] ?? match[2] ?? match[3] ?? "") : "");
-}
-
-function isSourceHost(host) {
-  const value = String(host || "").toLowerCase().replace(/\.$/, "");
-  return Array.from(SOURCE_HOSTS).some(root => value === root || value.endsWith("." + root));
-}
-
-function sourceUrl(raw, base = SOURCE_ORIGIN) {
-  const value = decodeEntities(raw).trim();
-  if (!value) return "";
-  try {
-    const url = new URL(value, base);
-    if (url.protocol !== "https:" || !isSourceHost(url.hostname) || url.username || url.password) return "";
-    url.hash = "";
-    return url.href;
-  } catch {
-    return "";
-  }
-}
-
-function firstMatch(markup, pattern) {
-  const match = String(markup || "").match(pattern);
-  return match ? (match[1] ?? match[0]) : "";
-}
-
-
-const GENRES = [
-  "Action", "Adventure", "Comedy", "Cultivation", "Demons", "Drama", "Fantasy",
-  "Friendship", "Game", "Gourmet", "Historical", "Horror", "Isekai", "Magic",
-  "Martial Arts", "Mystery", "Psychological", "Reincarnation", "Romance", "School",
-  "Sci-fi", "Slice of Life", "Supernatural", "Super Power", "Suspense", "Thriller",
-  "Time Travel", "Urban Fantasy", "Video Game"
+const ANILIST_ENDPOINT = "https://graphql.anilist.co";
+const CACHE = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const IMAGE_HOSTS = new Set(["s1.anilist.co", "s2.anilist.co", "s3.anilist.co", "s4.anilist.co", "i.ytimg.com", "img.youtube.com", "yt3.ggpht.com"]);
+const STREAMING_HOSTS = [
+  "youtube.com", "youtu.be", "bilibili.com", "iq.com", "wetv.vip", "v.qq.com",
+  "youku.com", "crunchyroll.com", "netflix.com", "primevideo.com", "disneyplus.com",
+  "hulu.com", "hidive.com", "viu.com", "vidio.com"
 ];
-
-function imageFromTag(tag, baseUrl = SOURCE_ORIGIN) {
-  const raw = attribute(tag, "data-src")
-    || attribute(tag, "data-lazy-src")
-    || attribute(tag, "data-original")
-    || attribute(tag, "data-srcset")
-    || attribute(tag, "srcset")
-    || attribute(tag, "src");
-  const candidate = String(raw || "").split(",")[0].trim().split(/\s+/)[0];
-  return sourceUrl(candidate, baseUrl);
-}
-
-function parseOpenGraphImage(html, baseUrl = SOURCE_ORIGIN) {
-  const tags = String(html || "").match(/<meta\b[^>]*>/gi) || [];
-  for (const tag of tags) {
-    const key = (attribute(tag, "property") || attribute(tag, "name")).toLowerCase();
-    if (key === "og:image" || key === "twitter:image") {
-      const image = sourceUrl(attribute(tag, "content"), baseUrl);
-      if (image) return image;
-    }
-  }
-  const linkTags = String(html || "").match(/<link\b[^>]*>/gi) || [];
-  for (const tag of linkTags) {
-    if (/\brel\s*=\s*["']?image_src/i.test(tag)) {
-      const image = sourceUrl(attribute(tag, "href"), baseUrl);
-      if (image) return image;
-    }
-  }
-  return "";
-}
-
-function parseGenreLinks(markup, baseUrl = SOURCE_ORIGIN) {
-  const genres = [];
-  const seen = new Set();
-  const pattern = /<a\b[^>]*href=["']([^"']*\/genres\/([a-z0-9-]+)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  for (const match of String(markup || "").matchAll(pattern)) {
-    const slug = String(match[2] || "").toLowerCase();
-    const name = cleanText(match[3]);
-    if (!slug || !name || seen.has(slug)) continue;
-    if (!sourceUrl(match[1], baseUrl)) continue;
-    seen.add(slug);
-    genres.push({ name, slug });
-  }
-  return genres;
-}
-
-function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
-  const source = String(html || "");
-  const title = cleanText(firstMatch(source, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
-    || cleanText(firstMatch(source, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
-
-  // Source pages vary between plain headings, headings with icons, and
-  // wrapper divs. Match the rendered heading text rather than requiring an
-  // exact empty <h2>Synopsis</h2> element.
-  const headings = source.match(/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi) || [];
-  const synopsisHeading = headings.find(tag => /\b(?:Synopsis|Sinopsis)\b/i.test(cleanText(tag)));
-  let synopsis = "";
-  if (synopsisHeading) {
-    const headingIndex = source.indexOf(synopsisHeading);
-    const afterHeading = source.slice(headingIndex + synopsisHeading.length,
-      headingIndex + synopsisHeading.length + 8000);
-    const nextHeading = afterHeading.search(/<h[1-6]\b/i);
-    const section = nextHeading >= 0 ? afterHeading.slice(0, nextHeading) : afterHeading;
-    const paragraph = section.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
-    if (paragraph) {
-      synopsis = cleanText(paragraph[1]);
-    } else {
-      const block = section.match(/<(?:div|section|article)\b[^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
-      synopsis = cleanText(block ? block[1] : section);
-    }
-  }
-  if (!synopsis) {
-    const synopsisBlock = firstMatch(source, /<(?:div|section|article)\b[^>]*(?:class|id)=["'][^"']*(?:synopsis|description|entry-content|\bdesc\b)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
-    synopsis = cleanText(synopsisBlock);
-  }
-
-  const imageTag = firstMatch(source, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
-    || firstMatch(source, /<img\b[^>]*>/i);
-  const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(source, baseUrl);
-  const labeledValue = label => {
-    const match = source.match(new RegExp("<(?:b|strong)\\b[^>]*>\\s*" + label
-      + "\\b\\s*:?\\s*([^<]*)</(?:b|strong)>\\s*([^<\\n]*)", "i"));
-    return cleanText(match ? [match[1], match[2]].filter(Boolean).join(" ") : "");
-  };
-  const status = labeledValue("Status");
-  const ratingText = labeledValue("Rating") || labeledValue("Score");
-  const rating = ratingText.match(/[0-9]+(?:\.[0-9]+)?/)?.[0] || "";
-  const released = labeledValue("Released") || labeledValue("Year");
-  const year = released.match(/20\d{2}/)?.[0] || "";
-  const type = labeledValue("Type");
-  return {
-    title, image, synopsis,
-    genres: parseGenreLinks(source, baseUrl), status, rating, year, type
-  };
-}
-
-async function mapLimit(items, limit, mapper) {
-  const results = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
-    while (true) {
-      const index = next++;
-      if (index >= items.length) return;
-      try { results[index] = await mapper(items[index], index); }
-      catch { results[index] = null; }
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
-
-function parseSchedule(html, baseUrl = SOURCE_ORIGIN) {
-  const days = [];
-  const names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-  const sectionPattern = /<div\b[^>]*class=["'][^"']*\bschedulepage\b[^"']*\bsch_(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[^"']*["'][^>]*>([\s\S]*?)(?=<div\b[^>]*class=["'][^"']*\bschedulepage\b[^"']*\bsch_|<div\b[^>]*class=["'][^"']*\bclear\b[^"']*><\/div>|$)/gi;
-  for (const section of String(html || "").matchAll(sectionPattern)) {
-    const day = section[1].toLowerCase();
-    const entries = [];
-    for (const linkMatch of String(section[2] || "").matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
-      const tagStart = String(linkMatch[0]).slice(0, String(linkMatch[0]).indexOf(">") + 1);
-      const url = sourceUrl(attribute(tagStart, "href"), baseUrl);
-      if (!url || !new URL(url).pathname.startsWith("/anime/")) continue;
-      const cardHtml = linkMatch[1];
-      const imageTag = firstMatch(cardHtml, /<img\b[^>]*>/i);
-      const timerTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bepx\b[^"']*["'][^>]*>/i);
-      const episodeTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bsb\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
-      const timestamp = Number(attribute(timerTag, "data-rlsdt")) || 0;
-      const title = attribute(tagStart, "title")
-        || cleanText(firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btt\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
-      const image = imageFromTag(imageTag, baseUrl);
-      if (!title) continue;
-      entries.push({
-        title, image, seriesUrl: url, day: day[0].toUpperCase() + day.slice(1),
-        episode: cleanText(episodeTag), countdown: cleanText(timerTag), releaseAt: timestamp
-      });
-    }
-    days.push({ day: day[0].toUpperCase() + day.slice(1), items: entries });
-  }
-  for (const day of names) {
-    if (!days.some(item => item.day.toLowerCase() === day)) {
-      days.push({ day: day[0].toUpperCase() + day.slice(1), items: [] });
-    }
-  }
-  return days.sort((a, b) => names.indexOf(a.day.toLowerCase()) - names.indexOf(b.day.toLowerCase()));
-}
-
-function parseCatalogCards(html, baseUrl = SOURCE_ORIGIN) {
-  const cards = [];
-  const articlePattern = /<article\b([^>]*class=["'][^"']*\bbs\b[^"']*["'][^>]*)>([\s\S]*?)<\/article>/gi;
-  for (const match of String(html || "").matchAll(articlePattern)) {
-    const cardHtml = match[2];
-    const anchor = firstMatch(cardHtml, /<a\b[^>]*class=["'][^"']*\btip\b[^"']*["'][^>]*>/i);
-    if (!anchor) continue;
-    const pageUrl = sourceUrl(attribute(anchor, "href"), baseUrl);
-    if (!pageUrl) continue;
-    const titleTag = firstMatch(cardHtml, /<h2\b[^>]*>([\s\S]*?)<\/h2>/i);
-    const title = cleanText(titleTag) || attribute(anchor, "title");
-    const titleContainer = firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btt\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-    const seriesTitle = cleanText(titleContainer.replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/i, "")) || title;
-    const imageTag = firstMatch(cardHtml, /<img\b[^>]*>/i);
-    const image = imageFromTag(imageTag, baseUrl);
-    const episodeTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bepx\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
-    const languageTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bsb\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
-    const typeTag = firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btypez\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-    const titleAttr = attribute(anchor, "title");
-    const path = new URL(pageUrl).pathname;
-    const isEpisode = !path.startsWith("/anime/");
-    const episodeSlug = path.match(/^\/(.+)-episode-\d+\/?$/i);
-    const seriesUrl = isEpisode && episodeSlug
-      ? sourceUrl("/anime/" + episodeSlug[1], SOURCE_ORIGIN)
-      : (!isEpisode ? pageUrl : "");
-    const item = {
-      id: attribute(anchor, "rel") || path,
-      title: seriesTitle,
-      latestTitle: title || titleAttr,
-      image,
-      pageUrl,
-      seriesUrl,
-      episodeUrl: isEpisode ? pageUrl : "",
-      isEpisode,
-      episode: cleanText(episodeTag),
-      language: cleanText(languageTag),
-      type: cleanText(typeTag) || "Donghua",
-      genres: parseGenreLinks(cardHtml, baseUrl)
-    };
-    if (item.title && item.pageUrl && !cards.some(existing => existing.pageUrl === item.pageUrl)) cards.push(item);
-  }
-  return cards;
-}
-
-function parseEpisodeList(html, baseUrl = SOURCE_ORIGIN) {
-  const metadata = parseSeriesMetadata(html, baseUrl);
-  const title = metadata.title;
-  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
-    || firstMatch(html, /<img\b[^>]*>/i);
-  const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(html, baseUrl) || metadata.image;
-  const episodes = [];
-  const itemPattern = /<li\b([^>]*)>([\s\S]*?)<\/li>/gi;
-  for (const match of String(html || "").matchAll(itemPattern)) {
-    const itemAttributes = match[1] || "";
-    const itemHtml = match[2];
-    if (!/data-index|epl-num|epl-title/i.test(itemAttributes + itemHtml)) continue;
-    const anchor = firstMatch(itemHtml, /<a\b[^>]*>/i);
-    const url = sourceUrl(attribute(anchor, "href"), baseUrl);
-    if (!url || !/-episode-\d+\/?$/i.test(new URL(url).pathname)) continue;
-    const number = cleanText(firstMatch(itemHtml, /<div\b[^>]*class=["'][^"']*\bepl-num\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
-    const episodeTitle = cleanText(firstMatch(itemHtml, /<div\b[^>]*class=["'][^"']*\bepl-title\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
-    const date = cleanText(firstMatch(itemHtml, /<div\b[^>]*class=["'][^"']*\bepl-date\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
-    const language = cleanText(firstMatch(itemHtml, /<span\b[^>]*class=["'][^"']*\bstatus\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i));
-    const episodeImageTag = firstMatch(itemHtml, /<img\b[^>]*>/i);
-    const thumbnail = imageFromTag(episodeImageTag, baseUrl)
-      || sourceUrl(attribute(anchor, "data-thumbnail"), baseUrl)
-      || parseOpenGraphImage(itemHtml, baseUrl);
-    const fallbackNumber = cleanText(attribute(anchor, "title")).match(/episode\s*(\d+)/i)?.[1] || "";
-    const finalNumber = number || fallbackNumber || String(episodes.length + 1);
-    episodes.push({ number: finalNumber, title: episodeTitle || ("Episode " + finalNumber), date, language, url, thumbnail });
-  }
-  return { ...metadata, title: title || metadata.title, image, episodes };
-}
-
-function safeEmbedUrl(raw, baseUrl = SOURCE_ORIGIN) {
-  const value = String(raw || "").trim();
-  if (!value || value.length > 2048 || value.startsWith("#") || /^javascript:/i.test(value)) return "";
-  try {
-    const url = new URL(value, baseUrl);
-    if (url.protocol !== "https:" || url.username || url.password
-      || !url.hostname || url.hostname === "localhost" || url.hostname.endsWith(".local")) return "";
-    return url.href;
-  } catch {
-    return "";
-  }
-}
-
-function parsePlayerOptions(html, baseUrl = SOURCE_ORIGIN) {
-  const options = [];
-  const seen = new Set();
-  const add = (markup, index) => {
-    const tag = firstMatch(markup, /<(?:li|a|button|div)\b[^>]*>/i);
-    const anchor = firstMatch(markup, /<a\b[^>]*>/i);
-    const label = cleanText(markup).slice(0, 48)
-      || attribute(tag, "data-server")
-      || attribute(tag, "title")
-      || ("Server " + (index + 1));
-    const raw = attribute(tag, "data-embed") || attribute(tag, "data-src")
-      || attribute(tag, "data-url") || attribute(tag, "data-link")
-      || attribute(tag, "data-iframe") || attribute(tag, "data-href")
-      || attribute(anchor, "data-embed") || attribute(anchor, "data-src")
-      || attribute(anchor, "href");
-    let url = safeEmbedUrl(raw, baseUrl);
-    if (!url) {
-      const onclick = attribute(tag, "onclick") + " " + attribute(anchor, "onclick");
-      const match = onclick.match(/https?:\/\/[^'"\s)]+/)
-        || onclick.match(/(?:src|url|embed)\s*[:=]\s*['"]([^'"]+)['"]/i);
-      if (match) url = safeEmbedUrl(match[1] || match[0], baseUrl);
-    }
-    const key = url || (label + ":" + index);
-    if (seen.has(key)) return;
-    seen.add(key);
-    if (url || /server|player|mirror|embed/i.test(label)) {
-      options.push({ label: label.slice(0, 48), url, index, requiresClick: !url });
-    }
-  };
-  let index = 0;
-  const listItems = String(html || "").match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || [];
-  for (const item of listItems) {
-    if (/playeroptions|player-options|server|mirror|embed/i.test(item)) add(item, index++);
-  }
-  if (!options.length) {
-    const tags = String(html || "").match(/<(?:a|button|div)\b[^>]*(?:data-server|data-embed|data-src|data-url|server-option|server-item)[^>]*>/gi) || [];
-    for (const tag of tags) add(tag, index++);
-  }
-  return options.slice(0, 12);
-}
-
-function parseDynamicPlayerOptions(markup) {
-  const options = [];
-  const seen = new Set();
-  const anchors = String(markup || "").match(/<a\b[^>]*\bdata-hash=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
-  for (const tag of anchors) {
-    const hash = attribute(tag, "data-hash").trim();
-    const label = cleanText(tag).slice(0, 48);
-    if (!/^[A-Za-z0-9._~+/-]{8,256}={0,2}$/.test(hash) || !label || seen.has(hash)) continue;
-    seen.add(hash);
-    options.push({ label, hash, index: options.length, requiresClick: true });
-    if (options.length >= 12) break;
-  }
-  return options;
-}
-
-async function fetchEpisodeServerOptions(html, finalUrl) {
-  const container = firstMatch(html, /<div\b[^>]*\bid=["']as-servers["'][^>]*>/i);
-  const episodeId = attribute(container, "data-episode").trim();
-  const fallback = parsePlayerOptions(html, finalUrl);
-  if (!/^\d{1,12}$/.test(episodeId)) return { episodeId: "", servers: fallback };
-  const endpoint = new URL("/api/theme/episode/servers", finalUrl);
-  endpoint.searchParams.set("episodeId", episodeId);
-  try {
-    const response = await fetchSourcePage(endpoint.href);
-    const payload = JSON.parse(response.html);
-    const servers = payload?.status === true ? parseDynamicPlayerOptions(payload.html) : [];
-    return { episodeId, servers: servers.length ? servers : fallback };
-  } catch {
-    return { episodeId, servers: fallback };
-  }
-}
-
-async function fetchEpisodeServerSource(hash) {
-  const value = String(hash || "").trim();
-  if (!/^[A-Za-z0-9._~+/-]{8,256}={0,2}$/.test(value)) {
-    return json({ ok: false, error: "Identitas server tidak valid." }, 400);
-  }
-  const endpoint = new URL("/api/theme/episode/source", SOURCE_ORIGIN);
-  endpoint.searchParams.set("get", value);
-  const response = await fetchSourcePage(endpoint.href);
-  let payload;
-  try { payload = JSON.parse(response.html); }
-  catch { return json({ ok: false, error: "Sumber server tidak mengembalikan data JSON." }, 502); }
-  const url = safeEmbedUrl(payload?.url, SOURCE_ORIGIN);
-  if (payload?.status !== true || !url) {
-    return json({ ok: false, error: "Alamat pemutar dari server tidak tersedia." }, 502);
-  }
-  return json({ ok: true, url, type: String(payload.type || "iframe").slice(0, 24) });
-}
-
-async function fetchSourceImage(rawUrl) {
-  let currentUrl = sourceUrl(rawUrl);
-  if (!currentUrl) return new Response("URL gambar tidak diizinkan.", { status: 400 });
-  let response = null;
-  for (let redirects = 0; redirects <= 3; redirects++) {
-    response = await fetch(currentUrl, {
-      method: "GET",
-      redirect: "manual",
-      headers: {
-        "accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
-        "referer": new URL(currentUrl).origin + "/",
-        "user-agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
-      },
-      signal: AbortSignal.timeout(10000)
-    });
-    if (response.status < 300 || response.status >= 400) break;
-    const location = response.headers.get("location");
-    await response.body?.cancel().catch(() => {});
-    const nextUrl = location ? sourceUrl(location, currentUrl) : "";
-    if (!nextUrl || redirects === 3) return new Response("Redirect gambar tidak diizinkan.", { status: 502 });
-    currentUrl = nextUrl;
-  }
-  if (!response || !response.ok || !response.body) return new Response("Gambar sumber tidak tersedia.", { status: response?.status || 502 });
-  const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
-  if (!contentType.startsWith("image/")) {
-    await response.body.cancel().catch(() => {});
-    return new Response("Sumber tidak mengirim gambar.", { status: 415 });
-  }
-  const length = Number(response.headers.get("content-length") || 0);
-  if (length > 12 * 1024 * 1024) {
-    await response.body.cancel().catch(() => {});
-    return new Response("Gambar terlalu besar.", { status: 413 });
-  }
-  let received = 0;
-  const body = response.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      received += chunk.byteLength;
-      if (received > 12 * 1024 * 1024) {
-        controller.error(new Error("Gambar terlalu besar."));
-        return;
-      }
-      controller.enqueue(chunk);
-    }
-  }));
-  return new Response(body, {
-    status: 200,
-    headers: {
-      "content-type": contentType,
-      "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
-      "x-content-type-options": "nosniff",
-      "access-control-allow-origin": "*"
-    }
-  });
-}
-
-async function fetchSourcePage(url) {
-  let currentUrl = sourceUrl(url);
-  if (!currentUrl) throw new Error("URL sumber tidak diizinkan.");
-  let response = null;
-  for (let redirects = 0; redirects <= 3; redirects++) {
-    response = await fetch(currentUrl, {
-      method: "GET",
-      redirect: "manual",
-      headers: {
-        "accept": "text/html,application/xhtml+xml",
-        "user-agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-      },
-      signal: AbortSignal.timeout(12000)
-    });
-    if (response.status < 300 || response.status >= 400) break;
-    const location = response.headers.get("location");
-    await response.body?.cancel().catch(() => {});
-    const nextUrl = location ? sourceUrl(location, currentUrl) : "";
-    if (!nextUrl) throw new Error("Sumber mengalihkan permintaan ke domain yang tidak diizinkan.");
-    if (redirects === 3) throw new Error("Terlalu banyak pengalihan dari situs sumber.");
-    currentUrl = nextUrl;
-  }
-  if (!response) throw new Error("Situs sumber tidak merespons.");
-  const finalUrl = new URL(currentUrl);
-  if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
-    throw new Error("Situs sumber merespons HTTP " + response.status + ".");
-  }
-  const html = await response.text();
-  if (html.length > 4_000_000) throw new Error("Halaman sumber terlalu besar untuk diproses.");
-  return { html, finalUrl: finalUrl.href };
-}
+const GENRES = [
+  { name: "Action", slug: "action" },
+  { name: "Adventure", slug: "adventure" },
+  { name: "Comedy", slug: "comedy" },
+  { name: "Drama", slug: "drama" },
+  { name: "Fantasy", slug: "fantasy" },
+  { name: "Horror", slug: "horror" },
+  { name: "Mystery", slug: "mystery" },
+  { name: "Psychological", slug: "psychological" },
+  { name: "Romance", slug: "romance" },
+  { name: "Sci-Fi", slug: "sci-fi" },
+  { name: "Slice of Life", slug: "slice-of-life" },
+  { name: "Sports", slug: "sports" },
+  { name: "Supernatural", slug: "supernatural" },
+  { name: "Thriller", slug: "thriller" }
+];
+const OFFICIAL_CHANNELS = {
+  anime: [
+    { id: "UCGbshtvS9t-8CW11W7TooQg", name: "Muse Asia" },
+    { id: "UCxxnxya_32jcKj4yN1_kD7A", name: "Muse Indonesia" },
+    { id: "UC0wNSTMWIL3qaorLx0jie6A", name: "Ani-One Asia" }
+  ],
+  donghua: [
+    { id: "UCQFyMGc6h30NMCd6HCk0ZPA", name: "Made By Bilibili" },
+    { id: "UCcYw1UUwxjIMYfvmdQrcyUA", name: "YOUKU Animation" },
+    { id: "UCQe8YEJaNoqWQCiw0p6XjXg", name: "iQIYI Animation" }
+  ]
+};
+const CATALOG_QUERY = [
+  "query ($page: Int, $perPage: Int, $search: String, $country: CountryCode, $genre: [String], $sort: [MediaSort]) {",
+  " Page(page: $page, perPage: $perPage) {",
+  "  pageInfo { currentPage hasNextPage total }",
+  "  media(type: ANIME, countryOfOrigin: $country, isAdult: false, search: $search, genre_in: $genre, sort: $sort) {",
+  "   id title { romaji english native } coverImage { extraLarge large medium }",
+  "   description(asHtml: false) episodes status seasonYear averageScore genres format",
+  "   countryOfOrigin siteUrl isLicensed externalLinks { site url type } trailer { site id }",
+  "  }",
+  " }",
+  "}"
+].join(" ");
+const DETAIL_QUERY = [
+  "query ($id: Int!) {",
+  " Media(id: $id, type: ANIME) {",
+  "  id title { romaji english native } coverImage { extraLarge large medium }",
+  "  description(asHtml: false) episodes status seasonYear averageScore genres format",
+  "  countryOfOrigin siteUrl isLicensed externalLinks { site url type } trailer { site id }",
+  " }",
+  "}"
+].join(" ");
+const SCHEDULE_QUERY = [
+  "query ($page: Int, $perPage: Int, $after: Int, $before: Int) {",
+  " Page(page: $page, perPage: $perPage) {",
+  "  airingSchedules(airingAt_greater: $after, airingAt_lesser: $before, sort: TIME) {",
+  "   airingAt episode media { id countryOfOrigin title { romaji english native } coverImage { medium large } siteUrl format }",
+  "  }",
+  " }",
+  "}"
+].join(" ");
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "cache-control": status === 200 ? "public, max-age=90, stale-while-revalidate=180" : "no-store",
-      "x-content-type-options": "nosniff"
+      "cache-control": status === 200 ? "public, max-age=60, stale-while-revalidate=180" : "no-store",
+      "x-content-type-options": "nosniff",
+      "access-control-allow-origin": "*"
     }
   });
 }
 
-export async function handleDonghuaApi(request) {
+function normalizedType(raw) {
+  const value = String(raw || "donghua").trim().toLowerCase();
+  return value === "anime" ? "anime" : value === "donghua" ? "donghua" : "";
+}
+
+function countryForType(type) {
+  return type === "anime" ? "JP" : "CN";
+}
+
+function genreForSlug(raw) {
+  const slug = String(raw || "").trim().toLowerCase();
+  const item = GENRES.find(genre => genre.slug === slug);
+  return item ? item.name : "";
+}
+
+function safeHttpsUrl(raw, allowedHosts) {
+  try {
+    const url = new URL(String(raw || ""));
+    if (url.protocol !== "https:" || url.username || url.password || !url.hostname) return "";
+    const host = url.hostname.toLowerCase().replace(/\.$/, "");
+    const allowed = Array.from(allowedHosts || []).some(root => host === root || host.endsWith("." + root));
+    return allowed ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function safeStreamingUrl(raw) {
+  return safeHttpsUrl(raw, STREAMING_HOSTS);
+}
+
+function stripMarkup(value) {
+  return String(value || "")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/p>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, "\"")
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/[ \t\r\n]+/g, " ")
+    .trim();
+}
+
+function displayTitle(media) {
+  const title = media?.title || {};
+  return String(title.english || title.romaji || title.native || "Tanpa judul").trim();
+}
+
+function providerLinks(media) {
+  const links = Array.isArray(media?.externalLinks) ? media.externalLinks : [];
+  const seen = new Set();
+  return links.filter(link => {
+    if (String(link?.type || "").toUpperCase() !== "STREAMING") return false;
+    const url = safeStreamingUrl(link?.url);
+    if (!url || seen.has(url)) return false;
+    seen.add(url);
+    return true;
+  }).map(link => ({
+    site: String(link.site || "Platform resmi").slice(0, 80),
+    url: safeStreamingUrl(link.url)
+  }));
+}
+
+function trailerInfo(media) {
+  const trailer = media?.trailer;
+  if (!trailer || String(trailer.site || "").toLowerCase() !== "youtube") return null;
+  const id = String(trailer.id || "").trim();
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return null;
+  return { site: "youtube", id, url: "https://www.youtube.com/watch?v=" + id };
+}
+
+function normalizeMedia(media, type) {
+  const title = displayTitle(media);
+  const image = String(media?.coverImage?.extraLarge || media?.coverImage?.large || media?.coverImage?.medium || "");
+  const id = Number(media?.id);
+  if (!Number.isSafeInteger(id) || id <= 0 || !title || !image.startsWith("https://")) return null;
+  const status = String(media?.status || "").replace(/_/g, " ").toLowerCase();
+  const format = String(media?.format || "").replace(/_/g, " ").toUpperCase();
+  const episodes = Number(media?.episodes) || 0;
+  const country = type === "anime" ? "Jepang" : "Tiongkok";
+  const siteUrl = safeHttpsUrl(media?.siteUrl, ["anilist.co"]) || ("https://anilist.co/anime/" + id);
+  const synopsis = stripMarkup(media?.description).slice(0, 1800);
+  const score = Number(media?.averageScore) || 0;
+  return {
+    id: String(id),
+    title,
+    latestTitle: [format, status].filter(Boolean).join(" · ") || (type === "anime" ? "Anime" : "Donghua"),
+    image,
+    pageUrl: siteUrl,
+    seriesUrl: siteUrl,
+    episodeUrl: "",
+    episode: episodes > 0 ? episodes + " episode" : "Jumlah episode belum diketahui",
+    language: country,
+    type: type === "anime" ? "Anime" : "Donghua",
+    isEpisode: false,
+    year: Number(media?.seasonYear) || 0,
+    status: String(media?.status || ""),
+    rating: score ? (score / 10).toFixed(1) : "",
+    synopsis,
+    genres: Array.isArray(media?.genres) ? media.genres.slice(0, 12) : [],
+    countryOfOrigin: String(media?.countryOfOrigin || countryForType(type)),
+    isLicensed: media?.isLicensed === true,
+    watchProviders: providerLinks(media),
+    trailer: trailerInfo(media),
+    source: "AniList"
+  };
+}
+
+async function fetchGraphQL(query, variables) {
+  const response = await fetch(ANILIST_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "accept": "application/json",
+      "user-agent": "ARYANZZ-Tube/1.0 (catalog metadata)"
+    },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(12000),
+    cache: "no-store"
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload || payload.errors?.length) {
+    const message = payload?.errors?.[0]?.message || ("AniList merespons HTTP " + response.status + ".");
+    throw new Error(String(message).slice(0, 180));
+  }
+  return payload.data || {};
+}
+
+function cacheRead(key) {
+  const entry = CACHE.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.savedAt > entry.ttl) {
+    CACHE.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function cacheWrite(key, value, ttl = CACHE_TTL_MS) {
+  if (CACHE.size > 300) {
+    const oldest = CACHE.keys().next().value;
+    if (oldest) CACHE.delete(oldest);
+  }
+  CACHE.set(key, { value, savedAt: Date.now(), ttl });
+  return value;
+}
+
+function isoDurationSeconds(value) {
+  const match = String(value || "").match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+  if (!match) return 0;
+  return (Number(match[1]) || 0) * 3600 + (Number(match[2]) || 0) * 60 + (Number(match[3]) || 0);
+}
+
+function durationLabel(seconds) {
+  const value = Math.max(0, Number(seconds) || 0);
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  const remaining = value % 60;
+  return hours > 0
+    ? hours + ":" + String(minutes).padStart(2, "0") + ":" + String(remaining).padStart(2, "0")
+    : minutes + ":" + String(remaining).padStart(2, "0");
+}
+
+function episodeNumber(title, fallback) {
+  const text = String(title || "");
+  const match = text.match(/(?:episode|ep\.?|e)\s*0*(\d{1,4})/i) || text.match(/第\s*(\d{1,4})\s*集/);
+  return match ? match[1] : String(fallback);
+}
+
+function regionAllowsIndonesia(details) {
+  const restriction = details?.contentDetails?.regionRestriction;
+  if (!restriction) return true;
+  const allowed = Array.isArray(restriction.allowed) ? restriction.allowed : null;
+  const blocked = Array.isArray(restriction.blocked) ? restriction.blocked : [];
+  if (blocked.includes("ID")) return false;
+  return !allowed || allowed.includes("ID");
+}
+
+function officialSearchChannels(type) {
+  return OFFICIAL_CHANNELS[type] || [];
+}
+
+async function searchOfficialChannel(channel, queryTitle, apiKey) {
+  const endpoint = new URL("https://www.googleapis.com/youtube/v3/search");
+  endpoint.searchParams.set("part", "snippet");
+  endpoint.searchParams.set("type", "video");
+  endpoint.searchParams.set("channelId", channel.id);
+  endpoint.searchParams.set("q", queryTitle);
+  endpoint.searchParams.set("maxResults", "25");
+  endpoint.searchParams.set("order", "relevance");
+  endpoint.searchParams.set("regionCode", "ID");
+  endpoint.searchParams.set("safeSearch", "moderate");
+  endpoint.searchParams.set("videoEmbeddable", "true");
+  endpoint.searchParams.set("videoSyndicated", "true");
+  endpoint.searchParams.set("key", apiKey);
+  let candidates = [];
+  try {
+    const response = await fetch(endpoint.href, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(data?.items)) return [];
+    candidates = data.items.map(item => ({
+      videoId: String(item?.id?.videoId || ""),
+      channelId: String(item?.snippet?.channelId || ""),
+      channel: channel.name,
+      searchTitle: String(item?.snippet?.title || ""),
+      publishedAt: String(item?.snippet?.publishedAt || ""),
+      thumbnail: String(item?.snippet?.thumbnails?.maxres?.url || item?.snippet?.thumbnails?.high?.url || item?.snippet?.thumbnails?.medium?.url || "")
+    })).filter(item => /^[A-Za-z0-9_-]{11}$/.test(item.videoId) && item.channelId === channel.id);
+  } catch {
+    return [];
+  }
+  if (!candidates.length) return [];
+  const endpointDetails = new URL("https://www.googleapis.com/youtube/v3/videos");
+  endpointDetails.searchParams.set("part", "snippet,contentDetails,status");
+  endpointDetails.searchParams.set("id", candidates.map(item => item.videoId).join(","));
+  endpointDetails.searchParams.set("key", apiKey);
+  let details = [];
+  try {
+    const response = await fetch(endpointDetails.href, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => null);
+    if (response.ok && Array.isArray(data?.items)) details = data.items;
+  } catch {}
+  const detailById = new Map(details.map(item => [String(item.id), item]));
+  const rejectedTitle = /\b(trailer|teaser|preview|opening|ending|amv|promo|shorts|members?\s+only|ultra|vip)\b/i;
+  const result = [];
+  for (const candidate of candidates) {
+    const detail = detailById.get(candidate.videoId);
+    if (!detail || detail.status?.privacyStatus !== "public" || detail.status?.embeddable !== true) continue;
+    if (detail.status?.madeForKids === true || detail.contentDetails?.contentRating?.ytRating === "ytAgeRestricted") continue;
+    if (!regionAllowsIndonesia(detail)) continue;
+    const videoTitle = String(detail.snippet?.title || candidate.searchTitle || "").trim();
+    if (!videoTitle || rejectedTitle.test(videoTitle)) continue;
+    const seconds = isoDurationSeconds(detail.contentDetails?.duration);
+    if (seconds < 300) continue;
+    const description = String(detail.snippet?.description || "");
+    const titleWords = queryTitle.toLowerCase().split(/\s+/).filter(word => word.length >= 3);
+    const searchable = (videoTitle + " " + description).toLowerCase();
+    if (titleWords.length && !titleWords.some(word => searchable.includes(word))) continue;
+    result.push({
+      number: episodeNumber(videoTitle, result.length + 1),
+      title: videoTitle,
+      videoId: candidate.videoId,
+      url: "https://www.youtube.com/watch?v=" + candidate.videoId,
+      thumbnail: String(detail.snippet?.thumbnails?.maxres?.url || detail.snippet?.thumbnails?.high?.url || candidate.thumbnail || ""),
+      date: String(detail.snippet?.publishedAt || candidate.publishedAt || ""),
+      language: "YouTube resmi",
+      channel: candidate.channel,
+      provider: candidate.channel,
+      duration: durationLabel(seconds),
+      embeddable: true,
+      region: "ID"
+    });
+  }
+  result.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return result.slice(0, 24);
+}
+
+async function fetchOfficialVideos(title, type, apiKey) {
+  const queryTitle = String(title || "").trim().slice(0, 120);
+  if (!queryTitle || !apiKey) return [];
+  const cacheKey = "official-videos:" + type + ":" + queryTitle.toLowerCase();
+  const cached = cacheRead(cacheKey);
+  if (cached) return cached;
+  // Query distributors one at a time. Stop as soon as a valid official source
+  // is found so a single detail view does not spend quota across every channel.
+  for (const channel of officialSearchChannels(type)) {
+    const videos = await searchOfficialChannel(channel, queryTitle, apiKey);
+    if (videos.length) return cacheWrite(cacheKey, videos, 15 * 60 * 1000);
+  }
+  return cacheWrite(cacheKey, [], 2 * 60 * 1000);
+}
+
+function fallbackOfficialChannels(title, type) {
+  const query = encodeURIComponent(String(title || ""));
+  return officialSearchChannels(type).map(channel => ({
+    site: channel.name,
+    url: "https://www.youtube.com/channel/" + channel.id,
+    searchUrl: "https://www.youtube.com/results?search_query=" + encodeURIComponent(String(title || "") + " " + channel.name),
+    note: "Kanal distributor resmi; ketersediaan judul mengikuti wilayah dan lisensi."
+  }));
+}
+
+async function catalogResponse(requestUrl) {
+  const type = normalizedType(requestUrl.searchParams.get("type"));
+  if (!type) return json({ ok: false, error: "Jenis katalog harus anime atau donghua." }, 400);
+  const page = Math.max(1, Math.min(100, Number.parseInt(requestUrl.searchParams.get("page") || "1", 10) || 1));
+  const query = String(requestUrl.searchParams.get("q") || "").trim().slice(0, 100);
+  const rawGenre = String(requestUrl.searchParams.get("genre") || "").trim().toLowerCase();
+  const genre = rawGenre ? genreForSlug(rawGenre) : "";
+  if (rawGenre && !genre) return json({ ok: false, error: "Genre tidak dikenal." }, 400);
+  const rawSort = String(requestUrl.searchParams.get("sort") || "").trim().toUpperCase();
+  const sort = query ? ["SEARCH_MATCH"] : (["TRENDING_DESC", "START_DATE_DESC", "UPDATED_AT_DESC"].includes(rawSort) ? [rawSort] : ["POPULARITY_DESC"]);
+  const key = "catalog:" + type + ":" + page + ":" + query.toLowerCase() + ":" + genre + ":" + sort[0];
+  const cached = cacheRead(key);
+  if (cached) return json(cached);
+  const data = await fetchGraphQL(CATALOG_QUERY, {
+    page,
+    perPage: 24,
+    search: query || null,
+    country: countryForType(type),
+    genre: genre ? [genre] : null,
+    sort
+  });
+  const pageData = data.Page || {};
+  const pageInfo = pageData.pageInfo || {};
+  const items = (Array.isArray(pageData.media) ? pageData.media : [])
+    .map(item => normalizeMedia(item, type))
+    .filter(Boolean);
+  const response = {
+    ok: true,
+    provider: "AniList",
+    source: "AniList",
+    sourceAttribution: "Metadata dari AniList. Poster dan artwork tetap dimiliki pemegang hak masing-masing.",
+    type,
+    countryOfOrigin: countryForType(type),
+    page,
+    query,
+    genre: rawGenre,
+    items,
+    hasMore: pageInfo.hasNextPage === true,
+    total: Number(pageInfo.total) || items.length,
+    updatedAt: new Date().toISOString()
+  };
+  return json(cacheWrite(key, response));
+}
+
+async function detailResponse(requestUrl, env) {
+  const type = normalizedType(requestUrl.searchParams.get("type"));
+  const id = Number.parseInt(requestUrl.searchParams.get("id") || "", 10);
+  if (!type || !Number.isSafeInteger(id) || id <= 0) {
+    return json({ ok: false, error: "ID judul dan jenis katalog tidak valid." }, 400);
+  }
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
+  const key = "detail:" + type + ":" + id + ":" + (apiKey ? "with-official-video-search" : "metadata-only");
+  const cached = cacheRead(key);
+  if (cached) return json(cached);
+  const data = await fetchGraphQL(DETAIL_QUERY, { id });
+  const media = data.Media;
+  if (!media || Number(media.id) !== id || String(media.countryOfOrigin || "") !== countryForType(type)) {
+    return json({ ok: false, error: "Judul tidak ditemukan pada katalog yang dipilih." }, 404);
+  }
+  const normalized = normalizeMedia(media, type);
+  if (!normalized) return json({ ok: false, error: "Metadata judul tidak lengkap." }, 502);
+  const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
+  const channels = fallbackOfficialChannels(normalized.title, type);
+  const response = {
+    ok: true,
+    provider: "AniList + kanal distributor resmi",
+    source: "AniList",
+    sourceAttribution: "Metadata dari AniList; video hanya dari kanal distributor resmi yang diizinkan untuk embed di YouTube.",
+    ...normalized,
+    episodes,
+    count: episodes.length,
+    total: episodes.length,
+    episodeCount: Number(media.episodes) || 0,
+    watchProviders: normalized.watchProviders,
+    officialChannels: channels,
+    trailer: normalized.trailer,
+    streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
+  };
+  return json(cacheWrite(key, response, 10 * 60 * 1000));
+}
+
+async function scheduleResponse() {
+  const now = Math.floor(Date.now() / 1000);
+  const data = await fetchGraphQL(SCHEDULE_QUERY, {
+    page: 1,
+    perPage: 50,
+    after: now,
+    before: now + 7 * 24 * 60 * 60
+  });
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    .map(day => ({ day, items: [] }));
+  const schedules = data.Page?.airingSchedules || [];
+  for (const airing of schedules) {
+    const media = airing?.media;
+    const country = String(media?.countryOfOrigin || "");
+    if (!media || !["JP", "CN"].includes(country)) continue;
+    const id = Number(media.id);
+    const releaseAt = Number(airing.airingAt) || 0;
+    if (!Number.isSafeInteger(id) || id <= 0 || !releaseAt) continue;
+    const localDate = new Date((releaseAt + 7 * 3600) * 1000);
+    const dayIndex = localDate.getUTCDay();
+    const type = country === "CN" ? "donghua" : "anime";
+    days[dayIndex].items.push({
+      id: String(id),
+      type,
+      title: displayTitle(media),
+      image: String(media.coverImage?.large || media.coverImage?.medium || ""),
+      episode: String(airing.episode || ""),
+      releaseAt,
+      seriesUrl: "https://anilist.co/anime/" + id
+    });
+  }
+  for (const day of days) day.items.sort((a, b) => a.releaseAt - b.releaseAt);
+  const total = days.reduce((sum, day) => sum + day.items.length, 0);
+  return json({
+    ok: true,
+    provider: "AniList",
+    source: "AniList",
+    days,
+    total,
+    updatedAt: new Date().toISOString()
+  });
+}
+
+async function imageResponse(requestUrl) {
+  const raw = String(requestUrl.searchParams.get("url") || "").trim();
+  const imageUrl = safeHttpsUrl(raw, Array.from(IMAGE_HOSTS));
+  if (!imageUrl) return new Response("URL gambar tidak diizinkan.", { status: 400 });
+  try {
+    const response = await fetch(imageUrl, {
+      headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" },
+      signal: AbortSignal.timeout(9000),
+      redirect: "follow",
+      cache: "public"
+    });
+    const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+    if (!response.ok || !contentType.startsWith("image/")) {
+      await response.body?.cancel().catch(() => {});
+      return new Response("Artwork tidak tersedia.", { status: 502 });
+    }
+    return new Response(response.body, {
+      status: 200,
+      headers: {
+        "content-type": contentType,
+        "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": "*"
+      }
+    });
+  } catch {
+    return new Response("Artwork tidak dapat dimuat.", { status: 502 });
+  }
+}
+
+export async function handleDonghuaApi(request, env = {}) {
   const requestUrl = new URL(request.url);
   if (request.method !== "GET") return json({ ok: false, error: "Metode tidak didukung." }, 405);
   try {
-    if (requestUrl.pathname === "/api/donghua/catalog") {
-      const page = Math.max(1, Math.min(100, Number.parseInt(requestUrl.searchParams.get("page") || "1", 10) || 1));
-      const query = String(requestUrl.searchParams.get("q") || "").trim().slice(0, 100);
-      const rawGenre = String(requestUrl.searchParams.get("genre") || "").trim().toLowerCase();
-      const genre = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawGenre) ? rawGenre : "";
-      if (rawGenre && !genre) return json({ ok: false, error: "Genre tidak valid." }, 400);
-      const source = new URL(query ? "/search" : (genre ? "/genres/" + genre : "/anime"), SOURCE_ORIGIN);
-      if (query) source.searchParams.set("s", query);
-      else if (!genre) source.searchParams.set("order", "update");
-      if (page > 1) source.searchParams.set("page", String(page));
-      const { html, finalUrl } = await fetchSourcePage(source.href);
-      const items = parseCatalogCards(html, finalUrl);
-      return json({
-        ok: true, source: SOURCE_ORIGIN, page, query, genre, items,
-        hasMore: items.length >= 20,
-        updatedAt: new Date().toISOString()
-      });
-    }
-    if (requestUrl.pathname === "/api/donghua/image") {
-      const raw = String(requestUrl.searchParams.get("url") || "").trim();
-      return await fetchSourceImage(raw);
-    }
-    if (requestUrl.pathname === "/api/donghua/servers") {
-      const raw = String(requestUrl.searchParams.get("url") || "").trim();
-      const episodeUrl = sourceUrl(raw);
-      if (!episodeUrl || !/-episode-\d+\/?$/i.test(new URL(episodeUrl).pathname)) {
-        return json({ ok: false, error: "URL episode tidak valid." }, 400);
-      }
-      const { html, finalUrl } = await fetchSourcePage(episodeUrl);
-      const resolved = await fetchEpisodeServerOptions(html, finalUrl);
-      const servers = resolved.servers;
-      return json({
-        ok: true, episodeUrl: finalUrl, episodeId: resolved.episodeId,
-        servers, count: servers.length, updatedAt: new Date().toISOString()
-      });
-    }
-    if (requestUrl.pathname === "/api/donghua/server-source") {
-      const hash = String(requestUrl.searchParams.get("hash") || "").trim();
-      return await fetchEpisodeServerSource(hash);
-    }
-    if (requestUrl.pathname === "/api/donghua/episodes") {
-      const raw = String(requestUrl.searchParams.get("url") || "").trim();
-      const rawSlug = String(requestUrl.searchParams.get("slug") || "").trim().toLowerCase();
-      const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug) ? rawSlug : "";
-      const seriesUrl = slug ? sourceUrl("/anime/" + slug) : sourceUrl(raw);
-      if ((!slug && rawSlug) || !seriesUrl || !new URL(seriesUrl).pathname.startsWith("/anime/")) {
-        return json({ ok: false, error: "URL atau slug serial tidak valid." }, 400);
-      }
-      const { html, finalUrl } = await fetchSourcePage(seriesUrl);
-      const parsed = parseEpisodeList(html, finalUrl);
-      if (!parsed.episodes.length) return json({ ok: false, error: "Daftar episode tidak ditemukan pada halaman serial." }, 404);
-      const page = Math.max(1, Math.min(100, Number.parseInt(requestUrl.searchParams.get("page") || "1", 10) || 1));
-      const limit = Math.max(1, Math.min(24, Number.parseInt(requestUrl.searchParams.get("limit") || "20", 10) || 20));
-      const start = (page - 1) * limit;
-      const episodes = parsed.episodes.slice(start, start + limit);
-      if (requestUrl.searchParams.get("thumbnails") === "1") {
-        await mapLimit(episodes, 4, async episode => {
-          if (episode.thumbnail) return episode.thumbnail;
-          const { html: episodeHtml, finalUrl: episodeFinalUrl } = await fetchSourcePage(episode.url);
-          episode.thumbnail = parseOpenGraphImage(episodeHtml, episodeFinalUrl) || parsed.image;
-          return episode.thumbnail;
-        });
-      }
-      for (const episode of episodes) if (!episode.thumbnail) episode.thumbnail = parsed.image;
-      return json({
-        ok: true, source: SOURCE_ORIGIN, seriesUrl: finalUrl,
-        title: parsed.title, image: parsed.image, synopsis: parsed.synopsis,
-        genres: parsed.genres, status: parsed.status, rating: parsed.rating,
-        year: parsed.year, type: parsed.type, episodes,
-        page, limit, count: episodes.length, total: parsed.episodes.length,
-        hasMore: start + episodes.length < parsed.episodes.length,
-        updatedAt: new Date().toISOString()
-      });
-    }
+    if (requestUrl.pathname === "/api/donghua/catalog") return await catalogResponse(requestUrl);
     if (requestUrl.pathname === "/api/donghua/genres") {
-      return json({ ok: true, genres: GENRES.map(name => ({
-        name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
-      })) });
+      return json({ ok: true, provider: "AniList", genres: GENRES });
     }
-    if (requestUrl.pathname === "/api/donghua/schedule") {
-      const { html, finalUrl } = await fetchSourcePage(SOURCE_ORIGIN + "/schedule");
-      const days = parseSchedule(html, finalUrl);
-      const total = days.reduce((sum, day) => sum + day.items.length, 0);
-      return json({ ok: true, source: SOURCE_ORIGIN, days, total, updatedAt: new Date().toISOString() });
+    if (requestUrl.pathname === "/api/donghua/episodes") return await detailResponse(requestUrl, env);
+    if (requestUrl.pathname === "/api/donghua/schedule") return await scheduleResponse();
+    if (requestUrl.pathname === "/api/donghua/image") return await imageResponse(requestUrl);
+    if (requestUrl.pathname === "/api/donghua/servers" || requestUrl.pathname === "/api/donghua/server-source") {
+      return json({ ok: false, error: "Server pihak ketiga tidak digunakan. Pilih video dari kanal distributor resmi." }, 410);
     }
-    return json({ ok: false, error: "Endpoint donghua tidak ditemukan." }, 404);
+    return json({ ok: false, error: "Endpoint katalog tidak ditemukan." }, 404);
   } catch (error) {
     return json({
       ok: false,
-      error: String(error?.message || "Sumber donghua belum dapat diakses.").slice(0, 220),
+      provider: "AniList",
+      error: String(error?.message || "Katalog belum dapat diakses.").slice(0, 180),
       retryable: true
     }, 502);
   }
 }
 
-export { parseCatalogCards, parseEpisodeList, parseSchedule, parseSeriesMetadata, parsePlayerOptions, GENRES };
+export { GENRES, OFFICIAL_CHANNELS, normalizeMedia, isoDurationSeconds, regionAllowsIndonesia };
