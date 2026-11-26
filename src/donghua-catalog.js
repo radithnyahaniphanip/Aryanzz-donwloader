@@ -549,10 +549,18 @@ export async function handleDonghuaApi(request) {
           return episode.thumbnail;
         });
       }
-      // Do not copy the same series poster into every episode card.
-      // Android renders a distinct episode-number artwork tile when no
-      // episode-specific still exists.
-      for (const episode of episodes) if (!episode.thumbnail) episode.thumbnail = "";
+      // Do not copy the same series poster into every episode card. Also
+      // clear repeated stills on this page so Android can render a unique
+      // episode-number artwork tile instead of cloning one thumbnail.
+      const seenEpisodeThumbnails = new Set();
+      for (const episode of episodes) {
+        const thumbnail = String(episode.thumbnail || "").trim();
+        if (!thumbnail || seenEpisodeThumbnails.has(thumbnail)) {
+          episode.thumbnail = "";
+        } else {
+          seenEpisodeThumbnails.add(thumbnail);
+        }
+      }
       return json({
         ok: true, source: SOURCE_ORIGIN, seriesUrl: finalUrl,
         title: parsed.title, image: parsed.image, synopsis: parsed.synopsis,
