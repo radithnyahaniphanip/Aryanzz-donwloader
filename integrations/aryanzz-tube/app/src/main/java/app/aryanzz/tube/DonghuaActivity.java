@@ -3,6 +3,7 @@ package app.aryanzz.tube;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,6 +35,9 @@ public class DonghuaActivity extends Activity {
     private LinearLayout page;
     private LinearLayout toolbar;
     private WebView webView;
+    private WebView playerWebView;
+    private FrameLayout webContainer;
+    private WebChromeClient sharedChromeClient;
     private ProgressBar progress;
     private LinearLayout serverRow;
     private JSONArray serverOptions = new JSONArray();
@@ -104,6 +108,11 @@ public class DonghuaActivity extends Activity {
         refresh.setOnClickListener(v -> {
             if (webView == null) return;
             if (episodePage) {
+                if (playerWebView != null) {
+                    playerWebView.stopLoading();
+                    playerWebView.loadUrl("about:blank");
+                    playerWebView.setVisibility(View.GONE);
+                }
                 playerExtracted = false;
                 playerReady = false;
                 playerProbeCount = 0;
@@ -149,7 +158,7 @@ public class DonghuaActivity extends Activity {
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(webView, true);
 
-        webView.setWebChromeClient(new WebChromeClient() {
+        sharedChromeClient = new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 progress.setProgress(newProgress);
@@ -186,7 +195,8 @@ public class DonghuaActivity extends Activity {
             public void onHideCustomView() {
                 restoreFullscreen(true);
             }
-        });
+        };
+        webView.setWebChromeClient(sharedChromeClient);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -222,9 +232,35 @@ public class DonghuaActivity extends Activity {
             }
         });
 
+        playerWebView = new WebView(this);
+        playerWebView.setBackgroundColor(Color.BLACK);
+        playerWebView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings playerSettings = playerWebView.getSettings();
+        playerSettings.setJavaScriptEnabled(true);
+        playerSettings.setDomStorageEnabled(true);
+        playerSettings.setMediaPlaybackRequiresUserGesture(true);
+        playerSettings.setAllowFileAccess(false);
+        playerSettings.setAllowContentAccess(false);
+        playerSettings.setJavaScriptCanOpenWindowsAutomatically(false);
+        playerSettings.setSupportMultipleWindows(false);
+        playerSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        playerWebView.setWebChromeClient(sharedChromeClient);
+        playerWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                return !"https".equalsIgnoreCase(uri.getScheme());
+            }
+        });
+        CookieManager.getInstance().setAcceptThirdPartyCookies(playerWebView, true);
+        playerWebView.setVisibility(View.GONE);
+
+        webContainer = new FrameLayout(this);
+        webContainer.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        webContainer.addView(playerWebView, new FrameLayout.LayoutParams(-1, -1));
         page.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
-        page.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
+        page.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
     }
@@ -244,7 +280,7 @@ public class DonghuaActivity extends Activity {
                 + "var candidates=Array.from(document.querySelectorAll(selector)).slice(0,6);"
                 + "var options=candidates.map(function(el,index){"
                 + "var a=el.matches('a')?el:el.querySelector('a');"
-                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\\\s+/g,' ').trim().slice(0,32);"
+                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim().slice(0,32);"
                 + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||"
                 + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('href')))||'';"
                 + "if(url&&url.charAt(0)==='#')url='';"
@@ -335,6 +371,7 @@ public class DonghuaActivity extends Activity {
             String normalized = source;
             if (normalized.startsWith("//")) normalized = "https:" + normalized;
             if (!normalized.startsWith("https://")) {
+                if (!normalized.startsWith("/")) normalized = "/" + normalized;
                 normalized = Uri.parse(initialTarget).buildUpon().encodedPath(normalized).build().toString();
             }
             if (isSafePlayerUrl(normalized)) {
@@ -355,7 +392,7 @@ public class DonghuaActivity extends Activity {
     }
 
     private void openPlayerSource(String kind, String source) {
-        if (playerExtracted || !isSafePlayerUrl(source)) return;
+        if (!isSafePlayerUrl(source)) return;
         playerExtracted = true;
         playerReady = true;
         Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
@@ -368,8 +405,9 @@ public class DonghuaActivity extends Activity {
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
-        webView.setVisibility(View.VISIBLE);
-        webView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
+        webView.setVisibility(View.INVISIBLE);
+        playerWebView.setVisibility(View.VISIBLE);
+        playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
     }
 
     private String decodeJavascriptString(String value) {
@@ -493,6 +531,15 @@ public class DonghuaActivity extends Activity {
             webView.removeAllViews();
             webView.destroy();
             webView = null;
+        }
+        if (playerWebView != null) {
+            playerWebView.stopLoading();
+            playerWebView.loadUrl("about:blank");
+            playerWebView.setWebChromeClient(null);
+            playerWebView.setWebViewClient(null);
+            playerWebView.removeAllViews();
+            playerWebView.destroy();
+            playerWebView = null;
         }
         super.onDestroy();
     }
