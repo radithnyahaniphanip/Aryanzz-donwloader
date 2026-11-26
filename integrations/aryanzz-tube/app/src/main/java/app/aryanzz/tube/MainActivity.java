@@ -1413,8 +1413,8 @@ public class MainActivity extends ComponentActivity {
                 accessToken == null ? this::startYoutubeAuthorization : this::disconnectYoutube), lp(-1, 40));
 
         LinearLayout actions = row();
-        addHubTile(actions, "▣", "Koleksi", "Riwayat & simpan", () -> renderTab("library"));
-        addHubTile(actions, "✦", "Style Shop", "Tema profil", this::showStyleShop);
+        addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
+        addHubTile(actions, "✦", "Style Shop", this::showStyleShop);
         LinearLayout.LayoutParams actionsLp = lp(-1, 96);
         actionsLp.topMargin = dp(9);
         body.addView(actions, actionsLp);
