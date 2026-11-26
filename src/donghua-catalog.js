@@ -414,7 +414,7 @@ async function fetchBilibiliJson(path, params = {}) {
 function safeArtwork(raw, hosts) {
   let value = String(raw || "").trim();
   if (value.startsWith("//")) value = "https:" + value;
-  if (/^http:\\/\\//i.test(value)) value = "https://" + value.slice(7);
+  if (value.toLowerCase().startsWith("http://")) value = "https://" + value.slice(7);
   return safeHttpsUrl(value, hosts);
 }
 
@@ -430,7 +430,7 @@ function normalizeBilibiliSeason(item) {
   const id = String(Number(item?.season_id || 0));
   const title = String(item?.title || "").trim();
   const image = safeBilibiliImage(item?.cover);
-  if (!/^[1-9]\\d*$/.test(id) || !title || !image) return null;
+  if (!/^[1-9][0-9]*$/.test(id) || !title || !image) return null;
   const pageUrl = safeHttpsUrl(item?.link, ["bilibili.com"]) || ("https://www.bilibili.com/bangumi/play/ss" + id);
   const firstEpisodeId = String(item?.first_ep?.ep_id || "");
   const isFinished = Number(item?.is_finish) === 1;
@@ -442,7 +442,7 @@ function normalizeBilibiliSeason(item) {
     image,
     pageUrl,
     seriesUrl: pageUrl,
-    episodeUrl: /^[1-9]\\d*$/.test(firstEpisodeId) ? "https://www.bilibili.com/bangumi/play/ep" + firstEpisodeId : pageUrl,
+    episodeUrl: /^[1-9][0-9]*$/.test(firstEpisodeId) ? "https://www.bilibili.com/bangumi/play/ep" + firstEpisodeId : pageUrl,
     episode: String(item?.index_show || (isFinished ? "Selesai" : "Episode terbaru")),
     language: "Tiongkok",
     type: "Donghua",
@@ -466,13 +466,13 @@ function normalizeKitsuMedia(item, included = []) {
   const title = String(titles.en || titles.en_jp || attributes.canonicalTitle || titles.ja_jp || "").trim();
   const image = safeKitsuImage(attributes.posterImage?.original || attributes.posterImage?.large || attributes.coverImage?.original || "");
   const id = String(item?.id || "");
-  if (!/^[1-9]\\d*$/.test(id) || !title || !image) return null;
+  if (!/^[1-9][0-9]*$/.test(id) || !title || !image) return null;
   const includedById = new Map((Array.isArray(included) ? included : []).map(entry => [String(entry?.id || ""), entry]));
   const genreRelations = item?.relationships?.genres?.data || [];
   const genres = genreRelations.map(entry => includedById.get(String(entry?.id || "")))
     .filter(Boolean).map(entry => String(entry.attributes?.name || "").trim()).filter(Boolean).slice(0, 12);
   const startDate = String(attributes.startDate || "");
-  const yearMatch = startDate.match(/^(\\d{4})/);
+  const yearMatch = startDate.match(/^([0-9]{4})/);
   const averageRating = Number(attributes.averageRating || 0);
   const score = averageRating > 0 ? (averageRating / 10).toFixed(1) : "";
   const episodeCount = Number(attributes.episodeCount || 0);
@@ -617,7 +617,7 @@ async function bilibiliDetailResponse(id) {
     const cid = Number(episode?.cid || 0);
     const epId = String(episode?.ep_id || episode?.id || "");
     const pageUrl = safeHttpsUrl(episode?.share_url || episode?.link, ["bilibili.com"]) ||
-      (/^[1-9]\\d*$/.test(epId) ? "https://www.bilibili.com/bangumi/play/ep" + epId : "");
+      (/^[1-9][0-9]*$/.test(epId) ? "https://www.bilibili.com/bangumi/play/ep" + epId : "");
     const restricted = Number(episode?.rights?.area_limit || 0) > 0 ||
       /大会员|会员|vip/i.test(String(episode?.badge || "")) || episode?.showDrmLoginDialog === true;
     const embeddable = /^[A-Za-z0-9_-]{12}$/.test(bvid) && cid > 0 && !restricted;
@@ -724,7 +724,7 @@ async function bilibiliScheduleResponse() {
       for (const episode of Array.isArray(day?.episodes) ? day.episodes : []) {
         const seasonId = String(episode?.season_id || "");
         const episodeId = String(episode?.episode_id || "");
-        if (!/^[1-9]\\d*$/.test(seasonId)) continue;
+        if (!/^[1-9][0-9]*$/.test(seasonId)) continue;
         target.items.push({
           id: seasonId,
           type: group.type,
@@ -733,7 +733,7 @@ async function bilibiliScheduleResponse() {
           episode: String(episode?.pub_index || ""),
           releaseAt: Number(episode?.pub_ts || day?.date_ts || 0),
           seriesUrl: "https://www.bilibili.com/bangumi/play/ss" + seasonId,
-          episodeUrl: /^[1-9]\\d*$/.test(episodeId) ? "https://www.bilibili.com/bangumi/play/ep" + episodeId : ""
+          episodeUrl: /^[1-9][0-9]*$/.test(episodeId) ? "https://www.bilibili.com/bangumi/play/ep" + episodeId : ""
         });
         total++;
       }
