@@ -134,6 +134,7 @@ assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur t
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
+assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("homeFallbackQueryIndex = HOME_FALLBACK_QUERIES.length"), "Home feed must stop repeating fallback categories after server pagination is exhausted");
 assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && app.includes('addNavItem("search", "⌕", "Cari")') && app.includes('addNavItem("donghua", "◈", "Donghua")') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes("settingsMenuButton = action(\"⚙\""), "Native bottom navigation must keep Home, Search, Donghua, Library and Profile separate");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video atau channel YouTube…")') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "Global search must be limited to Home and YouTube Search, not Profile or Donghua");
