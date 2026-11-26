@@ -125,12 +125,13 @@ assert_text("Pencarian YouTube")
 # Home is the only bottom-navigation destination; settings opens the hub.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
-for item in ["Donghua", "Channel", "Profil", "Koleksi", "Studio", "Pengaturan", "Jadwal", "Nobar"]:
+for item in ["Donghua", "Channel", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
     assert_text(item)
 
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Anime dan Donghua")
+assert_text("Jadwal tayang")
 # Search immediately after opening Donghua, while its first catalogue request may
 # still be in flight. The newer query must supersede that initial request.
 search("Pencarian Anime dan Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
@@ -145,6 +146,8 @@ back_to("Pusat Pengaturan")
 
 tap_desc("Profil")
 assert_text("Profil")
+assert_text("Masuk")
+assert_text("Daftar")
 assert_text("Hadiah harian")
 back_to("Pusat Pengaturan")
 
@@ -152,17 +155,20 @@ tap_desc("Pengaturan")
 assert_text("Pengaturan")
 assert_text("Mode Lite")
 assert_text("Hemat baterai")
+assert_text("Preview Lite")
+assert_text("Preview baterai")
+assert_text("Tekstur latar")
 assert_text("AMOLED")
 back_to("Pusat Pengaturan")
 
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
-assert_text("Rekomendasi video YouTube dan Shorts.")
+assert_text("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
 wait_for_visible_text_containing("PILIHAN ARYANZZ", 30)
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 wait_for_visible_text_containing("MiawAug", 25)
-back_to("Rekomendasi video YouTube dan Shorts.")
+back_to("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
 
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
