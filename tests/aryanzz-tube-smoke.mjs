@@ -229,7 +229,7 @@ assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.i
 
 
 for (const feature of [
-  'private void tubeTodayKey()',
+  'private String tubeTodayKey()',
   'private void claimDailyCheckin()',
   'private void addTubeQuestCard(',
   'private void claimTubeQuest(',
