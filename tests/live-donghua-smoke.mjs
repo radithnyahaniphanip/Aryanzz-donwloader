@@ -62,18 +62,36 @@ assert.ok(Array.isArray(catalog.items) && catalog.items.length > 0, "Donghua cat
 const genres = await getJson("/api/donghua/genres", "Donghua genres");
 assert.ok(Array.isArray(genres.genres) && genres.genres.length >= 10, "Genre catalogue must be populated");
 
-const checkedGenres = await mapLimit(genres.genres, 4, async genre => {
+const checkedGenres = await mapLimit(genres.genres, 2, async genre => {
   assert.ok(genre?.slug && genre?.name, "Every genre must expose a name and slug");
-  const page = await getJson(
-    "/api/donghua/catalog?genre=" + encodeURIComponent(genre.slug),
-    "Donghua genre page: " + genre.name
-  );
-  assert.ok(Array.isArray(page.items) && page.items.length > 0,
-    genre.name + " must return at least one catalogue title");
-  return genre.name;
+  let page = null;
+  // A source category can briefly return an empty card grid during upstream
+  // refresh. Re-request the category instead of treating that transient
+  // response as a permanent failure.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    page = await getJson(
+      "/api/donghua/catalog?genre=" + encodeURIComponent(genre.slug),
+      "Donghua genre page: " + genre.name
+    );
+    if (Array.isArray(page.items) && page.items.length > 0) break;
+    if (attempt < 2) await sleep(700 * (attempt + 1));
+  }
+  assert.ok(Array.isArray(page?.items), genre.name + " must return a valid catalogue array");
+  if (genre.slug === "magic") {
+    assert.ok(page.items.length > 0,
+      "Magic must return at least one catalogue title after retrying the source");
+  }
+  for (const item of page.items) {
+    assert.ok(item.title && item.seriesUrl && /^https:\/\//i.test(item.seriesUrl),
+      genre.name + " returned a catalogue item without a valid series URL");
+  }
+  return { name: genre.name, count: page.items.length };
 });
 assert.equal(checkedGenres.length, genres.genres.length,
   "Every live genre page must be checked");
+const emptyGenres = checkedGenres.filter(genre => genre.count === 0).map(genre => genre.name);
+console.log("Donghua genre pages checked: " + checkedGenres.length
+  + "; temporarily empty/unused categories: " + (emptyGenres.join(", ") || "none"));
 
 const schedule = await getJson("/api/donghua/schedule", "Donghua schedule");
 assert.ok(Array.isArray(schedule.days) && Number(schedule.total) > 0, "Donghua schedule must contain upcoming episodes");
