@@ -150,6 +150,24 @@ try {
   assert.equal(slugEpisodesJson.count, 2);
   assert.equal(new URL(fetchedUrl).pathname, "/anime/renegade-immortal", "A slug must resolve only under the allowlisted /anime/ path");
 
+  const requestedPaths = [];
+  globalThis.fetch = async (url) => {
+    const parsed = new URL(String(url));
+    requestedPaths.push(parsed.pathname);
+    if (parsed.pathname === "/renegade-immortal-episode-168") {
+      return new Response('<meta property="og:image" content="https://anichin.moe/wp-content/uploads/2026/11/renegade-immortal-episode-168.webp"/>', { status: 200, headers: { "content-type": "text/html" } });
+    }
+    return new Response(seriesHtml, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const thumbnailResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?slug=renegade-immortal&page=1&limit=1&thumbnails=1"));
+  const thumbnailJson = await thumbnailResponse.json();
+  assert.equal(thumbnailResponse.status, 200);
+  assert.equal(thumbnailJson.count, 1);
+  assert.equal(thumbnailJson.total, 2);
+  assert.equal(thumbnailJson.hasMore, true);
+  assert.equal(thumbnailJson.episodes[0].thumbnail, "https://anichin.moe/wp-content/uploads/2026/11/renegade-immortal-episode-168.webp", "Episode cards must use their own public Open Graph thumbnail when available");
+  assert.ok(requestedPaths.includes("/renegade-immortal-episode-168"), "Only the requested episode page should be fetched for its thumbnail");
+
   const episodesResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?url=" + encodeURIComponent("https://anichin.ro/anime/renegade-immortal")));
   const episodesJson = await episodesResponse.json();
   assert.equal(episodesResponse.status, 200);
