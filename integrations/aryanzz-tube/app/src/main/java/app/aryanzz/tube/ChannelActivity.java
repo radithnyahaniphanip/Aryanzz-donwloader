@@ -1,0 +1,409 @@
+package app.aryanzz.tube;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ChannelActivity extends Activity {
+    private static final String API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/channels/detail";
+    private static final int BG = Color.rgb(8, 13, 23);
+    private static final int CARD = Color.rgb(17, 28, 46);
+    private static final int CARD_ALT = Color.rgb(22, 37, 59);
+    private static final int LINE = Color.rgb(40, 59, 85);
+    private static final int TEXT = Color.rgb(242, 247, 255);
+    private static final int MUTED = Color.rgb(157, 174, 198);
+    private static final int ACCENT = Color.rgb(139, 92, 246);
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
+    private String channelUrl = "";
+    private String activeTab = "home";
+    private LinearLayout body;
+    private LinearLayout tabRow;
+    private ProgressBar progress;
+    private JSONObject currentResult;
+    private boolean loading = false;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        channelUrl = getIntent().getStringExtra("channel_url");
+        if (channelUrl == null) channelUrl = "";
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(Color.BLACK);
+        buildShell();
+        loadChannel("home");
+    }
+
+    private void buildShell() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(BG);
+
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(12), dp(6), dp(12), dp(6));
+        toolbar.setBackgroundColor(CARD);
+        TextView back = label("‹", 30, TEXT, true);
+        back.setGravity(Gravity.CENTER);
+        back.setOnClickListener(v -> finish());
+        toolbar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        toolbar.addView(label("CHANNEL", 12, TEXT, true), new LinearLayout.LayoutParams(0, dp(44), 1));
+        TextView refresh = label("↻", 24, TEXT, true);
+        refresh.setGravity(Gravity.CENTER);
+        refresh.setOnClickListener(v -> loadChannel(activeTab));
+        toolbar.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        page.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        progress.setVisibility(View.GONE);
+        page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(15), dp(12), dp(15), dp(28));
+        scroll.addView(body);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
+    }
+
+    private void loadChannel(String tab) {
+        if (loading || channelUrl.isEmpty()) return;
+        loading = true;
+        activeTab = tab;
+        progress.setVisibility(View.VISIBLE);
+        body.removeAllViews();
+        body.addView(label("Memuat channel…", 13, MUTED, false), lp(-1, 48));
+        io.execute(() -> {
+            JSONObject result = null;
+            String error = "";
+            try {
+                String endpoint = API_URL + "?url=" + URLEncoder.encode(channelUrl, "UTF-8")
+                        + "&tab=" + URLEncoder.encode(tab, "UTF-8");
+                result = requestJson(endpoint);
+                if (!result.optBoolean("ok", false)) error = result.optString("error", "Channel belum tersedia.");
+            } catch (Exception e) {
+                error = e.getMessage() == null ? "Koneksi channel gagal." : e.getMessage();
+            }
+            JSONObject finalResult = result;
+            String finalError = error;
+            main.post(() -> {
+                loading = false;
+                progress.setVisibility(View.GONE);
+                if (finalResult == null || !finalResult.optBoolean("ok", false)) {
+                    body.removeAllViews();
+                    body.addView(label(finalError, 12, MUTED, false), lp(-1, -2));
+                    body.addView(action("Coba lagi", ACCENT, Color.WHITE, () -> loadChannel(tab)), lp(-1, 42));
+                    return;
+                }
+                currentResult = finalResult;
+                renderChannel(finalResult);
+            });
+        });
+    }
+
+    private void renderChannel(JSONObject result) {
+        body.removeAllViews();
+        JSONObject channel = result.optJSONObject("channel");
+        if (channel == null) channel = new JSONObject();
+        String title = channel.optString("title", "YouTube Channel");
+        String avatarUrl = channel.optString("avatar", "");
+        String bannerUrl = channel.optString("banner", "");
+
+        ImageView banner = new ImageView(this);
+        banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        banner.setBackground(shape(CARD_ALT, 0, 14));
+        body.addView(banner, lp(-1, 108));
+        if (!bannerUrl.isEmpty()) loadImage(bannerUrl, banner);
+
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        identity.setPadding(dp(3), dp(12), dp(3), dp(4));
+        ImageView avatar = new ImageView(this);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatar.setBackground(shape(CARD_ALT, LINE, 50));
+        avatar.setClipToOutline(true);
+        identity.addView(avatar, new LinearLayout.LayoutParams(dp(82), dp(82)));
+        if (!avatarUrl.isEmpty()) loadImage(avatarUrl, avatar);
+
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setPadding(dp(13), 0, 0, 0);
+        TextView channelTitle = label(title + (channel.optBoolean("verified") ? "  ✓" : ""), 21, TEXT, true);
+        channelTitle.setMaxLines(2);
+        names.addView(channelTitle, lp(-1, -2));
+        String handle = channel.optString("handle", "");
+        String meta = handle.isEmpty() ? "" : "@" + handle;
+        String subscribers = channel.optString("subscriberCount", "");
+        String videos = channel.optString("videoCount", "");
+        if (!subscribers.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + subscribers;
+        if (!videos.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + videos + " video";
+        TextView info = label(meta, 11, MUTED, false);
+        LinearLayout.LayoutParams infoLp = lp(-1, -2);
+        infoLp.topMargin = dp(5);
+        names.addView(info, infoLp);
+        identity.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams identityLp = lp(-1, -2);
+        identityLp.bottomMargin = dp(8);
+        body.addView(identity, identityLp);
+
+        String description = channel.optString("description", "");
+        if (!description.isEmpty()) {
+            TextView about = label(description, 11, MUTED, false);
+            about.setMaxLines(4);
+            LinearLayout.LayoutParams aboutLp = lp(-1, -2);
+            aboutLp.bottomMargin = dp(12);
+            body.addView(about, aboutLp);
+        }
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        TextView subscribe = action("Subscribe", Color.WHITE, Color.BLACK, () -> openOfficialChannel(channel.optString("url", channelUrl)));
+        actions.addView(subscribe, new LinearLayout.LayoutParams(0, dp(42), 1));
+        TextView community = action("Komunitas", CARD_ALT, TEXT, () -> loadChannel("community"));
+        LinearLayout.LayoutParams communityLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        communityLp.leftMargin = dp(8);
+        actions.addView(community, communityLp);
+        LinearLayout.LayoutParams actionLp = lp(-1, 44);
+        actionLp.bottomMargin = dp(12);
+        body.addView(actions, actionLp);
+
+        tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        JSONArray tabs = result.optJSONArray("tabs");
+        List<String[]> tabOptions = new ArrayList<>();
+        if (tabs != null) {
+            for (int i = 0; i < tabs.length(); i++) {
+                JSONObject item = tabs.optJSONObject(i);
+                if (item == null) continue;
+                String key = tabKey(item.optString("title"));
+                if (!key.isEmpty()) tabOptions.add(new String[]{item.optString("title"), key});
+            }
+        }
+        if (tabOptions.isEmpty()) {
+            tabOptions.add(new String[]{"Beranda", "home"});
+            tabOptions.add(new String[]{"Video", "videos"});
+            tabOptions.add(new String[]{"Shorts", "shorts"});
+            tabOptions.add(new String[]{"Live", "live"});
+            tabOptions.add(new String[]{"Playlist", "playlists"});
+            tabOptions.add(new String[]{"Postingan", "community"});
+        }
+        for (String[] option : tabOptions) {
+            boolean selected = activeTab.equals(option[1]);
+            TextView chip = action(option[0], selected ? ACCENT : BG, selected ? Color.WHITE : MUTED,
+                    () -> loadChannel(option[1]));
+            LinearLayout.LayoutParams chipLp = lp(-2, 38);
+            chipLp.rightMargin = dp(8);
+            tabRow.addView(chip, chipLp);
+        }
+        tabScroll.addView(tabRow);
+        LinearLayout.LayoutParams tabLp = lp(-1, 44);
+        tabLp.bottomMargin = dp(10);
+        body.addView(tabScroll, tabLp);
+
+        JSONArray videos = result.optJSONArray("videos");
+        if (videos == null || videos.length() == 0) {
+            body.addView(label("Belum ada video pada tab ini.", 12, MUTED, false), lp(-1, 48));
+            return;
+        }
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < videos.length(); i += 2) {
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(Gravity.TOP);
+            JSONObject first = videos.optJSONObject(i);
+            if (first != null) line.addView(videoTile(first), new LinearLayout.LayoutParams(0, -2, 1));
+            if (i + 1 < videos.length()) {
+                JSONObject second = videos.optJSONObject(i + 1);
+                line.addView(new View(this), lp(10, 1));
+                if (second != null) line.addView(videoTile(second), new LinearLayout.LayoutParams(0, -2, 1));
+            } else {
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+            LinearLayout.LayoutParams lineLp = lp(-1, -2);
+            lineLp.bottomMargin = dp(13);
+            grid.addView(line, lineLp);
+        }
+        body.addView(grid);
+    }
+
+    private LinearLayout videoTile(JSONObject video) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackground(shape(CARD_ALT, LINE, 12));
+        tile.addView(image, lp(-1, 104));
+        String thumbnail = video.optString("thumbnail", "");
+        if (!thumbnail.isEmpty()) loadImage(thumbnail, image);
+        TextView title = label(video.optString("title"), 12, TEXT, true);
+        title.setMaxLines(2);
+        LinearLayout.LayoutParams titleLp = lp(-1, 40);
+        titleLp.topMargin = dp(5);
+        tile.addView(title, titleLp);
+        TextView meta = label(video.optString("duration", ""), 10, MUTED, false);
+        tile.addView(meta, lp(-1, 18));
+        tile.setOnClickListener(v -> {
+            String url = video.optString("url", "");
+            String id = video.optString("id", "");
+            if (id.isEmpty()) id = videoId(url);
+            if (!id.matches("[A-Za-z0-9_-]{11}")) return;
+            Intent intent = new Intent(this, PlayerActivity.class);
+            intent.putExtra("video_id", id);
+            intent.putExtra("video_title", video.optString("title"));
+            intent.putExtra("video_channel", video.optString("channel", title()));
+            intent.putExtra("video_thumbnail", thumbnail);
+            startActivity(intent);
+        });
+        return tile;
+    }
+
+    private String title() {
+        JSONObject channel = currentResult == null ? null : currentResult.optJSONObject("channel");
+        return channel == null ? "" : channel.optString("title", "");
+    }
+
+    private String videoId(String raw) {
+        try {
+            Uri uri = Uri.parse(raw);
+            String id = uri.getQueryParameter("v");
+            if (id == null || id.isEmpty()) {
+                List<String> parts = uri.getPathSegments();
+                if (!parts.isEmpty()) id = parts.get(parts.size() - 1);
+            }
+            return id == null ? "" : id;
+        } catch (Exception ignored) { return ""; }
+    }
+
+    private String tabKey(String title) {
+        String value = title == null ? "" : title.toLowerCase(java.util.Locale.ROOT);
+        if (value.contains("short")) return "shorts";
+        if (value.contains("live")) return "live";
+        if (value.contains("playlist")) return "playlists";
+        if (value.contains("community") || value.contains("post")) return "community";
+        if (value.contains("video")) return "videos";
+        if (value.contains("home") || value.contains("beranda")) return "home";
+        return "";
+    }
+
+    private void openOfficialChannel(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+        catch (Exception ignored) {}
+    }
+
+    private JSONObject requestJson(String urlString) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(25000);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
+        int status = connection.getResponseCode();
+        InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
+        StringBuilder text = new StringBuilder();
+        if (stream != null) {
+            try (InputStream in = stream) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) text.append(new String(buffer, 0, read, StandardCharsets.UTF_8));
+            }
+        }
+        connection.disconnect();
+        JSONObject result = new JSONObject(text.toString());
+        if (status < 200 || status >= 300) throw new Exception(result.optString("error", "HTTP " + status));
+        return result;
+    }
+
+    private void loadImage(String url, ImageView target) {
+        target.setTag(url);
+        io.execute(() -> {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setConnectTimeout(9000);
+                connection.setReadTimeout(9000);
+                Bitmap bitmap;
+                try (InputStream input = connection.getInputStream()) { bitmap = BitmapFactory.decodeStream(input); }
+                connection.disconnect();
+                if (bitmap != null) main.post(() -> {
+                    if (url.equals(target.getTag())) target.setImageBitmap(bitmap);
+                });
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private TextView label(String text, float size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private TextView action(String text, int background, int foreground, Runnable callback) {
+        TextView view = label(text, 12, foreground, true);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(12), 0, dp(12), 0);
+        view.setBackground(shape(background, 0, 20));
+        view.setOnClickListener(v -> callback.run());
+        return view;
+    }
+
+    private GradientDrawable shape(int color, int stroke, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+        if (stroke != 0) drawable.setStroke(dp(1), stroke);
+        return drawable;
+    }
+
+    private LinearLayout.LayoutParams lp(int width, int height) {
+        return new LinearLayout.LayoutParams(width < 0 ? width : dp(width), height < 0 ? height : dp(height));
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override
+    protected void onDestroy() {
+        io.shutdownNow();
+        super.onDestroy();
+    }
+}
