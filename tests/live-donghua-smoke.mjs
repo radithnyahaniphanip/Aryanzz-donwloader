@@ -142,7 +142,7 @@ const checkedPosters = await mapLimit(uniquePosters, 3, async target => {
     headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" }
   });
   assert.equal(imageResponse.status, 200, target.title + " poster proxy must return HTTP 200");
-  assert.match(String(imageResponse.headers.get("content-type") || ""), /^image\\//i,
+  assert.ok(String(imageResponse.headers.get("content-type") || "").toLowerCase().startsWith("image/"),
     target.title + " poster proxy must return an image content type");
   const imageBytes = await imageResponse.arrayBuffer();
   assert.ok(imageBytes.byteLength > 512, target.title + " poster proxy must return non-empty image bytes");
