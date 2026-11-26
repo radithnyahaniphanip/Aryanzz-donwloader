@@ -68,6 +68,7 @@ const donghuaMedia = {
 const originalFetch = globalThis.fetch;
 const calls = [];
 let blockAniList = false;
+let emptyBilibiliSchedule = false;
 const kitsuItem = {
   id: "321", type: "anime",
   attributes: {
@@ -136,13 +137,18 @@ try {
         } });
       }
       if (url.pathname === "/pgc/web/timeline") {
-        return Response.json({ code: 0, result: [{
+        if (emptyBilibiliSchedule) return Response.json({code:0,result:[]});
+        return Response.json({ code: 0, data: [{
           day_of_week: 5, date_ts: 1795708800,
           episodes: [{ season_id: 123, episode_id: 456, title: "Donghua Uji", square_cover: "https://i0.hdslb.com/bfs/bangumi/image/test.jpg", pub_index: "第1话", pub_ts: 1795744800 }]
         }] });
       }
     }
 
+    if (url.hostname === "api.jikan.moe") {
+      const anime = {mal_id:12345,title:"Jadwal Uji",rating:"PG-13",broadcast:{day:"Fridays",time:"21:00",timezone:"Asia/Tokyo"},images:{jpg:{image_url:"https://cdn.myanimelist.net/images/anime/test.jpg"}}};
+      return Response.json({data:url.pathname.includes("/anime/") ? anime : [anime],pagination:{has_next_page:false}});
+    }
     if (url.hostname === "kitsu.app") {
       assert.equal(init.headers?.accept, "application/vnd.api+json", "Kitsu JSON:API requires its exact Accept media type.");
       if (url.pathname === "/api/edge/anime") {
@@ -313,6 +319,17 @@ try {
   assert.ok(fallbackScheduleJson.total > 0);
   assert.ok(fallbackScheduleJson.days.flatMap(day => day.items).some(item => item.type === "donghua"));
 
+  emptyBilibiliSchedule = true;
+  const thirdSchedule = await (await handleDonghuaApi(new Request("https://worker.test/api/donghua/schedule"))).json();
+  assert.equal(thirdSchedule.provider,"Jikan");
+  assert.equal(thirdSchedule.total,1);
+  assert.equal(thirdSchedule.partial,true);
+  const scheduled = thirdSchedule.days.flatMap(day=>day.items)[0];
+  assert.equal(scheduled.id,"mal-12345");
+  assert.equal(scheduled.episode,"Jadwal rutin (perkiraan)");
+  const scheduledDetail = await (await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?id=mal-12345&type=anime"))).json();
+  assert.equal(scheduledDetail.id,"mal-12345");
+  assert.equal(scheduledDetail.title,"Jadwal Uji");
   const graphqlCalls = calls.filter(call => call.url.includes("graphql.anilist.co"));
   assert.ok(graphqlCalls.length >= 5, "Catalog, detail and schedule requests must reach AniList.");
   const animeVariables = JSON.parse(graphqlCalls[0].body).variables;

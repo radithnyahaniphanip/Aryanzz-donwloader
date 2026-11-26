@@ -143,17 +143,24 @@ public class WatchPartyActivity extends Activity {
         roomScreen = false;
         chatInput = null;
         body.removeAllViews();
-        body.addView(text("Nonton bersama teman", 21, TEXT, true), lp(-1, -2));
-        body.addView(text("Buat room dari halaman episode, atau gabung memakai kode undangan.", 12, MUTED, false), top(lp(-1, -2), 5));
+        LinearLayout hero = panel();
+        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(56, 35, 104), CARD});
+        heroBg.setCornerRadius(dp(20));
+        hero.setBackground(heroBg);
+        hero.addView(text("◉  NOBAR SPACE", 12, ACCENT, true), lp(-1, 24));
+        hero.addView(text("Nonton bareng", 24, TEXT, true), lp(-1, 36));
+        hero.addView(text((rooms == null ? 0 : rooms.length()) + " room tersedia", 12, MUTED, false), lp(-1, 24));
+        body.addView(hero, lp(-1, -2));
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.VERTICAL);
-        actions.addView(button("＋  Buat room dengan URL episode", ACCENT, Color.WHITE, this::promptCreateRoom), lp(-1, 42));
+        actions.addView(button("＋  Buat room", ACCENT, Color.WHITE, this::promptCreateRoom), lp(-1, 48));
         actions.addView(button("Gabung dengan kode", CARD, ACCENT, this::promptJoinRoom), top(lp(-1, 42), 8));
         body.addView(actions, top(lp(-1, -2), 14));
         body.addView(section("ROOM AKTIF"), top(lp(-1, -2), 20));
 
         if (rooms == null || rooms.length() == 0) {
-            body.addView(panelText("Belum ada room aktif. Buat room dari episode Donghua, lalu bagikan kodenya kepada teman.", 13), top(lp(-1, -2), 8));
+            body.addView(panelText("Belum ada room aktif.", 13), top(lp(-1, -2), 8));
             return;
         }
         for (int i = 0; i < rooms.length(); i++) {
@@ -178,7 +185,7 @@ public class WatchPartyActivity extends Activity {
     private void promptCreateRoom() {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        EditText urlInput = field(episodeUrl, "URL episode HTTPS dari anichin.ro");
+        EditText urlInput = field(episodeUrl, "Tautan episode resmi (HTTPS)");
         EditText titleInput = field(episodeTitle, "Judul episode");
         EditText seriesInput = field(seriesTitle, "Judul serial");
         form.addView(urlInput, lp(-1, 48));
@@ -291,7 +298,18 @@ public class WatchPartyActivity extends Activity {
         codeText.setGravity(Gravity.CENTER);
         codeCard.addView(codeText, top(lp(-1, 48), 5));
         codeCard.addView(text(count + "/" + max + " peserta  ·  " + statusLabel(state), 11, MUTED, false), top(lp(-1, -2), 4));
-        codeCard.addView(button("Bagikan kode undangan", CARD, ACCENT, this::shareRoom), top(lp(-1, 38), 9));
+        LinearLayout invites = new LinearLayout(this);
+        invites.addView(button("Salin kode", CARD, ACCENT, () -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Kode Nobar", code));
+                toast("Kode disalin");
+            }
+        }), new LinearLayout.LayoutParams(0, dp(42), 1));
+        LinearLayout.LayoutParams shareLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        shareLp.leftMargin = dp(8);
+        invites.addView(button("Bagikan undangan", ACCENT, Color.WHITE, this::shareRoom), shareLp);
+        codeCard.addView(invites, top(lp(-1, 42), 9));
         body.addView(codeCard, top(lp(-1, -2), 12));
 
         LinearLayout actions = new LinearLayout(this);
@@ -304,7 +322,7 @@ public class WatchPartyActivity extends Activity {
         actions.addView(button(isHost() ? "Tutup room" : "Keluar room", CARD, MUTED,
                 isHost() ? this::confirmCloseRoom : this::leaveRoom), top(lp(-1, 38), 7));
         body.addView(actions, top(lp(-1, -2), 10));
-        body.addView(text("Sinkronisasi play/pause/posisi hanya bekerja pada server yang mengekspos elemen video HTML5 yang dapat diakses. Server dengan player lintas-domain mungkin hanya mendukung room dan chat.", 9, MUTED, false), top(lp(-1, -2), 8));
+        body.addView(text("Sinkronisasi mengikuti dukungan player resmi. Chat tetap tersedia.", 10, MUTED, false), top(lp(-1, -2), 8));
 
         body.addView(section("PESERTA"), top(lp(-1, -2), 18));
         JSONArray people = currentRoom.optJSONArray("participants");
@@ -360,7 +378,11 @@ public class WatchPartyActivity extends Activity {
             main.post(() -> {
                 busy = false;
                 if (!code.equals(roomCode)) return;
-                if (room == null || !room.optBoolean("ok", false)) {
+                if (room == null) {
+                    toast("Koneksi terputus. Mencoba kembali.");
+                    return;
+                }
+                if (!room.optBoolean("ok", false)) {
                     main.removeCallbacks(pollTask);
                     roomCode = "";
                     currentRoom = null;

@@ -583,3 +583,7 @@ console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, 
 assert.ok(donghuaEpisodes.includes("launchEpisode(episodeItems.get(0))") && donghuaEpisodes.includes('putExtra("episode_queue"'), "Native series detail must offer one-click playback and pass verified episodes to the player");
 assert.ok(player.includes("openQueuedEpisode(index + 1)") && player.includes("addEpisodeNavigation()") && player.includes("onError:function(e)"), "Episode player must support episode switching and explicit playback error recovery");
 assert.ok(animePlayer.includes("setPlaybackSpeed") && animePlayer.includes("setMaxVideoSize"), "Licensed direct media player must expose playback speed and source quality limits");
+
+assert.ok(app.includes('texture_strength') && app.includes('{"Polos","solid"}') && app.includes('slider.setOnSeekBarChangeListener'), "Texture settings must show actual previews, a plain option and real intensity controls");
+assert.ok(!app.includes('if ("light".equals(theme) || "amoled".equals(theme)') && app.includes('Mode ringan aktif · tekstur dijeda'), "Textures must work with AMOLED and light themes unless performance mode disables them");
+assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includes("NOBAR SPACE") && !watchPartyActivity.includes("anichin.ro"), "Nobar must expose real invite controls and remove obsolete source guidance");

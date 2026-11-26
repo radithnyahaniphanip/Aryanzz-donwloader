@@ -87,7 +87,7 @@ if (detail.payload.source === "Bilibili") {
 
 const schedule = await getJson("/api/donghua/schedule");
 assert.equal(schedule.response.status, 200);
-assert.ok(["AniList", "Bilibili"].includes(schedule.payload.provider));
+assert.ok(["AniList", "Bilibili", "Jikan"].includes(schedule.payload.provider));
 assert.equal(schedule.payload.days.length, 7);
 assert.ok(schedule.payload.days.every(day => Array.isArray(day.items)));
 
