@@ -484,7 +484,8 @@ public class DonghuaEpisodesActivity extends Activity {
             Uri uri = Uri.parse(sourceUrl);
             if (!"https".equalsIgnoreCase(uri.getScheme())) return null;
             String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
-            if (!(host.equals("s4.anilist.co") || host.equals("s2.anilist.co")
+            if (!(host.equals("s1.anilist.co") || host.equals("s2.anilist.co")
+                    || host.equals("s3.anilist.co") || host.equals("s4.anilist.co")
                     || host.equals("i.ytimg.com") || host.equals("img.youtube.com")
                     || host.endsWith(".ytimg.com"))) return null;
             connection = (HttpURLConnection) new URL(sourceUrl).openConnection();
