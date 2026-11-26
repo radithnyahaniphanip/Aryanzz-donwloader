@@ -4497,7 +4497,7 @@ function youtubeChannelHeader(data,basePath,searchResult=null){
     description:String(metadata.description||searchResult?.description||"").trim().slice(0,4000),
     subscriberCount:youtubeSearchText(header.subscriberCountText||header.subscriberCount||searchResult?.subscriberCount),
     videoCount:youtubeSearchText(header.videosCountText||header.videoCountText||searchResult?.videoCount),
-    verified:JSON.stringify(header.badges||[]).includes("VERIFIED")||searchResult?.verified===true
+    verified:JSON.stringify(header).includes("VERIFIED")||JSON.stringify(pageHeader).includes("VERIFIED")||searchResult?.verified===true
   };
 }
 
