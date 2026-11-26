@@ -158,8 +158,10 @@ assert.ok(workflow.includes('python3 integrations/aryanzz-tube/scripts/emulator-
   && !workflow.includes('python3 - <<\'PY\''),
   "Android emulator QA must execute the checked-in Python smoke script rather than an inline shell heredoc");
 assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator navigation smoke script must be versioned with the app");
-assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH') && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()'),
-  "Visible Cari buttons must be removed while Home and Donghua searches remain available through the keyboard");
+assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH') && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
+  && app.includes('private boolean isSearchAction(int actionId, KeyEvent event)')
+  && (app.match(/isSearchAction\\(actionId, event\\)/g) || []).length >= 3,
+  "Visible Cari buttons must be removed while Home, Channel and Donghua searches all handle the keyboard search/Enter action");
 assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
   && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"')
