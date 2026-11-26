@@ -38,10 +38,13 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 public class DonghuaActivity extends Activity {
     private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
+    private static final String SERVER_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/servers?url=";
+    private static final String SERVER_SOURCE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/server-source?hash=";
 
     private FrameLayout root;
     private LinearLayout page;
@@ -85,6 +88,8 @@ public class DonghuaActivity extends Activity {
     private String currentServerUrl = "";
     private final java.util.Set<Integer> failedServerIndices = new java.util.HashSet<>();
     private int playerAttemptToken = 0;
+    private boolean serverApiLoading = false;
+    private boolean serverApiLoaded = false;
     private String watchPartyCode = "";
     private String watchPartyToken = "";
     private boolean roomSyncBusy = false;
@@ -123,6 +128,7 @@ public class DonghuaActivity extends Activity {
             pageTitle.setText("ARYANZZ PLAYER");
             if (playerStatus != null) playerStatus.setText("Mencari server video…");
             webView.setVisibility(View.INVISIBLE);
+            loadServerOptionsFromApi(target);
         }
         webView.loadUrl(target);
         if (!watchPartyCode.isEmpty()) main.postDelayed(roomSyncTask, 5000);
@@ -187,6 +193,8 @@ public class DonghuaActivity extends Activity {
                 playerProbeCount = 0;
                 selectedServer = -1;
                 serverOptions = new JSONArray();
+                serverApiLoaded = false;
+                loadServerOptionsFromApi(initialTarget);
                 if (serverRow != null) serverRow.removeAllViews();
                 if (serverRow != null && serverRow.getParent() instanceof HorizontalScrollView) ((View) serverRow.getParent()).setVisibility(View.GONE);
                 pageTitle.setText("ARYANZZ PLAYER");
@@ -450,8 +458,92 @@ public class DonghuaActivity extends Activity {
     private static final String SERVER_SELECTOR =
             "#playeroptionsul li,#playeroptions li,.player-options li,.playeroptions li,.server-list li,.player-servers li,.dooplay_player_option,.server-option,.server-item,[data-server],[data-embed]";
 
+    private JSONObject requestJson(String urlString) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(urlString).openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(12000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "ARYANZZ-Tube/1.0 Android");
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            if (stream == null) return null;
+            StringBuilder raw = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) raw.append(line);
+            }
+            return new JSONObject(raw.toString());
+        } catch (Exception error) {
+            Log.w("ARYANZZ_DONGHUA_WEB", "server_api_request_failed=" + error.getClass().getSimpleName());
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void loadServerOptionsFromApi(String episodeUrl) {
+        if (!episodePage || serverApiLoading || episodeUrl == null || episodeUrl.trim().isEmpty()) return;
+        serverApiLoading = true;
+        serverApiLoaded = false;
+        new Thread(() -> {
+            JSONObject response = null;
+            try {
+                String encoded = URLEncoder.encode(episodeUrl, "UTF-8");
+                response = requestJson(SERVER_API_URL + encoded);
+            } catch (Exception error) {
+                Log.w("ARYANZZ_DONGHUA_WEB", "server_list_encode_failed");
+            }
+            JSONObject result = response;
+            main.post(() -> {
+                serverApiLoading = false;
+                serverApiLoaded = true;
+                if (isFinishing()) return;
+                JSONArray options = result == null ? null : result.optJSONArray("servers");
+                if (result != null && result.optBoolean("ok", false) && options != null && options.length() > 0) {
+                    serverOptions = options;
+                    selectedServer = -1;
+                    failedServerIndices.clear();
+                    renderServerOptions();
+                    if (playerStatus != null) playerStatus.setText("Memuat " + options.length() + " pilihan server…");
+                    selectServer(0);
+                } else {
+                    Log.w("ARYANZZ_DONGHUA_WEB", "server_api_empty_or_unavailable");
+                    if (playerStatus != null) playerStatus.setText("Mencari server dari halaman sumber…");
+                    if (webView != null) extractPlayer(webView);
+                }
+            });
+        }, "DonghuaServerList").start();
+    }
+
+    private void resolveServerHash(String hash, int token) {
+        new Thread(() -> {
+            JSONObject response = null;
+            try {
+                response = requestJson(SERVER_SOURCE_API_URL + URLEncoder.encode(hash, "UTF-8"));
+            } catch (Exception error) {
+                Log.w("ARYANZZ_DONGHUA_WEB", "server_hash_encode_failed");
+            }
+            JSONObject result = response;
+            main.post(() -> {
+                if (isFinishing() || token != playerAttemptToken) return;
+                String source = result == null ? "" : result.optString("url", "").trim();
+                String kind = result == null ? "IFRAME"
+                        : result.optString("type", "iframe").toUpperCase(java.util.Locale.ROOT);
+                if (result != null && result.optBoolean("ok", false)
+                        && isSafePlayerUrl(source) && !isEpisodePageUrl(source)) {
+                    openPlayerSource(kind, source);
+                } else {
+                    handleServerFailure("Sumber server tidak dapat diambil. Mencoba server berikutnya…");
+                }
+            });
+        }, "DonghuaServerSource").start();
+    }
+
     private void extractPlayer(WebView view) {
-        if (!episodePage || playerExtracted || view == null || isFinishing()) return;
+        if (!episodePage || playerExtracted || view == null || isFinishing() || serverApiLoading) return;
         String script = "(function(){"
                 + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player')||document;"
                 + "var video=root.querySelector('video');"
@@ -482,7 +574,7 @@ public class DonghuaActivity extends Activity {
             try {
                 JSONObject parsed = new JSONObject(result);
                 JSONArray options = parsed.optJSONArray("options");
-                if (options != null && options.length() > 0) {
+                if (options != null && options.length() > 0 && serverOptions.length() == 0) {
                     serverOptions = options;
                     renderServerOptions();
                     if (selectedServer < 0) {
@@ -571,6 +663,11 @@ public class DonghuaActivity extends Activity {
                 openPlayerSource("IFRAME", normalized);
                 return;
             }
+        }
+        String serverHash = option.optString("hash", "").trim();
+        if (!serverHash.isEmpty()) {
+            resolveServerHash(serverHash, playerAttemptToken);
+            return;
         }
 
         pageTitle.setText("MEMUAT SERVER " + (index + 1));

@@ -3479,6 +3479,11 @@ function youtubeVideoId(raw){
     return pathMatch?.[1]||null;
   }catch{return null;}
 }
+function isYouTubeVideoUrl(raw){
+  if(!isYouTubeUrl(raw))return false;
+  const id=youtubeVideoId(raw);
+  return Boolean(id&&/^[A-Za-z0-9_-]{11}$/.test(id));
+}
 function hybridProviderRoot(host){
   const labels=String(host||"").toLowerCase().split(".").filter(Boolean);
   if(labels.length<2)return labels.join(".");
@@ -4126,7 +4131,7 @@ function collectYouTubeContinuationTokens(value,out=[],depth=0){
 }
 
 const YOUTUBE_HOME_FALLBACK_QUERIES = [
-  "video populer Indonesia",
+  "video viral Indonesia",
   "gaming Indonesia",
   "video lucu Indonesia",
   "film trailer Indonesia",
@@ -4209,7 +4214,7 @@ export async function youtubeHomeFeed(request){
   });
   const normalizeHomeResults=(items,provider)=>(
     (Array.isArray(items)?items:[])
-      .filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url))
+      .filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url))
       .slice(0,30)
       .map(item=>({
         ...item,
@@ -4667,7 +4672,7 @@ async function hybridYouTubeSearch(query){
     const thumbnail=String(item?.thumbnail||item?.thumbnail_url||thumbnails.find(x=>x?.quality==="medium"||x?.quality==="high")?.url||thumbnails[0]?.url||"");
     const channel=String(item?.uploaderName||item?.author||item?.uploader||item?.channel||"").slice(0,120);
     const duration=Number(item?.duration||item?.lengthSeconds||item?.length_seconds)||null;
-    return title&&url?{title,url,thumbnail,channel,duration,provider,instance,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:provider+" public search"}:null;
+    return title&&isYouTubeVideoUrl(url)?{title,url,thumbnail,channel,duration,provider,instance,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:provider+" public search"}:null;
   };
   const attempts=candidates.map(async candidate=>{
     const data=await hybridFetchJson(candidate.url,controller.signal);
@@ -4691,7 +4696,20 @@ async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000){
       const data=await response.json().catch(()=>({}));
       if(data?.success===false)return [];
       const items=Array.isArray(data?.normalized?.items)?data.normalized.items:Array.isArray(data?.result)?data.result:[];
-      return items.map(item=>({title:String(item?.title||item?.name||"Video tanpa judul").slice(0,220),url:String(item?.url||item?.webpage_url||item?.link||""),thumbnail:String(item?.thumbnail||item?.thumbnail_url||""),channel:String(item?.author||item?.channel||item?.uploader||""),duration:Number(item?.duration)||null,platform:"youtube",searchProvider:"YouTube public search"})).filter(item=>item.title&&isYouTubeUrl(item.url));
+      return items.map(item=>{
+        const rawDuration=item?.duration?.seconds??item?.durationSeconds??item?.lengthSeconds
+          ??item?.seconds??item?.duration?.timestamp??item?.meta??item?.duration;
+        const numericDuration=Number(rawDuration);
+        const duration=Number.isFinite(numericDuration)&&numericDuration>0
+          ?Math.floor(numericDuration):youtubeSearchDuration(rawDuration);
+        return {
+          title:String(item?.title||item?.name||"Video tanpa judul").slice(0,220),
+          url:String(item?.url||item?.webpage_url||item?.link||""),
+          thumbnail:String(item?.thumbnail||item?.thumbnail_url||""),
+          channel:String(item?.author?.name||item?.author||item?.channel||item?.uploader||""),
+          duration,platform:"youtube",searchProvider:"YouTube public search"
+        };
+      }).filter(item=>item.title&&isYouTubeVideoUrl(item.url));
     }catch{return []}
   }));
   const seen=new Set(),results=[];

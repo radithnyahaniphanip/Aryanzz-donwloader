@@ -109,25 +109,39 @@ function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
   const source = String(html || "");
   const title = cleanText(firstMatch(source, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
     || cleanText(firstMatch(source, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
-  const synopsisHeading = source.match(/<h[23]\b[^>]*>\s*(?:Synopsis|Sinopsis)\s*<\/h[23]>/i);
+
+  // Source pages vary between plain headings, headings with icons, and
+  // wrapper divs. Match the rendered heading text rather than requiring an
+  // exact empty <h2>Synopsis</h2> element.
+  const headings = source.match(/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi) || [];
+  const synopsisHeading = headings.find(tag => /\b(?:Synopsis|Sinopsis)\b/i.test(cleanText(tag)));
   let synopsis = "";
-  if (synopsisHeading && Number.isInteger(synopsisHeading.index)) {
-    const afterHeading = source.slice(synopsisHeading.index + synopsisHeading[0].length,
-      synopsisHeading.index + synopsisHeading[0].length + 6000);
-    const paragraph = afterHeading.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
-    if (paragraph) synopsis = cleanText(paragraph[1]);
+  if (synopsisHeading) {
+    const headingIndex = source.indexOf(synopsisHeading);
+    const afterHeading = source.slice(headingIndex + synopsisHeading.length,
+      headingIndex + synopsisHeading.length + 8000);
+    const nextHeading = afterHeading.search(/<h[1-6]\b/i);
+    const section = nextHeading >= 0 ? afterHeading.slice(0, nextHeading) : afterHeading;
+    const paragraph = section.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+    if (paragraph) {
+      synopsis = cleanText(paragraph[1]);
+    } else {
+      const block = section.match(/<(?:div|section|article)\b[^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
+      synopsis = cleanText(block ? block[1] : section);
+    }
   }
   if (!synopsis) {
-    const synopsisBlock = firstMatch(source, /<(?:div|section)\b[^>]*class=["'][^"']*(?:synopsis|description)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i);
+    const synopsisBlock = firstMatch(source, /<(?:div|section|article)\b[^>]*(?:class|id)=["'][^"']*(?:synopsis|description|entry-content|\bdesc\b)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
     synopsis = cleanText(synopsisBlock);
   }
+
   const imageTag = firstMatch(source, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
     || firstMatch(source, /<img\b[^>]*>/i);
   const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(source, baseUrl);
   const labeledValue = label => {
     const match = source.match(new RegExp("<(?:b|strong)\\b[^>]*>\\s*" + label
-      + "\\s*:?\\s*</(?:b|strong)>\\s*([^<\\n]+)", "i"));
-    return cleanText(match ? match[1] : "");
+      + "\\b\\s*:?\\s*([^<]*)</(?:b|strong)>\\s*([^<\\n]*)", "i"));
+    return cleanText(match ? [match[1], match[2]].filter(Boolean).join(" ") : "");
   };
   const status = labeledValue("Status");
   const ratingText = labeledValue("Rating") || labeledValue("Score");
@@ -319,6 +333,56 @@ function parsePlayerOptions(html, baseUrl = SOURCE_ORIGIN) {
   return options.slice(0, 12);
 }
 
+function parseDynamicPlayerOptions(markup) {
+  const options = [];
+  const seen = new Set();
+  const anchors = String(markup || "").match(/<a\b[^>]*\bdata-hash=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const tag of anchors) {
+    const hash = attribute(tag, "data-hash").trim();
+    const label = cleanText(tag).slice(0, 48);
+    if (!/^[A-Za-z0-9._~+/-]{8,256}={0,2}$/.test(hash) || !label || seen.has(hash)) continue;
+    seen.add(hash);
+    options.push({ label, hash, index: options.length, requiresClick: true });
+    if (options.length >= 12) break;
+  }
+  return options;
+}
+
+async function fetchEpisodeServerOptions(html, finalUrl) {
+  const container = firstMatch(html, /<div\b[^>]*\bid=["']as-servers["'][^>]*>/i);
+  const episodeId = attribute(container, "data-episode").trim();
+  const fallback = parsePlayerOptions(html, finalUrl);
+  if (!/^\d{1,12}$/.test(episodeId)) return { episodeId: "", servers: fallback };
+  const endpoint = new URL("/api/theme/episode/servers", finalUrl);
+  endpoint.searchParams.set("episodeId", episodeId);
+  try {
+    const response = await fetchSourcePage(endpoint.href);
+    const payload = JSON.parse(response.html);
+    const servers = payload?.status === true ? parseDynamicPlayerOptions(payload.html) : [];
+    return { episodeId, servers: servers.length ? servers : fallback };
+  } catch {
+    return { episodeId, servers: fallback };
+  }
+}
+
+async function fetchEpisodeServerSource(hash) {
+  const value = String(hash || "").trim();
+  if (!/^[A-Za-z0-9._~+/-]{8,256}={0,2}$/.test(value)) {
+    return json({ ok: false, error: "Identitas server tidak valid." }, 400);
+  }
+  const endpoint = new URL("/api/theme/episode/source", SOURCE_ORIGIN);
+  endpoint.searchParams.set("get", value);
+  const response = await fetchSourcePage(endpoint.href);
+  let payload;
+  try { payload = JSON.parse(response.html); }
+  catch { return json({ ok: false, error: "Sumber server tidak mengembalikan data JSON." }, 502); }
+  const url = safeEmbedUrl(payload?.url, SOURCE_ORIGIN);
+  if (payload?.status !== true || !url) {
+    return json({ ok: false, error: "Alamat pemutar dari server tidak tersedia." }, 502);
+  }
+  return json({ ok: true, url, type: String(payload.type || "iframe").slice(0, 24) });
+}
+
 async function fetchSourceImage(rawUrl) {
   let currentUrl = sourceUrl(rawUrl);
   if (!currentUrl) return new Response("URL gambar tidak diizinkan.", { status: 400 });
@@ -451,8 +515,16 @@ export async function handleDonghuaApi(request) {
         return json({ ok: false, error: "URL episode tidak valid." }, 400);
       }
       const { html, finalUrl } = await fetchSourcePage(episodeUrl);
-      const servers = parsePlayerOptions(html, finalUrl);
-      return json({ ok: true, episodeUrl: finalUrl, servers, count: servers.length, updatedAt: new Date().toISOString() });
+      const resolved = await fetchEpisodeServerOptions(html, finalUrl);
+      const servers = resolved.servers;
+      return json({
+        ok: true, episodeUrl: finalUrl, episodeId: resolved.episodeId,
+        servers, count: servers.length, updatedAt: new Date().toISOString()
+      });
+    }
+    if (requestUrl.pathname === "/api/donghua/server-source") {
+      const hash = String(requestUrl.searchParams.get("hash") || "").trim();
+      return await fetchEpisodeServerSource(hash);
     }
     if (requestUrl.pathname === "/api/donghua/episodes") {
       const raw = String(requestUrl.searchParams.get("url") || "").trim();

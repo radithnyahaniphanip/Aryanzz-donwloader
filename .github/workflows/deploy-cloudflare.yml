@@ -76,8 +76,15 @@ jobs:
         run: |
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-tube-smoke.mjs
+          node tests/donghua-api-smoke.mjs
+          node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
+      - name: Inspect live Anichin player bootstrap (read-only diagnostic)
+        continue-on-error: true
+        run: node tests/inspect-anichin-player.mjs
+      - name: Run auth, payment, and release regression tests
+        run: |
           node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
@@ -726,6 +733,10 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
+      - name: Verify live Donghua catalogue, metadata, posters and episode servers
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-donghua-smoke.mjs
       - name: One-shot live auth lifecycle QA (creates disposable synthetic account)
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[AUTH-LIVE-QA]')
         # A failed real signup/login/reset is a release regression, never a
