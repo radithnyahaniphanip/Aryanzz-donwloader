@@ -38,9 +38,6 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".AccountActivity"
-            android:exported="false" />
-        <activity
             android:name=".DonghuaActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="false" />

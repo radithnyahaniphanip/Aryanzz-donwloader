@@ -97,7 +97,6 @@ public class MainActivity extends ComponentActivity {
     private static final String SCOPE_YOUTUBE = "https://www.googleapis.com/auth/youtube.readonly";
     private static final int REQUEST_AVATAR = 7104;
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
-    private static final int REQUEST_ACCOUNT = 7106;
     private static final int REQUEST_UPDATE_NOTIFICATION_PERMISSION = 7107;
     private static final String ACTION_UPDATE_AVAILABLE = "app.aryanzz.tube.UPDATE_AVAILABLE";
     private static final String EXTRA_UPDATE_MANIFEST = "update_manifest";
@@ -1404,12 +1403,10 @@ public class MainActivity extends ComponentActivity {
 
         LinearLayout identity = column();
         identity.setPadding(dp(12), 0, 0, 0);
-        String accountName = prefs.getString("account_name", "");
-        String accountId = prefs.getString("account_id", "");
-        identity.addView(label(!accountName.isEmpty() ? accountName :
-                (channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle),
+        boolean youtubeConnected = accessToken != null && !accessToken.isEmpty();
+        identity.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle,
                 16, Color.WHITE, true), lp(-1, 25));
-        identity.addView(label(accountId.isEmpty() ? "Belum masuk ke akun ARYANZZ" : "ID " + accountId,
+        identity.addView(label(youtubeConnected ? "Akun Google / YouTube terhubung" : "Belum masuk dengan Google",
                 10, Color.rgb(230, 238, 255), false), lp(-1, 20));
         identity.addView(label("Level " + level + "  ·  " + coins + " koin",
                 10, Color.WHITE, true), lp(-1, 19));
@@ -1473,21 +1470,24 @@ public class MainActivity extends ComponentActivity {
         dailyLp.topMargin = dp(9);
         body.addView(daily, dailyLp);
 
-        sectionTitle("Akun ARYANZZ", null);
+        sectionTitle("Akun Google / YouTube", null);
         LinearLayout accountActions = row();
-        accountActions.addView(action("Masuk", accent(), Color.WHITE,
-                () -> openAccountActivity("login")), new LinearLayout.LayoutParams(0, dp(40), 1));
-        LinearLayout.LayoutParams registerLp = new LinearLayout.LayoutParams(0, dp(40), 1);
-        registerLp.leftMargin = dp(8);
-        accountActions.addView(action("Daftar", surface(), accent(),
-                () -> openAccountActivity("register")), registerLp);
-        body.addView(accountActions, lp(-1, 40));
-        if (!accountId.isEmpty()) {
-            TextView accountEmail = label(prefs.getString("account_email", ""), 10, secondaryText(), false);
-            LinearLayout.LayoutParams accountEmailLp = lp(-1, 22);
-            accountEmailLp.topMargin = dp(4);
-            body.addView(accountEmail, accountEmailLp);
+        if (youtubeConnected) {
+            accountActions.addView(action("Keluar", surface(), accent(), this::disconnectYoutube),
+                    new LinearLayout.LayoutParams(0, dp(40), 1));
+        } else {
+            accountActions.addView(action("Masuk", accent(), Color.WHITE, this::startYoutubeAuthorization),
+                    new LinearLayout.LayoutParams(0, dp(40), 1));
+            LinearLayout.LayoutParams registerLp = new LinearLayout.LayoutParams(0, dp(40), 1);
+            registerLp.leftMargin = dp(8);
+            accountActions.addView(action("Daftar", surface(), accent(), () -> {
+                new AlertDialog.Builder(this).setTitle("Daftar dengan Google")
+                        .setMessage("Gunakan akun Google yang sudah ada atau pilih Tambahkan akun di pemilih akun Google. ARYANZZ Tube tidak meminta password Google.")
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Lanjutkan", (dialog, which) -> startYoutubeAuthorization()).show();
+            }), registerLp);
         }
+        body.addView(accountActions, lp(-1, 40));
 
         LinearLayout actions = row();
         addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
@@ -1812,12 +1812,6 @@ public class MainActivity extends ComponentActivity {
             startActivity(new Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
         } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
-    }
-
-    private void openAccountActivity(String mode) {
-        Intent intent = new Intent(this, AccountActivity.class);
-        intent.putExtra("mode", "register".equals(mode) ? "register" : "login");
-        startActivityForResult(intent, REQUEST_ACCOUNT);
     }
 
     private void addSettingsToggle(String title, String description, String key) {
@@ -3654,19 +3648,6 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_ACCOUNT && resultCode == RESULT_OK && data != null) {
-            String id = data.getStringExtra("account_id");
-            String name = data.getStringExtra("account_name");
-            String email = data.getStringExtra("account_email");
-            prefs.edit()
-                    .putString("account_id", id == null ? "" : id)
-                    .putString("account_name", name == null ? "" : name)
-                    .putString("account_email", email == null ? "" : email)
-                    .apply();
-            toast("Akun ARYANZZ berhasil terhubung.");
-            renderTab("profile");
-            return;
-        }
         if (requestCode == REQUEST_UPDATE_INSTALL_PERMISSION) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
                 if (pendingUpdate != null) downloadUpdate(pendingUpdate);

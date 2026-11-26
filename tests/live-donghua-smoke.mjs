@@ -64,7 +64,7 @@ const detail = await getJson("/api/donghua/episodes?id=" + encodeURIComponent(fi
 assert.equal(detail.response.status, 200);
 assert.ok(Array.isArray(detail.payload.episodes));
 assert.ok(Array.isArray(detail.payload.officialChannels));
-assert.equal(detail.payload.officialChannels.length, 3);
+assert.equal(detail.payload.officialChannels.length, 4);
 if (detail.payload.source === "Bilibili") {
   assert.equal(detail.payload.provider, "Bilibili + kanal distributor resmi");
   for (const item of detail.payload.episodes.filter(entry => entry.embeddable)) {

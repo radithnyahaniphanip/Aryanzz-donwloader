@@ -5,7 +5,6 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
-const accountActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/AccountActivity.java", "utf8");
 const appIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
 const notificationIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_notification.xml", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
@@ -468,15 +467,16 @@ assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes(
 
 
 
-assert.ok(app.includes('openAccountActivity("login")') && app.includes('openAccountActivity("register")')
-  && app.includes('private void openAccountActivity(String mode)')
-  && manifest.includes('android:name=".AccountActivity"'),
-  "Profile must offer separate ARYANZZ sign-in and registration entry points");
-assert.ok(accountActivity.includes('window.ARYANZZAccount.open(')
-  && accountActivity.includes("aryanzz:auth-change")
-  && accountActivity.includes("aryanzztube://account?payload=")
-  && accountActivity.includes("CookieManager.getInstance()"),
-  "Native account flow must reuse the website's real login/register system and return the authenticated account");
+assert.ok(app.includes('action("Masuk", accent(), Color.WHITE, this::startYoutubeAuthorization)')
+  && app.includes('action("Daftar"') && app.includes('setTitle("Daftar dengan Google")')
+  && app.includes("Identity.getAuthorizationClient(this).authorize(request)")
+  && !app.includes("openAccountActivity(")
+  && !manifest.includes('android:name=".AccountActivity"'),
+  "Profile login and registration must use Google authorization rather than the downloader website");
+assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(data.optJSONArray(\"watchProviders\"))")
+  && !donghuaEpisodes.includes('optString("searchUrl"')
+  && donghuaEpisodes.includes("Intent.ACTION_VIEW, uri"),
+  "Channel searches must never be opened inside a media player");
 assert.ok(app.includes("postUpdateNotification(update)")
   && app.includes("NotificationCompat.Builder")
   && app.includes('setContentTitle("Pembaruan ARYANZZ Tube tersedia")')

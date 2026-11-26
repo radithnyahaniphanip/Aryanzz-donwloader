@@ -132,7 +132,7 @@ try {
   assert.equal(detail.episodes.length, 1, "Only a video whose title matches the exact Donghua alias may be shown.");
   assert.equal(detail.episodes[0].videoId, "BBBBBBBBBBB");
   assert.match(detail.episodes[0].title, /仙逆/);
-  assert.equal(detail.officialChannels.length, 3);
+  assert.equal(detail.officialChannels.length, 4);
   assert.ok(requests.some(item => item.url.includes("api.bilibili.com")));
   assert.ok(requests.some(item => item.url.includes("kitsu.app/api/edge/anime")));
 

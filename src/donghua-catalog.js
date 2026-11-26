@@ -32,7 +32,8 @@ const OFFICIAL_CHANNELS = {
   donghua: [
     { id: "UCQFyMGc6h30NMCd6HCk0ZPA", name: "Made By Bilibili" },
     { id: "UCcYw1UUwxjIMYfvmdQrcyUA", name: "YOUKU Animation" },
-    { id: "UCQe8YEJaNoqWQCiw0p6XjXg", name: "iQIYI Animation" }
+    { id: "UCQe8YEJaNoqWQCiw0p6XjXg", name: "iQIYI Animation" },
+    { id: "UCdpiId0eJGnnIvfhpbJIM1w", name: "Tencent Video Animation" }
   ]
 };
 const CATALOG_QUERY = [
@@ -344,16 +345,21 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
   return result.slice(0, 24);
 }
 
-async function fetchOfficialVideos(title, type, apiKey) {
+async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   const queryTitle = String(title || "").trim().slice(0, 120);
   if (!queryTitle || !apiKey) return [];
-  const cacheKey = "official-videos:" + type + ":" + queryTitle.toLowerCase();
+  const cacheKey = "official-videos-v2:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
   const cached = cacheRead(cacheKey);
   if (cached) return cached;
   // Query distributors one at a time. Stop as soon as a valid official source
   // is found so a single detail view does not spend quota across every channel.
-  for (const channel of officialSearchChannels(type)) {
-    const videos = await searchOfficialChannel(channel, queryTitle, apiKey);
+  const channels = [...officialSearchChannels(type)];
+  if (type === "donghua" && /魔道祖师|mo dao zu shi|grandmaster of demonic cultivation|founder of diabolism/i.test([queryTitle, ...aliases].join(" "))) {
+    channels.sort((a, b) => Number(b.id === "UCdpiId0eJGnnIvfhpbJIM1w") - Number(a.id === "UCdpiId0eJGnnIvfhpbJIM1w"));
+  }
+  for (const channel of channels) {
+    const candidates = await searchOfficialChannel(channel, queryTitle, apiKey);
+    const videos = type === "donghua" && aliases.length ? filterOfficialVideosByAliases(candidates, aliases) : candidates;
     if (videos.length) return cacheWrite(cacheKey, videos, 15 * 60 * 1000);
   }
   return cacheWrite(cacheKey, [], 2 * 60 * 1000);
@@ -797,7 +803,7 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
   const searchTitle = type === "donghua"
     ? String(titles.zh_cn || titles.en_cn || normalized.title)
     : normalized.title;
-  const candidates = await fetchOfficialVideos(searchTitle, type, apiKey);
+  const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
   const episodes = type === "donghua"
     ? filterOfficialVideosByAliases(candidates, aliases)
     : candidates;
@@ -961,7 +967,7 @@ async function detailResponse(requestUrl, env) {
     const searchTitle = type === "donghua"
       ? String(media.title?.english || media.title?.romaji || media.title?.native || normalized.title)
       : normalized.title;
-    const candidates = await fetchOfficialVideos(searchTitle, type, apiKey);
+    const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
     const episodes = type === "donghua"
       ? filterOfficialVideosByAliases(candidates, aliases)
       : candidates;

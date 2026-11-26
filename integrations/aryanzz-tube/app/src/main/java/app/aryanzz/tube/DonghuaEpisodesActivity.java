@@ -166,8 +166,8 @@ public class DonghuaEpisodesActivity extends Activity {
                 }
                 totalEpisodes = episodeItems.size();
 
-                body.addView(label("Video episode dari kanal resmi", 17, TEXT, true), lp(-1, 32));
-                TextView note = label("Pemutaran memakai player resmi YouTube atau Bilibili. Video hanya ditampilkan jika izin embed, status akses, dan wilayah distributor mengizinkan.", 10, MUTED, false);
+                body.addView(label("Daftar episode", 17, TEXT, true), lp(-1, 32));
+                TextView note = label("Pilih episode untuk memutar video di aplikasi.", 10, MUTED, false);
                 note.setMaxLines(3);
                 LinearLayout.LayoutParams noteLp = lp(-1, -2);
                 noteLp.bottomMargin = dp(10);
@@ -175,7 +175,7 @@ public class DonghuaEpisodesActivity extends Activity {
 
                 if (episodeItems.isEmpty()) {
                     TextView empty = label(
-                            "Belum ditemukan episode publik yang dapat diputar langsung dari kanal resmi untuk judul ini. Coba salah satu kanal atau platform resmi di bawah.",
+                            "Belum ada episode yang dapat diputar di aplikasi untuk judul ini.",
                             12, MUTED, false);
                     empty.setPadding(dp(2), dp(8), dp(2), dp(14));
                     empty.setMaxLines(5);
@@ -288,7 +288,7 @@ public class DonghuaEpisodesActivity extends Activity {
             }
         }
 
-        addOfficialProviderButtons(data.optJSONArray("watchProviders"), data.optJSONArray("officialChannels"));
+        addOfficialProviderButtons(data.optJSONArray("watchProviders"));
         TextView sourceNote = label("Metadata: " + data.optString("source", "sumber publik terverifikasi") + " · Artwork milik pemegang hak masing-masing · Video: kanal distributor resmi", 9, MUTED, false);
         sourceNote.setMaxLines(2);
         LinearLayout.LayoutParams sourceLp = lp(-1, -2);
@@ -297,33 +297,29 @@ public class DonghuaEpisodesActivity extends Activity {
         body.addView(sourceNote, sourceLp);
     }
 
-    private void addOfficialProviderButtons(JSONArray providers, JSONArray channels) {
-        List<JSONObject> options = new ArrayList<>();
-        if (providers != null) {
-            for (int i = 0; i < providers.length(); i++) {
-                JSONObject item = providers.optJSONObject(i);
-                if (item != null && !item.optString("url").isEmpty()) options.add(item);
+    private void addOfficialProviderButtons(JSONArray providers) {
+        if (providers == null || providers.length() == 0) return;
+        boolean headingAdded = false;
+        for (int i = 0; i < providers.length(); i++) {
+            JSONObject item = providers.optJSONObject(i);
+            if (item == null) continue;
+            String target = item.optString("url", "");
+            Uri uri = Uri.parse(target);
+            String host = uri.getHost();
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null) continue;
+            // Discovery links, channel pages and website search are not playable episodes.
+            if (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be")) continue;
+            if (!headingAdded) {
+                body.addView(label("Platform resmi (opsional)", 15, TEXT, true), lp(-1, 30));
+                headingAdded = true;
             }
-        }
-        if (channels != null) {
-            for (int i = 0; i < channels.length(); i++) {
-                JSONObject item = channels.optJSONObject(i);
-                if (item != null && !item.optString("url").isEmpty()) options.add(item);
-            }
-        }
-        if (options.isEmpty()) return;
-        body.addView(label("Sumber resmi", 15, TEXT, true), lp(-1, 30));
-        for (JSONObject item : options) {
             String name = item.optString("site", "Platform resmi");
-            String url = item.optString("url", "");
-            String searchUrl = item.optString("searchUrl", "");
-            String target = searchUrl.isEmpty() ? url : searchUrl;
-            TextView button = action("Buka " + name, CARD_ALT, TEXT, () -> {
-                Intent intent = new Intent(this, DonghuaActivity.class);
-                intent.putExtra("url", target);
-                intent.putExtra("title", requestedTitle);
-                intent.putExtra("official_provider_page", true);
-                startActivity(intent);
+            TextView button = action("Lihat di " + name, CARD_ALT, TEXT, () -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {
+                    android.widget.Toast.makeText(this, "Platform tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show();
+                }
             });
             LinearLayout.LayoutParams buttonLp = lp(-1, 40);
             buttonLp.topMargin = dp(6);

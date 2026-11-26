@@ -15,6 +15,7 @@ assert.ok(OFFICIAL_CHANNELS.anime.some(item => item.name === "Ani-One Asia"));
 assert.ok(OFFICIAL_CHANNELS.donghua.some(item => item.name === "Made By Bilibili"));
 assert.ok(OFFICIAL_CHANNELS.donghua.some(item => item.name === "YOUKU Animation"));
 assert.ok(OFFICIAL_CHANNELS.donghua.some(item => item.name === "iQIYI Animation"));
+assert.ok(OFFICIAL_CHANNELS.donghua.some(item => item.id === "UCdpiId0eJGnnIvfhpbJIM1w"));
 
 assert.equal(isoDurationSeconds("PT23M15S"), 1395);
 assert.equal(isoDurationSeconds("PT1H2M3S"), 3723);
@@ -231,7 +232,7 @@ try {
   assert.equal(noKeyJson.streamStatus, "youtube_api_key_required");
   assert.equal(noKeyJson.episodes.length, 0);
   assert.equal(noKeyJson.watchProviders[0].site, "Bilibili");
-  assert.equal(noKeyJson.officialChannels.length, 3);
+  assert.equal(noKeyJson.officialChannels.length, 4);
 
   const detailWithKey = await handleDonghuaApi(
     new Request("https://worker.test/api/donghua/episodes?id=127401&type=donghua"),
