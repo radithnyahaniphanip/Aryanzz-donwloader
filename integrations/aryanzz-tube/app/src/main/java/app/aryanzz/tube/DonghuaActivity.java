@@ -337,7 +337,10 @@ public class DonghuaActivity extends Activity {
         WebSettings playerSettings = playerWebView.getSettings();
         playerSettings.setJavaScriptEnabled(true);
         playerSettings.setDomStorageEnabled(true);
-        playerSettings.setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty());
+        // The episode player is a deliberate playback surface. Allow the
+        // embedded provider to start its media element; the episode list and
+        // source page remain behind the user's explicit tap.
+        playerSettings.setMediaPlaybackRequiresUserGesture(false);
         playerSettings.setAllowFileAccess(false);
         playerSettings.setAllowContentAccess(false);
         playerSettings.setJavaScriptCanOpenWindowsAutomatically(false);
