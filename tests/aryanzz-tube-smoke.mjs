@@ -292,6 +292,9 @@ assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
   watchPartyActivity.includes('Bagikan kode undangan') &&
   watchPartyActivity.includes('Buka episode'),
   "Native Nobar must persist device identity, refresh presence, share room codes and open the selected episode");
+assert.ok(watchPartyActivity.includes("else loadRooms();") &&
+  !watchPartyActivity.includes("else if (!episodeUrl.isEmpty()) createRoom();"),
+  "Opening Nobar from an episode must show the room directory before creating a new room");
 assert.ok(workflow.includes('node tests/tube-watch-party-smoke.mjs'),
   "Android CI must execute the Nobar backend regression test");
 for (const disclosure of [
