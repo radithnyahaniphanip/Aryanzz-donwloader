@@ -111,6 +111,31 @@ assert.equal(productionMetadata.year, "2023");
 assert.equal(productionMetadata.status, "Ongoing");
 assert.equal(productionMetadata.type, "Donghua");
 
+// Anichin's current episode page has no "Synopsis" heading. The description
+// is rendered in .desc.mindes and the rating value shares its <strong> tag.
+const actualAnichinHtml = `<article class="hentry">
+  <h1 class="entry-title">Renegade Immortal Episode 168</h1>
+  <div class="single-info bixbox">
+    <div class="infox">
+      <div class="rating"><strong>Rating 8.83</strong></div>
+      <div class="info-content">
+        <div class="spe">
+          <span><b>Status:</b> Ongoing</span>
+          <span><b>Released:</b> Sep 25, 2023</span>
+          <span><b>Type:</b> Donghua</span>
+        </div>
+        <div class="desc mindes">Renegade Immortal – Wang Lin begins his journey toward true immortality and discovers the limits of his cultivation talent.<span class="colap"></span></div>
+      </div>
+    </div>
+  </div>
+</article>`;
+const actualAnichinMetadata = parseEpisodeList(actualAnichinHtml);
+assert.match(actualAnichinMetadata.synopsis, /Wang Lin begins his journey/);
+assert.equal(actualAnichinMetadata.rating, "8.83");
+assert.equal(actualAnichinMetadata.year, "2023");
+assert.equal(actualAnichinMetadata.status, "Ongoing");
+assert.equal(actualAnichinMetadata.type, "Donghua");
+
 const playerHtml = `
 <ul id="playeroptionsul">
   <li><a href="https://embed-one.example/watch/against-65" title="Server 1">Server 1</a></li>
