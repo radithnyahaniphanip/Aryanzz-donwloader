@@ -245,8 +245,17 @@ function durationLabel(seconds) {
 
 function episodeNumber(title, fallback) {
   const text = String(title || "");
-  const match = text.match(/\b(?:episode|ep\.?|e)\s*0*(\d{1,4})(?!\d)/i) || text.match(/第\s*0*(\d{1,4})\s*[集话話]/);
-  return match ? match[1] : String(fallback);
+  const patterns = [
+    /第\s*0*(\d{1,4})\s*(?:集|话|話|期|回)/i,
+    /\b(?:episode|ep\.?)\s*0*(\d{1,4})(?!\d)/i,
+    /\bS\s*\d+\s*[-_. ]?\s*E\s*0*(\d{1,4})(?!\d)/i,
+    /\bE\s*0*(\d{1,4})(?!\d)/i
+  ];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match[1];
+  }
+  return String(fallback);
 }
 
 function regionAllowsIndonesia(details) {
@@ -363,7 +372,7 @@ async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   }
   for (const channel of channels) {
     const candidates = await searchOfficialChannel(channel, queryTitle, apiKey);
-    const videos = aliases.length ? filterOfficialVideosByAliases(candidates, aliases) : candidates;
+    const videos = aliases.length ? filterOfficialDonghuaEpisodes(candidates, aliases) : candidates;
     if (videos.length) return cacheWrite(cacheKey, videos, 15 * 60 * 1000);
   }
   return cacheWrite(cacheKey, [], 2 * 60 * 1000);
@@ -380,6 +389,18 @@ function filterOfficialVideosByAliases(videos, aliases) {
   });
 }
 
+function filterOfficialDonghuaEpisodes(videos, aliases) {
+  const compilationOrExtra = /合集|合辑|全季|全集|全\s*\d+\s*(?:集|话|話)|collection|compilation|complete\s+season|full\s+season|full\s+episodes|all\s+episodes|special|特辑|特別|特别篇|番外|花絮|幕后|making\s+of|reaction|trailer|teaser|preview|opening|ending|amv|promo|shorts/i;
+  const episodeMarker = /第\s*0*\d{1,4}\s*(?:集|话|話|期|回)|\b(?:episode|ep\.?)\s*0*\d{1,4}\b|\bS\s*\d+\s*[-_. ]?\s*E\s*0*\d{1,4}\b/i;
+  return filterOfficialVideosByAliases(videos, aliases)
+    .filter(video => {
+      const title = String(video?.title || "").trim();
+      return title && !compilationOrExtra.test(title) && episodeMarker.test(title);
+    })
+    .map(video => ({ ...video, number: episodeNumber(video.title, video.number) }))
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+}
+
 function fallbackOfficialChannels(title, type) {
   const query = encodeURIComponent(String(title || ""));
   return officialSearchChannels(type).map(channel => ({
@@ -392,6 +413,7 @@ function fallbackOfficialChannels(title, type) {
 
 
 const KITSU_ENDPOINT = "https://kitsu.app/api/edge";
+const KITSU_DONGHUA_VERIFIED_IDS = new Set(["12611"]);
 const KITSU_DONGHUA_SEED_QUERIES = [
   "Link Click",
   "The King's Avatar",
@@ -501,9 +523,34 @@ function normalizeBilibiliSeason(item) {
 
 function hasKitsuChineseTitle(item) {
   const titles = item?.attributes?.titles || {};
-  // Kitsu's en_cn field is a Chinese romanized title; zh_cn alone is only a
-  // translation and can also appear on Japanese anime records.
-  return Boolean(String(titles.en_cn || "").trim());
+  // Prefer Kitsu's en_cn field. A small, manually verified allowlist covers
+  // established Chinese donghua records whose Kitsu entry only has en_jp/zh_cn.
+  return Boolean(String(titles.en_cn || "").trim()) ||
+    KITSU_DONGHUA_VERIFIED_IDS.has(String(item?.id || ""));
+}
+
+function normalizeKitsuSearchText(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[^a-z0-9\u3400-\u9fff]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function matchesKitsuDonghuaQuery(item, query) {
+  const needle = normalizeKitsuSearchText(query);
+  if (!needle) return true;
+  const attributes = item?.attributes || {};
+  const titles = attributes.titles || {};
+  const aliases = Array.isArray(attributes.abbreviatedTitles) ? attributes.abbreviatedTitles : [];
+  const values = [...Object.values(titles), attributes.canonicalTitle, attributes.slug, ...aliases];
+  const tokens = needle.split(" ").filter(Boolean);
+  return values.some(value => {
+    const normalized = normalizeKitsuSearchText(value);
+    return normalized && (normalized.includes(needle) || tokens.every(token => normalized.includes(token)));
+  });
 }
 
 function normalizeKitsuMedia(item, included = [], mediaType = "anime") {
@@ -657,7 +704,8 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
       endpoint.searchParams.set("sort", "-userCount");
       endpoint.searchParams.set("include", "genres");
       endpoint.searchParams.set("filter[text]", term);
-      return fetchKitsuJson(endpoint.href);
+      const payload = await fetchKitsuJson(endpoint.href);
+      return { term, payload };
     }));
 
     const byId = new Map();
@@ -665,9 +713,10 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
       successfulSearches++;
-      const payload = result.value;
+      const { term, payload } = result.value;
       const rawItems = Array.isArray(payload.data) ? payload.data : [];
       for (const item of rawItems) {
+        if (!matchesKitsuDonghuaQuery(item, term)) continue;
         if (!hasKitsuChineseTitle(item)) continue;
         const subtype = String(item?.attributes?.subtype || "").toLowerCase();
         if (!["ona", "tv", "movie", "ova", "special"].includes(subtype)) continue;
@@ -809,7 +858,7 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
     : normalized.title;
   const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
   const episodes = type === "donghua"
-    ? filterOfficialVideosByAliases(candidates, aliases)
+    ? filterOfficialDonghuaEpisodes(candidates, aliases)
     : candidates;
   const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
   const response = {
@@ -1051,7 +1100,7 @@ async function detailResponse(requestUrl, env) {
       : normalized.title;
     const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
     const episodes = type === "donghua"
-      ? filterOfficialVideosByAliases(candidates, aliases)
+      ? filterOfficialDonghuaEpisodes(candidates, aliases)
       : candidates;
     const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
     const response = {
