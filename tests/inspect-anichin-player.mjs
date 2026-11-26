@@ -51,7 +51,7 @@ try {
         /(?:as-servers|as-player-loading|admin-ajax|wp-json|embed_holder|data-episode|ajaxurl|player-embed|wp-ajax|player_data|episode_id)/i,
         30, 500);
       snippets(script, url + " network calls",
-        /(?:XMLHttpRequest|fetch\\(|\\.ajax\\(|admin_url|ajax_url|wp-admin)/i,
+        /(?:XMLHttpRequest|fetch\(|\.ajax\(|admin_url|ajax_url|wp-admin)/i,
         20, 380);
     } catch (error) {
       console.log(JSON.stringify({ script: url, error: String(error?.message || error) }));
