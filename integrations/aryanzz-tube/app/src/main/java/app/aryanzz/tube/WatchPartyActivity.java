@@ -16,6 +16,8 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.widget.EditText;
+import android.text.TextWatcher;
+import android.text.Editable;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -58,6 +60,7 @@ public class WatchPartyActivity extends Activity {
     private JSONArray messages = new JSONArray();
     private boolean busy = false;
     private boolean roomScreen = false;
+    private String chatDraft = "";
 
     private final Runnable pollTask = new Runnable() {
         @Override public void run() {
@@ -236,7 +239,7 @@ public class WatchPartyActivity extends Activity {
         if (busy) return;
         if (code == null || !code.matches("[A-F0-9]{6}")) {
             if (showToast) toast("Kode room harus 6 karakter.");
-            else renderRoomList(new JSONArray());
+            loadRooms();
             return;
         }
         busy = true;
@@ -329,8 +332,15 @@ public class WatchPartyActivity extends Activity {
         body.addView(chatPanel, top(lp(-1, -2), 7));
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
-        EditText input = field("", "Tulis pesan...");
+        EditText input = field(chatDraft, "Tulis pesan...");
         input.setSingleLine(true);
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                chatDraft = s == null ? "" : s.toString();
+            }
+            @Override public void afterTextChanged(Editable editable) {}
+        });
         composer.addView(input, new LinearLayout.LayoutParams(0, dp(44), 1));
         composer.addView(button("Kirim", ACCENT, Color.WHITE, () -> sendChat(input.getText().toString())), top(lp(72, 40), 0));
         body.addView(composer, top(lp(-1, 48), 8));
@@ -378,6 +388,7 @@ public class WatchPartyActivity extends Activity {
                     toast(result == null ? "Pesan gagal dikirim." : result.optString("error", "Pesan gagal dikirim."));
                     return;
                 }
+                chatDraft = "";
                 heartbeatAndRefresh();
             });
         });
@@ -609,12 +620,15 @@ public class WatchPartyActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!roomCode.isEmpty()) main.post(pollTask);
+        if (!roomCode.isEmpty()) {
+            main.removeCallbacks(pollTask);
+            main.post(pollTask);
+        }
     }
 
     @Override
     protected void onPause() {
-        main.removeCallbacks(pollTask);
+        // Keep room presence alive while the user temporarily opens the episode player.
         super.onPause();
     }
 
