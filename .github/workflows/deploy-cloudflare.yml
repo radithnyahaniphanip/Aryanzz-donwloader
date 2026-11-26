@@ -85,7 +85,7 @@ jobs:
         continue-on-error: true
         run: npm test
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -285,7 +285,7 @@ jobs:
           NODE
 
       - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request'
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
