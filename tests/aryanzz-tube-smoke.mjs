@@ -167,7 +167,7 @@ assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator n
 assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH')
   && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
   && app.includes('private void bindSearchInput(EditText input, Runnable submit)')
-  && (app.match(/bindSearchInput\\(/g) || []).length >= 4
+  && (app.split('bindSearchInput(').length - 1) >= 4
   && app.includes('input.setOnKeyListener(')
   && app.includes('event.getAction() == KeyEvent.ACTION_DOWN'),
   "Visible Cari buttons must stay removed while Home, Channel and Donghua searches submit through IME and Enter");
