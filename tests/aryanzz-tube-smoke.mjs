@@ -91,7 +91,9 @@ assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose th
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
 for (const feature of [
   'private void showTopMenu()',
-  'menu.getMenu().add(0, 4, 3, "Profil & Pengaturan")',
+  'private void showSettingsHub()',
+  'private void openChannelHub()',
+  'case "hub": showSettingsHub(); break;',
   'private void showStudio()',
   'Studio Personalisasi',
   'Advanced Design Studio',
@@ -131,14 +133,14 @@ assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds
 assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.")') && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)'), "Home and YouTube-only search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
-assert.ok(app.includes("ARYANZZ MEMBER") && app.includes("DITONTON") && app.includes("HADIAH HARIAN") && app.includes("Akses cepat"), "Profile must use the redesigned member hero, compact activity stats, daily reward and quick actions");
-assert.ok(app.includes('menu.getMenu().add(0, 5, 4, "Studio Personalisasi")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible from the top-right settings menu");
+assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
+assert.ok(app.includes('addHubTile(third, "✦", "Studio", "Personalisasi", () -> renderTab("studio"))'), "Studio must remain accessible from the central settings hub");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
-assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && app.includes('addNavItem("donghua", "◈", "Donghua")') && app.includes('addNavItem("profile", "●", "Profil")') && !app.includes('addNavItem("channels"') && !app.includes('addNavItem("search"') && !app.includes('menu.getMenu().add(0, 7, 6, "Channel YouTube")') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('menu.getMenu().add(0, 3, 2, "Koleksi")'), "Native navigation must keep Home, Donghua and Profile only; channel discovery belongs inside Home search");
+assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && !app.includes('addNavItem("donghua"') && !app.includes('addNavItem("profile"') && !app.includes('addNavItem("channels"') && !app.includes('addNavItem("search"') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('nav.setGravity(Gravity.CENTER)') && app.includes('private void showSettingsHub()'), "Bottom navigation must contain only Home; all other sections belong in the central settings hub");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
 const homeStart = app.indexOf("private void showHome()");
@@ -149,9 +151,17 @@ const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
-assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && !app.includes("private void showChannels()") && !app.includes("private void runChannelSearch(String query)") && app.includes('if (!activeSearchQuery.isEmpty()) {') && app.includes('showSearch();'), "Channel results must appear inside Home search, with no dedicated Channel screen or search flow");
+assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void showChannelHub()") && app.includes("private void runChannelHubSearch(String query)") && app.includes("private void loadMoreChannelHub()") && app.includes('this::openChannelHub'), "Channel discovery must be available from the central hub and remain integrated into Home search");
 assert.ok(app.includes('donghuaSearchInput.setHint("Cari judul Anime atau Donghua")') && app.includes("submitDonghuaSearch"), "Donghua must keep its own independent catalogue search");
 assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab)'), "Header search visibility must be limited to Home");
+assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH') && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()'),
+  "Visible Cari buttons must be removed while Home and Donghua searches remain available through the keyboard");
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
+  && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
+  && app.includes('addHubTile(third, "✦", "Studio"') && app.includes('addHubTile(third, "⚙", "Pengaturan"'),
+  "The central hub must expose Donghua, Channel, Profile, Library, Studio and Settings");
+assert.ok(app.includes('private void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");'),
+  "Back navigation must return feature pages to the central hub and the hub to Home");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
@@ -203,7 +213,7 @@ assert.ok(player.includes("onPictureInPictureModeChanged") &&
   "Player must keep manual Mini player support without automatically entering PiP when leaving the app or clearing Recents");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('menu.getMenu().add(0, 2, 1, "Anime & Donghua")') && app.includes('case "donghua": showDonghua(); break;'), "Anime must be accessible from the top-right settings menu");
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua", "Anime & episode", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Donghua must be accessible from the central settings hub");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"'), "Anime tab must use the live catalogue API");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("), "Anime tab must load and render a genre-filtered native poster grid");
 assert.ok(app.includes('DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres"') && app.includes("private void loadDonghuaGenres()") && app.includes('response.optJSONArray("genres")') && app.includes("donghuaGenresLoaded"), "Anime tab must load the complete live genre list and retain its offline fallback");
@@ -295,13 +305,14 @@ for (const feature of [
   'tube_checkin_streak',
   'tube_lite_mode',
   'tube_battery_saver',
-  'HADIAH HARIAN',
+  'Hadiah harian',
   'Style Shop',
-  'Jadwal Rilis'
+  'Jadwal'
 ]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
-assert.ok(app.includes('menu.getMenu().add(0, 6, 5, "Pengaturan")') &&
-  app.includes('case 6: renderTab("settings"); return true;'),
-  "Profile and top menu must open the same full in-app settings page");
+assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", "Tema & aplikasi", () -> renderTab("settings"))') &&
+  app.includes('case "settings": showSettings(); break;') &&
+  app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
+  "The top-right settings button must open the redesigned central hub and expose the full settings page");
 assert.ok(!app.includes('.setTitle("Pengaturan ARYANZZ Tube")') &&
   app.includes('private void showSettings()'),
   "Settings must no longer open as a visually separate native alert dialog");
