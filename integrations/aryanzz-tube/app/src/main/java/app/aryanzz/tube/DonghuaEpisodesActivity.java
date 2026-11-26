@@ -36,7 +36,6 @@ import java.util.concurrent.Executors;
 
 public class DonghuaEpisodesActivity extends Activity {
     private static final String API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/episodes";
-    private static final String IMAGE_PROXY_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/image?url=";
     private static final int BG = Color.rgb(8, 13, 23);
     private static final int CARD = Color.rgb(17, 28, 46);
     private static final int CARD_ALT = Color.rgb(22, 37, 59);
@@ -55,7 +54,8 @@ public class DonghuaEpisodesActivity extends Activity {
     private ScrollView scroll;
     private ProgressBar progress;
     private View loadMoreButton;
-    private String seriesUrl = "";
+    private String mediaId = "";
+    private String catalogType = "donghua";
     private String requestedTitle = "";
     private String seriesImage = "";
     private JSONObject seriesData;
@@ -69,7 +69,9 @@ public class DonghuaEpisodesActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(Color.BLACK);
-        seriesUrl = getIntent().getStringExtra("url");
+        mediaId = getIntent().getStringExtra("media_id");
+        catalogType = getIntent().getStringExtra("catalog_type");
+        if (!"anime".equals(catalogType)) catalogType = "donghua";
         requestedTitle = getIntent().getStringExtra("title");
         if (requestedTitle == null) requestedTitle = "";
         buildShell();
@@ -116,38 +118,20 @@ public class DonghuaEpisodesActivity extends Activity {
     }
 
     private void loadEpisodes(boolean append) {
-        if (loading || seriesUrl == null || seriesUrl.isEmpty()) return;
+        if (loading || mediaId == null || mediaId.isEmpty()) return;
         loading = true;
-        final int requestedPage = append ? pageNumber + 1 : 1;
-        final int previousScroll = scroll == null ? 0 : scroll.getScrollY();
-        if (!append) {
-            pageNumber = 0;
-            hasMore = false;
-            totalEpisodes = 0;
-            episodeItems.clear();
-            seriesData = null;
-            body.removeAllViews();
-            body.addView(label("Menyiapkan daftar episode…", 13, MUTED, false), lp(-1, 54));
-        } else if (loadMoreButton != null) {
-            body.removeView(loadMoreButton);
-            loadMoreButton = null;
-        }
         progress.setVisibility(View.VISIBLE);
+        body.removeAllViews();
+        body.addView(label("Memuat metadata dan sumber resmi…", 13, MUTED, false), lp(-1, 54));
 
         io.execute(() -> {
             JSONObject result = null;
             String error = "";
             try {
-                String slug = Uri.parse(seriesUrl).getLastPathSegment();
-                if (slug == null || !slug.matches("[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")) {
-                    throw new Exception("Identitas serial tidak valid.");
-                }
-                String endpoint = API_URL + "?slug=" + URLEncoder.encode(slug, "UTF-8")
-                        + "&page=" + requestedPage + "&limit=20&thumbnails=1";
+                String endpoint = API_URL + "?id=" + URLEncoder.encode(mediaId, "UTF-8")
+                        + "&type=" + URLEncoder.encode(catalogType, "UTF-8");
                 result = requestJson(endpoint);
-                if (!result.optBoolean("ok", false)) {
-                    error = result.optString("error", "Daftar episode belum tersedia.");
-                }
+                if (!result.optBoolean("ok", false)) error = result.optString("error", "Detail judul belum tersedia.");
             } catch (Exception e) {
                 error = e.getMessage() == null ? "Koneksi ke katalog gagal." : e.getMessage();
             }
@@ -158,54 +142,60 @@ public class DonghuaEpisodesActivity extends Activity {
                 loading = false;
                 progress.setVisibility(View.GONE);
                 if (finalResult == null || !finalResult.optBoolean("ok", false)) {
-                    if (!append) body.removeAllViews();
+                    body.removeAllViews();
                     body.addView(label(finalError, 12, MUTED, false), lp(-1, -2));
                     LinearLayout.LayoutParams retry = lp(-1, 42);
                     retry.topMargin = dp(12);
-                    body.addView(action("Coba lagi", ACCENT, Color.WHITE, () -> loadEpisodes(append)), retry);
+                    body.addView(action("Coba lagi", ACCENT, Color.WHITE, () -> loadEpisodes(false)), retry);
                     return;
                 }
 
-                if (!append) {
-                    body.removeAllViews();
-                    seriesData = finalResult;
-                    seriesImage = finalResult.optString("image", "");
-                    totalEpisodes = finalResult.optInt("total", finalResult.optInt("count", 0));
-                    renderSeriesHeader(finalResult);
+                seriesData = finalResult;
+                seriesImage = finalResult.optString("image", "");
+                episodeItems.clear();
+                body.removeAllViews();
+                renderSeriesHeader(finalResult);
+
+                JSONArray episodes = finalResult.optJSONArray("episodes");
+                if (episodes != null) {
+                    for (int i = 0; i < episodes.length(); i++) {
+                        JSONObject episode = episodes.optJSONObject(i);
+                        if (episode == null || !episode.optBoolean("embeddable", false)) continue;
+                        episodeItems.add(episode);
+                    }
+                }
+                totalEpisodes = episodeItems.size();
+
+                body.addView(label("Video episode dari kanal resmi", 17, TEXT, true), lp(-1, 32));
+                TextView note = label("Pemutaran memakai YouTube Player resmi. Video hanya ditampilkan jika kanal distributor, izin embed, dan wilayah Indonesia mengizinkan.", 10, MUTED, false);
+                note.setMaxLines(3);
+                LinearLayout.LayoutParams noteLp = lp(-1, -2);
+                noteLp.bottomMargin = dp(10);
+                body.addView(note, noteLp);
+
+                if (episodeItems.isEmpty()) {
+                    TextView empty = label(
+                            "Belum ditemukan episode publik yang dapat diputar langsung dari kanal resmi untuk judul ini. Coba salah satu kanal atau platform resmi di bawah.",
+                            12, MUTED, false);
+                    empty.setPadding(dp(2), dp(8), dp(2), dp(14));
+                    empty.setMaxLines(5);
+                    body.addView(empty, lp(-1, -2));
+                } else {
                     episodeGrid = new LinearLayout(this);
                     episodeGrid.setOrientation(LinearLayout.VERTICAL);
                     episodeGrid.setClipToPadding(false);
                     body.addView(episodeGrid, lp(-1, -2));
                     episodeRow = null;
+                    for (JSONObject episode : episodeItems) addEpisode(episode);
                 }
-                JSONArray episodes = finalResult.optJSONArray("episodes");
-                int before = episodeItems.size();
-                if (episodes != null) {
-                    for (int i = 0; i < episodes.length(); i++) {
-                        JSONObject episode = episodes.optJSONObject(i);
-                        if (episode == null) continue;
-                        episodeItems.add(episode);
-                        addEpisode(episode);
-                    }
-                }
-                pageNumber = requestedPage;
-                hasMore = finalResult.optBoolean("hasMore", false);
-                totalEpisodes = finalResult.optInt("total", episodeItems.size());
-                if (episodes == null || episodes.length() == 0) {
-                    if (episodeItems.isEmpty()) body.addView(label("Belum ada episode yang dapat ditampilkan.", 12, MUTED, false), lp(-1, 48));
-                }
-                addLoadMore();
-                if (append) scroll.post(() -> scroll.scrollTo(0, previousScroll));
-                if (episodeItems.size() > before) {
-                    setTitle(finalResult.optString("title", requestedTitle));
-                }
+                setTitle(finalResult.optString("title", requestedTitle));
             });
         });
     }
 
     private void renderSeriesHeader(JSONObject data) {
         String actualTitle = data.optString("title", requestedTitle);
-        if (actualTitle.isEmpty()) actualTitle = "Daftar episode";
+        if (actualTitle.isEmpty()) actualTitle = "Detail Anime & Donghua";
         LinearLayout hero = new LinearLayout(this);
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(12), dp(12), dp(12), dp(12));
@@ -228,7 +218,7 @@ public class DonghuaEpisodesActivity extends Activity {
         String status = data.optString("status", "");
         String year = data.optString("year", "");
         String rating = data.optString("rating", "");
-        if (!status.isEmpty()) metaText.append(status);
+        if (!status.isEmpty()) metaText.append(status.replace("_", " "));
         if (!year.isEmpty()) metaText.append(metaText.length() == 0 ? "" : " · ").append(year);
         if (!rating.isEmpty()) metaText.append(metaText.length() == 0 ? "" : " · ").append("★ ").append(rating);
         TextView meta = label(metaText.toString(), 10, MUTED, false);
@@ -236,7 +226,9 @@ public class DonghuaEpisodesActivity extends Activity {
         metaLp.topMargin = dp(6);
         details.addView(meta, metaLp);
 
-        TextView count = label(data.optInt("total", data.optInt("count", 0)) + " episode tersedia", 11, ACCENT, true);
+        int episodeCount = data.optInt("episodeCount", 0);
+        TextView count = label((episodeCount > 0 ? episodeCount + " episode tercatat" : "Jumlah episode belum diketahui")
+                + " · " + data.optInt("count", 0) + " video resmi tersedia", 10, ACCENT, true);
         LinearLayout.LayoutParams countLp = lp(-1, -2);
         countLp.topMargin = dp(7);
         details.addView(count, countLp);
@@ -252,9 +244,9 @@ public class DonghuaEpisodesActivity extends Activity {
             LinearLayout chips = new LinearLayout(this);
             chips.setOrientation(LinearLayout.HORIZONTAL);
             for (int i = 0; i < genres.length(); i++) {
-                JSONObject genre = genres.optJSONObject(i);
-                if (genre == null) continue;
-                TextView chip = label(genre.optString("name"), 10, ACCENT, true);
+                String name = genres.optString(i, "").trim();
+                if (name.isEmpty()) continue;
+                TextView chip = label(name, 10, ACCENT, true);
                 chip.setGravity(Gravity.CENTER);
                 chip.setPadding(dp(10), dp(7), dp(10), dp(7));
                 chip.setBackground(shape(Color.rgb(34, 32, 64), 0, 20));
@@ -271,30 +263,80 @@ public class DonghuaEpisodesActivity extends Activity {
         String synopsis = data.optString("synopsis", "");
         if (!synopsis.isEmpty()) {
             TextView summary = label(synopsis, 11, MUTED, false);
-            summary.setMaxLines(4);
+            summary.setMaxLines(5);
             LinearLayout.LayoutParams summaryLp = lp(-1, -2);
-            summaryLp.bottomMargin = dp(14);
+            summaryLp.bottomMargin = dp(12);
             body.addView(summary, summaryLp);
         }
 
-        body.addView(label("Semua episode", 17, TEXT, true), lp(-1, 32));
-        TextView total = label("Terbaru ditampilkan lebih dulu · " + totalEpisodes + " episode", 10, MUTED, false);
-        LinearLayout.LayoutParams totalLp = lp(-1, -2);
-        totalLp.bottomMargin = dp(10);
-        body.addView(total, totalLp);
+        JSONObject trailer = data.optJSONObject("trailer");
+        if (trailer != null && "youtube".equalsIgnoreCase(trailer.optString("site"))) {
+            String trailerId = trailer.optString("id");
+            if (trailerId.matches("[A-Za-z0-9_-]{6,20}")) {
+                TextView trailerButton = action("▶  Putar trailer resmi", ACCENT, Color.WHITE, () -> {
+                    Intent intent = new Intent(this, PlayerActivity.class);
+                    intent.putExtra("video_id", trailerId);
+                    intent.putExtra("video_title", actualTitle + " · Trailer");
+                    intent.putExtra("video_channel", "Trailer resmi");
+                    intent.putExtra("video_thumbnail", seriesImage);
+                    startActivity(intent);
+                });
+                LinearLayout.LayoutParams trailerLp = lp(-1, 42);
+                trailerLp.bottomMargin = dp(12);
+                body.addView(trailerButton, trailerLp);
+            }
+        }
+
+        addOfficialProviderButtons(data.optJSONArray("watchProviders"), data.optJSONArray("officialChannels"));
+        TextView sourceNote = label("Metadata: AniList · Artwork milik pemegang hak masing-masing · Video: kanal distributor resmi", 9, MUTED, false);
+        sourceNote.setMaxLines(2);
+        LinearLayout.LayoutParams sourceLp = lp(-1, -2);
+        sourceLp.topMargin = dp(8);
+        sourceLp.bottomMargin = dp(14);
+        body.addView(sourceNote, sourceLp);
+    }
+
+    private void addOfficialProviderButtons(JSONArray providers, JSONArray channels) {
+        List<JSONObject> options = new ArrayList<>();
+        if (providers != null) {
+            for (int i = 0; i < providers.length(); i++) {
+                JSONObject item = providers.optJSONObject(i);
+                if (item != null && !item.optString("url").isEmpty()) options.add(item);
+            }
+        }
+        if (channels != null) {
+            for (int i = 0; i < channels.length(); i++) {
+                JSONObject item = channels.optJSONObject(i);
+                if (item != null && !item.optString("url").isEmpty()) options.add(item);
+            }
+        }
+        if (options.isEmpty()) return;
+        body.addView(label("Sumber resmi", 15, TEXT, true), lp(-1, 30));
+        for (JSONObject item : options) {
+            String name = item.optString("site", "Platform resmi");
+            String url = item.optString("url", "");
+            String searchUrl = item.optString("searchUrl", "");
+            String target = searchUrl.isEmpty() ? url : searchUrl;
+            TextView button = action("Buka " + name, CARD_ALT, TEXT, () -> {
+                Intent intent = new Intent(this, DonghuaActivity.class);
+                intent.putExtra("url", target);
+                intent.putExtra("title", requestedTitle);
+                startActivity(intent);
+            });
+            LinearLayout.LayoutParams buttonLp = lp(-1, 40);
+            buttonLp.topMargin = dp(6);
+            body.addView(button, buttonLp);
+        }
     }
 
     private void addEpisode(JSONObject episode) {
         String number = episode.optString("number");
         String title = episode.optString("title", "Episode " + number);
         String date = episode.optString("date");
-        String language = episode.optString("language");
-        String url = episode.optString("url");
-        // Keep episode artwork independent from the series poster. If the
-        // source has no episode still, render a distinct episode card instead
-        // of silently cloning the same series image across every row.
+        String channel = episode.optString("channel", episode.optString("provider", "Kanal resmi"));
+        String duration = episode.optString("duration");
+        String videoId = episode.optString("videoId");
         String thumbnailValue = episode.optString("thumbnail", "").trim();
-        final String episodeThumbnail = thumbnailValue;
 
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -310,22 +352,21 @@ public class DonghuaEpisodesActivity extends Activity {
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(episodeFallbackBackground(number, title));
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
-        if (!episodeThumbnail.isEmpty()) loadImage(episodeThumbnail, image);
+        if (!thumbnailValue.isEmpty()) loadImage(thumbnailValue, image);
 
-        TextView artworkMark = label(number.isEmpty() ? "EP" : "EP " + number, 21, Color.WHITE, true);
+        TextView artworkMark = label(number.isEmpty() ? "▶" : "EP " + number, 18, Color.WHITE, true);
         artworkMark.setGravity(Gravity.CENTER);
         artworkMark.setShadowLayer(dp(8), 0f, dp(2), Color.argb(150, 0, 0, 0));
         artworkMark.setAlpha(0.94f);
         media.addView(artworkMark, new FrameLayout.LayoutParams(-1, -1));
 
-        TextView episodeBadge = label("EP " + (number.isEmpty() ? "—" : number), 9, Color.WHITE, true);
+        TextView episodeBadge = label("RESMI", 9, Color.WHITE, true);
         episodeBadge.setGravity(Gravity.CENTER);
         episodeBadge.setPadding(dp(7), dp(4), dp(7), dp(4));
         episodeBadge.setBackground(shape(Color.argb(205, 7, 12, 22), 0, 7));
         FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(23), Gravity.TOP | Gravity.LEFT);
         badgeLp.setMargins(dp(7), dp(7), 0, 0);
         media.addView(episodeBadge, badgeLp);
-
         TextView play = label("▶", 13, Color.WHITE, true);
         play.setGravity(Gravity.CENTER);
         play.setBackground(shape(Color.argb(190, 7, 12, 22), 0, 24));
@@ -336,12 +377,13 @@ public class DonghuaEpisodesActivity extends Activity {
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(dp(9), dp(8), dp(9), dp(10));
         TextView episodeTitle = label(title, 12, TEXT, true);
-        episodeTitle.setMaxLines(2);
-        details.addView(episodeTitle, lp(-1, 36));
+        episodeTitle.setMaxLines(3);
+        details.addView(episodeTitle, lp(-1, 48));
 
-        String meta = date;
-        if (!language.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + language;
-        TextView subtitle = label(meta.isEmpty() ? "Episode " + number : meta, 10, MUTED, false);
+        String meta = channel;
+        if (!duration.isEmpty()) meta += " · " + duration;
+        if (!date.isEmpty()) meta += " · " + date.substring(0, Math.min(10, date.length()));
+        TextView subtitle = label(meta, 9, MUTED, false);
         subtitle.setMaxLines(2);
         LinearLayout.LayoutParams subtitleLp = lp(-1, 30);
         subtitleLp.topMargin = dp(3);
@@ -349,12 +391,12 @@ public class DonghuaEpisodesActivity extends Activity {
         tile.addView(details, lp(-1, -2));
 
         tile.setOnClickListener(v -> {
-            if (url.isEmpty()) return;
-            Intent intent = new Intent(this, DonghuaActivity.class);
-            intent.putExtra("url", url);
-            intent.putExtra("title", title);
-            intent.putExtra("series_title", requestedTitle);
-            intent.putExtra("episode_thumbnail", episodeThumbnail);
+            if (!videoId.matches("[A-Za-z0-9_-]{11}")) return;
+            Intent intent = new Intent(this, PlayerActivity.class);
+            intent.putExtra("video_id", videoId);
+            intent.putExtra("video_title", title);
+            intent.putExtra("video_channel", channel);
+            intent.putExtra("video_thumbnail", thumbnailValue);
             startActivity(intent);
         });
 
@@ -425,8 +467,7 @@ public class DonghuaEpisodesActivity extends Activity {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         imageIo.execute(() -> {
-            Bitmap bitmap = fetchImageBitmap(url, true);
-            if (bitmap == null) bitmap = fetchImageBitmap(url, false);
+            Bitmap bitmap = fetchImageBitmap(url);
             // Do not substitute the series poster for a failed episode still:
             // the unique episode artwork placeholder remains visible instead.
             Bitmap finalBitmap = bitmap;
@@ -436,11 +477,16 @@ public class DonghuaEpisodesActivity extends Activity {
         });
     }
 
-    private Bitmap fetchImageBitmap(String sourceUrl, boolean useProxy) {
+    private Bitmap fetchImageBitmap(String sourceUrl) {
         HttpURLConnection connection = null;
         try {
-            String requestUrl = useProxy ? IMAGE_PROXY_URL + Uri.encode(sourceUrl) : sourceUrl;
-            connection = (HttpURLConnection) new URL(requestUrl).openConnection();
+            Uri uri = Uri.parse(sourceUrl);
+            if (!"https".equalsIgnoreCase(uri.getScheme())) return null;
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            if (!(host.equals("s4.anilist.co") || host.equals("s2.anilist.co")
+                    || host.equals("i.ytimg.com") || host.equals("img.youtube.com")
+                    || host.endsWith(".ytimg.com"))) return null;
+            connection = (HttpURLConnection) new URL(sourceUrl).openConnection();
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(12000);
             connection.setInstanceFollowRedirects(true);
@@ -448,9 +494,7 @@ public class DonghuaEpisodesActivity extends Activity {
             connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
             int status = connection.getResponseCode();
             String contentType = connection.getContentType();
-            if (status != 200 || contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) {
-                return null;
-            }
+            if (status != 200 || contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) return null;
             try (InputStream input = connection.getInputStream()) {
                 return BitmapFactory.decodeStream(input);
             }
