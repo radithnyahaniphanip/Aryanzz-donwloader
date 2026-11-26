@@ -4131,9 +4131,9 @@ function collectYouTubeContinuationTokens(value,out=[],depth=0){
 }
 
 const YOUTUBE_HOME_FALLBACK_QUERIES = [
-  "video populer Indonesia",
-  "gaming Indonesia",
+  "video viral Indonesia",
   "video lucu Indonesia",
+  "gaming Indonesia",
   "film trailer Indonesia",
   "edukasi Indonesia",
   "olahraga Indonesia",
