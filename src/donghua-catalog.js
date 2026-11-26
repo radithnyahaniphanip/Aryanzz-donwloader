@@ -519,6 +519,30 @@ function hasKitsuChineseTitle(item) {
     KITSU_DONGHUA_VERIFIED_IDS.has(String(item?.id || ""));
 }
 
+function normalizeKitsuSearchText(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[^a-z0-9\u3400-\u9fff]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function matchesKitsuDonghuaQuery(item, query) {
+  const needle = normalizeKitsuSearchText(query);
+  if (!needle) return true;
+  const attributes = item?.attributes || {};
+  const titles = attributes.titles || {};
+  const aliases = Array.isArray(attributes.abbreviatedTitles) ? attributes.abbreviatedTitles : [];
+  const values = [...Object.values(titles), attributes.canonicalTitle, attributes.slug, ...aliases];
+  const tokens = needle.split(" ").filter(Boolean);
+  return values.some(value => {
+    const normalized = normalizeKitsuSearchText(value);
+    return normalized && (normalized.includes(needle) || tokens.every(token => normalized.includes(token)));
+  });
+}
+
 function normalizeKitsuMedia(item, included = [], mediaType = "anime") {
   const type = mediaType === "donghua" ? "donghua" : "anime";
   const attributes = item?.attributes || {};
@@ -670,7 +694,8 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
       endpoint.searchParams.set("sort", "-userCount");
       endpoint.searchParams.set("include", "genres");
       endpoint.searchParams.set("filter[text]", term);
-      return fetchKitsuJson(endpoint.href);
+      const payload = await fetchKitsuJson(endpoint.href);
+      return { term, payload };
     }));
 
     const byId = new Map();
@@ -678,9 +703,10 @@ async function kitsuDonghuaCatalogResponse(page, query, genre) {
     for (const result of results) {
       if (result.status !== "fulfilled") continue;
       successfulSearches++;
-      const payload = result.value;
+      const { term, payload } = result.value;
       const rawItems = Array.isArray(payload.data) ? payload.data : [];
       for (const item of rawItems) {
+        if (!matchesKitsuDonghuaQuery(item, term)) continue;
         if (!hasKitsuChineseTitle(item)) continue;
         const subtype = String(item?.attributes?.subtype || "").toLowerCase();
         if (!["ona", "tv", "movie", "ova", "special"].includes(subtype)) continue;
