@@ -44,6 +44,10 @@ public class PlayerActivity extends Activity {
     private String seriesTitle = "";
     private JSONArray episodeQueue = new JSONArray();
     private TextView playerError;
+    private final android.os.Handler positionHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable positionTask = new Runnable() {
+        public void run() { saveYoutubePosition(); positionHandler.postDelayed(this, 5000); }
+    };
     private boolean isPlaying = false;
     private boolean inFullscreen = false;
     private int videoHeight;
@@ -144,7 +148,9 @@ public class PlayerActivity extends Activity {
                 if ("aryanzzplayer".equals(uri.getScheme()) && "state".equals(uri.getHost())) {
                     String state = uri.getQueryParameter("value");
                     try {
-                        isPlaying = Integer.parseInt(state) == 1;
+                        int playerState = Integer.parseInt(state);
+                        isPlaying = playerState == 1;
+                        if (playerState == 0) getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("yt_resume_" + videoId).apply();
                         updatePipParams();
                     } catch (Exception ignored) {}
                     return true;
@@ -250,11 +256,12 @@ public class PlayerActivity extends Activity {
 
     private String playerHtml() {
         String origin = "https://aryanzz-donwloader.aryanz.workers.dev";
+        long resume = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("yt_resume_" + videoId, 0L);
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'>"
                 + "<style>html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style>"
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
-                + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,origin:'" + origin + "'},"
+                + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,start:" + resume + ",origin:'" + origin + "'},"
                 + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}},onError:function(e){try{window.location.href='aryanzzplayer://error?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
     }
@@ -421,7 +428,31 @@ public class PlayerActivity extends Activity {
         super.onBackPressed();
     }
 
+    private void saveYoutubePosition() {
+        if (webView == null) return;
+        final String key = "yt_resume_" + videoId;
+        webView.evaluateJavascript("(function(){try{if(!player||!player.getCurrentTime)return -1;var t=player.getCurrentTime(),d=player.getDuration();return d>0&&d-t<10?0:Math.floor(t)}catch(e){return -1}})()", result -> {
+            try {
+                long value = Long.parseLong(result);
+                if (value >= 0) getSharedPreferences(PREFS, MODE_PRIVATE).edit().putLong(key, value).apply();
+            } catch (Exception ignored) {}
+        });
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        positionHandler.removeCallbacks(positionTask);
+        positionHandler.postDelayed(positionTask, 5000);
+    }
+
+    @Override protected void onStop() {
+        positionHandler.removeCallbacks(positionTask);
+        saveYoutubePosition();
+        super.onStop();
+    }
+
     @Override protected void onDestroy() {
+        positionHandler.removeCallbacks(positionTask);
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();

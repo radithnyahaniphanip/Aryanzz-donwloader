@@ -16,6 +16,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.C;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -56,6 +59,11 @@ public class AnimePlayerActivity extends Activity {
     private boolean fullscreen = false;
     private int previousSystemUi;
     private int playerHeight;
+    private String resumeKey = "";
+    private final android.os.Handler progressHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable progressTask = new Runnable() {
+        public void run() { savePosition(); progressHandler.postDelayed(this, 5000); }
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,6 +84,7 @@ public class AnimePlayerActivity extends Activity {
             showInvalidSource();
             return;
         }
+        resumeKey = "native_resume_" + java.util.UUID.nameUUIDFromBytes(streamUrl.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         buildPlayerUi();
         initializePlayer();
     }
@@ -133,6 +142,7 @@ public class AnimePlayerActivity extends Activity {
         playerView.setControllerHideOnTouch(true);
         playerView.setControllerShowTimeoutMs(3500);
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+        playerView.setShowSubtitleButton(true);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         playerView.setKeepContentOnPlayerReset(true);
         playerView.setBackgroundColor(Color.BLACK);
@@ -171,22 +181,14 @@ public class AnimePlayerActivity extends Activity {
         });
         mediaControls.addView(speed, new LinearLayout.LayoutParams(0, dp(40), 1));
         TextView quality = ratioButton("Kualitas · Auto", false);
-        quality.setOnClickListener(v -> {
-            if (player == null) return;
-            String[] labels = {"Auto", "Hingga 480p", "Hingga 720p", "Hingga 1080p"};
-            int[] limits = {Integer.MAX_VALUE, 480, 720, 1080};
-            new android.app.AlertDialog.Builder(this).setTitle("Batas kualitas sumber")
-                    .setItems(labels, (dialog, which) -> {
-                        if (player != null) player.setTrackSelectionParameters(
-                                player.getTrackSelectionParameters().buildUpon()
-                                .setMaxVideoSize(Integer.MAX_VALUE, limits[which]).build());
-                        quality.setText(labels[which]);
-                    }).show();
-        });
+        quality.setOnClickListener(v -> showVideoQuality(quality));
         LinearLayout.LayoutParams qualityLp = new LinearLayout.LayoutParams(0, dp(40), 1);
         qualityLp.leftMargin = dp(8);
         mediaControls.addView(quality, qualityLp);
         details.addView(mediaControls, new LinearLayout.LayoutParams(-1, -2));
+        TextView captions = ratioButton("Subtitle", false);
+        captions.setOnClickListener(v -> showSubtitles(captions));
+        details.addView(captions, new LinearLayout.LayoutParams(-1, dp(40)));
 
         status = label("Menyiapkan video…", 12, MUTED, false);
         status.setPadding(0, dp(9), 0, dp(12));
@@ -201,6 +203,74 @@ public class AnimePlayerActivity extends Activity {
         details.addView(retry, new LinearLayout.LayoutParams(-2, dp(42)));
         details.setTag(retry);
         root.addView(details, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void showVideoQuality(TextView button) {
+        if (player == null) return;
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        java.util.ArrayList<TrackSelectionOverride> choices = new java.util.ArrayList<>();
+        labels.add("Auto"); choices.add(null);
+        java.util.TreeMap<Integer,TrackSelectionOverride> tracks = new java.util.TreeMap<>();
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i = 0; i < group.length; i++) {
+                int height = group.getTrackFormat(i).height;
+                if (height > 0 && group.isTrackSupported(i))
+                    tracks.putIfAbsent(height, new TrackSelectionOverride(group.getMediaTrackGroup(), i));
+            }
+        }
+        for (java.util.Map.Entry<Integer,TrackSelectionOverride> entry : tracks.entrySet()) {
+            labels.add(entry.getKey() + "p"); choices.add(entry.getValue());
+        }
+        if (choices.size() == 1) {
+            Toast.makeText(this, "Kualitas sumber belum terdeteksi.", Toast.LENGTH_SHORT).show(); return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Kualitas tersedia")
+            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                if (player == null) return;
+                androidx.media3.common.TrackSelectionParameters.Builder builder = player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO);
+                if (choices.get(which) != null) builder.setOverrideForType(choices.get(which));
+                player.setTrackSelectionParameters(builder.build());
+                button.setText(labels.get(which));
+            }).show();
+    }
+
+    private void showSubtitles(TextView button) {
+        if (player == null) return;
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        java.util.ArrayList<TrackSelectionOverride> choices = new java.util.ArrayList<>();
+        labels.add("Nonaktif"); choices.add(null);
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) continue;
+                androidx.media3.common.Format format = group.getTrackFormat(i);
+                String lang = format.language == null ? "Subtitle " + (choices.size()) : new java.util.Locale(format.language).getDisplayLanguage();
+                labels.add(format.label == null ? lang : format.label);
+                choices.add(new TrackSelectionOverride(group.getMediaTrackGroup(), i));
+            }
+        }
+        if (choices.size() == 1) {
+            Toast.makeText(this, "Sumber tidak menyediakan subtitle yang dapat dipilih.", Toast.LENGTH_SHORT).show(); return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Subtitle tersedia")
+            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                if (player == null) return;
+                androidx.media3.common.TrackSelectionParameters.Builder builder = player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, which == 0);
+                if (choices.get(which) != null) builder.setOverrideForType(choices.get(which));
+                player.setTrackSelectionParameters(builder.build());
+                button.setText("Subtitle · " + labels.get(which));
+            }).show();
+    }
+
+    private void savePosition() {
+        if (player == null || resumeKey.isEmpty() || player.getDuration() <= 0 || !player.isCurrentMediaItemSeekable()) return;
+        long position = player.getCurrentPosition();
+        if (player.getPlaybackState() == Player.STATE_ENDED || player.getDuration() - position < 10000) position = 0;
+        if (position > 0 && position < 1000) return;
+        getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE).edit().putLong(resumeKey, position).apply();
     }
 
     private void initializePlayer() {
@@ -275,6 +345,8 @@ public class AnimePlayerActivity extends Activity {
             }
 
             player.setMediaItem(item.build());
+            long savedPosition = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE).getLong(resumeKey, 0);
+            if (savedPosition > 0) player.seekTo(savedPosition);
             player.prepare();
             boolean batterySaver = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE)
                     .getBoolean("tube_battery_saver", false);
@@ -315,7 +387,6 @@ public class AnimePlayerActivity extends Activity {
             initializePlayer();
             return;
         }
-        player.seekTo(0);
         player.prepare();
         boolean batterySaver = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE)
                 .getBoolean("tube_battery_saver", false);
@@ -439,14 +510,23 @@ public class AnimePlayerActivity extends Activity {
         super.onBackPressed();
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        progressHandler.removeCallbacks(progressTask);
+        progressHandler.postDelayed(progressTask, 5000);
+    }
+
     @Override
     protected void onStop() {
+        progressHandler.removeCallbacks(progressTask);
+        savePosition();
         super.onStop();
         if (player != null) player.pause();
     }
 
     @Override
     protected void onDestroy() {
+        progressHandler.removeCallbacks(progressTask);
         if (playerView != null) playerView.setPlayer(null);
         if (player != null) {
             player.release();
