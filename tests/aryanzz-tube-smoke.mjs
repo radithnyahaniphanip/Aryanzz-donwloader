@@ -299,7 +299,12 @@ for (const disclosure of [
   "token perangkat acak",
   "maksimal 4 jam",
   "60 detik",
-  "40 pesan"
+  "40 pesan",
+  "Daftar room aktif dapat dilihat",
+  "hanya dapat dibaca oleh perangkat yang sudah bergabung"
 ]) assert.ok(privacy.includes(disclosure), "Privacy policy must disclose Nobar data handling: " + disclosure);
+assert.ok(membershipStore.includes("const roomSummary = room =>") &&
+  membershipStore.includes("Gabung ke room untuk melihat peserta dan chat."),
+  "Nobar public discovery must be minimized and room details must be participant-only");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
