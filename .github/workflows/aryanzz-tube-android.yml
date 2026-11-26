@@ -7,6 +7,7 @@ on:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
       - "tests/donghua-api-smoke.mjs"
+      - "tests/live-donghua-smoke.mjs"
       - "tests/youtube-channel-smoke.mjs"
       - "tests/youtube-search-smoke.mjs"
       - "tests/youtube-home-feed-smoke.mjs"
