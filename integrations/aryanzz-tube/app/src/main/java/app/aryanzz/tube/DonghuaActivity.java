@@ -684,12 +684,15 @@ public class DonghuaActivity extends Activity {
                     return;
                 }
                 if (state.optBoolean("video", false) || state.optBoolean("frame", false)) {
-                    playerReady = true;
-                    if (playerStatus != null) {
-                        playerStatus.setText(state.optBoolean("ready", false)
-                                ? "Pemutar dimuat. Tekan Play untuk menonton."
-                                : "Sumber pemutar dimuat. Menunggu video…");
-                    }
+                    view.evaluateJavascript(cleanPlayerChromeScript(), ignored -> {
+                        if (isFinishing() || token != playerAttemptToken) return;
+                        playerReady = true;
+                        if (playerStatus != null) {
+                            playerStatus.setText(state.optBoolean("ready", false)
+                                    ? "Pemutar siap. Tekan Play untuk menonton."
+                                    : "Pemutar dimuat. Menunggu video…");
+                        }
+                    });
                     return;
                 }
             } catch (Exception ignored) {}
@@ -699,6 +702,25 @@ public class DonghuaActivity extends Activity {
                 handleServerFailure("Halaman server terbuka, tetapi elemen video tidak ditemukan.");
             }
         });
+    }
+
+    private String cleanPlayerChromeScript() {
+        return "(function(){"
+                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player,.video-container,.player-container')||document.querySelector('video,iframe');"
+                + "if(!root)return false;"
+                + "var node=root;"
+                + "while(node&&node!==document.body&&node!==document.documentElement){"
+                + "var parent=node.parentElement;if(!parent)break;"
+                + "Array.from(parent.children).forEach(function(sibling){if(sibling!==node&&!sibling.contains(node))sibling.style.setProperty('display','none','important');});"
+                + "parent.style.setProperty('margin','0','important');parent.style.setProperty('padding','0','important');"
+                + "parent.style.setProperty('width','100%','important');parent.style.setProperty('height','100%','important');"
+                + "parent.style.setProperty('overflow','hidden','important');node=parent;"
+                + "}"
+                + "document.documentElement.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
+                + "document.body.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
+                + "root.style.setProperty('width','100vw','important');root.style.setProperty('height','100vh','important');"
+                + "root.style.setProperty('background','#000','important');root.style.setProperty('z-index','999999','important');"
+                + "return true;})()";
     }
 
     private void handleServerFailure(String reason) {
