@@ -214,6 +214,9 @@ assert.ok(donghua.includes("shouldInterceptRequest(WebView view, WebResourceRequ
   && donghua.includes("nativeMediaMimeType(mediaUrl)")
   && donghua.includes("launchNativeMediaPlayer(mediaUrl, requestReferer, mimeType)"),
   "The app must detect public MP4/HLS/DASH/WebM requests exposed by embedded server players and hand them to Media3 without proxying the stream");
+assert.ok([".m3u8", ".mpd", ".mp4", ".m4v", ".webm"].every(extension => donghua.includes('path.endsWith("' + extension + '")'))
+  && !donghua.includes('lowerQuery.contains("type=video")'),
+  "Native stream detection must cover supported media formats without treating generic video pages as direct streams");
 assert.ok(donghua.includes("playerWebView.pauseTimers()") && donghua.includes("playerWebView.resumeTimers()")
   && donghua.includes("nativeMediaPlayerOpened = true") && !donghua.includes("startActivity(player);\n        finish();"),
   "Opening the native Donghua player must pause the embedded page and preserve the server page as a fallback on Back");
