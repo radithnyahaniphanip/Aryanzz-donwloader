@@ -293,15 +293,23 @@ public class DonghuaActivity extends Activity {
                 Uri currentUri = Uri.parse(currentServerUrl);
                 boolean sameHost = failedUri != null && currentUri.getHost() != null
                         && currentUri.getHost().equalsIgnoreCase(failedUri.getHost());
-                boolean exactSource = failedUri != null && currentServerUrl.equals(failedUri.toString());
-                if (sameHost || exactSource) {
+                String failedPath = failedUri == null || failedUri.getPath() == null
+                        ? "" : failedUri.getPath().toLowerCase(java.util.Locale.ROOT);
+                boolean likelyPlayerDocument = request.isForMainFrame()
+                        || !failedPath.matches(".*\\.(png|jpe?g|webp|gif|svg|ico|css|js|woff2?|ttf)$");
+                if (sameHost || likelyPlayerDocument) {
                     handleServerFailure("HTTP " + response.getStatusCode());
                 }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
-                if (request.isForMainFrame()) {
+                Uri failedUri = request.getUrl();
+                String failedPath = failedUri == null || failedUri.getPath() == null
+                        ? "" : failedUri.getPath().toLowerCase(java.util.Locale.ROOT);
+                boolean likelyPlayerDocument = request.isForMainFrame()
+                        || !failedPath.matches(".*\\.(png|jpe?g|webp|gif|svg|ico|css|js|woff2?|ttf)$");
+                if (likelyPlayerDocument) {
                     handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
                 }
             }
@@ -613,9 +621,11 @@ public class DonghuaActivity extends Activity {
             playerStatus.setText("Server " + (selectedServer + 1) + " gagal. Mencoba server berikutnya…");
         }
         int next = -1;
-        for (int i = Math.max(0, selectedServer + 1); i < serverOptions.length(); i++) {
-            if (!failedServerIndices.contains(i)) {
-                next = i;
+        int count = serverOptions.length();
+        for (int offset = 1; offset <= count; offset++) {
+            int candidate = (Math.max(-1, selectedServer) + offset) % count;
+            if (!failedServerIndices.contains(candidate)) {
+                next = candidate;
                 break;
             }
         }
