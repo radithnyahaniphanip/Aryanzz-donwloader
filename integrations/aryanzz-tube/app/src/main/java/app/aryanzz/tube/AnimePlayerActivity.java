@@ -17,6 +17,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -43,8 +44,8 @@ public class AnimePlayerActivity extends Activity {
     private String streamUrl = "";
     private String videoTitle = "Anime & Donghua";
     private boolean fullscreen = false;
-    private int previousOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private int previousSystemUi;
+    private int playerHeight;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -122,7 +123,8 @@ public class AnimePlayerActivity extends Activity {
         playerView.setKeepContentOnPlayerReset(true);
         playerView.setBackgroundColor(Color.BLACK);
         playerFrame.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(playerFrame, new LinearLayout.LayoutParams(-1, dp(224)));
+        playerHeight = Math.min(dp(260), Math.round(getResources().getDisplayMetrics().widthPixels * 9f / 16f));
+        root.addView(playerFrame, new LinearLayout.LayoutParams(-1, playerHeight));
 
         details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
@@ -174,6 +176,14 @@ public class AnimePlayerActivity extends Activity {
                 }
 
                 @Override
+                public void onVideoSizeChanged(VideoSize videoSize) {
+                    if (videoSize.width > 0 && videoSize.height > 0) {
+                        float aspect = (videoSize.width * videoSize.pixelWidthHeightRatio) / videoSize.height;
+                        updatePlayerAspectRatio(aspect);
+                    }
+                }
+
+                @Override
                 public void onPlayerError(PlaybackException error) {
                     status.setText("Video tidak dapat diputar. Periksa koneksi atau pilih sumber resmi lain.");
                     View retry = (View) details.getTag();
@@ -202,6 +212,18 @@ public class AnimePlayerActivity extends Activity {
             View retry = (View) details.getTag();
             if (retry != null) retry.setVisibility(View.VISIBLE);
         }
+    }
+
+    private void updatePlayerAspectRatio(float aspectRatio) {
+        if (playerFrame == null || !Float.isFinite(aspectRatio) || aspectRatio <= 0f) return;
+        int width = getResources().getDisplayMetrics().widthPixels;
+        int availableHeight = Math.max(dp(180), getResources().getDisplayMetrics().heightPixels - dp(150));
+        int height = Math.max(dp(120), Math.round(width / aspectRatio));
+        playerHeight = Math.min(height, availableHeight);
+        if (!fullscreen) {
+            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, playerHeight));
+        }
+        playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
     }
 
     private void retryPlayback() {
@@ -259,7 +281,6 @@ public class AnimePlayerActivity extends Activity {
         if (playerFrame == null) return;
         fullscreen = !fullscreen;
         if (fullscreen) {
-            previousOrientation = getRequestedOrientation();
             previousSystemUi = getWindow().getDecorView().getSystemUiVisibility();
             toolbar.setVisibility(View.GONE);
             details.setVisibility(View.GONE);
@@ -267,13 +288,11 @@ public class AnimePlayerActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         } else {
-            setRequestedOrientation(previousOrientation);
             getWindow().getDecorView().setSystemUiVisibility(previousSystemUi);
             toolbar.setVisibility(View.VISIBLE);
             details.setVisibility(View.VISIBLE);
-            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(224)));
+            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, playerHeight));
         }
     }
 
