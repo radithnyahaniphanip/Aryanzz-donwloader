@@ -4665,6 +4665,54 @@ async function freeYouTubeSearch(query,queryVariants=null){
   if(!results.length)return json({error:"Sumber pencarian publik YouTube sedang tidak mengembalikan hasil. Coba lagi sebentar."},502);
   return json({ok:true,query,results:results.slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:item.searchProvider||"YouTube public search"})),provider:"Public API · pencarian kata kunci terkait",searchOnlyCount:results.length});
 }
+async function tubePagedSearch(request,env){
+  let body;try{body=await request.json()}catch{return json({ok:false,error:"Body JSON tidak valid."},400)}
+  const query=String(body?.query||"").replace(/\s+/g," ").trim();
+  const type=body?.type==="channel"?"channel":"video";
+  const cursor=String(body?.continuation||"").trim();
+  if(query.length<2||query.length>160||cursor.length>12000)return json({ok:false,error:"Kata kunci atau token pencarian tidak valid."},400);
+  if(socialRateLimited(request))return json({ok:false,error:"Batas pencarian tercapai. Coba lagi sebentar."},429);
+  const key=String(env?.YOUTUBE_API_KEY||"").trim();
+  if(key&&(!cursor||cursor.startsWith("api:"))){
+    try{
+      const url=new URL("https://www.googleapis.com/youtube/v3/search");
+      for(const [k,v] of Object.entries({part:"snippet",type,q:query,maxResults:"50",key,regionCode:"ID"}))url.searchParams.set(k,v);
+      if(cursor)url.searchParams.set("pageToken",cursor.slice(4));
+      const response=await fetch(url.href,{signal:AbortSignal.timeout(10000)});
+      const data=await response.json();
+      if(!response.ok||!Array.isArray(data.items))throw new Error("YouTube API unavailable");
+      const results=[],channels=[];
+      for(const item of data.items){
+        const snippet=item.snippet||{},id=String(type==="channel"?item.id?.channelId||"":item.id?.videoId||"");
+        const image=snippet.thumbnails?.high?.url||snippet.thumbnails?.medium?.url||snippet.thumbnails?.default?.url||"";
+        if(type==="channel"&&/^UC[A-Za-z0-9_-]{22}$/.test(id))channels.push({id,title:snippet.title||"",url:"https://www.youtube.com/channel/"+id,avatar:image,handle:""});
+        if(type==="video"&&/^[A-Za-z0-9_-]{11}$/.test(id))results.push({title:snippet.title||"",url:"https://www.youtube.com/watch?v="+id,thumbnail:image,channel:snippet.channelTitle||"",platform:"youtube",searchOnly:true});
+      }
+      return json({ok:true,query,results,channels,continuation:data.nextPageToken?"api:"+data.nextPageToken:"",provider:"YouTube Data API"});
+    }catch{if(cursor)return json({ok:false,error:"Halaman tambahan YouTube belum dapat dimuat."},502);}
+  }
+  const parsed=cursor.match(/^public:(\d+):(.+)$/);
+  if(cursor&&!parsed)return json({ok:false,error:"Token pencarian tidak tersedia."},400);
+  const indexed=HYBRID_INNERTUBE_CLIENTS.map((client,index)=>({client,index})).filter(x=>!parsed||x.index===Number(parsed[1]));
+  const attempts=indexed.map(async ({client,index})=>{
+    const payload=parsed?{context:{client:client.context},continuation:parsed[2]}:
+      {context:{client:client.context},query,params:type==="channel"?"EgIQAg%3D%3D":"EgIQAQ%3D%3D"};
+    const response=await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false",{
+      method:"POST",headers:{"content-type":"application/json","accept":"application/json","origin":"https://www.youtube.com","referer":"https://www.youtube.com/","user-agent":client.ua,"x-youtube-client-name":client.header,"x-youtube-client-version":client.version},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(9000),cache:"no-store"
+    });
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data)throw new Error("Search source unavailable");
+    const results=[],channels=[],seen=new Set();
+    if(type==="channel")collectYouTubeChannelItems(data,channels,seen);
+    else collectYouTubeSearchItems(data,results,seen);
+    const tokens=collectYouTubeContinuationTokens(data);
+    if(!results.length&&!channels.length&&!parsed)throw new Error("No search results");
+    const token=tokens.find(value=>value!==parsed?.[2])||"";
+    return {ok:true,query,results,channels,continuation:token?"public:"+index+":"+token:"",provider:"YouTube public search"};
+  });
+  try{return json(await Promise.any(attempts));}catch{return json({ok:false,error:"Sumber pencarian belum tersedia. Coba lagi."},502);}
+}
 async function searchYouTube(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const query=String(body?.query||"").replace(/\s+/g," ").trim();
@@ -5188,6 +5236,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/status"&&request.method==="GET")return musicStatus(env);
   if(url.pathname==="/api/media/playlist-search"&&request.method==="POST")return searchYouTubePlaylists(request,env);
   if(url.pathname==="/api/search"&&request.method==="POST")return searchYouTube(request,env);
+  if(url.pathname==="/api/tube/search"&&request.method==="POST")return tubePagedSearch(request,env);
   if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request);
   if(url.pathname==="/api/social/images"&&request.method==="POST")return socialImageInfo(request);
   if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request);

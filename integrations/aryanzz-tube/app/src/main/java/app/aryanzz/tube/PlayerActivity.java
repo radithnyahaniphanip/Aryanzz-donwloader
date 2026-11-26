@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -44,6 +46,11 @@ public class PlayerActivity extends Activity {
     private boolean isPlaying = false;
     private boolean inFullscreen = false;
     private int videoHeight;
+    private ScrollView playerDetailsScroll;
+    private TextView ratioExit;
+    private TextView playbackNotice;
+    private boolean ratioFullscreen;
+    private int normalOrientation, ratioUiVisibility;
     private LinearLayout root, toolbar, details, actionRow;
     private FrameLayout playerFrame;
     private WebView webView;
@@ -143,13 +150,26 @@ public class PlayerActivity extends Activity {
                     } catch (Exception ignored) {}
                     return true;
                 }
+                if ("aryanzzplayer".equals(uri.getScheme()) && "error".equals(uri.getHost())) {
+                    if (playbackNotice != null) playbackNotice.setText("Pemutar YouTube tidak tersedia untuk video ini. Buka di YouTube atau coba lagi.");
+                    return true;
+                }
+                if ("aryanzzplayer".equals(uri.getScheme()) && "ready".equals(uri.getHost())) {
+                    if (playbackNotice != null) playbackNotice.setText("Siap diputar");
+                    return true;
+                }
                 return false;
             }
         });
         playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        ratioExit = button("✕", this::exitRatioFullscreen, false);
+        ratioExit.setVisibility(View.GONE);
+        FrameLayout.LayoutParams exitParams = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+        playerFrame.addView(ratioExit, exitParams);
         root.addView(playerFrame, new LinearLayout.LayoutParams(-1, videoHeight));
 
         ScrollView scroll = new ScrollView(this);
+        playerDetailsScroll = scroll;
         scroll.setFillViewport(false);
         details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
@@ -161,6 +181,13 @@ public class PlayerActivity extends Activity {
         TextView channel = text(videoChannel, 12, Color.rgb(154, 172, 198), false);
         channel.setPadding(0, dp(7), 0, dp(15));
         details.addView(channel);
+        LinearLayout ratios = new LinearLayout(this);
+        ratios.addView(button("16:9 ⛶", () -> enterRatioFullscreen(true), false), new LinearLayout.LayoutParams(0, dp(42), 1));
+        ratios.addView(button("9:16 ⛶", () -> enterRatioFullscreen(false), false), new LinearLayout.LayoutParams(0, dp(42), 1));
+        details.addView(ratios);
+        playbackNotice = text("Siapkan pemutar YouTube…", 11, Color.rgb(154,172,198), false);
+        details.addView(playbackNotice);
+        details.addView(button("Buka di YouTube", () -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + videoId))), false));
 
         actionRow = new LinearLayout(this);
         actionRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -186,12 +213,37 @@ public class PlayerActivity extends Activity {
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
                 + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,origin:'" + origin + "'},"
-                + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}}}})}"
+                + "events:{onReady:function(){window.location.href='aryanzzplayer://ready'},onError:function(e){window.location.href='aryanzzplayer://error?code='+e.data},onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
+    }
+
+    private void enterRatioFullscreen(boolean landscape) {
+        if (inFullscreen || ratioFullscreen || isInPictureInPictureMode()) return;
+        ratioFullscreen = true;
+        normalOrientation = getRequestedOrientation();
+        ratioUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+        toolbar.setVisibility(View.GONE);
+        playerDetailsScroll.setVisibility(View.GONE);
+        ratioExit.setVisibility(View.VISIBLE);
+        playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
+        setRequestedOrientation(landscape ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    private void exitRatioFullscreen() {
+        if (!ratioFullscreen) return;
+        ratioFullscreen = false;
+        setRequestedOrientation(normalOrientation);
+        getWindow().getDecorView().setSystemUiVisibility(ratioUiVisibility);
+        toolbar.setVisibility(View.VISIBLE);
+        playerDetailsScroll.setVisibility(View.VISIBLE);
+        ratioExit.setVisibility(View.GONE);
+        playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, videoHeight));
     }
 
     private class PlayerChromeClient extends WebChromeClient {
         @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (ratioFullscreen) exitRatioFullscreen();
             if (fullscreenView != null) {
                 callback.onCustomViewHidden();
                 return;
@@ -345,6 +397,7 @@ public class PlayerActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (ratioFullscreen) { exitRatioFullscreen(); return; }
         if (inFullscreen && fullscreenView != null) {
             new PlayerChromeClient().onHideCustomView();
             return;
