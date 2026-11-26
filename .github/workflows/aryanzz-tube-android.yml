@@ -59,6 +59,7 @@ jobs:
           python3 -m py_compile integrations/aryanzz-tube/scripts/emulator-smoke.py
           node tests/aryanzz-tube-smoke.mjs
           node tests/donghua-api-smoke.mjs
+          node tests/live-donghua-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
           node tests/youtube-channel-smoke.mjs
           node tests/youtube-search-smoke.mjs
