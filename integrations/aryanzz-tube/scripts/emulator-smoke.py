@@ -221,11 +221,11 @@ for item in ["Donghua", "Channel", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
 
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
-assert_text("Pencarian Anime dan Donghua")
+assert_text("Pencarian Donghua")
 assert_text_containing("Jadwal tayang")
 # Search immediately after opening Donghua, while its first catalogue request may
 # still be in flight. The newer query must supersede that initial request.
-search("Pencarian Anime dan Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
+search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
 wait_for_text_count("Renegade Immortal", 2, 20)
 back_to("Pusat Pengaturan")
 
@@ -273,7 +273,7 @@ back_to("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
-assert_text("Pencarian Anime dan Donghua")
+assert_text("Pencarian Donghua")
 wait_for_visible_text_containing("Renegade Immortal", 30)
 adb("shell", "pidof", "app.aryanzz.tube")
 
