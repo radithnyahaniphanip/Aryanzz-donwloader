@@ -100,7 +100,7 @@ try {
   assert.equal(detail.id, "kitsu-44503");
   assert.equal(detail.type, "Donghua");
   assert.equal(detail.countryOfOrigin, "CN");
-  assert.equal(detail.streamStatus, "no_public_episode_found");
+  assert.equal(detail.streamStatus, "youtube_api_key_required");
   assert.deepEqual(detail.episodes, []);
   assert.equal(detail.officialChannels.length, 3);
   assert.ok(requests.some(item => item.url.includes("api.bilibili.com")));
