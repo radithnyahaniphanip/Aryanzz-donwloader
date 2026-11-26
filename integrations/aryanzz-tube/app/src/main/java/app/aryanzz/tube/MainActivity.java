@@ -597,7 +597,13 @@ public class MainActivity extends ComponentActivity {
         item.setClickable(true);
         item.setFocusable(true);
         item.setContentDescription(title);
-        item.setOnClickListener(v -> renderTab(tab));
+        item.setOnClickListener(v -> {
+            if ("search".equals(tab) && channelOnlySearch) {
+                openChannelDirectory();
+                channelOnlySearch = false;
+                renderTab("search");
+            } else renderTab(tab);
+        });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
         params.setMargins(dp(2), 0, dp(2), 0);
         nav.addView(item, params);
@@ -2112,6 +2118,9 @@ public class MainActivity extends ComponentActivity {
     private void submitSearch() {
         String query = searchInput == null ? "" : searchInput.getText().toString().trim();
         if (query.isEmpty()) {
+            searchGeneration++;
+            searchContinuation = "";
+            searchMoreLoading = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
