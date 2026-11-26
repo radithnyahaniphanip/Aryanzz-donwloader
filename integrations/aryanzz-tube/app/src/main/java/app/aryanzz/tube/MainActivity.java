@@ -96,6 +96,7 @@ public class MainActivity extends ComponentActivity {
     private static final String PUBLIC_HOME_FEED_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/home-feed";
     private static final String YOUTUBE_METADATA_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/metadata";
     private static final String DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog";
+    private static final String DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres";
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
 
@@ -119,6 +120,9 @@ public class MainActivity extends ComponentActivity {
     };
     private final List<DonghuaItem> donghuaItems = new ArrayList<>();
     private final List<DonghuaItem> searchDonghuaItems = new ArrayList<>();
+    private final List<String[]> donghuaGenres = new ArrayList<>();
+    private boolean donghuaGenresLoading = false;
+    private boolean donghuaGenresLoaded = false;
     private String activeSearchQuery = "";
     private boolean donghuaLoading = false;
     private boolean donghuaLoaded = false;
@@ -706,11 +710,23 @@ public class MainActivity extends ComponentActivity {
         LinearLayout genreRow = row();
         String[][] genres = new String[][]{
                 {"Semua", ""}, {"Action", "action"}, {"Adventure", "adventure"},
-                {"Fantasy", "fantasy"}, {"Cultivation", "cultivation"}, {"Martial Arts", "martial-arts"},
-                {"Romance", "romance"}, {"Comedy", "comedy"}, {"Drama", "drama"},
-                {"Sci-fi", "sci-fi"}, {"Supernatural", "supernatural"}, {"Isekai", "isekai"},
-                {"Historical", "historical"}, {"Horror", "horror"}, {"Mystery", "mystery"}
+                {"Comedy", "comedy"}, {"Cultivation", "cultivation"}, {"Demons", "demons"},
+                {"Drama", "drama"}, {"Fantasy", "fantasy"}, {"Friendship", "friendship"},
+                {"Game", "game"}, {"Gourmet", "gourmet"}, {"Historical", "historical"},
+                {"Horror", "horror"}, {"Isekai", "isekai"}, {"Magic", "magic"},
+                {"Martial Arts", "martial-arts"}, {"Mystery", "mystery"}, {"Psychological", "psychological"},
+                {"Reincarnation", "reincarnation"}, {"Romance", "romance"}, {"School", "school"},
+                {"Sci-fi", "sci-fi"}, {"Slice of Life", "slice-of-life"}, {"Supernatural", "supernatural"},
+                {"Super Power", "super-power"}, {"Suspense", "suspense"}, {"Thriller", "thriller"},
+                {"Time Travel", "time-travel"}, {"Urban Fantasy", "urban-fantasy"}, {"Video Game", "video-game"}
         };
+        if (!donghuaGenres.isEmpty()) {
+            genres = new String[donghuaGenres.size() + 1][2];
+            genres[0] = new String[]{"Semua", ""};
+            for (int i = 0; i < donghuaGenres.size(); i++) {
+                genres[i + 1] = donghuaGenres.get(i);
+            }
+        }
         for (String[] genre : genres) {
             boolean selected = donghuaGenre.equals(genre[1]);
             TextView chip = action(genre[0], selected ? accent() : surface(),
@@ -783,6 +799,37 @@ public class MainActivity extends ComponentActivity {
                     () -> loadDonghuaCatalog(true)), lp(-1, 40));
         }
         if (!donghuaLoaded && !donghuaLoading) loadDonghuaCatalog(false);
+        if (!donghuaGenresLoaded && !donghuaGenresLoading) loadDonghuaGenres();
+    }
+
+    private void loadDonghuaGenres() {
+        if (donghuaGenresLoading || donghuaGenresLoaded) return;
+        donghuaGenresLoading = true;
+        io.execute(() -> {
+            List<String[]> parsed = new ArrayList<>();
+            try {
+                JSONObject response = requestJson(DONGHUA_GENRES_API, null);
+                JSONArray items = response.optJSONArray("genres");
+                if (response.optBoolean("ok", false) && items != null) {
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject item = items.optJSONObject(i);
+                        if (item == null) continue;
+                        String name = item.optString("name", "").trim();
+                        String slug = item.optString("slug", "").trim();
+                        if (!name.isEmpty() && !slug.isEmpty()) parsed.add(new String[]{name, slug});
+                    }
+                }
+            } catch (Exception ignored) {
+                // The complete built-in genre list remains available when the API is offline.
+            }
+            main.post(() -> {
+                donghuaGenres.clear();
+                donghuaGenres.addAll(parsed);
+                donghuaGenresLoading = false;
+                donghuaGenresLoaded = true;
+                if ("donghua".equals(currentTab)) renderTab("donghua");
+            });
+        });
     }
 
     private void submitDonghuaSearch() {
