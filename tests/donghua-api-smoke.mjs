@@ -136,6 +136,42 @@ assert.equal(actualAnichinMetadata.year, "2023");
 assert.equal(actualAnichinMetadata.status, "Ongoing");
 assert.equal(actualAnichinMetadata.type, "Donghua");
 
+// Snapshot of the current Anichin series-page structure (rating block,
+// .infox/.spe metadata, .genxed genres and .desc description).
+const actualSeriesPageHtml = `<!doctype html><html><body>
+  <div class="rating"><strong>Rating 8.83</strong>
+    <div class="rating-prc"><meta content="8.83" itemprop="ratingValue"></div>
+  </div>
+  <div class="infox">
+    <h1 class="entry-title">Renegade Immortal</h1>
+    <div class="ninfo">
+      <span class="alter">仙逆</span>
+      <div class="info-content">
+        <div class="spe">
+          <span><b>Status:</b> Ongoing</span>
+          <span class="split"><b>Released:</b> Sep 25, 2023</span>
+          <span><b>Type:</b> Donghua</span>
+        </div>
+        <div class="genxed">
+          <a href="https://anichin.ro/genres/action" rel="tag">Action</a>
+          <a href="https://anichin.ro/genres/adventure" rel="tag">Adventure</a>
+          <a href="https://anichin.ro/genres/drama" rel="tag">Drama</a>
+        </div>
+        <div class="desc">Watch streaming <b>Renegade Immortal English Subbed</b> on Anichin. You can also download free Renegade Immortal Eng Sub.</div>
+      </div>
+    </div>
+  </div>
+</body></html>`;
+const actualSeriesMetadata = parseEpisodeList(actualSeriesPageHtml);
+assert.equal(actualSeriesMetadata.title, "Renegade Immortal");
+assert.equal(actualSeriesMetadata.synopsis,
+  "Watch streaming Renegade Immortal English Subbed on Anichin. You can also download free Renegade Immortal Eng Sub.");
+assert.equal(actualSeriesMetadata.rating, "8.83");
+assert.equal(actualSeriesMetadata.status, "Ongoing");
+assert.equal(actualSeriesMetadata.year, "2023");
+assert.equal(actualSeriesMetadata.type, "Donghua");
+assert.deepEqual(actualSeriesMetadata.genres.map(item => item.name), ["Action", "Adventure", "Drama"]);
+
 const playerHtml = `
 <ul id="playeroptionsul">
   <li><a href="https://embed-one.example/watch/against-65" title="Server 1">Server 1</a></li>
