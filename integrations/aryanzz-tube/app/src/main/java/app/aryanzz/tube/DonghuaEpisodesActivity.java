@@ -196,6 +196,7 @@ public class DonghuaEpisodesActivity extends Activity {
     private void renderSeriesHeader(JSONObject data) {
         String actualTitle = data.optString("title", requestedTitle);
         if (actualTitle.isEmpty()) actualTitle = "Detail Anime & Donghua";
+        final String trailerTitle = actualTitle;
         LinearLayout hero = new LinearLayout(this);
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(12), dp(12), dp(12), dp(12));
@@ -276,7 +277,7 @@ public class DonghuaEpisodesActivity extends Activity {
                 TextView trailerButton = action("▶  Putar trailer resmi", ACCENT, Color.WHITE, () -> {
                     Intent intent = new Intent(this, PlayerActivity.class);
                     intent.putExtra("video_id", trailerId);
-                    intent.putExtra("video_title", actualTitle + " · Trailer");
+                    intent.putExtra("video_title", trailerTitle + " · Trailer");
                     intent.putExtra("video_channel", "Trailer resmi");
                     intent.putExtra("video_thumbnail", seriesImage);
                     startActivity(intent);
