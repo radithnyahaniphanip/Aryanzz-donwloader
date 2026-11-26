@@ -109,8 +109,10 @@ public class MainActivity extends ComponentActivity {
     private boolean donghuaHasMore = true;
     private int donghuaPage = 0;
     private String donghuaQuery = "";
+    private String donghuaGenre = "";
     private String donghuaError = "";
     private EditText donghuaSearchInput;
+    private ScrollView mainScroll;
     private final List<Video> historyVideos = new ArrayList<>();
     private String libraryMode = "saved";
 
@@ -483,6 +485,7 @@ public class MainActivity extends ComponentActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
+        mainScroll = scroll;
         body = column();
         body.setPadding(dp(18), dp(15), dp(18), dp(24));
         scroll.addView(body);
@@ -581,7 +584,7 @@ public class MainActivity extends ComponentActivity {
             }
             if (!searchDonghuaItems.isEmpty()) {
                 sectionTitle("Anime & Donghua", "Hasil katalog dan episode terbaru");
-                addDonghuaList(searchDonghuaItems);
+                addDonghuaGrid(searchDonghuaItems);
             }
             if (videos.isEmpty() && searchDonghuaItems.isEmpty()) {
                 notice("Belum ada hasil", statusMessage.isEmpty()
@@ -618,7 +621,7 @@ public class MainActivity extends ComponentActivity {
         if (!donghuaItems.isEmpty()) {
             sectionTitle("Anime & Donghua", "Pembaruan dari katalog");
             int count = Math.min(5, donghuaItems.size());
-            addDonghuaList(donghuaItems.subList(0, count));
+            addDonghuaGrid(donghuaItems.subList(0, count));
             LinearLayout.LayoutParams moreParams = lp(-1, 40);
             moreParams.bottomMargin = dp(10);
             body.addView(action("Lihat semua Anime & Donghua", surface(), accent(),
@@ -645,31 +648,85 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showDonghua() {
-        sectionTitle("Anime & Donghua", "Katalog, serial, dan episode terbaru");
+        sectionTitle("Anime & Donghua", "Pilih genre, temukan serial, lalu langsung buka daftar episode.");
+
+        android.widget.HorizontalScrollView genreScroller = new android.widget.HorizontalScrollView(this);
+        genreScroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout genreRow = row();
+        String[][] genres = new String[][]{
+                {"Semua", ""}, {"Action", "action"}, {"Adventure", "adventure"},
+                {"Fantasy", "fantasy"}, {"Cultivation", "cultivation"}, {"Martial Arts", "martial-arts"},
+                {"Romance", "romance"}, {"Comedy", "comedy"}, {"Drama", "drama"},
+                {"Sci-fi", "sci-fi"}, {"Supernatural", "supernatural"}, {"Isekai", "isekai"},
+                {"Historical", "historical"}, {"Horror", "horror"}, {"Mystery", "mystery"}
+        };
+        for (String[] genre : genres) {
+            boolean selected = donghuaGenre.equals(genre[1]);
+            TextView chip = action(genre[0], selected ? accent() : surface(),
+                    selected ? Color.WHITE : secondaryText(), () -> {
+                        donghuaGenre = genre[1];
+                        donghuaQuery = "";
+                        if (donghuaSearchInput != null) donghuaSearchInput.setText("");
+                        loadDonghuaCatalog(false);
+                    });
+            LinearLayout.LayoutParams chipLp = lp(-2, 36);
+            chipLp.rightMargin = dp(7);
+            genreRow.addView(chip, chipLp);
+        }
+        genreScroller.addView(genreRow);
+        LinearLayout.LayoutParams genreParams = lp(-1, 42);
+        genreParams.bottomMargin = dp(7);
+        body.addView(genreScroller, genreParams);
+
+        LinearLayout searchRow = row();
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setPadding(dp(11), 0, dp(5), 0);
+        searchRow.setBackground(shape(surface(), LINE, 14));
+        donghuaSearchInput = new EditText(this);
+        donghuaSearchInput.setSingleLine(true);
+        donghuaSearchInput.setTextSize(13);
+        donghuaSearchInput.setTextColor(primaryText());
+        donghuaSearchInput.setHintTextColor(secondaryText());
+        donghuaSearchInput.setHint("Cari judul Anime atau Donghua");
+        donghuaSearchInput.setBackgroundColor(Color.TRANSPARENT);
+        donghuaSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        donghuaSearchInput.setText(donghuaQuery);
+        searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
+        searchRow.addView(action("Cari", accent(), Color.WHITE, this::submitDonghuaSearch), lp(-2, 36));
+        donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitDonghuaSearch(); return true; }
+            return false;
+        });
+        LinearLayout.LayoutParams searchParams = lp(-1, 48);
+        searchParams.bottomMargin = dp(12);
+        body.addView(searchRow, searchParams);
+
         LinearLayout tools = row();
-        LinearLayout.LayoutParams toolsParams = lp(-1, 40);
-        toolsParams.bottomMargin = dp(10);
-        tools.addView(action("↻  Perbarui", surface(), accent(), () -> loadDonghuaCatalog(false)),
+        tools.addView(action("↻  Perbarui", surface(), secondaryText(), () -> loadDonghuaCatalog(false)),
                 new LinearLayout.LayoutParams(0, dp(38), 1));
-        TextView schedule = action("Jadwal tayang", surface(), accent(),
-                () -> openDonghuaPage("https://anichin.ro/schedule"));
+        TextView schedule = action("▦  Jadwal tayang", surface(), secondaryText(), () -> {
+            startActivity(new Intent(this, DonghuaScheduleActivity.class));
+        });
         LinearLayout.LayoutParams scheduleLp = new LinearLayout.LayoutParams(0, dp(38), 1);
         scheduleLp.leftMargin = dp(8);
         tools.addView(schedule, scheduleLp);
+        LinearLayout.LayoutParams toolsParams = lp(-1, 42);
+        toolsParams.bottomMargin = dp(10);
         body.addView(tools, toolsParams);
 
         if (donghuaLoading && donghuaItems.isEmpty()) {
-            body.addView(label("Memuat katalog anime & donghua…", 13, secondaryText(), false), lp(-1, 54));
+            body.addView(label("Memuat katalog…", 13, secondaryText(), false), lp(-1, 54));
         } else if (!donghuaItems.isEmpty()) {
-            addDonghuaList(donghuaItems);
+            addDonghuaGrid(donghuaItems);
         } else {
-            body.addView(label(donghuaError.isEmpty() ? "Belum ada judul yang ditemukan." : donghuaError,
-                    12, secondaryText(), false), lp(-1, -2));
+            notice("Belum ada judul", donghuaError.isEmpty()
+                    ? "Belum ada judul yang cocok. Coba genre atau kata kunci lain."
+                    : donghuaError);
             body.addView(action("Coba lagi", accent(), Color.WHITE,
                     () -> loadDonghuaCatalog(false)), lp(-1, 40));
         }
         if (donghuaLoading && !donghuaItems.isEmpty()) {
-            body.addView(label("Memuat halaman berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+            body.addView(label("Memuat judul berikutnya…", 11, secondaryText(), false), lp(-1, 34));
         } else if (donghuaHasMore && !donghuaItems.isEmpty()) {
             body.addView(action("Muat lainnya", surface(), accent(),
                     () -> loadDonghuaCatalog(true)), lp(-1, 40));
@@ -680,6 +737,7 @@ public class MainActivity extends ComponentActivity {
     private void submitDonghuaSearch() {
         hideKeyboard();
         if (donghuaSearchInput != null) donghuaQuery = donghuaSearchInput.getText().toString().trim();
+        if (!donghuaQuery.isEmpty()) donghuaGenre = "";
         loadDonghuaCatalog(false);
     }
 
@@ -703,6 +761,7 @@ public class MainActivity extends ComponentActivity {
             try {
                 String endpoint = DONGHUA_CATALOG_API + "?page=" + requestedPage;
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
+                else if (!donghuaGenre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(donghuaGenre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
                 JSONArray items = response.optJSONArray("items");
                 if (items != null) {
@@ -773,6 +832,65 @@ public class MainActivity extends ComponentActivity {
             p.bottomMargin = dp(9);
             body.addView(card, p);
         }
+    }
+
+    private void addDonghuaGrid(List<DonghuaItem> list) {
+        LinearLayout grid = column();
+        for (int i = 0; i < list.size(); i += 2) {
+            LinearLayout line = row();
+            line.setGravity(Gravity.TOP);
+            line.addView(donghuaTile(list.get(i)), new LinearLayout.LayoutParams(0, -2, 1));
+            if (i + 1 < list.size()) {
+                line.addView(new View(this), lp(10, 1));
+                line.addView(donghuaTile(list.get(i + 1)), new LinearLayout.LayoutParams(0, -2, 1));
+            } else {
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+            LinearLayout.LayoutParams rowLp = lp(-1, -2);
+            rowLp.bottomMargin = dp(13);
+            grid.addView(line, rowLp);
+        }
+        body.addView(grid);
+    }
+
+    private LinearLayout donghuaTile(DonghuaItem item) {
+        LinearLayout tile = column();
+        tile.setBackground(shape(surface(), LINE, 15));
+        tile.setClipToOutline(true);
+        ImageView poster = new ImageView(this);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setBackgroundColor(CARD_ALT);
+        tile.addView(poster, lp(-1, 190));
+        if (item.image != null && !item.image.isEmpty()) loadThumbnail(item.image, poster);
+
+        LinearLayout text = column();
+        text.setPadding(dp(10), dp(9), dp(10), dp(10));
+        TextView title = label(item.title, 13, primaryText(), true);
+        title.setMaxLines(2);
+        text.addView(title, lp(-1, -2));
+        String latest = item.latestTitle == null || item.latestTitle.isEmpty() ? item.episode : item.latestTitle;
+        if (latest != null && !latest.isEmpty()) {
+            TextView latestLabel = label(latest, 10, secondaryText(), false);
+            latestLabel.setMaxLines(1);
+            LinearLayout.LayoutParams latestLp = lp(-1, -2);
+            latestLp.topMargin = dp(4);
+            text.addView(latestLabel, latestLp);
+        }
+        String metaText = item.language == null ? "" : item.language;
+        if (item.type != null && !item.type.isEmpty()) metaText += (metaText.isEmpty() ? "" : " · ") + item.type;
+        TextView meta = label(metaText, 10, accent(), true);
+        LinearLayout.LayoutParams metaLp = lp(-1, -2);
+        metaLp.topMargin = dp(5);
+        text.addView(meta, metaLp);
+        tile.addView(text);
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v -> {
+            String seriesUrl = item.seriesUrl;
+            if (!seriesUrl.isEmpty()) openDonghuaEpisodes(seriesUrl, item.title);
+            else openDonghuaPage(item.episodeUrl.isEmpty() ? item.pageUrl : item.episodeUrl);
+        });
+        return tile;
     }
 
     private void openDonghuaEpisodes(String url, String title) {
