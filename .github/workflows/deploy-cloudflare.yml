@@ -77,6 +77,7 @@ jobs:
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-tube-smoke.mjs
           node tests/donghua-api-smoke.mjs
+          node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
       - name: Inspect live Anichin player bootstrap (read-only diagnostic)
