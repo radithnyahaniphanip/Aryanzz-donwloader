@@ -298,11 +298,11 @@ public class WatchPartyActivity extends Activity {
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.addView(button("▶  Buka episode", ACCENT, Color.WHITE, this::openEpisode), lp(-1, 40));
         if (isHost()) {
-            actions.addView(button("Mulai / tandai sedang tayang", CARD, ACCENT, () -> setState("playing")), top(lp(-1, 38), 7));
-            actions.addView(button("Jeda tayangan", CARD, ACCENT, () -> setState("paused")), top(lp(-1, 38), 7));
+            actions.addView(button("Tandai sedang tayang", CARD, ACCENT, () -> setState("playing")), top(lp(-1, 38), 7));
+            actions.addView(button("Tandai dijeda", CARD, ACCENT, () -> setState("paused")), top(lp(-1, 38), 7));
         }
         actions.addView(button(isHost() ? "Tutup room" : "Keluar room", CARD, MUTED,
-                isHost() ? this::closeRoom : this::leaveRoom), top(lp(-1, 38), 7));
+                isHost() ? this::confirmCloseRoom : this::leaveRoom), top(lp(-1, 38), 7));
         body.addView(actions, top(lp(-1, -2), 10));
         body.addView(text("Sinkronisasi play/pause/posisi hanya bekerja pada server yang mengekspos elemen video HTML5 yang dapat diakses. Server dengan player lintas-domain mungkin hanya mendukung room dan chat.", 9, MUTED, false), top(lp(-1, -2), 8));
 
@@ -407,7 +407,7 @@ public class WatchPartyActivity extends Activity {
     private void setState(String state) {
         if (!isHost() || busy) return;
         JSONObject body = new JSONObject();
-        try { body.put("code", roomCode); body.put("status", state); body.put("positionMs", 0); } catch (Exception ignored) {}
+        try { body.put("code", roomCode); body.put("status", state); body.put("positionMs", currentRoom == null ? 0 : currentRoom.optLong("positionMs", 0)); } catch (Exception ignored) {}
         busy = true;
         io.execute(() -> {
             JSONObject result = request("POST", "/state", body);
@@ -451,13 +451,27 @@ public class WatchPartyActivity extends Activity {
             JSONObject result = request("POST", "/leave", body);
             main.post(() -> {
                 busy = false;
+                if (result == null || !result.optBoolean("ok", false)) {
+                    toast(result == null ? "Gagal keluar dari room. Coba lagi." : result.optString("error", "Gagal keluar dari room."));
+                    return;
+                }
                 main.removeCallbacks(pollTask);
                 roomCode = "";
                 currentRoom = null;
                 roomScreen = false;
+                toast("Kamu sudah keluar dari room.");
                 loadRooms();
             });
         });
+    }
+
+    private void confirmCloseRoom() {
+        new AlertDialog.Builder(this)
+                .setTitle("Tutup room Nobar?")
+                .setMessage("Semua peserta akan dikeluarkan dan room tidak bisa digunakan lagi.")
+                .setPositiveButton("Tutup room", (dialog, which) -> closeRoom())
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void closeRoom() {
@@ -469,9 +483,14 @@ public class WatchPartyActivity extends Activity {
             JSONObject result = request("POST", "/close", body);
             main.post(() -> {
                 busy = false;
+                if (result == null || !result.optBoolean("ok", false)) {
+                    toast(result == null ? "Room gagal ditutup. Coba lagi." : result.optString("error", "Room gagal ditutup."));
+                    return;
+                }
                 main.removeCallbacks(pollTask);
                 roomCode = "";
                 currentRoom = null;
+                toast("Room berhasil ditutup.");
                 loadRooms();
             });
         });
