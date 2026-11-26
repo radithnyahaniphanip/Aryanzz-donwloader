@@ -518,6 +518,10 @@ public class MainActivity extends ComponentActivity {
         searchRow.addView(searchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
         TextView searchIcon = label("⌕", 23, accent(), true);
         searchIcon.setGravity(Gravity.CENTER);
+        searchIcon.setContentDescription("Jalankan pencarian YouTube");
+        searchIcon.setClickable(true);
+        searchIcon.setFocusable(true);
+        searchIcon.setOnClickListener(v -> submitSearch());
         searchRow.addView(searchIcon, lp(36, 38));
         header.addView(searchRow, lp(-1, 52));
         LinearLayout.LayoutParams searchMargin = (LinearLayout.LayoutParams) searchRow.getLayoutParams();
@@ -741,6 +745,11 @@ public class MainActivity extends ComponentActivity {
         field.setBackground(shape(surface(), LINE, 15));
         TextView icon = label("⌕", 22, accent(), true);
         icon.setGravity(Gravity.CENTER);
+        icon.setContentDescription("Jalankan pencarian channel");
+        icon.setClickable(true);
+        icon.setFocusable(true);
+        icon.setOnClickListener(v -> runChannelHubSearch(
+                channelHubSearchInput == null ? "" : channelHubSearchInput.getText().toString().trim()));
         field.addView(icon, lp(30, 44));
         channelHubSearchInput = new EditText(this);
         channelHubSearchInput.setSingleLine(true);
@@ -1017,6 +1026,10 @@ public class MainActivity extends ComponentActivity {
         searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
         TextView donghuaSearchIcon = label("⌕", 22, accent(), true);
         donghuaSearchIcon.setGravity(Gravity.CENTER);
+        donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua");
+        donghuaSearchIcon.setClickable(true);
+        donghuaSearchIcon.setFocusable(true);
+        donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch());
         searchRow.addView(donghuaSearchIcon, lp(34, 38));
         donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
             if (isSearchAction(actionId, event)) { submitDonghuaSearch(); return true; }
