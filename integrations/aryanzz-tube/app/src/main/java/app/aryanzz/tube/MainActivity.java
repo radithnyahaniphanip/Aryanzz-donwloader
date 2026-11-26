@@ -643,7 +643,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showSettingsHub() {
-        sectionTitle("Pusat", null);
+        sectionTitle("Pusat Pengaturan", null);
 
         LinearLayout welcome = row();
         welcome.setGravity(Gravity.CENTER_VERTICAL);
@@ -759,7 +759,7 @@ public class MainActivity extends ComponentActivity {
         if (channelHubQuery.isEmpty()) {
             notice("Temukan channel", "Ketik nama channel atau @handle.");
         } else if (channelHubLoading && channelHubResults.isEmpty()) {
-            notice("Mencari channel", "");
+            notice("Mencari channel", "Sedang memuat hasil…");
         } else if (channelHubResults.isEmpty()) {
             notice("Channel tidak ditemukan", channelHubError.isEmpty()
                     ? "Coba kata kunci lain." : channelHubError);
@@ -1301,6 +1301,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showProfile() {
+        sectionTitle("Profil", null);
         int exp = Math.max(0, prefs.getInt("tube_profile_exp", 0));
         int coins = Math.max(0, prefs.getInt("tube_profile_coins", 0));
         int level = (exp / 1000) + 1;
