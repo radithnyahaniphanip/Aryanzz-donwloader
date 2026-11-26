@@ -43,6 +43,9 @@
             android:name=".DonghuaEpisodesActivity"
             android:exported="false" />
         <activity
+            android:name=".DonghuaScheduleActivity"
+            android:exported="false" />
+        <activity
             android:name=".AnimePlayerActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false"
