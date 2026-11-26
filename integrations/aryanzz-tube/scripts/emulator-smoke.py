@@ -22,6 +22,49 @@ def nodes():
     return list(dump_ui().iter("node"))
 
 
+def display_size():
+    size_output = adb("shell", "wm", "size").stdout
+    match = re.search(r"(\d+)x(\d+)", size_output)
+    return (int(match.group(1)), int(match.group(2))) if match else (1080, 1920)
+
+
+def node_bounds(node):
+    coords = [int(item) for item in re.findall(r"-?\d+", node.get("bounds", ""))]
+    return coords if len(coords) == 4 else None
+
+
+def is_fully_visible(node, width, height):
+    bounds = node_bounds(node)
+    if not bounds:
+        return False
+    left, top, right, bottom = bounds
+    return left >= 0 and top >= 0 and right <= width and bottom <= height and right > left and bottom > top
+
+
+def has_visible_text(value):
+    width, height = display_size()
+    return any(
+        (node.get("text") == value or node.get("content-desc") == value)
+        and is_fully_visible(node, width, height)
+        for node in nodes()
+    )
+
+
+def assert_visible_text(value):
+    if not has_visible_text(value):
+        raise SystemExit("UI smoke failed: text is not fully visible on screen: " + value
+                         + " | visible=" + repr(visible_texts()[:80]))
+
+
+def wait_for_visible_text(value, timeout=15):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if has_visible_text(value):
+            return
+        time.sleep(0.5)
+    assert_visible_text(value)
+
+
 def has_text(value):
     return any(node.get("text") == value or node.get("content-desc") == value for node in nodes())
 
@@ -32,7 +75,10 @@ def has_label(value):
 
 def visible_texts():
     result = []
+    width, height = display_size()
     for node in nodes():
+        if not is_fully_visible(node, width, height):
+            continue
         value = node.get("text") or node.get("content-desc")
         if value and value not in result:
             result.append(value)
@@ -77,19 +123,17 @@ def wait_for_text_count(value, minimum, timeout=20):
     raise SystemExit("UI smoke failed: expected at least " + str(minimum)
                      + " visible copies of " + value + " | visible=" + repr(visible_texts()[:100]))
 
-def scroll_until_text(value, max_swipes=5):
+def scroll_until_visible_text(value, max_swipes=8):
     for _ in range(max_swipes):
-        if has_text(value):
+        if has_visible_text(value):
             return
-        size_output = adb("shell", "wm", "size").stdout
-        match = re.search(r"(\d+)x(\d+)", size_output)
-        width, height = (int(match.group(1)), int(match.group(2))) if match else (1080, 1920)
+        width, height = display_size()
         x = width // 2
         adb("shell", "input", "swipe",
             str(x), str(int(height * 0.82)),
-            str(x), str(int(height * 0.34)), "350")
+            str(x), str(int(height * 0.32)), "350")
         time.sleep(0.7)
-    assert_text(value)
+    assert_visible_text(value)
 
 
 def wait_for_visible_text_containing(value, timeout_seconds=30):
@@ -119,6 +163,25 @@ def tap_desc(value):
                     return
         time.sleep(0.5)
     raise SystemExit("UI smoke failed: no accessible control " + value)
+
+
+def tap_text(value):
+    for _ in range(8):
+        width, height = display_size()
+        for node in nodes():
+            if node.get("text") != value and node.get("content-desc") != value:
+                continue
+            if not is_fully_visible(node, width, height):
+                continue
+            bounds = node_bounds(node)
+            left, top, right, bottom = bounds
+            adb("shell", "input", "tap",
+                str((left + right) // 2), str((top + bottom) // 2))
+            time.sleep(0.8)
+            return
+        time.sleep(0.5)
+    raise SystemExit("UI smoke failed: no fully visible control with text " + value
+                     + " | visible=" + repr(visible_texts()[:80]))
 
 
 def back_to(value):
@@ -185,8 +248,17 @@ assert_text("Mode Lite")
 assert_text("Hemat baterai")
 assert_text("Tekstur latar")
 assert_text("AMOLED")
-scroll_until_text("Preview Lite")
-assert_text("Preview baterai")
+scroll_until_visible_text("Preview Lite")
+assert_visible_text("Preview baterai")
+tap_text("Preview Lite")
+wait_for_visible_text("Pratinjau Mode Lite")
+assert_visible_text("Efek visual minimal")
+tap_text("Tutup")
+wait_for_visible_text("Preview baterai")
+tap_text("Preview baterai")
+wait_for_visible_text("Pratinjau Hemat baterai")
+assert_visible_text("Tanpa autoplay")
+tap_text("Tutup")
 back_to("Pusat Pengaturan")
 
 adb("shell", "input", "keyevent", "4")
