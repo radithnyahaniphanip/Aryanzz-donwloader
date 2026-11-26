@@ -45,6 +45,11 @@ const listedResponse = await store.fetch(request("/api/tube/nobar/rooms", hostTo
 const listed = await listedResponse.json();
 assert.equal(listed.count, 1, "Active rooms must be discoverable");
 assert.equal(listed.rooms[0].code, code);
+assert.equal(Object.hasOwn(listed.rooms[0], "episodeUrl"), false, "Public room discovery must not expose the full episode URL");
+assert.equal(Object.hasOwn(listed.rooms[0], "participants"), false, "Public room discovery must not expose participant names");
+
+const unjoinedRoomResponse = await store.fetch(request("/api/tube/nobar/room?code=" + code, viewerToken));
+assert.equal(unjoinedRoomResponse.status, 403, "Unjoined devices must not read participant lists or room chat");
 
 const joinedResponse = await store.fetch(request("/api/tube/nobar/join", viewerToken, "POST", {
   code, displayName: "Viewer"
