@@ -4125,56 +4125,108 @@ function collectYouTubeContinuationTokens(value,out=[],depth=0){
   return out;
 }
 
+const YOUTUBE_HOME_FALLBACK_QUERIES = [
+  "video populer Indonesia",
+  "musik Indonesia terbaru",
+  "gaming Indonesia",
+  "video lucu Indonesia",
+  "film trailer Indonesia",
+  "edukasi Indonesia",
+  "olahraga Indonesia",
+  "teknologi Indonesia",
+  "shorts Indonesia"
+];
+const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
+
 export async function youtubeHomeFeed(request){
   if(request.method!=="GET")return json({ok:false,error:"Metode tidak didukung."},405);
   const requestUrl=new URL(request.url);
   const continuation=String(requestUrl.searchParams.get("continuation")||"").trim();
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
-  const clients=HYBRID_INNERTUBE_CLIENTS.filter(client=>client.name==="ANDROID"||client.name==="IOS");
-  const attempts=clients.map(async client=>{
-    const context={...client.context,hl:"id",gl:"ID"};
-    const payload=continuation
-      ?{context:{client:context},continuation}
-      :{context:{client:context},browseId:"FEwhat_to_watch"};
-    const response=await fetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false",{
-      method:"POST",
-      headers:{
-        "content-type":"application/json",
-        "accept":"application/json",
-        "origin":"https://www.youtube.com",
-        "referer":"https://www.youtube.com/",
-        "user-agent":client.ua,
-        "x-youtube-client-name":client.header,
-        "x-youtube-client-version":client.version
-      },
-      body:JSON.stringify(payload),
-      signal:AbortSignal.timeout(11000),
-      cache:"no-store"
-    });
-    const data=await response.json().catch(()=>null);
-    if(!response.ok||!data)throw new Error("YouTube browse "+client.name+" HTTP "+response.status);
-    const results=[],seen=new Set();
-    collectYouTubeSearchItems(data,results,seen);
-    if(!results.length)throw new Error("YouTube browse tidak mengembalikan video.");
-    const tokens=collectYouTubeContinuationTokens(data);
-    return {
-      results:results.slice(0,30),
-      continuation:tokens.length?tokens[tokens.length-1]:"",
-      provider:"YouTube public home feed"
-    };
-  });
-  try{
-    const result=await Promise.any(attempts);
-    return json({
-      ok:true,results:result.results,continuation:result.continuation||null,
-      hasMore:Boolean(result.continuation),provider:result.provider,updatedAt:new Date().toISOString()
-    });
-  }catch(error){
-    return json({
-      ok:false,error:"Feed beranda belum dapat dimuat dari YouTube. Coba muat ulang.",
-      retryable:true
-    },502);
+
+  let fallbackIndex=null;
+  if(continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)){
+    const rawIndex=continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length);
+    if(!/^\\d+$/.test(rawIndex))return json({ok:false,error:"Token rekomendasi tidak valid."},400);
+    fallbackIndex=Number(rawIndex);
+    if(!Number.isSafeInteger(fallbackIndex)||fallbackIndex<0||fallbackIndex>=YOUTUBE_HOME_FALLBACK_QUERIES.length)
+      return json({ok:false,error:"Halaman rekomendasi tidak tersedia."},400);
   }
+
+  if(fallbackIndex===null){
+    const clients=HYBRID_INNERTUBE_CLIENTS.filter(client=>["ANDROID","IOS","TVHTML5"].includes(client.name));
+    const attempts=clients.map(async client=>{
+      const context={...client.context,hl:"id",gl:"ID"};
+      const payload=continuation
+        ?{context:{client:context},continuation}
+        :{context:{client:context},browseId:"FEwhat_to_watch"};
+      const response=await fetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false",{
+        method:"POST",
+        headers:{
+          "content-type":"application/json",
+          "accept":"application/json",
+          "origin":"https://www.youtube.com",
+          "referer":"https://www.youtube.com/",
+          "user-agent":client.ua,
+          "x-youtube-client-name":client.header,
+          "x-youtube-client-version":client.version
+        },
+        body:JSON.stringify(payload),
+        signal:AbortSignal.timeout(9000),
+        cache:"no-store"
+      });
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||!data)throw new Error("YouTube browse "+client.name+" HTTP "+response.status);
+      const results=[],seen=new Set();
+      collectYouTubeSearchItems(data,results,seen);
+      if(!results.length)throw new Error("YouTube browse tidak mengembalikan video.");
+      const tokens=collectYouTubeContinuationTokens(data);
+      return {
+        results:results.slice(0,30),
+        continuation:tokens.length?tokens[tokens.length-1]:"",
+        provider:"YouTube public home feed"
+      };
+    });
+    try{
+      const result=await Promise.any(attempts);
+      return json({
+        ok:true,results:result.results,continuation:result.continuation||null,
+        hasMore:Boolean(result.continuation),provider:result.provider,updatedAt:new Date().toISOString()
+      });
+    }catch{}
+  }
+
+  const index=fallbackIndex===null?0:fallbackIndex;
+  const query=YOUTUBE_HOME_FALLBACK_QUERIES[index];
+  try{
+    const fallback=await hybridYouTubeSearch(query);
+    const results=(fallback?.results||[])
+      .filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url))
+      .slice(0,30)
+      .map(item=>({
+        ...item,
+        platform:"youtube",
+        mediaMode:"video",
+        verified:item.verified===true&&item.downloadable===true,
+        downloadable:item.downloadable===true,
+        searchOnly:!(item.verified===true&&item.downloadable===true),
+        searchProvider:item.searchProvider||item.provider||"YouTube public search"
+      }));
+    if(results.length){
+      const nextIndex=index+1;
+      const next=nextIndex<YOUTUBE_HOME_FALLBACK_QUERIES.length
+        ?YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex:null;
+      return json({
+        ok:true,results,continuation:next,hasMore:Boolean(next),
+        provider:"YouTube public recommendation fallback",
+        fallbackUsed:true,query,updatedAt:new Date().toISOString()
+      });
+    }
+  }catch{}
+  return json({
+    ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
+    retryable:true
+  },502);
 }
 
 async function youtubeHtmlChannelSearch(query,parentSignal){
