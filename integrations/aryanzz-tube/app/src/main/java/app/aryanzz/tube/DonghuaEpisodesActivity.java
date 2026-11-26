@@ -290,8 +290,10 @@ public class DonghuaEpisodesActivity extends Activity {
         String date = episode.optString("date");
         String language = episode.optString("language");
         String url = episode.optString("url");
-        String thumbnailValue = episode.optString("thumbnail", seriesImage);
-        if (thumbnailValue.isEmpty()) thumbnailValue = seriesImage;
+        // Keep episode artwork independent from the series poster. If the
+        // source has no episode still, render a distinct episode card instead
+        // of silently cloning the same series image across every row.
+        String thumbnailValue = episode.optString("thumbnail", "").trim();
         final String episodeThumbnail = thumbnailValue;
 
         LinearLayout tile = new LinearLayout(this);
@@ -306,9 +308,15 @@ public class DonghuaEpisodesActivity extends Activity {
         media.setClipToOutline(true);
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setBackgroundColor(CARD_ALT);
+        image.setBackground(episodeFallbackBackground(number, title));
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if (!episodeThumbnail.isEmpty()) loadImage(episodeThumbnail, image);
+
+        TextView artworkMark = label(number.isEmpty() ? "EP" : "EP " + number, 21, Color.WHITE, true);
+        artworkMark.setGravity(Gravity.CENTER);
+        artworkMark.setShadowLayer(dp(8), 0f, dp(2), Color.argb(150, 0, 0, 0));
+        artworkMark.setAlpha(0.94f);
+        media.addView(artworkMark, new FrameLayout.LayoutParams(-1, -1));
 
         TextView episodeBadge = label("EP " + (number.isEmpty() ? "—" : number), 9, Color.WHITE, true);
         episodeBadge.setGravity(Gravity.CENTER);
@@ -369,6 +377,17 @@ public class DonghuaEpisodesActivity extends Activity {
         episodeRow.addView(tile, tileLp);
     }
 
+    private GradientDrawable episodeFallbackBackground(String number, String title) {
+        String seed = String.valueOf(number) + "|" + String.valueOf(title);
+        int hue = Math.floorMod(seed.hashCode(), 360);
+        int first = Color.HSVToColor(new float[]{hue, 0.58f, 0.42f});
+        int second = Color.HSVToColor(new float[]{(hue + 42) % 360, 0.68f, 0.20f});
+        GradientDrawable drawable = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, new int[]{first, second});
+        drawable.setCornerRadius(dp(10));
+        return drawable;
+    }
+
     private void addLoadMore() {
         if (loadMoreButton != null) body.removeView(loadMoreButton);
         if (!hasMore) return;
@@ -408,10 +427,8 @@ public class DonghuaEpisodesActivity extends Activity {
         imageIo.execute(() -> {
             Bitmap bitmap = fetchImageBitmap(url, true);
             if (bitmap == null) bitmap = fetchImageBitmap(url, false);
-            if (bitmap == null && !seriesImage.isEmpty() && !seriesImage.equals(url)) {
-                bitmap = fetchImageBitmap(seriesImage, true);
-                if (bitmap == null) bitmap = fetchImageBitmap(seriesImage, false);
-            }
+            // Do not substitute the series poster for a failed episode still:
+            // the unique episode artwork placeholder remains visible instead.
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
                 if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
