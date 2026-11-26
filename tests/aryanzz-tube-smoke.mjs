@@ -237,6 +237,10 @@ assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
 assert.ok(donghua.includes('blockedNotice') &&
   donghua.includes('pengumuman domain, bukan halaman episode'),
   "Donghua preview must not present a provider domain-announcement page as a playable episode");
+assert.ok(donghua.includes('cleanPlayerChromeScript()') &&
+  donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')') &&
+  donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')'),
+  "Donghua player must hide surrounding provider page chrome while preserving the actual player and its controls");
 assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
