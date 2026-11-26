@@ -240,6 +240,12 @@ assert.ok(app.includes("private void addHubTile(LinearLayout row, String glyph, 
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"'), "Anime tab must use the live catalogue API");
 assert.ok(app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)") && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("), "Anime tab must load and render a genre-filtered native poster grid");
 assert.ok(app.includes('DONGHUA_GENRES_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/genres"') && app.includes("private void loadDonghuaGenres()") && app.includes('response.optJSONArray("genres")') && app.includes("donghuaGenresLoaded"), "Anime tab must load the complete live genre list and retain its offline fallback");
+const workerGenreBlock = donghuaApi.match(/const GENRES = \[([\\s\\S]*?)\];/)?.[1] || "";
+const workerGenreNames = [...workerGenreBlock.matchAll(/"([^"]+)"/g)].map(match => match[1]);
+assert.equal(workerGenreNames.length, 29, "Worker must define all 29 Donghua genres");
+const appGenreBlock = app.match(/String\\[\\]\\[\\] genres = new String\\[\\]\\[\\]\\{([\\s\\S]*?)\\};/)?.[1] || "";
+const appGenreRows = [...appGenreBlock.matchAll(/\\{"([^"]+)",\\s*"([^"]*)"\\}/g)];
+assert.equal(appGenreRows.length, 30, "Native genre chips must include the 29 genres plus the All filter");
 assert.ok(app.includes("private void openDonghuaEpisodes(String url, String title)") && app.includes("DonghuaEpisodesActivity.class"), "Selecting a series must open its native episode list");
 assert.ok(donghuaEpisodes.includes("private void loadEpisodes(boolean append)") && donghuaEpisodes.includes("private void addEpisode(") && donghuaEpisodes.includes("&thumbnails=1"), "Native episode screen must load paginated episodes with episode-specific thumbnails");
 assert.ok(donghuaEpisodes.includes("DonghuaActivity.class") && donghuaEpisodes.includes('API_URL + "?slug="'), "Selecting a native episode must open the in-app source player after loading episode metadata");
