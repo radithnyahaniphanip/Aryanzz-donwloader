@@ -61,6 +61,19 @@ assert.ok(Array.isArray(catalog.items) && catalog.items.length > 0, "Donghua cat
 const genres = await getJson("/api/donghua/genres", "Donghua genres");
 assert.ok(Array.isArray(genres.genres) && genres.genres.length >= 10, "Genre catalogue must be populated");
 
+const checkedGenres = await mapLimit(genres.genres, 4, async genre => {
+  assert.ok(genre?.slug && genre?.name, "Every genre must expose a name and slug");
+  const page = await getJson(
+    "/api/donghua/catalog?genre=" + encodeURIComponent(genre.slug),
+    "Donghua genre page: " + genre.name
+  );
+  assert.ok(Array.isArray(page.items) && page.items.length > 0,
+    genre.name + " must return at least one catalogue title");
+  return genre.name;
+});
+assert.equal(checkedGenres.length, genres.genres.length,
+  "Every live genre page must be checked");
+
 const schedule = await getJson("/api/donghua/schedule", "Donghua schedule");
 assert.ok(Array.isArray(schedule.days) && Number(schedule.total) > 0, "Donghua schedule must contain upcoming episodes");
 
@@ -114,15 +127,26 @@ const resolvedServers = await mapLimit(servers.servers, 4, async server => {
 assert.equal(resolvedServers.length, servers.servers.length,
   "Every server option must resolve before the episode is considered healthy");
 
-const posterUrl = episode.thumbnail || episodes.image || series.image;
-assert.ok(posterUrl, "Series or episode must provide poster artwork");
-const imageResponse = await request("/api/donghua/image?url=" + encodeURIComponent(posterUrl), {
-  headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" }
+const posterTargets = checkedSeries
+  .map(({ item, detail }) => ({ title: item.title, url: detail.image || item.image }))
+  .filter(target => target.url);
+if (episode.thumbnail) posterTargets.push({
+  title: "Episode " + (episode.number || episode.title || "thumbnail"),
+  url: episode.thumbnail
 });
-assert.equal(imageResponse.status, 200, "Donghua poster proxy must return HTTP 200");
-assert.match(String(imageResponse.headers.get("content-type") || ""), /^image\//i, "Poster proxy must return an image content type");
-const imageBytes = await imageResponse.arrayBuffer();
-assert.ok(imageBytes.byteLength > 512, "Poster proxy must return non-empty image bytes");
-
-console.log("✔ Live Donghua smoke passed: catalogue, genres, schedule, " + checkedSeries.length
-  + " series episode lists, " + resolvedServers.length + " server sources and poster image.");
+const uniquePosters = [...new Map(posterTargets.map(target => [target.url, target])).values()];
+assert.ok(uniquePosters.length > 0, "Catalogue and episode pages must provide poster artwork");
+const checkedPosters = await mapLimit(uniquePosters, 3, async target => {
+  const imageResponse = await request("/api/donghua/image?url=" + encodeURIComponent(target.url), {
+    headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" }
+  });
+  assert.equal(imageResponse.status, 200, target.title + " poster proxy must return HTTP 200");
+  assert.match(String(imageResponse.headers.get("content-type") || ""), /^image\\//i,
+    target.title + " poster proxy must return an image content type");
+  const imageBytes = await imageResponse.arrayBuffer();
+  assert.ok(imageBytes.byteLength > 512, target.title + " poster proxy must return non-empty image bytes");
+  return target.title;
+});
+console.log("✔ Live Donghua smoke passed: catalogue, " + checkedGenres.length + " genre pages, schedule, "
+  + checkedSeries.length + " series episode lists, " + resolvedServers.length + " server sources and "
+  + checkedPosters.length + " poster images.");
