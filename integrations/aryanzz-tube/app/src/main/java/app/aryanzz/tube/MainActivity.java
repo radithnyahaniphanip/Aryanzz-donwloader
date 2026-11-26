@@ -81,7 +81,9 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -91,6 +93,7 @@ public class MainActivity extends ComponentActivity {
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
     private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
     private static final String PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search";
+    private static final String PUBLIC_HOME_FEED_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/home-feed";
     private static final String YOUTUBE_METADATA_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/metadata";
     private static final String DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog";
     private static final String PREFS = "aryanzz_tube_preferences";
@@ -100,7 +103,19 @@ public class MainActivity extends ComponentActivity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
     private final List<Video> homeVideos = new ArrayList<>();
+    private final List<Video> shortsVideos = new ArrayList<>();
+    private final Set<String> homeVideoIds = new HashSet<>();
     private final List<Video> savedVideos = new ArrayList<>();
+    private String homeContinuation = "";
+    private int homeFallbackQueryIndex = 0;
+    private boolean homeMoreLoading = false;
+    private boolean shortsLoading = false;
+    private boolean shortsLoaded = false;
+    private static final String[] HOME_FALLBACK_QUERIES = new String[]{
+            "gaming Indonesia", "musik viral Indonesia", "video lucu Indonesia",
+            "teknologi Indonesia", "olahraga Indonesia", "film trailer Indonesia",
+            "edukasi Indonesia", "shorts Indonesia", "berita populer Indonesia"
+    };
     private final List<DonghuaItem> donghuaItems = new ArrayList<>();
     private final List<DonghuaItem> searchDonghuaItems = new ArrayList<>();
     private String activeSearchQuery = "";
@@ -504,6 +519,12 @@ public class MainActivity extends ComponentActivity {
         body = column();
         body.setPadding(dp(18), dp(15), dp(18), dp(24));
         scroll.addView(body);
+        scroll.setOnScrollChangeListener((View view, int scrollY, int oldScrollY, int oldX, int oldY) -> {
+            if ("home".equals(currentTab) && activeSearchQuery.isEmpty()
+                    && scrollY + view.getHeight() >= body.getHeight() - dp(520)) {
+                loadHomeFeedPage(true);
+            }
+        });
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         nav = row();
@@ -633,9 +654,18 @@ public class MainActivity extends ComponentActivity {
                     ? "Coba muat ulang beberapa saat lagi." : statusMessage);
         } else {
             addFeaturedVideo(homeVideos.get(0));
+            if (!shortsVideos.isEmpty()) {
+                sectionTitle("Shorts", "Video vertikal pilihan · gulir ke samping");
+                addShortsCarousel(shortsVideos);
+            } else if (shortsLoading) {
+                body.addView(label("Menyiapkan Shorts…", 11, secondaryText(), false), lp(-1, 28));
+            }
             if (homeVideos.size() > 1) {
-                sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
+                sectionTitle("Untuk kamu", "Rekomendasi berlanjut saat kamu menggulir");
                 addVideoList(homeVideos.subList(1, homeVideos.size()));
+            }
+            if (homeMoreLoading) {
+                body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
             }
         }
         if (!donghuaItems.isEmpty()) {
@@ -1560,7 +1590,8 @@ public class MainActivity extends ComponentActivity {
                 {"Gaming", "gameplay Indonesia"},
                 {"Film", "trailer film terbaru"},
                 {"Belajar", "video edukasi Indonesia"},
-                {"Olahraga", "highlight olahraga"}
+                {"Olahraga", "highlight olahraga"},
+                {"Shorts", "#shorts Indonesia"}
         };
         for (String[] category : categories) {
             TextView chip = action(category[0], surface(), secondaryText(), () -> runSearch(category[1]));
@@ -1781,44 +1812,163 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void loadPopular() {
-        homeLoading = true;
-        statusMessage = "";
+        loadHomeFeedPage(false);
+    }
+
+    private void loadHomeFeedPage(boolean append) {
+        if (append) {
+            if (homeMoreLoading || (!homeContinuation.isEmpty() ? false
+                    : homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length)) return;
+        } else if (homeLoading) {
+            return;
+        }
+
+        final String continuation = append ? homeContinuation : "";
+        final boolean useFallback = append && continuation.isEmpty();
+        final String fallbackQuery = useFallback ? HOME_FALLBACK_QUERIES[homeFallbackQueryIndex] : "";
+        final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
+        if (append) homeMoreLoading = true;
+        else {
+            homeLoading = true;
+            homeMoreLoading = false;
+            homeContinuation = "";
+            homeFallbackQueryIndex = 0;
+            homeVideos.clear();
+            homeVideoIds.clear();
+            statusMessage = "";
+        }
         if (body != null && "home".equals(currentTab)) renderTab("home");
-        final String token = accessToken;
+
         io.execute(() -> {
             List<Video> parsed = new ArrayList<>();
-            Exception publicError = null;
+            String nextContinuation = "";
+            String errorMessage = "";
+            boolean fallbackUsed = useFallback;
             try {
-                parsed = searchPublicVideos("video populer Indonesia");
+                if (useFallback) {
+                    parsed = searchPublicVideos(fallbackQuery);
+                } else {
+                    String endpoint = PUBLIC_HOME_FEED_URL;
+                    if (!continuation.isEmpty()) endpoint += "?continuation=" + URLEncoder.encode(continuation, "UTF-8");
+                    JSONObject response = requestJson(endpoint, null);
+                    if (!response.optBoolean("ok", false)) throw new Exception(response.optString("error", "Feed belum tersedia."));
+                    parsed = parsePublicSearchVideos(response);
+                    nextContinuation = response.optString("continuation", "");
+                    if ("null".equalsIgnoreCase(nextContinuation)) nextContinuation = "";
+                }
             } catch (Exception error) {
-                publicError = error;
-            }
-
-            if (parsed.isEmpty() && (token != null || !API_KEY.trim().isEmpty())) {
-                try {
-                    String url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,contentDetails&chart=mostPopular&regionCode=ID&maxResults=15";
-                    if (!API_KEY.trim().isEmpty()) url += "&key=" + URLEncoder.encode(API_KEY, "UTF-8");
-                    JSONObject result = requestJson(url, token);
-                    parsed = parseVideos(result, false);
-                } catch (Exception error) {
-                    if (publicError == null) publicError = error;
+                errorMessage = safeMessage(error);
+                if (!append) {
+                    try {
+                        parsed = searchPublicVideos("video populer Indonesia");
+                        fallbackUsed = true;
+                    } catch (Exception fallbackError) {
+                        errorMessage = safeMessage(fallbackError);
+                    }
                 }
             }
 
             try { loadVideoDurations(parsed); } catch (Exception ignored) {}
-            if (token != null || !API_KEY.trim().isEmpty()) {
-                try { loadVideoStatuses(parsed, token); } catch (Exception ignored) {}
-            }
             final List<Video> results = parsed;
-            final String errorMessage = publicError == null ? "" : safeMessage(publicError);
+            final String finalContinuation = nextContinuation;
+            final String finalError = errorMessage;
+            final boolean usedFallback = fallbackUsed;
             main.post(() -> {
-                homeVideos.clear();
-                homeVideos.addAll(results);
+                if (!append) {
+                    homeVideos.clear();
+                    homeVideoIds.clear();
+                }
+                int added = 0;
+                for (Video video : results) {
+                    if (video == null || video.id == null || video.id.isEmpty()) continue;
+                    if (homeVideoIds.add(video.id)) {
+                        homeVideos.add(video);
+                        added++;
+                    }
+                }
+                if (!usedFallback) homeContinuation = finalContinuation;
+                else if (append) homeFallbackQueryIndex++;
+                else homeFallbackQueryIndex = 1;
                 homeLoading = false;
-                statusMessage = results.isEmpty() ? errorMessage : "";
-                if ("home".equals(currentTab)) renderTab("home");
+                homeMoreLoading = false;
+                if (added == 0 && !finalError.isEmpty()) statusMessage = finalError;
+                else if (added > 0) statusMessage = "";
+                if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
+                    renderTab("home");
+                    if (append && mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+                }
+                if (!append) loadShortsFeed();
             });
         });
+    }
+
+    private void loadShortsFeed() {
+        if (shortsLoading || shortsLoaded) return;
+        shortsLoading = true;
+        io.execute(() -> {
+            List<Video> parsed = new ArrayList<>();
+            try {
+                parsed = searchPublicVideos("#shorts Indonesia");
+                loadVideoDurations(parsed);
+            } catch (Exception ignored) {}
+            List<Video> filtered = new ArrayList<>();
+            for (Video video : parsed) {
+                int seconds = parseDurationSeconds(video.duration);
+                if (seconds > 0 && seconds <= 180) filtered.add(video);
+            }
+            final List<Video> results = filtered;
+            main.post(() -> {
+                shortsVideos.clear();
+                shortsVideos.addAll(results);
+                shortsLoading = false;
+                shortsLoaded = true;
+                if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
+                    int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
+                    renderTab("home");
+                    if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+                }
+            });
+        });
+    }
+
+    private void addShortsCarousel(List<Video> list) {
+        if (list == null || list.isEmpty()) return;
+        android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(this);
+        scroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip = row();
+        for (Video video : list) {
+            LinearLayout tile = column();
+            tile.setBackground(shape(surface(), LINE, 13));
+            tile.setClipToOutline(true);
+            FrameLayout media = new FrameLayout(this);
+            media.setBackground(shape(CARD_ALT, 0, 12));
+            media.setClipToOutline(true);
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setBackgroundColor(CARD_ALT);
+            media.addView(image, new FrameLayout.LayoutParams(-1, -1));
+            if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
+            TextView badge = label("SHORTS", 9, Color.WHITE, true);
+            badge.setGravity(Gravity.CENTER);
+            badge.setPadding(dp(7), dp(3), dp(7), dp(3));
+            badge.setBackground(shape(Color.argb(205, 5, 9, 16), 0, 6));
+            FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(22), Gravity.TOP | Gravity.LEFT);
+            badgeLp.setMargins(dp(7), dp(7), 0, 0);
+            media.addView(badge, badgeLp);
+            tile.addView(media, lp(118, 190));
+            TextView title = label(video.title, 10, primaryText(), true);
+            title.setMaxLines(2);
+            title.setPadding(dp(8), dp(7), dp(8), dp(2));
+            tile.addView(title, lp(118, 42));
+            tile.setOnClickListener(v -> openPlayer(video));
+            LinearLayout.LayoutParams tileLp = lp(118, -2);
+            tileLp.rightMargin = dp(9);
+            strip.addView(tile, tileLp);
+        }
+        scroller.addView(strip);
+        LinearLayout.LayoutParams p = lp(-1, -2);
+        p.bottomMargin = dp(14);
+        body.addView(scroller, p);
     }
 
     private List<Channel> searchPublicChannels(String query) throws Exception {
