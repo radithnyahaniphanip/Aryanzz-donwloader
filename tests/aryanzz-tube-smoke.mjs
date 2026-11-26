@@ -115,6 +115,7 @@ for (const feature of [
 assert.ok(!app.includes("loadUrl(\"https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html"), "The native personalization studio must not be a website wrapper");
 assert.ok(app.includes("UPDATE_MANIFEST_URL") && app.includes("checkForUpdates(false)"), "App must automatically check for updates on launch");
 assert.ok(app.includes("private void checkForUpdates(boolean manual)") && app.includes("FileProvider.getUriForFile"), "App must download and hand updates to Android package installer");
+assert.ok(app.includes('!expected.matches("[a-f0-9]{64}")') && app.includes("!expected.equals(sha256(temporary))"), "APK updates must require and verify the full SHA-256 digest before installation");
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
 assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.includes("/releases/latest") && worker.includes("/releases.atom") && worker.includes("application/atom+xml"), "Worker must expose the stable APK update manifest with a public Atom fallback");
 assert.ok(worker.includes('accept:"text/html"') && worker.includes('releases/download/aryanzz-tube-') && worker.includes('pageResponse.url') && worker.includes('method:"HEAD"') && worker.includes("assetResponse.ok"), "Update manifest must resolve and verify the latest published APK from GitHub release pages when the REST API is rate-limited");
