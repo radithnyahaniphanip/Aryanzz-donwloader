@@ -179,7 +179,7 @@ try {
   assert.equal(freeFallback.fallbackUsed, true);
   assert.equal(freeFallback.provider, "YouTube free public search");
   assert.equal(freeFallback.results.length, 1, "Playlist URLs must be excluded from the Home video feed");
-  assert.match(freeFallback.results[0].url, /youtube\\.com\\/watch\\?v=abcdefghijk/);
+  assert.equal(freeFallback.results[0].url, "https://youtube.com/watch?v=abcdefghijk");
   assert.match(freeFallback.results[0].title, /^Free public Home fallback/);
   assert.equal(freeFallback.results[0].searchOnly, true);
   assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
