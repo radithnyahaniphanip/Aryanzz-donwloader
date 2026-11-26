@@ -241,7 +241,7 @@ for (const feature of [
   'tube_checkin_streak',
   'tube_lite_mode',
   'tube_battery_saver',
-  'Cek-in Harian',
+  'CEK-IN HARIAN',
   'Style Shop',
   'Jadwal Rilis'
 ]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
