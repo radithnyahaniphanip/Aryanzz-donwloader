@@ -295,6 +295,14 @@ assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
 assert.ok(watchPartyActivity.includes("else loadRooms();") &&
   !watchPartyActivity.includes("else if (!episodeUrl.isEmpty()) createRoom();"),
   "Opening Nobar from an episode must show the room directory before creating a new room");
+assert.ok(watchPartyActivity.includes('setPositiveButton("Tutup room"') &&
+  watchPartyActivity.includes('Gagal keluar dari room') &&
+  watchPartyActivity.includes('Room gagal ditutup') &&
+  watchPartyActivity.includes('Tandai sedang tayang') &&
+  watchPartyActivity.includes('Tandai dijeda'),
+  "Nobar must confirm room closure, preserve room state after failed actions, and label manual playback status honestly");
+assert.ok(watchPartyActivity.includes('currentRoom.optLong("positionMs", 0)'),
+  "Manual host status changes must preserve the current shared playback position");
 assert.ok(workflow.includes('node tests/tube-watch-party-smoke.mjs'),
   "Android CI must execute the Nobar backend regression test");
 for (const disclosure of [
