@@ -545,11 +545,14 @@ export async function handleDonghuaApi(request) {
         await mapLimit(episodes, 4, async episode => {
           if (episode.thumbnail) return episode.thumbnail;
           const { html: episodeHtml, finalUrl: episodeFinalUrl } = await fetchSourcePage(episode.url);
-          episode.thumbnail = parseOpenGraphImage(episodeHtml, episodeFinalUrl) || parsed.image;
+          episode.thumbnail = parseOpenGraphImage(episodeHtml, episodeFinalUrl) || "";
           return episode.thumbnail;
         });
       }
-      for (const episode of episodes) if (!episode.thumbnail) episode.thumbnail = parsed.image;
+      // Do not copy the same series poster into every episode card.
+      // Android renders a distinct episode-number artwork tile when no
+      // episode-specific still exists.
+      for (const episode of episodes) if (!episode.thumbnail) episode.thumbnail = "";
       return json({
         ok: true, source: SOURCE_ORIGIN, seriesUrl: finalUrl,
         title: parsed.title, image: parsed.image, synopsis: parsed.synopsis,
