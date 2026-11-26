@@ -370,7 +370,7 @@ for (const feature of [
   'onHideCustomView()',
   'webView.canGoBack()',
   'webView.reload()',
-  'https://anilist.co/'
+  'https://www.bilibili.com/'
 ]) assert.ok(donghua.includes(feature), "Missing in-app donghua playback behavior: " + feature);
 assert.ok(donghua.includes('String target = isAllowedPage(requested) ? requested : DEFAULT_URL;') && donghua.includes('webView.loadUrl(target);'), "WebView must validate its initial source URL before loading");
 assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
