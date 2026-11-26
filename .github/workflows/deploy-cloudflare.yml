@@ -78,6 +78,9 @@ jobs:
           node tests/aryanzz-tube-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
+      - name: Inspect live Anichin player bootstrap (read-only diagnostic)
+        continue-on-error: true
+        run: node tests/inspect-anichin-player.mjs
           node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
