@@ -293,7 +293,8 @@ public class DonghuaActivity extends Activity {
                 Uri currentUri = Uri.parse(currentServerUrl);
                 boolean sameHost = failedUri != null && currentUri.getHost() != null
                         && currentUri.getHost().equalsIgnoreCase(failedUri.getHost());
-                if (request.isForMainFrame() || sameHost) {
+                boolean exactSource = failedUri != null && currentServerUrl.equals(failedUri.toString());
+                if (sameHost || exactSource) {
                     handleServerFailure("HTTP " + response.getStatusCode());
                 }
             }
@@ -409,8 +410,9 @@ public class DonghuaActivity extends Activity {
                 }
                 String kind = parsed.optString("kind", "");
                 String source = parsed.optString("source", "").trim();
-                if (!source.isEmpty() && isSafePlayerUrl(source) && !isEpisodePageUrl(source)) {
-                    openPlayerSource(kind.isEmpty() ? "IFRAME" : kind, source);
+                String normalizedSource = normalizePlayerUrl(source);
+                if (!normalizedSource.isEmpty() && isSafePlayerUrl(normalizedSource) && !isEpisodePageUrl(normalizedSource)) {
+                    openPlayerSource(kind.isEmpty() ? "IFRAME" : kind, normalizedSource);
                     return;
                 }
             } catch (Exception ignored) {
@@ -557,8 +559,10 @@ public class DonghuaActivity extends Activity {
                     && candidate.getHost().equalsIgnoreCase(episode.getHost())
                     && path.equalsIgnoreCase(episode.getPath())) return true;
             if (isFirstPartyHost(candidate.getHost())) {
-                return path.matches("(?i)/[^/]+-episode-\\d+/?")
-                        || (path.startsWith("/anime/") && !path.toLowerCase(java.util.Locale.ROOT).contains("embed"));
+                String lower = path.toLowerCase(java.util.Locale.ROOT);
+                boolean embedPath = lower.contains("/embed") || lower.contains("/player")
+                        || lower.contains("/iframe") || lower.contains("/video/");
+                return !embedPath;
             }
             return false;
         } catch (Exception ignored) {
@@ -600,6 +604,7 @@ public class DonghuaActivity extends Activity {
 
     private void handleServerFailure(String reason) {
         if (isFinishing() || !episodePage) return;
+        if (selectedServer >= 0 && failedServerIndices.contains(selectedServer)) return;
         if (selectedServer >= 0) failedServerIndices.add(selectedServer);
         playerReady = false;
         playerExtracted = false;
