@@ -89,7 +89,7 @@ jobs:
         continue-on-error: true
         run: npm test
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -203,7 +203,7 @@ jobs:
           NODE
 
       - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
