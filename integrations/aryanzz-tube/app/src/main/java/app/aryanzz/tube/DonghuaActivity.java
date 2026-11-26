@@ -606,13 +606,7 @@ public class DonghuaActivity extends Activity {
         playerReady = false;
         Log.i("ARYANZZ_DONGHUA_WEB", "player_source_selected=" + kind);
         if (isDirectMediaUrl(source)) {
-            Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
-            player.putExtra("stream_url", source);
-            player.putExtra("video_title", requestedTitle);
-            player.putExtra("series_title", requestedSeries);
-            player.putExtra("episode_thumbnail", episodeThumbnail);
-            startActivity(player);
-            finish();
+            launchNativeMediaPlayer(source, initialTarget, "");
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
@@ -667,10 +661,14 @@ public class DonghuaActivity extends Activity {
         if (view == null || isFinishing() || token != playerAttemptToken || currentServerUrl.isEmpty()) return;
         String script = "(function(){var body=(document.body&&document.body.innerText||'').slice(0,1800);"
                 + "var video=document.querySelector('video');var frame=document.querySelector('iframe');"
+                + "var source=video?(video.currentSrc||video.src||''):'';"
+                + "if(video&&!source){var sourceNode=video.querySelector('source[src]');if(sourceNode)source=sourceNode.src||sourceNode.getAttribute('src')||'';}"
+                + "var mediaType=video?(video.getAttribute('type')||''):'';"
+                + "if(video&&!mediaType){var typeNode=video.querySelector('source[type]');if(typeNode)mediaType=typeNode.getAttribute('type')||'';}"
                 + "var title=document.title||'';var text=title+' '+body;"
                 + "var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(text);"
                 + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text);"
-                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title});})()";
+                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || token != playerAttemptToken) return;
             try {
@@ -681,6 +679,12 @@ public class DonghuaActivity extends Activity {
                 }
                 if (state.optBoolean("blockedNotice", false)) {
                     handleServerFailure("Server menampilkan pengumuman domain, bukan halaman episode yang dapat diputar.");
+                    return;
+                }
+                String mediaUrl = state.optString("mediaUrl", "").trim();
+                String mediaMime = state.optString("mediaMime", "").trim();
+                if (!mediaUrl.isEmpty() && isDirectMediaUrl(mediaUrl, mediaMime)) {
+                    launchNativeMediaPlayer(mediaUrl, view.getUrl(), mediaMime);
                     return;
                 }
                 if (state.optBoolean("video", false) || state.optBoolean("frame", false)) {
@@ -706,20 +710,29 @@ public class DonghuaActivity extends Activity {
 
     private String cleanPlayerChromeScript() {
         return "(function(){"
-                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player,.video-container,.player-container')||document.querySelector('video,iframe');"
-                + "if(!root)return false;"
+                + "var media=document.querySelector('video')||document.querySelector('iframe');"
+                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player,.video-container,.player-container')||media;"
+                + "if(!root)return false;if(media&&!root.contains(media))root=media;"
                 + "var node=root;"
                 + "while(node&&node!==document.body&&node!==document.documentElement){"
                 + "var parent=node.parentElement;if(!parent)break;"
-                + "Array.from(parent.children).forEach(function(sibling){if(sibling!==node&&!sibling.contains(node))sibling.style.setProperty('display','none','important');});"
+                + "Array.from(parent.children).forEach(function(sibling){if(sibling!==node&&!sibling.contains(root))sibling.style.setProperty('display','none','important');});"
                 + "parent.style.setProperty('margin','0','important');parent.style.setProperty('padding','0','important');"
                 + "parent.style.setProperty('width','100%','important');parent.style.setProperty('height','100%','important');"
-                + "parent.style.setProperty('overflow','hidden','important');node=parent;"
+                + "parent.style.setProperty('max-width','none','important');parent.style.setProperty('overflow','hidden','important');node=parent;"
                 + "}"
+                + "document.querySelectorAll('header,nav,footer,h1,h2,h3,.entry-title,.breadcrumb,.site-header,.site-footer,.ads,.ad,.banner,.share').forEach(function(el){"
+                + "if(el!==root&&!el.contains(root)&&!root.contains(el))el.style.setProperty('display','none','important');});"
+                + "var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),textNode;"
+                + "while((textNode=walker.nextNode())){if(/anichin/i.test(textNode.nodeValue||'')){var parent=textNode.parentElement;"
+                + "if(parent&&parent!==document.body&&parent!==root&&!parent.contains(media))parent.style.setProperty('display','none','important');"
+                + "else if(parent===root)textNode.nodeValue='';}}"
                 + "document.documentElement.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
                 + "document.body.style.cssText='margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important';"
+                + "root.style.setProperty('display','block','important');root.style.setProperty('position','relative','important');"
                 + "root.style.setProperty('width','100vw','important');root.style.setProperty('height','100vh','important');"
-                + "root.style.setProperty('background','#000','important');root.style.setProperty('z-index','999999','important');"
+                + "root.style.setProperty('max-width','none','important');root.style.setProperty('background','#000','important');root.style.setProperty('z-index','999999','important');"
+                + "if(media){media.style.setProperty('display','block','important');media.style.setProperty('width','100%','important');media.style.setProperty('height','100%','important');media.style.setProperty('max-width','none','important');}"
                 + "return true;})()";
     }
 
@@ -788,19 +801,39 @@ public class DonghuaActivity extends Activity {
     }
 
     private boolean isDirectMediaUrl(String raw) {
+        return isDirectMediaUrl(raw, "");
+    }
+
+    private boolean isDirectMediaUrl(String raw, String mimeType) {
         try {
             Uri uri = Uri.parse(raw);
             String path = uri.getPath();
             String query = uri.getQuery();
             String lowerPath = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
             String lowerQuery = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
+            String mime = mimeType == null ? "" : mimeType.toLowerCase(java.util.Locale.ROOT);
             return lowerPath.endsWith(".m3u8") || lowerPath.endsWith(".mp4")
                     || lowerPath.endsWith(".m4v") || lowerPath.endsWith(".mpd")
                     || lowerPath.endsWith(".webm") || lowerQuery.contains("format=m3u8")
-                    || lowerQuery.contains("type=video");
+                    || lowerQuery.contains("type=video") || mime.equals("video/mp4")
+                    || mime.equals("video/webm") || mime.contains("mpegurl") || mime.contains("dash+xml");
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    private void launchNativeMediaPlayer(String source, String referer, String mimeType) {
+        if (!isSafePlayerUrl(source) || !isDirectMediaUrl(source, mimeType)) return;
+        playerAttemptToken++;
+        Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
+        player.putExtra("stream_url", source);
+        player.putExtra("video_title", requestedTitle);
+        player.putExtra("series_title", requestedSeries);
+        player.putExtra("episode_thumbnail", episodeThumbnail);
+        player.putExtra("referer_url", referer == null || referer.isEmpty() ? initialTarget : referer);
+        player.putExtra("mime_type", mimeType == null ? "" : mimeType);
+        startActivity(player);
+        finish();
     }
 
     private String playerOnlyHtml(String kind, String source) {
