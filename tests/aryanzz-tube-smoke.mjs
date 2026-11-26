@@ -366,3 +366,11 @@ assert.ok(membershipStore.includes("const roomSummary = room =>") &&
   "Nobar public discovery must be minimized and room details must be participant-only");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
+
+// Scoped discovery, profile navigation and direct-player recovery.
+assert.ok(app.includes("private void loadMoreSearch()") && app.includes('payload.put("continuation", continuation)') && app.includes("generation != searchGeneration"), "Native search must page results and discard stale responses");
+assert.ok(app.includes('menu.getMenu().add(0, 7, 6, "Channel YouTube")') && app.includes("channelOnlySearch"), "Channel directory must have a separate navigation entry");
+assert.ok(worker.includes('url.pathname==="/api/tube/search"') && worker.includes("data.nextPageToken") && worker.includes("collectYouTubeContinuationTokens(data)"), "Tube search must use real source pagination");
+assert.ok(app.includes("private void showProfileRewards()") && app.includes("private void showProfileMenu()"), "Profile rewards must be available in a separate view");
+assert.ok(player.includes("private void enterRatioFullscreen(boolean landscape)") && player.includes("SCREEN_ORIENTATION_SENSOR_LANDSCAPE") && player.includes("SCREEN_ORIENTATION_PORTRAIT") && player.includes("aryanzzplayer://error?code="), "Official YouTube player must support orientation and playback errors");
+assert.ok(donghua.includes("!isDirectMediaUrl(source) && isEpisodePageUrl(source)") && donghua.includes("Keep server selection accessible"), "Direct MP4 must not be rejected as an episode page or destroy server navigation");
