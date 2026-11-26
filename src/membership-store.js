@@ -450,6 +450,7 @@ export class MembershipStore {
     };
     const publicRoom = room => ({
       code: room.code,
+      isHost: room.hostId === session.id,
       title: room.title,
       seriesTitle: room.seriesTitle,
       episodeTitle: room.episodeTitle,
