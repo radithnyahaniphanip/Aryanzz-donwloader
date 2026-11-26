@@ -227,4 +227,29 @@ assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurat
 assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
 assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source);') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
 
+
+for (const feature of [
+  'private String tubeTodayKey()',
+  'private void claimDailyCheckin()',
+  'private void addTubeQuestCard(',
+  'private void claimTubeQuest(',
+  'private void addTubeAchievement(',
+  'private void showStyleShop()',
+  'private void showTubeSettings()',
+  'tube_profile_exp',
+  'tube_profile_coins',
+  'tube_checkin_streak',
+  'tube_lite_mode',
+  'tube_battery_saver',
+  'CEK-IN HARIAN',
+  'Style Shop',
+  'Jadwal Rilis'
+]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
+assert.ok(app.includes('if (prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false)) return;'),
+  "Lite mode and battery saver must actually suppress UI motion");
+assert.ok(app.includes('putBoolean("tube_style_owned_" + which, true)') && app.includes('putInt("tube_profile_coins", coins - costs[which])'),
+  "Style Shop purchases must deduct locally earned coins and persist ownership");
+assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes('putInt("tube_profile_exp", exp)'),
+  "Daily check-in must persist its claim date and EXP reward");
+
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");

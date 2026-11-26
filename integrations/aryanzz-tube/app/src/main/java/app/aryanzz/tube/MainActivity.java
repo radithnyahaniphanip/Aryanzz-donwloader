@@ -1070,7 +1070,8 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showProfile() {
-        sectionTitle("Profil & Pengaturan", "Akun, personalisasi, dan pembaruan ARYANZZ Tube.");
+        sectionTitle("Profil", "Level, hadiah, koleksi, dan pengaturan ARYANZZ Tube.");
+
         LinearLayout account = row();
         account.setPadding(dp(12), dp(12), dp(12), dp(12));
         account.setBackground(shape(surface(), LINE, 18));
@@ -1082,40 +1083,101 @@ public class MainActivity extends ComponentActivity {
         avatar.setBackground(shape(accent(), 0, 50));
         avatar.setClipToOutline(true);
         avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
-        account.addView(avatarFrame, lp(52, 52));
+        account.addView(avatarFrame, lp(54, 54));
         loadAvatar(avatar);
 
         LinearLayout accountText = column();
         accountText.setPadding(dp(11), 0, 0, 0);
         accountText.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle,
                 14, primaryText(), true));
-        accountText.addView(label(accessToken == null ? "Belum terhubung" : "YouTube terhubung",
+        accountText.addView(label(accessToken == null ? "Member Gratis" : "YouTube terhubung",
                 11, secondaryText(), false));
         account.addView(accountText, new LinearLayout.LayoutParams(0, -2, 1));
+        account.addView(action("Avatar", surface(), accent(), this::chooseAvatar), lp(-2, 36));
         body.addView(account);
 
+        int exp = Math.max(0, prefs.getInt("tube_profile_exp", 0));
+        int coins = Math.max(0, prefs.getInt("tube_profile_coins", 0));
+        int level = (exp / 1000) + 1;
+        int levelProgress = exp % 1000;
+        LinearLayout levelCard = column();
+        levelCard.setPadding(dp(14), dp(13), dp(14), dp(13));
+        levelCard.setBackground(shape(surface(), LINE, 16));
+        LinearLayout levelTop = row();
+        levelTop.addView(label("LEVEL " + level, 17, primaryText(), true),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        levelTop.addView(label(coins + " koin", 12, accent(), true));
+        levelCard.addView(levelTop);
+        levelCard.addView(label(exp + " EXP  ·  " + levelProgress + "/1000 menuju level berikutnya",
+                10, secondaryText(), false));
+        android.widget.ProgressBar levelBar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        levelBar.setMax(1000);
+        levelBar.setProgress(levelProgress);
+        levelBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
+        LinearLayout.LayoutParams barLp = lp(-1, 7);
+        barLp.topMargin = dp(10);
+        levelCard.addView(levelBar, barLp);
+        LinearLayout.LayoutParams levelLp = lp(-1, -2);
+        levelLp.topMargin = dp(10);
+        body.addView(levelCard, levelLp);
+
+        String today = tubeTodayKey();
+        String lastCheckin = prefs.getString("tube_checkin_date", "");
+        int streak = Math.max(0, prefs.getInt("tube_checkin_streak", 0));
+        boolean checkedToday = today.equals(lastCheckin);
+        LinearLayout checkinCard = column();
+        checkinCard.setPadding(dp(13), dp(12), dp(13), dp(12));
+        checkinCard.setBackground(shape(surface(), LINE, 16));
+        checkinCard.addView(label("CEK-IN HARIAN", 10, accent(), true));
+        checkinCard.addView(label(checkedToday ? "Cek-in hari ini sudah diklaim" : "Klaim hadiah harianmu",
+                14, primaryText(), true));
+        checkinCard.addView(label("Streak " + streak + " hari  ·  Hadiah +125 EXP dan +5 koin",
+                10, secondaryText(), false));
+        LinearLayout.LayoutParams checkinButtonLp = lp(-1, 40);
+        checkinButtonLp.topMargin = dp(9);
+        checkinCard.addView(action(checkedToday ? "Sudah diklaim hari ini" : "Klaim hadiah",
+                checkedToday ? CARD_ALT : accent(), Color.WHITE,
+                this::claimDailyCheckin), checkinButtonLp);
+        LinearLayout.LayoutParams checkinLp = lp(-1, -2);
+        checkinLp.topMargin = dp(10);
+        body.addView(checkinCard, checkinLp);
+
+        sectionTitle("Quest", "Selesaikan aktivitas untuk mendapatkan EXP dan koin.");
+        addTubeQuestCard("Buka 5 video", historyVideos.size(), 5, 50, 10, "tube_quest_watch5");
+        addTubeQuestCard("Simpan 3 video", savedVideos.size(), 3, 50, 10, "tube_quest_save3");
+        addTubeQuestCard("Cek-in 3 hari berturut-turut", streak, 3, 100, 20, "tube_quest_streak3");
+
+        sectionTitle("Pencapaian", "Pencapaian dihitung dari aktivitas yang tersimpan di perangkat.");
+        addTubeAchievement("Penonton pertama", historyVideos.size() >= 1, "Buka video pertama");
+        addTubeAchievement("Kolektor", savedVideos.size() >= 3, "Simpan 3 video");
+        addTubeAchievement("Konsisten", streak >= 3, "Cek-in 3 hari berturut-turut");
+        addTubeAchievement("Penjelajah", historyVideos.size() >= 10, "Buka 10 video");
+
+        sectionTitle("Fitur ARYANZZ Tube", "Akses bagian aplikasi yang terpisah.");
+        body.addView(action("▦  Jadwal Rilis", surface(), accent(), () ->
+                startActivity(new Intent(this, DonghuaScheduleActivity.class))), lp(-1, 42));
+        LinearLayout.LayoutParams styleLp = lp(-1, 42);
+        styleLp.topMargin = dp(7);
+        body.addView(action("✦  Style Shop", surface(), accent(), this::showStyleShop), styleLp);
+        LinearLayout.LayoutParams settingsLp = lp(-1, 42);
+        settingsLp.topMargin = dp(7);
+        body.addView(action("⚙  Pengaturan", surface(), accent(), this::showTubeSettings), settingsLp);
+
+        sectionTitle("Akun YouTube", "Hubungkan akun hanya untuk fitur resmi yang memerlukan izin baca.");
         if (accessToken == null) {
-            LinearLayout.LayoutParams loginParams = lp(-1, 46);
-            loginParams.topMargin = dp(10);
             body.addView(action("Login dengan YouTube", accent(), Color.WHITE,
-                    this::startYoutubeAuthorization), loginParams);
-            body.addView(label("Akses hanya untuk membaca data YouTube.", 10, secondaryText(), false),
-                    lp(-1, -2));
+                    this::startYoutubeAuthorization), lp(-1, 44));
         } else {
-            LinearLayout.LayoutParams disconnectParams = lp(-1, 42);
-            disconnectParams.topMargin = dp(10);
             body.addView(action("Putuskan akun YouTube", surface(), accent(),
-                    this::disconnectYoutube), disconnectParams);
+                    this::disconnectYoutube), lp(-1, 42));
         }
 
-        TextView customize = label("PERSONALISASI", 10, accent(), true);
-        customize.setPadding(0, dp(20), 0, dp(8));
-        body.addView(customize);
-        body.addView(action("✦  Studio Personalisasi ARYANZZ", accent(), Color.WHITE,
-                () -> renderTab("studio")), lp(-1, 46));
-
+        sectionTitle("Personalisasi", "Atur tampilan ARYANZZ Tube.");
+        body.addView(action("Studio Personalisasi ARYANZZ", accent(), Color.WHITE,
+                () -> renderTab("studio")), lp(-1, 44));
         LinearLayout.LayoutParams updateParams = lp(-1, 42);
-        updateParams.topMargin = dp(9);
+        updateParams.topMargin = dp(8);
         body.addView(action("Periksa pembaruan", surface(), accent(),
                 () -> checkForUpdates(true)), updateParams);
 
@@ -1126,7 +1188,168 @@ public class MainActivity extends ComponentActivity {
             renderTab("profile");
         }), weightLp());
         body.addView(avatarActions);
+    }
 
+    private String tubeTodayKey() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(new java.util.Date());
+    }
+
+    private void claimDailyCheckin() {
+        String today = tubeTodayKey();
+        String previous = prefs.getString("tube_checkin_date", "");
+        if (today.equals(previous)) {
+            toast("Cek-in hari ini sudah diklaim.");
+            return;
+        }
+        java.util.Calendar yesterday = java.util.Calendar.getInstance();
+        yesterday.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        String yesterdayKey = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(yesterday.getTime());
+        int streak = yesterdayKey.equals(previous)
+                ? prefs.getInt("tube_checkin_streak", 0) + 1 : 1;
+        int exp = prefs.getInt("tube_profile_exp", 0) + 125;
+        int coins = prefs.getInt("tube_profile_coins", 0) + 5;
+        prefs.edit()
+                .putString("tube_checkin_date", today)
+                .putInt("tube_checkin_streak", streak)
+                .putInt("tube_profile_exp", exp)
+                .putInt("tube_profile_coins", coins)
+                .apply();
+        toast("Cek-in berhasil: +125 EXP dan +5 koin.");
+        renderTab("profile");
+    }
+
+    private void addTubeQuestCard(String title, int current, int target, int rewardExp,
+                                  int rewardCoins, String claimKey) {
+        LinearLayout card = column();
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.setBackground(shape(surface(), LINE, 14));
+        boolean claimed = prefs.getBoolean(claimKey, false);
+        int progress = Math.min(Math.max(0, current), target);
+        card.addView(label(title, 12, primaryText(), true));
+        card.addView(label(progress + "/" + target + "  ·  Hadiah " + rewardExp
+                + " EXP + " + rewardCoins + " koin", 10, secondaryText(), false));
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(target);
+        bar.setProgress(progress);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
+        LinearLayout.LayoutParams barLp = lp(-1, 6);
+        barLp.topMargin = dp(7);
+        card.addView(bar, barLp);
+        if (current >= target && !claimed) {
+            LinearLayout.LayoutParams claimLp = lp(-1, 34);
+            claimLp.topMargin = dp(8);
+            card.addView(action("Klaim hadiah", accent(), Color.WHITE,
+                    () -> claimTubeQuest(claimKey, rewardExp, rewardCoins)), claimLp);
+        } else {
+            LinearLayout.LayoutParams stateLp = lp(-1, -2);
+            stateLp.topMargin = dp(5);
+            card.addView(label(claimed ? "Hadiah sudah diklaim" : "Lanjutkan aktivitasmu",
+                    10, secondaryText(), false), stateLp);
+        }
+        LinearLayout.LayoutParams cardLp = lp(-1, -2);
+        cardLp.bottomMargin = dp(7);
+        body.addView(card, cardLp);
+    }
+
+    private void claimTubeQuest(String key, int rewardExp, int rewardCoins) {
+        if (prefs.getBoolean(key, false)) return;
+        prefs.edit()
+                .putBoolean(key, true)
+                .putInt("tube_profile_exp", prefs.getInt("tube_profile_exp", 0) + rewardExp)
+                .putInt("tube_profile_coins", prefs.getInt("tube_profile_coins", 0) + rewardCoins)
+                .apply();
+        toast("Hadiah quest berhasil diklaim.");
+        renderTab("profile");
+    }
+
+    private void addTubeAchievement(String title, boolean unlocked, String requirement) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(11), dp(9), dp(11), dp(9));
+        item.setBackground(shape(surface(), LINE, 12));
+        TextView icon = label(unlocked ? "✓" : "◇", 17, unlocked ? accent() : secondaryText(), true);
+        item.addView(icon, lp(28, 28));
+        LinearLayout details = column();
+        details.setPadding(dp(8), 0, 0, 0);
+        details.addView(label(title, 12, primaryText(), true));
+        details.addView(label(unlocked ? "Terbuka" : requirement, 10, secondaryText(), false));
+        item.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams itemLp = lp(-1, -2);
+        itemLp.bottomMargin = dp(6);
+        body.addView(item, itemLp);
+    }
+
+    private void showStyleShop() {
+        String[] names = {"Midnight Blue · Gratis", "Violet Aura · 30 koin",
+                "Emerald Glow · 50 koin", "Sunset Ember · 50 koin"};
+        String[] accents = {"blue", "violet", "green", "orange"};
+        String[] backgrounds = {"midnight", "aurora", "ocean", "ember"};
+        int[] costs = {0, 30, 50, 50};
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this);
+        dialog.setTitle("Style Shop");
+        dialog.setMessage("Tema dibeli menggunakan koin aktivitas yang tersimpan di perangkat.");
+        dialog.setItems(names, (d, which) -> {
+            boolean owned = which == 0 || prefs.getBoolean("tube_style_owned_" + which, false);
+            int coins = prefs.getInt("tube_profile_coins", 0);
+            if (!owned && coins < costs[which]) {
+                toast("Koin belum cukup. Kumpulkan koin melalui cek-in dan quest.");
+                return;
+            }
+            SharedPreferences.Editor edit = prefs.edit()
+                    .putString("accent", accents[which])
+                    .putString("background", backgrounds[which])
+                    .putString("theme", "dark");
+            if (!owned) edit.putInt("tube_profile_coins", coins - costs[which])
+                    .putBoolean("tube_style_owned_" + which, true);
+            edit.apply();
+            applySystemBars();
+            toast("Tema " + names[which].split(" · ")[0] + " diterapkan.");
+            renderTab("profile");
+        });
+        dialog.setNegativeButton("Tutup", null);
+        dialog.show();
+    }
+
+    private void showTubeSettings() {
+        boolean lite = prefs.getBoolean("tube_lite_mode", false);
+        boolean saver = prefs.getBoolean("tube_battery_saver", false);
+        String[] items = {
+                "Tema Gelap",
+                "Tema AMOLED",
+                "Tema Terang",
+                "Mode Lite (kurangi animasi): " + (lite ? "Aktif" : "Nonaktif"),
+                "Hemat Baterai (kurangi animasi): " + (saver ? "Aktif" : "Nonaktif"),
+                "Studio Personalisasi",
+                "Kebijakan Privasi"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Pengaturan ARYANZZ Tube")
+                .setItems(items, (dialog, which) -> {
+                    SharedPreferences.Editor edit = prefs.edit();
+                    switch (which) {
+                        case 0: edit.putString("theme", "dark").apply(); break;
+                        case 1: edit.putString("theme", "amoled").apply(); break;
+                        case 2: edit.putString("theme", "light").apply(); break;
+                        case 3: edit.putBoolean("tube_lite_mode", !lite).apply(); break;
+                        case 4: edit.putBoolean("tube_battery_saver", !saver).apply(); break;
+                        case 5: renderTab("studio"); return;
+                        case 6:
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW,
+                                        Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
+                            } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
+                            return;
+                        default: return;
+                    }
+                    applySystemBars();
+                    toast("Pengaturan disimpan.");
+                    renderTab("profile");
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
     }
 
     private void checkForUpdates(boolean manual) {
@@ -1537,6 +1760,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void applyStudioMotion(View target) {
+        if (prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false)) return;
         if (studioMotionAnimator != null) {
             studioMotionAnimator.cancel();
             studioMotionAnimator = null;
