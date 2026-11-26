@@ -203,7 +203,7 @@ public class DonghuaActivity extends Activity {
                 if (serverRow != null) serverRow.removeAllViews();
                 if (serverRow != null && serverRow.getParent() instanceof HorizontalScrollView) ((View) serverRow.getParent()).setVisibility(View.GONE);
                 pageTitle.setText("ARYANZZ PLAYER");
-                if (playerStatus != null) playerStatus.setText("Mencari server video…");
+                if (playerStatus != null) playerStatus.setText("Menyiapkan pemutar video…");
                 if (playerWebView != null) {
                     playerWebView.stopLoading();
                     playerWebView.loadUrl("about:blank");
@@ -313,7 +313,7 @@ public class DonghuaActivity extends Activity {
                     if (episodePage && playerWebView != null) {
                         webView.setVisibility(View.INVISIBLE);
                         playerWebView.setVisibility(View.VISIBLE);
-                        showPlayerUnavailable("Situs sumber tidak dapat dimuat. Periksa koneksi atau coba server lain.");
+                        showPlayerUnavailable("Situs sumber tidak dapat dimuat. Periksa koneksi lalu coba muat ulang.");
                     } else {
                         webView.setVisibility(View.VISIBLE);
                     }
@@ -348,7 +348,7 @@ public class DonghuaActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 if (playerStatus != null && !currentServerUrl.isEmpty()) {
-                    playerStatus.setText("Menghubungkan ke server video…");
+                    playerStatus.setText("Menghubungkan ke pemutar…");
                 }
             }
 
