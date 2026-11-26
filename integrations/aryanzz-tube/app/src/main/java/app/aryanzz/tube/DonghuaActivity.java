@@ -118,6 +118,19 @@ public class DonghuaActivity extends Activity {
         pageTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         pageTitle.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, dp(44), 1));
+        if (episodePage) {
+            TextView nobar = toolbarButton("Nobar", 11);
+            nobar.setOnClickListener(v -> {
+                Intent room = new Intent(DonghuaActivity.this, WatchPartyActivity.class);
+                room.putExtra("episode_url", initialTarget);
+                room.putExtra("episode_title", requestedTitle);
+                room.putExtra("series_title", requestedSeries);
+                String activeRoom = getIntent().getStringExtra("room_code");
+                if (activeRoom != null && !activeRoom.trim().isEmpty()) room.putExtra("room_code", activeRoom);
+                startActivity(room);
+            });
+            toolbar.addView(nobar, new LinearLayout.LayoutParams(dp(58), dp(44)));
+        }
 
         TextView refresh = toolbarButton("↻", 25);
         refresh.setOnClickListener(v -> {
