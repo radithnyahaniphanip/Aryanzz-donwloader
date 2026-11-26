@@ -90,6 +90,27 @@ assert.equal(livePageMetadata.rating, "8.83");
 assert.equal(livePageMetadata.synopsis, "Wang Lin begins his cultivation journey.");
 assert.equal(livePageMetadata.genres[0].name, "Action");
 
+// Production markup can put an icon inside the Synopsis heading and the
+// rating value inside the same strong tag as its label.
+const productionMetadataHtml = `<!doctype html>
+<html><body>
+  <h1 class="entry-title">Renegade Immortal</h1>
+  <h2><i class="fa fa-book"></i> Synopsis</h2>
+  <div class="entry-content"><p>Wang Lin begins his journey toward true immortality.</p></div>
+  <div class="info">
+    <strong>Status:</strong> Ongoing
+    <strong>Rating 8.83</strong>
+    <strong>Released:</strong> Sep 25, 2023
+    <strong>Type:</strong> Donghua
+  </div>
+</body></html>`;
+const productionMetadata = parseEpisodeList(productionMetadataHtml);
+assert.equal(productionMetadata.synopsis, "Wang Lin begins his journey toward true immortality.");
+assert.equal(productionMetadata.rating, "8.83");
+assert.equal(productionMetadata.year, "2023");
+assert.equal(productionMetadata.status, "Ongoing");
+assert.equal(productionMetadata.type, "Donghua");
+
 const playerHtml = `
 <ul id="playeroptionsul">
   <li><a href="https://embed-one.example/watch/against-65" title="Server 1">Server 1</a></li>
