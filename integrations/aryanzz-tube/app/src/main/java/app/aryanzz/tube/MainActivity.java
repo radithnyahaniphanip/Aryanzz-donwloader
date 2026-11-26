@@ -502,7 +502,7 @@ public class MainActivity extends ComponentActivity {
         searchInput.setTextSize(14);
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
-        searchInput.setHint("Cari video atau channel YouTube…");
+        searchInput.setHint("Cari video, Shorts, atau channel YouTube…");
         searchInput.setBackgroundColor(Color.TRANSPARENT);
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchInput.setPadding(dp(4), dp(11), dp(4), dp(11));
