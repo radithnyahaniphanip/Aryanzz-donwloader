@@ -273,11 +273,12 @@ assert.equal(appGenreRows.length, 15, "Native genre chips must include the 14 su
 
 assert.ok(donghuaApi.includes("ANILIST_ENDPOINT") && donghuaApi.includes("fetchGraphQL") && donghuaApi.includes("countryOfOrigin")
   && donghuaApi.includes("OFFICIAL_CHANNELS") && donghuaApi.includes("fetchOfficialVideos")
+  && donghuaApi.includes("fetchBilibiliJson") && donghuaApi.includes("fetchKitsuJson")
   && donghuaApi.includes("regionAllowsIndonesia") && !donghuaApi.toLowerCase().includes("anichin"),
-  "Worker must use AniList metadata and official distributor channels, not Anichin HTML or server scraping");
+  "Worker must use verified AniList/Kitsu/Bilibili metadata and official distributor channels, not Anichin HTML or server scraping");
 assert.ok(worker.includes('if(url.pathname.startsWith("/api/donghua/"))return handleDonghuaApi(request,env);'),
   "Worker must pass its YouTube API secret into the official-episode discovery route");
-assert.ok(donghua.includes('DEFAULT_URL = "https://anilist.co/"') && donghua.includes("isAllowedPage(requested)")
+assert.ok(donghua.includes('DEFAULT_URL = "https://www.bilibili.com/"') && donghua.includes("isAllowedPage(requested)")
   && donghua.includes('"bilibili.com"') && donghua.includes('"iq.com"') && donghua.includes('"youtube.com"')
   && !donghua.toLowerCase().includes("anichin"),
   "In-app provider viewer must allow official provider domains and never fall back to Anichin");
