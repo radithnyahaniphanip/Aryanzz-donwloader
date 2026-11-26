@@ -83,6 +83,8 @@ jobs:
       - name: Inspect live Anichin player bootstrap (read-only diagnostic)
         continue-on-error: true
         run: node tests/inspect-anichin-player.mjs
+      - name: Run auth, payment, and release regression tests
+        run: |
           node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
