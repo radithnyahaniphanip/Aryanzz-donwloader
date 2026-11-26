@@ -192,6 +192,9 @@ jobs:
             def has_text(value):
                 return any(n.get("text") == value or n.get("content-desc") == value for n in nodes())
 
+            def has_label(value):
+                return any(n.get("text") == value for n in nodes())
+
             def assert_text(value):
                 if not has_text(value):
                     raise SystemExit("UI smoke failed: missing " + value)
@@ -211,11 +214,12 @@ jobs:
 
             def back_to(value):
                 for _ in range(3):
-                    if has_text(value):
+                    if has_label(value):
                         return
                     adb("shell", "input", "keyevent", "4")
                     time.sleep(0.7)
-                assert_text(value)
+                if not has_label(value):
+                    raise SystemExit("UI smoke failed: did not return to " + value)
 
             def search(desc, query):
                 tap_desc(desc)
@@ -258,7 +262,7 @@ jobs:
             assert_text("Beranda")
             search("Pencarian YouTube", "Miawaug")
             assert_text("Hasil pencarian")
-            back_to("Beranda")
+            back_to("Rekomendasi video YouTube dan Shorts.")
 
             tap_desc("Pusat Pengaturan")
             tap_desc("Donghua")
