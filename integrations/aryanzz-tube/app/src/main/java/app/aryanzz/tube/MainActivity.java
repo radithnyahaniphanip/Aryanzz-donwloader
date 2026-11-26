@@ -103,6 +103,7 @@ public class MainActivity extends ComponentActivity {
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
 
     private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService thumbnailIo = Executors.newFixedThreadPool(4);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
     private final List<Channel> channelResults = new ArrayList<>();
@@ -2805,7 +2806,7 @@ public class MainActivity extends ComponentActivity {
     private void loadThumbnail(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
-        io.execute(() -> {
+        thumbnailIo.execute(() -> {
             String proxy = thumbnailProxyUrl(url);
             Bitmap bitmap = fetchThumbnailBitmap(proxy, url);
             if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(url, url);
