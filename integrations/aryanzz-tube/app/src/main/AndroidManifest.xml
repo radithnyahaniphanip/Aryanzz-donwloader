@@ -46,6 +46,9 @@
             android:name=".DonghuaScheduleActivity"
             android:exported="false" />
         <activity
+            android:name=".WatchPartyActivity"
+            android:exported="false" />
+        <activity
             android:name=".ChannelActivity"
             android:exported="false" />
         <activity

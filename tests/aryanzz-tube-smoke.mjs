@@ -10,6 +10,8 @@ const animePlayer = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/A
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const donghuaEpisodes = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaEpisodesActivity.java", "utf8");
 const donghuaSchedule = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaScheduleActivity.java", "utf8");
+const watchPartyActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/WatchPartyActivity.java", "utf8");
+const membershipStore = fs.readFileSync("src/membership-store.js", "utf8");
 const channelActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ChannelActivity.java", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
@@ -225,6 +227,33 @@ assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
+assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
+  donghua.includes('enterRatioFullscreen(false)') &&
+  donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
+  donghua.includes('SCREEN_ORIENTATION_PORTRAIT') &&
+  donghua.includes('exitRatioFullscreen()') &&
+  donghua.includes('onConfigurationChanged(Configuration newConfig)'),
+  "Donghua player ratio controls must lock the phone to landscape 16:9 or portrait 9:16 fullscreen and restore orientation on exit");
+assert.ok(donghua.includes('blockedNotice') &&
+  donghua.includes('pengumuman domain, bukan halaman episode'),
+  "Donghua preview must not present a provider domain-announcement page as a playable episode");
+assert.ok(donghua.includes('cleanPlayerChromeScript()') &&
+  donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')') &&
+  donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')'),
+  "Donghua player must hide surrounding provider page chrome while preserving the actual player and its controls");
+assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
+  donghua.includes('updateNormalVideoHeight()') &&
+  donghua.includes('playerDetails.setVisibility(View.GONE)'),
+  "Donghua fullscreen must fill the device screen, hide only app chrome, preserve episode details outside fullscreen, and recalculate preview size");
+assert.ok(donghua.includes('serverScroll = new HorizontalScrollView(this)') &&
+  !donghua.includes('HorizontalScrollView serverScroll = new HorizontalScrollView(this)'),
+  "Donghua fullscreen must retain and restore the server selector view");
+assert.ok(animePlayer.includes('enterRatioFullscreen(true)') &&
+  animePlayer.includes('enterRatioFullscreen(false)') &&
+  animePlayer.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
+  animePlayer.includes('SCREEN_ORIENTATION_PORTRAIT') &&
+  animePlayer.includes('exitFullscreen()'),
+  "Direct video player must use the same orientation-aware 16:9 and 9:16 fullscreen behavior");
 assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source);') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
 
 
@@ -236,6 +265,13 @@ for (const feature of [
   'private void addTubeAchievement(',
   'private void showStyleShop()',
   'private void showTubeSettings()',
+  'private void showSettings()',
+  'private void addSettingsToggle(',
+  'private void addSettingsActionCard(',
+  'case "settings": showSettings(); break;',
+  'renderTab("settings")',
+  'setTubeTheme("amoled")',
+  'Kebijakan Privasi',
   'tube_profile_exp',
   'tube_profile_coins',
   'tube_checkin_streak',
@@ -245,11 +281,83 @@ for (const feature of [
   'Style Shop',
   'Jadwal Rilis'
 ]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
+assert.ok(app.includes('menu.getMenu().add(0, 6, 5, "Pengaturan")') &&
+  app.includes('case 6: renderTab("settings"); return true;'),
+  "Profile and top menu must open the same full in-app settings page");
+assert.ok(!app.includes('.setTitle("Pengaturan ARYANZZ Tube")') &&
+  app.includes('private void showSettings()'),
+  "Settings must no longer open as a visually separate native alert dialog");
 assert.ok(app.includes('if (prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false)) return;'),
   "Lite mode and battery saver must actually suppress UI motion");
 assert.ok(app.includes('putBoolean("tube_style_owned_" + which, true)') && app.includes('putInt("tube_profile_coins", coins - costs[which])'),
   "Style Shop purchases must deduct locally earned coins and persist ownership");
 assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes('putInt("tube_profile_exp", exp)'),
   "Daily check-in must persist its claim date and EXP reward");
+
+
+assert.ok(manifest.includes('android:name=".WatchPartyActivity"'), "Nobar activity must be registered");
+assert.ok(app.includes('new Intent(this, WatchPartyActivity.class)') && app.includes('"◉  Nobar"'),
+  "Profile must expose the Nobar room list");
+assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.class)') && donghua.includes('putExtra("episode_url", initialTarget)'),
+  "Episode player must open a Nobar room for the current episode");
+assert.ok(donghua.includes("syncRoomTick") && donghua.includes("readVideoStateScript") &&
+  donghua.includes("applyVideoStateScript") && donghua.includes('setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty())'),
+  "Nobar player should attempt best-effort HTML5 playback synchronization without bypassing cross-origin restrictions");
+assert.ok(donghua.includes("if(p&&p.catch)p.catch(function(){});return false;"),
+  "Nobar viewer status must wait for the next player tick before reporting that play() succeeded");
+assert.ok(watchPartyActivity.includes('optBoolean("isHost", false)') &&
+  watchPartyActivity.includes('main.postDelayed(pollTask, 6000)'),
+  "Nobar room controls must use server-authorized host status and refresh room presence");
+for (const endpoint of [
+  '/api/tube/nobar/rooms',
+  '/api/tube/nobar/join',
+  '/api/tube/nobar/leave',
+  '/api/tube/nobar/heartbeat',
+  '/api/tube/nobar/state',
+  '/api/tube/nobar/chat',
+  '/api/tube/nobar/close'
+]) assert.ok(membershipStore.includes(endpoint), "Missing Nobar API endpoint: " + endpoint);
+for (const behavior of [
+  'safeEpisodeUrl',
+  'room.hostId !== session.id',
+  'room.hostId === session.id',
+  'lastSeenAt',
+  'maxParticipants',
+  'messages'
+]) assert.ok(membershipStore.includes(behavior), "Missing Nobar room safety/behavior: " + behavior);
+assert.ok(membershipStore.includes("currentParticipant.lastSeenAt = now"),
+  "Player room-state polling must keep the current participant presence alive");
+assert.ok(worker.includes('/api/tube/nobar/') && worker.includes('aryanzz-tube-nobar-global-v1'),
+  "Nobar requests must route to the isolated persistent room store");
+assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
+  watchPartyActivity.includes('heartbeatAndRefresh') &&
+  watchPartyActivity.includes('Bagikan kode undangan') &&
+  watchPartyActivity.includes('Buka episode'),
+  "Native Nobar must persist device identity, refresh presence, share room codes and open the selected episode");
+assert.ok(watchPartyActivity.includes("else loadRooms();") &&
+  !watchPartyActivity.includes("else if (!episodeUrl.isEmpty()) createRoom();"),
+  "Opening Nobar from an episode must show the room directory before creating a new room");
+assert.ok(watchPartyActivity.includes('setPositiveButton("Tutup room"') &&
+  watchPartyActivity.includes('Gagal keluar dari room') &&
+  watchPartyActivity.includes('Room gagal ditutup') &&
+  watchPartyActivity.includes('Tandai sedang tayang') &&
+  watchPartyActivity.includes('Tandai dijeda'),
+  "Nobar must confirm room closure, preserve room state after failed actions, and label manual playback status honestly");
+assert.ok(watchPartyActivity.includes('currentRoom.optLong("positionMs", 0)'),
+  "Manual host status changes must preserve the current shared playback position");
+assert.ok(workflow.includes('node tests/tube-watch-party-smoke.mjs'),
+  "Android CI must execute the Nobar backend regression test");
+for (const disclosure of [
+  "4B. Nobar dan room bersama",
+  "token perangkat acak",
+  "maksimal 4 jam",
+  "60 detik",
+  "40 pesan",
+  "Daftar room aktif dapat dilihat",
+  "hanya dapat dibaca oleh perangkat yang sudah bergabung"
+]) assert.ok(privacy.includes(disclosure), "Privacy policy must disclose Nobar data handling: " + disclosure);
+assert.ok(membershipStore.includes("const roomSummary = room =>") &&
+  membershipStore.includes("Gabung ke room untuk melihat peserta dan chat."),
+  "Nobar public discovery must be minimized and room details must be participant-only");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");

@@ -2,7 +2,9 @@ package app.aryanzz.tube;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -41,6 +43,8 @@ public class AnimePlayerActivity extends Activity {
     private FrameLayout playerFrame;
     private TextView status;
     private TextView fullscreenButton;
+    private LinearLayout ratioRow;
+    private int previousRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private String streamUrl = "";
     private String videoTitle = "Anime & Donghua";
     private boolean fullscreen = false;
@@ -130,6 +134,19 @@ public class AnimePlayerActivity extends Activity {
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(dp(17), dp(16), dp(17), dp(24));
         details.addView(label(videoTitle, 18, TEXT, true), new LinearLayout.LayoutParams(-1, -2));
+
+        ratioRow = new LinearLayout(this);
+        ratioRow.setGravity(Gravity.CENTER_VERTICAL);
+        ratioRow.setPadding(0, dp(10), 0, dp(3));
+        TextView wideRatio = ratioButton("16:9  ⛶", true);
+        wideRatio.setOnClickListener(v -> enterRatioFullscreen(true));
+        ratioRow.addView(wideRatio, new LinearLayout.LayoutParams(-2, dp(36)));
+        TextView tallRatio = ratioButton("9:16  ⛶", false);
+        tallRatio.setOnClickListener(v -> enterRatioFullscreen(false));
+        LinearLayout.LayoutParams tallRatioLp = new LinearLayout.LayoutParams(-2, dp(36));
+        tallRatioLp.leftMargin = dp(8);
+        ratioRow.addView(tallRatio, tallRatioLp);
+        details.addView(ratioRow, new LinearLayout.LayoutParams(-1, -2));
 
         status = label("Menyiapkan video…", 12, MUTED, false);
         status.setPadding(0, dp(9), 0, dp(12));
@@ -277,21 +294,69 @@ public class AnimePlayerActivity extends Activity {
         setContentView(page);
     }
 
+    private GradientDrawable ratioBackground(int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(18));
+        return drawable;
+    }
+
+    private TextView ratioButton(String title, boolean selected) {
+        TextView button = label(title, 12, selected ? Color.WHITE : MUTED, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(14), 0, dp(14), 0);
+        button.setBackground(ratioBackground(selected ? ACCENT : PANEL));
+        button.setClickable(true);
+        button.setFocusable(true);
+        return button;
+    }
+
     private void toggleFullscreen() {
-        if (playerFrame == null) return;
-        fullscreen = !fullscreen;
-        if (fullscreen) {
-            previousSystemUi = getWindow().getDecorView().getSystemUiVisibility();
-            toolbar.setVisibility(View.GONE);
-            details.setVisibility(View.GONE);
-            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(previousSystemUi);
-            toolbar.setVisibility(View.VISIBLE);
-            details.setVisibility(View.VISIBLE);
+        if (fullscreen) exitFullscreen();
+        else enterRatioFullscreen(true);
+    }
+
+    private void enterRatioFullscreen(boolean landscape) {
+        if (playerFrame == null || fullscreen) return;
+        previousSystemUi = getWindow().getDecorView().getSystemUiVisibility();
+        previousRequestedOrientation = getRequestedOrientation();
+        fullscreen = true;
+        setRequestedOrientation(landscape
+                ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        toolbar.setVisibility(View.GONE);
+        details.setVisibility(View.GONE);
+        playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    private void exitFullscreen() {
+        if (!fullscreen) return;
+        fullscreen = false;
+        getWindow().getDecorView().setSystemUiVisibility(previousSystemUi);
+        toolbar.setVisibility(View.VISIBLE);
+        details.setVisibility(View.VISIBLE);
+        updatePlayerHeightForCurrentOrientation();
+        playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, playerHeight));
+        setRequestedOrientation(previousRequestedOrientation);
+    }
+
+    private void updatePlayerHeightForCurrentOrientation() {
+        int width = getResources().getDisplayMetrics().widthPixels;
+        playerHeight = Math.min(dp(300), Math.round(width * 9f / 16f));
+        if (playerHeight < dp(120)) playerHeight = dp(120);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (!fullscreen && playerFrame != null) {
+            updatePlayerHeightForCurrentOrientation();
             playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, playerHeight));
         }
     }
@@ -299,7 +364,7 @@ public class AnimePlayerActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (fullscreen) {
-            toggleFullscreen();
+            exitFullscreen();
             return;
         }
         super.onBackPressed();

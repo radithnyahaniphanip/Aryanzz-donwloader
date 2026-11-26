@@ -561,6 +561,7 @@ public class MainActivity extends ComponentActivity {
         menu.getMenu().add(0, 3, 2, "Koleksi");
         menu.getMenu().add(0, 4, 3, "Profil & Pengaturan");
         menu.getMenu().add(0, 5, 4, "Studio Personalisasi");
+        menu.getMenu().add(0, 6, 5, "Pengaturan");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: renderTab("home"); return true;
@@ -568,6 +569,7 @@ public class MainActivity extends ComponentActivity {
                 case 3: renderTab("library"); return true;
                 case 4: renderTab("profile"); return true;
                 case 5: renderTab("studio"); return true;
+                case 6: renderTab("settings"); return true;
                 default: return false;
             }
         });
@@ -634,6 +636,7 @@ public class MainActivity extends ComponentActivity {
             case "library": showLibrary(); break;
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
+            case "settings": showSettings(); break;
             default: showHome(); break;
         }
         if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
@@ -1157,6 +1160,10 @@ public class MainActivity extends ComponentActivity {
         sectionTitle("Fitur ARYANZZ Tube", "Akses bagian aplikasi yang terpisah.");
         body.addView(action("▦  Jadwal Rilis", surface(), accent(), () ->
                 startActivity(new Intent(this, DonghuaScheduleActivity.class))), lp(-1, 42));
+        LinearLayout.LayoutParams nobarLp = lp(-1, 42);
+        nobarLp.topMargin = dp(7);
+        body.addView(action("◉  Nobar", surface(), accent(),
+                () -> startActivity(new Intent(this, WatchPartyActivity.class))), nobarLp);
         LinearLayout.LayoutParams styleLp = lp(-1, 42);
         styleLp.topMargin = dp(7);
         body.addView(action("✦  Style Shop", surface(), accent(), this::showStyleShop), styleLp);
@@ -1314,42 +1321,98 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showTubeSettings() {
-        boolean lite = prefs.getBoolean("tube_lite_mode", false);
-        boolean saver = prefs.getBoolean("tube_battery_saver", false);
-        String[] items = {
-                "Tema Gelap",
-                "Tema AMOLED",
-                "Tema Terang",
-                "Mode Lite (kurangi animasi): " + (lite ? "Aktif" : "Nonaktif"),
-                "Hemat Baterai (kurangi animasi): " + (saver ? "Aktif" : "Nonaktif"),
-                "Studio Personalisasi",
-                "Kebijakan Privasi"
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("Pengaturan ARYANZZ Tube")
-                .setItems(items, (dialog, which) -> {
-                    SharedPreferences.Editor edit = prefs.edit();
-                    switch (which) {
-                        case 0: edit.putString("theme", "dark").apply(); break;
-                        case 1: edit.putString("theme", "amoled").apply(); break;
-                        case 2: edit.putString("theme", "light").apply(); break;
-                        case 3: edit.putBoolean("tube_lite_mode", !lite).apply(); break;
-                        case 4: edit.putBoolean("tube_battery_saver", !saver).apply(); break;
-                        case 5: renderTab("studio"); return;
-                        case 6:
-                            try {
-                                startActivity(new Intent(Intent.ACTION_VIEW,
-                                        Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
-                            } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
-                            return;
-                        default: return;
-                    }
-                    applySystemBars();
-                    toast("Pengaturan disimpan.");
-                    renderTab("profile");
-                })
-                .setNegativeButton("Tutup", null)
-                .show();
+        renderTab("settings");
+    }
+
+    private void showSettings() {
+        sectionTitle("Pengaturan", "Semua pengaturan ARYANZZ Tube dalam satu halaman yang mengikuti tema aplikasi.");
+        body.addView(action("‹  Kembali ke Profil", surface(), accent(), () -> renderTab("profile")), lp(-1, 40));
+
+        sectionTitle("Tampilan", "Pilih tema yang sama untuk beranda, profil, koleksi, dan pemutar.");
+        LinearLayout themes = row();
+        String currentTheme = prefs.getString("theme", "dark");
+        themes.addView(action("Gelap", "dark".equals(currentTheme) ? accent() : surface(),
+                "dark".equals(currentTheme) ? Color.WHITE : primaryText(), () -> setTubeTheme("dark")),
+                new LinearLayout.LayoutParams(0, dp(42), 1));
+        LinearLayout.LayoutParams amoledLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        amoledLp.leftMargin = dp(7);
+        themes.addView(action("AMOLED", "amoled".equals(currentTheme) ? accent() : surface(),
+                "amoled".equals(currentTheme) ? Color.WHITE : primaryText(), () -> setTubeTheme("amoled")), amoledLp);
+        LinearLayout.LayoutParams lightLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        lightLp.leftMargin = dp(7);
+        themes.addView(action("Terang", "light".equals(currentTheme) ? accent() : surface(),
+                "light".equals(currentTheme) ? Color.WHITE : primaryText(), () -> setTubeTheme("light")), lightLp);
+        LinearLayout.LayoutParams themesLp = lp(-1, 42);
+        themesLp.bottomMargin = dp(10);
+        body.addView(themes, themesLp);
+
+        addSettingsToggle("Mode Lite", "Mengurangi animasi dan efek visual untuk perangkat yang lebih ringan.", "tube_lite_mode");
+        addSettingsToggle("Hemat baterai", "Mengurangi aktivitas visual yang tidak diperlukan.", "tube_battery_saver");
+
+        sectionTitle("Personalisasi", "Sesuaikan warna, latar, avatar, dan tampilan profil.");
+        addSettingsActionCard("Studio Personalisasi ARYANZZ",
+                "Kelola warna aksen, background, panel, avatar, dan bingkai profil.",
+                "Buka Studio", () -> renderTab("studio"));
+
+        sectionTitle("Aplikasi", "Informasi dan pengelolaan aplikasi.");
+        addSettingsActionCard("Pembaruan ARYANZZ Tube",
+                "Periksa versi terbaru dan catatan pembaruan aplikasi.",
+                "Periksa pembaruan", () -> checkForUpdates(true));
+        addSettingsActionCard("Kebijakan Privasi",
+                "Baca informasi data, penyimpanan lokal, dan penggunaan fitur ARYANZZ Tube.",
+                "Buka kebijakan", () -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
+                    } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
+                });
+        body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME
+                + "  (build " + BuildConfig.VERSION_CODE + ")", 10, secondaryText(), false), lp(-1, 28));
+    }
+
+    private void addSettingsToggle(String title, String description, String key) {
+        boolean enabled = prefs.getBoolean(key, false);
+        LinearLayout card = column();
+        card.setPadding(dp(13), dp(11), dp(13), dp(11));
+        card.setBackground(shape(surface(), LINE, 14));
+        LinearLayout line = row();
+        LinearLayout copy = column();
+        copy.addView(label(title, 13, primaryText(), true));
+        TextView hint = label(description, 10, secondaryText(), false);
+        hint.setPadding(0, dp(3), dp(8), 0);
+        copy.addView(hint);
+        line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        line.addView(action(enabled ? "Aktif" : "Nonaktif",
+                enabled ? accent() : CARD_ALT, Color.WHITE,
+                () -> {
+                    prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+                    renderTab("settings");
+                }), lp(88, 36));
+        card.addView(line);
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.bottomMargin = dp(8);
+        body.addView(card, params);
+    }
+
+    private void addSettingsActionCard(String title, String description, String actionTitle, Runnable run) {
+        LinearLayout card = column();
+        card.setPadding(dp(13), dp(11), dp(13), dp(11));
+        card.setBackground(shape(surface(), LINE, 14));
+        card.addView(label(title, 13, primaryText(), true));
+        TextView hint = label(description, 10, secondaryText(), false);
+        hint.setPadding(0, dp(3), 0, dp(9));
+        card.addView(hint);
+        card.addView(action(actionTitle, accent(), Color.WHITE, run), lp(-1, 38));
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.bottomMargin = dp(8);
+        body.addView(card, params);
+    }
+
+    private void setTubeTheme(String theme) {
+        prefs.edit().putString("theme", theme).apply();
+        applySystemBars();
+        toast("Tema " + ("amoled".equals(theme) ? "AMOLED" : "light".equals(theme) ? "Terang" : "Gelap") + " diterapkan.");
+        renderTab("settings");
     }
 
     private void checkForUpdates(boolean manual) {

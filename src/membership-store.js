@@ -424,10 +424,291 @@ export class MembershipStore {
     return record && Number(record.blockedUntil) > Date.now() ? record : null;
   }
 
+  async watchPartyApi(request) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const session = await this.session(request);
+    if (!session) return json({ ok: false, error: "ID perangkat ARYANZZ belum siap. Coba lagi setelah aplikasi dimuat." }, 401);
+    const now = Date.now();
+    const roomPrefix = "tube-nobar:room:";
+    const codePattern = /^[A-F0-9]{6}$/;
+
+    const cleanName = (value, fallback = "Penonton") =>
+      String(value || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 32) || fallback;
+    const safeEpisodeUrl = value => {
+      try {
+        const episode = new URL(String(value || "").trim());
+        const host = episode.hostname.toLowerCase();
+        if (episode.protocol !== "https:" ||
+            !(host === "anichin.ro" || host.endsWith(".anichin.ro")) ||
+            !/-episode-\d+\/?$/i.test(episode.pathname)) return "";
+        episode.hash = "";
+        return episode.href;
+      } catch {
+        return "";
+      }
+    };
+    const roomSummary = room => ({
+      code: room.code,
+      title: room.title,
+      seriesTitle: room.seriesTitle,
+      episodeTitle: room.episodeTitle,
+      hostName: room.hostName,
+      status: room.status,
+      participantCount: Array.isArray(room.participants) ? room.participants.length : 0,
+      maxParticipants: room.maxParticipants,
+      updatedAt: room.updatedAt,
+      expiresAt: room.expiresAt
+    });
+    const publicRoom = room => ({
+      ...roomSummary(room),
+      isHost: room.hostId === session.id,
+      episodeUrl: room.episodeUrl,
+      positionMs: room.positionMs || 0,
+      isPlaying: !!room.isPlaying,
+      participants: (Array.isArray(room.participants) ? room.participants : []).map(person => ({
+        name: person.name,
+        role: person.role,
+        joinedAt: person.joinedAt
+      })),
+      createdAt: room.createdAt
+    });
+    const readRoom = async code => {
+      if (!codePattern.test(code)) return null;
+      const key = roomPrefix + code;
+      const room = await this.ctx.storage.get(key);
+      if (!room || room.status === "closed" || Number(room.expiresAt || 0) <= now) {
+        if (room) await this.ctx.storage.delete(key);
+        return null;
+      }
+      const originalParticipants = Array.isArray(room.participants) ? room.participants : [];
+      const active = originalParticipants.filter(person => Number(person.lastSeenAt || 0) > now - 60000);
+      if (!active.length) {
+        await this.ctx.storage.delete(key);
+        return null;
+      }
+      let changed = active.length !== originalParticipants.length;
+      room.participants = active;
+      const currentParticipant = active.find(person => person.id === session.id);
+      if (currentParticipant && Number(currentParticipant.lastSeenAt || 0) !== now) {
+        currentParticipant.lastSeenAt = now;
+        changed = true;
+      }
+      if (!active.some(person => person.id === room.hostId)) {
+        room.hostId = active[0].id;
+        room.hostName = active[0].name;
+        active[0].role = "host";
+        for (const person of active.slice(1)) person.role = "viewer";
+        changed = true;
+      }
+      if (changed) {
+        room.updatedAt = now;
+        await this.ctx.storage.put(key, room);
+      }
+      return room;
+    };
+    const parseBody = async () => {
+      const raw = await request.text();
+      if (raw.length > 12000) throw new Error("Payload room terlalu besar.");
+      const body = JSON.parse(raw || "{}");
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Payload room tidak valid.");
+      return body;
+    };
+
+    if (path === "/api/tube/nobar/rooms" && request.method === "GET") {
+      const entries = await this.ctx.storage.list({ prefix: roomPrefix, limit: 100 });
+      const rooms = [];
+      for (const [key, value] of entries.entries()) {
+        const code = key.slice(roomPrefix.length);
+        const room = await readRoom(code);
+        if (room) rooms.push(roomSummary(room));
+      }
+      rooms.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      return json({ ok: true, rooms, count: rooms.length, updatedAt: now });
+    }
+
+    if (path === "/api/tube/nobar/room" && request.method === "GET") {
+      const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: false, error: "Room tidak ditemukan, sudah penuh kedaluwarsa, atau semua peserta telah keluar." }, 404);
+      if (!room.participants.some(person => person.id === session.id)) {
+        return json({ ok: false, error: "Gabung ke room untuk melihat peserta dan chat." }, 403);
+      }
+      return json({ ok: true, room: publicRoom(room), messages: (room.messages || []).slice(-40) });
+    }
+
+    if (path === "/api/tube/nobar/rooms" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Data room tidak valid." }, 400); }
+      const episodeUrl = safeEpisodeUrl(body.episodeUrl);
+      if (!episodeUrl) return json({ ok: false, error: "Gunakan URL episode HTTPS dari sumber yang didukung." }, 400);
+      const createKey = "tube-nobar:create:" + session.id;
+      const previousCreate = Number(await this.ctx.storage.get(createKey) || 0);
+      if (now - previousCreate < 30000) return json({ ok: false, error: "Tunggu 30 detik sebelum membuat room berikutnya." }, 429);
+      const maxParticipants = Math.max(2, Math.min(12, Number.parseInt(body.maxParticipants || "8", 10) || 8));
+      let code = "";
+      for (let attempt = 0; attempt < 5; attempt++) {
+        code = randomId().slice(0, 6);
+        if (!await this.ctx.storage.get(roomPrefix + code)) break;
+        code = "";
+      }
+      if (!code) return json({ ok: false, error: "Kode room belum dapat dibuat. Coba lagi." }, 503);
+      const hostName = cleanName(body.displayName, "Host");
+      const room = {
+        code,
+        title: cleanName(body.title, "Nobar ARYANZZ"),
+        seriesTitle: cleanName(body.seriesTitle, "Donghua"),
+        episodeTitle: cleanName(body.episodeTitle, "Episode"),
+        episodeUrl,
+        hostId: session.id,
+        hostName,
+        status: "waiting",
+        isPlaying: false,
+        positionMs: 0,
+        maxParticipants,
+        participants: [{ id: session.id, name: hostName, role: "host", joinedAt: now, lastSeenAt: now, lastMessageAt: 0 }],
+        messages: [],
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: now + 4 * 60 * 60 * 1000
+      };
+      await this.ctx.storage.put(roomPrefix + code, room);
+      await this.ctx.storage.put(createKey, now);
+      return json({ ok: true, room: publicRoom(room), messages: [] }, 201);
+    }
+
+    if (path === "/api/tube/nobar/join" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Data bergabung tidak valid." }, 400); }
+      const code = String(body.code || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: false, error: "Kode room tidak ditemukan atau room sudah berakhir." }, 404);
+      let person = room.participants.find(item => item.id === session.id);
+      if (!person && room.participants.length >= room.maxParticipants) {
+        return json({ ok: false, error: "Room sudah penuh." }, 409);
+      }
+      if (!person) {
+        person = { id: session.id, name: cleanName(body.displayName), role: "viewer", joinedAt: now, lastSeenAt: now, lastMessageAt: 0 };
+        room.participants.push(person);
+      } else {
+        person.lastSeenAt = now;
+        person.name = cleanName(body.displayName, person.name);
+      }
+      room.updatedAt = now;
+      await this.ctx.storage.put(roomPrefix + code, room);
+      return json({ ok: true, room: publicRoom(room), messages: (room.messages || []).slice(-40) });
+    }
+
+    if (path === "/api/tube/nobar/leave" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Data keluar room tidak valid." }, 400); }
+      const code = String(body.code || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: true, left: true });
+      room.participants = room.participants.filter(person => person.id !== session.id);
+      if (!room.participants.length) {
+        await this.ctx.storage.delete(roomPrefix + code);
+        return json({ ok: true, left: true, closed: true });
+      }
+      if (room.hostId === session.id) {
+        room.hostId = room.participants[0].id;
+        room.hostName = room.participants[0].name;
+        room.participants[0].role = "host";
+      }
+      room.updatedAt = now;
+      await this.ctx.storage.put(roomPrefix + code, room);
+      return json({ ok: true, left: true, room: publicRoom(room) });
+    }
+
+    if (path === "/api/tube/nobar/heartbeat" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Heartbeat tidak valid." }, 400); }
+      const code = String(body.code || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: false, error: "Room sudah tidak aktif." }, 404);
+      const person = room.participants.find(item => item.id === session.id);
+      if (!person) return json({ ok: false, error: "Kamu belum bergabung ke room ini." }, 403);
+      person.lastSeenAt = now;
+      room.updatedAt = now;
+      await this.ctx.storage.put(roomPrefix + code, room);
+      return json({ ok: true, room: publicRoom(room) });
+    }
+
+    if (path === "/api/tube/nobar/state" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Status pemutar tidak valid." }, 400); }
+      const code = String(body.code || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: false, error: "Room sudah tidak aktif." }, 404);
+      if (room.hostId !== session.id) return json({ ok: false, error: "Hanya host yang dapat mengubah status room." }, 403);
+      const status = String(body.status || "").toLowerCase();
+      if (!["waiting", "playing", "paused"].includes(status)) return json({ ok: false, error: "Status pemutar tidak valid." }, 400);
+      const positionMs = Math.max(0, Math.min(24 * 60 * 60 * 1000, Number(body.positionMs) || 0));
+      room.status = status;
+      room.isPlaying = status === "playing";
+      room.positionMs = positionMs;
+      room.updatedAt = now;
+      await this.ctx.storage.put(roomPrefix + code, room);
+      return json({ ok: true, room: publicRoom(room) });
+    }
+
+    if (path === "/api/tube/nobar/chat" && request.method === "GET") {
+      const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: false, error: "Room sudah tidak aktif." }, 404);
+      if (!room.participants.some(person => person.id === session.id)) {
+        return json({ ok: false, error: "Gabung ke room untuk membaca chat." }, 403);
+      }
+      return json({ ok: true, messages: (room.messages || []).slice(-40) });
+    }
+
+    if (path === "/api/tube/nobar/chat" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Pesan tidak valid." }, 400); }
+      const code = String(body.code || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: false, error: "Room sudah tidak aktif." }, 404);
+      const person = room.participants.find(item => item.id === session.id);
+      if (!person) return json({ ok: false, error: "Gabung ke room untuk mengirim chat." }, 403);
+      const message = String(body.message || "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 280);
+      if (!message) return json({ ok: false, error: "Pesan tidak boleh kosong." }, 400);
+      if (now - Number(person.lastMessageAt || 0) < 900) return json({ ok: false, error: "Tunggu sebentar sebelum mengirim pesan berikutnya." }, 429);
+      const entry = { id: randomId(), sender: person.name, message, sentAt: now };
+      room.messages = (Array.isArray(room.messages) ? room.messages : []).concat(entry).slice(-40);
+      person.lastMessageAt = now;
+      person.lastSeenAt = now;
+      room.updatedAt = now;
+      await this.ctx.storage.put(roomPrefix + code, room);
+      return json({ ok: true, message: entry }, 201);
+    }
+
+    if (path === "/api/tube/nobar/close" && request.method === "POST") {
+      let body;
+      try { body = await parseBody(); }
+      catch (error) { return json({ ok: false, error: error.message || "Data tutup room tidak valid." }, 400); }
+      const code = String(body.code || "").trim().toUpperCase();
+      const room = await readRoom(code);
+      if (!room) return json({ ok: true, closed: true });
+      if (room.hostId !== session.id) return json({ ok: false, error: "Hanya host yang dapat menutup room." }, 403);
+      await this.ctx.storage.delete(roomPrefix + code);
+      return json({ ok: true, closed: true });
+    }
+
+    return json({ ok: false, error: "Endpoint Nobar tidak ditemukan." }, 404);
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
+
+    if (path.startsWith("/api/tube/nobar/")) return this.watchPartyApi(request);
 
     if(path==="/api/membership/account/delete-self"&&method==="POST"){
       const origin=request.headers.get("origin");

@@ -285,7 +285,7 @@ jobs:
           NODE
 
       - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request'
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

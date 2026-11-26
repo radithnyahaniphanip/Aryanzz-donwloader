@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d17">
 <meta name="robots" content="noindex,follow">
-<meta name="description" content="Kebijakan privasi ARYANZZ Tube untuk akses akun YouTube, data lokal, avatar, dan pemutaran video.">
+<meta name="description" content="Kebijakan privasi ARYANZZ Tube untuk akses YouTube, data profil lokal, room Nobar, chat, dan pemutaran video.">
 <link rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html">
 <title>Kebijakan Privasi · ARYANZZ Tube</title>
 <style>
@@ -29,6 +29,8 @@
 <li>Preferensi tema, latar belakang, warna aksen, dan bingkai avatar.</li>
 <li>Catatan pribadi yang pengguna tulis untuk video tersimpan.</li>
 <li>URI foto avatar yang dipilih pengguna melalui pemilih dokumen Android.</li>
+<li>EXP, koin, streak cek-in, klaim quest, pencapaian, dan item tema yang dibeli dengan koin aktivitas.</li>
+<li>Token perangkat acak untuk mengidentifikasi peserta Nobar tanpa meminta nama akun, email, atau nomor telepon.</li>
 </ul>
 <p>Data tersebut disimpan secara lokal pada perangkat. Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ.</p>
 
@@ -44,11 +46,16 @@
 <p>Ketika pengguna memilih episode, halaman episode sumber dibuka di WebView internal ARYANZZ Tube. Pemutar tertanam dan penyedia hosting yang digunakan halaman tersebut dapat menerima alamat IP, informasi browser/perangkat, cookie, serta interaksi pemutaran sesuai kebijakan masing-masing. Cookie pihak ketiga di WebView diaktifkan untuk kompatibilitas pemutar. ARYANZZ Tube tidak mengekstrak atau mem-proxy stream media, tidak mengunduh atau menyimpan file episode, dan tidak melewati DRM atau kontrol akses.</p>
 <p>Pengguna dapat meninjau kebijakan privasi dan ketentuan situs sumber serta penyedia pemutarnya sebelum menonton.</p>
 
+<h2>4B. Nobar dan room bersama</h2>
+<p>Jika pengguna membuat atau bergabung ke room Nobar, ARYANZZ Worker menyimpan kode room, judul serial dan episode, URL halaman episode, nama tampilan, status room, perkiraan posisi pemutaran yang dikirim host, waktu kehadiran peserta, dan maksimal 40 pesan chat terbaru. Daftar room aktif dapat dilihat oleh pengguna ARYANZZ Tube yang membuka Nobar; daftar tersebut menampilkan kode undangan, judul serial dan episode, nama host, jumlah peserta, serta status room. Siapa pun yang memiliki kode undangan dapat mencoba bergabung. Daftar peserta dan pesan chat hanya dapat dibaca oleh perangkat yang sudah bergabung ke room.</p>
+<p>Identitas peserta menggunakan token perangkat acak yang disimpan lokal dan dikirim sebagai cookie ke Worker. Server menggunakan hash token untuk membuat ID perangkat; token mentah tidak ditampilkan kepada peserta lain. Tidak diperlukan login, email, atau nomor telepon untuk menggunakan Nobar. Room berakhir otomatis setelah maksimal 4 jam, peserta yang tidak mengirim heartbeat selama 60 detik dianggap tidak aktif, dan pesan lama dibatasi dengan menyimpan paling banyak 40 pesan per room. Pengguna dapat keluar dari room atau host dapat menutupnya lebih awal.</p>
+<p>Status room dan chat diperbarui secara berkala. Sinkronisasi posisi/play-pause pada pemutar pihak ketiga belum dijamin karena kemampuan tersebut bergantung pada penyedia pemutar episode.</p>
+
 <h2>5. Penghapusan dan pemutusan akses</h2>
 <p>Pengguna dapat menghapus avatar dan koleksi video dari dalam aplikasi. Pengguna dapat memilih <strong>Putuskan akun YouTube</strong> untuk mencabut akses OAuth. Pengguna juga dapat meninjau atau mencabut akses aplikasi melalui pengaturan keamanan Akun Google.</p>
 
 <h2>6. Pembagian dan keamanan data</h2>
-<p>ARYANZZ Tube tidak menjual data pribadi. Aplikasi tidak mengirim koleksi lokal atau foto avatar ke server ARYANZZ. Token akses digunakan untuk permintaan langsung ke layanan Google dan hanya disimpan sementara di memori aplikasi. Tidak ada sistem akun ARYANZZ terpisah di dalam prototype ini.</p>
+<p>ARYANZZ Tube tidak menjual data pribadi. Koleksi video, foto avatar, EXP, koin, streak, quest, dan item kosmetik tetap tersimpan di perangkat. Token OAuth YouTube digunakan untuk permintaan langsung ke layanan Google dan hanya disimpan sementara di memori aplikasi. Fitur Nobar mengirim data room dan chat yang dijelaskan di atas ke layanan ARYANZZ Worker agar peserta dapat melihat room yang sama. ARYANZZ Tube tidak meminta email atau nomor telepon untuk Nobar.</p>
 
 <h2>7. Anak-anak</h2>
 <p>ARYANZZ Tube tidak dirancang untuk mengumpulkan informasi pribadi anak-anak. Orang tua atau wali dapat mengawasi penggunaan akun Google/YouTube pada perangkat.</p>
