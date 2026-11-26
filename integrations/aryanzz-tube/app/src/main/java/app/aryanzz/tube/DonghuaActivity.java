@@ -305,7 +305,7 @@ public class DonghuaActivity extends Activity {
         WebSettings playerSettings = playerWebView.getSettings();
         playerSettings.setJavaScriptEnabled(true);
         playerSettings.setDomStorageEnabled(true);
-        playerSettings.setMediaPlaybackRequiresUserGesture(true);
+        playerSettings.setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty());
         playerSettings.setAllowFileAccess(false);
         playerSettings.setAllowContentAccess(false);
         playerSettings.setJavaScriptCanOpenWindowsAutomatically(false);
