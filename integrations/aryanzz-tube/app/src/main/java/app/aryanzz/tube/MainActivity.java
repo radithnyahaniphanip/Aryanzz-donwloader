@@ -3,7 +3,11 @@ package app.aryanzz.tube;
 import android.accounts.Account;
 import android.app.Dialog;
 import android.app.AlertDialog;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -52,6 +56,8 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.core.content.FileProvider;
+import androidx.core.app.NotificationCompat;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -91,6 +97,10 @@ public class MainActivity extends ComponentActivity {
     private static final String SCOPE_YOUTUBE = "https://www.googleapis.com/auth/youtube.readonly";
     private static final int REQUEST_AVATAR = 7104;
     private static final int REQUEST_UPDATE_INSTALL_PERMISSION = 7105;
+    private static final int REQUEST_ACCOUNT = 7106;
+    private static final int REQUEST_UPDATE_NOTIFICATION_PERMISSION = 7107;
+    private static final String ACTION_UPDATE_AVAILABLE = "app.aryanzz.tube.UPDATE_AVAILABLE";
+    private static final String EXTRA_UPDATE_MANIFEST = "update_manifest";
     private static final String UPDATE_MANIFEST_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/tube/update";
     private static final String PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search";
     private static final String PUBLIC_HOME_FEED_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/home-feed";
@@ -158,6 +168,8 @@ public class MainActivity extends ComponentActivity {
     private String channelTitle = "";
     private String statusMessage = "";
     private boolean homeLoading = false;
+    private int homeRequestToken = 0;
+    private SwipeRefreshLayout homeSwipeRefresh;
     private boolean searchLoading = false;
     private ActivityResultLauncher<IntentSenderRequest> authorizationLauncher;
     private SharedPreferences prefs;
@@ -165,6 +177,8 @@ public class MainActivity extends ComponentActivity {
     private TextView studioPreviewTitle, studioPreviewMeta, studioPreviewButton, studioStatus;
     private ObjectAnimator studioMotionAnimator;
     private JSONObject pendingUpdate;
+    private JSONObject pendingNotificationUpdate;
+    private boolean pendingNotificationManual = false;
 
     private final int BG = Color.rgb(8, 13, 23);
     private final int CARD = Color.rgb(17, 28, 46);
@@ -259,6 +273,7 @@ public class MainActivity extends ComponentActivity {
         buildShell();
         renderTab("home");
         loadPopular();
+        handleUpdateIntent(getIntent());
         checkForUpdates(false);
     }
 
@@ -340,13 +355,18 @@ public class MainActivity extends ComponentActivity {
 
     private Drawable pageBackgroundDrawable() {
         String theme = prefs.getString("theme", "dark");
-        if ("light".equals(theme) || "amoled".equals(theme) || !prefs.getBoolean("design_enabled", false)) {
+        if ("light".equals(theme) || "amoled".equals(theme)
+                || prefs.getBoolean("tube_lite_mode", false)
+                || prefs.getBoolean("tube_battery_saver", false)
+                || (!prefs.getBoolean("design_enabled", false) && !prefs.getBoolean("texture_enabled", false))) {
             return new ColorDrawable(pageBackground());
         }
         int a = parseColorOr(prefs.getString("design_bg_a", "#101b2b"), pageBackground());
         int b = parseColorOr(prefs.getString("design_bg_b", "#1a3046"), surface());
-        return new StudioBackgroundDrawable(
-                prefs.getString("design_bg_style", "gradient"), a, b, accent(),
+        String style = prefs.getBoolean("texture_enabled", false)
+                ? prefs.getString("texture_style", "aurora")
+                : prefs.getString("design_bg_style", "gradient");
+        return new StudioBackgroundDrawable(style, a, b, accent(),
                 getResources().getDisplayMetrics().density,
                 prefs.getInt("design_intensity", 42));
     }
@@ -552,7 +572,11 @@ public class MainActivity extends ComponentActivity {
                 }
             }
         });
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        homeSwipeRefresh = new SwipeRefreshLayout(this);
+        homeSwipeRefresh.setColorSchemeColors(accent(), Color.rgb(49, 211, 222));
+        homeSwipeRefresh.setOnRefreshListener(this::refreshHomeFeed);
+        homeSwipeRefresh.addView(scroll, new SwipeRefreshLayout.LayoutParams(-1, -1));
+        root.addView(homeSwipeRefresh, new LinearLayout.LayoutParams(-1, 0, 1));
 
         nav = row();
         nav.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -649,6 +673,11 @@ public class MainActivity extends ComponentActivity {
         body.removeAllViews();
         buildNav();
         updateHeaderForTab(tab);
+        if (homeSwipeRefresh != null) {
+            boolean canRefresh = "home".equals(tab) && activeSearchQuery.isEmpty();
+            homeSwipeRefresh.setEnabled(canRefresh);
+            if (!canRefresh) homeSwipeRefresh.setRefreshing(false);
+        }
         root.setBackground(pageBackgroundDrawable());
         nav.setBackground(shape(surface(), LINE, 0));
         applySystemBars();
@@ -679,16 +708,10 @@ public class MainActivity extends ComponentActivity {
         addHubRow(second, 9);
 
         LinearLayout third = row();
-        addHubTile(third, "✦", "Studio", () -> renderTab("studio"));
         addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"));
-        addHubRow(third, 9);
-
-        LinearLayout fourth = row();
-        addHubTile(fourth, "▦", "Jadwal", () ->
-                startActivity(new Intent(this, DonghuaScheduleActivity.class)));
-        addHubTile(fourth, "◉", "Nobar", () ->
+        addHubTile(third, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
-        addHubRow(fourth, 9);
+        addHubRow(third, 9);
 
         body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
                 lp(-1, 26));
@@ -723,6 +746,7 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -1, 1);
         if (row.getChildCount() > 0) tileLp.leftMargin = dp(9);
         row.addView(tile, tileLp);
+        animateEntrance(tile, row.getChildCount() - 1);
     }
 
     private void openChannelHub() {
@@ -880,7 +904,7 @@ public class MainActivity extends ComponentActivity {
             showSearch();
             return;
         }
-        sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.");
+        sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.");
         addCategoryChips();
 
         if (homeLoading && homeVideos.isEmpty()) {
@@ -906,9 +930,6 @@ public class MainActivity extends ComponentActivity {
             }
         }
 
-        LinearLayout.LayoutParams refreshParams = lp(-1, 42);
-        refreshParams.topMargin = dp(4);
-        body.addView(action("Muat ulang beranda", surface(), accent(), this::loadPopular), refreshParams);
     }
 
     private void showSearch() {
@@ -1332,8 +1353,16 @@ public class MainActivity extends ComponentActivity {
         LinearLayout hero = row();
         hero.setGravity(Gravity.CENTER_VERTICAL);
         hero.setPadding(dp(15), dp(15), dp(15), dp(15));
+        int[][] accountBackgrounds = new int[][]{
+                {Color.rgb(27, 86, 140), Color.rgb(14, 25, 53)},
+                {Color.rgb(111, 67, 173), Color.rgb(25, 20, 58)},
+                {Color.rgb(15, 126, 137), Color.rgb(10, 36, 52)},
+                {Color.rgb(68, 77, 99), Color.rgb(12, 17, 31)}
+        };
+        int backgroundIndex = Math.max(0, Math.min(accountBackgrounds.length - 1,
+                prefs.getInt("profile_background", 0)));
         GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(accent(), Color.BLACK, 0.12f), blend(accent(), pageBackground(), 0.62f)});
+                accountBackgrounds[backgroundIndex]);
         heroBg.setCornerRadius(dp(21));
         hero.setBackground(heroBg);
 
@@ -1351,14 +1380,18 @@ public class MainActivity extends ComponentActivity {
 
         LinearLayout identity = column();
         identity.setPadding(dp(12), 0, 0, 0);
-        identity.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle,
+        String accountName = prefs.getString("account_name", "");
+        String accountId = prefs.getString("account_id", "");
+        identity.addView(label(!accountName.isEmpty() ? accountName :
+                (channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle),
                 16, Color.WHITE, true), lp(-1, 25));
-        identity.addView(label(accessToken == null ? "Member lokal" : "YouTube terhubung",
-                11, Color.rgb(230, 238, 255), false), lp(-1, 20));
+        identity.addView(label(accountId.isEmpty() ? "Belum masuk ke akun ARYANZZ" : "ID " + accountId,
+                10, Color.rgb(230, 238, 255), false), lp(-1, 20));
         identity.addView(label("Level " + level + "  ·  " + coins + " koin",
                 10, Color.WHITE, true), lp(-1, 19));
         hero.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(hero, lp(-1, -2));
+        animateEntrance(hero, 0);
 
         LinearLayout stats = row();
         String[][] values = new String[][]{
@@ -1417,10 +1450,8 @@ public class MainActivity extends ComponentActivity {
         body.addView(daily, dailyLp);
 
         sectionTitle("Akun", null);
-        body.addView(action(accessToken == null ? "Hubungkan YouTube" : "Putuskan YouTube",
-                accessToken == null ? accent() : surface(),
-                accessToken == null ? Color.WHITE : accent(),
-                accessToken == null ? this::startYoutubeAuthorization : this::disconnectYoutube), lp(-1, 40));
+        body.addView(action(accountId.isEmpty() ? "Masuk / Daftar ARYANZZ" : "Kelola akun ARYANZZ",
+                accent(), Color.WHITE, this::openAccountActivity), lp(-1, 40));
 
         LinearLayout actions = row();
         addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
@@ -1441,6 +1472,27 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams avatarLp = lp(-1, 38);
         avatarLp.topMargin = dp(9);
         body.addView(avatarActions, avatarLp);
+
+        LinearLayout profileTools = row();
+        profileTools.addView(action("Latar akun", surface(), accent(), this::showAccountBackgroundPicker),
+                new LinearLayout.LayoutParams(0, dp(38), 1));
+        LinearLayout.LayoutParams privacyLp = new LinearLayout.LayoutParams(0, dp(38), 1);
+        privacyLp.leftMargin = dp(8);
+        profileTools.addView(action("Privasi", surface(), accent(), this::openPrivacyPage), privacyLp);
+        LinearLayout.LayoutParams toolsLp = lp(-1, 38);
+        toolsLp.topMargin = dp(8);
+        body.addView(profileTools, toolsLp);
+
+        LinearLayout aboutTools = row();
+        aboutTools.addView(action("Periksa update", surface(), accent(), () -> checkForUpdates(true)),
+                new LinearLayout.LayoutParams(0, dp(38), 1));
+        LinearLayout.LayoutParams versionLp = new LinearLayout.LayoutParams(0, dp(38), 1);
+        versionLp.leftMargin = dp(8);
+        aboutTools.addView(action("Versi aplikasi", surface(), secondaryText(), () ->
+                toast(BuildConfig.VERSION_NAME + " · build " + BuildConfig.VERSION_CODE)), versionLp);
+        LinearLayout.LayoutParams aboutLp = lp(-1, 38);
+        aboutLp.topMargin = dp(8);
+        body.addView(aboutTools, aboutLp);
 
         sectionTitle("Pencapaian", null);
         addTubeAchievement("Penonton", historyVideos.size() >= 1, "1 video");
@@ -1598,20 +1650,138 @@ public class MainActivity extends ComponentActivity {
         themesLp.bottomMargin = dp(8);
         body.addView(themes, themesLp);
 
-        addSettingsToggle("Mode Lite", "", "tube_lite_mode");
-        addSettingsToggle("Hemat baterai", "", "tube_battery_saver");
+        sectionTitle("Tekstur latar", null);
+        LinearLayout textures = row();
+        String activeTexture = prefs.getString("texture_style", "aurora");
+        String[][] textureOptions = new String[][]{{"Aurora","aurora"},{"Grid","grid"},{"Dots","dots"},{"Glass","glass"}};
+        for (String[] option : textureOptions) {
+            boolean selected = activeTexture.equals(option[1]) && prefs.getBoolean("texture_enabled", false);
+            TextView chip = action(option[0], selected ? accent() : surface(),
+                    selected ? Color.WHITE : primaryText(), () -> {
+                        prefs.edit().putBoolean("texture_enabled", true).putString("texture_style", option[1]).apply();
+                        renderTab("settings");
+                    });
+            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(0, dp(38), 1);
+            if (textures.getChildCount() > 0) chipLp.leftMargin = dp(6);
+            textures.addView(chip, chipLp);
+        }
+        LinearLayout.LayoutParams textureLp = lp(-1, 38);
+        textureLp.bottomMargin = dp(8);
+        body.addView(textures, textureLp);
 
-        sectionTitle("Aplikasi", null);
-        addSettingsActionCard("Studio Personalisasi", "", "Buka", () -> renderTab("studio"));
-        addSettingsActionCard("Pembaruan", "", "Periksa", () -> checkForUpdates(true));
-        addSettingsActionCard("Privasi", "", "Buka", () -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
-            } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
-        });
+        addSettingsToggle("Tekstur latar aktif", "Gunakan pola halus pada tema gelap.", "texture_enabled");
+        addSettingsToggle("Animasi antarmuka", "Transisi halus; dapat dimatikan kapan saja.", "motion_enabled");
+        addSettingsToggle("Mode Lite", "Mengurangi elemen bergerak dan mematikan pramuat Shorts.", "tube_lite_mode");
+        addSettingsToggle("Hemat baterai", "Mematikan animasi, pramuat Shorts, dan putar otomatis.", "tube_battery_saver");
+
+        sectionTitle("Pratinjau mode", null);
+        LinearLayout previews = row();
+        previews.addView(action("Preview Lite", surface(), accent(), () -> showModePreview(false)),
+                new LinearLayout.LayoutParams(0, dp(40), 1));
+        LinearLayout.LayoutParams batteryPreviewLp = new LinearLayout.LayoutParams(0, dp(40), 1);
+        batteryPreviewLp.leftMargin = dp(8);
+        previews.addView(action("Preview baterai", surface(), accent(), () -> showModePreview(true)), batteryPreviewLp);
+        body.addView(previews, lp(-1, 40));
+
         body.addView(label(BuildConfig.VERSION_NAME + "  ·  build " + BuildConfig.VERSION_CODE,
                 10, secondaryText(), false), lp(-1, 26));
+    }
+
+    private void showModePreview(boolean batterySaver) {
+        boolean active = prefs.getBoolean(batterySaver ? "tube_battery_saver" : "tube_lite_mode", false);
+        LinearLayout preview = column();
+        preview.setPadding(dp(16), dp(16), dp(16), dp(16));
+        preview.setBackground(shape(surface(), LINE, 18));
+        TextView title = label(batterySaver ? "Hemat baterai" : "Mode Lite", 17, primaryText(), true);
+        preview.addView(title, lp(-1, 28));
+        preview.addView(label(batterySaver
+                ? "Animasi berhenti · Shorts tidak dipramuat · video tidak otomatis diputar."
+                : "Transisi lebih ringan · konten utama tetap tersedia · pemuatan tambahan tetap berjalan.",
+                11, secondaryText(), false), lp(-1, -2));
+        LinearLayout sample = row();
+        sample.setPadding(dp(11), dp(10), dp(11), dp(10));
+        sample.setBackground(shape(CARD_ALT, LINE, 13));
+        TextView play = label("▶", 20, accent(), true);
+        sample.addView(play, lp(34, 34));
+        LinearLayout sampleCopy = column();
+        sampleCopy.setPadding(dp(9), 0, 0, 0);
+        sampleCopy.addView(label("Pratinjau tampilan video", 12, primaryText(), true));
+        sampleCopy.addView(label(batterySaver ? "Tanpa autoplay" : "Efek visual minimal", 10, secondaryText(), false));
+        sample.addView(sampleCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams sampleLp = lp(-1, -2);
+        sampleLp.topMargin = dp(14);
+        preview.addView(sample, sampleLp);
+        new AlertDialog.Builder(this)
+                .setTitle("Pratinjau " + (batterySaver ? "Hemat baterai" : "Mode Lite"))
+                .setView(preview)
+                .setNegativeButton("Tutup", null)
+                .setPositiveButton(active ? "Nonaktifkan" : "Aktifkan", (dialog, which) -> {
+                    prefs.edit().putBoolean(batterySaver ? "tube_battery_saver" : "tube_lite_mode", !active).apply();
+                    applyPerformanceSettings();
+                    renderTab("settings");
+                }).show();
+    }
+
+    private void applyPerformanceSettings() {
+        boolean reduced = prefs.getBoolean("tube_lite_mode", false)
+                || prefs.getBoolean("tube_battery_saver", false);
+        if (studioMotionAnimator != null) {
+            studioMotionAnimator.cancel();
+            studioMotionAnimator = null;
+        }
+        if (reduced) {
+            shortsVideos.clear();
+            shortsLoaded = true;
+        } else {
+            shortsLoaded = false;
+            if (!homeVideos.isEmpty()) loadShortsFeed();
+        }
+        if (homeSwipeRefresh != null) homeSwipeRefresh.setRefreshing(false);
+        applySystemBars();
+    }
+
+    private void animateEntrance(View target, int order) {
+        if (target == null) return;
+        boolean reduced = prefs.getBoolean("tube_lite_mode", false)
+                || prefs.getBoolean("tube_battery_saver", false)
+                || !prefs.getBoolean("motion_enabled", true);
+        if (reduced) {
+            target.setAlpha(1f);
+            target.setTranslationY(0f);
+            target.setScaleX(1f);
+            target.setScaleY(1f);
+            return;
+        }
+        target.setAlpha(0f);
+        target.setTranslationY(dp(9));
+        target.setScaleX(0.985f);
+        target.setScaleY(0.985f);
+        target.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setStartDelay(Math.min(180, Math.max(0, order) * 28L))
+                .setDuration(260L).start();
+    }
+
+    private void showAccountBackgroundPicker() {
+        String[] names = {"Aurora Blue", "Violet Nebula", "Ocean Glow", "Midnight"};
+        new AlertDialog.Builder(this).setTitle("Latar akun")
+                .setSingleChoiceItems(names, prefs.getInt("profile_background", 0), (dialog, which) -> {
+                    prefs.edit().putInt("profile_background", which).apply();
+                    dialog.dismiss();
+                    renderTab("profile");
+                }).setNegativeButton("Tutup", null).show();
+    }
+
+    private void openPrivacyPage() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
+        } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
+    }
+
+    private void openAccountActivity() {
+        Intent intent = new Intent(this, AccountActivity.class);
+        intent.putExtra("mode", "login");
+        startActivityForResult(intent, REQUEST_ACCOUNT);
     }
 
     private void addSettingsToggle(String title, String description, String key) {
@@ -1632,6 +1802,10 @@ public class MainActivity extends ComponentActivity {
                 enabled ? accent() : CARD_ALT, Color.WHITE,
                 () -> {
                     prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+                    if ("tube_lite_mode".equals(key) || "tube_battery_saver".equals(key)
+                            || "motion_enabled".equals(key) || "texture_enabled".equals(key)) {
+                        applyPerformanceSettings();
+                    }
                     renderTab("settings");
                 }), lp(88, 36));
         card.addView(line);
@@ -1673,11 +1847,94 @@ public class MainActivity extends ComponentActivity {
                     if (manual) main.post(() -> toast("ARYANZZ Tube sudah menggunakan versi terbaru."));
                     return;
                 }
-                main.post(() -> showUpdatePrompt(update));
+                main.post(() -> notifyUpdateAvailable(update, manual));
             } catch (Exception error) {
                 if (manual) main.post(() -> toast("Tidak dapat memeriksa pembaruan: " + safeMessage(error)));
             }
         });
+    }
+
+    private void notifyUpdateAvailable(JSONObject update, boolean manual) {
+        pendingNotificationUpdate = update;
+        pendingNotificationManual = manual;
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_UPDATE_NOTIFICATION_PERMISSION);
+            return;
+        }
+        postUpdateNotification(update);
+        if (manual) showUpdatePrompt(update);
+    }
+
+    private void postUpdateNotification(JSONObject update) {
+        String version = update.optString("versionName", "versi baru");
+        int versionCode = update.optInt("versionCode", 0);
+        if (prefs.getInt("last_update_notification_code", 0) >= versionCode) return;
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        String channelId = "aryanzz_tube_updates";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(channelId,
+                    "Pembaruan ARYANZZ Tube", NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Notifikasi versi baru ARYANZZ Tube.");
+            manager.createNotificationChannel(channel);
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        open.setAction(ACTION_UPDATE_AVAILABLE);
+        open.putExtra(EXTRA_UPDATE_MANIFEST, update.toString());
+        open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pending = PendingIntent.getActivity(this, Math.max(1, versionCode), open, flags);
+        String notes = update.optString("releaseNotes", "Perbaikan dan peningkatan ARYANZZ Tube.");
+        if (notes.length() > 220) notes = notes.substring(0, 220) + "…";
+        NotificationCompat.Builder notification = new NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Pembaruan ARYANZZ Tube tersedia")
+                .setContentText("Versi " + version + " siap dipasang.")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText("Versi " + version + " tersedia. " + notes))
+                .setContentIntent(pending)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH);
+        manager.notify(8200, notification.build());
+        prefs.edit().putInt("last_update_notification_code", versionCode).apply();
+    }
+
+    private void handleUpdateIntent(Intent intent) {
+        if (intent == null || !ACTION_UPDATE_AVAILABLE.equals(intent.getAction())) return;
+        String raw = intent.getStringExtra(EXTRA_UPDATE_MANIFEST);
+        if (raw == null || raw.isEmpty()) return;
+        try {
+            JSONObject update = new JSONObject(raw);
+            main.post(() -> showUpdatePrompt(update));
+        } catch (Exception ignored) {
+            checkForUpdates(true);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleUpdateIntent(intent);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_UPDATE_NOTIFICATION_PERMISSION) return;
+        JSONObject update = pendingNotificationUpdate;
+        boolean manual = pendingNotificationManual;
+        pendingNotificationUpdate = null;
+        pendingNotificationManual = false;
+        if (update == null) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            postUpdateNotification(update);
+        } else if (manual) {
+            toast("Izin notifikasi ditolak. Informasi pembaruan tetap ditampilkan di aplikasi.");
+        }
+        if (manual) showUpdatePrompt(update);
     }
 
     private void showUpdatePrompt(JSONObject update) {
@@ -2510,13 +2767,28 @@ public class MainActivity extends ComponentActivity {
         loadHomeFeedPage(false);
     }
 
+    private void refreshHomeFeed() {
+        if (!"home".equals(currentTab) || !activeSearchQuery.isEmpty()) {
+            if (homeSwipeRefresh != null) homeSwipeRefresh.setRefreshing(false);
+            return;
+        }
+        homeContinuation = "";
+        homeFallbackQueryIndex = 0;
+        shortsVideos.clear();
+        shortsLoaded = false;
+        loadHomeFeedPage(false);
+    }
+
     private void loadHomeFeedPage(boolean append) {
         if (append) {
             if (homeLoading || homeMoreLoading) return;
-        } else if (homeLoading) {
-            return;
+        } else {
+            // A pull-to-refresh supersedes any older request instead of being
+            // ignored while the first feed page is still loading.
+            homeRequestToken++;
         }
 
+        final int requestToken = homeRequestToken;
         final String continuation = append ? homeContinuation : "";
         final boolean useFallback = append && continuation.isEmpty();
         final String fallbackQuery = useFallback
@@ -2528,8 +2800,6 @@ public class MainActivity extends ComponentActivity {
             homeMoreLoading = false;
             homeContinuation = "";
             homeFallbackQueryIndex = 0;
-            homeVideos.clear();
-            homeVideoIds.clear();
             statusMessage = "";
         }
         if (body != null && "home".equals(currentTab)) renderTab("home");
@@ -2572,7 +2842,10 @@ public class MainActivity extends ComponentActivity {
             final boolean usedFallback = fallbackUsed;
             final boolean usedServerFallback = serverFallbackUsed;
             main.post(() -> {
-                if (!append) {
+                if (requestToken != homeRequestToken) return;
+                // Keep the visible feed in place if refresh fails; replace it
+                // only after a real page has arrived.
+                if (!append && (!results.isEmpty() || finalError.isEmpty())) {
                     homeVideos.clear();
                     homeVideoIds.clear();
                 }
@@ -2587,23 +2860,29 @@ public class MainActivity extends ComponentActivity {
                 if (!usedFallback) homeContinuation = finalContinuation;
                 else if (append) homeFallbackQueryIndex++;
                 else homeFallbackQueryIndex = 1;
-                if (usedServerFallback && finalContinuation.isEmpty()) {
-                    homeFallbackQueryIndex = 0;
-                }
+                if (usedServerFallback && finalContinuation.isEmpty()) homeFallbackQueryIndex = 0;
                 homeLoading = false;
                 homeMoreLoading = false;
+                if (homeSwipeRefresh != null) homeSwipeRefresh.setRefreshing(false);
                 if (added == 0 && !finalError.isEmpty()) statusMessage = finalError;
                 else if (added > 0) statusMessage = "";
                 if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
                     renderTab("home");
                     if (append && mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
                 }
-                if (!append) loadShortsFeed();
+                if (!append && !prefs.getBoolean("tube_lite_mode", false)
+                        && !prefs.getBoolean("tube_battery_saver", false)) loadShortsFeed();
             });
         });
     }
 
     private void loadShortsFeed() {
+        if (prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false)) {
+            shortsVideos.clear();
+            shortsLoaded = true;
+            shortsLoading = false;
+            return;
+        }
         if (shortsLoading || shortsLoaded) return;
         shortsLoading = true;
         io.execute(() -> {
@@ -3331,6 +3610,19 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_ACCOUNT && resultCode == RESULT_OK && data != null) {
+            String id = data.getStringExtra("account_id");
+            String name = data.getStringExtra("account_name");
+            String email = data.getStringExtra("account_email");
+            prefs.edit()
+                    .putString("account_id", id == null ? "" : id)
+                    .putString("account_name", name == null ? "" : name)
+                    .putString("account_email", email == null ? "" : email)
+                    .apply();
+            toast("Akun ARYANZZ berhasil terhubung.");
+            renderTab("profile");
+            return;
+        }
         if (requestCode == REQUEST_UPDATE_INSTALL_PERMISSION) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
                 if (pendingUpdate != null) downloadUpdate(pendingUpdate);
