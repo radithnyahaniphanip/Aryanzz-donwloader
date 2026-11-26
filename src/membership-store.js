@@ -481,23 +481,30 @@ export class MembershipStore {
         if (room) await this.ctx.storage.delete(key);
         return null;
       }
-      const active = (Array.isArray(room.participants) ? room.participants : [])
-        .filter(person => Number(person.lastSeenAt || 0) > now - 60000);
+      const originalParticipants = Array.isArray(room.participants) ? room.participants : [];
+      const active = originalParticipants.filter(person => Number(person.lastSeenAt || 0) > now - 60000);
       if (!active.length) {
         await this.ctx.storage.delete(key);
         return null;
       }
+      let changed = active.length !== originalParticipants.length;
       room.participants = active;
       const currentParticipant = active.find(person => person.id === session.id);
-      if (currentParticipant) currentParticipant.lastSeenAt = now;
+      if (currentParticipant && Number(currentParticipant.lastSeenAt || 0) !== now) {
+        currentParticipant.lastSeenAt = now;
+        changed = true;
+      }
       if (!active.some(person => person.id === room.hostId)) {
         room.hostId = active[0].id;
         room.hostName = active[0].name;
         active[0].role = "host";
         for (const person of active.slice(1)) person.role = "viewer";
+        changed = true;
       }
-      room.updatedAt = now;
-      await this.ctx.storage.put(key, room);
+      if (changed) {
+        room.updatedAt = now;
+        await this.ctx.storage.put(key, room);
+      }
       return room;
     };
     const parseBody = async () => {
