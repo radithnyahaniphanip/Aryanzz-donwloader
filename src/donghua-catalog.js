@@ -802,8 +802,10 @@ async function catalogResponse(requestUrl) {
     } catch (fallbackError) {
       return json({
         ok: false,
-        provider: type === "donghua" ? "Bilibili" : "Kitsu",
+        provider: type === "donghua" ? "AniList + Bilibili fallback" : "AniList + Kitsu fallback",
         error: String(fallbackError?.message || error?.message || "Katalog belum dapat diakses.").slice(0, 180),
+        primaryError: String(error?.message || "Unknown primary provider error").slice(0, 180),
+        fallbackError: String(fallbackError?.message || "Unknown fallback provider error").slice(0, 180),
         retryable: true
       }, 502);
     }
