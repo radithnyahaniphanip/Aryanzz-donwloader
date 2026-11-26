@@ -25,7 +25,24 @@ const series = catalog.items.find(item => /renegade immortal/i.test(item.title))
 assert.ok(series?.seriesUrl, "Catalogue must include a valid series URL");
 
 const genres = await getJson("/api/donghua/genres", "Donghua genres");
-assert.ok(Array.isArray(genres.genres) && genres.genres.length >= 10, "Genre catalogue must be populated");
+assert.ok(Array.isArray(genres.genres) && genres.genres.length === 29, "All 29 Donghua genres must be exposed by the live API");
+
+const genreResults = [];
+for (let offset = 0; offset < genres.genres.length; offset += 3) {
+  const batch = genres.genres.slice(offset, offset + 3);
+  const rows = await Promise.all(batch.map(async genre => {
+    assert.ok(genre?.name && genre?.slug, "Every Donghua genre must have a name and slug");
+    const page = await getJson("/api/donghua/catalog?genre=" + encodeURIComponent(genre.slug),
+      "Donghua genre " + genre.name);
+    assert.equal(page.genre, genre.slug, "Genre page must preserve the selected genre slug");
+    assert.ok(Array.isArray(page.items) && page.items.length > 0,
+      "Genre " + genre.name + " must open with at least one title");
+    return { name: genre.name, count: page.items.length };
+  }));
+  genreResults.push(...rows);
+}
+assert.equal(genreResults.length, 29, "Every supported Donghua genre must be checked");
+console.log("✔ All 29 Donghua genre pages returned titles.");
 
 const schedule = await getJson("/api/donghua/schedule", "Donghua schedule");
 assert.ok(Array.isArray(schedule.days) && Number(schedule.total) > 0, "Donghua schedule must contain upcoming episodes");
