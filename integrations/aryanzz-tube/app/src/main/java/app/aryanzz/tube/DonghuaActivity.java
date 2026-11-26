@@ -129,7 +129,7 @@ public class DonghuaActivity extends Activity {
         buildPlayerShell();
         if (episodePage) {
             pageTitle.setText("ARYANZZ PLAYER");
-            if (playerStatus != null) playerStatus.setText("Mencari server video…");
+            if (playerStatus != null) playerStatus.setText("Menyiapkan pemutar video…");
             webView.setVisibility(View.INVISIBLE);
             loadServerOptionsFromApi(target);
         }
@@ -428,14 +428,11 @@ public class DonghuaActivity extends Activity {
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
 
         if (episodePage) {
-            serverScroll = new HorizontalScrollView(this);
-            serverScroll.setHorizontalScrollBarEnabled(false);
-            serverScroll.setVisibility(View.GONE);
-            serverRow = new LinearLayout(this);
-            serverRow.setGravity(Gravity.CENTER_VERTICAL);
-            serverRow.setPadding(dp(12), dp(7), dp(12), dp(7));
-            serverScroll.addView(serverRow, new HorizontalScrollView.LayoutParams(-2, dp(42)));
-            page.addView(serverScroll, new LinearLayout.LayoutParams(-1, dp(48)));
+            // Provider selection is intentionally internal. The player rotates
+            // through healthy sources automatically and never exposes broken
+            // "Server 1/2/3" controls to viewers.
+            serverScroll = null;
+            serverRow = null;
 
             ratioRow = new LinearLayout(this);
             ratioRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -545,11 +542,11 @@ public class DonghuaActivity extends Activity {
                     selectedServer = -1;
                     failedServerIndices.clear();
                     renderServerOptions();
-                    if (playerStatus != null) playerStatus.setText("Memuat " + options.length() + " pilihan server…");
+                    if (playerStatus != null) playerStatus.setText("Mencari sumber video yang tersedia…");
                     selectServer(0);
                 } else {
                     Log.w("ARYANZZ_DONGHUA_WEB", "server_api_empty_or_unavailable");
-                    if (playerStatus != null) playerStatus.setText("Mencari server dari halaman sumber…");
+                    if (playerStatus != null) playerStatus.setText("Menyiapkan sumber video…");
                     if (webView != null) extractPlayer(webView);
                 }
             });
@@ -691,7 +688,7 @@ public class DonghuaActivity extends Activity {
         playerExtracted = false;
         playerReady = false;
         currentServerUrl = "";
-        if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (index + 1) + "…");
+        if (playerStatus != null) playerStatus.setText("Menghubungkan ke sumber video…");
         if (playerWebView != null) {
             playerWebView.stopLoading();
             playerWebView.loadUrl("about:blank");
@@ -710,7 +707,7 @@ public class DonghuaActivity extends Activity {
             return;
         }
 
-        pageTitle.setText("MEMUAT SERVER " + (index + 1));
+        pageTitle.setText("MENYIAPKAN VIDEO");
         playerExtracted = false;
         playerProbeCount = 0;
         String clickScript = "(function(){var selector=" + JSONObject.quote(SERVER_SELECTOR) + ";"
@@ -879,7 +876,7 @@ public class DonghuaActivity extends Activity {
         playerExtracted = false;
         playerAttemptToken++;
         if (playerStatus != null) {
-            playerStatus.setText("Server " + (selectedServer + 1) + " gagal. Mencoba server berikutnya…");
+            playerStatus.setText("Sumber belum merespons. Mencoba jalur pemutaran lain…");
         }
         int next = -1;
         int count = serverOptions.length();
@@ -890,18 +887,18 @@ public class DonghuaActivity extends Activity {
                 break;
             }
         }
-        Log.w("ARYANZZ_DONGHUA_WEB", "server_failed=" + (selectedServer + 1) + " reason=" + reason);
+        Log.w("ARYANZZ_DONGHUA_WEB", "source_attempt_failed=" + reason);
         if (next >= 0) {
             final int nextIndex = next;
             main.postDelayed(() -> selectServer(nextIndex), 500);
         } else {
-            showPlayerUnavailable("Semua server yang terdeteksi gagal dimuat. Coba muat ulang halaman atau periksa kembali nanti.");
+            showPlayerUnavailable("Sumber video belum dapat diputar saat ini. Coba muat ulang beberapa saat lagi.");
         }
     }
 
     private void showPlayerUnavailable(String message) {
         if (playerWebView == null) return;
-        if (playerStatus != null) playerStatus.setText("Server belum dapat diputar. Pilih server lain atau coba lagi.");
+        if (playerStatus != null) playerStatus.setText("Video belum tersedia. Coba muat ulang.");
         String safe = message == null ? "Sumber video belum tersedia." : message
                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
