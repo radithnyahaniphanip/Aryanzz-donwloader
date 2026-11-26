@@ -305,6 +305,7 @@ public class WatchPartyActivity extends Activity {
         actions.addView(button(isHost() ? "Tutup room" : "Keluar room", CARD, MUTED,
                 isHost() ? this::closeRoom : this::leaveRoom), top(lp(-1, 38), 7));
         body.addView(actions, top(lp(-1, -2), 10));
+        body.addView(text("Sinkronisasi play/pause/posisi hanya bekerja pada server yang mengekspos elemen video HTML5 yang dapat diakses. Server dengan player lintas-domain mungkin hanya mendukung room dan chat.", 9, MUTED, false), top(lp(-1, -2), 8));
 
         body.addView(section("PESERTA"), top(lp(-1, -2), 18));
         JSONArray people = currentRoom.optJSONArray("participants");
