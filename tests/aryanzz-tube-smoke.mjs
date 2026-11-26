@@ -318,7 +318,6 @@ assert.ok([".m3u8", ".mpd", ".mp4", ".m4v", ".webm"].every(extension => donghua.
 assert.ok(donghua.includes("playerWebView.pauseTimers()") && donghua.includes("playerWebView.resumeTimers()")
   && donghua.includes("nativeMediaPlayerOpened = true") && !donghua.includes("startActivity(player);\n        finish();"),
   "Opening the native Donghua player must pause the embedded page and preserve the server page as a fallback on Back");
-const interceptBlock = donghua.match(/shouldInterceptRequest\(WebView view, WebResourceRequest request\)\s*\{([\s\S]*?)\n            \}/)?.[1] || "";
 assert.ok(interceptBlock.includes("return null;") && !interceptBlock.includes("launchNativeMediaPlayer"),
   "Official provider pages must play in their own player without extracting protected media URLs");
 assert.ok(donghuaEpisodes.includes('new Intent(this, PlayerActivity.class)') && donghuaEpisodes.includes('putExtra("video_id", videoId)')
