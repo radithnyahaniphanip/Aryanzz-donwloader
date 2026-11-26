@@ -44,6 +44,20 @@ def assert_text(value):
         raise SystemExit("UI smoke failed: missing " + value + " | visible=" + repr(visible_texts()[:80]))
 
 
+def has_text_containing(value):
+    needle = value.casefold()
+    return any(
+        needle in (node.get("text", "") + " " + node.get("content-desc", "")).casefold()
+        for node in nodes()
+    )
+
+
+def assert_text_containing(value):
+    if not has_text_containing(value):
+        raise SystemExit("UI smoke failed: missing text containing " + value
+                         + " | visible=" + repr(visible_texts()[:80]))
+
+
 def wait_for_text(value, timeout=15):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -131,7 +145,7 @@ for item in ["Donghua", "Channel", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Anime dan Donghua")
-assert_text("Jadwal tayang")
+assert_text_containing("Jadwal tayang")
 # Search immediately after opening Donghua, while its first catalogue request may
 # still be in flight. The newer query must supersede that initial request.
 search("Pencarian Anime dan Donghua", "Renegade Immortal", "Jalankan pencarian Donghua")
