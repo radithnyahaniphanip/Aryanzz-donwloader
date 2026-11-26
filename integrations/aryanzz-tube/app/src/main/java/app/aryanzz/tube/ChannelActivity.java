@@ -169,9 +169,9 @@ public class ChannelActivity extends Activity {
         String handle = channel.optString("handle", "");
         String meta = handle.isEmpty() ? "" : "@" + handle;
         String subscribers = channel.optString("subscriberCount", "");
-        String videos = channel.optString("videoCount", "");
+        String videoCount = channel.optString("videoCount", "");
         if (!subscribers.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + subscribers;
-        if (!videos.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + videos + " video";
+        if (!videoCount.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + videoCount + " video";
         TextView info = label(meta, 11, MUTED, false);
         LinearLayout.LayoutParams infoLp = lp(-1, -2);
         infoLp.topMargin = dp(5);
