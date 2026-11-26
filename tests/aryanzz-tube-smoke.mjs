@@ -549,7 +549,7 @@ assert.ok(worker.includes('/api/tube/nobar/') && worker.includes('aryanzz-tube-n
   "Nobar requests must route to the isolated persistent room store");
 assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
   watchPartyActivity.includes('heartbeatAndRefresh') &&
-  watchPartyActivity.includes('Bagikan kode undangan') &&
+  watchPartyActivity.includes('Bagikan undangan') && watchPartyActivity.includes('Intent.ACTION_SEND') &&
   watchPartyActivity.includes('Buka episode'),
   "Native Nobar must persist device identity, refresh presence, share room codes and open the selected episode");
 assert.ok(watchPartyActivity.includes("else loadRooms();") &&
