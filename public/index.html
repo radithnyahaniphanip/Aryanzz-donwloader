@@ -549,7 +549,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
  </div>
 </div>
 </div>
-<div id="titleModePanel" hidden><label class="label" for="titleSearch">CARI VIDEO / AUDIO / GAMBAR</label><div class="v674-input-row v674-search-type-row"><select id="titleSearchType" class="field" aria-label="Jenis hasil pencarian"><option value="video">Video</option><option value="audio">Audio / MP3</option><option value="image">Gambar</option></select></div><div class="inputrow v674-input-row"><input class="field" id="titleSearch" type="search" placeholder="Contoh: DJ Alan Walker, Tabola Bale, gambar kucing…" autocomplete="off"><button class="primary" id="titleSearchBtn" type="button">Cari ⌕</button></div><p class="v674-title-help" id="titleSearchHelp">Pilih platform dan jenis hasil. Hasil hanya dari platform yang dipilih.</p><div class="v674-search-results" id="titleSearchResults" hidden aria-live="polite"></div></div>
+<div id="titleModePanel" hidden><label class="label" for="titleSearch">CARI VIDEO / AUDIO / GAMBAR</label><span class="v674-search-release">V93.0 · GRATIS</span><div class="v674-input-row v674-search-type-row"><select id="titleSearchType" class="field" aria-label="Jenis hasil pencarian"><option value="video">Video</option><option value="audio">Audio / MP3</option><option value="image">Gambar</option></select></div><div class="inputrow v674-input-row"><input class="field" id="titleSearch" type="search" placeholder="Contoh: DJ Alan Walker, Tabola Bale, gambar kucing…" autocomplete="off"><button class="primary" id="titleSearchBtn" type="button">Cari ⌕</button></div><p class="v674-title-help" id="titleSearchHelp">Pilih platform dan jenis hasil. Hasil hanya dari platform yang dipilih.</p><div class="v674-search-results" id="titleSearchResults" hidden aria-live="polite"></div></div>
 <section id="playlistModePanel" class="ary-playlist-workspace" hidden aria-labelledby="playlistModeTitle">
  <h3 id="playlistModeTitle">Playlist Media</h3>
  <p class="muted">Tempel link playlist YouTube/Spotify, atau cari playlist YouTube dari judulnya. Setiap item diperiksa sendiri sebelum pengunduhan.</p>
@@ -939,37 +939,24 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
       </div>
       <select id="aryAiMode" class="ary-ai-mode-native" aria-label="Mode ARYANZZ internal" tabindex="-1" aria-hidden="true"><option value="chat">Percakapan</option><option value="image">Buat gambar</option><option value="video" disabled>Video AI · perlu aktivasi</option><option value="voice">Voice over MP3</option><option value="music">Musik original MP3</option></select>
     </div>
-    <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">Plugin <span aria-hidden="true">⌄</span></button>
-    <details id="aryAiAdvanced" class="ary-ai-advanced">
-     <summary id="aryAiAdvancedSummary">2.2 · Dasar <span aria-hidden="true">⌄</span></summary>
-     <div class="ary-ai-advanced-content">
-      <span class="ary-ai-model-heading">Model ARYANZZ</span>
-      <div class="ary-ai-model-picker" id="aryAiModelPicker">
-       <button type="button" id="aryAiModelTrigger" class="ary-ai-model-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="aryAiModelMenu">
-        <span id="aryAiModelLabel">ARYANZZ 2.2 · Dasar gratis</span><span aria-hidden="true">⌄</span>
-       </button>
-       <div id="aryAiModelMenu" class="ary-ai-model-menu" role="listbox" aria-label="Pilihan model ARYANZZ" hidden></div>
-      </div>
-      <select id="aryAiModel" class="ary-ai-model-native" aria-label="Pilih model AI" aria-hidden="true" tabindex="-1"><option value="ary22">ARYANZZ 2.2</option></select>
-      <p class="ary-ai-brain-intro">Otak AI sudah menyatu di percakapan: pilih model dan tingkat penalaran di sini. Tulis “English”, “normal”, curhat, soal bergambar, kode, atau minta file langsung.</p>
-      <label for="aryAiEffort">Kemampuan AI</label>
-      <select id="aryAiEffort" aria-label="Pilih kemampuan AI">
-       <option value="basic" selected>Dasar (Gratis)</option><option value="low" disabled>Rendah 🔒</option><option value="medium" disabled>Medium 🔒</option>
-       <option value="high" disabled>High 🔒</option><option value="extreme" disabled>Extreme 🔒</option>
-       <option value="hard-extreme" disabled>Hard Extreme 🔒</option><option value="ultra-extreme" disabled>Ultra Extreme 🔒</option><option value="astra-max" disabled>Astra Max 🔒</option>
-      </select>
-      <div class="ary-ai-tier-guide"><p id="aryAiTierCurrent" aria-live="polite"></p><details><summary>Bandingkan kemampuan dan batas model</summary><div id="aryAiTierCompare"></div></details><button type="button" id="aryAiTierUpgrade" hidden>Lihat paket membership</button></div>
-      <div id="aryAiVideoOptions" class="ary-ai-video-options" hidden>
-       <label for="aryAiVideoDuration">Durasi klip video</label>
-       <select id="aryAiVideoDuration" aria-label="Durasi video"><option value="5">5 detik</option><option value="10">10 detik</option><option value="20">20 detik</option><option value="30">30 detik</option><option value="45">45 detik</option><option value="60">1 menit</option><option value="90">1 menit 30 detik</option><option value="120">2 menit</option></select>
-       <label for="aryAiVideoRatio">Rasio gambar</label>
-       <select id="aryAiVideoRatio" aria-label="Rasio video"><option value="9:16">9:16 · Shorts / Reels</option><option value="16:9" selected>16:9 · Horizontal</option><option value="1:1">1:1 · Persegi</option></select>
-       <p>Video lokal: pilih durasi di atas atau tulis angka 1–120 detik langsung di prompt. Rasio 16:9, 9:16, dan 1:1.</p>
-      </div>
-      <p class="ary-ai-auto-internet" aria-label="Pencarian internet otomatis">🌐 Internet otomatis saat dibutuhkan · Tanpa tombol tambahan</p>
-      
-     </div>
-    </details>
+    <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">Alat &amp; Plugin <span aria-hidden="true">⌄</span></button>
+    <div class="ary-ai-unified-strip" role="status" aria-label="Satu model ARYANZZ dengan kemampuan terpadu dan penalaran otomatis">
+     <span class="ary-ai-unified-mark" aria-hidden="true">✦</span>
+     <span class="ary-ai-unified-copy"><strong>Kecerdasan terpadu</strong><small>Satu model · bahasa dan standar jawaban konsisten</small></span>
+     <span class="ary-ai-unified-state">OTOMATIS</span>
+    </div>
+    <div id="aryAiVideoOptions" class="ary-ai-video-options" hidden>
+     <label for="aryAiVideoDuration">Durasi klip video</label>
+     <select id="aryAiVideoDuration" aria-label="Durasi video"><option value="5">5 detik</option><option value="10">10 detik</option><option value="20">20 detik</option><option value="30">30 detik</option><option value="45">45 detik</option><option value="60">1 menit</option><option value="90">1 menit 30 detik</option><option value="120">2 menit</option></select>
+     <label for="aryAiVideoRatio">Rasio gambar</label>
+     <select id="aryAiVideoRatio" aria-label="Rasio video"><option value="9:16">9:16 · Shorts / Reels</option><option value="16:9" selected>16:9 · Horizontal</option><option value="1:1">1:1 · Persegi</option></select>
+     <p>Video lokal: pilih durasi di atas atau tulis angka 1–120 detik langsung di prompt. Rasio 16:9, 9:16, dan 1:1.</p>
+    </div>
+    <div hidden aria-hidden="true">
+     <select id="aryAiModel" class="ary-ai-model-native" aria-label="Model percakapan terpadu" tabindex="-1"><option value="ary22" selected>ARYANZZ AI</option></select>
+     <select id="aryAiEffort" aria-label="Penalaran otomatis" tabindex="-1"><option value="high" selected>Otomatis</option></select>
+    </div>
+    <details id="aryAiAdvanced" class="ary-ai-advanced" hidden></details>
    </div>
    <section id="aryAiPlugins" class="ary-ai-tools-panel ary-ai-plugin-hub" aria-label="Direktori plugin ARYANZZ" hidden>
     <header class="ary-ai-plugin-header">
@@ -998,10 +985,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
        <button id="aryAiPlusNewFile" type="button" hidden aria-hidden="true">📝 <span>Buat file baru</span></button>
        <button id="aryAiPlusEditFile" type="button" hidden aria-hidden="true">✎ <span>Editor file</span></button>
        <button id="aryAiPlusPlugin" type="button">⌘ <span>Plugin</span></button>
-       <button id="aryAiPlusThink" type="button" aria-expanded="false">◉ <span>Berpikir lebih keras</span></button>
-      </div>
-      <div id="aryAiThinkingPanel" hidden>
-       <strong>Model dan kemampuan penalaran</strong>
+       
       </div>
      </div>
      <div id="aryAiAttachmentChip" class="ary-ai-attachment-chip" hidden aria-live="polite"></div>
@@ -1010,7 +994,7 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
      <input id="aryAiCameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
      <input id="aryAiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
      <input id="aryAiFileInput" type="file" accept=".pdf,.docx,.xlsx,.pptx,.odt,.ods,.odp,.txt,.md,.csv,.json,.js,.ts,.py,.java,.html,.css,.xml,.sql,.log,.yml,.yaml,.mp4,.m4v,.mov,.webm,.mp3,.m4a,.aac,.wav,.ogg,.flac,.jpg,.jpeg,.png,.webp" hidden>
-     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file, plugin atau penalaran" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan; Enter baris baru, Ctrl Enter kirim" placeholder="Tanya ARYANZZ AI... (Enter = baris baru)"></textarea>
+     <form class="ary-ai-compose" id="aryAiForm"><button id="aryAiComposerPlus" class="ary-ai-composer-plus" type="button" aria-label="Tambah kamera, foto, file atau plugin" aria-expanded="false" aria-controls="aryAiComposerPlusMenu">＋</button><textarea id="aryAiPrompt" rows="1" maxlength="4500" aria-label="Tulis pesan; Enter baris baru, Ctrl Enter kirim" placeholder="Tanya ARYANZZ AI... (Enter = baris baru)"></textarea>
      <button type="submit" id="aryAiSend" aria-label="Kirim pesan">➤</button></form>
     <div class="ary-ai-bottom-hint"><p id="aryAiStatus" role="status" aria-live="polite"></p><span id="aryAiCost">1 Credit</span></div>
    </div>
@@ -1264,25 +1248,11 @@ body .nav button.active .nav-icon{color:#9af4e8!important}
     </section>
   </div>
   <div class="music-result" id="musicResult" hidden></div>
-  <section class="music-platform-playback" id="musicPlatformPlayback" aria-label="Pemutar musik dalam ARYANZZ">
-    <header><div class="music-card-kicker">03 · VIDEO YANG MUNGKIN TERKAIT</div><h3>Temukan dan putar video di sini</h3><p>Video YouTube berasal dari pencarian judul/artis, <b>bukan</b> pengenalan sidik jari audio. Periksa kesesuaiannya sebelum memutar.</p></header>
-    <button class="primary music-action" type="button" id="musicYoutubeSearch">⌕ Cari video YouTube berdasarkan teks di atas</button>
-    <p id="musicYoutubeStatus" class="music-result-note" role="status" aria-live="polite">Cari lagu terlebih dahulu untuk menampilkan video yang mungkin cocok.</p>
+  <section class="music-platform-playback" id="musicPlatformPlayback" aria-label="Pemutar audio di ARYANZZ">
+    <header><div class="music-card-kicker">03 · PUTAR & UNDUH AUDIO</div><h3>Putar dan simpan MP3 di sini</h3><p>Hasil pencarian adalah kandidat berdasarkan judul/artis atau teks lirik. Pilih rekaman yang sesuai, lalu putar atau simpan MP3 langsung dari ARYANZZ tanpa membuka halaman platform.</p></header>
+    <button class="primary music-action" type="button" id="musicYoutubeSearch">⌕ Cari sumber audio berdasarkan teks di atas</button>
+    <p id="musicYoutubeStatus" class="music-result-note" role="status" aria-live="polite">Cari lagu terlebih dahulu untuk menampilkan kandidat audio.</p>
     <div id="musicYoutubeResults" class="music-youtube-results"></div>
-    <div id="musicYoutubePlayer" class="music-inline-player" hidden>
-      <div class="music-inline-player-top"><strong>▶ YouTube · Pemutar resmi</strong><button type="button" id="musicYoutubeClose" class="tag">Tutup pemutar</button></div>
-      <iframe id="musicYoutubeFrame" loading="lazy" title="Video YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-    </div>
-    <div class="music-spotify-inline">
-      <div class="music-card-kicker">04 · SPOTIFY LANGSUNG DI WEBSITE</div>
-      <h3>Pemutar Spotify resmi</h3>
-      <p class="music-help">Tempel tautan lagu, album, atau playlist Spotify untuk memutar di halaman ini tanpa berpindah situs. Pemutaran penuh tergantung Spotify, login, perangkat, dan izin wilayah.</p>
-      <label class="label" for="musicSpotifyLink">Tautan Spotify</label>
-      <input id="musicSpotifyLink" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/track/...">
-      <button type="button" id="musicSpotifyPlay" class="primary music-action">▶ Putar Spotify di ARYANZZ</button>
-      <p id="musicSpotifyStatus" class="music-result-note" role="status">Pemutar belum dimuat, tidak menggunakan kuota streaming sampai tombol diklik.</p>
-      <div id="musicSpotifyPlayer" class="music-inline-player" hidden><iframe id="musicSpotifyFrame" loading="lazy" title="Spotify pemutar resmi" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-    </div>
   </section>
   <div class="music-history-head"><div><span class="section-kicker">HASIL TERSIMPAN</span><h3>Riwayat pencarian</h3></div>
     <button class="tag" id="musicClearHistory" type="button">Hapus riwayat</button></div>

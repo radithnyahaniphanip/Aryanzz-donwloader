@@ -148,8 +148,12 @@ for(const profile of AI_PROFILES){
  let previousChat=0,previousImage=0;
  for(const effort of AI_EFFORTS){
   const chat=priceForAI(profile,effort,"chat"),image=priceForAI(profile,effort,"image");
-  assert.ok(chat>previousChat&&image>previousImage,
-   "Free chat stays zero credits; higher media/paid efforts still cost more");
+  if(profile.freeChat===true){
+   assert.equal(chat,0,"The unified free chat profile must stay at zero Credits for every effort.");
+  }else{
+   assert.ok(chat>previousChat,"Metered legacy profile prices must increase with effort.");
+  }
+  assert.ok(image>previousImage,"Image generation prices must increase with effort.");
   previousChat=chat;previousImage=image;
  }
 }
@@ -185,8 +189,8 @@ assert.ok(aiBrowser.includes('post("music",{prompt:text,threadId:requestedThread
 assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,prompt:voiceScript?undefined:text,')&&
  aiBrowser.includes('model:modelChoice.value,effort:effortChoice.value,language:"id",voice:"ara"'),
  "Voice over must carry selected model plus either ready script or idea for script generation");
-assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
- "UI must select the plan's featured model on first entry");
+assert.ok(!aiBrowser.includes("catalog.access?.featuredModelId"),
+ "Unified chat must not select a different server model from the membership tier");
 for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
  "Throls Pro 3.7","Astrail 4.0","Ultra 4.4","HX Ultra 4.9",
  "Astra Rail","Zoux Ultra","Throx Folr","Hour Fix"])

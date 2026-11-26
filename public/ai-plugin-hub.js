@@ -104,10 +104,11 @@
   section(list,"Skill percakapan");
   if(loadingSkills){const p=document.createElement("p");p.textContent="Memuat skill akun…";list.append(p);return;}
   if(!personalState||stateAccount!==accountKey()){const p=document.createElement("p");p.textContent="Masuk ke akun terdaftar untuk mengatur skill.";list.append(p);return;}
-  const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
+  const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")+" "+(item.capabilities||[]).join(" ")).includes(q);
   for(const item of skillCatalog.filter(matches)){
    const enabled=personalState.activeSkills.includes(item.id);
-   entry(list,{...item,icon:"✦"},item.description,enabled?"✓":"＋",()=>{
+   const linkedGroups=Array.isArray(item.capabilities)&&item.capabilities.length?"Universal Intelligence: "+item.capabilities.join(" · "):"";
+   entry(list,{...item,icon:"✦"},[item.description,linkedGroups].filter(Boolean).join(" · "),enabled?"✓":"＋",()=>{
     const ids=personalState.activeSkills;
     void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
    });
@@ -147,7 +148,7 @@
   if(detail){const description=document.createElement("small");description.textContent=detail;label.append(description);}
   const end=document.createElement("span");end.className="ary-plugin-action";end.textContent=flag;
   row.append(glyph,label,end);row.addEventListener("click",onClick);
-  list.append(row);
+  list.append(row);return row;
  }
  function info(message){
   // Keep OAuth/setup help IN the Plugin page. Writing into aryAiStatus
@@ -213,10 +214,41 @@
    const items=(serverConnectors||OPTIONAL_PLUGINS).filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
    if(!items.length)continue;
    section(list,group);
-   for(const item of items)entry(list,item,item.desc+" · Belum terhubung","＋",()=>{
-    info(item.name+": "+item.need+
-      " Saat ini belum ada koneksi akun. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ. Fitur internal ARYANZZ sudah digunakan melalui percakapan.");
-   });
+   for(const item of items){
+    const connected=item.connected===true,available=item.available===true;
+    const label=connected?"Terhubung"+(item.account?" · "+item.account:""):available?(item.status==="reconnect_required"?"Perlu sambungkan ulang":"Belum terhubung"):item.status==="not_implemented"?"Belum diintegrasikan":"Belum dikonfigurasi";
+    const flag=connected?"✓":available?"＋":"·";
+    const row=entry(list,item,item.desc+" · "+label,flag,()=>{
+     if(connected){
+      info(item.name+" sudah terhubung. ARYANZZ AI hanya dapat menjalankan aksi yang diizinkan oleh scope akun dan daftar aksi yang tersedia. Aksi tulis tetap meminta konfirmasi.");
+      return;
+     }
+     if(available&&item.connectUrl){
+      info("Mengalihkan ke persetujuan resmi "+item.name+"…");
+      window.location.assign(item.connectUrl);
+      return;
+     }
+     info(item.name+": "+(item.need||"Integrasi belum tersedia.")+" Pengelola perlu memasang OAuth/API resmi di Cloudflare Worker sebelum koneksi dapat dimulai.");
+    });
+    if(connected&&item.provider&&!list.querySelector('[data-disconnect-provider="'+item.provider+'"]')){
+     const disconnect=document.createElement("button");disconnect.type="button";disconnect.className="ary-skill-remove";
+     disconnect.dataset.disconnectProvider=item.provider;
+     disconnect.textContent=item.provider==="google"?"Putuskan Google Workspace":"Putuskan GitHub";
+     disconnect.addEventListener("click",async()=>{
+      const warning=item.provider==="google"?"Ini akan memutus Gmail, Drive, Calendar, dan Sheets sekaligus untuk akun ini. Lanjutkan?":"Putuskan akun GitHub ARYANZZ?";
+      if(!window.confirm(warning))return;
+      disconnect.disabled=true;disconnect.textContent="Memutuskan…";
+      try{
+       const response=await fetch("/api/ai/connectors/disconnect",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({connector:item.id})});
+       const result=await response.json().catch(()=>({}));
+       if(!response.ok||!result.ok)throw Error(result.error||"Koneksi belum dapat diputus.");
+       info("Koneksi "+item.provider+" berhasil diputus secara lokal. "+(result.providerRevoked?"Izin provider juga berhasil dicabut.":"Pencabutan izin provider belum terkonfirmasi; cabut akses ARYANZZ dari pengaturan aplikasi Google/GitHub jika diperlukan."));
+       await syncCustomiseCatalog();
+      }catch(error){disconnect.disabled=false;disconnect.textContent="Coba putuskan lagi";info(String(error.message||"Gagal memutus koneksi."));}
+     });
+     list.append(disconnect);
+    }
+   }
   }
   if(!list.children.length){
    const p=document.createElement("p");p.className="ary-plugin-empty";p.textContent="Plugin tidak ditemukan.";list.append(p);
@@ -242,6 +274,16 @@
    if(!data.ok||!Array.isArray(data.connectors)||!Array.isArray(data.sections))return;
    serverConnectors=data.connectors;
    serverCapabilities=Array.isArray(data.capabilities)?data.capabilities:[];
+   const params=new URLSearchParams(window.location.search);
+   if(params.get("connector")==="connected"){
+    const service=String(params.get("service")||"").toLowerCase();
+    const item=serverConnectors.find(x=>x.id===service);
+    info((item?.name||"Konektor")+" berhasil dihubungkan. Periksa status akun pada daftar Connectors.");
+    window.history.replaceState({},document.title,window.location.pathname+window.location.hash);
+   }else if(params.get("connector")==="error"){
+    info("Koneksi akun belum berhasil. Periksa konfigurasi OAuth, callback URL, dan izin akun, lalu coba lagi.");
+    window.history.replaceState({},document.title,window.location.pathname+window.location.hash);
+   }
    serverSections=data.sections.filter(item=>["discover","connectors","skills"].includes(item.id));
    if(! $("aryAiPlugins")?.hidden)render();
   }catch{} // Local directory remains visible; no connection is inferred.

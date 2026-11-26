@@ -10,12 +10,11 @@ export const PLATFORM_CATALOG = rows.map(row => {
   const inputModes = audioOnly && searchOnlyAudio.has(row.id) ? ["search"]
     : audioOnly && linkOnlyAudio.has(row.id) ? ["link"]
     : ["link","search"];
-  // Title search only advertises media types with a real provider route.
-  // The 180 AIO catalogue entries remain available for pasted-link auto-detection,
-  // but are not presented as verified video/image search providers.
-  const searchModes = row.providerKey === "aio"
-    ? []
-    : row.mediaModes.filter(mode => ["video","image","audio"].includes(mode));
+  // AIO platforms can use bounded domain-scoped title discovery for video
+  // and audio. Their results remain searchOnly until the pasted-link extractor
+  // validates a real file; image search stays limited to verified image providers.
+  const searchModes = row.mediaModes.filter(mode =>
+    (row.providerKey === "aio" ? ["video","audio"] : ["video","image","audio"]).includes(mode));
   const titleSearch = inputModes.includes("search") && searchModes.length > 0;
   return {
     ...row,

@@ -12,7 +12,7 @@ for(const id of freeIds){
  assert.equal(isUnmeteredChatProfile(id),true);
  assert.equal(freeCatalog.models.find(x=>x.id===id)?.unlocked,true);
  for(const effort of AI_EFFORTS){
-  assert.equal(priceForAI(profile,effort,"chat"),Math.min(8,AI_EFFORTS.indexOf(effort)+1));
+  assert.equal(priceForAI(profile,effort,"chat"),0,"Every public chat depth is included in the same unified model.");
   assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
  }
 }
@@ -23,7 +23,7 @@ assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
  "The former credit-priced Topux must remain credit-priced");
 const server=read("src/ai-studio.js");
 assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
-assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
+assert.ok(server.includes('const requestedProvider="aryanzz";let allowed=["aryanzz"],provider="aryanzz";'),"Unified public chat cannot use paid external APIs or silently switch providers");
 assert.ok(!server.includes("reserveFreeMessage(db,user.id)"),"Basic does not use rolling quota");
 assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'));
 assert.ok(server.includes("unmetered:freeMode&&unmeteredChat"),"Only actually free responses may claim zero-credit use");

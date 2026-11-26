@@ -442,10 +442,11 @@ async function downloadSearchResultMp4(item,platform,button,status){
  try{post=new URL(item?.url||"")}catch{status.textContent="Alamat hasil pencarian tidak valid.";return}
  const validHost=(host,domain)=>host===domain||host.endsWith("."+domain);
  const allowed={
-  tiktok:["tiktok.com"],instagram:["instagram.com"],
+  tiktok:["tiktok.com"],instagram:["instagram.com","instagr.am"],
   facebook:["facebook.com","fb.watch"],threads:["threads.net","threads.com"],
-  x:["x.com","twitter.com"],pinterest:["pinterest.com"],reddit:["reddit.com"],
-  snackvideo:["snackvideo.com"],capcut:["capcut.com"],vimeo:["vimeo.com"]
+  x:["x.com","twitter.com"],pinterest:["pinterest.com","pin.it"],reddit:["reddit.com","redd.it"],
+  snackvideo:["snackvideo.com"],capcut:["capcut.com"],vimeo:["vimeo.com"],
+  bilibili:["bilibili.com","b23.tv"],dailymotion:["dailymotion.com","dai.ly"]
  };
  if(post.protocol!=="https:"||!allowed[source]?.some(domain=>validHost(post.hostname.toLowerCase(),domain))){
   status.textContent="🚫 Sumber hasil berbeda dari platform. Unduhan tidak diteruskan.";return;
@@ -461,7 +462,7 @@ async function downloadSearchResultMp4(item,platform,button,status){
    status.textContent=fast?"Memeriksa tautan MP4 asli…":"Sumber utama tidak memberi MP4; mencoba penyedia alternatif…";
    const response=await fetch("/api/platform/info",{
     method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
-    body:JSON.stringify({url:post.href,expectedPlatform:source,fast}),
+    body:JSON.stringify({url:post.href,expectedPlatform:source,format:"mp4",fast}),
     signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(fast?19000:28000)]),
     cache:"no-store"
    });
@@ -492,10 +493,13 @@ async function downloadSearchResultMp4(item,platform,button,status){
   if(!validation.ok||proof.valid!==true)throw new Error(proof.error||"Stream MP4 tidak lolos validasi atau penyedia menolak koneksi.");
   if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
   const download=document.createElement("a");
+  download.className="tag ary-search-mp4-save";
   download.href=link.href;
   download.download=(String(item.title||"aryanzz-video").replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4";
-  document.body.append(download);download.click();download.remove();
-  status.textContent="MP4 "+(media.height?media.height+"p ":"")+"diverifikasi · unduhan diserahkan ke Chrome.";
+  download.textContent="⬇ Simpan MP4";
+  status.replaceChildren(download);
+  download.click();
+  status.append(document.createTextNode(" · File MP4 terverifikasi. Jika Chrome menahan unduhan otomatis, tekan Simpan MP4."));
  }catch(error){
   if(!ctl.signal.aborted&&requestNumber===searchRequestId)status.textContent="MP4 belum bisa diunduh: "+String(error.message||error).slice(0,190);
  }finally{
@@ -523,10 +527,12 @@ async function saveVerifiedSearchMp3(item,button,feedback){
    !String(check.mimeType||"").toLowerCase().startsWith("audio/mpeg"))
    throw Error(check.error||"File MP3 belum terverifikasi dan mungkin sudah kedaluwarsa.");
   const link=document.createElement("a");
+  link.className="tag ary-search-mp3-save";
   link.href=file.href;
   link.download=(String(item.title||"aryanzz-audio").replace(/[^\p{L}\p{N} _-]/gu,"").trim().slice(0,70)||"aryanzz-audio")+".mp3";
-  document.body.append(link);link.click();link.remove();
-  feedback.textContent="File MP3 asli terverifikasi. Unduhan diteruskan ke browser.";
+  link.textContent="⬇ Simpan MP3";
+  feedback.replaceChildren(link);
+  link.click();
  }catch(error){
   feedback.textContent="Tautan MP3 lama tidak valid: "+String(error?.message||error).slice(0,120);
   // Retry only the exact original provider, never a similarly titled remix.
@@ -579,12 +585,9 @@ if(searchType?.value==="audio"){
   },action,feedback,192);
  });
  actions.append(action);
- const siteLink=document.createElement("a");siteLink.className="v674-audio-inline-source";
- siteLink.textContent="▶ Putar di "+(platformDisplayName(item.platform)||target.name);
- try{
-  const external=new URL(item.url);
-  if(external.protocol==="https:"){siteLink.href=external.href;siteLink.target="_blank";siteLink.rel="noopener noreferrer";actions.append(siteLink)}
- }catch{}
+ // No external platform link: verified audio is played by the in-app player
+ // below; unverified audio can be prepared by the MP3 job button.
+
  card.append(actions,feedback);
  if(item.verified===true&&item.previewUrl){
   try{
@@ -612,8 +615,8 @@ pick.type="button";pick.className="primary";pick.textContent=searchType?.value==
 pick.addEventListener("click",()=>{const input=$("url");if(!input||!item.url)return;const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;if(platforms[source])setPlatform(source);setMode("link");input.value=item.url;$("analyze")?.click();$("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"})});
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
-const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
-if(searchType?.value!=="image"&&oneClickSources.has(sourceKey)&&item.url){
+const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo","bilibili","dailymotion"]);
+if(searchType?.value==="video"&&item.mediaMode!=="audio"&&oneClickSources.has(sourceKey)&&item.url){
  const direct=document.createElement("button");direct.type="button";
  direct.className="tag ary-search-mp4-direct";direct.textContent="⬇ Unduh MP4";
  const feedback=document.createElement("small");feedback.className="muted";

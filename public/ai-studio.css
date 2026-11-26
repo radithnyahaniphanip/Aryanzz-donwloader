@@ -25,6 +25,17 @@
 #aiStudio .ary-ai-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--ai-border);background:#102039}
 #aiStudio .ary-ai-mode-label{font-size:11px;color:#a8c5e6}
 #aiStudio .ary-ai-toolbar select{background:#091b31;border:1px solid #345476;color:#eaf4ff;border-radius:10px;padding:8px 10px;min-width:0;max-width:190px;font-size:12px}
+#aiStudio .ary-ai-unified-strip{display:flex;align-items:center;gap:10px;flex:1 1 100%;min-width:0;padding:10px 12px;border:1px solid #405b86;border-radius:14px;background:linear-gradient(115deg,rgba(67,89,153,.25),rgba(29,113,139,.18) 58%,rgba(111,75,171,.2));}
+#aiStudio .ary-ai-unified-mark{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:1px solid #7e75cf;border-radius:11px;background:linear-gradient(140deg,#6e62c9,#287d9e);color:#fff;font-size:19px}
+#aiStudio .ary-ai-unified-copy{display:grid;gap:2px;min-width:0}
+#aiStudio .ary-ai-unified-copy strong{color:#f2f5ff;font-size:12px;line-height:1.3}
+#aiStudio .ary-ai-unified-copy small{color:#aebfdb;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+#aiStudio .ary-ai-unified-state{margin-left:auto;flex:0 0 auto;padding:5px 8px;border:1px solid #7c70bd;border-radius:999px;background:#6b5bb32a;color:#dcd4ff;font-size:9px;font-weight:850;letter-spacing:.07em}
+#aiStudio .ary-ai-video-options{display:flex;align-items:center;flex-wrap:wrap;gap:7px;width:100%;padding:9px 10px;border:1px solid #3c587c;border-radius:12px;background:#0c1b30}
+#aiStudio .ary-ai-video-options[hidden]{display:none!important}
+#aiStudio .ary-ai-video-options label{color:#b9cce7;font-size:10px;font-weight:700}
+#aiStudio .ary-ai-video-options select{max-width:160px;padding:7px 9px;font-size:11px}
+#aiStudio .ary-ai-video-options p{flex:1 1 100%;margin:0;color:#93abc9;font-size:10px;line-height:1.45}
 #aiStudio .ary-ai-web-option{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:11px;color:#bfd8f1;white-space:nowrap}
 #aiStudio .ary-ai-web-option input{accent-color:#9363e9}
 #aiStudio .ary-ai-messages{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:13px;padding:18px;overscroll-behavior:contain;scrollbar-width:thin}
@@ -88,6 +99,11 @@
  #aiStudio .ary-ai-identity strong{font-size:13px}
  #aiStudio .ary-ai-credit-pill{font-size:11px;padding:7px}
  #aiStudio .ary-ai-toolbar{padding:7px 10px}
+ #aiStudio .ary-ai-unified-strip{gap:8px;padding:8px 9px}
+ #aiStudio .ary-ai-unified-mark{width:29px;height:29px;flex-basis:29px;font-size:17px}
+ #aiStudio .ary-ai-unified-copy strong{font-size:11px}
+ #aiStudio .ary-ai-unified-copy small{font-size:9px}
+ #aiStudio .ary-ai-unified-state{padding:4px 7px;font-size:8px}
  #aiStudio .ary-ai-toolbar select{max-width:144px;padding:7px}
  #aiStudio .ary-ai-web-option{font-size:10px}
  #aiStudio .ary-ai-messages{padding:11px 11px;gap:12px}
@@ -204,6 +220,14 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  color:#f0fcff;border-radius:9px;padding:8px 11px;
  font-size:11px;cursor:pointer;
 }
+#aiStudio .ary-ai-connector-pending{flex-basis:100%;display:grid;gap:8px;padding:10px;border:1px solid #496a8d;border-radius:12px;background:#101e32}
+#aiStudio .ary-ai-connector-pending p{margin:0;font-size:12px;color:#e2f0ff}
+#aiStudio .ary-ai-connector-preview{padding:8px;border:1px solid #3b5877;border-radius:9px;background:#0a1424;min-width:0}
+#aiStudio .ary-ai-connector-preview summary{cursor:pointer;color:#bfe7ff;font-size:11px;font-weight:800}
+#aiStudio .ary-ai-connector-preview pre{margin:8px 0 0;color:#dbeafe;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+#aiStudio .ary-ai-connector-review{display:flex;align-items:flex-start;gap:8px;color:#d3e3f5;font-size:11px;line-height:1.45}
+#aiStudio .ary-ai-connector-review input{flex:0 0 auto;margin:2px 0 0;accent-color:#8b5cf6}
+#aiStudio .ary-ai-tool-recommendations button:disabled{opacity:.42;cursor:not-allowed}
 #aiStudio .ary-ai-thinking .ary-ai-bubble{
  border-style:dashed;color:#bfe7ff;background:#142a43;
  min-height:22px;position:relative;padding-left:28px;

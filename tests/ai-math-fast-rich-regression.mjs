@@ -46,7 +46,8 @@ assert.ok(rich.hideInternalTags("@teman halo").includes("@teman"),"Never remove 
 const server=read("src/ai-studio.js"),browser=read("public/ai-studio.js"),html=read("public/index.html");
 assert.ok(server.includes("const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null"));
 assert.ok(server.includes('const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text'),"Fast path must not bypass careful or contextual tasks");
-assert.ok(server.includes("if(verifiedMath||capabilityAnswer||greeting){")&&server.includes("const localAnswer=verifiedMath||capabilityAnswer||greeting"),"Math must bypass extra model turns and persist result");
+assert.ok(server.includes("if(securityCommand||verifiedMath||greeting){")&&server.includes("const localAnswer=securityCommand?.answer||verifiedMath||greeting"),"Math and safe local replies must bypass extra model turns and persist result");
+assert.ok(server.includes("const localBasic=!!securityCommand||unmeteredChat&&!!(verifiedMath||greeting)"),"Verified math remains on the local no-inference path");
 assert.ok(server.includes('if(!faster&&!mergeCode&&'),"Merging old code cannot waste time on a new plan");
 assert.ok(server.includes("conversationContext(prior,codeTask?34000"),"Preserve project code history");
 assert.ok(browser.includes("ARYANZZRichText.render(target,value,appendPublicLinks)"),"Prose must use safe rich rendering");
@@ -100,5 +101,7 @@ console.log("PASS streaming-safe Markdown headings and exact code whitespace, pa
 
 assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('type:"recovering"'));
 assert.ok(browser.includes('event.type==="recovering"'));
-assert.ok(server.includes("directCapabilityAnswer(text,env)"));
-console.log("PASS capability reply bypass and bounded stream recovery wiring");
+assert.ok(!server.includes("directCapabilityAnswer(text,env)")&&!server.includes("aryanzzSelfKnowledge(text)"),
+ "Self-capability answers must not bypass the shared prompt-security gate.");
+assert.ok(server.includes("const protectedRequest=classifyProtectedPromptRequest(value)"));
+console.log("PASS self-probe security gate and bounded stream recovery wiring");

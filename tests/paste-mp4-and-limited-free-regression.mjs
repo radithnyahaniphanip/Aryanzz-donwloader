@@ -21,11 +21,10 @@ const freeProfile=profileOf("ary22");
 assert.ok(freeProfile);
 assert.equal(profileOf("rollz17"),null,"Retired 1.7 must not be available");
 assert.equal(profileOf("early20"),null,"Retired 2.0 must not be available");
-assert.equal(priceForAI(freeProfile,effortOf("basic"),"chat"),0,"Basic is free without a rolling window");
-assert.equal(priceForAI(freeProfile,effortOf("low"),"chat"),1,"Low requires paid access");
-assert.equal(canUseChatEffort(freeProfile,effortOf("low"),{active:false}),false);
-assert.equal(priceForAI(freeProfile,effortOf("medium"),"chat"),2,"Medium uses paid credits");
-assert.equal(priceForAI(freeProfile,effortOf("high"),"chat"),3,"High uses paid credits");
+for(const effort of ["basic","low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]){
+ assert.equal(priceForAI(freeProfile,effortOf(effort),"chat"),0,effort+" must use the same free unified chat profile");
+ assert.equal(canUseChatEffort(freeProfile,effortOf(effort),{active:false}),true,effort+" must not require Membership");
+}
 assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true})'));
-assert.ok(ui.includes("basicFree")&&ui.includes("Dasar gratis"));
-console.log("PASS pasted link MP4 source choice, actual formats, Basic free and paid reasoning access");
+assert.ok(ui.includes("basicFree")&&ui.includes("Chat gratis · kemampuan terpadu")&&ui.includes("const chatCost=0;"));
+console.log("PASS pasted link MP4 source choice, actual formats, unified zero-credit chat and no Membership reasoning gate");

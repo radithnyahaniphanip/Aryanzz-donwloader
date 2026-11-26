@@ -4,89 +4,9 @@ const $=id=>document.getElementById(id);
 const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMessages");
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
-const modelPicker=$("aryAiModelPicker"),modelTrigger=$("aryAiModelTrigger"),modelMenu=$("aryAiModelMenu"),modelLabel=$("aryAiModelLabel");
 const modeTrigger=$("aryAiModeTrigger"),modeMenu=$("aryAiModeMenu");
 const MODE_LABELS={chat:"✦ Percakapan",image:"🎨 Buat gambar",video:"🎬 Buat video",voice:"🎙️ Voice-over MP3",music:"🎹 Musik original MP3"};
-const MODEL_PERIOD_LABELS={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
-const MODEL_TIER_LABELS={starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
 if(modelChoice){modelChoice.classList.add("ary-ai-model-native");modelChoice.setAttribute("aria-hidden","true");modelChoice.tabIndex=-1;}
-function closeModelPicker(){
- if(!modelMenu||!modelTrigger)return;
- modelMenu.hidden=true;modelTrigger.setAttribute("aria-expanded","false");
-}
-function renderModelPicker(){
- if(!modelChoice||!modelTrigger||!modelMenu)return;
- const fallback={id:"ary22",name:"ARYANZZ 2.2",minPeriod:"free",minTier:"free",freeChat:true,unlocked:true,
-  description:"Chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat."};
- const models=Array.isArray(catalog.models)&&catalog.models.length?catalog.models:[fallback];
- const selected=models.find(item=>item.id===modelChoice.value)||models.find(item=>item.id==="ary22")||models[0];
- const selectedText=selected?selected.name+(selected.freeChat?" · Dasar gratis":""):"Memeriksa akses model…";
- if(modelLabel)modelLabel.textContent=selectedText;
- modelTrigger.setAttribute("aria-label","Pilih model ARYANZZ. Saat ini "+selectedText);
- modelMenu.replaceChildren();
- const lockedModels=[];
- for(const [period,headingText] of Object.entries(MODEL_PERIOD_LABELS)){
-  const entries=models.filter(item=>(item.minPeriod||"free")===period);
-  if(!entries.length)continue;
-  const section=document.createElement("section");section.className="ary-ai-model-group";
-  const heading=document.createElement("strong");heading.className="ary-ai-model-group-title";heading.textContent=headingText;
-  section.append(heading);
-  for(const item of entries){
-   const unlocked=item.unlocked===true&&(window.ARYANZZAiWalletReady===true||period==="free");
-   const tier=MODEL_TIER_LABELS[item.minTier]||item.minTier||"Membership";
-   const row=document.createElement("button");row.type="button";row.className="ary-ai-model-option"+(unlocked?"":" is-locked");
-   row.setAttribute("role","option");row.setAttribute("aria-selected",String(item.id===modelChoice.value));
-   if(!unlocked)row.setAttribute("aria-disabled","true");
-   const name=document.createElement("strong");name.textContent=item.name;
-   const detail=document.createElement("small");
-   detail.textContent=item.freeChat?"Dasar gratis · "+(item.description||"Percakapan dasar"):
-    "🔒 Terkunci · Membership "+(MODEL_PERIOD_LABELS[period]||period)+" "+tier+" · "+(item.description||"");
-   if(unlocked&&!item.freeChat)detail.textContent=(MODEL_PERIOD_LABELS[period]||period)+" · "+tier+" · "+(item.description||"");
-   row.append(name,detail);
-   row.addEventListener("click",()=>{
-    if(!unlocked){
-     note(item.name+" memerlukan Membership "+(MODEL_PERIOD_LABELS[period]||period)+" "+tier+". Paket yang sesuai dapat dibuka melalui Membership.",true);
-     return;
-    }
-    modelChoice.value=item.id;
-    modelChoice.dispatchEvent(new Event("change",{bubbles:true}));
-    closeModelPicker();
-   });
-   section.append(row);
-   if(!unlocked)lockedModels.push(item);
-  }
-  modelMenu.append(section);
- }
- if(lockedModels.length){
-  const footer=document.createElement("div");footer.className="ary-ai-model-upgrade";
-  const hint=document.createElement("small");hint.textContent="Model terkunci tetap terlihat agar kamu dapat membandingkan tingkat akses. Pemilihan model tidak akan melewati Membership.";
-  const upgrade=document.createElement("button");upgrade.type="button";upgrade.textContent="Lihat paket membership";
-  upgrade.addEventListener("click",()=>{closeModelPicker();window.aryanzzShowPanel?.("membership");});
-  footer.append(hint,upgrade);modelMenu.append(footer);
-}
-}
-function openModelPicker(open){
- if(!modelMenu||!modelTrigger)return;
- modelMenu.hidden=!open;modelTrigger.setAttribute("aria-expanded",String(!!open));
- if(open){renderModelPicker();modelMenu.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block:"nearest"});}
-}
-function syncModeChooser(){
- if(!modeTrigger||!modeMenu)return;
- const label=$("aryAiModeLabel");if(label)label.textContent=MODE_LABELS[mode.value]||MODE_LABELS.chat;
- for(const button of modeMenu.querySelectorAll("[data-ai-mode]"))
-  button.setAttribute("aria-pressed",String(button.dataset.aiMode===mode.value));
-}
-function openModeChooser(open){
- if(!modeTrigger||!modeMenu)return;
- modeMenu.hidden=!open;modeTrigger.setAttribute("aria-expanded",String(!!open));
- if(open)syncModeChooser();
-}
-
-const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
-let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,openrouter:false,ensemble:false},accountProviders=["aryanzz"],freeExternalChatEnabled=false,ownerGatewayAccess=false,ownerExternalImages=false;
-const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
-const hasCredits=()=>credits>0;
-const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
 function videoRequestedDuration(text){
  const t=String(text||"");
  const minutes=t.match(/(?:^|\D)(\d{1,3})\s*(?:menit|minutes?|min)(?!\w)/i);
@@ -107,14 +27,15 @@ const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|a
 const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
 const genericVideoIntent=text=>/^(?:(?:tolong|coba|please|aku mau|aku ingin|saya mau)\s+)*(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|create)\s+(?:sebuah\s+)?video(?:\s+(?:dong|ya|aja|gratis|free|untukku|durasi|selama|\d{1,3}\s*(?:detik|menit|seconds?|minutes?|secs?)|(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)))*[.!?]*$/i.test(String(text||"").trim());
 const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text)||genericVideoIntent(text);
+const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
 const videoEffortNow=()=>effortChoice.value==="basic"?"low":effortChoice.value;
 const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:"free"},free={mode:"basic",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let membership={active:false,tier:"free"},free={mode:"unified",windowLimit:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 let walletLoading=false,walletRefreshPending=false;
-const COST={chat:1,image:5};
+const COST={image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
 const rememberedThread=()=>{
  try{const id=localStorage.getItem(LAST_THREAD_STORAGE)||"";return /^[a-f0-9-]{36}$/i.test(id)?id:null;}catch{return null;}
@@ -199,45 +120,17 @@ function updateCredits(value){
  $("aryAiCreditLabel").textContent="Credits";
 }
 function resetLabel(){
- return membership.active?"Saldo "+credits+" Credits. Pilih tingkat kemampuan sesuai kebutuhan.":"Chat Dasar ARYANZZ 2.2 gratis. Penalaran lanjutan memerlukan Membership dan Credits; fitur media memiliki biaya atau kuota tersendiri.";
+ return "Semua percakapan memakai satu model dan standar kemampuan yang sama. Kedalaman pemrosesan menyesuaikan tugas secara otomatis; fitur media mengikuti ketersediaan layanan dan Credits.";
 }
 function buildChoices(){
- const models=Array.isArray(catalog.models)&&catalog.models.length?catalog.models:[{
-  id:"ary22",name:"ARYANZZ 2.2",minPeriod:"free",minTier:"free",freeChat:true,unlocked:true,
-  description:"Chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat."
- }];
- const previous=modelChoice.value||"ary22";
  modelChoice.replaceChildren();
- for(const model of models){
-  const option=document.createElement("option");option.value=model.id;
-  option.textContent=model.name+(model.unlocked?(model.freeChat?" · Dasar gratis":""):" 🔒 "+(({weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"})[model.minPeriod]||"Membership"));
-  option.disabled=!model.unlocked;
-  option.dataset.description=String(model.description||"");
-  option.dataset.period=String(model.minPeriod||"free");
-  option.dataset.tier=String(model.minTier||"free");
-  modelChoice.append(option);
- }
- const preferred=!membership.active?"ary22":catalog.access?.featuredModelId||"topux";
- const chosen=preferencesLoaded&&models.some(p=>p.id===previous&&p.unlocked)?previous:
-  models.some(p=>p.id===preferred&&p.unlocked)?preferred:
-  models.find(p=>p.unlocked)?.id||"ary22";
- modelChoice.value=chosen;
- updateCredits(credits);
- const video=mode.value==="video";
- const prevEffort=effortChoice.value;
+ const modelOption=document.createElement("option");modelOption.value="ary22";modelOption.textContent="ARYANZZ AI";
+ modelChoice.append(modelOption);modelChoice.value="ary22";
  effortChoice.replaceChildren();
- const model=models.find(p=>p.id===modelChoice.value);
- for(const effort of catalog.efforts||[]){
-  const option=document.createElement("option");option.value=effort.id;
-  const allowed=effort.id==="basic"?!!model?.freeChat:membership.active&&effort.unlocked!==false;
-  option.disabled=!allowed;
-  option.textContent=effort.label+(allowed?"":" 🔒 Membership");
-  option.dataset.detail=String(effort.detail||effort.guide?.use||"");
-  effortChoice.append(option);
- }
- const oldOption=[...effortChoice.options].find(o=>o.value===prevEffort&&!o.disabled);
- effortChoice.value=oldOption?.value||[...effortChoice.options].find(o=>!o.disabled)?.value||"basic";
- if(videoControls)videoControls.hidden=!video;
+ const effortOption=document.createElement("option");effortOption.value="high";effortOption.textContent="Otomatis";
+ effortChoice.append(effortOption);effortChoice.value="high";
+ updateCredits(credits);
+ if(videoControls)videoControls.hidden=mode.value!=="video";
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
  const videoOpt=mode.querySelector('option[value="video"]');
@@ -246,8 +139,6 @@ function buildChoices(){
  if(voiceOpt){voiceOpt.disabled=false;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ MP3 Voice · perlu aktivasi";}
  const musicOpt=mode.querySelector('option[value="music"]');
  if(musicOpt){musicOpt.disabled=false;musicOpt.textContent=musicEnabled?"🎹 Musik original MP3":"🎹 Musik MP3 · perlu aktivasi";}
- // Free accounts with welcome credits may generate images at Low effort.
- renderModelPicker();
  updateCost();
 }
 async function wallet(force=false){
@@ -311,7 +202,7 @@ async function restoreAiSettings(){
   refreshProviderOptions();
   if(settings.provider&&providerChoice.querySelector('option[value="'+settings.provider+'"]')?.disabled===false)
    providerChoice.value=settings.provider;
-  preferencesLoaded=true;renderModelPicker();updateCost();
+  preferencesLoaded=true;updateCost();
  }catch(error){note("Pilihan model belum tersinkron: "+error.message,true);}
 }
 async function saveAiSettings(){
@@ -321,10 +212,6 @@ async function saveAiSettings(){
   if(!saved.ok)return;
   note("Model dan penalaran tersimpan.");
  }catch(error){note(error.message,true);void wallet(true);}
-}
-function priceForChoice(){
- const match=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- return (mode.value==="image"?match?.image:match?.chat)??(mode.value==="image"?COST.image:COST.chat);
 }
 function nativeMediaMime(source){
  if(!source?.file||source.file.size>6*1024*1024||!providers.gemini)return "";
@@ -349,27 +236,6 @@ async function prepareImageReference(source){
  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
  return canvas.toDataURL("image/jpeg",0.9);
 }
-function renderTierGuide(){
- const current=$("aryAiTierCurrent"),comparison=$("aryAiTierCompare"),upgrade=$("aryAiTierUpgrade");
- if(!current||!comparison||!upgrade)return;
- const model=(catalog.models||[]).find(p=>p.id===modelChoice.value);
- const rows=(catalog.guides||[]).filter(g=>g.model===modelChoice.value);
- const selected=rows.find(g=>g.effort===effortChoice.value);
- if(!selected||!model){current.textContent="Memuat batas kemampuan…";comparison.replaceChildren();upgrade.hidden=true;return;}
- const label=id=>(catalog.efforts||[]).find(e=>e.id===id)?.label||id;
- current.textContent=model.name+" · "+label(selected.effort)+": "+selected.use+" Batas: "+selected.limit+" Anggaran chat "+selected.outputBudget+" token (kode "+selected.codeBudget+"); maksimum "+selected.researchPages+" halaman sumber otomatis bila tersedia.";
- comparison.replaceChildren();
- for(const item of rows){
-  const entry=document.createElement("section"),title=document.createElement("strong"),body=document.createElement("p"),limits=document.createElement("small");
-  title.textContent=label(item.effort)+(item.allowed?" · Dapat dipilih":" · Terkunci");
-  body.textContent=item.use+" "+item.limit;
-  limits.textContent="Anggaran "+item.outputBudget+" token · kode "+item.codeBudget+" · sumber "+item.researchPages+" halaman"+(item.chatCredits===null?"":" · tarif chat dasar "+item.chatCredits+" kredit");
-  entry.append(title,body,limits);comparison.append(entry);
- }
- const foot=document.createElement("p");foot.textContent="Anggaran adalah batas permintaan, bukan jaminan panjang jawaban. Fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
- upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
- upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
-}
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
@@ -385,14 +251,7 @@ function updateCost(){
  const image=referenceEdit||selectedMode==="image",video=!referenceEdit&&selectedMode==="video",voice=!referenceEdit&&selectedMode==="voice",music=!referenceEdit&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
- const externalReady=ownerGatewayAccess||membership.active||freeExternalChatEnabled;
- const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
- const autoMayUseExternal=externalReady&&anyExternal;
- const effortRank=["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].indexOf(effortChoice.value);
- const premiumPricing=(catalog.models||[]).findIndex(p=>p.id===modelChoice.value)>=(catalog.models||[]).findIndex(p=>p.id==="hxultra49");
- const deeper=premiumPricing&&effortRank>=2&&accountProviders.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p)).length>=2;
- const chatCost=premiumPricing?(deeper?24:autoMayUseExternal?12:(listed?.chat??COST.chat)):
-  (listed?.chat??COST.chat);
+ const chatCost=0;
  const exactMath=!image&&!video&&!voice&&!music&&
   !window.ARYANZZComposerAttachment?.current()?.kind&&
   !window.ARYANZZFileWorkspace?.current?.()&&(window.ARYANZZRichText?.isElementaryEquation?.(text)===true||!!window.ARYANZZRichText?.solveVerifiedArithmetic?.(text));
@@ -401,18 +260,13 @@ function updateCost(){
   referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?((localVisualOnly||freeVisualIntent(text))?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&
-  !!(catalog.models||[]).find(p=>p.id===modelChoice.value&&p.freeChat);
- const basicFree=unmeteredChat&&effortChoice.value==="basic";
+ const unmeteredChat=!localMedia&&!photoAttachment&&!image&&!video&&!voice&&!music&&modelChoice.value==="ary22";
+ const basicFree=unmeteredChat;
  const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||freeVisualIntent(text));
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=basicFree?0:cost;
- $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(basicFree?"Gambar rumus PNG · Dasar gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):basicFree?"Dasar gratis · penalaran lanjutan terkunci":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
- $("aryAiSend").title=basicFree?"Kirim chat Dasar gratis":"Proses ("+displayedCost+" Credits)";
- const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Topux 2.4";
- const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
- $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
- renderTierGuide();
+ $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?(basicFree?"Gambar rumus PNG · gratis":"Gambar rumus PNG · "+displayedCost+" kredit"):basicFree?"Chat gratis · kemampuan terpadu":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
+ $("aryAiSend").title=basicFree?"Kirim pesan · chat gratis":"Proses ("+displayedCost+" Credits)";
 }
 function toggleHistory(open){root.classList.toggle("ai-history-open",!!open);}
 function setBusy(value){
@@ -762,6 +616,50 @@ function addToolSuggestions(card,suggestions){
   btn.title=String(suggestion.description||"");
   btn.addEventListener("click",()=>window.aryanzzShowPanel?.(suggestion.panel));
   row.append(btn);
+ }
+ if(row.querySelector("button"))card.append(row);
+}
+function addConnectorConfirmations(card,pendingActions){
+ if(!Array.isArray(pendingActions)||!pendingActions.length)return;
+ const row=document.createElement("div");row.className="ary-ai-tool-recommendations ary-ai-connector-confirmations";
+ const title=document.createElement("small");title.textContent="Aksi konektor menunggu persetujuan kamu";
+ row.append(title);
+ for(const pending of pendingActions.slice(0,2)){
+  if(!pending||typeof pending.id!=="string")continue;
+  const item=document.createElement("div");item.className="ary-ai-connector-pending";
+  const summary=document.createElement("p");summary.textContent=String(pending.summary||"Aksi konektor").slice(0,260);
+  let previewDetails=null;
+  if(typeof pending.preview==="string"&&pending.preview.length){
+   previewDetails=document.createElement("details");previewDetails.className="ary-ai-connector-preview";previewDetails.open=true;
+   const previewTitle=document.createElement("summary");previewTitle.textContent="Tinjau isi lengkap sebelum menjalankan";
+   const preview=document.createElement("pre");preview.textContent=pending.preview.slice(0,16000);
+   preview.style.whiteSpace="pre-wrap";preview.style.overflowWrap="anywhere";preview.style.maxHeight="220px";preview.style.overflow="auto";
+   previewDetails.append(previewTitle,preview);
+  }
+  const reviewLabel=document.createElement("label");reviewLabel.className="ary-ai-connector-review";
+  const review=document.createElement("input");review.type="checkbox";
+  const reviewText=document.createElement("span");reviewText.textContent="Saya sudah memeriksa isi dan tujuan tindakan ini.";
+  reviewLabel.append(review,reviewText);
+  const button=document.createElement("button");button.type="button";button.disabled=true;button.textContent="✓ Konfirmasi dan jalankan";
+  review.addEventListener("change",()=>{button.disabled=!review.checked;});
+  const result=document.createElement("small");result.setAttribute("aria-live","polite");
+  button.addEventListener("click",async()=>{
+   button.disabled=true;button.textContent="Memproses…";result.textContent="Meminta layanan konektor…";
+   try{
+    const data=await post("connectors/confirm",{id:pending.id});
+    button.remove();
+    if(data.sent)result.textContent="Email berhasil dikirim.";
+    else if(data.created&&data.issue)result.textContent="Issue berhasil dibuat: "+String(data.issue.url||"");
+    else if(data.created&&data.event)result.textContent="Acara kalender berhasil dibuat: "+String(data.event.htmlLink||data.event.summary||"");
+    else if(data.created&&data.file)result.textContent="File berhasil dibuat di Google Drive: "+String(data.file.url||data.file.name||"");
+    else if(data.updated)result.textContent="Spreadsheet berhasil diperbarui ("+String(data.updatedCells||0)+" sel).";
+    else result.textContent="Aksi konektor berhasil dijalankan.";
+   }catch(error){
+    button.disabled=false;button.textContent="Coba konfirmasi lagi";
+    result.textContent="Aksi belum berhasil: "+String(error.message||"Kesalahan konektor").slice(0,180);
+   }
+  });
+  item.append(summary);if(previewDetails)item.append(previewDetails);item.append(reviewLabel,button,result);row.append(item);
  }
  if(row.querySelector("button"))card.append(row);
 }
@@ -1468,7 +1366,7 @@ async function send(){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);addConnectorConfirmations(response,data.pendingConnectorActions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
@@ -1476,8 +1374,8 @@ async function send(){
     if(data.freeMode&&data.free){free=data.free;updateCredits(data.credits);}
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
-     data.unmetered?"Chat Dasar gratis · tersimpan dalam riwayat.":
-     data.freeMode?"Chat Dasar gratis.":
+     data.unmetered?"Chat gratis · kemampuan terpadu. Tersimpan dalam riwayat.":
+     data.freeMode?"Chat gratis.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.fallbackReason==="FREE_BACKUP_CURRENT_MESSAGE_ONLY"?"Jawaban tersimpan. Model cadangan gratis hanya menerima pesan saat ini, tanpa riwayat atau memori.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
@@ -1686,16 +1584,7 @@ document.addEventListener("keydown",event=>{
 syncModeChooser();
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
-modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();renderModelPicker();updateCredits(credits);updateCost();void saveAiSettings();});
-window.addEventListener("aryanzz:ai-wallet-updated",renderModelPicker);
-window.addEventListener("aryanzz:membership-updated",()=>setTimeout(renderModelPicker,100));
-modelTrigger?.addEventListener("click",()=>openModelPicker(modelMenu?.hidden===true));
-document.addEventListener("pointerdown",event=>{
- if(modelMenu&&!modelMenu.hidden&&!modelPicker?.contains(event.target))closeModelPicker();
-});
-document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&modelMenu&&!modelMenu.hidden){closeModelPicker();modelTrigger?.focus();}
-});
+modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();updateCredits(credits);updateCost();void saveAiSettings();});
 providerChoice.addEventListener("change",()=>{updateCost();void saveAiSettings();});
 $("aryAiProviderSave").addEventListener("click",()=>void saveAiSettings());
 $("aryAiSettingsOpen").addEventListener("click",()=>void openGatewaySettings());
@@ -1729,7 +1618,6 @@ $("aryAiSelectAll")?.addEventListener("click",()=>{
 $("aryAiDeleteSelected")?.addEventListener("click",()=>void deleteSelectedThreads());
 const openMembership=()=>{if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel("membership");};
 $("aryAiBuyCredits").addEventListener("click",openMembership);
-$("aryAiTierUpgrade")?.addEventListener("click",openMembership);
 $("aryAiProfileTopUp").addEventListener("click",openMembership);
 $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
@@ -1744,7 +1632,7 @@ $("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
 $("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});
 document.addEventListener("aryanzz:panel-opened",event=>{
  if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet();}
- else{toggleHistory(false);toggleTools(false);closeModelPicker();$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;closeGatewaySettings();}
+ else{toggleHistory(false);toggleTools(false);$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;closeGatewaySettings();}
 });
 async function init(){
  initTools();showEmpty();updateCost();

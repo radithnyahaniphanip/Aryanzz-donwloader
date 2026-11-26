@@ -4,7 +4,6 @@
  */
 import {providerOf,providerStatus,selectChatProvider,isGatewayOwner,callExternalChat} from "./aryanzz-provider-router.js";
 import {runChatInference} from "./ai-inference.js";
-import {asksAboutAryanzzModels,aryanzzSelfKnowledge} from "./ai-self-knowledge.js";
 import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js";
 import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 import {reserveCredits} from "./ai-enhancements.js";
@@ -105,12 +104,11 @@ export async function handleAryanzzPublicAPI(request,env){
  if(!charged)return reply({ok:false,code:"ARYANZZ_CREDITS_EMPTY",error:"Kredit akun pemilik tidak mencukupi."},402);
  try{
   const maxTokens=Math.max(250,Math.min(2000,Number(body?.max_tokens)||900));
-  const selfKnowledge=asksAboutAryanzzModels(messages.at(-1)?.content)?aryanzzSelfKnowledge(messages.at(-1)?.content):"";
-  const sharedSystem=DOLA_STYLE_PROMPT+" Kamu ARYANZZ AI. Jawab permintaan pengguna secara relevan dan akurat. "+selfKnowledge+" "+SECURITY_POLICY_PROMPT;
-  const answer=provider==="aryanzz"?await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
+  const sharedSystem=DOLA_STYLE_PROMPT+" Jawab permintaan pengguna secara relevan dan akurat. "+SECURITY_POLICY_PROMPT;
+  const answer=provider==="aryanzz"?await runChatInference(env,"@cf/openai/gpt-oss-20b",{
    messages:[{role:"system",content:sharedSystem},...messages],
    max_completion_tokens:maxTokens,temperature:0.4
-  },{fallback:"@cf/google/gemma-4-26b-a4b-it"}):await callExternalChat(env,provider,messages,{system:sharedSystem,maxTokens});
+  },{fallback:null}):await callExternalChat(env,provider,messages,{system:sharedSystem,maxTokens});
   return reply({id:"aryz-"+crypto.randomUUID(),object:"chat.completion",created:Math.floor(Date.now()/1000),
    model:"aryanzz-ai",choices:[{index:0,message:{role:"assistant",content:answer.text},finish_reason:"stop"}],
    usage:{aryanzz_credits:cost},usingFallback:!!answer.fallback});

@@ -17,7 +17,9 @@ const PUBLIC_AUDIO_HOSTS=[
   "audiomack.com","mixcloud.com","spreaker.com","podbean.com",
   "buzzsprout.com","acast.com","simplecast.com","transistor.fm",
   "captivate.fm","substack.com",
-  "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"
+  "tiktok.com","instagram.com","instagr.am","facebook.com","fb.watch","x.com","twitter.com",
+  "threads.net","threads.com","pinterest.com","pin.it","reddit.com","redd.it","snackvideo.com",
+  "capcut.com","bilibili.com","b23.tv","vimeo.com","dailymotion.com","dai.ly"
 ];
 function validatedPublicAudioUrl(value){
   if(typeof value!=="string"||value.length>850)return null;
@@ -87,11 +89,31 @@ function createYoutubeAudioService(options={}){
       job.dir=fs.mkdtempSync(path.join(ROOT,"track-"));
       const url=job.sourceUrl||("https://www.youtube.com/watch?v="+job.videoId);
       const output=path.join(job.dir,job.id+".%(ext)s");
-      const detectedTitle=await execute(["--ignore-config","--no-playlist","--no-warnings","--no-part","--no-overwrites",
+      const extractionArgs=["--ignore-config","--no-playlist","--no-warnings","--no-part","--no-overwrites",
         "--socket-timeout","12","--retries","1","--fragment-retries","1",
         "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
         "-f","bestaudio[ext=m4a]/bestaudio","--extract-audio","--audio-format","mp3",
-        "--audio-quality",job.bitrate+"K","--newline","--print","after_move:%(title)s","-o",output,url],150000,percent=>{job.progress=percent});
+        "--audio-quality",job.bitrate+"K","--newline","--print","after_move:%(title)s","-o",output,url];
+      let detectedTitle="";
+      try{
+        detectedTitle=await execute(extractionArgs,150000,percent=>{job.progress=percent});
+      }catch(firstError){
+        const firstMessage=String(firstError?.message||firstError);
+        const transientSignedStream403=!job.sourceUrl&&/unable to download video data:\s*HTTP Error 403: Forbidden/i.test(firstMessage)&&
+          !/sign in to confirm|login_required|confirm you are not a bot|age.?restricted|private video/i.test(firstMessage);
+        if(!transientSignedStream403)throw firstError;
+        // A single fresh extraction can repair an expired CDN signature. Do not
+        // switch clients, supply cookies, or retry bot/login/private restrictions.
+        fs.rmSync(job.dir,{recursive:true,force:true});
+        fs.mkdirSync(job.dir,{recursive:true,mode:0o700});
+        job.progress=2;
+        try{
+          detectedTitle=await execute(extractionArgs,150000,percent=>{job.progress=Math.max(job.progress,percent)});
+        }catch(secondError){
+          throw new Error("YouTube menolak stream audio setelah satu pemeriksaan ulang (HTTP 403): "+
+            String(secondError?.message||secondError).slice(0,170));
+        }
+      }
       if(detectedTitle.trim())job.title=titleSafe(detectedTitle.trim().split("\n").at(-1));
       const target=path.join(job.dir,job.id+".mp3");
       if(!fs.existsSync(target))throw Error("Provider tidak menghasilkan file MP3.");

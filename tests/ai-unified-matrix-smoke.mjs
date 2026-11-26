@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
-import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,priceForAI,profileOf,effortOf,
+import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,publicUnifiedChatCatalog,priceForAI,profileOf,effortOf,
   canUseProfile,modelRunOptions,tierGenerationBudget,resolveTierExecutionPlan,TIER_OUTPUT_CAPS} from "../src/ai-models.js";
 import {requestedVideoSettings} from "../src/ai-video-options.js";
 import {selectChatProvider,runFederatedChat,providerStatus} from "../src/aryanzz-provider-router.js";
@@ -22,6 +22,14 @@ assert.equal(profileOf("early20"),null,"Retired 2.0 must not be selectable");
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
 assert.equal(catalog.models.filter(p=>p.unlocked).length,13);
 assert.equal(catalog.costs.length,92);
+const unifiedCatalog=publicUnifiedChatCatalog();
+assert.deepEqual(unifiedCatalog.models.map(x=>x.id),["ary22"]);
+assert.equal(unifiedCatalog.models[0].name,"ARYANZZ AI");
+assert.deepEqual(unifiedCatalog.efforts.map(x=>x.id),["high"]);
+assert.equal(unifiedCatalog.efforts[0].label,"Otomatis");
+assert.equal(unifiedCatalog.models[0].unlocked,true);
+assert.ok(!JSON.stringify(unifiedCatalog).match(/topux|arzrall|hxultra|gpt-oss|openai/i),
+ "The public chat catalog must not expose internal model or provider identities.");
 let configurations=0,priceReductions=0;
 const mediaModes=["chat","image","video","voice","music"];
 for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_EFFORTS){
@@ -52,7 +60,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  assert.equal(video.credits,catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id).video);
  // Each mode is validated without invoking paid third-party inference.
  for(const mode of mediaModes){
-  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,Math.min(8,AI_EFFORTS.indexOf(effort)+1));
+  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,0,"Unified ARYANZZ chat never charges Credits for any reasoning depth.");
   if(mode==="image")assert.ok(imagePrice>=5);
   if(mode==="video")assert.ok(video.duration>0);
   if(mode==="voice")assert.match(source("src/ai-studio.js"),/xai\/grok-tts/);
@@ -78,12 +86,14 @@ assert.ok(html.includes('id="aryAiKeyCreate"'));
 assert.ok(html.includes('id="aryAiProviderSave" type="button" hidden'));
 const ui=source("public/ai-studio.js");
 assert.ok(!ui.includes("pembaruan \"+countdown+\" dtk lagi"),"Remove confusing fake retry timers");
-assert.ok(html.includes('id="aryAiModelTrigger"')&&html.includes('id="aryAiModelMenu"'),"Model selection uses a custom in-page picker");
-assert.ok(ui.includes("function renderModelPicker()")&&ui.includes("MODEL_PERIOD_LABELS"),"Model picker groups tiers and explains locked access");
+assert.ok(html.includes('class="ary-ai-unified-strip"'),"Mobile chat shows the compact unified intelligence strip");
+assert.ok(!html.includes('id="aryAiModelTrigger"')&&!html.includes('id="aryAiModelMenu"'),"The cluttered model dropdown is removed");
+assert.ok(!html.includes("Bandingkan kemampuan dan batas model"),"No separate capability comparison or locked tier panel remains");
+assert.ok(ui.includes('modelOption.value="ary22"')&&ui.includes('effortOption.value="high"'),"Every chat uses the same model and automatic reasoning.");
 assert.ok(source("public/ai-composer-plus.css").includes(".ary-ai-model-menu")&&source("public/ai-composer-plus.css").includes("max-height:min(34dvh,270px)"),"Android model menu stays bounded inside the page");
 const releaseManager=source("public/update-manager.js");
 assert.ok(releaseManager.includes("announcePublishedRelease")&&releaseManager.includes("aryanzzReleaseAnnouncement"),"A deployed release announces itself on the live site");
-assert.ok(ui.includes("chatCost=premiumPricing?"));
+assert.ok(ui.includes("const chatCost=0;"),"Every chat message uses the same zero-Credit model regardless of membership.");
 assert.ok(source("integrations/scrapr-bridge/ai-video-stitch.cjs").includes('square=ratio==="1:1"'));
 
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",GROQ_API_KEY:"mock-secret",GEMINI_API_KEY:"mock-secret",
@@ -114,7 +124,10 @@ for(const id of tierIds){
 }
 assert.equal(resolveTierExecutionPlan(profileOf("hourfix"),effortOf("astra-max"),{active:true,period:"monthly",tier:"max"}),null);
 assert.equal(resolveTierExecutionPlan(profileOf("ary22"),effortOf("basic"),{active:false}).maxTokens,1000);
-assert.equal(resolveTierExecutionPlan(profileOf("ary22"),effortOf("high"),{active:false}),null);
+const unifiedHigh=resolveTierExecutionPlan(profileOf("ary22"),effortOf("high"),{active:false});
+assert.ok(unifiedHigh,"The unified chat model must have high reasoning for every account.");
+assert.equal(unifiedHigh.maxTokens,5760);
+assert.equal(unifiedHigh.thinking,"high");
 assert.ok(source("src/ai-studio.js").includes("execution?.maxTokens||tierGenerationBudget"));
 assert.ok(source("src/aryanzz-provider-router.js").includes("Math.min(12000,Number(maxTokens)||1300)"));
 console.log("PASS paid tier generation budgets, authorization and actual provider token ceiling");

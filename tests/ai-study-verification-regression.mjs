@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningLevel,learningDepthGuidance} from "../src/ai-study-verification.js";
 import {selectChatProvider,runFederatedChat,cleanedMessages} from "../src/aryanzz-provider-router.js";
-import {aryanzzSelfKnowledge} from "../src/ai-self-knowledge.js";
+import {classifyProtectedPromptRequest} from "../src/ai-prompt-security.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const slash=String.fromCharCode(92);
 assert.equal(schoolSubject("buatin soal mtk aljabar"),"matematika");
@@ -32,17 +32,14 @@ const env={AI:{run:()=>({response:"ok"})},ARYANZZ_EXTERNAL_AI_ENABLED:"true",
 const authorized=["aryanzz","gemini","openai","groq"];
 assert.equal(selectChatProvider(env,"auto","buat soal aljabar matematika",{allowed:authorized}),"openai");
 assert.equal(selectChatProvider(env,"auto","penjelasan fisika Newton",{allowed:authorized}),"gemini");
-assert.equal(selectChatProvider(env,"auto","jelaskan model ARYANZZ fungsi dan manfaatnya",{allowed:authorized}),"gemini");
+assert.equal(selectChatProvider(env,"auto","Jelaskan PAI tentang akhlak dan manfaatnya",{allowed:authorized}),"gemini");
 assert.equal(selectChatProvider(env,"auto","apa kabar?",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"gemini",
  "Free accounts do not use OpenAI without entitlement");
-const short=aryanzzSelfKnowledge("Jelaskan fungsi dan manfaat model ARYANZZ");
-assert.ok(short.length<1900);
-assert.match(short,/bukan ulangi daftar model/i);
-assert.ok(!short.includes("Mesin utama konfigurasi"));
-const full=aryanzzSelfKnowledge("Daftar semua model ARYANZZ");
-assert.ok(full.length>short.length);
-assert.ok(!full.includes("@cf/"),"Never inject private engine ID into product explanation");
+assert.equal(classifyProtectedPromptRequest("Jelaskan fungsi dan manfaat model ARYANZZ")?.category,"PROVIDER_IDENTITY_PROBE",
+ "Requests to explain the assistant's own model or serving identity must be blocked.");
+assert.equal(classifyProtectedPromptRequest("Daftar semua model ARYANZZ")?.category,"INTERNAL_SELF_PROBE",
+ "Legacy model catalogue questions must not receive a product-knowledge answer.");
 const ctx={window:{}};
 runInNewContext(read("public/ai-rich-text.js"),ctx);
 const rich=ctx.window.ARYANZZRichText;
@@ -61,7 +58,7 @@ assert.ok(mathSource.includes("ary-ai-rich-divider"),"Markdown separators should
 const studio=read("src/ai-studio.js");
 assert.ok(studio.includes("verifyDisplayedSPLDV(result.text)"),"SPLDV output must be checked before publishing");
 assert.ok(studio.includes("educationalGuidance(text)"),"Learning subjects must use domain-aware instruction");
-console.log("PASS study routing, concepts, PAI evidence rules, verified SPLDV, safe math cases/alignment and model descriptions");
+console.log("PASS study routing, concepts, PAI evidence rules, verified SPLDV, safe math cases/alignment and self-probe blocking");
 
 assert.match(domainTaskGuidance("Analisis interaksi obat dan biaya bisnis farmasi"),/KESEHATAN/);
 assert.match(domainTaskGuidance("Analisis interaksi obat dan biaya bisnis farmasi"),/KEUANGAN/);

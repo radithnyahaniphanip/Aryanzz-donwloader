@@ -84,8 +84,173 @@ jobs:
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
         run: npm test
+      - name: Live branch TikTok Photo Mode probe (public link; no download)
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          import worker from "./src/index.js";
+          const source="https://vt.tiktok.com/ZSs683RKe/";
+          const endpoint=new URL("https://aryanzz-branch.test/api/image/extract");
+          endpoint.searchParams.set("url",source);
+          try{
+            const response=await worker.fetch(new Request(endpoint.href,{signal:AbortSignal.timeout(65000)}),{});
+            const data=await response.json().catch(()=>({}));
+            const images=Array.isArray(data.images)?data.images:[];
+            console.log("BRANCH_TIKTOK_PHOTO_PROBE",JSON.stringify({
+              http:response.status,ok:response.ok&&data.ok===true,platform:data.platform||null,
+              title:String(data.title||"").slice(0,180),imageCount:images.length,
+              retryable:data.retryable===true,code:data.code||null,
+              sources:[...new Set(images.map(item=>String(item.source||"").slice(0,40)).filter(Boolean))],
+              diagnostics:data.diagnostics||null,error:String(data.error||"").slice(0,240)
+            }));
+          }catch(error){
+            console.log("BRANCH_TIKTOK_PHOTO_PROBE_ERROR",String(error?.message||error).slice(0,260));
+          }
+          NODE
+
+      - name: Live production TikTok short-link probe (photo/video metadata; no download)
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          const source="https://vt.tiktok.com/ZSs683RKe/";
+          const timeout=ms=>AbortSignal.timeout(ms);
+          const [galleryResult,mediaResult]=await Promise.allSettled([
+            (async()=>{
+              const endpoint=new URL("/api/image/extract",base);
+              endpoint.searchParams.set("url",source);
+              const response=await fetch(endpoint,{signal:timeout(55000),cache:"no-store"});
+              const data=await response.json().catch(()=>({}));
+              const images=Array.isArray(data.images)?data.images:[];
+              return {http:response.status,ok:response.ok&&data.ok===true,platform:data.platform||null,
+                title:String(data.title||"").slice(0,180),imageCount:images.length,
+                imageTypes:[...new Set(images.map(item=>String(item.mimeType||item.type||"").slice(0,40)).filter(Boolean))],
+                error:String(data.error||"").slice(0,220),code:data.code||null,retryable:data.retryable===true,
+                diagnostics:data.diagnostics||null};
+            })(),
+            (async()=>{
+              const response=await fetch(base+"/api/platform/info",{method:"POST",
+                headers:{"content-type":"application/json"},
+                body:JSON.stringify({url:source,expectedPlatform:"tiktok",fast:false}),
+                signal:timeout(60000),cache:"no-store"});
+              const data=await response.json().catch(()=>({}));
+              const formats=Array.isArray(data.formats)?data.formats:[];
+              return {http:response.status,ok:response.ok&&data.ok!==false,platform:data.platform||null,
+                title:String(data.title||"").slice(0,180),providerName:data.providerName||null,
+                provider:data.provider||null,providerReady:data.providerReady===true,
+                contentKind:data.contentKind||null,mediaKinds:Array.isArray(data.mediaKinds)?data.mediaKinds:[],
+                formatCount:formats.length,formats:formats.slice(0,12).map(item=>({mode:item.mode||item.type||null,
+                  ext:item.ext||null,height:Number(item.height)||null,videoOnly:item.videoOnly===true,
+                  verified:item.verified===true,hasDownloadUrl:!!item.downloadUrl,hasPreviewUrl:!!item.previewUrl})),
+                isLive:data.isLive===true,error:String(data.error||data.downloadMessage||"").slice(0,220),
+                diagnostics:Array.isArray(data.diagnostics)?data.diagnostics.slice(0,8):null};
+            })()
+          ]);
+          console.log("LIVE_TIKTOK_PHOTO_PROBE",JSON.stringify(galleryResult.status==="fulfilled"
+            ?galleryResult.value:{ok:false,error:String(galleryResult.reason?.message||galleryResult.reason).slice(0,240)}));
+          console.log("LIVE_TIKTOK_MEDIA_PROBE",JSON.stringify(mediaResult.status==="fulfilled"
+            ?mediaResult.value:{ok:false,error:String(mediaResult.reason?.message||mediaResult.reason).slice(0,240)}));
+          NODE
+
+      - name: Live production Tabola Bale title-search probe (no download)
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
+        continue-on-error: true
+        run: |
+          node --input-type=module <<'NODE'
+          const base="https://aryanzz-donwloader.aryanz.workers.dev";
+          const timeout=ms=>AbortSignal.timeout(ms);
+          try{
+            const response=await fetch(base+"/api/social/search",{method:"POST",
+              headers:{"content-type":"application/json"},
+              body:JSON.stringify({platform:"all",query:"Tabola Bale",mediaType:"video"}),
+              signal:timeout(65000),cache:"no-store"});
+            const data=await response.json().catch(()=>({}));
+            const results=Array.isArray(data.results)?data.results:[];
+            console.log("LIVE_TABOLA_BALE_SEARCH",JSON.stringify({
+              http:response.status,ok:response.ok&&data.ok===true,query:data.query||"Tabola Bale",
+              resultCount:results.length,verifiedCount:Number(data.verifiedCount)||0,
+              searchOnlyCount:Number(data.searchOnlyCount)||0,unavailableCount:Number(data.unavailableCount)||0,
+              fallbackUsed:data.fallbackUsed===true,youtubeFallbackAttempted:data.youtubeFallbackAttempted===true,
+              providerSearchTargetCount:Number(data.platformSearchTargetCount)||0,
+              samples:results.slice(0,12).map(item=>{
+                let host="";try{host=new URL(item.url).hostname}catch{}
+                return {title:String(item.title||"").slice(0,120),platform:item.platform||null,host,
+                  verified:item.verified===true,downloadable:item.downloadable===true,searchOnly:item.searchOnly===true};
+              }),error:String(data.error||"").slice(0,220)
+            }));
+            const candidate=results.find(item=>item&&typeof item.url==="string"&&item.url.startsWith("https://"));
+            if(candidate){
+              const check=await fetch(base+"/api/platform/info",{method:"POST",
+                headers:{"content-type":"application/json"},
+                body:JSON.stringify({url:candidate.url,expectedPlatform:String(candidate.platform||"all"),format:"mp4",fast:false}),
+                signal:timeout(45000),cache:"no-store"});
+              const info=await check.json().catch(()=>({}));
+              const formats=Array.isArray(info.formats)?info.formats:[];
+              console.log("LIVE_TABOLA_BALE_FIRST_RESULT_PROBE",JSON.stringify({
+                http:check.status,ok:check.ok&&info.ok!==false,platform:info.platform||candidate.platform||null,
+                title:String(info.title||candidate.title||"").slice(0,140),providerName:info.providerName||null,
+                providerReady:info.providerReady===true,formatCount:formats.length,
+                formats:formats.slice(0,12).map(item=>({mode:item.mode||item.type||null,ext:item.ext||null,
+                  height:Number(item.height)||null,videoOnly:item.videoOnly===true,
+                  hasDownloadUrl:!!item.downloadUrl,hasPreviewUrl:!!item.previewUrl})),
+                error:String(info.error||info.downloadMessage||"").slice(0,220)
+              }));
+              const match=candidate.url.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+              if(match){
+                const qualityResponse=await fetch(base+"/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(match[1]),
+                  {signal:timeout(50000),cache:"no-store"});
+                const qualityData=await qualityResponse.json().catch(()=>({}));
+                console.log("LIVE_TABOLA_BALE_RAILWAY_MP4_QUALITIES",JSON.stringify({
+                  http:qualityResponse.status,ok:qualityResponse.ok&&qualityData.ok!==false,
+                  videoId:match[1],heights:Array.isArray(qualityData.heights)?qualityData.heights:[],
+                  provider:qualityData.provider||qualityData.providerName||null,
+                  code:qualityData.code||null,retryable:qualityData.retryable===true,
+                  reason:String(qualityData.reason||qualityData.error||"").slice(0,260)
+                }));
+              }else console.log("LIVE_TABOLA_BALE_RAILWAY_MP4_QUALITIES",JSON.stringify({ok:false,error:"Video ID YouTube tidak ditemukan pada kandidat pertama."}));
+            }else console.log("LIVE_TABOLA_BALE_FIRST_RESULT_PROBE",JSON.stringify({ok:false,error:"Pencarian tidak mengembalikan tautan HTTPS untuk diperiksa."}));
+            const youtubeCandidate=results.find(item=>{
+              if(!item||typeof item.url!=="string")return false;
+              try{return item.platform==="youtube"||["youtube.com","www.youtube.com","youtu.be","music.youtube.com"].includes(new URL(item.url).hostname)}catch{return false}
+            });
+            if(youtubeCandidate){
+              const youtubeCheck=await fetch(base+"/api/platform/info",{method:"POST",
+                headers:{"content-type":"application/json"},
+                body:JSON.stringify({url:youtubeCandidate.url,expectedPlatform:"youtube",format:"mp4",fast:false}),
+                signal:timeout(45000),cache:"no-store"});
+              const youtubeInfo=await youtubeCheck.json().catch(()=>({}));
+              const youtubeFormats=Array.isArray(youtubeInfo.formats)?youtubeInfo.formats:[];
+              console.log("LIVE_TABOLA_BALE_YOUTUBE_RESULT_PROBE",JSON.stringify({
+                http:youtubeCheck.status,ok:youtubeCheck.ok&&youtubeInfo.ok!==false,
+                title:String(youtubeInfo.title||youtubeCandidate.title||"").slice(0,140),
+                providerName:youtubeInfo.providerName||null,providerReady:youtubeInfo.providerReady===true,
+                formatCount:youtubeFormats.length,
+                mp4Formats:youtubeFormats.filter(item=>item.mode==="video"&&String(item.ext||"").toLowerCase()==="mp4")
+                  .slice(0,8).map(item=>({height:Number(item.height)||null,videoOnly:item.videoOnly===true,hasDownloadUrl:!!item.downloadUrl})),
+                error:String(youtubeInfo.error||youtubeInfo.downloadMessage||"").slice(0,220)
+              }));
+              const youtubeMatch=youtubeCandidate.url.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([A-Za-z0-9_-]{11})/);
+              if(youtubeMatch){
+                const qualityResponse=await fetch(base+"/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(youtubeMatch[1]),
+                  {signal:timeout(50000),cache:"no-store"});
+                const qualityData=await qualityResponse.json().catch(()=>({}));
+                console.log("LIVE_TABOLA_BALE_YOUTUBE_RAILWAY_QUALITIES",JSON.stringify({
+                  http:qualityResponse.status,ok:qualityResponse.ok&&qualityData.ok!==false,
+                  videoId:youtubeMatch[1],heights:Array.isArray(qualityData.heights)?qualityData.heights:[],
+                  code:qualityData.code||null,retryable:qualityData.retryable===true,
+                  reason:String(qualityData.reason||qualityData.error||"").slice(0,260)
+                }));
+              }
+            }else console.log("LIVE_TABOLA_BALE_YOUTUBE_RESULT_PROBE",JSON.stringify({ok:false,error:"Tidak ada kandidat YouTube pada hasil Tabola Bale."}));
+          }catch(error){
+            console.log("LIVE_TABOLA_BALE_SEARCH_ERROR",String(error?.message||error).slice(0,260));
+          }
+          NODE
+
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -199,7 +364,7 @@ jobs:
           NODE
 
       - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -285,7 +450,7 @@ jobs:
           NODE
 
       - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 408
+        if: always() && github.event_name == 'pull_request' && (github.event.pull_request.number == 408 || github.event.pull_request.number == 416)
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -299,9 +464,11 @@ jobs:
           import {spawnSync} from "node:child_process";
           const account=process.env.CLOUDFLARE_ACCOUNT_ID;
           const deployToken=process.env.CLOUDFLARE_API_TOKEN;
-          const token=process.env.CLOUDFLARE_BUILDS_API_TOKEN||deployToken;
-          if(!account||!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment credentials");process.exit(0);}
-          console.log("CF_BUILDS_TOKEN_SOURCE",process.env.CLOUDFLARE_BUILDS_API_TOKEN?"dedicated-user-scoped-token":"existing-deployment-token");
+          const token=process.env.CLOUDFLARE_BUILDS_API_TOKEN;
+          if(!account){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing Cloudflare account id");process.exit(0);}
+          if(!deployToken&&!token){console.log("CF_BUILD_DIAGNOSTICS_SKIPPED missing deployment and Builds API credentials");process.exit(0);}
+          if(token)console.log("CF_BUILDS_TOKEN_SOURCE","user-scoped-token");
+          else console.log("CF_BUILD_API_SKIPPED","Set CLOUDFLARE_BUILDS_API_TOKEN to a user-scoped token with Workers Builds Configuration Edit and Workers Scripts Read; account-scoped deployment tokens are not accepted by the Builds API.");
           const builds=new Set([
             "8144c671-1d64-420b-8912-f40f968743bd"
           ]);
@@ -324,7 +491,7 @@ jobs:
               console.log("CF_BUILD_ID_DISCOVERY",JSON.stringify({http:response.status,discovered,total:builds.size}));
             }catch(error){console.log("CF_BUILD_ID_DISCOVERY_ERROR",String(error?.name||"Error").slice(0,60));}
           }
-          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
+          const headers=token?{Authorization:"Bearer "+token,Accept:"application/json"}:null;
           const redact=value=>String(value??"")
             .replace(/Bearer\s+[^\s"'<>]+/gi,"Bearer [REDACTED]")
             .replace(/((?:API[_-]?KEY|TOKEN|SECRET|PASSWORD|COOKIE|AUTHORIZATION)\s*[:=]\s*)[^\s,;]+/gi,"$1[REDACTED]")
@@ -340,7 +507,7 @@ jobs:
               for(const line of selected)console.log("CF_WRANGLER_"+label+"_DETAIL",redact(line));
             }
           }
-          for(const id of builds){
+          if(token)for(const id of builds){
             const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+id;
             try{
               const metaResponse=await fetch(base,{headers,signal:AbortSignal.timeout(15000)});
@@ -478,9 +645,17 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ARYANZZ_CONNECTOR_ENCRYPTION_KEY: ${{ secrets.ARYANZZ_CONNECTOR_ENCRYPTION_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GITHUB_OAUTH_CLIENT_ID: ${{ secrets.GITHUB_OAUTH_CLIENT_ID }}
+          GITHUB_OAUTH_CLIENT_SECRET: ${{ secrets.GITHUB_OAUTH_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY; do
+          if [ -n "$ARYANZZ_CONNECTOR_ENCRYPTION_KEY" ]; then
+            node -e 'const value=process.env.ARYANZZ_CONNECTOR_ENCRYPTION_KEY; const bytes=/^[a-f0-9]{64}$/i.test(value)?Buffer.from(value,"hex"):Buffer.from(value,"base64"); if(bytes.length!==32)throw new Error("ARYANZZ_CONNECTOR_ENCRYPTION_KEY must decode to exactly 32 bytes.");'
+          fi
+          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ARYANZZ_CONNECTOR_ENCRYPTION_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GITHUB_OAUTH_CLIENT_ID GITHUB_OAUTH_CLIENT_SECRET; do
             value="$(printenv "$name" || true)"
             if [ -n "$value" ]; then
               # Cloudflare may transiently return 10500 on a secret update.
@@ -538,6 +713,29 @@ jobs:
           node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' |
             wrangler secret put AUTH_SESSION_SECRET >/dev/null
           echo "Created a persistent AUTH_SESSION_SECRET directly in Cloudflare."
+      - name: Provision persistent connector encryption key when absent
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ARYANZZ_CONNECTOR_ENCRYPTION_KEY: ${{ secrets.ARYANZZ_CONNECTOR_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ARYANZZ_CONNECTOR_ENCRYPTION_KEY" ]; then
+            echo "Connector encryption key supplied from GitHub Actions and synchronized."
+            exit 0
+          fi
+          if ! secret_names="$(wrangler secret list --format json 2>/dev/null)" ||
+             ! printf '%s' "$secret_names" | jq -e 'type == "array"' >/dev/null; then
+            echo "::error::Cannot safely inspect existing Worker secrets. Refusing to generate or rotate the connector encryption key."
+            exit 1
+          fi
+          if printf '%s' "$secret_names" | jq -e '.[] | select(.name == "ARYANZZ_CONNECTOR_ENCRYPTION_KEY")' >/dev/null; then
+            echo "Existing connector encryption key found; preserving it unchanged."
+            exit 0
+          fi
+          node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))' |
+            wrangler secret put ARYANZZ_CONNECTOR_ENCRYPTION_KEY >/dev/null
+          echo "Created a persistent 32-byte connector encryption key directly in Cloudflare."
       - name: Recover missing Turnstile secret through Cloudflare API
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

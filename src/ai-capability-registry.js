@@ -1,4 +1,4 @@
-/* Shared capability registry for all 15 ARYANZZ profiles.
+/* Shared capability registry for the unified ARYANZZ assistant and its media tools.
  * Availability describes implementation/configuration, not proof of live provider success.
  * This registry cannot grant permissions or execute arbitrary tools.
  */
@@ -308,29 +308,65 @@ export function capabilityCatalog(env={}){
   let status=kind==="planned"?"planned":kind==="partial"?"partial":kind==="local"?"implemented":
    kind==="chat"?(chat?"configured":"unconfigured"):kind==="web"?(web?"configured":"unconfigured"):
    kind==="vision"||kind==="image"?(ai?"configured":"unconfigured"):"unconfigured";
-  return {id,name,kind,description,prompt,status,requiresAccess:kind==="chat"||kind==="image"||kind==="vision"||kind==="web",liveVerified:false};
+  // The connector runtime now provides limited GitHub actions, Google Workspace
+  // adapters and a confirmation-gated work planner. These groups are partial,
+  // never represented as fully autonomous or universally connected.
+  if(["codex","work","plugins"].includes(id))status="partial";
+  return {id,name,kind,description,prompt,status,requiresAccess:kind==="chat"||kind==="image"||kind==="vision"||kind==="web"||id==="plugins"||id==="codex",liveVerified:false};
  });
 }
 const matchers={
- language:/\b(translate|terjemah|bahasa|slang|gaul)\b/i,
- reasoning:/\b(analisis|strategi|logika|bandingkan|risiko|hitung|matematika)\b/i,
- emotional:/\b(curhat|perasaan|sedih|hubungan|pacar|konflik)\b/i,
- study:/\b(soal|belajar|ujian|kuis|tutor|pelajaran)\b/i,
- search:/\b(terbaru|terkini|sumber|berita|riset)\b/i,
- coding:/\b(kode|coding|html|javascript|python|java|sql|debug|program)\b/i,
- software:/\b(arsitektur|bug|deploy|refactor|build|api|database)\b/i,
- design:/\b(desain|poster|logo|storyboard|thumbnail|ilustrasi)\b/i,
- document:/\b(dokumen|pdf|docx|proposal|laporan|surat)\b/i,
- spreadsheet:/\b(xlsx|excel|spreadsheet|csv|anggaran)\b/i,
- presentation:/\b(pptx|powerpoint|presentasi|slide)\b/i,
- data:/\b(dataset|statistik|regresi|korelasi|forecast)\b/i,
- visualization:/\b(grafik|diagram|interaktif|dashboard)\b/i,
- memory:/\b(sebelumnya|tadi|lanjutkan|ingat)\b/i,
- qa:/\b(verifikasi|validasi|periksa|audit)\b/i
+ language:/\b(translate|terjemah|bahasa|slang|gaul|grammar|linguistik)\b/i,
+ reasoning:/\b(analisis|strategi|logika|bandingkan|risiko|hitung|matematika|argumen|keputusan)\b/i,
+ adaptive:/\b(sederhana|simple|singkat|detail|mendalam|gaya|tone|formal|santai|sesuaikan)\b/i,
+ emotional:/\b(curhat|perasaan|sedih|hubungan|pacar|konflik|cemas|stres|dukungan)\b/i,
+ knowledge:/\b(jelaskan|apa itu|pengertian|sejarah|konsep|teori|mengapa|bagaimana)\b/i,
+ study:/\b(soal|belajar|ujian|kuis|tutor|pelajaran|materi|latihan|siswa)\b/i,
+ search:/\b(terbaru|terkini|sumber|berita|cari di web|search online|internet)\b/i,
+ research:/\b(riset mendalam|deep research|literature review|tinjauan pustaka|systematic review|kajian komprehensif)\b/i,
+ realtime:/\b(sekarang|hari ini|live|real.?time|cuaca|kurs|nilai tukar|jadwal pertandingan|skor langsung)\b/i,
+ coding:/\b(kode|coding|html|javascript|python|java|sql|debug|program|script)\b/i,
+ software:/\b(arsitektur|bug|deploy|refactor|build|api|database|backend|frontend|aplikasi)\b/i,
+ codex:/\b(repository|repo|github|pull request|commit|branch|codebase|source tree)\b/i,
+ vision:/\b(gambar|foto|screenshot|tangkapan layar|baca gambar|ocr|visual input)\b/i,
+ image:/\b(buat gambar|generate image|gambar ai|ilustrasi|render gambar|image generation)\b/i,
+ design:/\b(desain|poster|logo|storyboard|thumbnail|branding|layout|mockup)\b/i,
+ voice:/\b(voice.?over|suara|speech|tts|narasi mp3|audio bicara|text to speech)\b/i,
+ video:/\b(video|animasi|motion|clip|mp4|video generator|video ai)\b/i,
+ files:/\b(lampiran|file|berkas|upload|unggah|unduh|buka dokumen|baca pdf)\b/i,
+ processing:/\b(konversi|convert|compress|kompres|ekstrak|merge|gabung file|ocr|zip|unzip)\b/i,
+ document:/\b(dokumen|pdf|docx|proposal|laporan|surat|word)\b/i,
+ spreadsheet:/\b(xlsx|excel|spreadsheet|csv|anggaran|lembar kerja)\b/i,
+ presentation:/\b(pptx|powerpoint|presentasi|slide|deck)\b/i,
+ data:/\b(dataset|statistik|regresi|korelasi|forecast|analisis data|dataframe)\b/i,
+ visualization:/\b(grafik|diagram|interaktif|dashboard|plot|visualisasi data)\b/i,
+ memory:/\b(sebelumnya|tadi|lanjutkan|ingat|memori|memory|preferensi)\b/i,
+ personality:/\b(persona|kepribadian|gaya bicara|karakter ai|tone of voice)\b/i,
+ work:/\b(kerjakan|selesaikan|end.?to.?end|multi.?step|beberapa tahap|proyek ini|lanjutkan progress)\b/i,
+ computer:/\b(komputer|browser use|computer use|klik situs|isi formulir|navigasi web|screen control)\b/i,
+ automations:/\b(otomatisasi|automation|pengingat|reminder|jadwalkan rutin|setiap hari|setiap minggu)\b/i,
+ "always-on":/\b(always.?on|agen latar belakang|background agent|pantau terus|monitor terus)\b/i,
+ orchestration:/\b(orkestrasi|orchestration|jalankan alat|tool call|multi.?tool|workflow|eksekusi aksi)\b/i,
+ plugins:/\b(connector|konektor|plugin|integrasi akun|hubungkan akun|gmail|google drive|github|slack|notion)\b/i,
+ skills:/\b(skill|skills|keahlian ai|preferensi kerja|instruksi personal)\b/i,
+ custom:/\b(asisten kustom|custom assistant|custom ai|buat agen|buat assistant)\b/i,
+ ux:/\b(ui|ux|antarmuka|tampilan|aksesibilitas|responsif|mobile layout)\b/i,
+ safety:/\b(keamanan|security|privasi|permission|izin akses|rahasia|token|password|risiko keselamatan)\b/i,
+ qa:/\b(verifikasi|validasi|periksa|audit|test|testing|regression|quality assurance)\b/i
 };
-export function capabilityTaskGuidance(prompt){
+export const UNIVERSAL_INTELLIGENCE_GROUP_IDS=Object.freeze(definitions.map(row=>row[0]));
+export const CAPABILITY_MATCHER_IDS=Object.freeze(Object.keys(matchers));
+export function capabilityTaskGuidance(prompt,env={}){
  const text=String(prompt||"");
- const ids=Object.keys(matchers).filter(id=>matchers[id].test(text)).slice(0,4);
+ const ids=CAPABILITY_MATCHER_IDS.filter(id=>matchers[id].test(text)).slice(0,12);
  if(!ids.length)return "";
- return "\nPanduan kemampuan yang relevan (bukan izin alat): "+definitions.filter(row=>ids.includes(row[0])).map(row=>row[5]).filter(Boolean).join(" ")+"\n";
+ const catalog=capabilityCatalog(env),statusById=new Map(catalog.map(item=>[item.id,item]));
+ const rows=definitions.filter(row=>ids.includes(row[0])).map(row=>{
+  const item=statusById.get(row[0]),status=item?.status||"unconfigured";
+  const instruction=row[5]||row[3]||"Kerjakan sesuai kemampuan yang benar-benar tersedia.";
+  return item.name+" ["+status+"]: "+instruction;
+ });
+ return "\nPanduan Universal Intelligence yang relevan (status aktual, bukan janji fitur):\n"+
+  rows.join("\n")+
+  "\nJika status planned, jelaskan belum tersedia dan jangan mengaku telah menjalankan aksi. Jika partial, gunakan hanya fungsi yang benar-benar ada. Status configured/implemented juga bukan bukti bahwa setiap permintaan berhasil; verifikasi hasil sebelum menyatakan selesai. Panduan ini tidak memberikan izin konektor atau akses akun.\n";
 }

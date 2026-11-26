@@ -10,7 +10,7 @@ const html=get("public/index.html"),css=get("public/ai-composer-plus.css"),
  server=get("src/ai-studio.js"),plugin=get("public/ai-plugin-hub.js"),
  notes=get("public/notifications.js"),worker=get("public/sw.js");
 for(const id of ["aryAiComposerPlus","aryAiComposerPlusMenu","aryAiPlusCamera","aryAiPlusPhoto","aryAiPlusFile",
- "aryAiPlusPlugin","aryAiPlusThink","aryAiCameraInput","aryAiPhotoInput","aryAiFileInput","aryAiThinkingPanel","aryAiAttachmentChip"])
+ "aryAiPlusPlugin","aryAiCameraInput","aryAiPhotoInput","aryAiFileInput","aryAiAttachmentChip"])
  assert.ok(html.includes('id="'+id+'"'),"Missing real composer control: "+id);
 assert.ok(html.includes("/ai-composer-plus.js?v=")&&html.includes("/ai-composer-plus.css?v="));
 assert.ok(worker.includes("/ai-composer-plus.js?v=")&&worker.includes("/ai-composer-plus.css?v="));
@@ -19,9 +19,11 @@ assert.ok(plus.includes("ARYANZZDocumentImport?.parse")&&plus.includes("fromUplo
 assert.ok(get("public/ai-document-import.js").includes("DecompressionStream")&&get("src/ai-pdf-extract.js").includes("application/pdf"),
  "Office ZIP and PDF parsing must use real file readers rather than guessing the content");
 assert.ok(plus.includes("window.ARYANZZComposerAttachment=Object.freeze"),"Photo attachment must remain memory-only");
-assert.ok(plus.includes('control.dispatchEvent(new Event("change"'),"Thinking menu must use real effort selector");
-for(const level of ["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"])
- assert.ok(html.includes('value="'+level+'"'),"Seven effort levels must be selectable subject to existing access gates");
+assert.ok(!plus.includes("moveControls")&&!plus.includes("aryAiPlusThink"),"Legacy tiered thinking picker must not return");
+assert.ok(html.includes('id="aryAiModel"')&&html.includes('value="ary22"')&&html.includes('id="aryAiEffort"')&&html.includes('value="high"'),
+ "The unified composer must keep one server-selected model and automatic reasoning setting.");
+assert.ok(!html.includes('id="aryAiPlusThink"')&&!html.includes('id="aryAiThinkingPanel"'),
+ "No separate reasoning-tier menu is visible or accessible in the composer.");
 assert.ok(css.includes("#aryAiComposerPlus")||css.includes(".ary-ai-composer-plus"));
 assert.ok(css.includes("#aryAiPlugins .ary-plugin-text small{display:none!important}"),"Plugin subtitles hidden");
 assert.ok(!plugin.includes("label.append(name,sub)"),"Plugin entry contains only name + icon");
@@ -38,4 +40,4 @@ const unauth=await handleAIStudio(new Request("https://aryanzz.test/api/ai/visio
 assert.equal(unauth.status,401,"Camera analysis requires account session, not arbitrary anonymous API calls");
 assert.ok(notes.includes("ARYANZZ diperbarui")&&notes.includes("Fitur terdampak:"));
 assert.ok(!notes.includes('countdown.className="ary-notif-countdown"'),"No 20-minute deletion countdown rendered");
-console.log("PASS ARYANZZ plus menu: camera/photo compress, text-file extraction, Plugin, 7 efforts, server vision auth/refund, readable release digest");
+console.log("PASS ARYANZZ plus menu: camera/photo compress, text-file extraction, Plugin, automatic reasoning, server vision auth/refund, readable release digest");

@@ -1,10 +1,9 @@
 /*
- * ARYANZZ models are branded product profiles backed by actual Cloudflare models,
- * not separately trained proprietary networks. Availability and billing depend on
- * the owner's Cloudflare account. The model is picked on the SERVER.
- *
- * Model access depends on BOTH billing period and membership tier. Higher
- * paid plans retain access to lower models; free chat uses ARYANZZ 2.2 Basic.
+ * ARYANZZ product profiles are server-side execution configurations backed by
+ * actual provider models, not separately trained proprietary networks.
+ * Public chat always uses one server-selected model and automatic reasoning;
+ * membership and Credits do not change chat language, model or depth.
+ * Paid access remains relevant to separately billed media and owner tools.
  */
 export const BASIC_EFFORT=Object.freeze({id:"basic",label:"Dasar (Gratis)",factor:1,output:650,steps:4,detail:"Percakapan dasar, tanpa tingkat penalaran berbayar"});
 export const AI_EFFORTS=Object.freeze([
@@ -16,7 +15,7 @@ export const AI_EFFORTS=Object.freeze([
  {id:"ultra-extreme",label:"Ultra Extreme",factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
  {id:"astra-max",label:"Astra Max",factor:12,output:7600,steps:8,detail:"Analisis mendalam dengan revisi dan verifikasi konsistensi"}
 ]);
-// One featured model for every paid period × tier, exactly as advertised.
+// Internal media/owner execution profiles. These are not public chat tiers.
 export const AI_PLAN_MODELS=Object.freeze({
  weekly:Object.freeze({starter:"topux",pro:"arzrall",ultra:"ox30",max:"tirl36"}),
  monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
@@ -28,12 +27,12 @@ const tierForProfile=(id,period)=>{
 };
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
-// Basic chat is free; advanced efforts require active membership and credits.
+// The public chat profile is unified; media execution profiles keep separate access rules.
 export const UNMETERED_CHAT_MODELS=Object.freeze(["ary22"]);
 export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
 export const AI_PROFILES=Object.freeze([
  create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
-  "Satu model Dasar gratis untuk chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat. Penalaran lanjutan serta media memakai hak akses dan Credits.",{freeChat:true}),
+  "Satu model terpadu untuk seluruh percakapan, bahasa, analisis, belajar, kode dan dokumen. Chat selalu gratis dengan penalaran otomatis; media memakai hak akses dan Credits tersendiri.",{freeChat:true}),
  create("topux","ARYANZZ 2.4 Topux","weekly",1,5,"@cf/zai-org/glm-4.7-flash",
   "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
  create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
@@ -71,7 +70,11 @@ export const periodRankOf=period=>({free:0,weekly:1,monthly:2,yearly:3})[period]
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
 export const effortOf=id=>id==="basic"?BASIC_EFFORT:AI_EFFORTS.find(e=>e.id===id)||null;
 export function canUseChatEffort(profile,effort,entitlement={}){
- return canUseProfile(profile,entitlement)&&!!effort&&(effort.id==="basic"?isUnmeteredChatProfile(profile):entitlement.active===true);
+ if(!canUseProfile(profile,entitlement)||!effort)return false;
+ // Basic effort belongs to the free unified profile. Paid execution profiles
+ // expose only their seven paid effort levels; media permissions are separate.
+ if(isUnmeteredChatProfile(profile))return true;
+ return effort.id!=="basic"&&entitlement.active===true;
 }
 export function canUseProfile(profile,entitlement={}){
  if(!profile)return false;
@@ -101,11 +104,9 @@ export function priceForAI(profile,effort,kind){
  if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
  if(kind==="chat"&&isUnmeteredChatProfile(profile)){
-  // Basic is free; all other effort levels require membership and credits.
-  if(effort.id==="basic")return 0;
-  if(effort.id==="low")return 1;
-  const effortIndex=Math.max(1,AI_EFFORTS.findIndex(e=>e.id===effort.id));
-  return Math.min(8,effortIndex+1);
+  // One unified chat profile: every account and automatic depth is free.
+  // Image/video/voice/music billing remains separate from text chat.
+  return 0;
  }
  const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
  const premiumStart=AI_PROFILES.findIndex(item=>item.id==="hxultra49");
@@ -126,9 +127,20 @@ export function publicAiCatalog(entitlement={active:false,tier:"free",period:"fr
   access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
    featuredModelId:state.active?featuredAiProfile(state):"ary22",cumulative:true}};
 }
+// The public chat product exposes one consistent model. Internal media profiles
+// remain server-side implementation details and are never offered as chat tiers.
+export function publicUnifiedChatCatalog(){
+ return {
+  models:[{id:"ary22",name:"ARYANZZ AI",minPeriod:"free",minTier:"free",freeChat:true,unlocked:true,
+   description:"Satu model terpadu untuk percakapan, bahasa, analisis, belajar, kode, dokumen, dan tugas kompleks."}],
+  efforts:[{id:"high",label:"Otomatis",unlocked:true,detail:"Kedalaman pemrosesan menyesuaikan kebutuhan tugas secara otomatis."}],
+  guides:[],costs:[],
+  access:{period:"unified",tier:"unified",featuredModelId:"ary22",cumulative:true}
+ };
+}
 // The branded tiers share the real provider models. These budgets are ceilings,
 // not guarantees of output length, upstream quota, or successful verification.
-export const TIER_OUTPUT_CAPS=Object.freeze({throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
+export const TIER_OUTPUT_CAPS=Object.freeze({ary22:12000,throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
 export function tierGenerationBudget(profile,effort,{quickTask=false,codeTask=false}={}){
  if(!profile||!effort)return 0;
  if(effort.id==="basic")return codeTask?1200:1000;
@@ -215,7 +227,7 @@ export function modelCapabilityGuide(profile,effort,entitlement={}){
  return {model:profile.id,effort:effort.id,allowed,use:guide.use,limit:guide.limit,
   nextEffort:guide.next,chatCredits:priceForAI(profile,effort,"chat"),
   outputBudget:requested,codeBudget:tierGenerationBudget(profile,effort,{codeTask:true}),
-  researchPages:researchPageBudget(effort),requiresMembership:effort.id!=="basic"||!isUnmeteredChatProfile(profile),
+  researchPages:researchPageBudget(effort),requiresMembership:!isUnmeteredChatProfile(profile),
   minimumPlan:{period:profile.minPeriod,tier:profile.minTier},
   mediaSeparate:true,providerDependent:true};
 }

@@ -41,9 +41,12 @@ assert.ok(!html.includes('id="aryAiWeb"'),"Web search checkbox must be removed")
 assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidden client-side search toggle allowed");
 assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit web flag");
 assert.ok(api.includes("researchLookup(searchCurrentWeb,env,text,effort,prior)"),"Web auto lookup must route into chat");
-assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
+assert.ok(html.includes('class="ary-ai-unified-strip"')&&html.includes("OTOMATIS"),
+ "Unified chat UI must communicate automatic reasoning without a web-search toggle");
 assert.ok(!html.includes("pencarian web opsional"),"Web search is automatic, not an optional manual setting");
-assert.ok(html.includes('id="aryAiAdvancedSummary">2.2 · Dasar'),"Initial AI summary must not advertise locked models");
+assert.ok(html.includes('id="aryAiModel"')&&html.includes('<option value="ary22" selected>ARYANZZ AI</option>')&&
+ html.includes('id="aryAiEffort"')&&html.includes('<option value="high" selected>Otomatis</option>'),
+ "Initial chat UI must expose only the unified model and automatic reasoning");
 assert.ok(client.includes("www.youtube-nocookie.com/embed/"),"Official YouTube playback must be embedded, not extracted");
 assert.ok(client.includes("https://open.spotify.com/embed/"),"Spotify playback uses official embed");
 assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
