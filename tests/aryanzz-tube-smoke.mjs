@@ -233,6 +233,12 @@ assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
+const serverSelector = donghua.match(/private static final String SERVER_SELECTOR =\\s*"([^"]+)"/)?.[1] || "";
+assert.ok(serverSelector.includes("#playeroptionsul li") && !serverSelector.includes("[data-src]") && !serverSelector.includes("[data-url]")
+  && donghua.includes("return !!url||/server|player|mirror|embed/i.test(label)"),
+  "Donghua server detection must ignore unrelated lazy-loaded images and keep only actual server/player options");
+assert.ok(donghua.includes('requestHeaders.put("Referer", initialTarget)') && donghua.includes("playerWebView.loadUrl(source, requestHeaders)"),
+  "External episode players must receive the source-page referer when opened in the in-app WebView");
 assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
   donghua.includes('enterRatioFullscreen(false)') &&
   donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
@@ -261,7 +267,7 @@ assert.ok(animePlayer.includes('enterRatioFullscreen(true)') &&
   animePlayer.includes('SCREEN_ORIENTATION_PORTRAIT') &&
   animePlayer.includes('exitFullscreen()'),
   "Direct video player must use the same orientation-aware 16:9 and 9:16 fullscreen behavior");
-assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source);') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
+assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source, requestHeaders)') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
 
 
 for (const feature of [
