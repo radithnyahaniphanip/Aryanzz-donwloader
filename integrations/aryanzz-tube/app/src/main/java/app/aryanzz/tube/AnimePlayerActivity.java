@@ -202,7 +202,7 @@ public class AnimePlayerActivity extends Activity {
 
                 @Override
                 public void onPlayerError(PlaybackException error) {
-                    status.setText("Video tidak dapat diputar. Periksa koneksi atau pilih sumber resmi lain.");
+                    status.setText("Video tidak dapat diputar (" + error.getErrorCodeName() + "). Coba ulang atau kembali untuk memilih server lain.");
                     View retry = (View) details.getTag();
                     if (retry != null) retry.setVisibility(View.VISIBLE);
                 }
@@ -217,7 +217,7 @@ public class AnimePlayerActivity extends Activity {
                 item.setMimeType(MimeTypes.APPLICATION_M3U8);
             } else if (lowerPath.endsWith(".mpd")) {
                 item.setMimeType(MimeTypes.APPLICATION_MPD);
-            } else if (lowerPath.endsWith(".mp4") || lowerPath.endsWith(".m4v")) {
+            } else if (lowerPath.endsWith(".mp4") || lowerPath.endsWith(".m4v") || lowerQuery.contains("format=mp4") || lowerQuery.contains("mime=video/mp4") || lowerQuery.contains("mime=video%2fmp4")) {
                 item.setMimeType(MimeTypes.VIDEO_MP4);
             }
 
