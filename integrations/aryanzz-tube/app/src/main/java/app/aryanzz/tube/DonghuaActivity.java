@@ -637,7 +637,7 @@ public class DonghuaActivity extends Activity {
                 webView.setVisibility(View.INVISIBLE);
                 if (playerWebView != null) {
                     playerWebView.setVisibility(View.VISIBLE);
-                    showPlayerUnavailable("Server video belum memberikan pemutar yang dapat dibuka. Coba muat ulang atau pilih server lain jika tersedia.");
+                    showPlayerUnavailable("Sumber video belum memberikan pemutar yang dapat dibuka. Coba muat ulang beberapa saat lagi.");
                 }
             }
         });
@@ -740,7 +740,7 @@ public class DonghuaActivity extends Activity {
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
-        if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (selectedServer + 1) + "…");
+        if (playerStatus != null) playerStatus.setText("Menghubungkan ke pemutar…");
         webView.setVisibility(View.INVISIBLE);
         playerWebView.setVisibility(View.VISIBLE);
         playerWebView.stopLoading();
@@ -797,10 +797,13 @@ public class DonghuaActivity extends Activity {
                 + "if(video&&!source){var sourceNode=video.querySelector('source[src]');if(sourceNode)source=sourceNode.src||sourceNode.getAttribute('src')||'';}"
                 + "var mediaType=video?(video.getAttribute('type')||''):'';"
                 + "if(video&&!mediaType){var typeNode=video.querySelector('source[type]');if(typeNode)mediaType=typeNode.getAttribute('type')||'';}"
+                + "var frameSrc=frame?(frame.getAttribute('src')||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||''):'';"
+                + "var frameHost='';try{frameHost=new URL(frameSrc,location.href).hostname||'';}catch(e){}"
                 + "var title=document.title||'';var text=title+' '+body;"
                 + "var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(text);"
-                + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text);"
-                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
+                + "var blockedNotice=/bookmark.{0,50}domain|domain utama|domain terbaru|domain baru|website.{0,40}(terblokir|diblokir)|akses.{0,40}(terblokir|diblokir)|blocked domain/i.test(text)"
+                + "||/(^|\\.)anichin\\.care$/i.test(frameHost)||/anichin\\.care/i.test(frameSrc);"
+                + "return JSON.stringify({notFound:notFound,blockedNotice:blockedNotice,video:!!video,frame:!!frame,frameSrc:frameSrc,frameHost:frameHost,ready:!!(video&&video.readyState>=1),title:title,mediaUrl:source,mediaMime:mediaType});})()";
         view.evaluateJavascript(script, value -> {
             if (isFinishing() || token != playerAttemptToken) return;
             try {
