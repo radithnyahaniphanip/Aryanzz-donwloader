@@ -227,6 +227,23 @@ assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
+assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
+  donghua.includes('enterRatioFullscreen(false)') &&
+  donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
+  donghua.includes('SCREEN_ORIENTATION_PORTRAIT') &&
+  donghua.includes('exitRatioFullscreen()') &&
+  donghua.includes('onConfigurationChanged(Configuration newConfig)'),
+  "Donghua player ratio controls must lock the phone to landscape 16:9 or portrait 9:16 fullscreen and restore orientation on exit");
+assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
+  donghua.includes('updateNormalVideoHeight()') &&
+  donghua.includes('playerDetails.setVisibility(View.GONE)'),
+  "Donghua fullscreen must fill the device screen, hide only app chrome, preserve episode details outside fullscreen, and recalculate preview size");
+assert.ok(animePlayer.includes('enterRatioFullscreen(true)') &&
+  animePlayer.includes('enterRatioFullscreen(false)') &&
+  animePlayer.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
+  animePlayer.includes('SCREEN_ORIENTATION_PORTRAIT') &&
+  animePlayer.includes('exitFullscreen()'),
+  "Direct video player must use the same orientation-aware 16:9 and 9:16 fullscreen behavior");
 assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source);') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
 
 
@@ -238,6 +255,13 @@ for (const feature of [
   'private void addTubeAchievement(',
   'private void showStyleShop()',
   'private void showTubeSettings()',
+  'private void showSettings()',
+  'private void addSettingsToggle(',
+  'private void addSettingsActionCard(',
+  'case "settings": showSettings(); break;',
+  'renderTab("settings")',
+  'setTubeTheme("amoled")',
+  'Kebijakan Privasi',
   'tube_profile_exp',
   'tube_profile_coins',
   'tube_checkin_streak',
@@ -247,6 +271,12 @@ for (const feature of [
   'Style Shop',
   'Jadwal Rilis'
 ]) assert.ok(app.includes(feature), "Missing native profile feature: " + feature);
+assert.ok(app.includes('menu.getMenu().add(0, 6, 5, "Pengaturan")') &&
+  app.includes('case 6: renderTab("settings"); return true;'),
+  "Profile and top menu must open the same full in-app settings page");
+assert.ok(!app.includes('.setTitle("Pengaturan ARYANZZ Tube")') &&
+  app.includes('private void showSettings()'),
+  "Settings must no longer open as a visually separate native alert dialog");
 assert.ok(app.includes('if (prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false)) return;'),
   "Lite mode and battery saver must actually suppress UI motion");
 assert.ok(app.includes('putBoolean("tube_style_owned_" + which, true)') && app.includes('putInt("tube_profile_coins", coins - costs[which])'),
