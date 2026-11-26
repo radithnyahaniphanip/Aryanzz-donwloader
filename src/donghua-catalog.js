@@ -267,7 +267,7 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
   endpoint.searchParams.set("type", "video");
   endpoint.searchParams.set("channelId", channel.id);
   endpoint.searchParams.set("q", queryTitle);
-  endpoint.searchParams.set("maxResults", "8");
+  endpoint.searchParams.set("maxResults", "25");
   endpoint.searchParams.set("order", "relevance");
   endpoint.searchParams.set("regionCode", "ID");
   endpoint.searchParams.set("safeSearch", "moderate");
@@ -315,6 +315,7 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
   for (const candidate of candidates) {
     const detail = detailById.get(candidate.videoId);
     if (!detail || detail.status?.privacyStatus !== "public" || detail.status?.embeddable !== true) continue;
+    if (detail.status?.madeForKids === true || detail.contentDetails?.contentRating?.ytRating === "ytAgeRestricted") continue;
     if (!regionAllowsIndonesia(detail)) continue;
     const videoTitle = String(detail.snippet?.title || candidate.searchTitle || "").trim();
     if (!videoTitle || rejectedTitle.test(videoTitle)) continue;
