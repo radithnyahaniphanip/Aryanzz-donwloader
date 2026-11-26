@@ -217,7 +217,13 @@ public class DonghuaActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
                     pageTitle.setText("SUMBER VIDEO TIDAK TERSEDIA");
-                    webView.setVisibility(View.VISIBLE);
+                    if (episodePage && playerWebView != null) {
+                        webView.setVisibility(View.INVISIBLE);
+                        playerWebView.setVisibility(View.VISIBLE);
+                        showPlayerUnavailable("Situs sumber tidak dapat dimuat. Periksa koneksi atau coba server lain.");
+                    } else {
+                        webView.setVisibility(View.VISIBLE);
+                    }
                     Log.e("ARYANZZ_DONGHUA_WEB", "main_frame_error=" + error.getDescription());
                 }
             }
@@ -318,7 +324,11 @@ public class DonghuaActivity extends Activity {
             } else {
                 pageTitle.setText("PEMUTAR TIDAK TERSEDIA");
                 Log.w("ARYANZZ_DONGHUA_WEB", "no_supported_player_source");
-                view.setVisibility(View.VISIBLE);
+                webView.setVisibility(View.INVISIBLE);
+                if (playerWebView != null) {
+                    playerWebView.setVisibility(View.VISIBLE);
+                    showPlayerUnavailable("Server video belum memberikan pemutar yang dapat dibuka. Coba muat ulang atau pilih server lain jika tersedia.");
+                }
             }
         });
     }
@@ -419,6 +429,18 @@ public class DonghuaActivity extends Activity {
         webView.setVisibility(View.INVISIBLE);
         playerWebView.setVisibility(View.VISIBLE);
         playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
+    }
+
+    private void showPlayerUnavailable(String message) {
+        if (playerWebView == null) return;
+        String safe = message == null ? "Sumber video belum tersedia." : message
+                .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
+                + "<body style='margin:0;background:#080d17;color:#f2f7ff;font-family:Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center'>"
+                + "<div style='padding:28px'><div style='font-size:42px;margin-bottom:14px'>▶</div>"
+                + "<h3 style='margin:0 0 10px'>Pemutar belum tersedia</h3>"
+                + "<p style='color:#9daec6;font-size:14px;line-height:1.6'>" + safe + "</p></div></body></html>";
+        playerWebView.loadDataWithBaseURL(initialTarget, html, "text/html", "UTF-8", null);
     }
 
     private String decodeJavascriptString(String value) {
