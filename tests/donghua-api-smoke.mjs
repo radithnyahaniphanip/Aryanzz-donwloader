@@ -292,6 +292,66 @@ try {
   assert.equal(serverJson.count, 3);
   assert.equal(serverJson.servers[0].url, "https://embed-one.example/watch/against-65");
 
+  const dynamicHashes = [
+    "NTk5MTEuNGYwOTJkYzFlNmEzZjQ5ZDhhZDUxOWMzYjAyODZlOWQ",
+    "NTk5MTMuODQ4N2Q1ODQ0ODUxMGVjMGNiOGNkMmI3YzZkMjUwZWQ"
+  ];
+  const dynamicServerHtml = dynamicHashes.map((hash, index) =>
+    '<div class="server-item"><a class="btn" data-hash="' + hash + '">' +
+    (index === 0 ? "OK.ru" : "Rumble") + '</a></div>'
+  ).join("");
+  const dynamicFetchPaths = [];
+  globalThis.fetch = async url => {
+    const parsed = new URL(String(url));
+    dynamicFetchPaths.push(parsed.pathname + parsed.search);
+    if (parsed.pathname === "/renegade-immortal-episode-168") {
+      return new Response('<div id="as-servers" data-episode="7939"></div>', {
+        status: 200, headers: { "content-type": "text/html" }
+      });
+    }
+    if (parsed.pathname === "/api/theme/episode/servers") {
+      return new Response(JSON.stringify({ status: true, html: dynamicServerHtml }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+    if (parsed.pathname === "/api/theme/episode/source") {
+      return new Response(JSON.stringify({
+        status: true, url: "https://ok.ru/videoembed/16625392290482", type: "iframe"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response("Not found", { status: 404 });
+  };
+  const dynamicServerResponse = await handleDonghuaApi(new Request(
+    "https://worker.test/api/donghua/servers?url=" +
+    encodeURIComponent("https://anichin.ro/renegade-immortal-episode-168")
+  ));
+  const dynamicServerJson = await dynamicServerResponse.json();
+  assert.equal(dynamicServerResponse.status, 200);
+  assert.equal(dynamicServerJson.ok, true);
+  assert.equal(dynamicServerJson.episodeId, "7939");
+  assert.equal(dynamicServerJson.count, 2, "Dynamic Anichin server HTML must be parsed from its JSON API");
+  assert.equal(dynamicServerJson.servers[0].label, "OK.ru");
+  assert.equal(dynamicServerJson.servers[0].hash, dynamicHashes[0]);
+  assert.equal(dynamicServerJson.servers[0].requiresClick, true);
+  assert.ok(dynamicFetchPaths.some(path => path === "/api/theme/episode/servers?episodeId=7939"),
+    "The Worker must call the official same-origin episode server API");
+
+  const resolvedServerResponse = await handleDonghuaApi(new Request(
+    "https://worker.test/api/donghua/server-source?hash=" + encodeURIComponent(dynamicHashes[0])
+  ));
+  const resolvedServerJson = await resolvedServerResponse.json();
+  assert.equal(resolvedServerResponse.status, 200);
+  assert.equal(resolvedServerJson.ok, true);
+  assert.equal(resolvedServerJson.url, "https://ok.ru/videoembed/16625392290482");
+  assert.equal(resolvedServerJson.type, "iframe");
+  assert.ok(dynamicFetchPaths.some(path => path.startsWith("/api/theme/episode/source?get=")),
+    "The Worker must resolve the selected hash through the official source endpoint");
+
+  const invalidServerHash = await handleDonghuaApi(new Request(
+    "https://worker.test/api/donghua/server-source?hash=" + encodeURIComponent("javascript:alert(1)")
+  ));
+  assert.equal(invalidServerHash.status, 400, "Server-source resolution must reject non-token input");
+
   globalThis.fetch = async () => new Response(new Uint8Array([0x52, 0x49, 0x46, 0x46]), {
     status: 200, headers: { "content-type": "image/webp" }
   });
