@@ -393,6 +393,17 @@ public class DonghuaActivity extends Activity {
 
     private void openPlayerSource(String kind, String source) {
         if (!isSafePlayerUrl(source)) return;
+        if (serverOptions.length() == 0) {
+            JSONObject defaultServer = new JSONObject();
+            try {
+                defaultServer.put("label", "Server 1");
+                defaultServer.put("url", source);
+                defaultServer.put("index", 0);
+                serverOptions.put(defaultServer);
+                selectedServer = 0;
+                renderServerOptions();
+            } catch (Exception ignored) {}
+        }
         playerExtracted = true;
         playerReady = true;
         Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
