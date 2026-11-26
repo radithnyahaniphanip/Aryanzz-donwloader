@@ -10,6 +10,7 @@ const animePlayer = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/A
 const donghua = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaActivity.java", "utf8");
 const donghuaEpisodes = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaEpisodesActivity.java", "utf8");
 const donghuaSchedule = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/DonghuaScheduleActivity.java", "utf8");
+const channelActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ChannelActivity.java", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
@@ -150,6 +151,11 @@ assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.inclu
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native episode-list activity must be internal to the app");
 assert.ok(manifest.includes('android:name=".AnimePlayerActivity"') && manifest.includes('android:exported="false"'), "Native Media3 anime player must be internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaScheduleActivity"') && donghuaSchedule.includes('API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule"'), "Native schedule screen must use the live schedule API");
+assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
+assert.ok(app.includes("searchPublicChannels(query)") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class"), "Unified search must display matching channel cards and open the selected channel");
+assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
+assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
+
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard("), "Native schedule screen must render day filters and series cards");
 assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
 
