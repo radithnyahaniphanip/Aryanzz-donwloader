@@ -16,6 +16,23 @@ const first = await getJson("/api/donghua/catalog?type=donghua&page=1");
 if (first.response.status !== 200 || !first.payload?.ok) {
   console.error("LIVE_DONGHUA_CATALOG_FAILURE", JSON.stringify({ status: first.response.status, contentType: first.response.headers.get("content-type"), payload: first.payload }));
 }
+if (first.response.status !== 200 || !first.payload?.ok) {
+  const probes = [
+    ["Kitsu", "https://kitsu.io/api/edge/anime?page%5Blimit%5D=2&sort=-userCount"],
+    ["Kitsu-app", "https://kitsu.app/api/edge/anime?page%5Blimit%5D=2"],
+    ["Bilibili-Guochuang", "https://api.bilibili.com/pgc/season/index/result?season_type=4&type=1&page=1&pagesize=2&season_version=-1&spoken_language_type=-1&area=-1&is_finish=-1"],
+    ["Jikan", "https://api.jikan.moe/v4/anime?q=quanzhi%20gaoshou&sfw=true&limit=2"]
+  ];
+  for (const [name, url] of probes) {
+    try {
+      const response = await fetch(url, { headers: { accept: "application/json", "user-agent": "ARYANZZ-Provider-Probe/1.0" }, signal: AbortSignal.timeout(10000) });
+      const body = await response.text();
+      console.log("DONGHUA_PROVIDER_PROBE", JSON.stringify({ name, status: response.status, body: body.slice(0, 1800) }));
+    } catch (error) {
+      console.log("DONGHUA_PROVIDER_PROBE", JSON.stringify({ name, error: String(error?.message || error).slice(0, 240) }));
+    }
+  }
+}
 assert.equal(first.response.status, 200, "Donghua catalogue endpoint must respond.");
 assert.ok(first.payload && first.payload.ok, "Donghua catalogue must return valid JSON.");
 
