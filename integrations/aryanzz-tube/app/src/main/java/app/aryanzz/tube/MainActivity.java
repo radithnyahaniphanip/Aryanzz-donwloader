@@ -982,7 +982,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showDonghua() {
-        sectionTitle("Anime & Donghua", "Katalog luas dari metadata AniList dengan pilihan tontonan dari distributor resmi.");
+        sectionTitle("Anime & Donghua", "Metadata Anime dari Kitsu dan katalog Donghua dari Bilibili. Pemutaran hanya melalui distributor resmi.");
 
         LinearLayout typeTabs = row();
         TextView animeTab = action("Anime", "anime".equals(donghuaType) ? accent() : surface(),
