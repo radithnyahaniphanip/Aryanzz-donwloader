@@ -143,6 +143,9 @@ assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.incl
 assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && !app.includes('addNavItem("donghua"') && !app.includes('addNavItem("profile"') && !app.includes('addNavItem("channels"') && !app.includes('addNavItem("search"') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('nav.setGravity(Gravity.CENTER)') && app.includes('private void showSettingsHub()'), "Bottom navigation must contain only Home; all other sections belong in the central settings hub");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
+assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&
+  (app.match(/bindSearchInput\(/g) || []).length >= 4,
+  "Home, Channel and Donghua search fields must support both IME Search and Enter key submission");
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
 assert.ok(app.includes('icon.setContentDescription("Jalankan pencarian channel")') && app.includes("runChannelHubSearch("), "The Channel search icon must submit the query without a separate Cari button");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian Donghua")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
@@ -223,6 +226,9 @@ assert.ok([".m3u8", ".mpd", ".mp4", ".m4v", ".webm"].every(extension => donghua.
 assert.ok(donghua.includes("playerWebView.pauseTimers()") && donghua.includes("playerWebView.resumeTimers()")
   && donghua.includes("nativeMediaPlayerOpened = true") && !donghua.includes("startActivity(player);\n        finish();"),
   "Opening the native Donghua player must pause the embedded page and preserve the server page as a fallback on Back");
+assert.ok(donghua.includes('if (!"GET".equalsIgnoreCase(request.getMethod())) return null;') &&
+  donghua.includes("if (nativeMediaPlayerOpened) {\n            nativeMediaPlayerOpened = false;\n            nativeMediaLaunchPending.set(false);"),
+  "Native stream detection must ignore non-GET requests and allow a second native playback after returning with Back");
 assert.ok(donghuaEpisodes.includes('intent.putExtra("title", title)'), "Episode title must be passed into the native player");
 assert.ok(donghuaEpisodes.includes('API_URL + "?slug="') && donghuaEpisodes.includes("getLastPathSegment()"), "Native episode listing must use the canonical series slug endpoint");
 assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
