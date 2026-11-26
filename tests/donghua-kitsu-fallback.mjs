@@ -277,3 +277,17 @@ try {
 } finally {
   globalThis.fetch = originalFetch;
 }
+
+// Regression for the real production issue: duplicate first episodes and mixed seasons.
+const { selectSeriesEpisodes } = await import("../src/donghua-catalog.js");
+const seasonFixture = [
+ {number:"1",title:"ENG SUB《魔道祖师完结篇》The Founder of Diabolism Final Season | EP01",videoId:"AAAAAAAAAAA"},
+ {number:"1",title:"ENG SUB《魔道祖师》The Founder of Diabolism Mo Dao Zu Shi EP01",videoId:"BBBBBBBBBBB"},
+ {number:"1",title:"ENG SUB《魔道祖师》The Founder of Diabolism (Mo Dao Zu Shi) EP01",videoId:"CCCCCCCCCCC"},
+ {number:"2",title:"《魔道祖师》EP02",videoId:"DDDDDDDDDDD"},
+ {number:"1",title:"《魔道祖师羡云篇》EP01",videoId:"EEEEEEEEEEE"},
+ {number:"16",title:"《魔道祖师》EP16",videoId:"FFFFFFFFFFF"}
+];
+assert.deepEqual(selectSeriesEpisodes(seasonFixture,"41036",15).map(v=>v.videoId),["BBBBBBBBBBB","DDDDDDDDDDD"]);
+assert.deepEqual(selectSeriesEpisodes(seasonFixture,"42163",8).map(v=>v.videoId),["EEEEEEEEEEE"]);
+assert.deepEqual(selectSeriesEpisodes(seasonFixture,"43083",12).map(v=>v.videoId),["AAAAAAAAAAA"]);

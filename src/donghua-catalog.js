@@ -361,7 +361,7 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
 async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   const queryTitle = String(title || "").trim().slice(0, 120);
   if (!queryTitle || !apiKey) return [];
-  const cacheKey = "official-videos-v4:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
+  const cacheKey = "official-videos-v5:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
   const cached = cacheRead(cacheKey);
   if (cached) return cached;
   // Query distributors one at a time. Stop as soon as a valid official source
@@ -399,6 +399,30 @@ function filterOfficialDonghuaEpisodes(videos, aliases) {
     })
     .map(video => ({ ...video, number: episodeNumber(video.title, video.number) }))
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+}
+
+// Verified Kitsu records for the three distinct Mo Dao Zu Shi seasons.
+// A shared Chinese title alone is insufficient to identify the season.
+function moDaoSeasonForTitle(title) {
+  const s = String(title || "").normalize("NFKC");
+  if (/完结篇|完結篇|最终季|最終季|final\s+season|season\s*(?:3|three)\b|第\s*三\s*季|魔道祖师\s*3|mo dao zu shi\s*3\b|\bS0?3\s*E/i.test(s)) return 3;
+  if (/羡云篇|羨雲篇|season\s*(?:2|two)\b|第\s*二\s*季|魔道祖师\s*2|mo dao zu shi\s*2\b|\bS0?2\s*E/i.test(s)) return 2;
+  return 1;
+}
+
+function selectSeriesEpisodes(videos, sourceId, episodeCount = 0) {
+  const season = {"41036":1,"42163":2,"43083":3}[String(sourceId).replace(/^kitsu-/,"")];
+  if (!season) return videos;
+  const byNumber = new Map();
+  for (const video of videos) {
+    if (moDaoSeasonForTitle(video.title) !== season) continue;
+    const number = Number(video.number);
+    if (!Number.isInteger(number) || number <= 0 || (episodeCount > 0 && number > episodeCount)) continue;
+    const previous = byNumber.get(number);
+    // Prefer a result with an actual thumbnail; otherwise preserve discovery order.
+    if (!previous || (!previous.thumbnail && video.thumbnail)) byNumber.set(number, video);
+  }
+  return [...byNumber.values()].sort((a,b)=>Number(a.number)-Number(b.number));
 }
 
 function fallbackOfficialChannels(title, type) {
@@ -850,15 +874,16 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
   if (!normalized || normalized.id !== String(id)) return json({ ok: false, error: "Judul tidak ditemukan pada katalog Kitsu." }, 404);
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
   const titles = item?.attributes?.titles || {};
+  const moDaoSeason = type === "donghua" ? {"41036":1,"42163":2,"43083":3}[numericId] : 0;
   const aliases = type === "donghua"
-    ? [titles.zh_cn, titles.en_cn, normalized.title]
+    ? [titles.zh_cn, titles.en_cn, normalized.title, ...(moDaoSeason ? ["魔道祖师","The Founder of Diabolism","Mo Dao Zu Shi"] : [])]
     : [normalized.title];
-  const searchTitle = type === "donghua"
+  const searchTitle = moDaoSeason === 2 ? "魔道祖师 羡云篇" : moDaoSeason === 3 ? "魔道祖师 完结篇" : type === "donghua"
     ? String(titles.zh_cn || titles.en_cn || normalized.title)
     : normalized.title;
   const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
   const episodes = type === "donghua"
-    ? filterOfficialDonghuaEpisodes(candidates, aliases)
+    ? selectSeriesEpisodes(filterOfficialDonghuaEpisodes(candidates, aliases), numericId, Number(item?.attributes?.episodeCount) || 0)
     : candidates;
   const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
   const response = {
@@ -1252,3 +1277,5 @@ export async function handleDonghuaApi(request, env = {}) {
 }
 
 export { GENRES, OFFICIAL_CHANNELS, normalizeMedia, isoDurationSeconds, regionAllowsIndonesia };
+
+export { selectSeriesEpisodes };

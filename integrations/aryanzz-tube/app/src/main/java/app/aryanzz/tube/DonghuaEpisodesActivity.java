@@ -166,10 +166,22 @@ public class DonghuaEpisodesActivity extends Activity {
                 totalEpisodes = episodeItems.size();
                 renderSeriesHeader(finalResult);
                 if (!episodeItems.isEmpty()) {
+                    JSONObject resumeEpisode = episodeItems.get(0);
+                    boolean resume = false;
+                    long latestResume = -1;
+                    for (JSONObject entry : episodeItems) {
+                        String key = "yt_resume_" + entry.optString("videoId");
+                        android.content.SharedPreferences playback = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE);
+                        long timestamp = playback.getLong(key + "_updated", 0);
+                        if (playback.getLong(key, 0) > 0 && timestamp >= latestResume) {
+                            resumeEpisode = entry; resume = true; latestResume = timestamp;
+                        }
+                    }
+                    final JSONObject selectedEpisode = resumeEpisode;
                     LinearLayout.LayoutParams playLp = lp(-1, 46);
                     playLp.bottomMargin = dp(12);
-                    body.addView(action("▶  Mulai menonton", ACCENT, Color.WHITE,
-                            () -> launchEpisode(episodeItems.get(0))), playLp);
+                    body.addView(action(resume ? "▶  Lanjut menonton · EP " + selectedEpisode.optString("number") : "▶  Mulai menonton", ACCENT, Color.WHITE,
+                            () -> launchEpisode(selectedEpisode)), playLp);
                 }
                 body.addView(label("Daftar episode · " + totalEpisodes, 17, TEXT, true), lp(-1, 32));
                 TextView note = label("Pilih episode untuk memutar video di aplikasi.", 10, MUTED, false);
@@ -423,9 +435,10 @@ public class DonghuaEpisodesActivity extends Activity {
         String videoId = episode.optString("videoId", "");
         if ("Bilibili".equalsIgnoreCase(episode.optString("provider"))) {
             String target = episode.optString("embedUrl", "");
-            if (!target.startsWith("https://player.bilibili.com/")) target = episode.optString("url", "");
-            if (!target.startsWith("https://www.bilibili.com/bangumi/play/ep")
-                    && !target.startsWith("https://player.bilibili.com/")) return;
+            if (!target.startsWith("https://player.bilibili.com/")) {
+                android.widget.Toast.makeText(this, "Pemutar episode belum tersedia.", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
             Intent intent = new Intent(this, DonghuaActivity.class);
             intent.putExtra("url", target);
             intent.putExtra("title", title);
