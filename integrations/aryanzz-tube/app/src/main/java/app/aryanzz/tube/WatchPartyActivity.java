@@ -457,7 +457,7 @@ public class WatchPartyActivity extends Activity {
     }
 
     private boolean isHost() {
-        return currentRoom != null && currentRoom.optString("hostName").equals(displayName());
+        return currentRoom != null && currentRoom.optBoolean("isHost", false);
     }
 
     private JSONObject request(String method, String path, JSONObject body) {
