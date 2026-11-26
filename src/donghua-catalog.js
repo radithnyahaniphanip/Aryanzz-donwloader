@@ -371,6 +371,24 @@ function fallbackOfficialChannels(title, type) {
 
 
 const KITSU_ENDPOINT = "https://kitsu.app/api/edge";
+const KITSU_DONGHUA_SEED_QUERIES = [
+  "Link Click",
+  "The King's Avatar",
+  "Fog Hill of Five Elements",
+  "Battle Through the Heavens",
+  "Scissor Seven",
+  "Heaven Official's Blessing",
+  "Grandmaster of Demonic Cultivation",
+  "Soul Land",
+  "The Daily Life of the Immortal King",
+  "Dragon Raja",
+  "Swallowed Star",
+  "Renegade Immortal",
+  "Throne of Seal",
+  "Blades of the Guardians",
+  "The Island of Siliang",
+  "Apotheosis"
+];
 const BILIBILI_API = "https://api.bilibili.com";
 const BILIBILI_HEADERS = {
   accept: "application/json",
@@ -460,10 +478,16 @@ function normalizeBilibiliSeason(item) {
   };
 }
 
-function normalizeKitsuMedia(item, included = []) {
+function hasKitsuChineseTitle(item) {
+  const titles = item?.attributes?.titles || {};
+  return Boolean(String(titles.zh_cn || "").trim() || String(titles.en_cn || "").trim());
+}
+
+function normalizeKitsuMedia(item, included = [], mediaType = "anime") {
+  const type = mediaType === "donghua" ? "donghua" : "anime";
   const attributes = item?.attributes || {};
   const titles = attributes.titles || {};
-  const title = String(titles.en || titles.en_jp || attributes.canonicalTitle || titles.ja_jp || "").trim();
+  const title = String(titles.en || titles.en_jp || titles.en_cn || attributes.canonicalTitle || titles.ja_jp || titles.zh_cn || "").trim();
   const image = safeKitsuImage(attributes.posterImage?.original || attributes.posterImage?.large || attributes.coverImage?.original || "");
   const id = String(item?.id || "");
   if (!/^[1-9][0-9]*$/.test(id) || !title || !image) return null;
@@ -488,16 +512,16 @@ function normalizeKitsuMedia(item, included = []) {
     seriesUrl: pageUrl,
     episodeUrl: "",
     episode: episodeCount > 0 ? episodeCount + " episode" : "Jumlah episode belum diketahui",
-    language: "Anime",
-    type: "Anime",
+    language: type === "donghua" ? "Tiongkok" : "Anime",
+    type: type === "donghua" ? "Donghua" : "Anime",
     isEpisode: false,
     year: Number(yearMatch?.[1] || 0),
     status: String(attributes.status || ""),
     rating: score,
     synopsis: stripMarkup(attributes.synopsis || attributes.description || "").slice(0, 1800),
     genres,
-    countryOfOrigin: "JP",
-    isLicensed: false,
+    countryOfOrigin: type === "donghua" ? "CN" : "JP",
+    isLicensed: type === "donghua" ? null : false,
     watchProviders: [],
     trailer: /^[A-Za-z0-9_-]{6,20}$/.test(youtubeId) ? { site: "youtube", id: youtubeId, url: "https://www.youtube.com/watch?v=" + youtubeId } : null,
     source: "Kitsu"
@@ -598,6 +622,64 @@ async function kitsuCatalogResponse(page, query, genre, sort) {
   return cacheWrite(cacheKey, response);
 }
 
+async function kitsuDonghuaCatalogResponse(page, query, genre) {
+  const cacheKey = "catalog:kitsu:donghua:" + page + ":" + query.toLowerCase() + ":" + genre;
+  const cached = cacheRead(cacheKey);
+  if (cached) return cached;
+
+  const searchTerms = query ? [query] : KITSU_DONGHUA_SEED_QUERIES;
+  const results = await Promise.allSettled(searchTerms.map(async term => {
+    const endpoint = new URL(KITSU_ENDPOINT + "/anime");
+    endpoint.searchParams.set("page[limit]", "20");
+    endpoint.searchParams.set("sort", "-userCount");
+    endpoint.searchParams.set("include", "genres");
+    endpoint.searchParams.set("filter[text]", term);
+    return fetchKitsuJson(endpoint.href);
+  }));
+
+  const byId = new Map();
+  let successfulSearches = 0;
+  for (const result of results) {
+    if (result.status !== "fulfilled") continue;
+    successfulSearches++;
+    const payload = result.value;
+    const rawItems = Array.isArray(payload.data) ? payload.data : [];
+    for (const item of rawItems) {
+      if (!hasKitsuChineseTitle(item)) continue;
+      const subtype = String(item?.attributes?.subtype || "").toLowerCase();
+      if (!["ona", "tv", "movie", "ova", "special"].includes(subtype)) continue;
+      if (item?.attributes?.nsfw === true) continue;
+      const normalized = normalizeKitsuMedia(item, payload.included, "donghua");
+      if (!normalized) continue;
+      if (genre && !normalized.genres.some(value => value.toLowerCase() === genre.toLowerCase())) continue;
+      const rank = Number(item?.attributes?.userCount || 0);
+      const previous = byId.get(normalized.id);
+      if (!previous || rank > previous.rank) byId.set(normalized.id, { rank, item: normalized });
+    }
+  }
+  if (successfulSearches === 0) throw new Error("Kitsu tidak dapat diakses dari Worker.");
+  const allItems = Array.from(byId.values())
+    .sort((a, b) => b.rank - a.rank || a.item.title.localeCompare(b.item.title))
+    .map(entry => entry.item);
+  const start = (page - 1) * 24;
+  const response = {
+    ok: true,
+    provider: "Kitsu",
+    source: "Kitsu",
+    sourceAttribution: "Metadata dan artwork dari Kitsu. Hak cipta poster tetap milik pemegang hak; video hanya ditampilkan dari kanal distributor resmi.",
+    type: "donghua",
+    countryOfOrigin: "CN",
+    page,
+    query,
+    genre,
+    items: allItems.slice(start, start + 24),
+    hasMore: allItems.length > start + 24,
+    total: allItems.length,
+    updatedAt: new Date().toISOString()
+  };
+  return cacheWrite(cacheKey, response);
+}
+
 async function bilibiliDetailResponse(id) {
   const cacheKey = "detail:bilibili:donghua:" + id;
   const cached = cacheRead(cacheKey);
@@ -680,14 +762,18 @@ async function bilibiliDetailResponse(id) {
   return json(cacheWrite(cacheKey, response, 10 * 60 * 1000));
 }
 
-async function kitsuDetailResponse(id, env) {
+async function kitsuDetailResponse(id, env, mediaType = "anime") {
+  const type = mediaType === "donghua" ? "donghua" : "anime";
   const payload = await fetchKitsuJson("/anime/" + encodeURIComponent(String(id)) + "?include=genres");
   const item = payload.data;
-  const normalized = normalizeKitsuMedia(item, payload.included);
+  if (type === "donghua" && !hasKitsuChineseTitle(item)) {
+    return json({ ok: false, error: "Judul tidak memiliki metadata asal Tiongkok pada Kitsu." }, 404);
+  }
+  const normalized = normalizeKitsuMedia(item, payload.included, type);
   if (!normalized || normalized.id !== String(id)) return json({ ok: false, error: "Judul tidak ditemukan pada katalog Kitsu." }, 404);
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
-  const episodes = await fetchOfficialVideos(normalized.title, "anime", apiKey);
-  const channels = fallbackOfficialChannels(normalized.title, "anime");
+  const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
+  const channels = fallbackOfficialChannels(normalized.title, type);
   const response = {
     ok: true,
     provider: "Kitsu + kanal distributor resmi",
@@ -701,7 +787,7 @@ async function kitsuDetailResponse(id, env) {
     officialChannels: channels,
     streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
   };
-  return json(cacheWrite("detail:kitsu:anime:" + id, response, 10 * 60 * 1000));
+  return json(cacheWrite("detail:kitsu:" + type + ":" + id, response, 10 * 60 * 1000));
 }
 
 async function bilibiliScheduleResponse() {
@@ -795,14 +881,21 @@ async function catalogResponse(requestUrl) {
     return json(cacheWrite(key, response));
   } catch (error) {
     try {
-      const response = type === "donghua"
-        ? await bilibiliCatalogResponse(page, query, rawGenre)
-        : await kitsuCatalogResponse(page, query, rawGenre, sort[0]);
+      let response;
+      if (type === "donghua") {
+        try {
+          response = await bilibiliCatalogResponse(page, query, rawGenre);
+        } catch {
+          response = await kitsuDonghuaCatalogResponse(page, query, genre);
+        }
+      } else {
+        response = await kitsuCatalogResponse(page, query, rawGenre, sort[0]);
+      }
       return json(response);
     } catch (fallbackError) {
       return json({
         ok: false,
-        provider: type === "donghua" ? "AniList + Bilibili fallback" : "AniList + Kitsu fallback",
+        provider: type === "donghua" ? "AniList + Bilibili + Kitsu fallback" : "AniList + Kitsu fallback",
         error: String(fallbackError?.message || error?.message || "Katalog belum dapat diakses.").slice(0, 180),
         primaryError: String(error?.message || "Unknown primary provider error").slice(0, 180),
         fallbackError: String(fallbackError?.message || "Unknown fallback provider error").slice(0, 180),
@@ -849,14 +942,28 @@ async function detailResponse(requestUrl, env) {
     };
     return json(cacheWrite(key, response, 10 * 60 * 1000));
   } catch (error) {
+    if (type === "donghua") {
+      try {
+        return await bilibiliDetailResponse(id);
+      } catch (bilibiliError) {
+        try {
+          return await kitsuDetailResponse(id, env, "donghua");
+        } catch (kitsuError) {
+          return json({
+            ok: false,
+            provider: "Bilibili + Kitsu",
+            error: String(kitsuError?.message || bilibiliError?.message || error?.message || "Detail Donghua belum tersedia.").slice(0, 180),
+            retryable: true
+          }, 502);
+        }
+      }
+    }
     try {
-      return type === "donghua"
-        ? await bilibiliDetailResponse(id)
-        : await kitsuDetailResponse(id, env);
+      return await kitsuDetailResponse(id, env);
     } catch (fallbackError) {
       return json({
         ok: false,
-        provider: type === "donghua" ? "Bilibili" : "Kitsu",
+        provider: "Kitsu",
         error: String(fallbackError?.message || error?.message || "Detail judul belum tersedia.").slice(0, 180),
         retryable: true
       }, 502);
