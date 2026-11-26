@@ -1036,6 +1036,18 @@ public class DonghuaActivity extends Activity {
         }
     }
 
+    private String playerOnlyHtml(String kind, String source) {
+        String safe = source.replace("&", "&amp;").replace("\\", "&#92;").replace("\"", "&quot;")
+                .replace("<", "&lt;").replace(">", "&gt;");
+        String media = "VIDEO".equals(kind)
+                ? "<video controls playsinline webkit-playsinline preload='metadata' style='width:100%;height:100%;object-fit:contain;background:#000'><source src=\"" + safe + "\"></video>"
+                : "<iframe src=\"" + safe + "\" allow='autoplay; encrypted-media; fullscreen; picture-in-picture' allowfullscreen referrerpolicy='strict-origin-when-cross-origin'></iframe>";
+        return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'>"
+                + "<meta name='referrer' content='strict-origin-when-cross-origin'>"
+                + "<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}video,iframe{display:block;width:100%;height:100%;border:0;background:#000}</style>"
+                + "</head><body>" + media + "</body></html>";
+    }
+
     private TextView toolbarButton(String text, int size) {
         TextView button = new TextView(this);
         button.setText(text);
