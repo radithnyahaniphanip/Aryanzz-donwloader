@@ -102,6 +102,7 @@ public class MainActivity extends ComponentActivity {
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
+    private final List<Channel> channelResults = new ArrayList<>();
     private final List<Video> homeVideos = new ArrayList<>();
     private final List<Video> shortsVideos = new ArrayList<>();
     private final Set<String> homeVideoIds = new HashSet<>();
