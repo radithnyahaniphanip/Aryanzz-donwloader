@@ -448,27 +448,30 @@ export class MembershipStore {
         return "";
       }
     };
-    const publicRoom = room => ({
+    const roomSummary = room => ({
       code: room.code,
-      isHost: room.hostId === session.id,
       title: room.title,
       seriesTitle: room.seriesTitle,
       episodeTitle: room.episodeTitle,
-      episodeUrl: room.episodeUrl,
       hostName: room.hostName,
       status: room.status,
-      positionMs: room.positionMs || 0,
-      isPlaying: !!room.isPlaying,
       participantCount: Array.isArray(room.participants) ? room.participants.length : 0,
       maxParticipants: room.maxParticipants,
+      updatedAt: room.updatedAt,
+      expiresAt: room.expiresAt
+    });
+    const publicRoom = room => ({
+      ...roomSummary(room),
+      isHost: room.hostId === session.id,
+      episodeUrl: room.episodeUrl,
+      positionMs: room.positionMs || 0,
+      isPlaying: !!room.isPlaying,
       participants: (Array.isArray(room.participants) ? room.participants : []).map(person => ({
         name: person.name,
         role: person.role,
         joinedAt: person.joinedAt
       })),
-      createdAt: room.createdAt,
-      updatedAt: room.updatedAt,
-      expiresAt: room.expiresAt
+      createdAt: room.createdAt
     });
     const readRoom = async code => {
       if (!codePattern.test(code)) return null;
@@ -511,7 +514,7 @@ export class MembershipStore {
       for (const [key, value] of entries.entries()) {
         const code = key.slice(roomPrefix.length);
         const room = await readRoom(code);
-        if (room) rooms.push(publicRoom(room));
+        if (room) rooms.push(roomSummary(room));
       }
       rooms.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
       return json({ ok: true, rooms, count: rooms.length, updatedAt: now });
@@ -521,6 +524,9 @@ export class MembershipStore {
       const code = String(url.searchParams.get("code") || "").trim().toUpperCase();
       const room = await readRoom(code);
       if (!room) return json({ ok: false, error: "Room tidak ditemukan, sudah penuh kedaluwarsa, atau semua peserta telah keluar." }, 404);
+      if (!room.participants.some(person => person.id === session.id)) {
+        return json({ ok: false, error: "Gabung ke room untuk melihat peserta dan chat." }, 403);
+      }
       return json({ ok: true, room: publicRoom(room), messages: (room.messages || []).slice(-40) });
     }
 
