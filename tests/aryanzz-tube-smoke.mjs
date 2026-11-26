@@ -147,7 +147,7 @@ assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaIt
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
 assert.ok(app.includes('sectionTitle("Channel", "Channel yang cocok")') && app.includes("addChannelList(channelResults)"), "YouTube search results must display matching channels");
 assert.ok(app.includes('donghuaSearchInput.setHint("Cari judul Anime atau Donghua")') && app.includes("submitDonghuaSearch"), "Donghua must keep its own independent catalogue search");
-assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('"profile".equals(tab)'), "Header visibility must be controlled by the active screen");
+assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab) || "search".equals(tab)'), "Header visibility must be limited to Home and YouTube Search");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
