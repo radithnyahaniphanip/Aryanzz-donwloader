@@ -496,8 +496,22 @@ export async function handleDonghuaApi(request) {
       if (query) source.searchParams.set("s", query);
       else if (!genre) source.searchParams.set("order", "update");
       if (page > 1) source.searchParams.set("page", String(page));
-      const { html, finalUrl } = await fetchSourcePage(source.href);
-      const items = parseCatalogCards(html, finalUrl);
+      let html = "";
+      let finalUrl = source.href;
+      let items = [];
+      // Some genre pages intermittently return a valid HTTP 200 page with an
+      // empty card grid while the source site is still refreshing its listing.
+      // Retry only empty genre pages; ordinary catalogue and search requests
+      // remain single-fetch to keep the feed fast.
+      const attempts = genre ? 3 : 1;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const result = await fetchSourcePage(source.href);
+        html = result.html;
+        finalUrl = result.finalUrl;
+        items = parseCatalogCards(html, finalUrl);
+        if (items.length || attempt === attempts - 1) break;
+        await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+      }
       return json({
         ok: true, source: SOURCE_ORIGIN, page, query, genre, items,
         hasMore: items.length >= 20,
