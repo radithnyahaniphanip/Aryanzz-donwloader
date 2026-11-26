@@ -2039,8 +2039,8 @@ public class MainActivity extends ComponentActivity {
                 }
                 if (bytes < 1000000L) throw new Exception("File APK terlalu kecil atau tidak lengkap.");
                 String expected = update.optString("sha256", "").trim().toLowerCase();
-                if (!expected.isEmpty() && !expected.equals(sha256(temporary))) {
-                    throw new Exception("Verifikasi SHA-256 APK gagal. Pembaruan dibatalkan.");
+                if (!expected.matches("[a-f0-9]{64}") || !expected.equals(sha256(temporary))) {
+                    throw new Exception("Verifikasi SHA-256 APK gagal atau tidak tersedia. Pembaruan dibatalkan.");
                 }
                 if (destination.exists() && !destination.delete()) throw new Exception("File pembaruan lama tidak dapat diganti.");
                 if (!temporary.renameTo(destination)) throw new Exception("File APK tidak dapat disiapkan.");
