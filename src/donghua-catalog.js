@@ -268,7 +268,7 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
   endpoint.searchParams.set("type", "video");
   endpoint.searchParams.set("channelId", channel.id);
   endpoint.searchParams.set("q", queryTitle);
-  endpoint.searchParams.set("maxResults", "25");
+  endpoint.searchParams.set("maxResults", "50");
   endpoint.searchParams.set("order", "relevance");
   endpoint.searchParams.set("regionCode", "ID");
   endpoint.searchParams.set("safeSearch", "moderate");
@@ -346,13 +346,13 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
     });
   }
   result.sort((a, b) => Number(a.number) - Number(b.number) || String(b.date).localeCompare(String(a.date)));
-  return result.slice(0, 24);
+  return result.slice(0, 50);
 }
 
 async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   const queryTitle = String(title || "").trim().slice(0, 120);
   if (!queryTitle || !apiKey) return [];
-  const cacheKey = "official-videos-v3:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
+  const cacheKey = "official-videos-v4:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
   const cached = cacheRead(cacheKey);
   if (cached) return cached;
   // Query distributors one at a time. Stop as soon as a valid official source
@@ -363,7 +363,7 @@ async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   }
   for (const channel of channels) {
     const candidates = await searchOfficialChannel(channel, queryTitle, apiKey);
-    const videos = type === "donghua" && aliases.length ? filterOfficialVideosByAliases(candidates, aliases) : candidates;
+    const videos = aliases.length ? filterOfficialVideosByAliases(candidates, aliases) : candidates;
     if (videos.length) return cacheWrite(cacheKey, videos, 15 * 60 * 1000);
   }
   return cacheWrite(cacheKey, [], 2 * 60 * 1000);
@@ -842,11 +842,16 @@ async function bilibiliScheduleResponse() {
   ];
   for (const group of groups) {
     if (group.result.status !== "fulfilled") continue;
-    const timeline = Array.isArray(group.result.value.result) ? group.result.value.result : [];
+    const payload = group.result.value;
+    const timeline = Array.isArray(payload.result) ? payload.result
+      : Array.isArray(payload.data) ? payload.data
+      : Array.isArray(payload.data?.timeline) ? payload.data.timeline : [];
     for (const day of timeline) {
-      const dayIndex = Number(day?.day_of_week) % 7;
-      const target = days[Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7 ? dayIndex : new Date(Number(day?.date_ts || 0) * 1000).getUTCDay()];
       for (const episode of Array.isArray(day?.episodes) ? day.episodes : []) {
+        const releaseAt = Number(episode?.pub_ts || day?.date_ts || 0);
+        const dayIndex = releaseAt > 0 ? new Date((releaseAt + 7 * 3600) * 1000).getUTCDay() : Number(day?.day_of_week) % 7;
+        if (!Number.isInteger(dayIndex) || dayIndex < 0 || dayIndex > 6) continue;
+        const target = days[dayIndex];
         const seasonId = String(episode?.season_id || "");
         const episodeId = String(episode?.episode_id || "");
         if (!/^[1-9][0-9]*$/.test(seasonId)) continue;
@@ -856,7 +861,7 @@ async function bilibiliScheduleResponse() {
           title: String(episode?.title || "Judul belum tersedia"),
           image: safeBilibiliImage(episode?.square_cover || episode?.cover || episode?.ep_cover || ""),
           episode: String(episode?.pub_index || ""),
-          releaseAt: Number(episode?.pub_ts || day?.date_ts || 0),
+          releaseAt,
           seriesUrl: "https://www.bilibili.com/bangumi/play/ss" + seasonId,
           episodeUrl: /^[1-9][0-9]*$/.test(episodeId) ? "https://www.bilibili.com/bangumi/play/ep" + episodeId : ""
         });
@@ -864,6 +869,7 @@ async function bilibiliScheduleResponse() {
       }
     }
   }
+  if (!total) return await jikanScheduleResponse();
   for (const day of days) day.items.sort((a, b) => a.releaseAt - b.releaseAt);
   return json({
     ok: true,
@@ -873,6 +879,74 @@ async function bilibiliScheduleResponse() {
     total,
     updatedAt: new Date().toISOString()
   });
+}
+
+// Weekly broadcast times from Jikan are estimates of the regular slot,
+// not a promise that a particular episode is available.
+async function jikanScheduleResponse() {
+  const key = "schedule:jikan:v1";
+  const cached = cacheRead(key);
+  if (cached) return json(cached);
+  const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const days = names.map(day => ({ day, items: [] }));
+  let total = 0;
+  const seen = new Set();
+  for (let page = 1; page <= 2; page++) {
+    try {
+      const response = await fetch("https://api.jikan.moe/v4/schedules?sfw=true&page=" + page, {
+        headers: {accept: "application/json"}, signal: AbortSignal.timeout(7000)
+      });
+      if (!response.ok) break;
+      const payload = await response.json();
+      for (const item of Array.isArray(payload.data) ? payload.data : []) {
+        const id = Number(item.mal_id);
+        const broadcast = item.broadcast || {};
+        const dayIndex = names.findIndex(day => String(broadcast.day || "").toLowerCase().startsWith(day.toLowerCase()));
+        const clock = String(broadcast.time || "").match(/^(\d{2}):(\d{2})$/);
+        if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id) || dayIndex < 0 || !clock || broadcast.timezone !== "Asia/Tokyo") continue;
+        if (Number(clock[1]) > 23 || Number(clock[2]) > 59) continue;
+        if (item.rating === "Rx - Hentai") continue;
+        const now = Date.now();
+        const japan = new Date(now + 9 * 3600000);
+        const next = Date.UTC(japan.getUTCFullYear(), japan.getUTCMonth(), japan.getUTCDate() + (dayIndex - japan.getUTCDay() + 7) % 7, Number(clock[1]), Number(clock[2])) - 9 * 3600000;
+        const time = next < now ? next + 7 * 86400000 : next;
+        const localDay = new Date(time + 7 * 3600000).getUTCDay();
+        const title = String(item.title_english || item.title || "").trim();
+        if (!title) continue;
+        seen.add(id);
+        days[localDay].items.push({id: "mal-" + id, type: "anime", title,
+          image: safeHttpsUrl(item.images?.jpg?.image_url, ["cdn.myanimelist.net"]),
+          episode: "Jadwal rutin (perkiraan)", releaseAt: Math.floor(time / 1000),
+          seriesUrl: "https://myanimelist.net/anime/" + id});
+        total++;
+      }
+      if (!payload.pagination?.has_next_page) break;
+    } catch { break; }
+  }
+  for (const day of days) day.items.sort((a,b) => a.releaseAt - b.releaseAt);
+  return json(cacheWrite(key, {ok:true, provider:"Jikan", source:"MyAnimeList via Jikan", days, total,
+    partial:true, note:"Jadwal rutin anime (perkiraan); jadwal donghua belum tersedia dari sumber.", updatedAt:new Date().toISOString()}, total ? 300000 : 30000));
+}
+
+async function jikanDetailResponse(id, env) {
+  const response = await fetch("https://api.jikan.moe/v4/anime/" + id + "/full", {
+    headers: {accept:"application/json"}, signal:AbortSignal.timeout(8000)
+  });
+  if (!response.ok) return json({ok:false,error:"Detail jadwal belum tersedia."},502);
+  const item = (await response.json()).data;
+  if (!item || Number(item.mal_id) !== id || item.rating === "Rx - Hentai") return json({ok:false,error:"Judul tidak tersedia."},404);
+  const title = String(item.title_english || item.title || "");
+  const aliases = [title,item.title,item.title_japanese,...(item.title_synonyms || [])].filter(Boolean);
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
+  const episodes = filterOfficialVideosByAliases(await fetchOfficialVideos(title,"anime",apiKey,aliases),aliases);
+  const pageUrl = "https://myanimelist.net/anime/" + id;
+  return json({ok:true,provider:"Jikan + kanal distributor resmi",source:"Jikan",id:"mal-"+id,
+    type:"Anime",countryOfOrigin:"JP",title,image:safeHttpsUrl(item.images?.jpg?.image_url,["cdn.myanimelist.net"]),
+    pageUrl,seriesUrl:pageUrl,year:item.year || 0,status:item.status || "",rating:item.score || "",
+    synopsis:stripMarkup(item.synopsis || "").slice(0,1800),genres:(item.genres || []).map(g=>g.name),
+    episodeCount:Number(item.episodes)||0,episodes,count:episodes.length,total:episodes.length,
+    watchProviders:(item.streaming || []).map(p=>({site:p.name,url:safeStreamingUrl(p.url)})).filter(p=>p.url),
+    officialChannels:fallbackOfficialChannels(title,"anime"),streamStatus:episodes.length?"ready":apiKey?"no_public_episode_found":"youtube_api_key_required"});
 }
 
 async function catalogResponse(requestUrl) {
@@ -947,6 +1021,10 @@ async function catalogResponse(requestUrl) {
 async function detailResponse(requestUrl, env) {
   const type = normalizedType(requestUrl.searchParams.get("type"));
   const rawId = String(requestUrl.searchParams.get("id") || "").trim();
+  if (type === "anime" && /^mal-[1-9][0-9]*$/.test(rawId)) {
+    const malId = Number(rawId.slice(4));
+    if (Number.isSafeInteger(malId)) return await jikanDetailResponse(malId, env);
+  }
   const isKitsuDonghuaId = type === "donghua" && /^kitsu-[1-9][0-9]*$/.test(rawId);
   const id = Number.parseInt(isKitsuDonghuaId ? rawId.slice(6) : rawId, 10);
   if (!type || !Number.isSafeInteger(id) || id <= 0 || (!isKitsuDonghuaId && !/^[1-9][0-9]*$/.test(rawId))) {
@@ -1055,6 +1133,7 @@ async function scheduleResponse() {
       });
     }
     const total = days.reduce((sum, day) => sum + day.items.length, 0);
+    if (!total) return await bilibiliScheduleResponse();
     return json({
       ok: true,
       provider: "AniList",

@@ -136,7 +136,7 @@ try {
         } });
       }
       if (url.pathname === "/pgc/web/timeline") {
-        return Response.json({ code: 0, result: [{
+        return Response.json({ code: 0, data: [{
           day_of_week: 5, date_ts: 1795708800,
           episodes: [{ season_id: 123, episode_id: 456, title: "Donghua Uji", square_cover: "https://i0.hdslb.com/bfs/bangumi/image/test.jpg", pub_index: "第1话", pub_ts: 1795744800 }]
         }] });
