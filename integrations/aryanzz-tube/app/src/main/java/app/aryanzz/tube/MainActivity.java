@@ -1449,9 +1449,21 @@ public class MainActivity extends ComponentActivity {
         dailyLp.topMargin = dp(9);
         body.addView(daily, dailyLp);
 
-        sectionTitle("Akun", null);
-        body.addView(action(accountId.isEmpty() ? "Masuk / Daftar ARYANZZ" : "Kelola akun ARYANZZ",
-                accent(), Color.WHITE, this::openAccountActivity), lp(-1, 40));
+        sectionTitle("Akun ARYANZZ", null);
+        LinearLayout accountActions = row();
+        accountActions.addView(action("Masuk", accent(), Color.WHITE,
+                () -> openAccountActivity("login")), new LinearLayout.LayoutParams(0, dp(40), 1));
+        LinearLayout.LayoutParams registerLp = new LinearLayout.LayoutParams(0, dp(40), 1);
+        registerLp.leftMargin = dp(8);
+        accountActions.addView(action("Daftar", surface(), accent(),
+                () -> openAccountActivity("register")), registerLp);
+        body.addView(accountActions, lp(-1, 40));
+        if (!accountId.isEmpty()) {
+            TextView accountEmail = label(prefs.getString("account_email", ""), 10, secondaryText(), false);
+            LinearLayout.LayoutParams accountEmailLp = lp(-1, 22);
+            accountEmailLp.topMargin = dp(4);
+            body.addView(accountEmail, accountEmailLp);
+        }
 
         LinearLayout actions = row();
         addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
@@ -1778,9 +1790,9 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
     }
 
-    private void openAccountActivity() {
+    private void openAccountActivity(String mode) {
         Intent intent = new Intent(this, AccountActivity.class);
-        intent.putExtra("mode", "login");
+        intent.putExtra("mode", "register".equals(mode) ? "register" : "login");
         startActivityForResult(intent, REQUEST_ACCOUNT);
     }
 
@@ -2495,6 +2507,7 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams p = lp(-1, 206);
         p.bottomMargin = dp(20);
         body.addView(hero, p);
+        animateEntrance(hero, 0);
     }
 
     private void addVideoGrid(List<Video> list) {
@@ -2564,6 +2577,7 @@ public class MainActivity extends ComponentActivity {
         tile.addView(meta, lp(-1, 17));
         tile.setClickable(true);
         tile.setOnClickListener(v -> openPlayer(video));
+        animateEntrance(tile, body.getChildCount() + 1);
         return tile;
     }
 
@@ -2941,6 +2955,7 @@ public class MainActivity extends ComponentActivity {
             title.setPadding(dp(8), dp(7), dp(8), dp(2));
             tile.addView(title, lp(118, 42));
             tile.setOnClickListener(v -> openPlayer(video));
+            animateEntrance(tile, strip.getChildCount());
             LinearLayout.LayoutParams tileLp = lp(118, -2);
             tileLp.rightMargin = dp(9);
             strip.addView(tile, tileLp);
@@ -3009,6 +3024,7 @@ public class MainActivity extends ComponentActivity {
                 intent.putExtra("channel_url", channel.url);
                 startActivity(intent);
             });
+            animateEntrance(card, body.getChildCount());
             LinearLayout.LayoutParams p = lp(-1, -2);
             p.bottomMargin = dp(8);
             body.addView(card, p);
