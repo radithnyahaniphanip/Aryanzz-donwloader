@@ -157,6 +157,36 @@ public class AnimePlayerActivity extends Activity {
         tallRatioLp.leftMargin = dp(8);
         ratioRow.addView(tallRatio, tallRatioLp);
         details.addView(ratioRow, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout mediaControls = new LinearLayout(this);
+        TextView speed = ratioButton("Kecepatan", false);
+        speed.setOnClickListener(v -> {
+            if (player == null) return;
+            final float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
+            new android.app.AlertDialog.Builder(this).setTitle("Kecepatan pemutaran")
+                    .setItems(new String[]{"0,5×", "0,75×", "Normal", "1,25×", "1,5×", "2×"},
+                            (dialog, which) -> {
+                                if (player != null) player.setPlaybackSpeed(speeds[which]);
+                                speed.setText(speeds[which] + "×");
+                            }).show();
+        });
+        mediaControls.addView(speed, new LinearLayout.LayoutParams(0, dp(40), 1));
+        TextView quality = ratioButton("Kualitas · Auto", false);
+        quality.setOnClickListener(v -> {
+            if (player == null) return;
+            String[] labels = {"Auto", "Hingga 480p", "Hingga 720p", "Hingga 1080p"};
+            int[] limits = {Integer.MAX_VALUE, 480, 720, 1080};
+            new android.app.AlertDialog.Builder(this).setTitle("Batas kualitas sumber")
+                    .setItems(labels, (dialog, which) -> {
+                        if (player != null) player.setTrackSelectionParameters(
+                                player.getTrackSelectionParameters().buildUpon()
+                                .setMaxVideoSize(Integer.MAX_VALUE, limits[which]).build());
+                        quality.setText(labels[which]);
+                    }).show();
+        });
+        LinearLayout.LayoutParams qualityLp = new LinearLayout.LayoutParams(0, dp(40), 1);
+        qualityLp.leftMargin = dp(8);
+        mediaControls.addView(quality, qualityLp);
+        details.addView(mediaControls, new LinearLayout.LayoutParams(-1, -2));
 
         status = label("Menyiapkan video…", 12, MUTED, false);
         status.setPadding(0, dp(9), 0, dp(12));

@@ -41,6 +41,9 @@ public class PlayerActivity extends Activity {
     private String videoTitle = "";
     private String videoChannel = "";
     private String videoThumbnail = "";
+    private String seriesTitle = "";
+    private JSONArray episodeQueue = new JSONArray();
+    private TextView playerError;
     private boolean isPlaying = false;
     private boolean inFullscreen = false;
     private int videoHeight;
@@ -57,6 +60,9 @@ public class PlayerActivity extends Activity {
         videoTitle = getIntent().getStringExtra("video_title");
         videoChannel = getIntent().getStringExtra("video_channel");
         videoThumbnail = getIntent().getStringExtra("video_thumbnail");
+        seriesTitle = getIntent().getStringExtra("series_title");
+        try { episodeQueue = new JSONArray(getIntent().getStringExtra("episode_queue")); }
+        catch (Exception ignored) { episodeQueue = new JSONArray(); }
         if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
             finish();
             return;
@@ -143,6 +149,10 @@ public class PlayerActivity extends Activity {
                     } catch (Exception ignored) {}
                     return true;
                 }
+                if ("aryanzzplayer".equals(uri.getScheme()) && "error".equals(uri.getHost())) {
+                    if (playerError != null) playerError.setVisibility(View.VISIBLE);
+                    return true;
+                }
                 return false;
             }
         });
@@ -161,6 +171,17 @@ public class PlayerActivity extends Activity {
         TextView channel = text(videoChannel, 12, Color.rgb(154, 172, 198), false);
         channel.setPadding(0, dp(7), 0, dp(15));
         details.addView(channel);
+        playerError = button("Video tidak dapat diputar · buka video resmi", () -> {
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        Uri.parse("https://www.youtube.com/watch?v=" + videoId)));
+            } catch (Exception ignored) {
+                Toast.makeText(this, "Video belum dapat dibuka.", Toast.LENGTH_SHORT).show();
+            }
+        }, false);
+        playerError.setVisibility(View.GONE);
+        details.addView(playerError, new LinearLayout.LayoutParams(-1, -2));
+        addEpisodeNavigation();
 
         actionRow = new LinearLayout(this);
         actionRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -179,6 +200,54 @@ public class PlayerActivity extends Activity {
         updatePipParams();
     }
 
+    private void addEpisodeNavigation() {
+        if (episodeQueue.length() == 0) return;
+        int current = -1;
+        for (int i = 0; i < episodeQueue.length(); i++) {
+            JSONObject item = episodeQueue.optJSONObject(i);
+            if (item != null && videoId.equals(item.optString("videoId"))) { current = i; break; }
+        }
+        if (current < 0) return;
+        final int index = current;
+        JSONObject currentItem = episodeQueue.optJSONObject(index);
+        if (seriesTitle != null && !seriesTitle.isEmpty())
+            details.addView(text(seriesTitle + " · Episode " + currentItem.optString("number"), 13, Color.WHITE, true));
+        LinearLayout navigation = new LinearLayout(this);
+        TextView prev = button("‹ Sebelumnya", () -> openQueuedEpisode(index - 1), false);
+        TextView next = button("Berikutnya ›", () -> openQueuedEpisode(index + 1), true);
+        prev.setEnabled(index > 0); prev.setAlpha(index > 0 ? 1f : 0.4f);
+        next.setEnabled(index + 1 < episodeQueue.length()); next.setAlpha(next.isEnabled() ? 1f : 0.4f);
+        navigation.addView(prev, new LinearLayout.LayoutParams(0, dp(44), 1));
+        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        nextLp.leftMargin = dp(8);
+        navigation.addView(next, nextLp);
+        details.addView(navigation);
+        details.addView(button("Pilih episode", () -> {
+            String[] names = new String[episodeQueue.length()];
+            for (int i = 0; i < names.length; i++) {
+                JSONObject item = episodeQueue.optJSONObject(i);
+                names[i] = item == null ? "Video" : "Episode " + item.optString("number", "?");
+            }
+            new AlertDialog.Builder(this).setTitle("Daftar episode").setSingleChoiceItems(names, index,
+                    (dialog, which) -> { dialog.dismiss(); if (which != index) openQueuedEpisode(which); })
+                    .setNegativeButton("Tutup", null).show();
+        }, false), new LinearLayout.LayoutParams(-1, dp(44)));
+    }
+
+    private void openQueuedEpisode(int index) {
+        JSONObject item = episodeQueue.optJSONObject(index);
+        if (item == null || !item.optString("videoId").matches("[A-Za-z0-9_-]{11}")) return;
+        android.content.Intent intent = new android.content.Intent(this, PlayerActivity.class);
+        intent.putExtra("video_id", item.optString("videoId"));
+        intent.putExtra("video_title", item.optString("title"));
+        intent.putExtra("video_channel", item.optString("channel", "YouTube"));
+        intent.putExtra("video_thumbnail", item.optString("thumbnail"));
+        intent.putExtra("series_title", seriesTitle);
+        intent.putExtra("episode_queue", episodeQueue.toString());
+        startActivity(intent);
+        finish();
+    }
+
     private String playerHtml() {
         String origin = "https://aryanzz-donwloader.aryanz.workers.dev";
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1'>"
@@ -186,7 +255,7 @@ public class PlayerActivity extends Activity {
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
                 + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,origin:'" + origin + "'},"
-                + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}}}})}"
+                + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}},onError:function(e){try{window.location.href='aryanzzplayer://error?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
     }
 

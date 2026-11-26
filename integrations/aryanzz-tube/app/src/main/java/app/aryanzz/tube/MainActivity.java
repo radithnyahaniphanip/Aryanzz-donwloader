@@ -981,7 +981,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showDonghua() {
-        sectionTitle("Anime & Donghua", "Metadata Anime dari Kitsu dan katalog Donghua dari Bilibili. Pemutaran hanya melalui distributor resmi.");
+        sectionTitle("Anime & Donghua", null);
 
         LinearLayout typeTabs = row();
         TextView animeTab = action("Anime", "anime".equals(donghuaType) ? accent() : surface(),
@@ -1069,6 +1069,7 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams toolsParams = lp(-1, 42);
         toolsParams.bottomMargin = dp(10);
         body.addView(tools, toolsParams);
+        sectionTitle(donghuaQuery.isEmpty() ? ("anime".equals(donghuaType) ? "Jelajahi Anime" : "Jelajahi Donghua") : "Hasil pencarian", null);
 
         if (donghuaLoading && donghuaItems.isEmpty()) {
             body.addView(label("Memuat katalog…", 13, secondaryText(), false), lp(-1, 54));

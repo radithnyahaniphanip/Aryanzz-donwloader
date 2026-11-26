@@ -473,7 +473,7 @@ assert.ok(app.includes('action("Masuk", accent(), Color.WHITE, this::startYoutub
   && !app.includes("openAccountActivity(")
   && !manifest.includes('android:name=".AccountActivity"'),
   "Profile login and registration must use Google authorization rather than the downloader website");
-assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(data.optJSONArray(\"watchProviders\"))")
+assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(finalResult.optJSONArray(\"watchProviders\"))")
   && !donghuaEpisodes.includes('optString("searchUrl"')
   && donghuaEpisodes.includes("Intent.ACTION_VIEW, uri"),
   "Channel searches must never be opened inside a media player");
@@ -579,3 +579,7 @@ assert.ok(membershipStore.includes("const roomSummary = room =>") &&
   "Nobar public discovery must be minimized and room details must be participant-only");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
+
+assert.ok(donghuaEpisodes.includes("launchEpisode(episodeItems.get(0))") && donghuaEpisodes.includes('putExtra("episode_queue"'), "Native series detail must offer one-click playback and pass verified episodes to the player");
+assert.ok(player.includes("openQueuedEpisode(index + 1)") && player.includes("addEpisodeNavigation()") && player.includes("onError:function(e)"), "Episode player must support episode switching and explicit playback error recovery");
+assert.ok(animePlayer.includes("setPlaybackSpeed") && animePlayer.includes("setMaxVideoSize"), "Licensed direct media player must expose playback speed and source quality limits");

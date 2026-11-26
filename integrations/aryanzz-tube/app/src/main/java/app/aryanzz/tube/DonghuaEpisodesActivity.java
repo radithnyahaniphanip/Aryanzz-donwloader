@@ -154,8 +154,6 @@ public class DonghuaEpisodesActivity extends Activity {
                 seriesImage = finalResult.optString("image", "");
                 episodeItems.clear();
                 body.removeAllViews();
-                renderSeriesHeader(finalResult);
-
                 JSONArray episodes = finalResult.optJSONArray("episodes");
                 if (episodes != null) {
                     for (int i = 0; i < episodes.length(); i++) {
@@ -164,9 +162,16 @@ public class DonghuaEpisodesActivity extends Activity {
                         episodeItems.add(episode);
                     }
                 }
+                episodeItems.sort((a, b) -> Integer.compare(episodeOrder(a), episodeOrder(b)));
                 totalEpisodes = episodeItems.size();
-
-                body.addView(label("Daftar episode", 17, TEXT, true), lp(-1, 32));
+                renderSeriesHeader(finalResult);
+                if (!episodeItems.isEmpty()) {
+                    LinearLayout.LayoutParams playLp = lp(-1, 46);
+                    playLp.bottomMargin = dp(12);
+                    body.addView(action("▶  Mulai menonton", ACCENT, Color.WHITE,
+                            () -> launchEpisode(episodeItems.get(0))), playLp);
+                }
+                body.addView(label("Daftar episode · " + totalEpisodes, 17, TEXT, true), lp(-1, 32));
                 TextView note = label("Pilih episode untuk memutar video di aplikasi.", 10, MUTED, false);
                 note.setMaxLines(3);
                 LinearLayout.LayoutParams noteLp = lp(-1, -2);
@@ -188,6 +193,7 @@ public class DonghuaEpisodesActivity extends Activity {
                     episodeRow = null;
                     for (JSONObject episode : episodeItems) addEpisode(episode);
                 }
+                addOfficialProviderButtons(finalResult.optJSONArray("watchProviders"));
                 setTitle(finalResult.optString("title", requestedTitle));
             });
         });
@@ -288,7 +294,6 @@ public class DonghuaEpisodesActivity extends Activity {
             }
         }
 
-        addOfficialProviderButtons(data.optJSONArray("watchProviders"));
         TextView sourceNote = label("Metadata: " + data.optString("source", "sumber publik terverifikasi") + " · Artwork milik pemegang hak masing-masing · Video: kanal distributor resmi", 9, MUTED, false);
         sourceNote.setMaxLines(2);
         LinearLayout.LayoutParams sourceLp = lp(-1, -2);
@@ -355,13 +360,7 @@ public class DonghuaEpisodesActivity extends Activity {
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if (!thumbnailValue.isEmpty()) loadImage(thumbnailValue, image);
 
-        TextView artworkMark = label(number.isEmpty() ? "▶" : "EP " + number, 18, Color.WHITE, true);
-        artworkMark.setGravity(Gravity.CENTER);
-        artworkMark.setShadowLayer(dp(8), 0f, dp(2), Color.argb(150, 0, 0, 0));
-        artworkMark.setAlpha(0.94f);
-        media.addView(artworkMark, new FrameLayout.LayoutParams(-1, -1));
-
-        TextView episodeBadge = label("RESMI", 9, Color.WHITE, true);
+        TextView episodeBadge = label(number.isEmpty() ? "VIDEO" : "EP " + number, 11, Color.WHITE, true);
         episodeBadge.setGravity(Gravity.CENTER);
         episodeBadge.setPadding(dp(7), dp(4), dp(7), dp(4));
         episodeBadge.setBackground(shape(Color.argb(205, 7, 12, 22), 0, 7));
@@ -377,9 +376,9 @@ public class DonghuaEpisodesActivity extends Activity {
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(dp(9), dp(8), dp(9), dp(10));
-        TextView episodeTitle = label(title, 12, TEXT, true);
-        episodeTitle.setMaxLines(3);
-        details.addView(episodeTitle, lp(-1, 48));
+        TextView episodeTitle = label(number.matches("\\d+") ? "Episode " + number : title, 13, TEXT, true);
+        episodeTitle.setMaxLines(2);
+        details.addView(episodeTitle, lp(-1, 34));
 
         String meta = channel;
         if (!duration.isEmpty()) meta += " · " + duration;
@@ -391,29 +390,7 @@ public class DonghuaEpisodesActivity extends Activity {
         details.addView(subtitle, subtitleLp);
         tile.addView(details, lp(-1, -2));
 
-        tile.setOnClickListener(v -> {
-            if ("Bilibili".equalsIgnoreCase(episodeProvider)) {
-                String target = embedUrl.startsWith("https://player.bilibili.com/")
-                        ? embedUrl : episodeUrl;
-                if (!target.startsWith("https://www.bilibili.com/bangumi/play/ep")
-                        && !target.startsWith("https://player.bilibili.com/")) return;
-                Intent intent = new Intent(this, DonghuaActivity.class);
-                intent.putExtra("url", target);
-                intent.putExtra("title", title);
-                intent.putExtra("series_title", requestedTitle);
-                intent.putExtra("episode_thumbnail", thumbnailValue);
-                intent.putExtra("official_provider_page", true);
-                startActivity(intent);
-                return;
-            }
-            if (!videoId.matches("[A-Za-z0-9_-]{11}")) return;
-            Intent intent = new Intent(this, PlayerActivity.class);
-            intent.putExtra("video_id", videoId);
-            intent.putExtra("video_title", title);
-            intent.putExtra("video_channel", channel);
-            intent.putExtra("video_thumbnail", thumbnailValue);
-            startActivity(intent);
-        });
+        tile.setOnClickListener(v -> launchEpisode(episode));
 
         if (episodeGrid == null) {
             episodeGrid = new LinearLayout(this);
@@ -432,6 +409,46 @@ public class DonghuaEpisodesActivity extends Activity {
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1);
         if (episodeRow.getChildCount() > 0) tileLp.leftMargin = dp(9);
         episodeRow.addView(tile, tileLp);
+    }
+
+    private int episodeOrder(JSONObject item) {
+        try { return Integer.parseInt(item.optString("number")); }
+        catch (Exception ignored) { return Integer.MAX_VALUE; }
+    }
+
+    private void launchEpisode(JSONObject episode) {
+        String title = episode.optString("title", requestedTitle);
+        String channel = episode.optString("channel", episode.optString("provider", "Kanal resmi"));
+        String thumbnailValue = episode.optString("thumbnail", "");
+        String videoId = episode.optString("videoId", "");
+        if ("Bilibili".equalsIgnoreCase(episode.optString("provider"))) {
+            String target = episode.optString("embedUrl", "");
+            if (!target.startsWith("https://player.bilibili.com/")) target = episode.optString("url", "");
+            if (!target.startsWith("https://www.bilibili.com/bangumi/play/ep")
+                    && !target.startsWith("https://player.bilibili.com/")) return;
+            Intent intent = new Intent(this, DonghuaActivity.class);
+            intent.putExtra("url", target);
+            intent.putExtra("title", title);
+            intent.putExtra("series_title", requestedTitle);
+            intent.putExtra("episode_thumbnail", thumbnailValue);
+            intent.putExtra("official_provider_page", true);
+            startActivity(intent);
+            return;
+        }
+        if (!videoId.matches("[A-Za-z0-9_-]{11}")) return;
+        Intent intent = new Intent(this, PlayerActivity.class);
+        intent.putExtra("video_id", videoId);
+        intent.putExtra("video_title", title);
+        intent.putExtra("video_channel", channel);
+        intent.putExtra("video_thumbnail", thumbnailValue);
+        intent.putExtra("series_title", requestedTitle);
+        JSONArray queue = new JSONArray();
+        for (JSONObject item : episodeItems) {
+            if (queue.length() >= 100) break;
+            if (item.optString("videoId").matches("[A-Za-z0-9_-]{11}")) queue.put(item);
+        }
+        intent.putExtra("episode_queue", queue.toString());
+        startActivity(intent);
     }
 
     private GradientDrawable episodeFallbackBackground(String number, String title) {

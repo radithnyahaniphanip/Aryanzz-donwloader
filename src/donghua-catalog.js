@@ -245,7 +245,7 @@ function durationLabel(seconds) {
 
 function episodeNumber(title, fallback) {
   const text = String(title || "");
-  const match = text.match(/(?:episode|ep\.?|e)\s*0*(\d{1,4})/i) || text.match(/第\s*(\d{1,4})\s*集/);
+  const match = text.match(/\b(?:episode|ep\.?|e)\s*0*(\d{1,4})(?!\d)/i) || text.match(/第\s*0*(\d{1,4})\s*[集话話]/);
   return match ? match[1] : String(fallback);
 }
 
@@ -322,12 +322,16 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
     if (!videoTitle || rejectedTitle.test(videoTitle)) continue;
     const seconds = isoDurationSeconds(detail.contentDetails?.duration);
     if (seconds < 300) continue;
+    // Reject highlights and compilations; never manufacture episode numbers.
+    if (/(合集|合辑|特辑|小剧场|全集|精彩片段|预告|花絮|\bcompilation\b|\bhighlights?\b|\brecap\b|\ball episodes\b|\b(?:ep|episode)\s*\d+\s*[-–~]\s*\d+)/i.test(videoTitle)) continue;
+    const number = episodeNumber(videoTitle, "");
+    if (!number || Number(number) <= 0) continue;
     const description = String(detail.snippet?.description || "");
     const titleWords = queryTitle.toLowerCase().split(/\s+/).filter(word => word.length >= 3);
     const searchable = (videoTitle + " " + description).toLowerCase();
     if (titleWords.length && !titleWords.some(word => searchable.includes(word))) continue;
     result.push({
-      number: episodeNumber(videoTitle, result.length + 1),
+      number,
       title: videoTitle,
       videoId: candidate.videoId,
       url: "https://www.youtube.com/watch?v=" + candidate.videoId,
@@ -341,14 +345,14 @@ async function searchOfficialChannel(channel, queryTitle, apiKey) {
       region: "ID"
     });
   }
-  result.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  result.sort((a, b) => Number(a.number) - Number(b.number) || String(b.date).localeCompare(String(a.date)));
   return result.slice(0, 24);
 }
 
 async function fetchOfficialVideos(title, type, apiKey, aliases = []) {
   const queryTitle = String(title || "").trim().slice(0, 120);
   if (!queryTitle || !apiKey) return [];
-  const cacheKey = "official-videos-v2:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
+  const cacheKey = "official-videos-v3:" + type + ":" + queryTitle.toLowerCase() + ":" + aliases.join("|");
   const cached = cacheRead(cacheKey);
   if (cached) return cached;
   // Query distributors one at a time. Stop as soon as a valid official source
