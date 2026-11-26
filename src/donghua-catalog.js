@@ -188,7 +188,7 @@ function normalizeMedia(media, type) {
   };
 }
 
-async function fetchGraphQL(query, variables) {
+async function fetchGraphQL(query, variables, timeoutMs = 12000) {
   const response = await fetch(ANILIST_ENDPOINT, {
     method: "POST",
     headers: {
@@ -197,7 +197,7 @@ async function fetchGraphQL(query, variables) {
       "user-agent": "ARYANZZ-Tube/1.0 (catalog metadata)"
     },
     body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store"
   });
   const payload = await response.json().catch(() => null);
@@ -478,14 +478,14 @@ async function fetchKitsuJson(pathOrUrl) {
   return payload;
 }
 
-async function fetchBilibiliJson(path, params = {}) {
+async function fetchBilibiliJson(path, params = {}, timeoutMs = 12000) {
   const endpoint = new URL(path, BILIBILI_API);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && String(value) !== "") endpoint.searchParams.set(key, String(value));
   }
   const response = await fetch(endpoint.href, {
     headers: BILIBILI_HEADERS,
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store"
   });
   const payload = await response.json().catch(() => null);
@@ -905,8 +905,8 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
 
 async function bilibiliScheduleResponse() {
   const [animeResult, donghuaResult] = await Promise.allSettled([
-    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 7 }),
-    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 7 })
+    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 7 }, 4000),
+    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 7 }, 4000)
   ]);
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(day => ({ day, items: [] }));
   let total = 0;
@@ -968,7 +968,7 @@ async function jikanScheduleResponse() {
   for (let page = 1; page <= 2; page++) {
     try {
       const response = await fetch("https://api.jikan.moe/v4/schedules?sfw=true&page=" + page, {
-        headers: {accept: "application/json"}, signal: AbortSignal.timeout(7000)
+        headers: {accept: "application/json"}, signal: AbortSignal.timeout(3000)
       });
       if (!response.ok) break;
       const payload = await response.json();
@@ -1182,7 +1182,7 @@ async function scheduleResponse() {
       perPage: 50,
       after: now,
       before: now + 7 * 24 * 60 * 60
-    });
+    }, 4000);
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
       .map(day => ({ day, items: [] }));
     const schedules = data.Page?.airingSchedules || [];
