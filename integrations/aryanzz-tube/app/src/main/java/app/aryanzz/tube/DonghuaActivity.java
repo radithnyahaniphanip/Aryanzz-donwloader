@@ -46,6 +46,11 @@ public class DonghuaActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int previousSystemUiVisibility;
     private TextView pageTitle;
+    private TextView playerTitle;
+    private TextView playerSubtitle;
+    private TextView playerStatus;
+    private String requestedSeries = "";
+    private String episodeThumbnail = "";
     private final Handler main = new Handler(Looper.getMainLooper());
     private int playerProbeCount = 0;
     private boolean playerReady = false;
@@ -59,17 +64,23 @@ public class DonghuaActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.rgb(8, 13, 23));
         getWindow().setNavigationBarColor(Color.BLACK);
-        buildPlayerShell();
 
         requestedTitle = getIntent().getStringExtra("title");
         if (requestedTitle == null || requestedTitle.trim().isEmpty()) requestedTitle = "Anime & Donghua";
+        requestedSeries = getIntent().getStringExtra("series_title");
+        if (requestedSeries == null) requestedSeries = "";
+        episodeThumbnail = getIntent().getStringExtra("episode_thumbnail");
+        if (episodeThumbnail == null) episodeThumbnail = "";
         String requested = getIntent().getStringExtra("url");
         String target = isAllowedPage(requested) ? requested : DEFAULT_URL;
         initialTarget = target;
         episodePage = Uri.parse(target).getLastPathSegment() != null
                 && Uri.parse(target).getLastPathSegment().matches(".*-episode-\\d+");
+
+        buildPlayerShell();
         if (episodePage) {
-            pageTitle.setText("MENYIAPKAN PEMUTAR");
+            pageTitle.setText("ARYANZZ PLAYER");
+            if (playerStatus != null) playerStatus.setText("Mencari server video…");
             webView.setVisibility(View.INVISIBLE);
         }
         webView.loadUrl(target);
@@ -120,7 +131,13 @@ public class DonghuaActivity extends Activity {
                 serverOptions = new JSONArray();
                 if (serverRow != null) serverRow.removeAllViews();
                 if (serverRow != null && serverRow.getParent() instanceof HorizontalScrollView) ((View) serverRow.getParent()).setVisibility(View.GONE);
-                pageTitle.setText("MENYIAPKAN PEMUTAR");
+                pageTitle.setText("ARYANZZ PLAYER");
+                if (playerStatus != null) playerStatus.setText("Mencari server video…");
+                if (playerWebView != null) {
+                    playerWebView.stopLoading();
+                    playerWebView.loadUrl("about:blank");
+                    playerWebView.setVisibility(View.GONE);
+                }
                 webView.setVisibility(View.INVISIBLE);
                 webView.loadUrl(initialTarget);
             } else {
@@ -266,7 +283,52 @@ public class DonghuaActivity extends Activity {
         webContainer.addView(playerWebView, new FrameLayout.LayoutParams(-1, -1));
         page.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
-        page.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        if (episodePage) {
+            HorizontalScrollView serverScroll = new HorizontalScrollView(this);
+            serverScroll.setHorizontalScrollBarEnabled(false);
+            serverScroll.setVisibility(View.GONE);
+            serverRow = new LinearLayout(this);
+            serverRow.setGravity(Gravity.CENTER_VERTICAL);
+            serverRow.setPadding(dp(12), dp(7), dp(12), dp(7));
+            serverScroll.addView(serverRow, new HorizontalScrollView.LayoutParams(-2, dp(42)));
+            page.addView(serverScroll, new LinearLayout.LayoutParams(-1, dp(48)));
+
+            int widthDp = Math.round(getResources().getDisplayMetrics().widthPixels
+                    / getResources().getDisplayMetrics().density);
+            int videoHeightDp = Math.min(dp(300), dp(Math.round(widthDp * 9f / 16f)));
+            page.addView(webContainer, new LinearLayout.LayoutParams(-1, videoHeightDp));
+
+            LinearLayout details = new LinearLayout(this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.setPadding(dp(16), dp(14), dp(16), dp(18));
+            details.setBackgroundColor(Color.rgb(8, 13, 23));
+            String displaySeries = requestedSeries.trim().isEmpty() ? requestedTitle : requestedSeries;
+            playerTitle = new TextView(this);
+            playerTitle.setText(displaySeries);
+            playerTitle.setTextColor(Color.WHITE);
+            playerTitle.setTextSize(18);
+            playerTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            playerTitle.setMaxLines(2);
+            details.addView(playerTitle, new LinearLayout.LayoutParams(-1, -2));
+            playerSubtitle = new TextView(this);
+            playerSubtitle.setText(requestedSeries.trim().isEmpty() ? "Episode" : requestedTitle);
+            playerSubtitle.setTextColor(Color.rgb(157, 174, 198));
+            playerSubtitle.setTextSize(12);
+            LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(-1, -2);
+            subtitleLp.topMargin = dp(5);
+            details.addView(playerSubtitle, subtitleLp);
+            playerStatus = new TextView(this);
+            playerStatus.setText("Menyiapkan pemutar…");
+            playerStatus.setTextColor(Color.rgb(157, 174, 198));
+            playerStatus.setTextSize(11);
+            LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, -2);
+            statusLp.topMargin = dp(10);
+            details.addView(playerStatus, statusLp);
+            page.addView(details, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            page.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
     }
@@ -340,8 +402,9 @@ public class DonghuaActivity extends Activity {
             JSONObject option = serverOptions.optJSONObject(i);
             if (option == null) continue;
             final int index = i;
-            String label = option.optString("label", "").trim();
-            if (label.isEmpty()) label = "Server " + (i + 1);
+            // Use a consistent in-app label. Keep the provider endpoint private
+            // to the player implementation; never display raw host names as UI.
+            String label = "Server " + (i + 1);
             TextView chip = toolbarButton(label, 12);
             chip.setTextColor(i == selectedServer ? Color.WHITE : Color.rgb(175, 190, 213));
             chip.setPadding(dp(13), 0, dp(13), 0);
@@ -377,6 +440,14 @@ public class DonghuaActivity extends Activity {
         if (option == null) return;
         renderServerOptions();
         String source = option.optString("url", "").trim();
+        playerExtracted = false;
+        playerReady = false;
+        if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (index + 1) + "…");
+        if (playerWebView != null) {
+            playerWebView.stopLoading();
+            playerWebView.loadUrl("about:blank");
+            playerWebView.setVisibility(View.GONE);
+        }
         if (!source.isEmpty()) {
             String normalized = source;
             if (normalized.startsWith("//")) normalized = "https:" + normalized;
@@ -421,11 +492,14 @@ public class DonghuaActivity extends Activity {
             Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
             player.putExtra("stream_url", source);
             player.putExtra("video_title", requestedTitle);
+            player.putExtra("series_title", requestedSeries);
+            player.putExtra("episode_thumbnail", episodeThumbnail);
             startActivity(player);
             finish();
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
+        if (playerStatus != null) playerStatus.setText("Server " + (selectedServer + 1) + " siap diputar.");
         webView.setVisibility(View.INVISIBLE);
         playerWebView.setVisibility(View.VISIBLE);
         playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
@@ -433,6 +507,7 @@ public class DonghuaActivity extends Activity {
 
     private void showPlayerUnavailable(String message) {
         if (playerWebView == null) return;
+        if (playerStatus != null) playerStatus.setText("Server belum dapat diputar. Pilih server lain atau coba lagi.");
         String safe = message == null ? "Sumber video belum tersedia." : message
                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head>"
