@@ -131,6 +131,7 @@ assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds
 assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.")') && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)'), "Home and YouTube-only search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
+assert.ok(app.includes("ARYANZZ MEMBER") && app.includes("DITONTON") && app.includes("HADIAH HARIAN") && app.includes("Akses cepat"), "Profile must use the redesigned member hero, compact activity stats, daily reward and quick actions");
 assert.ok(app.includes('menu.getMenu().add(0, 5, 4, "Studio Personalisasi")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible from the top-right settings menu");
 assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur tontonanmu."), "Remove redundant home hero copy");
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
@@ -242,6 +243,7 @@ assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
 assert.ok(donghua.includes('blockedNotice') &&
   donghua.includes('pengumuman domain, bukan halaman episode'),
   "Donghua preview must not present a provider domain-announcement page as a playable episode");
+assert.ok(donghua.includes("NodeFilter.SHOW_TEXT") && donghua.includes("/anichin/i") && donghua.includes("launchNativeMediaPlayer"), "Donghua player must remove source-page Anichin labels and extract direct media URLs");
 assert.ok(donghua.includes('cleanPlayerChromeScript()') &&
   donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')') &&
   donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')'),
