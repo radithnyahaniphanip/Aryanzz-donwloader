@@ -4233,7 +4233,171 @@ async function searchYouTubeChannels(request){
   return json({ok:true,query,results:Array.isArray(result?.results)?result.results:[],provider:result?.provider||"YouTube public channel search"});
 }
 
-async function youtubeChannelDetail(request){
+function youtubeChannelTabKey(title){
+  const value=String(title||"").toLowerCase();
+  if(value.includes("short"))return "shorts";
+  if(value.includes("live")||value.includes("stream"))return "live";
+  if(value.includes("playlist"))return "playlists";
+  if(value.includes("community")||value.includes("post"))return "community";
+  if(value.includes("video"))return "videos";
+  if(value.includes("home")||value.includes("beranda"))return "home";
+  return "";
+}
+
+function youtubeChannelTabs(data,channelUrl){
+  const node=findYouTubeNode(data,value=>Array.isArray(value.tabs)&&value.tabs.some(item=>item?.tabRenderer));
+  const tabs=(node?.tabs||[]).map(item=>{
+    const renderer=item?.tabRenderer;
+    if(!renderer)return null;
+    const endpoint=renderer.endpoint?.browseEndpoint||renderer.endpoint?.browseEndpointContextSupportedConfigs?.browseEndpoint||{};
+    const path=renderer.endpoint?.commandMetadata?.webCommandMetadata?.url||endpoint.canonicalBaseUrl||"";
+    return {title:String(renderer.title||"").trim(),url:path.startsWith("http")?path:"https://www.youtube.com"+path,selected:renderer.selected===true};
+  }).filter(item=>item&&item.title);
+  return tabs.length?tabs:[
+    {title:"Beranda",url:channelUrl},
+    {title:"Video",url:channelUrl+"/videos"},
+    {title:"Shorts",url:channelUrl+"/shorts"},
+    {title:"Live",url:channelUrl+"/streams"},
+    {title:"Playlist",url:channelUrl+"/playlists"},
+    {title:"Postingan",url:channelUrl+"/community"}
+  ];
+}
+
+function youtubeChannelTabEndpoint(data,tab){
+  const node=findYouTubeNode(data,value=>Array.isArray(value.tabs)&&value.tabs.some(item=>item?.tabRenderer));
+  const tabs=node?.tabs||[];
+  const match=tabs.find(item=>youtubeChannelTabKey(item?.tabRenderer?.title)===tab)
+    ||tabs.find(item=>item?.tabRenderer?.selected===true);
+  const renderer=match?.tabRenderer;
+  const endpoint=renderer?.endpoint?.browseEndpoint||renderer?.endpoint?.browseEndpointContextSupportedConfigs?.browseEndpoint||{};
+  return {browseId:String(endpoint.browseId||"").trim(),params:String(endpoint.params||"").trim()};
+}
+
+function collectYouTubeChannelContent(value,out={videos:[],playlists:[],posts:[]},seen={videos:new Set(),playlists:new Set(),posts:new Set()},depth=0){
+  if(depth>24||!value||typeof value!=="object")return out;
+  if(Array.isArray(value)){
+    for(const item of value)collectYouTubeChannelContent(item,out,seen,depth+1);
+    return out;
+  }
+  const addVideo=(renderer,kind="video")=>{
+    const id=String(renderer.videoId||renderer.navigationEndpoint?.watchEndpoint?.videoId
+      ||renderer.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId||"").trim();
+    const title=youtubeSearchText(renderer.title||renderer.headline
+      ||renderer.overlayMetadata?.primaryText||renderer.accessibility?.accessibilityData?.label);
+    if(!/^[A-Za-z0-9_-]{11}$/.test(id)||!title||seen.videos.has(id))return;
+    seen.videos.add(id);
+    const thumbs=renderer.thumbnail?.thumbnails||renderer.thumbnail?.sources||[];
+    const thumbnail=highestYouTubeThumbnail(thumbs);
+    const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText);
+    const duration=youtubeSearchDuration(renderer.lengthText||renderer.thumbnailOverlays?.[0]?.thumbnailOverlayTimeStatusRenderer?.text);
+    const snippet=[channel,youtubeSearchText(renderer.viewCountText),youtubeSearchText(renderer.publishedTimeText)].filter(Boolean).join(" · ");
+    out.videos.push({id,title,url:"https://www.youtube.com/watch?v="+id,thumbnail,channel,duration,snippet,kind,contentType:"video"});
+  };
+  const videoRenderer=value.videoRenderer||value.gridVideoRenderer;
+  if(videoRenderer)addVideo(videoRenderer,"video");
+  const shortsRenderer=value.reelItemRenderer||value.shortsLockupViewModel;
+  if(shortsRenderer)addVideo(shortsRenderer,"shorts");
+  const playlistRenderer=value.playlistRenderer||value.gridPlaylistRenderer;
+  if(playlistRenderer){
+    const id=String(playlistRenderer.playlistId||playlistRenderer.navigationEndpoint?.browseEndpoint?.browseId||"").replace(/^VL/,"").trim();
+    const title=youtubeSearchText(playlistRenderer.title||playlistRenderer.headline);
+    const key=id||title;
+    if(key&&title&&!seen.playlists.has(key)){
+      seen.playlists.add(key);
+      const thumbNode=findYouTubeNode(playlistRenderer,node=>Array.isArray(node?.thumbnails)&&node.thumbnails.length>0);
+      const thumbnails=playlistRenderer.thumbnail?.thumbnails||thumbNode?.thumbnails||[];
+      out.playlists.push({
+        id,title,url:id?"https://www.youtube.com/playlist?list="+id:"",
+        thumbnail:highestYouTubeThumbnail(thumbnails),
+        videoCount:youtubeSearchText(playlistRenderer.videoCountText||playlistRenderer.videoCountShortText),
+        channel:youtubeSearchText(playlistRenderer.shortBylineText||playlistRenderer.longBylineText),
+        contentType:"playlist"
+      });
+    }
+  }
+  const postRenderer=value.backstagePostRenderer
+    ||value.backstagePostThreadRenderer?.post?.backstagePostRenderer
+    ||value.postRenderer;
+  if(postRenderer){
+    const postId=String(postRenderer.postId||postRenderer.navigationEndpoint?.commandMetadata?.webCommandMetadata?.url||"").trim();
+    const content=youtubeSearchText(postRenderer.contentText||postRenderer.content||postRenderer.text
+      ||postRenderer.backstageAttachment?.pollRenderer?.choices?.[0]?.text);
+    const key=postId||content.slice(0,160);
+    if(key&&content&&!seen.posts.has(key)){
+      seen.posts.add(key);
+      const thumbNode=findYouTubeNode(postRenderer,node=>Array.isArray(node?.thumbnails)&&node.thumbnails.length>0);
+      out.posts.push({
+        id:postId,title:content.slice(0,160),text:content,
+        url:postId.startsWith("http")?postId:(postId.startsWith("/post/")?"https://www.youtube.com"+postId:""),
+        thumbnail:highestYouTubeThumbnail(thumbNode?.thumbnails||[]),
+        publishedAt:youtubeSearchText(postRenderer.publishedTimeText),
+        author:youtubeSearchText(postRenderer.authorText),
+        contentType:"post"
+      });
+    }
+  }
+  const skip=new Set(["videoRenderer","gridVideoRenderer","reelItemRenderer","shortsLockupViewModel",
+    "playlistRenderer","gridPlaylistRenderer","backstagePostRenderer","backstagePostThreadRenderer","postRenderer"]);
+  for(const [key,item] of Object.entries(value)){
+    if(item&&typeof item==="object"&&!skip.has(key))collectYouTubeChannelContent(item,out,seen,depth+1);
+  }
+  return out;
+}
+
+async function youtubeChannelBrowse(browseId,params,continuation,parentSignal){
+  const clients=HYBRID_INNERTUBE_CLIENTS.filter(client=>client.name==="ANDROID"||client.name==="IOS");
+  const attempts=clients.map(async client=>{
+    const timeout=AbortSignal.timeout(10000);
+    const signal=parentSignal?AbortSignal.any([parentSignal,timeout]):timeout;
+    const context={...client.context,hl:"id",gl:"ID"};
+    const payload=continuation
+      ?{context:{client:context},continuation}
+      :{context:{client:context},browseId,...(params?{params}:{})};
+    const response=await fetch("https://www.youtube.com/youtubei/v1/browse?prettyPrint=false",{
+      method:"POST",
+      headers:{"content-type":"application/json","accept":"application/json","origin":"https://www.youtube.com",
+        "referer":"https://www.youtube.com/","user-agent":client.ua,
+        "x-youtube-client-name":client.header,"x-youtube-client-version":client.version},
+      body:JSON.stringify(payload),signal,cache:"no-store"
+    });
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!data)throw new Error("YouTube channel browse "+client.name+" HTTP "+response.status);
+    return data;
+  });
+  return await Promise.any(attempts);
+}
+
+function youtubeChannelHeader(data,basePath,searchResult=null){
+  const metadataNode=findYouTubeNode(data,node=>!!node.channelMetadataRenderer);
+  const headerNode=findYouTubeNode(data,node=>!!node.c4TabbedHeaderRenderer);
+  const pageHeaderNode=findYouTubeNode(data,node=>!!node.pageHeaderRenderer);
+  const metadata=metadataNode?.channelMetadataRenderer||{};
+  const header=headerNode?.c4TabbedHeaderRenderer||{};
+  const pageHeader=pageHeaderNode?.pageHeaderRenderer||{};
+  const viewModel=pageHeader.content?.pageHeaderViewModel||{};
+  const dynamicTitle=viewModel.title?.dynamicTextViewModel?.text;
+  const avatarNode=findYouTubeNode(data,node=>node.avatar?.thumbnails||node.avatarViewModel?.image?.sources);
+  const bannerNode=findYouTubeNode(data,node=>node.banner?.thumbnails||node.image?.bannerViewModel?.image?.sources);
+  const avatar=highestYouTubeThumbnail(metadata.avatar?.thumbnails||header.avatar?.thumbnails
+    ||avatarNode?.avatar?.thumbnails||avatarNode?.avatarViewModel?.image?.sources||[]);
+  const banner=highestYouTubeThumbnail(header.banner?.thumbnails||header.mobileBanner?.thumbnails
+    ||bannerNode?.banner?.thumbnails||bannerNode?.image?.bannerViewModel?.image?.sources||[]);
+  const canonical=String(metadata.vanityChannelUrl||header.navigationEndpoint?.browseEndpoint?.canonicalBaseUrl||"").trim();
+  const url=canonical.startsWith("https://")?canonical:
+    (canonical.startsWith("/")?"https://www.youtube.com"+canonical:(searchResult?.url||"https://www.youtube.com"+basePath));
+  return {
+    id:String(metadata.externalId||header.channelId||searchResult?.id||"").trim(),
+    title:String(metadata.title||header.title||youtubeSearchText(dynamicTitle)||searchResult?.title||"YouTube Channel").trim(),
+    url,handle:basePath.startsWith("/@")?basePath.split("/")[1]:(searchResult?.handle||""),
+    avatar:avatar||searchResult?.avatar||"",banner,
+    description:String(metadata.description||searchResult?.description||"").trim().slice(0,4000),
+    subscriberCount:youtubeSearchText(header.subscriberCountText||header.subscriberCount||searchResult?.subscriberCount),
+    videoCount:youtubeSearchText(header.videosCountText||header.videoCountText||searchResult?.videoCount),
+    verified:JSON.stringify(header.badges||[]).includes("VERIFIED")||searchResult?.verified===true
+  };
+}
+
+export async function youtubeChannelDetail(request){
   const requestUrl=new URL(request.url);
   const raw=String(requestUrl.searchParams.get("url")||"").trim();
   let channelUrl;
@@ -4247,53 +4411,79 @@ async function youtubeChannelDetail(request){
   const tab=String(requestUrl.searchParams.get("tab")||"home").toLowerCase();
   const allowedTabs=new Set(["home","videos","shorts","live","streams","playlists","community"]);
   if(!allowedTabs.has(tab))return json({ok:false,error:"Tab channel tidak valid."},400);
+  const continuation=String(requestUrl.searchParams.get("continuation")||"").trim();
+  if(continuation.length>12000)return json({ok:false,error:"Token halaman channel tidak valid."},400);
   const basePath=channelUrl.pathname.replace(/\/(videos|shorts|live|streams|playlists|community)\/?$/i,"").replace(/\/+$/,"");
-  const target=new URL("https://www.youtube.com"+basePath+(tab==="home"?"":"/"+(tab==="live"?"streams":tab)));
+  const finalPath=basePath.startsWith("/")?basePath:"/"+basePath;
+  const finalChannelUrl="https://www.youtube.com"+finalPath;
+  const handle=finalPath.startsWith("/@")?finalPath.slice(2).split("/")[0]:"";
+  if(continuation){
+    try{
+      const data=await youtubeChannelBrowse("","",continuation);
+      const content=collectYouTubeChannelContent(data);
+      const tokens=collectYouTubeContinuationTokens(data);
+      const next=tokens.length?tokens[tokens.length-1]:"";
+      return json({ok:true,channel:null,tabs:[],...content,tab,continuation:next||null,hasMore:Boolean(next),append:true,updatedAt:new Date().toISOString()});
+    }catch{
+      return json({ok:false,error:"Halaman berikutnya pada channel belum dapat dimuat. Coba lagi."},502);
+    }
+  }
+  let htmlData=null;
+  let searchResult=null;
   try{
+    const target=new URL(finalChannelUrl+(tab==="home"?"":"/"+(tab==="live"?"streams":tab)));
     const response=await fetch(target.href,{
       headers:{accept:"text/html,application/xhtml+xml","accept-language":"id-ID,id;q=0.9,en-US;q=0.8",
         "user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         cookie:"CONSENT=YES+cb"},
-      cache:"no-store",signal:AbortSignal.timeout(12000)
+      cache:"no-store",signal:AbortSignal.timeout(10000)
     });
-    if(!response.ok)return json({ok:false,error:"Halaman channel tidak dapat dimuat sekarang."},502);
-    const data=parseYouTubeInitialData((await response.text()).slice(0,6000000));
-    if(!data)return json({ok:false,error:"Metadata channel belum dapat dibaca dari YouTube."},502);
-    const metadataNode=findYouTubeNode(data,node=>!!node.channelMetadataRenderer);
-    const headerNode=findYouTubeNode(data,node=>!!node.c4TabbedHeaderRenderer);
-    const pageHeaderNode=findYouTubeNode(data,node=>!!node.pageHeaderRenderer);
-    const metadata=metadataNode?.channelMetadataRenderer||{};
-    const header=headerNode?.c4TabbedHeaderRenderer||{};
-    const pageHeader=pageHeaderNode?.pageHeaderRenderer||{};
-    const dynamicTitle=pageHeader.content?.pageHeaderViewModel?.title?.dynamicTextViewModel?.text;
-    const title=String(metadata.title||header.title||youtubeSearchText(dynamicTitle)||"").trim();
-    const channelId=String(metadata.externalId||header.channelId||"").trim();
-    const avatar=highestYouTubeThumbnail(metadata.avatar?.thumbnails||header.avatar?.thumbnails||[]);
-    const banner=highestYouTubeThumbnail(header.banner?.thumbnails||header.mobileBanner?.thumbnails||[]);
-    const description=String(metadata.description||"").trim().slice(0,4000);
-    const subscriberCount=youtubeSearchText(header.subscriberCountText||header.subscriberCount);
-    const videoCount=youtubeSearchText(header.videosCountText||header.videoCountText);
-    const canonical=String(metadata.vanityChannelUrl||header.navigationEndpoint?.browseEndpoint?.canonicalBaseUrl||"").trim();
-    const finalChannelUrl=canonical.startsWith("https://")?canonical:
-      (canonical.startsWith("/")?"https://www.youtube.com"+canonical:"https://www.youtube.com"+basePath);
-    const tabsNode=findYouTubeNode(data,node=>Array.isArray(node.tabs)&&node.tabs.some(item=>item?.tabRenderer));
-    const tabs=(tabsNode?.tabs||[]).map(item=>{
-      const renderer=item?.tabRenderer;
-      if(!renderer)return null;
-      const path=renderer.endpoint?.commandMetadata?.webCommandMetadata?.url||renderer.endpoint?.browseEndpoint?.canonicalBaseUrl||"";
-      return {title:String(renderer.title||"").trim(),url:path.startsWith("http")?path:"https://www.youtube.com"+path,selected:renderer.selected===true};
-    }).filter(item=>item&&item.title);
-    const videos=[],seen=new Set();
-    collectYouTubeSearchItems(data,videos,seen);
-    return json({
-      ok:true,channel:{id:channelId,title:title||"YouTube Channel",url:finalChannelUrl,handle:basePath.startsWith("/@")?basePath.split("/")[1]:"",
-        avatar,banner,description,subscriberCount,videoCount,verified:JSON.stringify(header.badges||[]).includes("VERIFIED")},
-      tabs:tabs.length?tabs:[{title:"Beranda",url:finalChannelUrl},{title:"Video",url:finalChannelUrl+"/videos"},{title:"Shorts",url:finalChannelUrl+"/shorts"},{title:"Live",url:finalChannelUrl+"/streams"},{title:"Playlist",url:finalChannelUrl+"/playlists"},{title:"Postingan",url:finalChannelUrl+"/community"}],
-      videos:videos.slice(0,24),tab,updatedAt:new Date().toISOString()
-    });
-  }catch(error){
-    return json({ok:false,error:"Gagal memuat halaman channel. Coba lagi sebentar."},502);
+    if(response.ok)htmlData=parseYouTubeInitialData((await response.text()).slice(0,6000000));
+  }catch{}
+  let channelId=String(findYouTubeNode(htmlData,node=>!!node.channelMetadataRenderer)?.channelMetadataRenderer?.externalId
+    ||findYouTubeNode(htmlData,node=>!!node.c4TabbedHeaderRenderer)?.c4TabbedHeaderRenderer?.channelId||"").trim();
+  if(!channelId&&handle){
+    try{
+      const result=await hybridInnerTubeChannelSearch(handle);
+      const rows=result?.results||[];
+      searchResult=rows.find(item=>String(item.handle||"").replace(/^@/,"").toLowerCase()===handle.toLowerCase())
+        ||rows.find(item=>publicSearchRelevance(handle,item.title+" "+item.handle)>=0.5)||rows[0]||null;
+      channelId=String(searchResult?.id||"").trim();
+    }catch{}
   }
+  let browseData=null;
+  let tabEndpoint=youtubeChannelTabEndpoint(htmlData,tab);
+  if(channelId){
+    try{
+      browseData=await youtubeChannelBrowse(tabEndpoint.browseId||channelId,tabEndpoint.params,"");
+      if(!tabEndpoint.params&&tab!=="home"){
+        const discovered=youtubeChannelTabEndpoint(browseData,tab);
+        if(discovered.params)browseData=await youtubeChannelBrowse(discovered.browseId||channelId,discovered.params,"");
+      }
+    }catch{}
+  }
+  const htmlContent=htmlData?collectYouTubeChannelContent(htmlData):{videos:[],playlists:[],posts:[]};
+  const browseContent=browseData?collectYouTubeChannelContent(browseData):{videos:[],playlists:[],posts:[]};
+  const hasBrowseContent=browseContent.videos.length||browseContent.playlists.length||browseContent.posts.length;
+  const data=hasBrowseContent?browseData:(htmlData||browseData);
+  if(!data)return json({ok:false,error:"YouTube belum mengembalikan data channel. Coba lagi sebentar."},502);
+  const content=hasBrowseContent?browseContent:htmlContent;
+  const headerData=htmlData||browseData;
+  const channel=youtubeChannelHeader(headerData,finalPath,searchResult);
+  if(!channel.id)channel.id=channelId;
+  if(!channel.title&&searchResult?.title)channel.title=searchResult.title;
+  const tabs=youtubeChannelTabs(htmlData||browseData,channel.url||finalChannelUrl);
+  const tokens=collectYouTubeContinuationTokens(data);
+  const next=tokens.length?tokens[tokens.length-1]:"";
+  return json({
+    ok:true,channel,tabs,
+    videos:content.videos.slice(0,24),
+    playlists:content.playlists.slice(0,24),
+    posts:content.posts.slice(0,20),
+    tab,continuation:next||null,hasMore:Boolean(next),
+    provider:hasBrowseContent?"YouTube InnerTube channel browse":"YouTube public channel page",
+    updatedAt:new Date().toISOString()
+  });
 }
 
 async function hybridInnerTubeSearch(query,parentSignal){
