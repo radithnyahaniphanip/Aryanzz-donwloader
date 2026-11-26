@@ -397,7 +397,7 @@ public class DonghuaActivity extends Activity {
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
 
         if (episodePage) {
-            HorizontalScrollView serverScroll = new HorizontalScrollView(this);
+            serverScroll = new HorizontalScrollView(this);
             serverScroll.setHorizontalScrollBarEnabled(false);
             serverScroll.setVisibility(View.GONE);
             serverRow = new LinearLayout(this);
