@@ -60,6 +60,60 @@ try {
   assert.equal(next.ok, true);
   assert.equal(next.results[0].title, "Feed video two");
 
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
+      return new Response("YouTube browse blocked", { status: 503 });
+    }
+    if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
+      const payload = JSON.parse(options.body);
+      const title = payload.query === "musik Indonesia terbaru"
+        ? "Musik Indonesia Terbaru - Feed Fallback Test"
+        : "Video Populer Indonesia - Feed Fallback Test";
+      const id = payload.query === "musik Indonesia terbaru" ? "mnopqrstuvw" : "zyxwvutsrqp";
+      return new Response(JSON.stringify({
+        contents: { twoColumnSearchResultsRenderer: { primaryContents: {
+          sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: [makeVideo(id, title)] } }] }
+        } } }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube HTML blocked", { status: 503 });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+  };
+
+  const fallbackResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const fallback = await fallbackResponse.json();
+  assert.equal(fallbackResponse.status, 200);
+  assert.equal(fallback.ok, true);
+  assert.equal(fallback.fallbackUsed, true);
+  assert.equal(fallback.query, "video populer Indonesia");
+  assert.equal(fallback.results[0].title, "Video Populer Indonesia - Feed Fallback Test");
+  assert.equal(fallback.continuation, "aryanzz-home-feed:1");
+  assert.equal(fallback.hasMore, true);
+
+  const fallbackNextResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A1"
+  ));
+  const fallbackNext = await fallbackNextResponse.json();
+  assert.equal(fallbackNextResponse.status, 200);
+  assert.equal(fallbackNext.ok, true);
+  assert.equal(fallbackNext.query, "musik Indonesia terbaru");
+  assert.equal(fallbackNext.results[0].title, "Musik Indonesia Terbaru - Feed Fallback Test");
+  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:2");
+
+  const invalidFallbackToken = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
+  ));
+  assert.equal(invalidFallbackToken.status, 400);
+
   const badMethod = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed", { method: "POST" }));
   assert.equal(badMethod.status, 405);
   const badToken = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed?continuation=" + "x".repeat(12001)));
@@ -68,4 +122,4 @@ try {
   globalThis.fetch = originalFetch;
 }
 
-console.log("YouTube home feed initial browse, continuation pagination, and request validation passed.");
+console.log("YouTube home feed browse, public-search fallback, fallback pagination, and request validation passed.");

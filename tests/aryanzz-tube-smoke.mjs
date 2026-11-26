@@ -126,7 +126,7 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video dan tontonan terbaru.")') && app.includes('sectionTitle("Hasil pencarian", "Video, channel, anime, dan donghua untuk: "'), "Home and unified search screens must use compact headings");
+assert.ok(app.includes('sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.")') && app.includes('sectionTitle("Hasil pencarian", "Video dan channel YouTube untuk: "'), "Home and YouTube-only search screens must use compact headings");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('menu.getMenu().add(0, 5, 4, "Studio Personalisasi")') && app.includes('() -> renderTab("studio")'), "Studio must remain accessible from the top-right settings menu");
@@ -134,9 +134,22 @@ assert.ok(!app.includes("Satu tempat untuk menjelajah, menyimpan, dan mengatur t
 assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remove redundant profile helper copy");
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
-assert.ok(app.includes("nav.setVisibility(View.GONE)") && app.includes("settingsMenuButton = action(\"⚙\""), "The old bottom navigation must be replaced by the top-right settings menu");
-assert.ok(app.includes("searchDonghuaItems") && app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "Unified Home search must return both YouTube videos and Donghua catalogue results");
-assert.ok(app.includes('searchInput.setHint("Cari video, channel, anime, donghua…")'), "Home search must advertise video, channel, anime, and donghua search");
+assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("homeFallbackQueryIndex = HOME_FALLBACK_QUERIES.length"), "Home feed must stop repeating fallback categories after server pagination is exhausted");
+assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && app.includes('addNavItem("search", "⌕", "Cari")') && app.includes('addNavItem("donghua", "◈", "Donghua")') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes("settingsMenuButton = action(\"⚙\""), "Native bottom navigation must keep Home, Search, Donghua, Library and Profile separate");
+assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
+assert.ok(app.includes('searchInput.setHint("Cari video atau channel YouTube…")') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "Global search must be limited to Home and YouTube Search, not Profile or Donghua");
+const homeStart = app.indexOf("private void showHome()");
+const homeEnd = app.indexOf("private void showSearch()", homeStart);
+const homeCode = app.slice(homeStart, homeEnd);
+const searchStart = app.indexOf("private void runSearch(String query)");
+const searchEnd = app.indexOf("private void loadPopular()", searchStart);
+const searchCode = app.slice(searchStart, searchEnd);
+assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
+assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
+assert.ok(app.includes('sectionTitle("Channel", "Channel yang cocok")') && app.includes("addChannelList(channelResults)"), "YouTube search results must display matching channels");
+assert.ok(app.includes('donghuaSearchInput.setHint("Cari judul Anime atau Donghua")') && app.includes("submitDonghuaSearch"), "Donghua must keep its own independent catalogue search");
+assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab) || "search".equals(tab)'), "Header visibility must be limited to Home and YouTube Search");
+
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video sampai di dalam APK."), "App Center must show the short approved ARYANZZ Tube description");
