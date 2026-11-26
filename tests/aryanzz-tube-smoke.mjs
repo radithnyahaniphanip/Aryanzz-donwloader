@@ -171,6 +171,9 @@ assert.ok(app.includes("DONGHUA_IMAGE_API") && app.includes("YOUTUBE_THUMBNAIL_A
 assert.ok(app.includes("private final ExecutorService thumbnailIo = Executors.newFixedThreadPool(4)") && app.includes("thumbnailIo.execute(() ->"),
   "Home and Donghua artwork must load on a dedicated executor instead of blocking feed and search requests");
 assert.ok(donghuaSchedule.includes("IMAGE_API_URL") && donghuaSchedule.includes("fetchImageBitmap("), "Donghua schedule posters must use the image proxy fallback");
+assert.ok(donghuaEpisodes.includes("private final ExecutorService imageIo = Executors.newFixedThreadPool(4)") && donghuaEpisodes.includes("imageIo.execute(() ->")
+  && donghuaSchedule.includes("private final ExecutorService imageIo = Executors.newFixedThreadPool(4)") && donghuaSchedule.includes("imageIo.execute(() ->"),
+  "Donghua episode and schedule posters must not block their catalogue and schedule requests");
 
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
