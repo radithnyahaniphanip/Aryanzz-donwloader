@@ -9,7 +9,7 @@ const request = (path, init = {}) => fetch(base + path, {
 });
 
 async function getJson(path, label) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     let response;
     let bodyText;
     try {
@@ -25,14 +25,15 @@ async function getJson(path, label) {
     let body;
     try { body = JSON.parse(bodyText); }
     catch {
-      if (response.status >= 500 && attempt === 0) {
-        await sleep(700);
+      if (response.status >= 500 && attempt < 2) {
+        await sleep(900 * (attempt + 1));
         continue;
       }
       throw new Error(label + " did not return JSON (HTTP " + response.status + "): " + bodyText.slice(0, 240));
     }
-    if (response.status >= 500 && attempt === 0) {
-      await sleep(700);
+    if ((response.status >= 500 || (response.status === 404
+      && /Daftar episode tidak ditemukan pada halaman serial/i.test(String(body?.error || "")))) && attempt < 2) {
+      await sleep(900 * (attempt + 1));
       continue;
     }
     assert.equal(response.status, 200, label + " failed: " + JSON.stringify(body).slice(0, 300));
@@ -82,7 +83,7 @@ const uniqueSeries = [...new Map(
 ).values()].slice(0, 20);
 assert.ok(uniqueSeries.length > 0, "Catalogue must include valid series URLs");
 
-const checkedSeries = await mapLimit(uniqueSeries, 4, async item => {
+const checkedSeries = await mapLimit(uniqueSeries, 2, async item => {
   const slug = new URL(item.seriesUrl).pathname.split("/").filter(Boolean).pop();
   assert.ok(slug, "Series URL must include a canonical slug: " + item.title);
   const detail = await getJson(
@@ -137,7 +138,7 @@ if (episode.thumbnail) posterTargets.push({
 const uniquePosters = [...new Map(posterTargets.map(target => [target.url, target])).values()];
 assert.ok(uniquePosters.length >= checkedSeries.length,
   "Every checked Donghua series must provide poster artwork");
-const checkedPosters = await mapLimit(uniquePosters, 3, async target => {
+const checkedPosters = await mapLimit(uniquePosters, 2, async target => {
   const imageResponse = await request("/api/donghua/image?url=" + encodeURIComponent(target.url), {
     headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8" }
   });
