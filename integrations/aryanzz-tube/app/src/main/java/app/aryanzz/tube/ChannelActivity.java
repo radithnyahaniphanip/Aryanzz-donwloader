@@ -36,6 +36,7 @@ import java.util.concurrent.Executors;
 
 public class ChannelActivity extends Activity {
     private static final String API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/channels/detail";
+    private static final String THUMBNAIL_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/hybrid/thumbnail";
     private static final int BG = Color.rgb(8, 13, 23);
     private static final int CARD = Color.rgb(17, 28, 46);
     private static final int CARD_ALT = Color.rgb(22, 37, 59);
@@ -50,9 +51,18 @@ public class ChannelActivity extends Activity {
     private String activeTab = "home";
     private LinearLayout body;
     private LinearLayout tabRow;
+    private LinearLayout contentGrid;
+    private ScrollView channelScroll;
+    private TextView moreButton;
     private ProgressBar progress;
     private JSONObject currentResult;
+    private String continuation = "";
+    private boolean hasMore = false;
     private boolean loading = false;
+    private boolean videoHeadingAdded = false;
+    private boolean playlistHeadingAdded = false;
+    private boolean postHeadingAdded = false;
+    private int loadGeneration = 0;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -92,6 +102,7 @@ public class ChannelActivity extends Activity {
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
 
         ScrollView scroll = new ScrollView(this);
+        channelScroll = scroll;
         scroll.setFillViewport(true);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -102,18 +113,40 @@ public class ChannelActivity extends Activity {
     }
 
     private void loadChannel(String tab) {
-        if (loading || channelUrl.isEmpty()) return;
+        loadChannel(tab, false);
+    }
+
+    private void loadChannel(String tab, boolean append) {
+        if (loading || channelUrl.isEmpty() || (append && continuation.isEmpty())) return;
         loading = true;
-        activeTab = tab;
-        progress.setVisibility(View.VISIBLE);
-        body.removeAllViews();
-        body.addView(label("Memuat channel…", 13, MUTED, false), lp(-1, 48));
+        final int requestId = ++loadGeneration;
+        if (!append) {
+            activeTab = tab;
+            continuation = "";
+            hasMore = false;
+            contentGrid = null;
+            moreButton = null;
+            videoHeadingAdded = false;
+            playlistHeadingAdded = false;
+            postHeadingAdded = false;
+            progress.setVisibility(View.VISIBLE);
+            body.removeAllViews();
+            body.addView(label("Memuat channel…", 13, MUTED, false), lp(-1, 48));
+        } else {
+            progress.setVisibility(View.VISIBLE);
+            if (moreButton != null && contentGrid != null) {
+                contentGrid.removeView(moreButton);
+                moreButton = null;
+            }
+        }
+        final String pageToken = append ? continuation : "";
         io.execute(() -> {
             JSONObject result = null;
             String error = "";
             try {
                 String endpoint = API_URL + "?url=" + URLEncoder.encode(channelUrl, "UTF-8")
                         + "&tab=" + URLEncoder.encode(tab, "UTF-8");
+                if (!pageToken.isEmpty()) endpoint += "&continuation=" + URLEncoder.encode(pageToken, "UTF-8");
                 result = requestJson(endpoint);
                 if (!result.optBoolean("ok", false)) error = result.optString("error", "Channel belum tersedia.");
             } catch (Exception e) {
@@ -122,16 +155,26 @@ public class ChannelActivity extends Activity {
             JSONObject finalResult = result;
             String finalError = error;
             main.post(() -> {
+                if (requestId != loadGeneration || isFinishing()) return;
                 loading = false;
                 progress.setVisibility(View.GONE);
                 if (finalResult == null || !finalResult.optBoolean("ok", false)) {
-                    body.removeAllViews();
+                    if (!append) body.removeAllViews();
                     body.addView(label(finalError, 12, MUTED, false), lp(-1, -2));
-                    body.addView(action("Coba lagi", ACCENT, Color.WHITE, () -> loadChannel(tab)), lp(-1, 42));
+                    if (append && contentGrid != null && !continuation.isEmpty()) {
+                        moreButton = action("Coba muat lagi", ACCENT, Color.WHITE, () -> loadChannel(activeTab, true));
+                        contentGrid.addView(moreButton, lp(-1, 42));
+                    } else {
+                        body.addView(action("Coba lagi", ACCENT, Color.WHITE, () -> loadChannel(tab)), lp(-1, 42));
+                    }
                     return;
                 }
-                currentResult = finalResult;
-                renderChannel(finalResult);
+                if (append) {
+                    appendChannelContent(finalResult);
+                } else {
+                    currentResult = finalResult;
+                    renderChannel(finalResult);
+                }
             });
         });
     }
@@ -237,30 +280,146 @@ public class ChannelActivity extends Activity {
         tabLp.bottomMargin = dp(10);
         body.addView(tabScroll, tabLp);
 
+        contentGrid = new LinearLayout(this);
+        contentGrid.setOrientation(LinearLayout.VERTICAL);
+        body.addView(contentGrid, lp(-1, -2));
+        appendChannelContent(result);
+    }
+
+    private void appendChannelContent(JSONObject result) {
+        if (contentGrid == null) {
+            contentGrid = new LinearLayout(this);
+            contentGrid.setOrientation(LinearLayout.VERTICAL);
+            body.addView(contentGrid, lp(-1, -2));
+        }
+        if (moreButton != null) {
+            contentGrid.removeView(moreButton);
+            moreButton = null;
+        }
+
         JSONArray videos = result.optJSONArray("videos");
-        if (videos == null || videos.length() == 0) {
-            body.addView(label("Belum ada video pada tab ini.", 12, MUTED, false), lp(-1, 48));
-            return;
-        }
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < videos.length(); i += 2) {
-            LinearLayout line = new LinearLayout(this);
-            line.setGravity(Gravity.TOP);
-            JSONObject first = videos.optJSONObject(i);
-            if (first != null) line.addView(videoTile(first), new LinearLayout.LayoutParams(0, -2, 1));
-            if (i + 1 < videos.length()) {
-                JSONObject second = videos.optJSONObject(i + 1);
-                line.addView(new View(this), lp(10, 1));
-                if (second != null) line.addView(videoTile(second), new LinearLayout.LayoutParams(0, -2, 1));
-            } else {
-                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        JSONArray playlists = result.optJSONArray("playlists");
+        JSONArray posts = result.optJSONArray("posts");
+        int added = 0;
+
+        if (videos != null && videos.length() > 0) {
+            if (!videoHeadingAdded) {
+                contentGrid.addView(label("Video", 15, TEXT, true), lp(-1, 30));
+                videoHeadingAdded = true;
             }
-            LinearLayout.LayoutParams lineLp = lp(-1, -2);
-            lineLp.bottomMargin = dp(13);
-            grid.addView(line, lineLp);
+            for (int i = 0; i < videos.length(); i += 2) {
+                LinearLayout line = new LinearLayout(this);
+                line.setGravity(Gravity.TOP);
+                JSONObject first = videos.optJSONObject(i);
+                if (first != null) line.addView(videoTile(first), new LinearLayout.LayoutParams(0, -2, 1));
+                if (i + 1 < videos.length()) {
+                    JSONObject second = videos.optJSONObject(i + 1);
+                    line.addView(new View(this), lp(10, 1));
+                    if (second != null) line.addView(videoTile(second), new LinearLayout.LayoutParams(0, -2, 1));
+                } else {
+                    line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+                }
+                LinearLayout.LayoutParams lineLp = lp(-1, -2);
+                lineLp.bottomMargin = dp(13);
+                contentGrid.addView(line, lineLp);
+                added += first == null ? 0 : 1;
+                if (i + 1 < videos.length() && videos.optJSONObject(i + 1) != null) added++;
+            }
         }
-        body.addView(grid);
+
+        if (playlists != null && playlists.length() > 0) {
+            if (!playlistHeadingAdded) {
+                contentGrid.addView(label("Playlist", 15, TEXT, true), lp(-1, 32));
+                playlistHeadingAdded = true;
+            }
+            for (int i = 0; i < playlists.length(); i++) {
+                JSONObject playlist = playlists.optJSONObject(i);
+                if (playlist == null) continue;
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.HORIZONTAL);
+                card.setGravity(Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(9), dp(8), dp(9), dp(8));
+                card.setBackground(shape(CARD, LINE, 12));
+                ImageView image = new ImageView(this);
+                image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                image.setBackground(shape(CARD_ALT, 0, 8));
+                card.addView(image, new LinearLayout.LayoutParams(dp(112), dp(72)));
+                String thumbnail = playlist.optString("thumbnail", "");
+                if (!thumbnail.isEmpty()) loadImage(thumbnail, image);
+                LinearLayout info = new LinearLayout(this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                info.setPadding(dp(10), 0, 0, 0);
+                TextView title = label(playlist.optString("title", "Playlist"), 12, TEXT, true);
+                title.setMaxLines(2);
+                info.addView(title, lp(-1, -2));
+                String meta = playlist.optString("videoCount", "");
+                if (meta.isEmpty()) meta = "Playlist YouTube";
+                info.addView(label(meta, 10, MUTED, false), lp(-1, 22));
+                card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+                String url = playlist.optString("url", "");
+                card.setOnClickListener(v -> {
+                    if (!url.isEmpty()) openOfficialChannel(url);
+                });
+                LinearLayout.LayoutParams cardLp = lp(-1, -2);
+                cardLp.bottomMargin = dp(9);
+                contentGrid.addView(card, cardLp);
+                added++;
+            }
+        }
+
+        if (posts != null && posts.length() > 0) {
+            if (!postHeadingAdded) {
+                contentGrid.addView(label("Postingan komunitas", 15, TEXT, true), lp(-1, 32));
+                postHeadingAdded = true;
+            }
+            for (int i = 0; i < posts.length(); i++) {
+                JSONObject post = posts.optJSONObject(i);
+                if (post == null) continue;
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(12), dp(10), dp(12), dp(10));
+                card.setBackground(shape(CARD, LINE, 12));
+                String author = post.optString("author", "");
+                if (!author.isEmpty()) card.addView(label(author, 10, MUTED, true), lp(-1, 20));
+                TextView text = label(post.optString("text", post.optString("title", "")), 12, TEXT, false);
+                text.setMaxLines(7);
+                card.addView(text, lp(-1, -2));
+                String thumbnail = post.optString("thumbnail", "");
+                if (!thumbnail.isEmpty()) {
+                    ImageView image = new ImageView(this);
+                    image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    image.setBackground(shape(CARD_ALT, 0, 8));
+                    LinearLayout.LayoutParams imageLp = lp(-1, 150);
+                    imageLp.topMargin = dp(8);
+                    card.addView(image, imageLp);
+                    loadImage(thumbnail, image);
+                }
+                String url = post.optString("url", "");
+                if (!url.isEmpty()) {
+                    TextView open = action("Lihat postingan", CARD_ALT, TEXT, () -> openOfficialChannel(url));
+                    LinearLayout.LayoutParams openLp = lp(-1, 36);
+                    openLp.topMargin = dp(8);
+                    card.addView(open, openLp);
+                }
+                LinearLayout.LayoutParams cardLp = lp(-1, -2);
+                cardLp.bottomMargin = dp(10);
+                contentGrid.addView(card, cardLp);
+                added++;
+            }
+        }
+
+        continuation = result.optString("continuation", "");
+        if ("null".equalsIgnoreCase(continuation)) continuation = "";
+        hasMore = result.optBoolean("hasMore", false) && !continuation.isEmpty();
+        if (added == 0 && !hasMore && contentGrid.getChildCount() == 0) {
+            contentGrid.addView(label("Belum ada konten yang dapat ditampilkan pada tab ini.", 12, MUTED, false), lp(-1, 48));
+        }
+        if (hasMore) {
+            moreButton = action("Muat lebih banyak", ACCENT, Color.WHITE, () -> loadChannel(activeTab, true));
+            LinearLayout.LayoutParams moreLp = lp(-1, 42);
+            moreLp.topMargin = dp(8);
+            contentGrid.addView(moreButton, moreLp);
+        }
     }
 
     private LinearLayout videoTile(JSONObject video) {
@@ -350,20 +509,43 @@ public class ChannelActivity extends Activity {
     }
 
     private void loadImage(String url, ImageView target) {
+        if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            try {
-                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(9000);
-                connection.setReadTimeout(9000);
-                Bitmap bitmap;
-                try (InputStream input = connection.getInputStream()) { bitmap = BitmapFactory.decodeStream(input); }
-                connection.disconnect();
-                if (bitmap != null) main.post(() -> {
-                    if (url.equals(target.getTag())) target.setImageBitmap(bitmap);
-                });
-            } catch (Exception ignored) {}
+            Bitmap bitmap = fetchImageBitmap(url, true);
+            if (bitmap == null) bitmap = fetchImageBitmap(url, false);
+            Bitmap finalBitmap = bitmap;
+            if (finalBitmap != null) main.post(() -> {
+                if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
+            });
         });
+    }
+
+    private Bitmap fetchImageBitmap(String sourceUrl, boolean proxy) {
+        HttpURLConnection connection = null;
+        try {
+            String requestUrl = sourceUrl;
+            if (proxy) requestUrl = THUMBNAIL_API_URL + "?url=" + URLEncoder.encode(sourceUrl, "UTF-8");
+            connection = (HttpURLConnection) new URL(requestUrl).openConnection();
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
+            connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
+            connection.setRequestProperty("Referer", "https://www.youtube.com/");
+            int status = connection.getResponseCode();
+            String contentType = connection.getContentType();
+            if (status != 200 || contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) {
+                return null;
+            }
+            try (InputStream input = connection.getInputStream()) {
+                return BitmapFactory.decodeStream(input);
+            }
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private TextView label(String text, float size, int color, boolean bold) {

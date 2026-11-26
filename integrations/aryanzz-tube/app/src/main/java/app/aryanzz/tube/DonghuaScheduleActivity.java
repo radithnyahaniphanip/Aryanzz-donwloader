@@ -38,6 +38,7 @@ import java.util.concurrent.Executors;
 
 public class DonghuaScheduleActivity extends Activity {
     private static final String API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule";
+    private static final String IMAGE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/image";
     private static final int BG = Color.rgb(8, 13, 23);
     private static final int CARD = Color.rgb(17, 28, 46);
     private static final int CARD_ALT = Color.rgb(22, 37, 59);
@@ -316,20 +317,39 @@ public class DonghuaScheduleActivity extends Activity {
     }
 
     private void loadImage(String url, ImageView target) {
+        if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            try {
-                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(9000);
-                connection.setReadTimeout(9000);
-                Bitmap bitmap;
-                try (InputStream input = connection.getInputStream()) { bitmap = BitmapFactory.decodeStream(input); }
-                connection.disconnect();
-                if (bitmap != null) main.post(() -> {
-                    if (url.equals(target.getTag())) target.setImageBitmap(bitmap);
-                });
-            } catch (Exception ignored) {}
+            Bitmap bitmap = fetchImageBitmap(IMAGE_API_URL + "?url=" + android.net.Uri.encode(url));
+            if (bitmap == null) bitmap = fetchImageBitmap(url);
+            Bitmap finalBitmap = bitmap;
+            if (finalBitmap != null) main.post(() -> {
+                if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
+            });
         });
+    }
+
+    private Bitmap fetchImageBitmap(String requestUrl) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(requestUrl).openConnection();
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
+            connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
+            connection.setRequestProperty("Referer", "https://anichin.ro/");
+            int status = connection.getResponseCode();
+            String contentType = connection.getContentType();
+            if (status != 200 || contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) return null;
+            try (InputStream input = connection.getInputStream()) {
+                return BitmapFactory.decodeStream(input);
+            }
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private TextView label(String text, float size, int color, boolean bold) {

@@ -55,12 +55,30 @@ const GENRES = [
   "Time Travel", "Urban Fantasy", "Video Game"
 ];
 
+function imageFromTag(tag, baseUrl = SOURCE_ORIGIN) {
+  const raw = attribute(tag, "data-src")
+    || attribute(tag, "data-lazy-src")
+    || attribute(tag, "data-original")
+    || attribute(tag, "data-srcset")
+    || attribute(tag, "srcset")
+    || attribute(tag, "src");
+  const candidate = String(raw || "").split(",")[0].trim().split(/\s+/)[0];
+  return sourceUrl(candidate, baseUrl);
+}
+
 function parseOpenGraphImage(html, baseUrl = SOURCE_ORIGIN) {
   const tags = String(html || "").match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const key = (attribute(tag, "property") || attribute(tag, "name")).toLowerCase();
     if (key === "og:image" || key === "twitter:image") {
       const image = sourceUrl(attribute(tag, "content"), baseUrl);
+      if (image) return image;
+    }
+  }
+  const linkTags = String(html || "").match(/<link\b[^>]*>/gi) || [];
+  for (const tag of linkTags) {
+    if (/\brel\s*=\s*["']?image_src/i.test(tag)) {
+      const image = sourceUrl(attribute(tag, "href"), baseUrl);
       if (image) return image;
     }
   }
@@ -86,9 +104,9 @@ function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
   const title = cleanText(firstMatch(html, /<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i))
     || cleanText(firstMatch(html, /<h1\b[^>]*>([\s\S]*?)<\/h1>/i));
   const synopsisMatch = String(html || "").match(/<h[23]\b[^>]*>[^<]*(?:Synopsis|Sinopsis)[^<]*<\/h[23]>\s*<p\b[^>]*>([\s\S]*?)<\/p>/i);
-  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i);
-  const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl)
-    || parseOpenGraphImage(html, baseUrl);
+  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
+    || firstMatch(html, /<img\b[^>]*>/i);
+  const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(html, baseUrl);
   const status = cleanText(firstMatch(html, /Status:\s*(?:<\/b>)?\s*([^<\n]+)/i));
   const rating = cleanText(firstMatch(html, /(?:Rating|Score)\s*:?\s*(?:<\/b>)?\s*([0-9]+(?:\.[0-9]+)?)/i));
   const year = cleanText(firstMatch(html, /(?:Released|Year):?\s*(?:<\/b>)?\s*(20\d{2})/i));
@@ -132,7 +150,7 @@ function parseSchedule(html, baseUrl = SOURCE_ORIGIN) {
       const timestamp = Number(attribute(timerTag, "data-rlsdt")) || 0;
       const title = attribute(tagStart, "title")
         || cleanText(firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btt\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
-      const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl);
+      const image = imageFromTag(imageTag, baseUrl);
       if (!title) continue;
       entries.push({
         title, image, seriesUrl: url, day: day[0].toUpperCase() + day.slice(1),
@@ -163,7 +181,7 @@ function parseCatalogCards(html, baseUrl = SOURCE_ORIGIN) {
     const titleContainer = firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btt\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
     const seriesTitle = cleanText(titleContainer.replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/i, "")) || title;
     const imageTag = firstMatch(cardHtml, /<img\b[^>]*>/i);
-    const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl);
+    const image = imageFromTag(imageTag, baseUrl);
     const episodeTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bepx\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
     const languageTag = firstMatch(cardHtml, /<span\b[^>]*class=["'][^"']*\bsb\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
     const typeTag = firstMatch(cardHtml, /<div\b[^>]*class=["'][^"']*\btypez\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
@@ -196,12 +214,15 @@ function parseCatalogCards(html, baseUrl = SOURCE_ORIGIN) {
 function parseEpisodeList(html, baseUrl = SOURCE_ORIGIN) {
   const metadata = parseSeriesMetadata(html, baseUrl);
   const title = metadata.title;
-  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i);
-  const image = sourceUrl(attribute(imageTag, "data-src") || attribute(imageTag, "src"), baseUrl) || metadata.image;
+  const imageTag = firstMatch(html, /<div\b[^>]*class=["'][^"']*\bthumb\b[^"']*["'][^>]*>[\s\S]*?<img\b[^>]*>/i)
+    || firstMatch(html, /<img\b[^>]*>/i);
+  const image = imageFromTag(imageTag, baseUrl) || parseOpenGraphImage(html, baseUrl) || metadata.image;
   const episodes = [];
-  const itemPattern = /<li\b[^>]*data-index=["'](\d+)["'][^>]*>([\s\S]*?)<\/li>/gi;
+  const itemPattern = /<li\b([^>]*)>([\s\S]*?)<\/li>/gi;
   for (const match of String(html || "").matchAll(itemPattern)) {
+    const itemAttributes = match[1] || "";
     const itemHtml = match[2];
+    if (!/data-index|epl-num|epl-title/i.test(itemAttributes + itemHtml)) continue;
     const anchor = firstMatch(itemHtml, /<a\b[^>]*>/i);
     const url = sourceUrl(attribute(anchor, "href"), baseUrl);
     if (!url || !/-episode-\d+\/?$/i.test(new URL(url).pathname)) continue;
@@ -210,11 +231,123 @@ function parseEpisodeList(html, baseUrl = SOURCE_ORIGIN) {
     const date = cleanText(firstMatch(itemHtml, /<div\b[^>]*class=["'][^"']*\bepl-date\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i));
     const language = cleanText(firstMatch(itemHtml, /<span\b[^>]*class=["'][^"']*\bstatus\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i));
     const episodeImageTag = firstMatch(itemHtml, /<img\b[^>]*>/i);
-    const thumbnail = sourceUrl(attribute(episodeImageTag, "data-src") || attribute(episodeImageTag, "src"), baseUrl)
-      || sourceUrl(attribute(anchor, "data-thumbnail"), baseUrl);
-    episodes.push({ number, title: episodeTitle || ("Episode " + number), date, language, url, thumbnail });
+    const thumbnail = imageFromTag(episodeImageTag, baseUrl)
+      || sourceUrl(attribute(anchor, "data-thumbnail"), baseUrl)
+      || parseOpenGraphImage(itemHtml, baseUrl);
+    const fallbackNumber = cleanText(attribute(anchor, "title")).match(/episode\s*(\d+)/i)?.[1] || "";
+    const finalNumber = number || fallbackNumber || String(episodes.length + 1);
+    episodes.push({ number: finalNumber, title: episodeTitle || ("Episode " + finalNumber), date, language, url, thumbnail });
   }
   return { ...metadata, title: title || metadata.title, image, episodes };
+}
+
+function safeEmbedUrl(raw, baseUrl = SOURCE_ORIGIN) {
+  const value = String(raw || "").trim();
+  if (!value || value.length > 2048 || value.startsWith("#") || /^javascript:/i.test(value)) return "";
+  try {
+    const url = new URL(value, baseUrl);
+    if (url.protocol !== "https:" || url.username || url.password
+      || !url.hostname || url.hostname === "localhost" || url.hostname.endsWith(".local")) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function parsePlayerOptions(html, baseUrl = SOURCE_ORIGIN) {
+  const options = [];
+  const seen = new Set();
+  const add = (markup, index) => {
+    const tag = firstMatch(markup, /<(?:li|a|button|div)\b[^>]*>/i);
+    const anchor = firstMatch(markup, /<a\b[^>]*>/i);
+    const label = cleanText(markup).slice(0, 48)
+      || attribute(tag, "data-server")
+      || attribute(tag, "title")
+      || ("Server " + (index + 1));
+    const raw = attribute(tag, "data-embed") || attribute(tag, "data-src")
+      || attribute(tag, "data-url") || attribute(tag, "data-link")
+      || attribute(tag, "data-iframe") || attribute(tag, "data-href")
+      || attribute(anchor, "data-embed") || attribute(anchor, "data-src")
+      || attribute(anchor, "href");
+    let url = safeEmbedUrl(raw, baseUrl);
+    if (!url) {
+      const onclick = attribute(tag, "onclick") + " " + attribute(anchor, "onclick");
+      const match = onclick.match(/https?:\/\/[^'"\s)]+/)
+        || onclick.match(/(?:src|url|embed)\s*[:=]\s*['"]([^'"]+)['"]/i);
+      if (match) url = safeEmbedUrl(match[1] || match[0], baseUrl);
+    }
+    const key = url || (label + ":" + index);
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (url || /server|player|mirror|embed/i.test(label)) {
+      options.push({ label: label.slice(0, 48), url, index, requiresClick: !url });
+    }
+  };
+  let index = 0;
+  const listItems = String(html || "").match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || [];
+  for (const item of listItems) {
+    if (/playeroptions|player-options|server|mirror|embed/i.test(item)) add(item, index++);
+  }
+  if (!options.length) {
+    const tags = String(html || "").match(/<(?:a|button|div)\b[^>]*(?:data-server|data-embed|data-src|data-url|server-option|server-item)[^>]*>/gi) || [];
+    for (const tag of tags) add(tag, index++);
+  }
+  return options.slice(0, 12);
+}
+
+async function fetchSourceImage(rawUrl) {
+  let currentUrl = sourceUrl(rawUrl);
+  if (!currentUrl) return new Response("URL gambar tidak diizinkan.", { status: 400 });
+  let response = null;
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    response = await fetch(currentUrl, {
+      method: "GET",
+      redirect: "manual",
+      headers: {
+        "accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
+        "referer": new URL(currentUrl).origin + "/",
+        "user-agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (response.status < 300 || response.status >= 400) break;
+    const location = response.headers.get("location");
+    await response.body?.cancel().catch(() => {});
+    const nextUrl = location ? sourceUrl(location, currentUrl) : "";
+    if (!nextUrl || redirects === 3) return new Response("Redirect gambar tidak diizinkan.", { status: 502 });
+    currentUrl = nextUrl;
+  }
+  if (!response || !response.ok || !response.body) return new Response("Gambar sumber tidak tersedia.", { status: response?.status || 502 });
+  const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  if (!contentType.startsWith("image/")) {
+    await response.body.cancel().catch(() => {});
+    return new Response("Sumber tidak mengirim gambar.", { status: 415 });
+  }
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > 12 * 1024 * 1024) {
+    await response.body.cancel().catch(() => {});
+    return new Response("Gambar terlalu besar.", { status: 413 });
+  }
+  let received = 0;
+  const body = response.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      if (received > 12 * 1024 * 1024) {
+        controller.error(new Error("Gambar terlalu besar."));
+        return;
+      }
+      controller.enqueue(chunk);
+    }
+  }));
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "content-type": contentType,
+      "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+      "x-content-type-options": "nosniff",
+      "access-control-allow-origin": "*"
+    }
+  });
 }
 
 async function fetchSourcePage(url) {
@@ -283,6 +416,20 @@ export async function handleDonghuaApi(request) {
         updatedAt: new Date().toISOString()
       });
     }
+    if (requestUrl.pathname === "/api/donghua/image") {
+      const raw = String(requestUrl.searchParams.get("url") || "").trim();
+      return await fetchSourceImage(raw);
+    }
+    if (requestUrl.pathname === "/api/donghua/servers") {
+      const raw = String(requestUrl.searchParams.get("url") || "").trim();
+      const episodeUrl = sourceUrl(raw);
+      if (!episodeUrl || !/-episode-\d+\/?$/i.test(new URL(episodeUrl).pathname)) {
+        return json({ ok: false, error: "URL episode tidak valid." }, 400);
+      }
+      const { html, finalUrl } = await fetchSourcePage(episodeUrl);
+      const servers = parsePlayerOptions(html, finalUrl);
+      return json({ ok: true, episodeUrl: finalUrl, servers, count: servers.length, updatedAt: new Date().toISOString() });
+    }
     if (requestUrl.pathname === "/api/donghua/episodes") {
       const raw = String(requestUrl.searchParams.get("url") || "").trim();
       const rawSlug = String(requestUrl.searchParams.get("slug") || "").trim().toLowerCase();
@@ -338,4 +485,4 @@ export async function handleDonghuaApi(request) {
   }
 }
 
-export { parseCatalogCards, parseEpisodeList, parseSchedule, parseSeriesMetadata, GENRES };
+export { parseCatalogCards, parseEpisodeList, parseSchedule, parseSeriesMetadata, parsePlayerOptions, GENRES };

@@ -151,6 +151,9 @@ assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.inclu
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native episode-list activity must be internal to the app");
 assert.ok(manifest.includes('android:name=".AnimePlayerActivity"') && manifest.includes('android:exported="false"'), "Native Media3 anime player must be internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaScheduleActivity"') && donghuaSchedule.includes('API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/schedule"'), "Native schedule screen must use the live schedule API");
+assert.ok(app.includes("DONGHUA_IMAGE_API") && app.includes("YOUTUBE_THUMBNAIL_API") && app.includes("thumbnailProxyUrl("), "Main feed must proxy Donghua and YouTube artwork with a direct fallback");
+assert.ok(donghuaSchedule.includes("IMAGE_API_URL") && donghuaSchedule.includes("fetchImageBitmap("), "Donghua schedule posters must use the image proxy fallback");
+
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannels(query)") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class"), "Unified search must display matching channel cards and open the selected channel");
 assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
@@ -209,6 +212,6 @@ assert.ok(app.includes("private void launchPlayer(Video video)") && app.includes
 assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.includes("youtubePublicMetadata(request,env)"), "Worker must expose a metadata-only YouTube duration endpoint");
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("extractPlayer(") && donghua.includes("playerOnlyHtml(") && donghua.includes("isSafePlayerUrl(") && donghua.includes("SERVER_SELECTOR") && donghua.includes("selectServer("), "Donghua episodes must expose the provider's available player servers inside ARYANZZ");
-assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source)') && donghua.includes("webContainer"), "Donghua source page must stay hidden while the selected server plays in a separate in-app WebView");
+assert.ok(donghua.includes('webView.setVisibility(View.INVISIBLE)') && donghua.includes('playerWebView.loadUrl(source);') && donghua.includes("inspectPlayerPage(") && donghua.includes("handleServerFailure(") && donghua.includes("webContainer"), "Donghua source page must stay hidden while the provider player loads directly in the in-app WebView and failed servers are detected");
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");

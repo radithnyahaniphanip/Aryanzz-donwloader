@@ -7,6 +7,7 @@ on:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
       - "tests/donghua-api-smoke.mjs"
+      - "tests/youtube-channel-smoke.mjs"
       - "src/donghua-catalog.js"
       - "src/index.js"
       - ".github/workflows/aryanzz-tube-android.yml"
@@ -16,6 +17,7 @@ on:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
       - "tests/donghua-api-smoke.mjs"
+      - "tests/youtube-channel-smoke.mjs"
       - "src/donghua-catalog.js"
       - "src/index.js"
       - ".github/workflows/aryanzz-tube-android.yml"
@@ -53,6 +55,7 @@ jobs:
           node tests/aryanzz-tube-smoke.mjs
           node tests/donghua-api-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
+          node tests/youtube-channel-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { handleDonghuaApi, parseCatalogCards, parseEpisodeList, parseSchedule } from "../src/donghua-catalog.js";
+import { handleDonghuaApi, parseCatalogCards, parseEpisodeList, parseSchedule, parsePlayerOptions } from "../src/donghua-catalog.js";
 
 const catalogHtml = `
 <article class="bs">
@@ -68,7 +68,22 @@ assert.equal(parsedSeries.synopsis, "Wang Lin begins his cultivation journey.");
 assert.equal(parsedSeries.status, "Ongoing");
 assert.equal(parsedSeries.year, "2026");
 assert.equal(parsedSeries.type, "Donghua");
+
 assert.equal(parsedSeries.rating, "8.83");
+
+const playerHtml = `
+<ul id="playeroptionsul">
+  <li><a href="https://embed-one.example/watch/against-65" title="Server 1">Server 1</a></li>
+  <li data-embed="https://embed-two.example/e/against-65"><span>Server 2</span></li>
+  <li data-server="Server 3" data-src="/embed/against-65">Server 3</li>
+</ul>`;
+const playerOptions = parsePlayerOptions(playerHtml, "https://anichin.ro/against-the-gods-episode-65");
+assert.equal(playerOptions.length, 3);
+assert.equal(playerOptions[0].url, "https://embed-one.example/watch/against-65");
+assert.equal(playerOptions[1].url, "https://embed-two.example/e/against-65");
+assert.equal(playerOptions[2].url, "https://anichin.ro/embed/against-65");
+assert.equal(playerOptions[2].requiresClick, false);
+
 
 const scheduleHtml = `
 <div class="bixbox schedulepage sch_monday">
@@ -199,6 +214,28 @@ try {
   assert.equal(approvedDomainRedirect.status, 200, "The official .care landing domain may redirect to the allowlisted current .moe/.care source");
   assert.equal(approvedDomainJson.ok, true);
   assert.equal(approvedDomainJson.items.length, 2);
+
+
+  globalThis.fetch = async (url) => {
+    fetchedUrl = String(url);
+    return new Response(playerHtml, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const serverResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/servers?url=" + encodeURIComponent("https://anichin.ro/against-the-gods-episode-65")));
+  const serverJson = await serverResponse.json();
+  assert.equal(serverResponse.status, 200);
+  assert.equal(serverJson.ok, true);
+  assert.equal(serverJson.count, 3);
+  assert.equal(serverJson.servers[0].url, "https://embed-one.example/watch/against-65");
+
+  globalThis.fetch = async () => new Response(new Uint8Array([0x52, 0x49, 0x46, 0x46]), {
+    status: 200, headers: { "content-type": "image/webp" }
+  });
+  const imageResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/image?url=" + encodeURIComponent("https://anichin.ro/storage/media/test.webp")));
+  assert.equal(imageResponse.status, 200);
+  assert.equal(imageResponse.headers.get("content-type"), "image/webp");
+
+  const rejectedImage = await handleDonghuaApi(new Request("https://worker.test/api/donghua/image?url=" + encodeURIComponent("https://evil.example/test.webp")));
+  assert.equal(rejectedImage.status, 400, "Image proxy must reject untrusted hosts");
 
   const rejectedSlug = await handleDonghuaApi(new Request("https://worker.test/api/donghua/episodes?slug=../evil.example"));
   assert.equal(rejectedSlug.status, 400, "Episode API must reject malformed series slugs");
