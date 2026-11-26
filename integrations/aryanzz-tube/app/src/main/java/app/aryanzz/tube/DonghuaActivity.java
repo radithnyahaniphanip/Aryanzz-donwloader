@@ -123,17 +123,19 @@ public class DonghuaActivity extends Activity {
         String requested = getIntent().getStringExtra("url");
         String target = isAllowedPage(requested) ? requested : DEFAULT_URL;
         initialTarget = target;
-        episodePage = Uri.parse(target).getLastPathSegment() != null
-                && Uri.parse(target).getLastPathSegment().matches(".*-episode-\\d+");
+        episodePage = getIntent().getBooleanExtra("official_provider_page", false) || !watchPartyCode.isEmpty();
+        currentServerUrl = episodePage ? target : "";
 
         buildPlayerShell();
         if (episodePage) {
-            pageTitle.setText("ARYANZZ PLAYER");
-            if (playerStatus != null) playerStatus.setText("Menyiapkan pemutar video…");
+            pageTitle.setText("SUMBER RESMI");
+            if (playerStatus != null) playerStatus.setText("Memuat pemutar resmi…");
             webView.setVisibility(View.INVISIBLE);
-            loadServerOptionsFromApi(target);
+            playerWebView.setVisibility(View.VISIBLE);
+            playerWebView.loadUrl(target);
+        } else {
+            webView.loadUrl(target);
         }
-        webView.loadUrl(target);
         if (!watchPartyCode.isEmpty()) main.postDelayed(roomSyncTask, 5000);
     }
 
@@ -356,53 +358,28 @@ public class DonghuaActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!currentServerUrl.isEmpty() && playerWebView.getVisibility() == View.VISIBLE) {
-                    inspectPlayerPage(view, playerAttemptToken, 0);
+                if (!currentServerUrl.isEmpty() && playerWebView.getVisibility() == View.VISIBLE
+                        && playerStatus != null) {
+                    playerStatus.setText("Halaman pemutar resmi dimuat. Tekan Play jika video belum berjalan.");
                 }
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (response == null || response.getStatusCode() < 400 || !request.isForMainFrame()) return;
-                handleServerFailure("HTTP " + response.getStatusCode());
+                if (playerStatus != null) playerStatus.setText("Penyedia resmi menolak halaman ini (HTTP " + response.getStatusCode() + "). Coba sumber resmi lain.");
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (!request.isForMainFrame()) return;
-                handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
+                if (playerStatus != null) playerStatus.setText("Koneksi ke penyedia resmi gagal. Periksa jaringan lalu coba lagi.");
             }
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (!"GET".equalsIgnoreCase(request.getMethod())) return null;
-                Uri uri = request.getUrl();
-                String mediaUrl = uri == null ? "" : uri.toString();
-                String mimeType = nativeMediaMimeType(mediaUrl);
-                if (!mimeType.isEmpty() && !nativeMediaPlayerOpened
-                        && nativeMediaLaunchPending.compareAndSet(false, true)) {
-                    final int token = playerAttemptToken;
-                    String referer = "";
-                    java.util.Map<String, String> headers = request.getRequestHeaders();
-                    if (headers != null) {
-                        for (java.util.Map.Entry<String, String> entry : headers.entrySet()) {
-                            if ("referer".equalsIgnoreCase(entry.getKey())) {
-                                referer = entry.getValue();
-                                break;
-                            }
-                        }
-                    }
-                    if (referer == null || referer.isEmpty()) referer = currentServerUrl;
-                    if (referer == null || referer.isEmpty()) referer = initialTarget;
-                    final String requestReferer = referer;
-                    main.post(() -> {
-                        if (isFinishing() || token != playerAttemptToken || nativeMediaPlayerOpened) {
-                            nativeMediaLaunchPending.set(false);
-                            return;
-                        }
-                        launchNativeMediaPlayer(mediaUrl, requestReferer, mimeType);
-                    });
-                }
+                // Keep playback inside the provider's own official player.
+                // Do not extract, proxy, or rewrite protected media URLs.
                 return null;
             }
 
