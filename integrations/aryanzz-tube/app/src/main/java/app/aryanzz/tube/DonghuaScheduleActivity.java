@@ -49,6 +49,7 @@ public class DonghuaScheduleActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(4);
+    private final ExecutorService imageIo = Executors.newFixedThreadPool(4);
     private final List<JSONObject> days = new ArrayList<>();
     private LinearLayout body;
     private LinearLayout dayChips;
@@ -319,7 +320,7 @@ public class DonghuaScheduleActivity extends Activity {
     private void loadImage(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
-        io.execute(() -> {
+        imageIo.execute(() -> {
             Bitmap bitmap = fetchImageBitmap(IMAGE_API_URL + "?url=" + android.net.Uri.encode(url));
             if (bitmap == null) bitmap = fetchImageBitmap(url);
             Bitmap finalBitmap = bitmap;

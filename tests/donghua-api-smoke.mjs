@@ -71,6 +71,25 @@ assert.equal(parsedSeries.type, "Donghua");
 
 assert.equal(parsedSeries.rating, "8.83");
 
+// A real document starts with a DOCTYPE and may wrap the synopsis paragraph.
+// Metadata parsing must not mistake the word "DOCTYPE" for the series type.
+const livePageLikeHtml = `<!doctype html>
+<html lang="en">
+<head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body>
+  <h1 class="entry-title">Renegade Immortal</h1>
+  <div class="info"><b>Status:</b> Ongoing <b>Released:</b> Sep 25, 2023 <b>Type:</b> Donghua <b>Rating:</b> 8.83</div>
+  <h2>Synopsis</h2><div class="synopsis-content"><p>Wang Lin begins his cultivation journey.</p></div>
+  <a href="https://www.anichin.ro/genres/action">Action</a>
+</body></html>`;
+const livePageMetadata = parseEpisodeList(livePageLikeHtml);
+assert.equal(livePageMetadata.type, "Donghua");
+assert.equal(livePageMetadata.year, "2023");
+assert.equal(livePageMetadata.status, "Ongoing");
+assert.equal(livePageMetadata.rating, "8.83");
+assert.equal(livePageMetadata.synopsis, "Wang Lin begins his cultivation journey.");
+assert.equal(livePageMetadata.genres[0].name, "Action");
+
 const playerHtml = `
 <ul id="playeroptionsul">
   <li><a href="https://embed-one.example/watch/against-65" title="Server 1">Server 1</a></li>

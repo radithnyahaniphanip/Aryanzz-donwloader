@@ -47,7 +47,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.PopupMenu;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
@@ -103,9 +102,16 @@ public class MainActivity extends ComponentActivity {
     private static final String API_KEY = BuildConfig.YOUTUBE_API_KEY;
 
     private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService thumbnailIo = Executors.newFixedThreadPool(4);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
     private final List<Channel> channelResults = new ArrayList<>();
+    private final List<Channel> channelHubResults = new ArrayList<>();
+    private String channelHubQuery = "";
+    private String channelHubContinuation = "";
+    private String channelHubError = "";
+    private boolean channelHubLoading = false;
+    private EditText channelHubSearchInput;
     private String videoSearchContinuation = "";
     private String channelSearchContinuation = "";
     private boolean searchMoreLoading = false;
@@ -491,6 +497,7 @@ public class MainActivity extends ComponentActivity {
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
 
         settingsMenuButton = action("⚙", surface(), accent(), this::showTopMenu);
+        settingsMenuButton.setContentDescription("Pusat Pengaturan");
         brandRow.addView(settingsMenuButton, lp(42, 40));
         header.addView(brandRow);
 
@@ -502,13 +509,15 @@ public class MainActivity extends ComponentActivity {
         searchInput.setTextSize(14);
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
-        searchInput.setHint("Cari video atau channel YouTube…");
+        searchInput.setHint("Cari video, Shorts, atau channel YouTube…");
+        searchInput.setContentDescription("Pencarian YouTube");
         searchInput.setBackgroundColor(Color.TRANSPARENT);
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchInput.setPadding(dp(4), dp(11), dp(4), dp(11));
         searchRow.addView(searchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
-        TextView go = action("Cari", accent(), Color.WHITE, this::submitSearch);
-        searchRow.addView(go, lp(-2, 38));
+        TextView searchIcon = label("⌕", 23, accent(), true);
+        searchIcon.setGravity(Gravity.CENTER);
+        searchRow.addView(searchIcon, lp(36, 38));
         header.addView(searchRow, lp(-1, 52));
         LinearLayout.LayoutParams searchMargin = (LinearLayout.LayoutParams) searchRow.getLayoutParams();
         searchMargin.topMargin = dp(13);
@@ -531,10 +540,11 @@ public class MainActivity extends ComponentActivity {
         scroll.addView(body);
         scroll.setOnScrollChangeListener((View view, int scrollY, int oldScrollY, int oldX, int oldY) -> {
             if (scrollY + view.getHeight() >= body.getHeight() - dp(520)) {
-                if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
-                    loadHomeFeedPage(true);
-                } else if ("search".equals(currentTab) || "channels".equals(currentTab)) {
-                    loadMoreSearchResults();
+                if ("home".equals(currentTab)) {
+                    if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
+                    else loadMoreSearchResults();
+                } else if ("channelhub".equals(currentTab)) {
+                    loadMoreChannelHub();
                 }
             }
         });
@@ -551,37 +561,31 @@ public class MainActivity extends ComponentActivity {
         if (nav == null) return;
         nav.removeAllViews();
         nav.setVisibility(View.VISIBLE);
+        nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 0));
         addNavItem("home", "⌂", "Beranda");
-        addNavItem("search", "⌕", "Cari");
-        addNavItem("donghua", "◈", "Donghua");
-        addNavItem("channels", "◎", "Channel");
-        addNavItem("profile", "●", "Profil");
     }
 
     private void showTopMenu() {
-        if (settingsMenuButton == null) return;
-        PopupMenu menu = new PopupMenu(this, settingsMenuButton);
-        menu.getMenu().add(0, 1, 0, "Beranda");
-        menu.getMenu().add(0, 2, 1, "Anime & Donghua");
-        menu.getMenu().add(0, 3, 2, "Koleksi");
-        menu.getMenu().add(0, 4, 3, "Profil & Pengaturan");
-        menu.getMenu().add(0, 5, 4, "Studio Personalisasi");
-        menu.getMenu().add(0, 6, 5, "Pengaturan");
-        menu.getMenu().add(0, 7, 6, "Channel YouTube");
-        menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1: renderTab("home"); return true;
-                case 2: renderTab("donghua"); return true;
-                case 3: renderTab("library"); return true;
-                case 4: renderTab("profile"); return true;
-                case 5: renderTab("studio"); return true;
-                case 6: renderTab("settings"); return true;
-                case 7: renderTab("channels"); return true;
-                default: return false;
-            }
-        });
-        menu.show();
+        if ("hub".equals(currentTab)) {
+            openHome();
+        } else {
+            renderTab("hub");
+        }
+    }
+
+    private void openHome() {
+        if ("home".equals(currentTab) && !activeSearchQuery.isEmpty()) {
+            activeSearchQuery = "";
+            videos.clear();
+            channelResults.clear();
+            videoSearchContinuation = "";
+            channelSearchContinuation = "";
+            searchLoading = false;
+            searchMoreLoading = false;
+            if (searchInput != null) searchInput.setText("");
+        }
+        renderTab("home");
     }
 
     private void addNavItem(String tab, String icon, String title) {
@@ -599,24 +603,28 @@ public class MainActivity extends ComponentActivity {
         item.setClickable(true);
         item.setFocusable(true);
         item.setContentDescription(title);
-        item.setOnClickListener(v -> renderTab(tab));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
-        params.setMargins(dp(2), 0, dp(2), 0);
+        item.setOnClickListener(v -> {
+            if ("home".equals(tab)) openHome();
+            else renderTab(tab);
+        });
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(132), -1);
         nav.addView(item, params);
     }
 
     private void updateHeaderForTab(String tab) {
-        boolean showSearch = "home".equals(tab) || "search".equals(tab) || "channels".equals(tab);
+        boolean showSearch = "home".equals(tab);
         if (searchRow != null) searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE);
         if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
         if (searchInput != null) {
-            searchInput.setHint("channels".equals(tab) ? "Cari channel YouTube…" : "Cari video atau channel YouTube…");
+            searchInput.setHint("Cari video, Shorts, atau channel YouTube…");
             searchInput.setTextColor(primaryText());
             searchInput.setHintTextColor(secondaryText());
         }
     }
 
     private void renderTab(String tab) {
+        if ("search".equals(tab)) tab = "home";
+        if ("channels".equals(tab)) tab = "channelhub";
         if (!"studio".equals(tab) && studioMotionAnimator != null) {
             studioMotionAnimator.cancel();
             studioMotionAnimator = null;
@@ -640,11 +648,10 @@ public class MainActivity extends ComponentActivity {
         root.setBackground(pageBackgroundDrawable());
         nav.setBackground(shape(surface(), LINE, 0));
         applySystemBars();
-        if (searchInput != null && ("search".equals(tab) || "channels".equals(tab)) && activeSearchQuery.isEmpty()) searchInput.requestFocus();
         switch (tab) {
-            case "search": showSearch(); break;
-            case "channels": showChannels(); break;
+            case "hub": showSettingsHub(); break;
             case "donghua": showDonghua(); break;
+            case "channelhub": showChannelHub(); break;
             case "library": showLibrary(); break;
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
@@ -652,6 +659,220 @@ public class MainActivity extends ComponentActivity {
             default: showHome(); break;
         }
         if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
+    }
+
+    private void showSettingsHub() {
+        sectionTitle("Pusat Pengaturan", null);
+
+        LinearLayout welcome = row();
+        welcome.setGravity(Gravity.CENTER_VERTICAL);
+        welcome.setPadding(dp(15), dp(14), dp(15), dp(14));
+        GradientDrawable welcomeBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{blend(accent(), Color.BLACK, 0.18f), blend(accent(), pageBackground(), 0.72f)});
+        welcomeBg.setCornerRadius(dp(20));
+        welcome.setBackground(welcomeBg);
+        TextView gear = label("⚙", 27, Color.WHITE, true);
+        gear.setGravity(Gravity.CENTER);
+        welcome.addView(gear, lp(46, 46));
+        LinearLayout welcomeText = column();
+        welcomeText.setPadding(dp(12), 0, 0, 0);
+        welcomeText.addView(label("ARYANZZ TUBE", 10, Color.WHITE, true), lp(-1, 18));
+        welcomeText.addView(label("Akses fitur & pengaturan", 14, Color.WHITE, true), lp(-1, 23));
+        welcome.addView(welcomeText, new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(welcome, lp(-1, 76));
+
+        LinearLayout first = row();
+        addHubTile(first, "◈", "Donghua", "Anime & episode", () -> renderTab("donghua"));
+        addHubTile(first, "◎", "Channel", "Cari kreator", this::openChannelHub);
+        LinearLayout.LayoutParams firstLp = lp(-1, 106);
+        firstLp.topMargin = dp(12);
+        body.addView(first, firstLp);
+
+        LinearLayout second = row();
+        addHubTile(second, "●", "Profil", "Akun & progres", () -> renderTab("profile"));
+        addHubTile(second, "▣", "Koleksi", "Tersimpan & riwayat", () -> renderTab("library"));
+        LinearLayout.LayoutParams secondLp = lp(-1, 106);
+        secondLp.topMargin = dp(9);
+        body.addView(second, secondLp);
+
+        LinearLayout third = row();
+        addHubTile(third, "✦", "Studio", "Personalisasi", () -> renderTab("studio"));
+        addHubTile(third, "⚙", "Pengaturan", "Tema & aplikasi", () -> renderTab("settings"));
+        LinearLayout.LayoutParams thirdLp = lp(-1, 106);
+        thirdLp.topMargin = dp(9);
+        body.addView(third, thirdLp);
+
+        LinearLayout fourth = row();
+        addHubTile(fourth, "▦", "Jadwal", "Rilis donghua", () ->
+                startActivity(new Intent(this, DonghuaScheduleActivity.class)));
+        addHubTile(fourth, "◉", "Nobar", "Tonton bersama", () ->
+                startActivity(new Intent(this, WatchPartyActivity.class)));
+        LinearLayout.LayoutParams fourthLp = lp(-1, 106);
+        fourthLp.topMargin = dp(9);
+        body.addView(fourth, fourthLp);
+
+        body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
+                lp(-1, 28));
+    }
+
+    private void addHubTile(LinearLayout row, String glyph, String title, String subtitle, Runnable run) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(13), dp(11), dp(11), dp(10));
+        tile.setBackground(shape(surface(), LINE, 17));
+        TextView icon = label(glyph, 22, accent(), true);
+        icon.setGravity(Gravity.CENTER);
+        tile.addView(icon, lp(-1, 30));
+        tile.addView(label(title, 13, primaryText(), true), lp(-1, 21));
+        tile.addView(label(subtitle, 10, secondaryText(), false), lp(-1, 18));
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        tile.setContentDescription(title);
+        tile.setOnClickListener(v -> run.run());
+        LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -1, 1);
+        if (row.getChildCount() > 0) tileLp.leftMargin = dp(9);
+        row.addView(tile, tileLp);
+    }
+
+    private void openChannelHub() {
+        renderTab("channelhub");
+        if (channelHubSearchInput != null) {
+            channelHubSearchInput.requestFocus();
+            channelHubSearchInput.post(() -> {
+                InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (manager != null) manager.showSoftInput(channelHubSearchInput, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+    }
+
+    private void showChannelHub() {
+        sectionTitle("Channel", null);
+        LinearLayout field = row();
+        field.setGravity(Gravity.CENTER_VERTICAL);
+        field.setPadding(dp(12), 0, dp(12), 0);
+        field.setBackground(shape(surface(), LINE, 15));
+        TextView icon = label("⌕", 22, accent(), true);
+        icon.setGravity(Gravity.CENTER);
+        field.addView(icon, lp(30, 44));
+        channelHubSearchInput = new EditText(this);
+        channelHubSearchInput.setSingleLine(true);
+        channelHubSearchInput.setTextSize(14);
+        channelHubSearchInput.setTextColor(primaryText());
+        channelHubSearchInput.setHintTextColor(secondaryText());
+        channelHubSearchInput.setHint("Nama atau @handle channel");
+        channelHubSearchInput.setContentDescription("Pencarian channel");
+        channelHubSearchInput.setBackgroundColor(Color.TRANSPARENT);
+        channelHubSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        channelHubSearchInput.setText(channelHubQuery);
+        field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
+        channelHubSearchInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                runChannelHubSearch(channelHubSearchInput.getText().toString().trim());
+                return true;
+            }
+            return false;
+        });
+        LinearLayout.LayoutParams fieldLp = lp(-1, 50);
+        fieldLp.bottomMargin = dp(12);
+        body.addView(field, fieldLp);
+
+        if (channelHubQuery.isEmpty()) {
+            notice("Temukan channel", "Ketik nama channel atau @handle.");
+        } else if (channelHubLoading && channelHubResults.isEmpty()) {
+            notice("Mencari channel", "Sedang memuat hasil…");
+        } else if (channelHubResults.isEmpty()) {
+            notice("Channel tidak ditemukan", channelHubError.isEmpty()
+                    ? "Coba kata kunci lain." : channelHubError);
+        } else {
+            addChannelList(channelHubResults);
+            if (channelHubLoading) body.addView(label("Memuat channel berikutnya…", 11, secondaryText(), false), lp(-1, 30));
+        }
+    }
+
+    private void runChannelHubSearch(String query) {
+        hideKeyboard();
+        channelHubQuery = query == null ? "" : query.trim();
+        channelHubResults.clear();
+        channelHubContinuation = "";
+        channelHubError = "";
+        if (channelHubQuery.isEmpty()) {
+            channelHubLoading = false;
+            renderTab("channelhub");
+            return;
+        }
+        channelHubLoading = true;
+        final String requested = channelHubQuery;
+        renderTab("channelhub");
+        io.execute(() -> {
+            List<Channel> found = new ArrayList<>();
+            String next = "";
+            String error = "";
+            try {
+                JSONObject response = searchPublicChannelsPage(requested, "");
+                found = parsePublicSearchChannels(response);
+                next = response.optString("continuation", "");
+                if ("null".equalsIgnoreCase(next)) next = "";
+            } catch (Exception failure) {
+                error = safeMessage(failure);
+            }
+            final List<Channel> result = found;
+            final String continuation = next;
+            final String failureMessage = error;
+            main.post(() -> {
+                if (!requested.equals(channelHubQuery)) return;
+                channelHubResults.clear();
+                channelHubResults.addAll(result);
+                channelHubContinuation = continuation;
+                channelHubError = failureMessage;
+                channelHubLoading = false;
+                if ("channelhub".equals(currentTab)) renderTab("channelhub");
+            });
+        });
+    }
+
+    private void loadMoreChannelHub() {
+        if (channelHubLoading || channelHubQuery.isEmpty() || channelHubContinuation.isEmpty()) return;
+        channelHubLoading = true;
+        final String requested = channelHubQuery;
+        final String token = channelHubContinuation;
+        final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
+        renderTab("channelhub");
+        if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+        io.execute(() -> {
+            List<Channel> found = new ArrayList<>();
+            String next = token;
+            String error = "";
+            try {
+                JSONObject response = searchPublicChannelsPage(requested, token);
+                found = parsePublicSearchChannels(response);
+                next = response.optString("continuation", "");
+                if ("null".equalsIgnoreCase(next) || token.equals(next)) next = "";
+            } catch (Exception failure) {
+                error = safeMessage(failure);
+                next = "";
+            }
+            final List<Channel> result = found;
+            final String continuation = next;
+            final String failureMessage = error;
+            main.post(() -> {
+                if (!requested.equals(channelHubQuery)) return;
+                for (Channel item : result) {
+                    boolean exists = false;
+                    for (Channel current : channelHubResults) {
+                        if (current.url.equals(item.url)) { exists = true; break; }
+                    }
+                    if (!exists) channelHubResults.add(item);
+                }
+                channelHubContinuation = continuation;
+                channelHubError = failureMessage;
+                channelHubLoading = false;
+                if ("channelhub".equals(currentTab)) {
+                    renderTab("channelhub");
+                    if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+                }
+            });
+        });
     }
 
     private void sectionTitle(String title, String subtitle) {
@@ -664,6 +885,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showHome() {
+        if (!activeSearchQuery.isEmpty()) {
+            showSearch();
+            return;
+        }
         sectionTitle("Beranda", "Rekomendasi video YouTube dan Shorts.");
         addCategoryChips();
 
@@ -698,8 +923,7 @@ public class MainActivity extends ComponentActivity {
     private void showSearch() {
         if (activeSearchQuery.isEmpty()) {
             sectionTitle("Cari di YouTube", "Cari video, Shorts, dan channel publik tanpa mencampur katalog Donghua.");
-            notice("Mulai mencari", "Masukkan judul video, nama kreator, atau nama channel di kolom pencarian.");
-            body.addView(action("Jelajahi channel YouTube", surface(), accent(), () -> renderTab("channels")), lp(-1, 42));
+            notice("Mulai mencari", "Masukkan judul video, nama kreator, atau nama channel di kolom pencarian Beranda.");
             return;
         }
 
@@ -743,71 +967,6 @@ public class MainActivity extends ComponentActivity {
             if (searchInput != null) searchInput.setText("");
             renderTab("home");
         }), clearParams);
-    }
-
-    private void showChannels() {
-        sectionTitle("Channel YouTube", "Temukan kreator dan buka halaman channel mereka.");
-        if (activeSearchQuery.isEmpty()) {
-            notice("Jelajahi kreator", "Cari nama channel apa pun atau mulai dari salah satu topik berikut.");
-            String[][] topics = new String[][]{
-                    {"Gaming Indonesia", "gaming Indonesia"},
-                    {"Musik Indonesia", "musik Indonesia"},
-                    {"Edukasi", "edukasi Indonesia"},
-                    {"Teknologi", "teknologi Indonesia"},
-                    {"Animasi", "animasi Indonesia"},
-                    {"Olahraga", "olahraga Indonesia"}
-            };
-            for (int i = 0; i < topics.length; i += 2) {
-                LinearLayout topicRow = row();
-                final String firstTopicTitle = topics[i][0];
-                final String firstTopicQuery = topics[i][1];
-                topicRow.addView(action(firstTopicTitle, surface(), accent(),
-                        () -> runChannelSearch(firstTopicQuery)), new LinearLayout.LayoutParams(0, dp(40), 1));
-                if (i + 1 < topics.length) {
-                    final String secondTopicTitle = topics[i + 1][0];
-                    final String secondTopicQuery = topics[i + 1][1];
-                    LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, dp(40), 1);
-                    second.leftMargin = dp(8);
-                    topicRow.addView(action(secondTopicTitle, surface(), accent(),
-                            () -> runChannelSearch(secondTopicQuery)), second);
-                }
-                LinearLayout.LayoutParams rowLp = lp(-1, 42);
-                rowLp.bottomMargin = dp(8);
-                body.addView(topicRow, rowLp);
-            }
-            return;
-        }
-        sectionTitle("Hasil channel", activeSearchQuery);
-        if (searchLoading && channelResults.isEmpty()) {
-            notice("Mencari channel", "Mengambil channel publik dari YouTube…");
-            return;
-        }
-        if (!channelResults.isEmpty()) {
-            addChannelList(channelResults);
-        } else {
-            notice("Channel belum ditemukan", statusMessage.isEmpty()
-                    ? "Coba nama channel atau kata kunci yang lebih spesifik."
-                    : statusMessage);
-        }
-        if (searchMoreLoading) {
-            body.addView(label("Memuat channel berikutnya…", 11, secondaryText(), false), lp(-1, 34));
-        } else if (!channelSearchContinuation.isEmpty()) {
-            LinearLayout.LayoutParams moreLp = lp(-1, 42);
-            moreLp.topMargin = dp(8);
-            body.addView(action("Muat channel lainnya", surface(), accent(), this::loadMoreSearchResults), moreLp);
-        }
-        LinearLayout.LayoutParams clearLp = lp(-1, 40);
-        clearLp.topMargin = dp(8);
-        body.addView(action("Hapus pencarian channel", surface(), secondaryText(), () -> {
-            activeSearchQuery = "";
-            channelResults.clear();
-            channelSearchContinuation = "";
-            searchLoading = false;
-            searchMoreLoading = false;
-            statusMessage = "";
-            if (searchInput != null) searchInput.setText("");
-            renderTab("channels");
-        }), clearLp);
     }
 
     private void showDonghua() {
@@ -863,11 +1022,14 @@ public class MainActivity extends ComponentActivity {
         donghuaSearchInput.setTextColor(primaryText());
         donghuaSearchInput.setHintTextColor(secondaryText());
         donghuaSearchInput.setHint("Cari judul Anime atau Donghua");
+        donghuaSearchInput.setContentDescription("Pencarian Anime dan Donghua");
         donghuaSearchInput.setBackgroundColor(Color.TRANSPARENT);
         donghuaSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         donghuaSearchInput.setText(donghuaQuery);
         searchRow.addView(donghuaSearchInput, new LinearLayout.LayoutParams(0, dp(46), 1));
-        searchRow.addView(action("Cari", accent(), Color.WHITE, this::submitDonghuaSearch), lp(-2, 36));
+        TextView donghuaSearchIcon = label("⌕", 22, accent(), true);
+        donghuaSearchIcon.setGravity(Gravity.CENTER);
+        searchRow.addView(donghuaSearchIcon, lp(34, 38));
         donghuaSearchInput.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { submitDonghuaSearch(); return true; }
             return false;
@@ -1161,22 +1323,22 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showProfile() {
+        sectionTitle("Profil", null);
         int exp = Math.max(0, prefs.getInt("tube_profile_exp", 0));
         int coins = Math.max(0, prefs.getInt("tube_profile_coins", 0));
         int level = (exp / 1000) + 1;
-        int levelProgress = exp % 1000;
+        int progress = exp % 1000;
         int streak = Math.max(0, prefs.getInt("tube_checkin_streak", 0));
         boolean checkedToday = tubeTodayKey().equals(prefs.getString("tube_checkin_date", ""));
 
-        LinearLayout hero = column();
-        hero.setPadding(dp(16), dp(17), dp(16), dp(17));
-        GradientDrawable heroBackground = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(accent(), Color.BLACK, 0.08f), blend(accent(), pageBackground(), 0.56f)});
-        heroBackground.setCornerRadius(dp(22));
-        hero.setBackground(heroBackground);
+        LinearLayout hero = row();
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(15), dp(15), dp(15), dp(15));
+        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{blend(accent(), Color.BLACK, 0.12f), blend(accent(), pageBackground(), 0.62f)});
+        heroBg.setCornerRadius(dp(21));
+        hero.setBackground(heroBg);
 
-        LinearLayout identity = row();
-        identity.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout avatarFrame = new FrameLayout(this);
         avatarFrame.setPadding(dp(3), dp(3), dp(3), dp(3));
         avatarFrame.setBackground(avatarFrameBackground());
@@ -1185,136 +1347,108 @@ public class MainActivity extends ComponentActivity {
         avatar.setBackground(shape(Color.WHITE, 0, 50));
         avatar.setClipToOutline(true);
         avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
-        identity.addView(avatarFrame, lp(68, 68));
+        avatarFrame.setOnClickListener(v -> chooseAvatar());
+        hero.addView(avatarFrame, lp(62, 62));
         loadAvatar(avatar);
 
-        LinearLayout nameBlock = column();
-        nameBlock.setPadding(dp(12), 0, 0, 0);
-        nameBlock.addView(label("ARYANZZ MEMBER", 9, Color.WHITE, true), lp(-1, 18));
-        TextView name = label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle, 17, Color.WHITE, true);
-        name.setMaxLines(2);
-        nameBlock.addView(name, lp(-1, -2));
-        nameBlock.addView(label(accessToken == null ? "Akun lokal · Member gratis" : "Akun YouTube terhubung",
-                10, Color.rgb(225, 235, 255), false), lp(-1, 20));
-        identity.addView(nameBlock, new LinearLayout.LayoutParams(0, -2, 1));
-        hero.addView(identity);
-
-        LinearLayout quickStats = row();
-        quickStats.setPadding(0, dp(16), 0, 0);
-        String[][] stats = new String[][]{
-                {"DITONTON", String.valueOf(historyVideos.size())},
-                {"TERSIMPAN", String.valueOf(savedVideos.size())},
-                {"STREAK", streak + " hari"}
-        };
-        for (int i = 0; i < stats.length; i++) {
-            LinearLayout stat = column();
-            stat.setPadding(dp(10), dp(9), dp(8), dp(9));
-            stat.setBackground(shape(Color.argb(42, 255, 255, 255), 0, 12));
-            stat.addView(label(stats[i][0], 8, Color.rgb(225, 235, 255), true), lp(-1, 14));
-            stat.addView(label(stats[i][1], 15, Color.WHITE, true), lp(-1, 24));
-            LinearLayout.LayoutParams statLp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (i > 0) statLp.leftMargin = dp(8);
-            quickStats.addView(stat, statLp);
-        }
-        hero.addView(quickStats);
+        LinearLayout identity = column();
+        identity.setPadding(dp(12), 0, 0, 0);
+        identity.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle,
+                16, Color.WHITE, true), lp(-1, 25));
+        identity.addView(label(accessToken == null ? "Member lokal" : "YouTube terhubung",
+                11, Color.rgb(230, 238, 255), false), lp(-1, 20));
+        identity.addView(label("Level " + level + "  ·  " + coins + " koin",
+                10, Color.WHITE, true), lp(-1, 19));
+        hero.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(hero, lp(-1, -2));
 
+        LinearLayout stats = row();
+        String[][] values = new String[][]{
+                {"RIWAYAT", String.valueOf(historyVideos.size())},
+                {"KOLEKSI", String.valueOf(savedVideos.size())},
+                {"STREAK", streak + " hari"}
+        };
+        for (int i = 0; i < values.length; i++) {
+            LinearLayout stat = column();
+            stat.setGravity(Gravity.CENTER);
+            stat.setPadding(dp(7), dp(9), dp(7), dp(9));
+            stat.setBackground(shape(surface(), LINE, 13));
+            stat.addView(label(values[i][0], 8, secondaryText(), true));
+            stat.addView(label(values[i][1], 15, primaryText(), true));
+            LinearLayout.LayoutParams statLp = new LinearLayout.LayoutParams(0, dp(58), 1);
+            if (i > 0) statLp.leftMargin = dp(7);
+            stats.addView(stat, statLp);
+        }
+        LinearLayout.LayoutParams statsLp = lp(-1, 58);
+        statsLp.topMargin = dp(10);
+        body.addView(stats, statsLp);
+
         LinearLayout levelCard = column();
-        levelCard.setPadding(dp(14), dp(13), dp(14), dp(13));
-        levelCard.setBackground(shape(surface(), LINE, 18));
+        levelCard.setPadding(dp(13), dp(11), dp(13), dp(11));
+        levelCard.setBackground(shape(surface(), LINE, 15));
         LinearLayout levelTop = row();
-        levelTop.addView(label("LEVEL " + level, 16, primaryText(), true),
+        levelTop.addView(label("LEVEL " + level, 13, primaryText(), true),
                 new LinearLayout.LayoutParams(0, -2, 1));
-        levelTop.addView(label(coins + " koin", 12, accent(), true));
+        levelTop.addView(label(exp + " EXP", 10, secondaryText(), true));
         levelCard.addView(levelTop);
-        levelCard.addView(label(exp + " EXP  ·  " + levelProgress + "/1000 menuju level berikutnya",
-                10, secondaryText(), false), lp(-1, 22));
-        android.widget.ProgressBar levelBar = new android.widget.ProgressBar(
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(
                 this, null, android.R.attr.progressBarStyleHorizontal);
-        levelBar.setMax(1000);
-        levelBar.setProgress(levelProgress);
-        levelBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
+        bar.setMax(1000);
+        bar.setProgress(progress);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
         LinearLayout.LayoutParams barLp = lp(-1, 7);
-        barLp.topMargin = dp(7);
-        levelCard.addView(levelBar, barLp);
+        barLp.topMargin = dp(8);
+        levelCard.addView(bar, barLp);
         LinearLayout.LayoutParams levelLp = lp(-1, -2);
-        levelLp.topMargin = dp(11);
+        levelLp.topMargin = dp(9);
         body.addView(levelCard, levelLp);
 
-        LinearLayout checkin = column();
-        checkin.setPadding(dp(13), dp(12), dp(13), dp(12));
-        checkin.setBackground(shape(surface(), LINE, 17));
-        LinearLayout checkinTop = row();
-        checkinTop.addView(label("HADIAH HARIAN", 10, accent(), true),
-                new LinearLayout.LayoutParams(0, -2, 1));
-        checkinTop.addView(label("+" + 125 + " EXP  ·  +5 koin", 10, secondaryText(), true));
-        checkin.addView(checkinTop);
-        checkin.addView(label(checkedToday ? "Hadiah hari ini sudah diklaim" : "Klaim hadiah dan lanjutkan streak",
-                13, primaryText(), true), lp(-1, 25));
-        checkin.addView(action(checkedToday ? "Sudah diklaim hari ini" : "Klaim hadiah",
-                checkedToday ? CARD_ALT : accent(), Color.WHITE, this::claimDailyCheckin), lp(-1, 38));
-        LinearLayout.LayoutParams checkinLp = lp(-1, -2);
-        checkinLp.topMargin = dp(9);
-        body.addView(checkin, checkinLp);
+        LinearLayout daily = row();
+        daily.setGravity(Gravity.CENTER_VERTICAL);
+        daily.setPadding(dp(13), dp(11), dp(13), dp(11));
+        daily.setBackground(shape(surface(), LINE, 15));
+        LinearLayout dailyText = column();
+        dailyText.addView(label("Hadiah harian", 12, primaryText(), true));
+        dailyText.addView(label(checkedToday ? "Sudah diklaim" : "+125 EXP  ·  +5 koin",
+                10, secondaryText(), false));
+        daily.addView(dailyText, new LinearLayout.LayoutParams(0, -2, 1));
+        daily.addView(action(checkedToday ? "✓" : "Klaim",
+                checkedToday ? CARD_ALT : accent(), Color.WHITE, this::claimDailyCheckin), lp(76, 36));
+        LinearLayout.LayoutParams dailyLp = lp(-1, -2);
+        dailyLp.topMargin = dp(9);
+        body.addView(daily, dailyLp);
 
-        sectionTitle("Akses cepat", "Bagian penting ARYANZZ Tube.");
-        LinearLayout firstRow = row();
-        firstRow.addView(action("▦  Jadwal Rilis", surface(), accent(),
-                () -> startActivity(new Intent(this, DonghuaScheduleActivity.class))),
-                new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams nobarLp = new LinearLayout.LayoutParams(0, dp(42), 1);
-        nobarLp.leftMargin = dp(8);
-        firstRow.addView(action("◉  Nobar", surface(), accent(),
-                () -> startActivity(new Intent(this, WatchPartyActivity.class))), nobarLp);
-        body.addView(firstRow, lp(-1, 42));
+        sectionTitle("Akun", null);
+        body.addView(action(accessToken == null ? "Hubungkan YouTube" : "Putuskan YouTube",
+                accessToken == null ? accent() : surface(),
+                accessToken == null ? Color.WHITE : accent(),
+                accessToken == null ? this::startYoutubeAuthorization : this::disconnectYoutube), lp(-1, 40));
 
-        LinearLayout secondRow = row();
-        secondRow.addView(action("◎  Channel YouTube", surface(), accent(),
-                () -> renderTab("channels")), new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams libraryLp = new LinearLayout.LayoutParams(0, dp(42), 1);
-        libraryLp.leftMargin = dp(8);
-        secondRow.addView(action("▣  Koleksi", surface(), accent(),
-                () -> renderTab("library")), libraryLp);
-        LinearLayout.LayoutParams secondRowLp = lp(-1, 42);
-        secondRowLp.topMargin = dp(8);
-        body.addView(secondRow, secondRowLp);
-
-        sectionTitle("Akun YouTube", "Login hanya diperlukan untuk fitur resmi yang membutuhkan izin baca.");
-        body.addView(action(accessToken == null ? "Hubungkan akun YouTube" : "Putuskan akun YouTube",
-                accessToken == null ? accent() : surface(), accessToken == null ? Color.WHITE : accent(),
-                accessToken == null ? this::startYoutubeAuthorization : this::disconnectYoutube), lp(-1, 42));
-
-        sectionTitle("Pencapaian", "Progres aktivitas yang tersimpan di perangkat.");
-        addTubeAchievement("Penonton pertama", historyVideos.size() >= 1, "Buka video pertama");
-        addTubeAchievement("Kolektor", savedVideos.size() >= 3, "Simpan 3 video");
-        addTubeAchievement("Konsisten", streak >= 3, "Cek-in 3 hari berturut-turut");
-        addTubeAchievement("Penjelajah", historyVideos.size() >= 10, "Buka 10 video");
-
-        sectionTitle("Personalisasi & aplikasi", "Atur tampilan dan perbarui aplikasi.");
-        LinearLayout tools = row();
-        tools.addView(action("✦  Studio", surface(), accent(), () -> renderTab("studio")),
-                new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(0, dp(42), 1);
-        settingsLp.leftMargin = dp(8);
-        tools.addView(action("⚙  Pengaturan", surface(), accent(), () -> renderTab("settings")), settingsLp);
-        LinearLayout.LayoutParams toolsLp = lp(-1, 42);
-        toolsLp.bottomMargin = dp(8);
-        body.addView(tools, toolsLp);
-        body.addView(action("Periksa pembaruan ARYANZZ Tube", surface(), accent(),
-                () -> checkForUpdates(true)), lp(-1, 40));
+        LinearLayout actions = row();
+        addHubTile(actions, "▣", "Koleksi", "Riwayat & simpan", () -> renderTab("library"));
+        addHubTile(actions, "✦", "Style Shop", "Tema profil", this::showStyleShop);
+        LinearLayout.LayoutParams actionsLp = lp(-1, 96);
+        actionsLp.topMargin = dp(9);
+        body.addView(actions, actionsLp);
 
         LinearLayout avatarActions = row();
-        avatarActions.addView(action("Pilih avatar", surface(), accent(), this::chooseAvatar),
+        avatarActions.addView(action("Ganti foto", surface(), accent(), this::chooseAvatar),
                 new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams removeAvatarLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        removeAvatarLp.leftMargin = dp(8);
-        avatarActions.addView(action("Hapus avatar", surface(), secondaryText(), () -> {
+        LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(0, dp(38), 1);
+        removeLp.leftMargin = dp(8);
+        avatarActions.addView(action("Hapus foto", surface(), secondaryText(), () -> {
             prefs.edit().remove("avatar_uri").apply();
             renderTab("profile");
-        }), removeAvatarLp);
-        LinearLayout.LayoutParams avatarActionsLp = lp(-1, 38);
-        avatarActionsLp.topMargin = dp(8);
-        body.addView(avatarActions, avatarActionsLp);
+        }), removeLp);
+        LinearLayout.LayoutParams avatarLp = lp(-1, 38);
+        avatarLp.topMargin = dp(9);
+        body.addView(avatarActions, avatarLp);
+
+        sectionTitle("Pencapaian", null);
+        addTubeAchievement("Penonton", historyVideos.size() >= 1, "1 video");
+        addTubeAchievement("Kolektor", savedVideos.size() >= 3, "3 tersimpan");
+        addTubeAchievement("Konsisten", streak >= 3, "3 hari");
+        addTubeAchievement("Penjelajah", historyVideos.size() >= 10, "10 video");
     }
 
         private String tubeTodayKey() {
@@ -1445,49 +1579,41 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showSettings() {
-        sectionTitle("Pengaturan", "Semua pengaturan ARYANZZ Tube dalam satu halaman yang mengikuti tema aplikasi.");
-        body.addView(action("‹  Kembali ke Profil", surface(), accent(), () -> renderTab("profile")), lp(-1, 40));
+        sectionTitle("Pengaturan", null);
+        body.addView(action("‹  Pusat", surface(), accent(), () -> renderTab("hub")), lp(-1, 38));
 
-        sectionTitle("Tampilan", "Pilih tema yang sama untuk beranda, profil, koleksi, dan pemutar.");
+        sectionTitle("Tema", null);
         LinearLayout themes = row();
         String currentTheme = prefs.getString("theme", "dark");
         themes.addView(action("Gelap", "dark".equals(currentTheme) ? accent() : surface(),
                 "dark".equals(currentTheme) ? Color.WHITE : primaryText(), () -> setTubeTheme("dark")),
-                new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams amoledLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+                new LinearLayout.LayoutParams(0, dp(40), 1));
+        LinearLayout.LayoutParams amoledLp = new LinearLayout.LayoutParams(0, dp(40), 1);
         amoledLp.leftMargin = dp(7);
         themes.addView(action("AMOLED", "amoled".equals(currentTheme) ? accent() : surface(),
                 "amoled".equals(currentTheme) ? Color.WHITE : primaryText(), () -> setTubeTheme("amoled")), amoledLp);
-        LinearLayout.LayoutParams lightLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        LinearLayout.LayoutParams lightLp = new LinearLayout.LayoutParams(0, dp(40), 1);
         lightLp.leftMargin = dp(7);
         themes.addView(action("Terang", "light".equals(currentTheme) ? accent() : surface(),
                 "light".equals(currentTheme) ? Color.WHITE : primaryText(), () -> setTubeTheme("light")), lightLp);
-        LinearLayout.LayoutParams themesLp = lp(-1, 42);
-        themesLp.bottomMargin = dp(10);
+        LinearLayout.LayoutParams themesLp = lp(-1, 40);
+        themesLp.bottomMargin = dp(8);
         body.addView(themes, themesLp);
 
-        addSettingsToggle("Mode Lite", "Mengurangi animasi dan efek visual untuk perangkat yang lebih ringan.", "tube_lite_mode");
-        addSettingsToggle("Hemat baterai", "Mengurangi aktivitas visual yang tidak diperlukan.", "tube_battery_saver");
+        addSettingsToggle("Mode Lite", "", "tube_lite_mode");
+        addSettingsToggle("Hemat baterai", "", "tube_battery_saver");
 
-        sectionTitle("Personalisasi", "Sesuaikan warna, latar, avatar, dan tampilan profil.");
-        addSettingsActionCard("Studio Personalisasi ARYANZZ",
-                "Kelola warna aksen, background, panel, avatar, dan bingkai profil.",
-                "Buka Studio", () -> renderTab("studio"));
-
-        sectionTitle("Aplikasi", "Informasi dan pengelolaan aplikasi.");
-        addSettingsActionCard("Pembaruan ARYANZZ Tube",
-                "Periksa versi terbaru dan catatan pembaruan aplikasi.",
-                "Periksa pembaruan", () -> checkForUpdates(true));
-        addSettingsActionCard("Kebijakan Privasi",
-                "Baca informasi data, penyimpanan lokal, dan penggunaan fitur ARYANZZ Tube.",
-                "Buka kebijakan", () -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW,
-                                Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
-                    } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
-                });
-        body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME
-                + "  (build " + BuildConfig.VERSION_CODE + ")", 10, secondaryText(), false), lp(-1, 28));
+        sectionTitle("Aplikasi", null);
+        addSettingsActionCard("Studio Personalisasi", "", "Buka", () -> renderTab("studio"));
+        addSettingsActionCard("Pembaruan", "", "Periksa", () -> checkForUpdates(true));
+        addSettingsActionCard("Privasi", "", "Buka", () -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html")));
+            } catch (Exception e) { toast("Kebijakan privasi belum dapat dibuka."); }
+        });
+        body.addView(label(BuildConfig.VERSION_NAME + "  ·  build " + BuildConfig.VERSION_CODE,
+                10, secondaryText(), false), lp(-1, 26));
     }
 
     private void addSettingsToggle(String title, String description, String key) {
@@ -1498,9 +1624,11 @@ public class MainActivity extends ComponentActivity {
         LinearLayout line = row();
         LinearLayout copy = column();
         copy.addView(label(title, 13, primaryText(), true));
-        TextView hint = label(description, 10, secondaryText(), false);
-        hint.setPadding(0, dp(3), dp(8), 0);
-        copy.addView(hint);
+        if (description != null && !description.trim().isEmpty()) {
+            TextView hint = label(description, 10, secondaryText(), false);
+            hint.setPadding(0, dp(3), dp(8), 0);
+            copy.addView(hint);
+        }
         line.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
         line.addView(action(enabled ? "Aktif" : "Nonaktif",
                 enabled ? accent() : CARD_ALT, Color.WHITE,
@@ -1519,10 +1647,12 @@ public class MainActivity extends ComponentActivity {
         card.setPadding(dp(13), dp(11), dp(13), dp(11));
         card.setBackground(shape(surface(), LINE, 14));
         card.addView(label(title, 13, primaryText(), true));
-        TextView hint = label(description, 10, secondaryText(), false);
-        hint.setPadding(0, dp(3), 0, dp(9));
-        card.addView(hint);
-        card.addView(action(actionTitle, accent(), Color.WHITE, run), lp(-1, 38));
+        if (description != null && !description.trim().isEmpty()) {
+            TextView hint = label(description, 10, secondaryText(), false);
+            hint.setPadding(0, dp(3), 0, dp(9));
+            card.addView(hint);
+        }
+        card.addView(action(actionTitle, accent(), Color.WHITE, run), lp(-1, 36));
         LinearLayout.LayoutParams params = lp(-1, -2);
         params.bottomMargin = dp(8);
         body.addView(card, params);
@@ -2184,20 +2314,6 @@ public class MainActivity extends ComponentActivity {
 
     private void submitSearch() {
         String query = searchInput == null ? "" : searchInput.getText().toString().trim();
-        if ("channels".equals(currentTab)) {
-            if (query.isEmpty()) {
-                activeSearchQuery = "";
-                channelResults.clear();
-                channelSearchContinuation = "";
-                searchLoading = false;
-                searchMoreLoading = false;
-                statusMessage = "";
-                renderTab("channels");
-            } else {
-                runChannelSearch(query);
-            }
-            return;
-        }
         if (query.isEmpty()) {
             activeSearchQuery = "";
             videos.clear();
@@ -2224,7 +2340,7 @@ public class MainActivity extends ComponentActivity {
         searchMoreLoading = false;
         searchLoading = true;
         statusMessage = "";
-        renderTab("search");
+        renderTab("home");
         final String token = accessToken;
         io.execute(() -> {
             List<Video> parsedVideos = new ArrayList<>();
@@ -2288,56 +2404,16 @@ public class MainActivity extends ComponentActivity {
                 } else {
                     statusMessage = "";
                 }
-                if ("search".equals(currentTab)) renderTab("search");
-            });
-        });
-    }
-
-    private void runChannelSearch(String query) {
-        hideKeyboard();
-        activeSearchQuery = query;
-        if (searchInput != null && !query.equals(searchInput.getText().toString())) searchInput.setText(query);
-        channelResults.clear();
-        videos.clear();
-        videoSearchContinuation = "";
-        channelSearchContinuation = "";
-        searchMoreLoading = false;
-        searchLoading = true;
-        statusMessage = "";
-        renderTab("channels");
-        io.execute(() -> {
-            List<Channel> parsed = new ArrayList<>();
-            String next = "";
-            String error = "";
-            try {
-                JSONObject response = searchPublicChannelsPage(query, "");
-                parsed = parsePublicSearchChannels(response);
-                next = response.optString("continuation", "");
-                if ("null".equalsIgnoreCase(next)) next = "";
-            } catch (Exception failure) {
-                error = safeMessage(failure);
-            }
-            final List<Channel> found = parsed;
-            final String nextToken = next;
-            final String finalError = error;
-            main.post(() -> {
-                if (!query.equals(activeSearchQuery)) return;
-                channelResults.clear();
-                channelResults.addAll(found);
-                channelSearchContinuation = nextToken;
-                searchLoading = false;
-                statusMessage = found.isEmpty() ? (finalError.isEmpty() ? "Tidak ada channel yang cocok." : finalError) : "";
-                if ("channels".equals(currentTab)) renderTab("channels");
+                if ("home".equals(currentTab)) renderTab("home");
             });
         });
     }
 
     private void loadMoreSearchResults() {
         if (searchMoreLoading || searchLoading) return;
-        boolean channelsOnly = "channels".equals(currentTab);
         final String query = activeSearchQuery;
         if (query.isEmpty()) return;
-        final String videoToken = channelsOnly ? "" : videoSearchContinuation;
+        final String videoToken = videoSearchContinuation;
         final String channelToken = channelSearchContinuation;
         if (videoToken.isEmpty() && channelToken.isEmpty()) return;
         searchMoreLoading = true;
@@ -2398,8 +2474,8 @@ public class MainActivity extends ComponentActivity {
                 if (!finalVideoError.isEmpty() || !finalChannelError.isEmpty()) {
                     statusMessage = !finalChannelError.isEmpty() ? finalChannelError : finalVideoError;
                 }
-                if (targetTab.equals(currentTab) && ("search".equals(currentTab) || "channels".equals(currentTab))) {
-                    renderTab(currentTab);
+                if (targetTab.equals(currentTab) && "home".equals(currentTab)) {
+                    renderTab("home");
                     if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
                 }
             });
@@ -2932,7 +3008,7 @@ public class MainActivity extends ComponentActivity {
     private void loadThumbnail(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
-        io.execute(() -> {
+        thumbnailIo.execute(() -> {
             String proxy = thumbnailProxyUrl(url);
             Bitmap bitmap = fetchThumbnailBitmap(proxy, url);
             if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(url, url);
@@ -3314,13 +3390,20 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        if (!"home".equals(currentTab)) { renderTab("home"); return; }
-        super.onBackPressed();
+        if ("home".equals(currentTab)) {
+            if (!activeSearchQuery.isEmpty()) openHome();
+            else super.onBackPressed();
+        } else if ("hub".equals(currentTab)) {
+            openHome();
+        } else {
+            renderTab("hub");
+        }
     }
 
     @Override protected void onDestroy() {
         super.onDestroy();
         if (studioMotionAnimator != null) studioMotionAnimator.cancel();
         io.shutdownNow();
+        thumbnailIo.shutdownNow();
     }
 }
