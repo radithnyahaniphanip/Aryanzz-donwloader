@@ -131,7 +131,7 @@ function parseSeriesMetadata(html, baseUrl = SOURCE_ORIGIN) {
     }
   }
   if (!synopsis) {
-    const synopsisBlock = firstMatch(source, /<(?:div|section|article)\b[^>]*(?:class|id)=["'][^"']*(?:synopsis|description|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
+    const synopsisBlock = firstMatch(source, /<(?:div|section|article)\b[^>]*(?:class|id)=["'][^"']*(?:synopsis|description|entry-content|\\bdesc\\b)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section|article)>/i);
     synopsis = cleanText(synopsisBlock);
   }
 
