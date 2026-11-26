@@ -154,12 +154,20 @@ try {
       const query = new URL(address).searchParams.get("query") || "Home";
       return new Response(JSON.stringify({
         success: true,
-        normalized: { items: [{
-          title: "Free public Home fallback · " + query,
-          url: "https://youtube.com/watch?v=abcdefghijk",
-          thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
-          channel: "ARYANZZ QA Channel"
-        }] }
+        normalized: { items: [
+          {
+            title: "Playlist result must not appear in the video feed · " + query,
+            url: "https://youtube.com/playlist?list=PL4fGSI1pDJn5QPpj0R4vVgRWk8sSq549G",
+            thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+            channel: "ARYANZZ QA Channel"
+          },
+          {
+            title: "Free public Home fallback · " + query,
+            url: "https://youtube.com/watch?v=abcdefghijk",
+            thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+            channel: "ARYANZZ QA Channel"
+          }
+        ] }
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
     throw new Error("Unexpected fallback request: " + address);
@@ -170,7 +178,8 @@ try {
   assert.equal(freeFallback.ok, true);
   assert.equal(freeFallback.fallbackUsed, true);
   assert.equal(freeFallback.provider, "YouTube free public search");
-  assert.ok(freeFallback.results.length > 0);
+  assert.equal(freeFallback.results.length, 1, "Playlist URLs must be excluded from the Home video feed");
+  assert.match(freeFallback.results[0].url, /youtube\\.com\\/watch\\?v=abcdefghijk/);
   assert.match(freeFallback.results[0].title, /^Free public Home fallback/);
   assert.equal(freeFallback.results[0].searchOnly, true);
   assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
