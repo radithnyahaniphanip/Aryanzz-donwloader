@@ -165,7 +165,8 @@ try {
             title: "Free public Home fallback · " + query,
             url: "https://youtube.com/watch?v=abcdefghijk",
             thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
-            channel: "ARYANZZ QA Channel"
+            channel: "ARYANZZ QA Channel",
+            meta: "0:11"
           }
         ] }
       }), { status: 200, headers: { "content-type": "application/json" } });
@@ -182,6 +183,7 @@ try {
   assert.equal(freeFallback.results[0].url, "https://youtube.com/watch?v=abcdefghijk");
   assert.match(freeFallback.results[0].title, /^Free public Home fallback/);
   assert.equal(freeFallback.results[0].searchOnly, true);
+  assert.equal(freeFallback.results[0].duration, 11, "Public-search duration labels must be normalized to seconds for Shorts and video cards");
   assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
 
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
