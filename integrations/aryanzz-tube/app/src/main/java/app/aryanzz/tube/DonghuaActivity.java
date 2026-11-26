@@ -68,6 +68,7 @@ public class DonghuaActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int previousSystemUiVisibility;
+    private int previousRatioSystemUiVisibility;
     private TextView pageTitle;
     private TextView playerTitle;
     private TextView playerSubtitle;
@@ -930,7 +931,7 @@ public class DonghuaActivity extends Activity {
         selectedRatioWidth = landscape ? 16 : 9;
         selectedRatioHeight = landscape ? 9 : 16;
         previousRequestedOrientation = getRequestedOrientation();
-        previousSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+        previousRatioSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
         ratioFullscreen = true;
         setRequestedOrientation(landscape
                 ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -954,7 +955,7 @@ public class DonghuaActivity extends Activity {
         if (!ratioFullscreen) return;
         ratioFullscreen = false;
         if (fullscreenExit != null) fullscreenExit.setVisibility(View.GONE);
-        getWindow().getDecorView().setSystemUiVisibility(previousSystemUiVisibility);
+        getWindow().getDecorView().setSystemUiVisibility(previousRatioSystemUiVisibility);
         toolbar.setVisibility(View.VISIBLE);
         if (progress != null) progress.setVisibility(View.GONE);
         if (serverScroll != null) serverScroll.setVisibility(serverRow != null && serverRow.getChildCount() > 0 ? View.VISIBLE : View.GONE);
