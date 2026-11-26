@@ -32,6 +32,7 @@ const ownerCss=file("../public/owner.css");
 const audioStudioJs=file("../public/audio-studio.js");
 const audioStudioCss=file("../public/audio-studio.css");
 const workspaceNavigationJs=file("../public/workspace-navigation.js");
+const workspaceHomeJs=file("../public/workspace-home.js");
 const ffmpegBootstrap=file("../public/ffmpeg-worker-bootstrap.js");
 const imageStudioJs=file("../public/image-studio.js");
 const imageStudioCss=file("../public/image-studio.css");
@@ -261,9 +262,9 @@ const checks=[
   ["V85.4.0 title search does not hide results behind V85 relevance thresholds",!v674.includes("rankRelevant")&&!v674.includes("SEARCH_EQUIVALENTS")],
 
   ["V88.14 unified app navigation hides home while opening a tool and keeps one active panel",html.includes('id="home"')&&html.includes('id="toolsArea"')&&workspaceNavigationJs.includes("home.hidden=!isHome")&&workspaceNavigationJs.includes("toolsArea.hidden=isHome")&&workspaceNavigationJs.includes("panel.id===panelId")&&workspaceNavigationJs.includes("panel.hidden=!active")&&workspaceNavigationJs.includes('panel.classList.toggle("active",active)')&&workspaceNavigationJs.includes("document.body.dataset.view=view")],
-  ["V88.14 audio discovery renders compact MP3 actions and caps audio results at 50",v674.includes("v674-audio-inline-result")&&v674.includes("♫ Buat MP3")&&workerSource.includes('desiredMode==="audio"?50:80')&&html.includes("V93.0 · GRATIS")],
-  ["V88.14 Security Center is read-only and polls sanitized counters",html.includes("id=\"securityCenter\"")&&v674.includes("initSecurityCenter")&&v674.includes("/api/security/status")],
-  ["V88.14 header shows security state and polls the sanitized security endpoint",html.includes("id=\"securityStatusIndicator\"")&&v674.includes("async function initSecurityIndicator")&&v674.includes("fetch(\"/api/security/status\"")&&v674Css.includes(".v674-security-indicator.is-active")],
+  ["V88.14 audio discovery renders compact MP3 actions and uses the dedicated audio search mode",v674.includes("v674-audio-inline-result")&&v674.includes("⬇ Download MP3")&&v674.includes("saveVerifiedSearchMp3")&&workerSource.includes('const desiredMode=["audio","image"].includes(requestedMode)?requestedMode:"video";')&&html.includes('<option value="audio">Audio / MP3</option>')],
+  ["V88.14 Security Center is read-only and polls sanitized counters",html.includes("id=\"securityCenter\"")&&ownerJs.includes("initSecurityCenter")&&ownerJs.includes("/api/security/status")],
+  ["V88.14 header shows security state and polls the sanitized security endpoint",html.includes("id=\"securityStatusIndicator\"")&&workspaceHomeJs.includes("async function initSecurityIndicator")&&workspaceHomeJs.includes("fetch(\"/api/security/status\"")&&v674Css.includes(".v674-security-indicator.is-active")],
   ["V88.11 universal ALL search stays within Worker subrequest budget and prioritizes media intent",workerSource.includes("const verificationLimit=12")&&workerSource.includes('searchOnlyRemainder=orderedCandidates.slice(verificationLimit,desiredMode==="audio"?50:80)')&&workerSource.includes("[query,query+\" audio\",query+\" song\"")&&workerSource.includes("previewUrl:playable.mode===\"audio\"?playable.previewUrl:null")],
   ["V93.0 title search keeps the requested video, audio and image modes",titleSearchMarkup.includes('<option value="audio">Audio / MP3</option>')&&v674.includes('searchType?.value==="audio"')&&v674.includes('mediaType:kind')],
   ["V93.0 title search exposes video, audio/MP3 and image modes",html.includes('id="titleSearchType"')&&titleSearchMarkup.includes('<option value="image">Gambar</option>')&&titleSearchMarkup.includes('<option value="video">Video</option>')&&titleSearchMarkup.includes('<option value="audio">Audio / MP3</option>')&&!titleSearchMarkup.includes('<option value="greenscreen">Green Screen</option>')],
