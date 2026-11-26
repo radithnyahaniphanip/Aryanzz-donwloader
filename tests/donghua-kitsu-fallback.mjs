@@ -64,6 +64,65 @@ const kitsuKingAvatarRecord = {
   }
 };
 
+const kitsuSoulLandRecord = {
+  id: "41004",
+  type: "anime",
+  attributes: {
+    slug: "douluo-dalu",
+    canonicalTitle: "Douluo Dalu",
+    titles: {
+      en_cn: "Douluo Dalu",
+      en_jp: "Douluo Dalu",
+      ja_jp: "斗罗大陆",
+      zh_cn: "斗罗大陆"
+    },
+    abbreviatedTitles: ["Combat Continent", "Soul Land"],
+    posterImage: {
+      original: "https://media.kitsu.app/anime/41004/poster_image/soul-land.jpg"
+    },
+    startDate: "2018-01-20",
+    averageRating: "77.5",
+    userCount: 846,
+    episodeCount: 26,
+    subtype: "ONA",
+    status: "finished",
+    synopsis: "Official metadata record for Soul Land.",
+    nsfw: false
+  },
+  relationships: {
+    genres: { data: [] }
+  }
+};
+
+const kitsuUnrelatedRecord = {
+  id: "6103",
+  type: "anime",
+  attributes: {
+    slug: "da-yu-hai-tang",
+    canonicalTitle: "Da Yu Hai Tang",
+    titles: {
+      en: "Big Fish & Begonia",
+      en_cn: "Da Yu Hai Tang",
+      zh_cn: "大鱼海棠"
+    },
+    abbreviatedTitles: ["Da Hai", "Big Fish & Chinese Flowering Crabapple", "大魚海棠"],
+    posterImage: {
+      original: "https://media.kitsu.app/anime/6103/poster_image/big-fish.jpg"
+    },
+    startDate: "2016-07-08",
+    averageRating: "74.9",
+    userCount: 10000,
+    episodeCount: 1,
+    subtype: "movie",
+    status: "finished",
+    synopsis: "An unrelated Chinese animated film returned by a broad search.",
+    nsfw: false
+  },
+  relationships: {
+    genres: { data: [] }
+  }
+};
+
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   requests.push({ url: url.href, method: init.method || "GET" });
@@ -82,10 +141,18 @@ globalThis.fetch = async (input, init = {}) => {
   }
 
   if (url.hostname === "kitsu.app" && url.pathname === "/api/edge/anime") {
+    const term = url.searchParams.get("filter[text]");
+    const data = term === "Renegade Immortal"
+      ? [kitsuRecord, kitsuUnrelatedRecord]
+      : term === "The King's Avatar"
+        ? [kitsuKingAvatarRecord, kitsuUnrelatedRecord]
+        : term === "Soul Land"
+          ? [kitsuSoulLandRecord, kitsuUnrelatedRecord]
+          : [kitsuUnrelatedRecord];
     return new Response(JSON.stringify({
-      data: [kitsuRecord],
+      data,
       included: [],
-      meta: { count: 1 },
+      meta: { count: data.length },
       links: {}
     }), { status: 200, headers: { "content-type": "application/vnd.api+json" } });
   }
@@ -154,13 +221,26 @@ try {
   assert.equal(catalog.ok, true);
   assert.equal(catalog.provider, "Kitsu");
   assert.equal(catalog.countryOfOrigin, "CN");
-  assert.equal(catalog.items.length, 1);
-  assert.equal(catalog.items[0].id, "kitsu-48036");
-  assert.equal(catalog.items[0].title, "Renegade Immortal");
-  assert.equal(catalog.items[0].type, "Donghua");
-  assert.equal(catalog.items[0].countryOfOrigin, "CN");
-  assert.match(catalog.items[0].image, /^https:\/\/media\.kitsu\.app\//);
-  assert.match(catalog.items[0].pageUrl, /^https:\/\/kitsu\.app\/anime\//);
+  assert.equal(catalog.items.length, 3);
+  assert.deepEqual(
+    catalog.items.map(item => item.id).sort(),
+    ["kitsu-12611", "kitsu-41004", "kitsu-48036"],
+    "Only matching Donghua records should survive; unrelated Chinese animation must not leak into a search result."
+  );
+  const renegade = catalog.items.find(item => item.id === "kitsu-48036");
+  assert.equal(renegade.title, "Renegade Immortal");
+  assert.equal(renegade.type, "Donghua");
+  assert.equal(renegade.countryOfOrigin, "CN");
+  assert.match(renegade.image, /^https:\/\/media\.kitsu\.app\//);
+  assert.match(renegade.pageUrl, /^https:\/\/kitsu\.app\/anime\//);
+
+  const soulLandSearchResponse = await handleDonghuaApi(
+    new Request("https://worker.test/api/donghua/catalog?type=donghua&page=1&q=Soul%20Land")
+  );
+  const soulLandSearch = await soulLandSearchResponse.json();
+  assert.equal(soulLandSearchResponse.status, 200);
+  assert.equal(soulLandSearch.total, 1);
+  assert.deepEqual(soulLandSearch.items.map(item => item.id), ["kitsu-41004"]);
 
   const detailResponse = await handleDonghuaApi(
     new Request("https://worker.test/api/donghua/episodes?id=kitsu-48036&type=donghua"),
