@@ -35,6 +35,19 @@ def assert_text(value):
         raise SystemExit("UI smoke failed: missing " + value)
 
 
+def wait_for_visible_text_containing(value, timeout_seconds=30):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        for node in nodes():
+            if node.get("class") == "android.widget.EditText":
+                continue
+            text = node.get("text", "")
+            if value.casefold() in text.casefold():
+                return
+        time.sleep(1)
+    raise SystemExit("UI smoke failed: no visible result containing " + value)
+
+
 def tap_desc(value):
     for _ in range(8):
         for node in nodes():
@@ -88,6 +101,7 @@ back_to("Pusat Pengaturan")
 tap_desc("Channel")
 assert_text("Pencarian channel")
 search("Pencarian channel", "Miawaug", "Jalankan pencarian channel")
+wait_for_visible_text_containing("MiawAug", 25)
 back_to("Pusat Pengaturan")
 
 tap_desc("Profil")
@@ -105,14 +119,17 @@ back_to("Pusat Pengaturan")
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 assert_text("Rekomendasi video YouTube dan Shorts.")
+wait_for_visible_text_containing("PILIHAN ARYANZZ", 30)
 search("Pencarian YouTube", "Miawaug", "Jalankan pencarian YouTube")
 assert_text("Hasil pencarian")
+wait_for_visible_text_containing("MiawAug", 25)
 back_to("Rekomendasi video YouTube dan Shorts.")
 
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
 search("Pencarian Anime dan Donghua", "Battle Through the Heavens", "Jalankan pencarian Donghua")
 assert_text("Anime & Donghua")
+wait_for_visible_text_containing("Battle Through the Heavens", 30)
 adb("shell", "pidof", "app.aryanzz.tube")
 
 print("ARYANZZ Tube UI navigation and search smoke passed.")
