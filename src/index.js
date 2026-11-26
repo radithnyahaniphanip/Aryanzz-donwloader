@@ -5208,7 +5208,13 @@ const workerHandler = {async fetch(request,env){
    if(url.pathname==="/api/youtube/hybrid/thumbnail"&&request.method==="GET")return hybridYoutubeThumbnail(request);
   if(url.pathname==="/api/youtube/info"&&request.method==="GET")return youtubeInfo(request,env);
     if(url.pathname==="/api/security/status"&&request.method==="GET")return json({ok:true,security:{active:true,mode:"worker-edge-defense",controls:["origin-validation","method-allowlist","content-type-validation","request-size-guard","per-ip-endpoint-rate-limits","content-security-policy","strict-transport-security","frame-protection","mime-sniffing-protection","request-id","sanitized-error-handling"],events:{blockedOrigin:SECURITY_EVENTS.blockedOrigin,rateLimited:SECURITY_EVENTS.rateLimited,oversizedRequest:SECURITY_EVENTS.oversizedRequest,blockedMethod:SECURITY_EVENTS.blockedMethod},note:"Event counters are per Worker isolate and are not a global security incident log."}});
-  if(url.pathname.startsWith("/api/membership/")){
+  if(url.pathname.startsWith("/api/tube/nobar/")){
+      const roomNamespace=env.MEMBERSHIP_STORE;
+      if(!roomNamespace||typeof roomNamespace.idFromName!=="function")return json({ok:false,error:"Layanan room Nobar belum dikonfigurasi."},503);
+      const roomId=roomNamespace.idFromName("aryanzz-tube-nobar-global-v1");
+      return roomNamespace.get(roomId).fetch(request);
+    }
+    if(url.pathname.startsWith("/api/membership/")){
       const membershipNamespace=env.MEMBERSHIP_STORE;
       if(!membershipNamespace||typeof membershipNamespace.idFromName!=="function")return json({ok:false,error:"MembershipStore belum dikonfigurasi pada Worker."},503);
       const membershipId=membershipNamespace.idFromName("aryanzz-membership-global-v1");
