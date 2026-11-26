@@ -1699,7 +1699,7 @@ public class MainActivity extends ComponentActivity {
         TextView channel = label(video.channel, 10, secondaryText(), false);
         channel.setMaxLines(1);
         tile.addView(channel, lp(-1, 18));
-        String metaText = video.views == null || video.views.trim().isEmpty() ? "YouTube" : video.views;
+        String metaText = video.views == null || video.views.trim().isEmpty() ? "Video" : video.views;
         if (!metaText.startsWith("Durasi ") && !metaText.equals("Video YouTube") && !metaText.endsWith("tayangan")) {
             metaText += " tayangan";
         }
@@ -1817,7 +1817,7 @@ public class MainActivity extends ComponentActivity {
 
     private void loadHomeFeedPage(boolean append) {
         if (append) {
-            if (homeMoreLoading || (!homeContinuation.isEmpty() ? false
+            if (homeLoading || homeMoreLoading || (!homeContinuation.isEmpty() ? false
                     : homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length)) return;
         } else if (homeLoading) {
             return;
