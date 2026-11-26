@@ -1200,12 +1200,8 @@ public class MainActivity extends ComponentActivity {
         body.addView(firstRow, lp(-1, 42));
 
         LinearLayout secondRow = row();
-        secondRow.addView(action("◎  Channel YouTube", surface(), accent(),
-                () -> renderTab("channels")), new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams libraryLp = new LinearLayout.LayoutParams(0, dp(42), 1);
-        libraryLp.leftMargin = dp(8);
         secondRow.addView(action("▣  Koleksi", surface(), accent(),
-                () -> renderTab("library")), libraryLp);
+                () -> renderTab("library")), lp(-1, 42));
         LinearLayout.LayoutParams secondRowLp = lp(-1, 42);
         secondRowLp.topMargin = dp(8);
         body.addView(secondRow, secondRowLp);
