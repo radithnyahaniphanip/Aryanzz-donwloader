@@ -234,6 +234,9 @@ assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
   donghua.includes('exitRatioFullscreen()') &&
   donghua.includes('onConfigurationChanged(Configuration newConfig)'),
   "Donghua player ratio controls must lock the phone to landscape 16:9 or portrait 9:16 fullscreen and restore orientation on exit");
+assert.ok(donghua.includes('blockedNotice') &&
+  donghua.includes('pengumuman domain, bukan halaman episode'),
+  "Donghua preview must not present a provider domain-announcement page as a playable episode");
 assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
