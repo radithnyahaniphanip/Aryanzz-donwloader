@@ -4147,7 +4147,7 @@ export async function youtubeHomeFeed(request){
   let fallbackIndex=null;
   if(continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)){
     const rawIndex=continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length);
-    if(!/^\\d+$/.test(rawIndex))return json({ok:false,error:"Token rekomendasi tidak valid."},400);
+    if(!/^\d+$/.test(rawIndex))return json({ok:false,error:"Token rekomendasi tidak valid."},400);
     fallbackIndex=Number(rawIndex);
     if(!Number.isSafeInteger(fallbackIndex)||fallbackIndex<0||fallbackIndex>=YOUTUBE_HOME_FALLBACK_QUERIES.length)
       return json({ok:false,error:"Halaman rekomendasi tidak tersedia."},400);
