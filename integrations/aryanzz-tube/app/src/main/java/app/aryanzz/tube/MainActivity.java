@@ -1098,6 +1098,8 @@ public class MainActivity extends ComponentActivity {
         donghuaType = type;
         donghuaGenre = "";
         donghuaQuery = "";
+        donghuaRequestToken++;
+        donghuaLoading = false;
         donghuaItems.clear();
         donghuaPage = 0;
         donghuaHasMore = true;
