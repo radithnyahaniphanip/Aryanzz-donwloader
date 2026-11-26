@@ -305,7 +305,7 @@ public class DonghuaEpisodesActivity extends Activity {
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackgroundColor(CARD_ALT);
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
-        if (!thumbnail.isEmpty()) loadImage(episodeThumbnail, image);
+        if (!episodeThumbnail.isEmpty()) loadImage(episodeThumbnail, image);
 
         TextView episodeBadge = label("EP " + (number.isEmpty() ? "—" : number), 9, Color.WHITE, true);
         episodeBadge.setGravity(Gravity.CENTER);
