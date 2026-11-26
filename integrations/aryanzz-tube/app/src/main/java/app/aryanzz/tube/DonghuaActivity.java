@@ -58,6 +58,9 @@ public class DonghuaActivity extends Activity {
     private boolean playerExtracted = false;
     private String initialTarget = "";
     private String requestedTitle = "Anime & Donghua";
+    private String currentServerUrl = "";
+    private final java.util.Set<Integer> failedServerIndices = new java.util.HashSet<>();
+    private int playerAttemptToken = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -270,6 +273,39 @@ public class DonghuaActivity extends Activity {
         playerWebView.setWebChromeClient(sharedChromeClient);
         playerWebView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (playerStatus != null && !currentServerUrl.isEmpty()) {
+                    playerStatus.setText("Menghubungkan ke server video…");
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!currentServerUrl.isEmpty() && playerWebView.getVisibility() == View.VISIBLE) {
+                    inspectPlayerPage(view, playerAttemptToken, 0);
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (response == null || response.getStatusCode() < 400) return;
+                Uri failedUri = request.getUrl();
+                Uri currentUri = Uri.parse(currentServerUrl);
+                boolean sameHost = failedUri != null && currentUri.getHost() != null
+                        && currentUri.getHost().equalsIgnoreCase(failedUri.getHost());
+                if (request.isForMainFrame() || sameHost) {
+                    handleServerFailure("HTTP " + response.getStatusCode());
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
+                }
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 return !"https".equalsIgnoreCase(uri.getScheme());
@@ -373,7 +409,7 @@ public class DonghuaActivity extends Activity {
                 }
                 String kind = parsed.optString("kind", "");
                 String source = parsed.optString("source", "").trim();
-                if (!source.isEmpty() && isSafePlayerUrl(source)) {
+                if (!source.isEmpty() && isSafePlayerUrl(source) && !isEpisodePageUrl(source)) {
                     openPlayerSource(kind.isEmpty() ? "IFRAME" : kind, source);
                     return;
                 }
@@ -414,15 +450,8 @@ public class DonghuaActivity extends Activity {
             chip.setOnClickListener(v -> selectServer(index));
             serverRow.addView(chip, p);
         }
-        if (serverRow.getChildCount() == 0) {
-            TextView single = toolbarButton("Server 1", 12);
-            single.setTextColor(Color.WHITE);
-            single.setPadding(dp(13), 0, dp(13), 0);
-            single.setBackground(roundRect(Color.rgb(100, 74, 190), dp(18)));
-            serverRow.addView(single, new LinearLayout.LayoutParams(-2, dp(34)));
-        }
         if (serverRow.getParent() instanceof HorizontalScrollView) {
-            ((View) serverRow.getParent()).setVisibility(View.VISIBLE);
+            ((View) serverRow.getParent()).setVisibility(serverRow.getChildCount() == 0 ? View.GONE : View.VISIBLE);
         }
     }
 
@@ -436,12 +465,15 @@ public class DonghuaActivity extends Activity {
     private void selectServer(int index) {
         if (index < 0 || index >= serverOptions.length() || webView == null) return;
         selectedServer = index;
+        failedServerIndices.remove(index);
+        playerAttemptToken++;
         JSONObject option = serverOptions.optJSONObject(index);
         if (option == null) return;
         renderServerOptions();
         String source = option.optString("url", "").trim();
         playerExtracted = false;
         playerReady = false;
+        currentServerUrl = "";
         if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (index + 1) + "…");
         if (playerWebView != null) {
             playerWebView.stopLoading();
@@ -449,13 +481,8 @@ public class DonghuaActivity extends Activity {
             playerWebView.setVisibility(View.GONE);
         }
         if (!source.isEmpty()) {
-            String normalized = source;
-            if (normalized.startsWith("//")) normalized = "https:" + normalized;
-            if (!normalized.startsWith("https://")) {
-                if (!normalized.startsWith("/")) normalized = "/" + normalized;
-                normalized = Uri.parse(initialTarget).buildUpon().encodedPath(normalized).build().toString();
-            }
-            if (isSafePlayerUrl(normalized)) {
+            String normalized = normalizePlayerUrl(source);
+            if (isSafePlayerUrl(normalized) && !isEpisodePageUrl(normalized)) {
                 openPlayerSource("IFRAME", normalized);
                 return;
             }
@@ -468,27 +495,22 @@ public class DonghuaActivity extends Activity {
                 + JSONObject.quote(SERVER_SELECTOR) + "));var el=els[" + index + "];if(el){el.click();return 'clicked';}return 'missing';})()";
         webView.evaluateJavascript(clickScript, result -> {
             if (isFinishing()) return;
-            main.postDelayed(() -> extractPlayer(webView), 700);
+            main.postDelayed(() -> extractPlayer(webView), 1200);
         });
     }
 
     private void openPlayerSource(String kind, String source) {
-        if (!isSafePlayerUrl(source)) return;
-        if (serverOptions.length() == 0) {
-            JSONObject defaultServer = new JSONObject();
-            try {
-                defaultServer.put("label", "Server 1");
-                defaultServer.put("url", source);
-                defaultServer.put("index", 0);
-                serverOptions.put(defaultServer);
-                selectedServer = 0;
-                renderServerOptions();
-            } catch (Exception ignored) {}
+        if (!isSafePlayerUrl(source) || isEpisodePageUrl(source)) {
+            handleServerFailure("Alamat sumber bukan halaman pemutar.");
+            return;
         }
+        playerAttemptToken++;
+        final int token = playerAttemptToken;
+        currentServerUrl = source;
         playerExtracted = true;
-        playerReady = true;
-        Log.i("ARYANZZ_DONGHUA_WEB", "player_source_extracted=" + kind);
-        if ("VIDEO".equals(kind) && isDirectMediaUrl(source)) {
+        playerReady = false;
+        Log.i("ARYANZZ_DONGHUA_WEB", "player_source_selected=" + kind);
+        if (isDirectMediaUrl(source)) {
             Intent player = new Intent(DonghuaActivity.this, AnimePlayerActivity.class);
             player.putExtra("stream_url", source);
             player.putExtra("video_title", requestedTitle);
@@ -499,10 +521,106 @@ public class DonghuaActivity extends Activity {
             return;
         }
         pageTitle.setText("ARYANZZ PLAYER");
-        if (playerStatus != null) playerStatus.setText("Server " + (selectedServer + 1) + " siap diputar.");
+        if (playerStatus != null) playerStatus.setText("Menghubungkan ke Server " + (selectedServer + 1) + "…");
         webView.setVisibility(View.INVISIBLE);
         playerWebView.setVisibility(View.VISIBLE);
-        playerWebView.loadDataWithBaseURL(source, playerOnlyHtml(kind, source), "text/html", "UTF-8", null);
+        playerWebView.stopLoading();
+        playerWebView.loadUrl(source);
+        main.postDelayed(() -> {
+            if (!isFinishing() && token == playerAttemptToken && !playerReady) {
+                inspectPlayerPage(playerWebView, token, 1);
+            }
+        }, 1800);
+    }
+
+    private String normalizePlayerUrl(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.startsWith("//")) return "https:" + value;
+        if (value.startsWith("https://")) return value;
+        try {
+            Uri base = Uri.parse(initialTarget);
+            if (value.startsWith("/")) {
+                return base.buildUpon().clearQuery().clearFragment().encodedPath(value).build().toString();
+            }
+            return base.buildUpon().clearQuery().clearFragment().encodedPath("/" + value).build().toString();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private boolean isEpisodePageUrl(String raw) {
+        try {
+            Uri candidate = Uri.parse(raw);
+            Uri episode = Uri.parse(initialTarget);
+            String path = candidate.getPath() == null ? "" : candidate.getPath();
+            if (candidate.getHost() != null && episode.getHost() != null
+                    && candidate.getHost().equalsIgnoreCase(episode.getHost())
+                    && path.equalsIgnoreCase(episode.getPath())) return true;
+            if (isFirstPartyHost(candidate.getHost())) {
+                return path.matches("(?i)/[^/]+-episode-\\d+/?")
+                        || (path.startsWith("/anime/") && !path.toLowerCase(java.util.Locale.ROOT).contains("embed"));
+            }
+            return false;
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    private void inspectPlayerPage(WebView view, int token, int probe) {
+        if (view == null || isFinishing() || token != playerAttemptToken || currentServerUrl.isEmpty()) return;
+        String script = "(function(){var body=(document.body&&document.body.innerText||'').slice(0,1800);"
+                + "var video=document.querySelector('video');var frame=document.querySelector('iframe');"
+                + "var title=document.title||'';var notFound=/\\b404\\b|file not found|page not found|video unavailable/i.test(title+' '+body);"
+                + "return JSON.stringify({notFound:notFound,video:!!video,frame:!!frame,ready:!!(video&&video.readyState>=1),title:title});})()";
+        view.evaluateJavascript(script, value -> {
+            if (isFinishing() || token != playerAttemptToken) return;
+            try {
+                JSONObject state = new JSONObject(decodeJavascriptString(value));
+                if (state.optBoolean("notFound", false)) {
+                    handleServerFailure("Server mengembalikan halaman 404 / file tidak ditemukan.");
+                    return;
+                }
+                if (state.optBoolean("video", false) || state.optBoolean("frame", false)) {
+                    playerReady = true;
+                    if (playerStatus != null) {
+                        playerStatus.setText(state.optBoolean("ready", false)
+                                ? "Pemutar dimuat. Tekan Play untuk menonton."
+                                : "Sumber pemutar dimuat. Menunggu video…");
+                    }
+                    return;
+                }
+            } catch (Exception ignored) {}
+            if (probe < 3) {
+                main.postDelayed(() -> inspectPlayerPage(view, token, probe + 1), 1300);
+            } else {
+                handleServerFailure("Halaman server terbuka, tetapi elemen video tidak ditemukan.");
+            }
+        });
+    }
+
+    private void handleServerFailure(String reason) {
+        if (isFinishing() || !episodePage) return;
+        if (selectedServer >= 0) failedServerIndices.add(selectedServer);
+        playerReady = false;
+        playerExtracted = false;
+        playerAttemptToken++;
+        if (playerStatus != null) {
+            playerStatus.setText("Server " + (selectedServer + 1) + " gagal. Mencoba server berikutnya…");
+        }
+        int next = -1;
+        for (int i = Math.max(0, selectedServer + 1); i < serverOptions.length(); i++) {
+            if (!failedServerIndices.contains(i)) {
+                next = i;
+                break;
+            }
+        }
+        Log.w("ARYANZZ_DONGHUA_WEB", "server_failed=" + (selectedServer + 1) + " reason=" + reason);
+        if (next >= 0) {
+            final int nextIndex = next;
+            main.postDelayed(() -> selectServer(nextIndex), 500);
+        } else {
+            showPlayerUnavailable("Semua server yang terdeteksi gagal dimuat. Coba muat ulang halaman atau periksa kembali nanti.");
+        }
     }
 
     private void showPlayerUnavailable(String message) {
