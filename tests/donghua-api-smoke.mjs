@@ -195,6 +195,14 @@ try {
   assert.equal(detailJson.episodes[0].embeddable, true);
   assert.equal(detailJson.episodes[0].duration, "23:15");
   assert.equal(detailJson.episodes[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
+  const detailWithLegacySecretName = await handleDonghuaApi(
+    new Request("https://worker.test/api/donghua/episodes?id=127401&type=donghua"),
+    { YOUTUBE_DATA_API_KEY: "test-api-key" }
+  );
+  const legacySecretJson = await detailWithLegacySecretName.json();
+  assert.equal(detailWithLegacySecretName.status, 200);
+  assert.equal(legacySecretJson.streamStatus, "ready");
+  assert.equal(legacySecretJson.episodes.length, 1, "Existing YOUTUBE_DATA_API_KEY secret must enable official episode search");
 
   const scheduleResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/schedule"));
   const scheduleJson = await scheduleResponse.json();
