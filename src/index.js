@@ -4449,8 +4449,10 @@ export async function youtubeChannelDetail(request){
     });
     if(response.ok)htmlData=parseYouTubeInitialData((await response.text()).slice(0,6000000));
   }catch{}
+  const pathChannelId=finalPath.match(/^\/channel\/(UC[\w-]+)/i)?.[1]||"";
   let channelId=String(findYouTubeNode(htmlData,node=>!!node.channelMetadataRenderer)?.channelMetadataRenderer?.externalId
-    ||findYouTubeNode(htmlData,node=>!!node.c4TabbedHeaderRenderer)?.c4TabbedHeaderRenderer?.channelId||"").trim();
+    ||findYouTubeNode(htmlData,node=>!!node.c4TabbedHeaderRenderer)?.c4TabbedHeaderRenderer?.channelId
+    ||pathChannelId||"").trim();
   if(!channelId&&handle){
     try{
       const result=await hybridInnerTubeChannelSearch(handle);
