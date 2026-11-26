@@ -4153,6 +4153,12 @@ export async function youtubeHomeFeed(request){
       return json({ok:false,error:"Halaman rekomendasi tidak tersedia."},400);
   }
 
+  // Start the proven free public-search fallback while the first-page browse
+  // providers are being tried. This prevents a chain of sequential timeouts.
+  const earlyFreeHomeFallbackPromise = fallbackIndex === null && !continuation
+    ? freeYouTubeSearchItems(YOUTUBE_HOME_FALLBACK_QUERIES[0], null, 25000).catch(() => [])
+    : null;
+
   if(fallbackIndex===null){
     const clients=HYBRID_INNERTUBE_CLIENTS.filter(client=>["ANDROID","IOS","TVHTML5"].includes(client.name));
     const attempts=clients.map(async client=>{
@@ -4215,27 +4221,24 @@ export async function youtubeHomeFeed(request){
         searchProvider:item.searchProvider||item.provider||provider||"YouTube public search"
       }))
   );
-  const attempts=candidates.map(async candidate=>{
+  const hybridAttempts=candidates.map(async candidate=>{
     const fallback=await hybridYouTubeSearch(candidate.query);
     const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
     if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
     return {results,query:candidate.query,index:candidate.index,provider:fallback?.provider||"YouTube public instances"};
   });
+  // Keep the free source in the same race as hybrid providers. On a cold start
+  // its first request has already been running alongside the official browse call.
+  const freeAttempts=candidates.map(async (candidate,offset)=>{
+    const items=offset===0&&earlyFreeHomeFallbackPromise
+      ?await earlyFreeHomeFallbackPromise
+      :await freeYouTubeSearchItems(candidate.query,null,25000);
+    const results=normalizeHomeResults(items,"YouTube free public search");
+    if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
+    return {results,query:candidate.query,index:candidate.index,provider:"YouTube free public search"};
+  });
   let chosen=null;
-  try{chosen=await Promise.any(attempts);}catch{}
-
-  // The Home feed must share the same proven free-search fallback as title search.
-  // InnerTube, public Piped and Invidious instances can all be unavailable together.
-  // Do not turn that provider outage into an empty Home screen when the free API still works.
-  if(!chosen){
-    const freeAttempts=candidates.map(async candidate=>{
-      const items=await freeYouTubeSearchItems(candidate.query,null,25000);
-      const results=normalizeHomeResults(items,"YouTube free public search");
-      if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
-      return {results,query:candidate.query,index:candidate.index,provider:"YouTube free public search"};
-    });
-    try{chosen=await Promise.any(freeAttempts);}catch{}
-  }
+  try{chosen=await Promise.any([...hybridAttempts,...freeAttempts]);}catch{}
   if(chosen){
     const nextIndex=chosen.index+1;
     const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex;
