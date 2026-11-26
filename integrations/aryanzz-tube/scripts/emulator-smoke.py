@@ -25,6 +25,11 @@ def nodes():
     return list(dump_ui().iter("node"))
 
 
+def normalize_text(value):
+    """Normalize Android labels so UI checks ignore capitalization differences."""
+    return str(value or "").strip().casefold()
+
+
 def display_size():
     size_output = adb("shell", "wm", "size").stdout
     match = re.search(r"(\d+)x(\d+)", size_output)
@@ -45,9 +50,11 @@ def is_fully_visible(node, width, height):
 
 
 def has_visible_text(value):
+    needle = normalize_text(value)
     width, height = display_size()
     return any(
-        (node.get("text") == value or node.get("content-desc") == value)
+        (normalize_text(node.get("text")) == needle
+         or normalize_text(node.get("content-desc")) == needle)
         and is_fully_visible(node, width, height)
         for node in nodes()
     )
@@ -69,11 +76,17 @@ def wait_for_visible_text(value, timeout=15):
 
 
 def has_text(value):
-    return any(node.get("text") == value or node.get("content-desc") == value for node in nodes())
+    needle = normalize_text(value)
+    return any(
+        normalize_text(node.get("text")) == needle
+        or normalize_text(node.get("content-desc")) == needle
+        for node in nodes()
+    )
 
 
 def has_label(value):
-    return any(node.get("text") == value for node in nodes())
+    needle = normalize_text(value)
+    return any(normalize_text(node.get("text")) == needle for node in nodes())
 
 
 def visible_texts():
@@ -94,9 +107,10 @@ def assert_text(value):
 
 
 def has_text_containing(value):
-    needle = value.casefold()
+    needle = normalize_text(value)
     return any(
-        needle in (node.get("text", "") + " " + node.get("content-desc", "")).casefold()
+        needle in (normalize_text(node.get("text")) + " "
+                   + normalize_text(node.get("content-desc")))
         for node in nodes()
     )
 
@@ -108,10 +122,10 @@ def assert_text_containing(value):
 
 
 def has_visible_result_containing(value):
-    needle = value.casefold()
+    needle = normalize_text(value)
     return any(
         node.get("class") != "android.widget.EditText"
-        and needle in node.get("text", "").casefold()
+        and needle in normalize_text(node.get("text"))
         for node in nodes()
     )
 
@@ -127,8 +141,9 @@ def wait_for_text(value, timeout=15):
 
 def wait_for_text_count(value, minimum, timeout=20):
     deadline = time.time() + timeout
+    needle = normalize_text(value)
     while time.time() < deadline:
-        count = sum(1 for node in nodes() if node.get("text") == value)
+        count = sum(1 for node in nodes() if normalize_text(node.get("text")) == needle)
         if count >= minimum:
             return
         time.sleep(0.5)
@@ -180,7 +195,7 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
             if node.get("class") == "android.widget.EditText":
                 continue
             text = node.get("text", "")
-            if value.casefold() in text.casefold():
+            if normalize_text(value) in normalize_text(text):
                 return
         time.sleep(1)
     raise SystemExit("UI smoke failed: no visible result containing " + value)
@@ -197,9 +212,10 @@ def wait_for_channel_search_response(timeout_seconds=30):
 
 
 def tap_desc(value):
+    needle = normalize_text(value)
     for _ in range(8):
         for node in nodes():
-            if node.get("content-desc") == value:
+            if normalize_text(node.get("content-desc")) == needle:
                 bounds = node.get("bounds", "")
                 coords = [int(item) for item in re.findall(r"-?\d+", bounds)]
                 if len(coords) == 4:
@@ -213,11 +229,12 @@ def tap_desc(value):
 
 
 def tap_text(value):
+    needle = normalize_text(value)
     for _ in range(8):
         width, height = display_size()
         for node in nodes():
-            if (node.get("text", "").casefold() != value.casefold()
-                    and node.get("content-desc", "").casefold() != value.casefold()):
+            if (normalize_text(node.get("text")) != needle
+                    and normalize_text(node.get("content-desc")) != needle):
                 continue
             if not is_fully_visible(node, width, height):
                 continue
