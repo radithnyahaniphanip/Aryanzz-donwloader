@@ -286,5 +286,12 @@ assert.ok(watchPartyActivity.includes('aryanzz_device_lock=') &&
   "Native Nobar must persist device identity, refresh presence, share room codes and open the selected episode");
 assert.ok(workflow.includes('node tests/tube-watch-party-smoke.mjs'),
   "Android CI must execute the Nobar backend regression test");
+for (const disclosure of [
+  "4B. Nobar dan room bersama",
+  "token perangkat acak",
+  "maksimal 4 jam",
+  "60 detik",
+  "40 pesan"
+]) assert.ok(privacy.includes(disclosure), "Privacy policy must disclose Nobar data handling: " + disclosure);
 
 console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
