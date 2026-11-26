@@ -556,7 +556,7 @@ public class WatchPartyActivity extends Activity {
         return card;
     }
 
-    private TextView panelText(String value, int size) {
+    private LinearLayout panelText(String value, int size) {
         LinearLayout panel = panel();
         panel.addView(text(value, size, TEXT, false), lp(-1, -2));
         return panel;
