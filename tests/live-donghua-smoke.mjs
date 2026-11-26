@@ -107,6 +107,17 @@ assert.match(String(episodes.year || ""), /^20\d{2}$/, "Series release year must
 assert.ok(String(episodes.synopsis || "").length > 30, "Series synopsis must not be empty");
 assert.ok(String(episodes.rating || "").length > 0, "Series rating must be parsed");
 
+const episodeArtwork = await getJson(
+  "/api/donghua/episodes?slug=" + encodeURIComponent(new URL(series.seriesUrl).pathname.split("/").filter(Boolean).pop())
+    + "&page=1&limit=20&thumbnails=1",
+  "Donghua episode artwork"
+);
+const episodeThumbnails = (episodeArtwork.episodes || []).map(item => String(item.thumbnail || "").trim()).filter(Boolean);
+assert.ok(episodeThumbnails.every(url => url !== String(episodeArtwork.image || "")),
+  "Episode cards must not reuse the series poster as every episode thumbnail");
+assert.equal(new Set(episodeThumbnails).size, episodeThumbnails.length,
+  "Repeated episode stills must be cleared so Android can show unique episode artwork placeholders");
+
 const episode = episodes.episodes.find(item => /episode-168$/.test(item.url)) || episodes.episodes[0];
 assert.ok(episode?.url, "Episode list must expose a playable source page URL");
 
