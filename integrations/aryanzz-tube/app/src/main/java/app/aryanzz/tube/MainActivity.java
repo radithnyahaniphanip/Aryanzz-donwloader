@@ -2342,7 +2342,9 @@ public class MainActivity extends ComponentActivity {
         if (videoToken.isEmpty() && channelToken.isEmpty()) return;
         searchMoreLoading = true;
         final String targetTab = currentTab;
+        final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
         renderTab(targetTab);
+        if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
         io.execute(() -> {
             List<Video> moreVideos = new ArrayList<>();
             List<Channel> moreChannels = new ArrayList<>();
@@ -2396,7 +2398,10 @@ public class MainActivity extends ComponentActivity {
                 if (!finalVideoError.isEmpty() || !finalChannelError.isEmpty()) {
                     statusMessage = !finalChannelError.isEmpty() ? finalChannelError : finalVideoError;
                 }
-                if ("search".equals(currentTab) || "channels".equals(currentTab)) renderTab(currentTab);
+                if (targetTab.equals(currentTab) && ("search".equals(currentTab) || "channels".equals(currentTab))) {
+                    renderTab(currentTab);
+                    if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+                }
             });
         });
     }
