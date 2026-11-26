@@ -1104,7 +1104,7 @@ public class MainActivity extends ComponentActivity {
         donghuaLoaded = false;
         donghuaError = "";
         if (donghuaSearchInput != null) donghuaSearchInput.setText("");
-        loadDonghuaCatalog(false);
+        renderTab("donghua");
     }
 
     private void loadDonghuaGenres() {
