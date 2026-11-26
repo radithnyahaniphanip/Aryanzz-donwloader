@@ -61,6 +61,7 @@ public class WatchPartyActivity extends Activity {
     private boolean busy = false;
     private boolean roomScreen = false;
     private String chatDraft = "";
+    private EditText chatInput;
 
     private final Runnable pollTask = new Runnable() {
         @Override public void run() {
@@ -142,6 +143,7 @@ public class WatchPartyActivity extends Activity {
 
     private void renderRoomList(JSONArray rooms) {
         roomScreen = false;
+        chatInput = null;
         body.removeAllViews();
         body.addView(text("Nonton bersama teman", 21, TEXT, true), lp(-1, -2));
         body.addView(text("Buat room dari halaman episode, atau gabung memakai kode undangan.", 12, MUTED, false), top(lp(-1, -2), 5));
@@ -333,6 +335,7 @@ public class WatchPartyActivity extends Activity {
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         EditText input = field(chatDraft, "Tulis pesan...");
+        chatInput = input;
         input.setSingleLine(true);
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -369,7 +372,7 @@ public class WatchPartyActivity extends Activity {
                 currentRoom = room.optJSONObject("room");
                 messages = room.optJSONArray("messages");
                 if (messages == null) messages = new JSONArray();
-                if (currentRoom != null && roomScreen) renderRoom();
+                if (currentRoom != null && roomScreen && (chatInput == null || !chatInput.hasFocus())) renderRoom();
             });
         });
     }
@@ -389,6 +392,14 @@ public class WatchPartyActivity extends Activity {
                     return;
                 }
                 chatDraft = "";
+                if (chatInput != null) {
+                    chatInput.setText("");
+                    chatInput.clearFocus();
+                    try {
+                        ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
+                                .hideSoftInputFromWindow(chatInput.getWindowToken(), 0);
+                    } catch (Exception ignored) {}
+                }
                 heartbeatAndRefresh();
             });
         });
