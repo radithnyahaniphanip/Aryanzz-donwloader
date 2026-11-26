@@ -77,6 +77,22 @@ def wait_for_text_count(value, minimum, timeout=20):
     raise SystemExit("UI smoke failed: expected at least " + str(minimum)
                      + " visible copies of " + value + " | visible=" + repr(visible_texts()[:100]))
 
+def scroll_until_text(value, max_swipes=5):
+    for _ in range(max_swipes):
+        if has_text(value):
+            return
+        size_output = adb("shell", "wm", "size").stdout
+        match = re.search(r"(\\d+)x(\\d+)", size_output)
+        width, height = (int(match.group(1)), int(match.group(2))) if match else (1080, 1920)
+        x = width // 2
+        adb("shell", "input", "swipe",
+            str(x), str(int(height * 0.82)),
+            str(x), str(int(height * 0.34)), "350")
+        time.sleep(0.7)
+    assert_text(value)
+
+
+
 
 def wait_for_visible_text_containing(value, timeout_seconds=30):
     deadline = time.time() + timeout_seconds
@@ -169,9 +185,9 @@ tap_desc("Pengaturan")
 assert_text("Pengaturan")
 assert_text("Mode Lite")
 assert_text("Hemat baterai")
-assert_text("Preview Lite")
-assert_text("Preview baterai")
 assert_text("Tekstur latar")
+scroll_until_text("Preview Lite")
+assert_text("Preview baterai")
 assert_text("AMOLED")
 back_to("Pusat Pengaturan")
 
