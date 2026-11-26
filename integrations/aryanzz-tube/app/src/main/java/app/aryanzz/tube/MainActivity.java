@@ -1887,6 +1887,7 @@ public class MainActivity extends ComponentActivity {
             String nextContinuation = "";
             String errorMessage = "";
             boolean fallbackUsed = useFallback;
+            boolean serverFallbackUsed = false;
             try {
                 if (useFallback) {
                     parsed = searchPublicVideos(fallbackQuery);
@@ -1898,6 +1899,7 @@ public class MainActivity extends ComponentActivity {
                     parsed = parsePublicSearchVideos(response);
                     nextContinuation = response.optString("continuation", "");
                     if ("null".equalsIgnoreCase(nextContinuation)) nextContinuation = "";
+                    serverFallbackUsed = response.optBoolean("fallbackUsed", false);
                 }
             } catch (Exception error) {
                 errorMessage = safeMessage(error);
@@ -1916,6 +1918,7 @@ public class MainActivity extends ComponentActivity {
             final String finalContinuation = nextContinuation;
             final String finalError = errorMessage;
             final boolean usedFallback = fallbackUsed;
+            final boolean usedServerFallback = serverFallbackUsed;
             main.post(() -> {
                 if (!append) {
                     homeVideos.clear();
@@ -1932,6 +1935,9 @@ public class MainActivity extends ComponentActivity {
                 if (!usedFallback) homeContinuation = finalContinuation;
                 else if (append) homeFallbackQueryIndex++;
                 else homeFallbackQueryIndex = 1;
+                if (usedServerFallback && finalContinuation.isEmpty()) {
+                    homeFallbackQueryIndex = HOME_FALLBACK_QUERIES.length;
+                }
                 homeLoading = false;
                 homeMoreLoading = false;
                 if (added == 0 && !finalError.isEmpty()) statusMessage = finalError;
