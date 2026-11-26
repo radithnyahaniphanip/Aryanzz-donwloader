@@ -426,7 +426,7 @@ assert.ok(app.includes('homeSwipeRefresh.setOnRefreshListener(this::refreshHomeF
   && app.includes('homeSwipeRefresh.setEnabled(canRefresh)')
   && app.includes('homeContinuation = ""'),
   "YouTube-style pull-to-refresh must reset the feed cursor while preserving existing content until fresh data arrives");
-assert.ok(app.includes('episodeFallbackBackground(number, title)')
+assert.ok(donghuaEpisodes.includes('episodeFallbackBackground(number, title)')
   && !donghuaEpisodes.includes('bitmap = fetchImageBitmap(seriesImage')
   && donghuaEpisodes.includes('episodeThumbnail = thumbnailValue'),
   "Episode cards must not clone the series poster when episode-specific artwork is missing");
