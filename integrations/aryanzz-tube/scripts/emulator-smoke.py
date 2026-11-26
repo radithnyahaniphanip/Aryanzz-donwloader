@@ -61,10 +61,11 @@ def back_to(value):
         raise SystemExit("UI smoke failed: did not return to " + value)
 
 
-def search(desc, query):
+def search(desc, query, action_desc):
     tap_desc(desc)
     adb("shell", "input", "text", query.replace(" ", "%s"))
-    adb("shell", "input", "keyevent", "66")
+    time.sleep(0.5)
+    tap_desc(action_desc)
     time.sleep(8)
     adb("shell", "pidof", "app.aryanzz.tube")
 
@@ -86,7 +87,7 @@ back_to("Pusat Pengaturan")
 
 tap_desc("Channel")
 assert_text("Pencarian channel")
-search("Pencarian channel", "Miawaug")
+search("Pencarian channel", "Miawaug", "Jalankan pencarian channel")
 back_to("Pusat Pengaturan")
 
 tap_desc("Profil")
@@ -104,13 +105,13 @@ back_to("Pusat Pengaturan")
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 assert_text("Rekomendasi video YouTube dan Shorts.")
-search("Pencarian YouTube", "Miawaug")
+search("Pencarian YouTube", "Miawaug", "Jalankan pencarian YouTube")
 assert_text("Hasil pencarian")
 back_to("Rekomendasi video YouTube dan Shorts.")
 
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
-search("Pencarian Anime dan Donghua", "Battle Through the Heavens")
+search("Pencarian Anime dan Donghua", "Battle Through the Heavens", "Jalankan pencarian Donghua")
 assert_text("Anime & Donghua")
 adb("shell", "pidof", "app.aryanzz.tube")
 
