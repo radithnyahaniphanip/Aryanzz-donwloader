@@ -359,6 +359,17 @@ async function fetchOfficialVideos(title, type, apiKey) {
   return cacheWrite(cacheKey, [], 2 * 60 * 1000);
 }
 
+function filterOfficialVideosByAliases(videos, aliases) {
+  const terms = Array.from(new Set((Array.isArray(aliases) ? aliases : [aliases])
+    .map(value => String(value || "").trim().toLocaleLowerCase())
+    .filter(value => value.length >= 2)));
+  if (!terms.length) return [];
+  return (Array.isArray(videos) ? videos : []).filter(video => {
+    const title = String(video?.title || "").trim().toLocaleLowerCase();
+    return title && terms.some(term => title.includes(term));
+  });
+}
+
 function fallbackOfficialChannels(title, type) {
   const query = encodeURIComponent(String(title || ""));
   return officialSearchChannels(type).map(channel => ({
@@ -779,8 +790,18 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
   const normalized = normalizeKitsuMedia(item, payload.included, type);
   if (!normalized || normalized.id !== String(id)) return json({ ok: false, error: "Judul tidak ditemukan pada katalog Kitsu." }, 404);
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
-  const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
-  const channels = fallbackOfficialChannels(normalized.title, type);
+  const titles = item?.attributes?.titles || {};
+  const aliases = type === "donghua"
+    ? [titles.zh_cn, titles.en_cn, normalized.title]
+    : [normalized.title];
+  const searchTitle = type === "donghua"
+    ? String(titles.zh_cn || titles.en_cn || normalized.title)
+    : normalized.title;
+  const candidates = await fetchOfficialVideos(searchTitle, type, apiKey);
+  const episodes = type === "donghua"
+    ? filterOfficialVideosByAliases(candidates, aliases)
+    : candidates;
+  const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
   const response = {
     ok: true,
     provider: "Kitsu + kanal distributor resmi",
@@ -934,8 +955,17 @@ async function detailResponse(requestUrl, env) {
     }
     const normalized = normalizeMedia(media, type);
     if (!normalized) return json({ ok: false, error: "Metadata judul tidak lengkap." }, 502);
-    const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
-    const channels = fallbackOfficialChannels(normalized.title, type);
+    const aliases = type === "donghua"
+      ? [media.title?.native, media.title?.romaji, media.title?.english, normalized.title]
+      : [normalized.title];
+    const searchTitle = type === "donghua"
+      ? String(media.title?.english || media.title?.romaji || media.title?.native || normalized.title)
+      : normalized.title;
+    const candidates = await fetchOfficialVideos(searchTitle, type, apiKey);
+    const episodes = type === "donghua"
+      ? filterOfficialVideosByAliases(candidates, aliases)
+      : candidates;
+    const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
     const response = {
       ok: true,
       provider: "AniList + kanal distributor resmi",
