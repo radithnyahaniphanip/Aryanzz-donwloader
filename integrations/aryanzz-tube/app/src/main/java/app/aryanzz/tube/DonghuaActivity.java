@@ -379,7 +379,7 @@ public class DonghuaActivity extends Activity {
     }
 
     private static final String SERVER_SELECTOR =
-            "#playeroptionsul li,#playeroptions li,.player-options li,.playeroptions li,.server-list li,.player-servers li,.dooplay_player_option,.server-option,.server-item,[data-server],[data-embed],[data-iframe],[data-href]";
+            "#playeroptionsul li,#playeroptions li,.player-options li,.playeroptions li,.server-list li,.player-servers li,.dooplay_player_option,.server-option,.server-item,[data-server],[data-embed],[data-src],[data-url],[data-link],[data-iframe],[data-href]";
 
     private void extractPlayer(WebView view) {
         if (!episodePage || playerExtracted || view == null || isFinishing()) return;
