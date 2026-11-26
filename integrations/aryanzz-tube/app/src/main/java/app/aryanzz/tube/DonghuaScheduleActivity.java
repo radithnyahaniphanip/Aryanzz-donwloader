@@ -277,8 +277,8 @@ public class DonghuaScheduleActivity extends Activity {
 
     private String dayChipLabel(String englishDay) {
         Calendar target = dateForDay(englishDay);
-        int offset = (target.get(Calendar.DAY_OF_YEAR) - Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-                + target.get(Calendar.YEAR) * 366 - Calendar.getInstance().get(Calendar.YEAR) * 366);
+        int offset = Math.floorMod(calendarDay(englishDay)
+                - Calendar.getInstance().get(Calendar.DAY_OF_WEEK), 7);
         if (offset == 0) return "Hari ini";
         if (offset == 1) return "Besok";
         return new SimpleDateFormat("EEE, d MMM", new Locale("id", "ID")).format(target.getTime());
