@@ -86,7 +86,6 @@ public class WatchPartyActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         buildShell();
         if (!roomCode.isEmpty()) joinRoom(roomCode, false);
-        else if (!episodeUrl.isEmpty()) createRoom();
         else loadRooms();
     }
 
