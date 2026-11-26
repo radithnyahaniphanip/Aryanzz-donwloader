@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { youtubeChannelDetail } from "../src/index.js";
+import { searchYouTubeChannels, youtubeChannelDetail } from "../src/index.js";
 
 const originalFetch = globalThis.fetch;
 const channelId = "UC1234567890123456789012";
@@ -144,6 +144,58 @@ try {
     "https://worker.test/api/youtube/channels/detail?url=" + encodeURIComponent("https://evil.example/@MiawAug")
   ));
   assert.equal(invalid.status, 400);
+
+  // Channel search falls back to the official Data API when YouTube's public
+  // HTML/InnerTube endpoints do not return channel cards.
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address.startsWith("https://www.youtube.com/results?search_query=MiawAug")) {
+      return new Response("<html><body>Consent page</body></html>", {
+        status: 200, headers: { "content-type": "text/html" }
+      });
+    }
+    if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
+      throw new Error("Public InnerTube search unavailable in smoke test");
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/search?")) {
+      const endpoint = new URL(address);
+      assert.equal(endpoint.searchParams.get("q"), "MiawAug");
+      assert.equal(endpoint.searchParams.get("type"), "channel");
+      assert.equal(endpoint.searchParams.get("regionCode"), "ID");
+      assert.equal(endpoint.searchParams.get("key"), "test-data-api-key");
+      return new Response(JSON.stringify({
+        items: [{
+          id: { kind: "youtube#channel", channelId },
+          snippet: {
+            title: "MiawAug",
+            description: "Gaming Indonesia",
+            thumbnails: {
+              high: { url: "https://yt3.ggpht.com/miawaug-avatar.jpg" }
+            }
+          }
+        }],
+        nextPageToken: "data-api-next-page"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("Unexpected channel-search URL: " + address);
+  };
+  const searchResponse = await searchYouTubeChannels(
+    new Request("https://worker.test/api/youtube/channels/search", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "MiawAug" })
+    }),
+    { YOUTUBE_DATA_API_KEY: "test-data-api-key" }
+  );
+  const search = await searchResponse.json();
+  assert.equal(searchResponse.status, 200);
+  assert.equal(search.ok, true);
+  assert.equal(search.provider, "YouTube Data API v3 fallback");
+  assert.equal(search.results.length, 1);
+  assert.equal(search.results[0].title, "MiawAug");
+  assert.equal(search.results[0].url, "https://www.youtube.com/channel/" + channelId);
+  assert.equal(search.results[0].avatar, "https://yt3.ggpht.com/miawaug-avatar.jpg");
+  assert.equal(search.continuation, "data-api-next-page");
 } finally {
   globalThis.fetch = originalFetch;
 }
