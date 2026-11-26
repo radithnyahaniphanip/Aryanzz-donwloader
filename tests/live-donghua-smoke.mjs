@@ -13,6 +13,9 @@ async function getJson(path) {
 }
 
 const first = await getJson("/api/donghua/catalog?type=donghua&page=1");
+if (first.response.status !== 200 || !first.payload?.ok) {
+  console.error("LIVE_DONGHUA_CATALOG_FAILURE", JSON.stringify({ status: first.response.status, contentType: first.response.headers.get("content-type"), payload: first.payload }));
+}
 assert.equal(first.response.status, 200, "Donghua catalogue endpoint must respond.");
 assert.ok(first.payload && first.payload.ok, "Donghua catalogue must return valid JSON.");
 
