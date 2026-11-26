@@ -348,30 +348,14 @@ public class DonghuaActivity extends Activity {
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (response == null || response.getStatusCode() < 400) return;
-                Uri failedUri = request.getUrl();
-                Uri currentUri = Uri.parse(currentServerUrl);
-                boolean sameHost = failedUri != null && currentUri.getHost() != null
-                        && currentUri.getHost().equalsIgnoreCase(failedUri.getHost());
-                String failedPath = failedUri == null || failedUri.getPath() == null
-                        ? "" : failedUri.getPath().toLowerCase(java.util.Locale.ROOT);
-                boolean likelyPlayerDocument = request.isForMainFrame()
-                        || !failedPath.matches(".*\\.(png|jpe?g|webp|gif|svg|ico|css|js|woff2?|ttf)$");
-                if (sameHost || likelyPlayerDocument) {
-                    handleServerFailure("HTTP " + response.getStatusCode());
-                }
+                if (response == null || response.getStatusCode() < 400 || !request.isForMainFrame()) return;
+                handleServerFailure("HTTP " + response.getStatusCode());
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
-                Uri failedUri = request.getUrl();
-                String failedPath = failedUri == null || failedUri.getPath() == null
-                        ? "" : failedUri.getPath().toLowerCase(java.util.Locale.ROOT);
-                boolean likelyPlayerDocument = request.isForMainFrame()
-                        || !failedPath.matches(".*\\.(png|jpe?g|webp|gif|svg|ico|css|js|woff2?|ttf)$");
-                if (likelyPlayerDocument) {
-                    handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
-                }
+                if (!request.isForMainFrame()) return;
+                handleServerFailure(error == null ? "Koneksi server gagal" : String.valueOf(error.getDescription()));
             }
 
             @Override
@@ -464,7 +448,7 @@ public class DonghuaActivity extends Activity {
     }
 
     private static final String SERVER_SELECTOR =
-            "#playeroptionsul li,#playeroptions li,.player-options li,.playeroptions li,.server-list li,.player-servers li,.dooplay_player_option,.server-option,.server-item,[data-server],[data-embed],[data-src],[data-url],[data-link],[data-iframe],[data-href]";
+            "#playeroptionsul li,#playeroptions li,.player-options li,.playeroptions li,.server-list li,.player-servers li,.dooplay_player_option,.server-option,.server-item,[data-server],[data-embed]";
 
     private void extractPlayer(WebView view) {
         if (!episodePage || playerExtracted || view == null || isFinishing()) return;
@@ -475,15 +459,21 @@ public class DonghuaActivity extends Activity {
                 + "if(video){source=video.currentSrc||video.src||(video.querySelector('source')&&video.querySelector('source').src)||'';if(source)kind='VIDEO';}"
                 + "if(!source){var frame=root.querySelector('iframe');if(frame){source=frame.src||frame.getAttribute('data-src')||frame.getAttribute('data-lazy-src')||'';if(source)kind='IFRAME';}}"
                 + "var selector=" + JSONObject.quote(SERVER_SELECTOR) + ";"
-                + "var candidates=Array.from(document.querySelectorAll(selector)).slice(0,12);"
+                + "var candidates=Array.from(document.querySelectorAll(selector)).filter(function(el){"
+                + "var a=el.matches('a')?el:el.querySelector('a');"
+                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\\\s+/g,' ').trim().slice(0,32);"
+                + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||el.getAttribute('data-iframe')||el.getAttribute('data-href')||"
+                + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('data-iframe')||a.getAttribute('data-href')||a.getAttribute('href')))||'';"
+                + "return !!url||/server|player|mirror|embed/i.test(label);"
+                + "}).slice(0,12);"
                 + "var options=candidates.map(function(el,index){"
                 + "var a=el.matches('a')?el:el.querySelector('a');"
-                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim().slice(0,32);"
+                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\\\s+/g,' ').trim().slice(0,32);"
                 + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||el.getAttribute('data-iframe')||el.getAttribute('data-href')||"
                 + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('data-iframe')||a.getAttribute('data-href')||a.getAttribute('href')))||'';"
                 + "if(url&&url.charAt(0)==='#')url='';"
                 + "return {label:label||('Server '+(index+1)),url:url,index:index};"
-                + "}).filter(function(item){return item.url||item.label;});"
+                + "});"
                 + "return JSON.stringify({kind:kind,source:source,options:options});"
                 + "})()";
         view.evaluateJavascript(script, value -> {
@@ -586,8 +576,14 @@ public class DonghuaActivity extends Activity {
         pageTitle.setText("MEMUAT SERVER " + (index + 1));
         playerExtracted = false;
         playerProbeCount = 0;
-        String clickScript = "(function(){var els=Array.from(document.querySelectorAll("
-                + JSONObject.quote(SERVER_SELECTOR) + "));var el=els[" + index + "];if(el){el.click();return 'clicked';}return 'missing';})()";
+        String clickScript = "(function(){var selector=" + JSONObject.quote(SERVER_SELECTOR) + ";"
+                + "var els=Array.from(document.querySelectorAll(selector)).filter(function(el){"
+                + "var a=el.matches('a')?el:el.querySelector('a');"
+                + "var label=(el.getAttribute('data-server')||el.getAttribute('title')||(a&&a.getAttribute('title'))||el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim().slice(0,32);"
+                + "var url=el.getAttribute('data-embed')||el.getAttribute('data-src')||el.getAttribute('data-url')||el.getAttribute('data-link')||el.getAttribute('data-iframe')||el.getAttribute('data-href')||"
+                + "(a&&(a.getAttribute('data-embed')||a.getAttribute('data-src')||a.getAttribute('data-iframe')||a.getAttribute('data-href')||a.getAttribute('href')))||'';"
+                + "return !!url||/server|player|mirror|embed/i.test(label);"
+                + "});var el=els[" + index + "];if(el){el.click();return 'clicked';}return 'missing';})()";
         webView.evaluateJavascript(clickScript, result -> {
             if (isFinishing()) return;
             main.postDelayed(() -> extractPlayer(webView), 1200);
@@ -614,7 +610,9 @@ public class DonghuaActivity extends Activity {
         webView.setVisibility(View.INVISIBLE);
         playerWebView.setVisibility(View.VISIBLE);
         playerWebView.stopLoading();
-        playerWebView.loadUrl(source);
+        java.util.Map<String, String> requestHeaders = new java.util.HashMap<>();
+        requestHeaders.put("Referer", initialTarget);
+        playerWebView.loadUrl(source, requestHeaders);
         main.postDelayed(() -> {
             if (!isFinishing() && token == playerAttemptToken && !playerReady) {
                 inspectPlayerPage(playerWebView, token, 1);
