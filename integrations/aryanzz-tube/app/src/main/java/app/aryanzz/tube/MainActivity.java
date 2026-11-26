@@ -1093,7 +1093,7 @@ public class MainActivity extends ComponentActivity {
         accountText.addView(label(accessToken == null ? "Member Gratis" : "YouTube terhubung",
                 11, secondaryText(), false));
         account.addView(accountText, new LinearLayout.LayoutParams(0, -2, 1));
-        account.addView(action("Edit", surface(), accent(), this::chooseAvatar), lp(-2, 36));
+        account.addView(action("Avatar", surface(), accent(), this::chooseAvatar), lp(-2, 36));
         body.addView(account);
 
         int exp = Math.max(0, prefs.getInt("tube_profile_exp", 0));
@@ -1320,8 +1320,8 @@ public class MainActivity extends ComponentActivity {
                 "Tema Gelap",
                 "Tema AMOLED",
                 "Tema Terang",
-                "Mode Lite: " + (lite ? "Aktif" : "Nonaktif"),
-                "Hemat Baterai: " + (saver ? "Aktif" : "Nonaktif"),
+                "Mode Lite (kurangi animasi): " + (lite ? "Aktif" : "Nonaktif"),
+                "Hemat Baterai (kurangi animasi): " + (saver ? "Aktif" : "Nonaktif"),
                 "Studio Personalisasi",
                 "Kebijakan Privasi"
         };
