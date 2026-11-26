@@ -168,7 +168,7 @@ tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Anime dan Donghua")
-wait_for_visible_text_containing("Battle Through the Heavens", 30)
+wait_for_visible_text_containing("Renegade Immortal", 30)
 adb("shell", "pidof", "app.aryanzz.tube")
 
 print("ARYANZZ Tube UI navigation and search smoke passed.")
