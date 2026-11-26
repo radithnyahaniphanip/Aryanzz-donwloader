@@ -665,71 +665,58 @@ public class MainActivity extends ComponentActivity {
     private void showSettingsHub() {
         sectionTitle("Pusat Pengaturan", null);
 
-        LinearLayout welcome = row();
-        welcome.setGravity(Gravity.CENTER_VERTICAL);
-        welcome.setPadding(dp(15), dp(14), dp(15), dp(14));
-        GradientDrawable welcomeBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(accent(), Color.BLACK, 0.18f), blend(accent(), pageBackground(), 0.72f)});
-        welcomeBg.setCornerRadius(dp(20));
-        welcome.setBackground(welcomeBg);
-        TextView gear = label("⚙", 27, Color.WHITE, true);
-        gear.setGravity(Gravity.CENTER);
-        welcome.addView(gear, lp(46, 46));
-        LinearLayout welcomeText = column();
-        welcomeText.setPadding(dp(12), 0, 0, 0);
-        welcomeText.addView(label("ARYANZZ TUBE", 10, Color.WHITE, true), lp(-1, 18));
-        welcomeText.addView(label("Akses fitur & pengaturan", 14, Color.WHITE, true), lp(-1, 23));
-        welcome.addView(welcomeText, new LinearLayout.LayoutParams(0, -2, 1));
-        body.addView(welcome, lp(-1, 76));
-
         LinearLayout first = row();
-        addHubTile(first, "◈", "Donghua", "Anime & episode", () -> renderTab("donghua"));
-        addHubTile(first, "◎", "Channel", "Cari kreator", this::openChannelHub);
-        LinearLayout.LayoutParams firstLp = lp(-1, 106);
-        firstLp.topMargin = dp(12);
-        body.addView(first, firstLp);
+        addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
+        addHubTile(first, "◎", "Channel", this::openChannelHub);
+        addHubRow(first, 0);
 
         LinearLayout second = row();
-        addHubTile(second, "●", "Profil", "Akun & progres", () -> renderTab("profile"));
-        addHubTile(second, "▣", "Koleksi", "Tersimpan & riwayat", () -> renderTab("library"));
-        LinearLayout.LayoutParams secondLp = lp(-1, 106);
-        secondLp.topMargin = dp(9);
-        body.addView(second, secondLp);
+        addHubTile(second, "●", "Profil", () -> renderTab("profile"));
+        addHubTile(second, "▣", "Koleksi", () -> renderTab("library"));
+        addHubRow(second, 9);
 
         LinearLayout third = row();
-        addHubTile(third, "✦", "Studio", "Personalisasi", () -> renderTab("studio"));
-        addHubTile(third, "⚙", "Pengaturan", "Tema & aplikasi", () -> renderTab("settings"));
-        LinearLayout.LayoutParams thirdLp = lp(-1, 106);
-        thirdLp.topMargin = dp(9);
-        body.addView(third, thirdLp);
+        addHubTile(third, "✦", "Studio", () -> renderTab("studio"));
+        addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"));
+        addHubRow(third, 9);
 
         LinearLayout fourth = row();
-        addHubTile(fourth, "▦", "Jadwal", "Rilis donghua", () ->
+        addHubTile(fourth, "▦", "Jadwal", () ->
                 startActivity(new Intent(this, DonghuaScheduleActivity.class)));
-        addHubTile(fourth, "◉", "Nobar", "Tonton bersama", () ->
+        addHubTile(fourth, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
-        LinearLayout.LayoutParams fourthLp = lp(-1, 106);
-        fourthLp.topMargin = dp(9);
-        body.addView(fourth, fourthLp);
+        addHubRow(fourth, 9);
 
         body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
-                lp(-1, 28));
+                lp(-1, 26));
     }
 
-    private void addHubTile(LinearLayout row, String glyph, String title, String subtitle, Runnable run) {
+    private void addHubRow(LinearLayout row, int topMargin) {
+        LinearLayout.LayoutParams params = lp(-1, 84);
+        params.topMargin = dp(topMargin);
+        body.addView(row, params);
+    }
+
+    private void addHubTile(LinearLayout row, String glyph, String title, Runnable run) {
         LinearLayout tile = column();
-        tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(dp(13), dp(11), dp(11), dp(10));
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(7), dp(8), dp(7), dp(8));
         tile.setBackground(shape(surface(), LINE, 17));
-        TextView icon = label(glyph, 22, accent(), true);
+
+        TextView icon = label(glyph, 24, accent(), true);
         icon.setGravity(Gravity.CENTER);
-        tile.addView(icon, lp(-1, 30));
-        tile.addView(label(title, 13, primaryText(), true), lp(-1, 21));
-        tile.addView(label(subtitle, 10, secondaryText(), false), lp(-1, 18));
+        tile.addView(icon, lp(-1, 34));
+
+        TextView name = label(title, 12, primaryText(), true);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(1);
+        tile.addView(name, lp(-1, 22));
+
         tile.setClickable(true);
         tile.setFocusable(true);
         tile.setContentDescription(title);
         tile.setOnClickListener(v -> run.run());
+
         LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -1, 1);
         if (row.getChildCount() > 0) tileLp.leftMargin = dp(9);
         row.addView(tile, tileLp);
