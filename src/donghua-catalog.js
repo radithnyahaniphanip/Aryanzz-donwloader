@@ -1,7 +1,7 @@
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 const CACHE = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const IMAGE_HOSTS = new Set(["s1.anilist.co", "s2.anilist.co", "s3.anilist.co", "s4.anilist.co", "i.ytimg.com", "img.youtube.com", "yt3.ggpht.com"]);
+const IMAGE_HOSTS = new Set(["s1.anilist.co", "s2.anilist.co", "s3.anilist.co", "s4.anilist.co", "i.ytimg.com", "img.youtube.com", "yt3.ggpht.com", "hdslb.com", "bstarstatic.com", "media.kitsu.app", "media.kitsu.io"]);
 const STREAMING_HOSTS = [
   "youtube.com", "youtu.be", "bilibili.com", "iq.com", "wetv.vip", "v.qq.com",
   "youku.com", "crunchyroll.com", "netflix.com", "primevideo.com", "disneyplus.com",
@@ -369,6 +369,387 @@ function fallbackOfficialChannels(title, type) {
   }));
 }
 
+
+const KITSU_ENDPOINT = "https://kitsu.app/api/edge";
+const BILIBILI_API = "https://api.bilibili.com";
+const BILIBILI_HEADERS = {
+  accept: "application/json",
+  referer: "https://www.bilibili.com/",
+  "user-agent": "Mozilla/5.0 (compatible; ARYANZZ-Tube/1.0; +https://aryanzz-donwloader.aryanz.workers.dev)"
+};
+
+async function fetchKitsuJson(pathOrUrl) {
+  const url = String(pathOrUrl).startsWith("https://") ? String(pathOrUrl) : KITSU_ENDPOINT + pathOrUrl;
+  const response = await fetch(url, {
+    headers: { accept: "application/vnd.api+json", "user-agent": "ARYANZZ-Tube/1.0" },
+    signal: AbortSignal.timeout(12000),
+    cache: "no-store"
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload || payload.errors?.length) {
+    const message = payload?.errors?.[0]?.detail || ("Kitsu merespons HTTP " + response.status + ".");
+    throw new Error(String(message).slice(0, 180));
+  }
+  return payload;
+}
+
+async function fetchBilibiliJson(path, params = {}) {
+  const endpoint = new URL(path, BILIBILI_API);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && String(value) !== "") endpoint.searchParams.set(key, String(value));
+  }
+  const response = await fetch(endpoint.href, {
+    headers: BILIBILI_HEADERS,
+    signal: AbortSignal.timeout(12000),
+    cache: "no-store"
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload || Number(payload.code) !== 0) {
+    const message = payload?.message || payload?.msg || ("Bilibili merespons HTTP " + response.status + ".");
+    throw new Error(String(message).slice(0, 180));
+  }
+  return payload;
+}
+
+function safeArtwork(raw, hosts) {
+  let value = String(raw || "").trim();
+  if (value.startsWith("//")) value = "https:" + value;
+  if (/^http:\\/\\//i.test(value)) value = "https://" + value.slice(7);
+  return safeHttpsUrl(value, hosts);
+}
+
+function safeBilibiliImage(raw) {
+  return safeArtwork(raw, ["hdslb.com", "bstarstatic.com"]);
+}
+
+function safeKitsuImage(raw) {
+  return safeArtwork(raw, ["media.kitsu.app", "media.kitsu.io"]);
+}
+
+function normalizeBilibiliSeason(item) {
+  const id = String(Number(item?.season_id || 0));
+  const title = String(item?.title || "").trim();
+  const image = safeBilibiliImage(item?.cover);
+  if (!/^[1-9]\\d*$/.test(id) || !title || !image) return null;
+  const pageUrl = safeHttpsUrl(item?.link, ["bilibili.com"]) || ("https://www.bilibili.com/bangumi/play/ss" + id);
+  const firstEpisodeId = String(item?.first_ep?.ep_id || "");
+  const isFinished = Number(item?.is_finish) === 1;
+  const score = String(item?.score || "").trim();
+  return {
+    id,
+    title,
+    latestTitle: String(item?.index_show || item?.subTitle || (isFinished ? "Selesai" : "Sedang tayang")).trim(),
+    image,
+    pageUrl,
+    seriesUrl: pageUrl,
+    episodeUrl: /^[1-9]\\d*$/.test(firstEpisodeId) ? "https://www.bilibili.com/bangumi/play/ep" + firstEpisodeId : pageUrl,
+    episode: String(item?.index_show || (isFinished ? "Selesai" : "Episode terbaru")),
+    language: "Tiongkok",
+    type: "Donghua",
+    isEpisode: false,
+    year: 0,
+    status: isFinished ? "FINISHED" : "RELEASING",
+    rating: score,
+    synopsis: stripMarkup(item?.subTitle || ""),
+    genres: [],
+    countryOfOrigin: "CN",
+    isLicensed: true,
+    watchProviders: [{ site: "Bilibili", url: pageUrl }],
+    trailer: null,
+    source: "Bilibili"
+  };
+}
+
+function normalizeKitsuMedia(item, included = []) {
+  const attributes = item?.attributes || {};
+  const titles = attributes.titles || {};
+  const title = String(titles.en || titles.en_jp || attributes.canonicalTitle || titles.ja_jp || "").trim();
+  const image = safeKitsuImage(attributes.posterImage?.original || attributes.posterImage?.large || attributes.coverImage?.original || "");
+  const id = String(item?.id || "");
+  if (!/^[1-9]\\d*$/.test(id) || !title || !image) return null;
+  const includedById = new Map((Array.isArray(included) ? included : []).map(entry => [String(entry?.id || ""), entry]));
+  const genreRelations = item?.relationships?.genres?.data || [];
+  const genres = genreRelations.map(entry => includedById.get(String(entry?.id || "")))
+    .filter(Boolean).map(entry => String(entry.attributes?.name || "").trim()).filter(Boolean).slice(0, 12);
+  const startDate = String(attributes.startDate || "");
+  const yearMatch = startDate.match(/^(\\d{4})/);
+  const averageRating = Number(attributes.averageRating || 0);
+  const score = averageRating > 0 ? (averageRating / 10).toFixed(1) : "";
+  const episodeCount = Number(attributes.episodeCount || 0);
+  const slug = String(attributes.slug || "");
+  const pageUrl = "https://kitsu.app/anime/" + encodeURIComponent(slug || id);
+  const youtubeId = String(attributes.youtubeVideoId || "").trim();
+  return {
+    id,
+    title,
+    latestTitle: [String(attributes.subtype || "ANIME"), String(attributes.status || "").replace(/_/g, " ")].filter(Boolean).join(" · "),
+    image,
+    pageUrl,
+    seriesUrl: pageUrl,
+    episodeUrl: "",
+    episode: episodeCount > 0 ? episodeCount + " episode" : "Jumlah episode belum diketahui",
+    language: "Anime",
+    type: "Anime",
+    isEpisode: false,
+    year: Number(yearMatch?.[1] || 0),
+    status: String(attributes.status || ""),
+    rating: score,
+    synopsis: stripMarkup(attributes.synopsis || attributes.description || "").slice(0, 1800),
+    genres,
+    countryOfOrigin: "JP",
+    isLicensed: false,
+    watchProviders: [],
+    trailer: /^[A-Za-z0-9_-]{6,20}$/.test(youtubeId) ? { site: "youtube", id: youtubeId, url: "https://www.youtube.com/watch?v=" + youtubeId } : null,
+    source: "Kitsu"
+  };
+}
+
+async function fetchBilibiliIndexPage(page) {
+  const payload = await fetchBilibiliJson("/pgc/season/index/result", {
+    season_type: 4,
+    type: 1,
+    page,
+    pagesize: 24,
+    season_version: -1,
+    spoken_language_type: -1,
+    area: -1,
+    is_finish: -1,
+    order: 3,
+    sort: 0
+  });
+  return payload.data || {};
+}
+
+async function bilibiliCatalogResponse(page, query, genre) {
+  const cacheKey = "catalog:bilibili:donghua:" + page + ":" + query.toLowerCase() + ":" + genre;
+  const cached = cacheRead(cacheKey);
+  if (cached) return cached;
+
+  let rawItems = [];
+  let hasMore = false;
+  let total = 0;
+  if (!query) {
+    const data = await fetchBilibiliIndexPage(page);
+    rawItems = Array.isArray(data.list) ? data.list : [];
+    hasMore = Number(data.has_next) === 1;
+    total = Number(data.total) || rawItems.length;
+  } else {
+    // Bilibili's public season index has no keyword parameter. Scan a bounded
+    // number of public pages and filter the returned official catalogue locally.
+    for (let currentPage = 1; currentPage <= 8; currentPage++) {
+      const data = await fetchBilibiliIndexPage(currentPage);
+      const list = Array.isArray(data.list) ? data.list : [];
+      rawItems.push(...list);
+      total = Number(data.total) || total;
+      if (Number(data.has_next) !== 1 || rawItems.length >= 192) break;
+    }
+    const needle = query.toLocaleLowerCase();
+    rawItems = rawItems.filter(item => (String(item.title || "") + " " + String(item.subTitle || "")).toLocaleLowerCase().includes(needle));
+    hasMore = rawItems.length > page * 24;
+  }
+  const items = rawItems.map(normalizeBilibiliSeason).filter(Boolean);
+  const response = {
+    ok: true,
+    provider: "Bilibili",
+    source: "Bilibili",
+    sourceAttribution: "Metadata dan tautan episode dari katalog publik Bilibili. Pemutaran mengikuti lisensi, wilayah, dan ketentuan resmi distributor.",
+    type: "donghua",
+    countryOfOrigin: "CN",
+    page,
+    query,
+    genre,
+    items: items.slice(query ? (page - 1) * 24 : 0, query ? page * 24 : 24),
+    hasMore,
+    total: query ? items.length : total,
+    updatedAt: new Date().toISOString()
+  };
+  return cacheWrite(cacheKey, response);
+}
+
+async function kitsuCatalogResponse(page, query, genre, sort) {
+  const cacheKey = "catalog:kitsu:anime:" + page + ":" + query.toLowerCase() + ":" + genre + ":" + sort;
+  const cached = cacheRead(cacheKey);
+  if (cached) return cached;
+  const endpoint = new URL(KITSU_ENDPOINT + "/anime");
+  endpoint.searchParams.set("page[limit]", "20");
+  endpoint.searchParams.set("page[offset]", String((page - 1) * 20));
+  endpoint.searchParams.set("sort", sort === "START_DATE_DESC" ? "-startDate" : sort === "UPDATED_AT_DESC" ? "-updatedAt" : "-userCount");
+  endpoint.searchParams.set("include", "genres");
+  if (query) endpoint.searchParams.set("filter[text]", query);
+  if (genre) endpoint.searchParams.set("filter[categories]", genre);
+  const payload = await fetchKitsuJson(endpoint.href);
+  const rawItems = Array.isArray(payload.data) ? payload.data : [];
+  const items = rawItems.map(item => normalizeKitsuMedia(item, payload.included)).filter(Boolean);
+  const response = {
+    ok: true,
+    provider: "Kitsu",
+    source: "Kitsu",
+    sourceAttribution: "Metadata dari Kitsu. Poster dan artwork tetap milik pemegang hak masing-masing; video hanya dari kanal distributor resmi.",
+    type: "anime",
+    countryOfOrigin: "JP",
+    page,
+    query,
+    genre,
+    items,
+    hasMore: !!payload.links?.next,
+    total: Number(payload.meta?.count) || items.length,
+    updatedAt: new Date().toISOString()
+  };
+  return cacheWrite(cacheKey, response);
+}
+
+async function bilibiliDetailResponse(id) {
+  const cacheKey = "detail:bilibili:donghua:" + id;
+  const cached = cacheRead(cacheKey);
+  if (cached) return json(cached);
+  const payload = await fetchBilibiliJson("/pgc/view/web/season", { season_id: id });
+  const season = payload.result || {};
+  if (!season || !String(season.title || "").trim()) return json({ ok: false, error: "Judul tidak ditemukan pada katalog Bilibili." }, 404);
+  let rawEpisodes = Array.isArray(season.episodes) ? season.episodes : [];
+  if (!rawEpisodes.length) {
+    try {
+      const sections = await fetchBilibiliJson("/pgc/web/season/section", { season_id: id });
+      rawEpisodes = Array.isArray(sections.result?.main_section?.episodes) ? sections.result.main_section.episodes : [];
+    } catch {}
+  }
+  const episodes = rawEpisodes.slice(0, 240).map((episode, index) => {
+    const bvid = String(episode?.bvid || "").trim();
+    const cid = Number(episode?.cid || 0);
+    const epId = String(episode?.ep_id || episode?.id || "");
+    const pageUrl = safeHttpsUrl(episode?.share_url || episode?.link, ["bilibili.com"]) ||
+      (/^[1-9]\\d*$/.test(epId) ? "https://www.bilibili.com/bangumi/play/ep" + epId : "");
+    const restricted = Number(episode?.rights?.area_limit || 0) > 0 ||
+      /大会员|会员|vip/i.test(String(episode?.badge || "")) || episode?.showDrmLoginDialog === true;
+    const embeddable = /^[A-Za-z0-9_-]{12}$/.test(bvid) && cid > 0 && !restricted;
+    const embedUrl = embeddable
+      ? "https://player.bilibili.com/player.html?bvid=" + encodeURIComponent(bvid) + "&cid=" + cid + "&page=1&high_quality=1&danmaku=0"
+      : "";
+    const seconds = Math.max(0, Math.round(Number(episode?.duration || 0) / 1000));
+    const title = String(episode?.show_title || episode?.long_title || episode?.share_copy || ("Episode " + (index + 1))).trim();
+    const number = String(episode?.title || episodeNumber(title, index + 1));
+    return {
+      number,
+      title,
+      videoId: bvid,
+      url: pageUrl,
+      embedUrl,
+      thumbnail: safeBilibiliImage(episode?.cover || ""),
+      date: Number(episode?.pub_time) > 0 ? new Date(Number(episode.pub_time) * 1000).toISOString() : "",
+      language: "Bilibili resmi",
+      channel: "Bilibili",
+      provider: "Bilibili",
+      duration: seconds > 0 ? durationLabel(seconds) : "",
+      embeddable,
+      requiresLogin: restricted,
+      region: restricted ? "restricted" : "public"
+    };
+  }).filter(episode => episode.url);
+  const pageUrl = safeHttpsUrl(season.link, ["bilibili.com"]) || ("https://www.bilibili.com/bangumi/play/ss" + id);
+  const image = safeBilibiliImage(season.cover);
+  const styles = Array.isArray(season.styles) ? season.styles.map(style => String(style?.name || style || "").trim()).filter(Boolean).slice(0, 12) : [];
+  const response = {
+    ok: true,
+    provider: "Bilibili + kanal distributor resmi",
+    source: "Bilibili",
+    sourceAttribution: "Metadata dan episode dari katalog publik Bilibili. Pemutaran menggunakan player atau halaman resmi; akses premium dan wilayah tetap mengikuti aturan distributor.",
+    id: String(id),
+    title: String(season.title || "Donghua"),
+    image,
+    pageUrl,
+    seriesUrl: pageUrl,
+    episodeUrl: episodes[0]?.url || pageUrl,
+    latestTitle: String(season.new_ep?.index_show || season.new_ep?.index || ""),
+    episode: String(season.new_ep?.index_show || (episodes.length ? episodes.length + " episode" : "Episode belum tersedia")),
+    episodeCount: Number(season.total || episodes.length),
+    count: episodes.filter(episode => episode.embeddable).length,
+    total: episodes.length,
+    episodes,
+    officialChannels: fallbackOfficialChannels(String(season.title || ""), "donghua"),
+    watchProviders: [{ site: "Bilibili", url: pageUrl }],
+    trailer: null,
+    genres: styles,
+    year: Number(String(season.publish?.pub_time || "").slice(0, 4)) || 0,
+    status: Number(season.status) === 2 ? "FINISHED" : "RELEASING",
+    rating: String(season.rating?.score || ""),
+    synopsis: stripMarkup(season.evaluate || season.subtitle || "").slice(0, 1800),
+    countryOfOrigin: "CN",
+    language: "Tiongkok",
+    type: "Donghua",
+    streamStatus: episodes.some(episode => episode.embeddable) ? "ready" : episodes.length ? "official_page_only" : "no_public_episode_found"
+  };
+  return json(cacheWrite(cacheKey, response, 10 * 60 * 1000));
+}
+
+async function kitsuDetailResponse(id, env) {
+  const payload = await fetchKitsuJson("/anime/" + encodeURIComponent(String(id)) + "?include=genres");
+  const item = payload.data;
+  const normalized = normalizeKitsuMedia(item, payload.included);
+  if (!normalized || normalized.id !== String(id)) return json({ ok: false, error: "Judul tidak ditemukan pada katalog Kitsu." }, 404);
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
+  const episodes = await fetchOfficialVideos(normalized.title, "anime", apiKey);
+  const channels = fallbackOfficialChannels(normalized.title, "anime");
+  const response = {
+    ok: true,
+    provider: "Kitsu + kanal distributor resmi",
+    source: "Kitsu",
+    sourceAttribution: "Metadata dari Kitsu; video hanya dari kanal distributor resmi yang diizinkan untuk embed di YouTube.",
+    ...normalized,
+    episodes,
+    count: episodes.length,
+    total: episodes.length,
+    episodeCount: Number(item?.attributes?.episodeCount) || 0,
+    officialChannels: channels,
+    streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
+  };
+  return json(cacheWrite("detail:kitsu:anime:" + id, response, 10 * 60 * 1000));
+}
+
+async function bilibiliScheduleResponse() {
+  const [animeResult, donghuaResult] = await Promise.allSettled([
+    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 6 }),
+    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 6 })
+  ]);
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(day => ({ day, items: [] }));
+  let total = 0;
+  const groups = [
+    { type: "anime", result: animeResult },
+    { type: "donghua", result: donghuaResult }
+  ];
+  for (const group of groups) {
+    if (group.result.status !== "fulfilled") continue;
+    const timeline = Array.isArray(group.result.value.result) ? group.result.value.result : [];
+    for (const day of timeline) {
+      const dayIndex = Number(day?.day_of_week) % 7;
+      const target = days[Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7 ? dayIndex : new Date(Number(day?.date_ts || 0) * 1000).getUTCDay()];
+      for (const episode of Array.isArray(day?.episodes) ? day.episodes : []) {
+        const seasonId = String(episode?.season_id || "");
+        const episodeId = String(episode?.episode_id || "");
+        if (!/^[1-9]\\d*$/.test(seasonId)) continue;
+        target.items.push({
+          id: seasonId,
+          type: group.type,
+          title: String(episode?.title || "Judul belum tersedia"),
+          image: safeBilibiliImage(episode?.square_cover || episode?.cover || episode?.ep_cover || ""),
+          episode: String(episode?.pub_index || ""),
+          releaseAt: Number(episode?.pub_ts || day?.date_ts || 0),
+          seriesUrl: "https://www.bilibili.com/bangumi/play/ss" + seasonId,
+          episodeUrl: /^[1-9]\\d*$/.test(episodeId) ? "https://www.bilibili.com/bangumi/play/ep" + episodeId : ""
+        });
+        total++;
+      }
+    }
+  }
+  for (const day of days) day.items.sort((a, b) => a.releaseAt - b.releaseAt);
+  return json({
+    ok: true,
+    provider: "Bilibili",
+    source: "Bilibili",
+    days,
+    total,
+    updatedAt: new Date().toISOString()
+  });
+}
+
 async function catalogResponse(requestUrl) {
   const type = normalizedType(requestUrl.searchParams.get("type"));
   if (!type) return json({ ok: false, error: "Jenis katalog harus anime atau donghua." }, 400);
@@ -382,35 +763,51 @@ async function catalogResponse(requestUrl) {
   const key = "catalog:" + type + ":" + page + ":" + query.toLowerCase() + ":" + genre + ":" + sort[0];
   const cached = cacheRead(key);
   if (cached) return json(cached);
-  const data = await fetchGraphQL(CATALOG_QUERY, {
-    page,
-    perPage: 24,
-    search: query || null,
-    country: countryForType(type),
-    genre: genre ? [genre] : null,
-    sort
-  });
-  const pageData = data.Page || {};
-  const pageInfo = pageData.pageInfo || {};
-  const items = (Array.isArray(pageData.media) ? pageData.media : [])
-    .map(item => normalizeMedia(item, type))
-    .filter(Boolean);
-  const response = {
-    ok: true,
-    provider: "AniList",
-    source: "AniList",
-    sourceAttribution: "Metadata dari AniList. Poster dan artwork tetap dimiliki pemegang hak masing-masing.",
-    type,
-    countryOfOrigin: countryForType(type),
-    page,
-    query,
-    genre: rawGenre,
-    items,
-    hasMore: pageInfo.hasNextPage === true,
-    total: Number(pageInfo.total) || items.length,
-    updatedAt: new Date().toISOString()
-  };
-  return json(cacheWrite(key, response));
+  try {
+    const data = await fetchGraphQL(CATALOG_QUERY, {
+      page,
+      perPage: 24,
+      search: query || null,
+      country: countryForType(type),
+      genre: genre ? [genre] : null,
+      sort
+    });
+    const pageData = data.Page || {};
+    const pageInfo = pageData.pageInfo || {};
+    const items = (Array.isArray(pageData.media) ? pageData.media : [])
+      .map(item => normalizeMedia(item, type))
+      .filter(Boolean);
+    const response = {
+      ok: true,
+      provider: "AniList",
+      source: "AniList",
+      sourceAttribution: "Metadata dari AniList. Poster dan artwork tetap dimiliki pemegang hak masing-masing.",
+      type,
+      countryOfOrigin: countryForType(type),
+      page,
+      query,
+      genre: rawGenre,
+      items,
+      hasMore: pageInfo.hasNextPage === true,
+      total: Number(pageInfo.total) || items.length,
+      updatedAt: new Date().toISOString()
+    };
+    return json(cacheWrite(key, response));
+  } catch (error) {
+    try {
+      const response = type === "donghua"
+        ? await bilibiliCatalogResponse(page, query, rawGenre)
+        : await kitsuCatalogResponse(page, query, rawGenre, sort[0]);
+      return json(response);
+    } catch (fallbackError) {
+      return json({
+        ok: false,
+        provider: type === "donghua" ? "Bilibili" : "Kitsu",
+        error: String(fallbackError?.message || error?.message || "Katalog belum dapat diakses.").slice(0, 180),
+        retryable: true
+      }, 502);
+    }
+  }
 }
 
 async function detailResponse(requestUrl, env) {
@@ -419,78 +816,96 @@ async function detailResponse(requestUrl, env) {
   if (!type || !Number.isSafeInteger(id) || id <= 0) {
     return json({ ok: false, error: "ID judul dan jenis katalog tidak valid." }, 400);
   }
-  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
-  const key = "detail:" + type + ":" + id + ":" + (apiKey ? "with-official-video-search" : "metadata-only");
-  const cached = cacheRead(key);
-  if (cached) return json(cached);
-  const data = await fetchGraphQL(DETAIL_QUERY, { id });
-  const media = data.Media;
-  if (!media || Number(media.id) !== id || String(media.countryOfOrigin || "") !== countryForType(type)) {
-    return json({ ok: false, error: "Judul tidak ditemukan pada katalog yang dipilih." }, 404);
+  try {
+    const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
+    const key = "detail:" + type + ":" + id + ":" + (apiKey ? "with-official-video-search" : "metadata-only");
+    const cached = cacheRead(key);
+    if (cached) return json(cached);
+    const data = await fetchGraphQL(DETAIL_QUERY, { id });
+    const media = data.Media;
+    if (!media || Number(media.id) !== id || String(media.countryOfOrigin || "") !== countryForType(type)) {
+      return json({ ok: false, error: "Judul tidak ditemukan pada katalog yang dipilih." }, 404);
+    }
+    const normalized = normalizeMedia(media, type);
+    if (!normalized) return json({ ok: false, error: "Metadata judul tidak lengkap." }, 502);
+    const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
+    const channels = fallbackOfficialChannels(normalized.title, type);
+    const response = {
+      ok: true,
+      provider: "AniList + kanal distributor resmi",
+      source: "AniList",
+      sourceAttribution: "Metadata dari AniList; video hanya dari kanal distributor resmi yang diizinkan untuk embed di YouTube.",
+      ...normalized,
+      episodes,
+      count: episodes.length,
+      total: episodes.length,
+      episodeCount: Number(media.episodes) || 0,
+      watchProviders: normalized.watchProviders,
+      officialChannels: channels,
+      trailer: normalized.trailer,
+      streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
+    };
+    return json(cacheWrite(key, response, 10 * 60 * 1000));
+  } catch (error) {
+    try {
+      return type === "donghua"
+        ? await bilibiliDetailResponse(id)
+        : await kitsuDetailResponse(id, env);
+    } catch (fallbackError) {
+      return json({
+        ok: false,
+        provider: type === "donghua" ? "Bilibili" : "Kitsu",
+        error: String(fallbackError?.message || error?.message || "Detail judul belum tersedia.").slice(0, 180),
+        retryable: true
+      }, 502);
+    }
   }
-  const normalized = normalizeMedia(media, type);
-  if (!normalized) return json({ ok: false, error: "Metadata judul tidak lengkap." }, 502);
-  const episodes = await fetchOfficialVideos(normalized.title, type, apiKey);
-  const channels = fallbackOfficialChannels(normalized.title, type);
-  const response = {
-    ok: true,
-    provider: "AniList + kanal distributor resmi",
-    source: "AniList",
-    sourceAttribution: "Metadata dari AniList; video hanya dari kanal distributor resmi yang diizinkan untuk embed di YouTube.",
-    ...normalized,
-    episodes,
-    count: episodes.length,
-    total: episodes.length,
-    episodeCount: Number(media.episodes) || 0,
-    watchProviders: normalized.watchProviders,
-    officialChannels: channels,
-    trailer: normalized.trailer,
-    streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
-  };
-  return json(cacheWrite(key, response, 10 * 60 * 1000));
 }
 
 async function scheduleResponse() {
-  const now = Math.floor(Date.now() / 1000);
-  const data = await fetchGraphQL(SCHEDULE_QUERY, {
-    page: 1,
-    perPage: 50,
-    after: now,
-    before: now + 7 * 24 * 60 * 60
-  });
-  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    .map(day => ({ day, items: [] }));
-  const schedules = data.Page?.airingSchedules || [];
-  for (const airing of schedules) {
-    const media = airing?.media;
-    const country = String(media?.countryOfOrigin || "");
-    if (!media || !["JP", "CN"].includes(country)) continue;
-    const id = Number(media.id);
-    const releaseAt = Number(airing.airingAt) || 0;
-    if (!Number.isSafeInteger(id) || id <= 0 || !releaseAt) continue;
-    const localDate = new Date((releaseAt + 7 * 3600) * 1000);
-    const dayIndex = localDate.getUTCDay();
-    const type = country === "CN" ? "donghua" : "anime";
-    days[dayIndex].items.push({
-      id: String(id),
-      type,
-      title: displayTitle(media),
-      image: String(media.coverImage?.large || media.coverImage?.medium || ""),
-      episode: String(airing.episode || ""),
-      releaseAt,
-      seriesUrl: "https://anilist.co/anime/" + id
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const data = await fetchGraphQL(SCHEDULE_QUERY, {
+      page: 1,
+      perPage: 50,
+      after: now,
+      before: now + 7 * 24 * 60 * 60
     });
+    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+      .map(day => ({ day, items: [] }));
+    const schedules = data.Page?.airingSchedules || [];
+    for (const airing of schedules) {
+      const media = airing?.media;
+      const country = String(media?.countryOfOrigin || "");
+      if (!media || !["JP", "CN"].includes(country)) continue;
+      const id = Number(media.id);
+      const releaseAt = Number(airing.airingAt) || 0;
+      if (!Number.isSafeInteger(id) || id <= 0 || !releaseAt) continue;
+      const localDate = new Date((releaseAt + 7 * 3600) * 1000);
+      const dayIndex = localDate.getUTCDay();
+      const type = country === "CN" ? "donghua" : "anime";
+      days[dayIndex].items.push({
+        id: String(id),
+        type,
+        title: displayTitle(media),
+        image: String(media.coverImage?.large || media.coverImage?.medium || ""),
+        episode: String(airing.episode || ""),
+        releaseAt,
+        seriesUrl: "https://anilist.co/anime/" + id
+      });
+    }
+    const total = days.reduce((sum, day) => sum + day.items.length, 0);
+    return json({
+      ok: true,
+      provider: "AniList",
+      source: "AniList",
+      days,
+      total,
+      updatedAt: new Date().toISOString()
+    });
+  } catch {
+    return await bilibiliScheduleResponse();
   }
-  for (const day of days) day.items.sort((a, b) => a.releaseAt - b.releaseAt);
-  const total = days.reduce((sum, day) => sum + day.items.length, 0);
-  return json({
-    ok: true,
-    provider: "AniList",
-    source: "AniList",
-    days,
-    total,
-    updatedAt: new Date().toISOString()
-  });
 }
 
 async function imageResponse(requestUrl) {
