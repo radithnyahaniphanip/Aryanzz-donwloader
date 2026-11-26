@@ -374,6 +374,7 @@ assert.ok(donghua.includes('String target = isAllowedPage(requested) ? requested
 assert.ok(!donghua.includes("setAllowFileAccess(true)") && !donghua.includes("setAllowContentAccess(true)"), "Anime WebView must not grant local file/content access");
 assert.ok(readme.includes("Anime & Donghua source portal") && readme.includes("without a new APK build"), "README must explain live episode updates without APK rebuilds");
 assert.ok(privacy.includes("4A. Anime & Donghua") && privacy.includes("daftar episode secara native") && privacy.includes("WebView internal ARYANZZ Tube"), "Privacy policy must disclose the native donghua catalogue and in-app episode player");
+assert.ok(privacy.includes("Muse Asia") && privacy.includes("Ani-One Asia") && privacy.includes("tidak menghapus watermark") && privacy.includes("tidak melewati DRM"), "Privacy policy must disclose official distributor sources and preserve copyright and DRM protections");
 
 assert.ok(app.includes('YOUTUBE_METADATA_URL') && app.includes("loadVideoDurations") && app.includes("parseDurationLabel"), "YouTube duration metadata must be enriched automatically without exposing null or undefined labels");
 assert.ok(app.includes('contentDetails') && app.includes('video.duration'), "YouTube Data API contentDetails must be retained as a video duration");
