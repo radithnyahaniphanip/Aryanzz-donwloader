@@ -759,13 +759,17 @@ public class MainActivity extends ComponentActivity {
             };
             for (int i = 0; i < topics.length; i += 2) {
                 LinearLayout topicRow = row();
-                topicRow.addView(action(topics[i][0], surface(), accent(),
-                        () -> runChannelSearch(topics[i][1])), new LinearLayout.LayoutParams(0, dp(40), 1));
+                final String firstTopicTitle = topics[i][0];
+                final String firstTopicQuery = topics[i][1];
+                topicRow.addView(action(firstTopicTitle, surface(), accent(),
+                        () -> runChannelSearch(firstTopicQuery)), new LinearLayout.LayoutParams(0, dp(40), 1));
                 if (i + 1 < topics.length) {
+                    final String secondTopicTitle = topics[i + 1][0];
+                    final String secondTopicQuery = topics[i + 1][1];
                     LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, dp(40), 1);
                     second.leftMargin = dp(8);
-                    topicRow.addView(action(topics[i + 1][0], surface(), accent(),
-                            () -> runChannelSearch(topics[i + 1][1])), second);
+                    topicRow.addView(action(secondTopicTitle, surface(), accent(),
+                            () -> runChannelSearch(secondTopicQuery)), second);
                 }
                 LinearLayout.LayoutParams rowLp = lp(-1, 42);
                 rowLp.bottomMargin = dp(8);
@@ -2403,15 +2407,15 @@ public class MainActivity extends ComponentActivity {
 
     private void loadHomeFeedPage(boolean append) {
         if (append) {
-            if (homeLoading || homeMoreLoading || (!homeContinuation.isEmpty() ? false
-                    : homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length)) return;
+            if (homeLoading || homeMoreLoading) return;
         } else if (homeLoading) {
             return;
         }
 
         final String continuation = append ? homeContinuation : "";
         final boolean useFallback = append && continuation.isEmpty();
-        final String fallbackQuery = useFallback ? HOME_FALLBACK_QUERIES[homeFallbackQueryIndex] : "";
+        final String fallbackQuery = useFallback
+                ? HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length] : "";
         final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
         if (append) homeMoreLoading = true;
         else {
@@ -2479,7 +2483,7 @@ public class MainActivity extends ComponentActivity {
                 else if (append) homeFallbackQueryIndex++;
                 else homeFallbackQueryIndex = 1;
                 if (usedServerFallback && finalContinuation.isEmpty()) {
-                    homeFallbackQueryIndex = HOME_FALLBACK_QUERIES.length;
+                    homeFallbackQueryIndex = 0;
                 }
                 homeLoading = false;
                 homeMoreLoading = false;
