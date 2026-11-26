@@ -1157,6 +1157,10 @@ public class MainActivity extends ComponentActivity {
         sectionTitle("Fitur ARYANZZ Tube", "Akses bagian aplikasi yang terpisah.");
         body.addView(action("▦  Jadwal Rilis", surface(), accent(), () ->
                 startActivity(new Intent(this, DonghuaScheduleActivity.class))), lp(-1, 42));
+        LinearLayout.LayoutParams nobarLp = lp(-1, 42);
+        nobarLp.topMargin = dp(7);
+        body.addView(action("◉  Nobar", surface(), accent(),
+                () -> startActivity(new Intent(this, WatchPartyActivity.class))), nobarLp);
         LinearLayout.LayoutParams styleLp = lp(-1, 42);
         styleLp.topMargin = dp(7);
         body.addView(action("✦  Style Shop", surface(), accent(), this::showStyleShop), styleLp);
