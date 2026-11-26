@@ -4198,8 +4198,8 @@ export async function youtubeHomeFeed(request){
 
   const index=fallbackIndex===null?0:fallbackIndex;
   const candidates=YOUTUBE_HOME_FALLBACK_QUERIES
-    .map((query,offset)=>({query,index:index+offset}))
-    .slice(index,Math.min(index+3,YOUTUBE_HOME_FALLBACK_QUERIES.length));
+    .slice(index,Math.min(index+3,YOUTUBE_HOME_FALLBACK_QUERIES.length))
+    .map((query,offset)=>({query,index:index+offset}));
   const attempts=candidates.map(async candidate=>{
     const fallback=await hybridYouTubeSearch(candidate.query);
     const results=(fallback?.results||[])
