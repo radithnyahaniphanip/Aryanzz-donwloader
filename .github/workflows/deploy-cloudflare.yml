@@ -726,6 +726,10 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
+      - name: Verify live Donghua catalogue, metadata, posters and episode servers
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-donghua-smoke.mjs
       - name: One-shot live auth lifecycle QA (creates disposable synthetic account)
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[AUTH-LIVE-QA]')
         # A failed real signup/login/reset is a release regression, never a
