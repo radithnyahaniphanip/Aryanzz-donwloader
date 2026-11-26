@@ -47,6 +47,7 @@ public class DonghuaEpisodesActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(4);
+    private final ExecutorService imageIo = Executors.newFixedThreadPool(4);
     private final List<JSONObject> episodeItems = new ArrayList<>();
     private LinearLayout body;
     private LinearLayout episodeGrid;
@@ -404,7 +405,7 @@ public class DonghuaEpisodesActivity extends Activity {
     private void loadImage(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
-        io.execute(() -> {
+        imageIo.execute(() -> {
             Bitmap bitmap = fetchImageBitmap(url, true);
             if (bitmap == null) bitmap = fetchImageBitmap(url, false);
             if (bitmap == null && !seriesImage.isEmpty() && !seriesImage.equals(url)) {
