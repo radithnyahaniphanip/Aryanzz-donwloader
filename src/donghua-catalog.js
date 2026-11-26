@@ -375,7 +375,7 @@ const BILIBILI_API = "https://api.bilibili.com";
 const BILIBILI_HEADERS = {
   accept: "application/json",
   referer: "https://www.bilibili.com/",
-  "user-agent": "Mozilla/5.0 (compatible; ARYANZZ-Tube/1.0; +https://aryanzz-donwloader.aryanz.workers.dev)"
+  "user-agent": "Mozilla/5.0 (compatible; ARYANZZ-Tube/1.0)"
 };
 
 async function fetchKitsuJson(pathOrUrl) {
@@ -706,8 +706,8 @@ async function kitsuDetailResponse(id, env) {
 
 async function bilibiliScheduleResponse() {
   const [animeResult, donghuaResult] = await Promise.allSettled([
-    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 6 }),
-    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 6 })
+    fetchBilibiliJson("/pgc/web/timeline", { types: 1, before: 0, after: 7 }),
+    fetchBilibiliJson("/pgc/web/timeline", { types: 4, before: 0, after: 7 })
   ]);
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(day => ({ day, items: [] }));
   let total = 0;
