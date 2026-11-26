@@ -2,6 +2,7 @@ package app.aryanzz.tube;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -28,6 +29,14 @@ import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 public class DonghuaActivity extends Activity {
     private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
@@ -62,6 +71,15 @@ public class DonghuaActivity extends Activity {
     private String currentServerUrl = "";
     private final java.util.Set<Integer> failedServerIndices = new java.util.HashSet<>();
     private int playerAttemptToken = 0;
+    private String watchPartyCode = "";
+    private String watchPartyToken = "";
+    private boolean roomSyncBusy = false;
+    private final Runnable roomSyncTask = new Runnable() {
+        @Override public void run() {
+            if (!watchPartyCode.isEmpty() && !isFinishing()) syncRoomTick();
+            main.postDelayed(this, 5000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,6 +87,11 @@ public class DonghuaActivity extends Activity {
         getWindow().setStatusBarColor(Color.rgb(8, 13, 23));
         getWindow().setNavigationBarColor(Color.BLACK);
 
+        watchPartyCode = getIntent().getStringExtra("room_code");
+        if (watchPartyCode == null) watchPartyCode = "";
+        watchPartyCode = watchPartyCode.trim().toUpperCase(java.util.Locale.ROOT);
+        SharedPreferences roomPrefs = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE);
+        watchPartyToken = roomPrefs.getString("tube_nobar_device_lock", "");
         requestedTitle = getIntent().getStringExtra("title");
         if (requestedTitle == null || requestedTitle.trim().isEmpty()) requestedTitle = "Anime & Donghua";
         requestedSeries = getIntent().getStringExtra("series_title");
@@ -88,6 +111,7 @@ public class DonghuaActivity extends Activity {
             webView.setVisibility(View.INVISIBLE);
         }
         webView.loadUrl(target);
+        if (!watchPartyCode.isEmpty()) main.postDelayed(roomSyncTask, 5000);
     }
 
     private void buildPlayerShell() {
@@ -753,6 +777,96 @@ public class DonghuaActivity extends Activity {
 
     private void exitFullscreen() {
         restoreFullscreen(true);
+    }
+
+    private void syncRoomTick() {
+        if (roomSyncBusy || watchPartyCode.isEmpty() || watchPartyToken.isEmpty()
+                || playerWebView == null || playerWebView.getVisibility() != View.VISIBLE
+                || currentServerUrl.isEmpty()) return;
+        roomSyncBusy = true;
+        new Thread(() -> {
+            JSONObject response = requestRoomJson("GET", "/room?code=" + watchPartyCode, null);
+            runOnUiThread(() -> {
+                roomSyncBusy = false;
+                if (response == null || !response.optBoolean("ok", false)) return;
+                JSONObject room = response.optJSONObject("room");
+                if (room == null || playerWebView == null || playerWebView.getVisibility() != View.VISIBLE) return;
+                if (room.optBoolean("isHost", false)) {
+                    playerWebView.evaluateJavascript(readVideoStateScript(), value -> {
+                        try {
+                            JSONObject state = new JSONObject(value == null ? "{}" : value);
+                            if (!state.optBoolean("available", false)) {
+                                if (playerStatus != null) playerStatus.setText("Nobar aktif · server ini tidak menyediakan sinkronisasi otomatis.");
+                                return;
+                            }
+                            String status = state.optBoolean("isPlaying", false) ? "playing" : "paused";
+                            long positionMs = Math.max(0, state.optLong("positionMs", 0));
+                            if (playerStatus != null) playerStatus.setText("Nobar aktif · kamu host · " + status);
+                            JSONObject update = new JSONObject();
+                            update.put("code", watchPartyCode);
+                            update.put("status", status);
+                            update.put("positionMs", positionMs);
+                            new Thread(() -> requestRoomJson("POST", "/state", update)).start();
+                        } catch (Exception error) {
+                            if (playerStatus != null) playerStatus.setText("Nobar aktif · sinkronisasi pemutar belum tersedia.");
+                        }
+                    });
+                } else {
+                    try {
+                        JSONObject state = new JSONObject();
+                        state.put("status", room.optString("status", "waiting"));
+                        state.put("positionMs", Math.max(0, room.optLong("positionMs", 0)));
+                        playerWebView.evaluateJavascript(applyVideoStateScript(state.toString()), value -> {
+                            if (playerStatus != null) {
+                                playerStatus.setText("true".equals(value)
+                                        ? "Nobar aktif · mengikuti host."
+                                        : "Nobar aktif · server ini belum mendukung sinkronisasi otomatis.");
+                            }
+                        });
+                    } catch (Exception ignored) {}
+                }
+            });
+        }).start();
+    }
+
+    private JSONObject requestRoomJson(String method, String path, JSONObject body) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL("https://aryanzz-donwloader.aryanz.workers.dev/api/tube/nobar" + path).openConnection();
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(10000);
+            connection.setRequestMethod(method);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Cookie", "aryanzz_device_lock=" + watchPartyToken);
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
+            }
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            if (stream == null) return null;
+            StringBuilder raw = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) raw.append(line);
+            }
+            return new JSONObject(raw.toString());
+        } catch (Exception error) {
+            Log.w("ARYANZZ_NOBAR", "room_sync_request_failed=" + error.getClass().getSimpleName());
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private String readVideoStateScript() {
+        return "(function(){function findVideo(doc,depth){if(!doc||depth>3)return null;try{var v=doc.querySelector('video');if(v)return v;var frames=doc.querySelectorAll('iframe');for(var i=0;i<frames.length;i++){try{var child=frames[i].contentDocument||frames[i].contentWindow.document;var found=findVideo(child,depth+1);if(found)return found;}catch(e){}}}catch(e){}return null;}var v=findVideo(document,0);if(!v)return {available:false};return {available:true,positionMs:Math.round((v.currentTime||0)*1000),isPlaying:!v.paused};})()";
+    }
+
+    private String applyVideoStateScript(String stateJson) {
+        return "(function(s){function findVideo(doc,depth){if(!doc||depth>3)return null;try{var v=doc.querySelector('video');if(v)return v;var frames=doc.querySelectorAll('iframe');for(var i=0;i<frames.length;i++){try{var child=frames[i].contentDocument||frames[i].contentWindow.document;var found=findVideo(child,depth+1);if(found)return found;}catch(e){}}}catch(e){}return null;}var v=findVideo(document,0);if(!v)return false;var target=Math.max(0,(Number(s.positionMs)||0)/1000);try{if(Math.abs((v.currentTime||0)-target)>2.5)v.currentTime=target;if(s.status==='playing'&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}else if(s.status!=='playing'&&!v.paused){v.pause();}return true;}catch(e){return false;}})(" + stateJson + ")";
     }
 
     private void restoreFullscreen(boolean notifyWebView) {
