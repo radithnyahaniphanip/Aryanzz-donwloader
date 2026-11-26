@@ -510,6 +510,7 @@ public class MainActivity extends ComponentActivity {
         searchInput.setTextColor(primaryText());
         searchInput.setHintTextColor(secondaryText());
         searchInput.setHint("Cari video, Shorts, atau channel YouTube…");
+        searchInput.setContentDescription("Pencarian YouTube");
         searchInput.setBackgroundColor(Color.TRANSPARENT);
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchInput.setPadding(dp(4), dp(11), dp(4), dp(11));
@@ -742,6 +743,7 @@ public class MainActivity extends ComponentActivity {
         channelHubSearchInput.setTextColor(primaryText());
         channelHubSearchInput.setHintTextColor(secondaryText());
         channelHubSearchInput.setHint("Nama atau @handle channel");
+        channelHubSearchInput.setContentDescription("Pencarian channel");
         channelHubSearchInput.setBackgroundColor(Color.TRANSPARENT);
         channelHubSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -1003,6 +1005,7 @@ public class MainActivity extends ComponentActivity {
         donghuaSearchInput.setTextColor(primaryText());
         donghuaSearchInput.setHintTextColor(secondaryText());
         donghuaSearchInput.setHint("Cari judul Anime atau Donghua");
+        donghuaSearchInput.setContentDescription("Pencarian Anime dan Donghua");
         donghuaSearchInput.setBackgroundColor(Color.TRANSPARENT);
         donghuaSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         donghuaSearchInput.setText(donghuaQuery);
