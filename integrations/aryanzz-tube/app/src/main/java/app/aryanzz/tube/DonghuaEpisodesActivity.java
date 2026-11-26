@@ -48,6 +48,8 @@ public class DonghuaEpisodesActivity extends Activity {
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final List<JSONObject> episodeItems = new ArrayList<>();
     private LinearLayout body;
+    private LinearLayout episodeGrid;
+    private LinearLayout episodeRow;
     private ScrollView scroll;
     private ProgressBar progress;
     private View loadMoreButton;
@@ -167,6 +169,11 @@ public class DonghuaEpisodesActivity extends Activity {
                     seriesData = finalResult;
                     seriesImage = finalResult.optString("image", "");
                     renderSeriesHeader(finalResult);
+                    episodeGrid = new LinearLayout(this);
+                    episodeGrid.setOrientation(LinearLayout.VERTICAL);
+                    episodeGrid.setClipToPadding(false);
+                    body.addView(episodeGrid, lp(-1, -2));
+                    episodeRow = null;
                 }
                 JSONArray episodes = finalResult.optJSONArray("episodes");
                 int before = episodeItems.size();
@@ -283,55 +290,53 @@ public class DonghuaEpisodesActivity extends Activity {
         String thumbnail = episode.optString("thumbnail", seriesImage);
         if (thumbnail.isEmpty()) thumbnail = seriesImage;
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(9), dp(9), dp(10), dp(9));
-        card.setBackground(shape(CARD, LINE, 14));
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setBackground(shape(CARD, LINE, 14));
+        tile.setClipToOutline(true);
+        tile.setClickable(true);
+        tile.setFocusable(true);
 
         FrameLayout media = new FrameLayout(this);
-        media.setBackground(shape(CARD_ALT, 0, 9));
+        media.setBackground(shape(CARD_ALT, 0, 10));
         media.setClipToOutline(true);
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackgroundColor(CARD_ALT);
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if (!thumbnail.isEmpty()) loadImage(thumbnail, image);
-        TextView play = label("▶", 14, Color.WHITE, true);
+
+        TextView episodeBadge = label("EP " + (number.isEmpty() ? "—" : number), 9, Color.WHITE, true);
+        episodeBadge.setGravity(Gravity.CENTER);
+        episodeBadge.setPadding(dp(7), dp(4), dp(7), dp(4));
+        episodeBadge.setBackground(shape(Color.argb(205, 7, 12, 22), 0, 7));
+        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(23), Gravity.TOP | Gravity.LEFT);
+        badgeLp.setMargins(dp(7), dp(7), 0, 0);
+        media.addView(episodeBadge, badgeLp);
+
+        TextView play = label("▶", 13, Color.WHITE, true);
         play.setGravity(Gravity.CENTER);
-        play.setBackground(shape(Color.argb(175, 7, 12, 22), 0, 30));
-        FrameLayout.LayoutParams playLp = new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER);
-        media.addView(play, playLp);
-        card.addView(media, new LinearLayout.LayoutParams(dp(116), dp(72)));
+        play.setBackground(shape(Color.argb(190, 7, 12, 22), 0, 24));
+        media.addView(play, new FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER));
+        tile.addView(media, lp(-1, 96));
 
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
-        details.setPadding(dp(11), 0, dp(4), 0);
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView badge = label(number.isEmpty() ? "EP" : number, 11, ACCENT, true);
-        badge.setGravity(Gravity.CENTER);
-        badge.setBackground(shape(Color.rgb(34, 32, 64), 0, 8));
-        top.addView(badge, new LinearLayout.LayoutParams(dp(38), dp(28)));
+        details.setPadding(dp(9), dp(8), dp(9), dp(10));
         TextView episodeTitle = label(title, 12, TEXT, true);
         episodeTitle.setMaxLines(2);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1);
-        titleLp.leftMargin = dp(8);
-        top.addView(episodeTitle, titleLp);
-        details.addView(top);
+        details.addView(episodeTitle, lp(-1, 36));
 
         String meta = date;
         if (!language.isEmpty()) meta += (meta.isEmpty() ? "" : " · ") + language;
-        TextView subtitle = label(meta, 10, MUTED, false);
-        subtitle.setMaxLines(1);
-        LinearLayout.LayoutParams subtitleLp = lp(-1, -2);
-        subtitleLp.topMargin = dp(6);
+        TextView subtitle = label(meta.isEmpty() ? "Episode " + number : meta, 10, MUTED, false);
+        subtitle.setMaxLines(2);
+        LinearLayout.LayoutParams subtitleLp = lp(-1, 30);
+        subtitleLp.topMargin = dp(3);
         details.addView(subtitle, subtitleLp);
-        card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        tile.addView(details, lp(-1, -2));
 
-        card.setClickable(true);
-        card.setFocusable(true);
-        card.setOnClickListener(v -> {
+        tile.setOnClickListener(v -> {
             if (url.isEmpty()) return;
             Intent intent = new Intent(this, DonghuaActivity.class);
             intent.putExtra("url", url);
@@ -340,9 +345,24 @@ public class DonghuaEpisodesActivity extends Activity {
             intent.putExtra("episode_thumbnail", thumbnail);
             startActivity(intent);
         });
-        LinearLayout.LayoutParams cardLp = lp(-1, -2);
-        cardLp.bottomMargin = dp(8);
-        body.addView(card, cardLp);
+
+        if (episodeGrid == null) {
+            episodeGrid = new LinearLayout(this);
+            episodeGrid.setOrientation(LinearLayout.VERTICAL);
+            body.addView(episodeGrid, lp(-1, -2));
+            episodeRow = null;
+        }
+        if (episodeRow == null || episodeRow.getChildCount() >= 2) {
+            episodeRow = new LinearLayout(this);
+            episodeRow.setOrientation(LinearLayout.HORIZONTAL);
+            episodeRow.setGravity(Gravity.TOP);
+            LinearLayout.LayoutParams rowLp = lp(-1, -2);
+            rowLp.bottomMargin = dp(10);
+            episodeGrid.addView(episodeRow, rowLp);
+        }
+        LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1);
+        if (episodeRow.getChildCount() > 0) tileLp.leftMargin = dp(9);
+        episodeRow.addView(tile, tileLp);
     }
 
     private void addLoadMore() {
@@ -386,6 +406,12 @@ public class DonghuaEpisodesActivity extends Activity {
                 HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
                 connection.setConnectTimeout(9000);
                 connection.setReadTimeout(9000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+                String sourceHost = Uri.parse(seriesUrl).getHost();
+                if (sourceHost != null && !sourceHost.isEmpty()) {
+                    connection.setRequestProperty("Referer", "https://" + sourceHost + "/");
+                }
                 Bitmap bitmap;
                 try (InputStream input = connection.getInputStream()) { bitmap = BitmapFactory.decodeStream(input); }
                 connection.disconnect();
