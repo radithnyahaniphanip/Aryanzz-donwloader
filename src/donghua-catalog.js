@@ -959,7 +959,7 @@ async function detailResponse(requestUrl, env) {
       ? [media.title?.native, media.title?.romaji, media.title?.english, normalized.title]
       : [normalized.title];
     const searchTitle = type === "donghua"
-      ? String(media.title?.native || media.title?.romaji || media.title?.english || normalized.title)
+      ? String(media.title?.english || media.title?.romaji || media.title?.native || normalized.title)
       : normalized.title;
     const candidates = await fetchOfficialVideos(searchTitle, type, apiKey);
     const episodes = type === "donghua"
