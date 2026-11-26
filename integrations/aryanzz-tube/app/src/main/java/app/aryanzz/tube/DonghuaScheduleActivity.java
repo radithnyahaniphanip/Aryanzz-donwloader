@@ -153,7 +153,7 @@ public class DonghuaScheduleActivity extends Activity {
         for (JSONObject day : days) {
             String name = day.optString("day");
             boolean selected = name.equalsIgnoreCase(activeDay);
-            TextView chip = action(name, selected ? ACCENT : CARD_ALT,
+            TextView chip = action(dayChipLabel(name), selected ? ACCENT : CARD_ALT,
                     selected ? Color.WHITE : MUTED, () -> {
                         activeDay = name;
                         renderSchedule();
@@ -180,8 +180,8 @@ public class DonghuaScheduleActivity extends Activity {
         String dayName = selectedDay.optString("day");
         JSONArray items = selectedDay.optJSONArray("items");
         int count = items == null ? 0 : items.length();
-        body.addView(label(dayName, 21, TEXT, true), lp(-1, 32));
-        TextView note = label("Jadwal rilis mingguan · waktu dapat berubah mengikuti pembaruan sumber.", 11, MUTED, false);
+        body.addView(label(dayHeadingLabel(dayName), 19, TEXT, true), lp(-1, 34));
+        TextView note = label("Jadwal episode berdasarkan hari rilis serial · waktu dapat berubah.", 11, MUTED, false);
         note.setMaxLines(2);
         LinearLayout.LayoutParams noteLp = lp(-1, -2);
         noteLp.bottomMargin = dp(12);
@@ -225,9 +225,11 @@ public class DonghuaScheduleActivity extends Activity {
 
         long releaseAt = item.optLong("releaseAt", 0);
         String release = releaseAt > 0
-                ? new SimpleDateFormat("EEE, d MMM · HH:mm", new Locale("id", "ID"))
+                ? new SimpleDateFormat("EEEE, d MMMM yyyy · HH:mm", new Locale("id", "ID"))
                     .format(new Date(releaseAt * 1000L))
-                : item.optString("countdown");
+                : (item.optString("countdown").isEmpty()
+                    ? "Waktu rilis belum diumumkan"
+                    : "Perkiraan rilis · " + item.optString("countdown"));
         TextView date = label(release, 10, MUTED, false);
         LinearLayout.LayoutParams dateLp = lp(-1, -2);
         dateLp.topMargin = dp(5);
@@ -249,6 +251,46 @@ public class DonghuaScheduleActivity extends Activity {
     private String todayName() {
         String[] names = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
         return names[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1];
+    }
+
+    private int calendarDay(String englishDay) {
+        switch (englishDay.toLowerCase(Locale.ROOT)) {
+            case "sunday": return Calendar.SUNDAY;
+            case "monday": return Calendar.MONDAY;
+            case "tuesday": return Calendar.TUESDAY;
+            case "wednesday": return Calendar.WEDNESDAY;
+            case "thursday": return Calendar.THURSDAY;
+            case "friday": return Calendar.FRIDAY;
+            case "saturday": return Calendar.SATURDAY;
+            default: return Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+        }
+    }
+
+    private Calendar dateForDay(String englishDay) {
+        Calendar target = Calendar.getInstance();
+        int today = target.get(Calendar.DAY_OF_WEEK);
+        int requested = calendarDay(englishDay);
+        int offset = (requested - today + 7) % 7;
+        target.add(Calendar.DAY_OF_YEAR, offset);
+        return target;
+    }
+
+    private String dayChipLabel(String englishDay) {
+        Calendar target = dateForDay(englishDay);
+        int offset = (target.get(Calendar.DAY_OF_YEAR) - Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+                + target.get(Calendar.YEAR) * 366 - Calendar.getInstance().get(Calendar.YEAR) * 366);
+        if (offset == 0) return "Hari ini";
+        if (offset == 1) return "Besok";
+        return new SimpleDateFormat("EEE, d MMM", new Locale("id", "ID")).format(target.getTime());
+    }
+
+    private String dayHeadingLabel(String englishDay) {
+        Calendar target = dateForDay(englishDay);
+        String date = new SimpleDateFormat("EEEE, d MMMM yyyy", new Locale("id", "ID")).format(target.getTime());
+        int offset = Math.floorMod(calendarDay(englishDay) - Calendar.getInstance().get(Calendar.DAY_OF_WEEK), 7);
+        if (offset == 0) return "Hari ini · " + date;
+        if (offset == 1) return "Besok · " + date;
+        return date;
     }
 
     private JSONObject requestJson(String urlString) throws Exception {
