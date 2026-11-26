@@ -43,7 +43,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DonghuaActivity extends Activity {
-    private static final String DEFAULT_URL = "https://anilist.co/";
+    private static final String DEFAULT_URL = "https://www.bilibili.com/";
     private static final String SERVER_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/servers?url=";
     private static final String SERVER_SOURCE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/server-source?hash=";
 
