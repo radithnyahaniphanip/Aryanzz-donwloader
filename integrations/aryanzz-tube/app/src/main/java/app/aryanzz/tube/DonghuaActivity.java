@@ -38,10 +38,13 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 public class DonghuaActivity extends Activity {
     private static final String DEFAULT_URL = "https://anichin.ro/anime?order=update";
+    private static final String SERVER_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/servers?url=";
+    private static final String SERVER_SOURCE_API_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/server-source?hash=";
 
     private FrameLayout root;
     private LinearLayout page;
@@ -85,6 +88,8 @@ public class DonghuaActivity extends Activity {
     private String currentServerUrl = "";
     private final java.util.Set<Integer> failedServerIndices = new java.util.HashSet<>();
     private int playerAttemptToken = 0;
+    private boolean serverApiLoading = false;
+    private boolean serverApiLoaded = false;
     private String watchPartyCode = "";
     private String watchPartyToken = "";
     private boolean roomSyncBusy = false;
@@ -123,6 +128,7 @@ public class DonghuaActivity extends Activity {
             pageTitle.setText("ARYANZZ PLAYER");
             if (playerStatus != null) playerStatus.setText("Mencari server video…");
             webView.setVisibility(View.INVISIBLE);
+            loadServerOptionsFromApi(target);
         }
         webView.loadUrl(target);
         if (!watchPartyCode.isEmpty()) main.postDelayed(roomSyncTask, 5000);
@@ -187,6 +193,8 @@ public class DonghuaActivity extends Activity {
                 playerProbeCount = 0;
                 selectedServer = -1;
                 serverOptions = new JSONArray();
+                serverApiLoaded = false;
+                loadServerOptionsFromApi(initialTarget);
                 if (serverRow != null) serverRow.removeAllViews();
                 if (serverRow != null && serverRow.getParent() instanceof HorizontalScrollView) ((View) serverRow.getParent()).setVisibility(View.GONE);
                 pageTitle.setText("ARYANZZ PLAYER");
