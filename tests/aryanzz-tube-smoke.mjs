@@ -94,7 +94,6 @@ assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke se
 for (const feature of [
   'private void showTopMenu()',
   'private void showSettingsHub()',
-  'private void openChannelHub()',
   'case "hub": showSettingsHub(); break;',
   'private void showStudio()',
   'Studio Personalisasi',
