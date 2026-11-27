@@ -1466,9 +1466,9 @@ try{
       apiCalls.push(url);
       if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"){
         assert.equal(url.searchParams.get("key"),"test-youtube-key");
-        assert.equal(url.searchParams.get("videoDuration"),"medium");
+        assert.equal(url.searchParams.has("videoDuration"),false,"Home fallback must include long videos over 20 minutes too");
         const pageToken=url.searchParams.get("pageToken");
-        const ids=pageToken?["LONGVIDEO03"]:["LONGVIDEO01","SHORTVIDEO1","LONGVIDEO02"];
+        const ids=pageToken?["LONGVIDEO03"]:["LONGVIDEO01","SHORTVIDEO1","LONGVIDEO02","NOEMBEDVID1"];
         const items=ids.map(id=>({
           id:{videoId:id},
           snippet:{
@@ -1492,7 +1492,7 @@ try{
             thumbnails:{high:{url:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg"}}
           },
           contentDetails:{duration:id==="SHORTVIDEO1"?"PT2M30S":"PT10M"},
-          status:{privacyStatus:"public"}
+          status:{privacyStatus:"public",embeddable:id!=="NOEMBEDVID1"}
         }));
         return new Response(JSON.stringify({items}),{
           status:200,headers:{"content-type":"application/json"}
