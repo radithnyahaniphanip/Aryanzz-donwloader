@@ -449,7 +449,7 @@ function trustedPreviewUrl(raw){
  let url;try{url=new URL(String(raw||""),location.origin)}catch{return null}
  if(url.origin!==location.origin)return null;
  if(url.pathname==="/api/social-file")return url.href;
- if(/^\\/api\\/scrapr\\/(?:youtube|public)\\/audio\\/jobs\\/[a-f0-9-]{36}\\/file$/.test(url.pathname))return url.href;
+ if(/^\/api\/scrapr\/(?:youtube|public)\/audio\/jobs\/[a-f0-9-]{36}\/file$/.test(url.pathname))return url.href;
  return null;
 }
 function officialEmbedUrl(raw){
@@ -459,7 +459,7 @@ function officialEmbedUrl(raw){
  const youtube=videoId(url.href);
  if(youtube)return {url:"https://www.youtube-nocookie.com/embed/"+youtube+"?autoplay=1&controls=1&playsinline=1&rel=0",height:225,label:"YouTube"};
  if(host==="open.spotify.com"||host==="www.open.spotify.com"){
-  const match=url.pathname.match(/^\\/(track|album|playlist|episode|show)\\/([a-zA-Z0-9]{22})(?:\\/|$)/);
+  const match=url.pathname.match(/^\/(track|album|playlist|episode|show)\/([a-zA-Z0-9]{22})(?:\/|$)/);
   if(!match)return null;
   const collection=["album","playlist","show"].includes(match[1]);
   return {url:"https://open.spotify.com/embed/"+match[1]+"/"+match[2]+"?utm_source=generator",height:collection?352:152,label:"Spotify"};
@@ -469,26 +469,26 @@ function officialEmbedUrl(raw){
   return {url:"https://w.soundcloud.com/player/?url="+encodeURIComponent(url.href)+"&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=true",height:220,label:"SoundCloud"};
  }
  if(host==="vimeo.com"||host==="www.vimeo.com"||host==="player.vimeo.com"){
-  const id=url.pathname.match(/^\\/(?:video\\/)?(\\d+)(?:\\/|$)/)?.[1];
+  const id=url.pathname.match(/^\/(?:video\/)?(\d+)(?:\/|$)/)?.[1];
   return id?{url:"https://player.vimeo.com/video/"+id+"?autoplay=1&title=0&byline=0&portrait=0",height:240,label:"Vimeo"}:null;
  }
  if(host==="dailymotion.com"||host==="www.dailymotion.com"||host==="dai.ly"){
-  const id=host==="dai.ly"?url.pathname.slice(1):url.pathname.match(/^\\/video\\/([a-zA-Z0-9]+)/)?.[1];
+  const id=host==="dai.ly"?url.pathname.slice(1):url.pathname.match(/^\/video\/([a-zA-Z0-9]+)/)?.[1];
   return /^[a-zA-Z0-9]{4,20}$/.test(String(id||""))?{url:"https://www.dailymotion.com/embed/video/"+id+"?autoplay=1",height:240,label:"Dailymotion"}:null;
  }
  if(host==="tiktok.com"||host.endsWith(".tiktok.com")){
-  const id=url.pathname.match(/\\/video\\/(\\d{12,24})(?:\\/|$)/)?.[1];
+  const id=url.pathname.match(/\/video\/(\d{12,24})(?:\/|$)/)?.[1];
   return id?{url:"https://www.tiktok.com/player/v1/"+id+"?controls=1&timestamp=1&description=1&music_info=1&rel=0",height:560,label:"TikTok"}:null;
  }
  if(host==="instagram.com"||host.endsWith(".instagram.com")){
-  const match=url.pathname.match(/^\\/(p|reel|tv)\\/([a-zA-Z0-9_-]+)(?:\\/|$)/);
+  const match=url.pathname.match(/^\/(p|reel|tv)\/([a-zA-Z0-9_-]+)(?:\/|$)/);
   return match?{url:"https://www.instagram.com/"+match[1]+"/"+match[2]+"/embed/",height:430,label:"Instagram"}:null;
  }
  if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="fb.watch"){
   return {url:"https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(url.href)+"&show_text=false&width=500",height:280,label:"Facebook"};
  }
  if(host==="x.com"||host==="www.x.com"||host==="twitter.com"||host==="www.twitter.com"){
-  const id=url.pathname.match(/\\/status\\/(\\d+)/)?.[1];
+  const id=url.pathname.match(/\/status\/(\d+)/)?.[1];
   return id?{url:"https://platform.twitter.com/embed/Tweet.html?id="+id+"&theme=dark",height:360,label:"X"}:null;
  }
  return null;
