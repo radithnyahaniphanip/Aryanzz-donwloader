@@ -478,6 +478,12 @@ public class DonghuaEpisodesActivity extends Activity {
             startActivity(intent);
             return;
         }
+        if (!episode.optBoolean("embeddable", false)) {
+            android.widget.Toast.makeText(this,
+                    "Episode ini tetap terlihat di katalog, tetapi pemutaran langsung tidak diizinkan oleh sumber.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         if (!videoId.matches("[A-Za-z0-9_-]{11}")) {
             android.widget.Toast.makeText(this,
                     "Episode ini tetap tercatat di katalog, tetapi sumber video resminya belum ditemukan.",
