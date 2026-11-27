@@ -284,6 +284,27 @@ try {
   assert.equal(longFormFallback.results[0].duration, 754);
   assert.equal(longFormFallback.results[0].kind, "video");
 
+  // If every live browse/search provider and the Data API are unreachable,
+  // Home still returns a bounded, long-form, search-only emergency snapshot.
+  globalThis.fetch = async () => new Response("Public provider unavailable", { status: 503 });
+  const emergencyResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const emergency = await emergencyResponse.json();
+  assert.equal(emergencyResponse.status, 200);
+  assert.equal(emergency.ok, true);
+  assert.equal(emergency.provider, "Public YouTube emergency snapshot");
+  assert.equal(emergency.results.length, 8);
+  assert.ok(emergency.results.every(item => item.durationSeconds > 180 && item.searchOnly === true && item.downloadable === false));
+  assert.equal(emergency.continuation, "aryanzz-home-feed:1:1");
+
+  const emergencyNextResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A1%3A1"
+  ));
+  const emergencyNext = await emergencyNextResponse.json();
+  assert.equal(emergencyNextResponse.status, 200);
+  assert.equal(emergencyNext.ok, true);
+  assert.equal(emergencyNext.results.length, 8);
+  assert.equal(emergencyNext.hasMore, false);
+
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
   ));
