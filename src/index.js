@@ -4226,9 +4226,15 @@ const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
 const YOUTUBE_HOME_DATA_API_PREFIX = "aryanzz-youtube-data-api:";
 const YOUTUBE_HOME_DATA_API_CACHE_SECONDS = 3600;
 
+function youtubeDataApiFailureDiagnostic(stage, status, data) {
+  const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || "provider_error")
+    .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+  return stage + "_http_" + String(Number(status) || 0) + "_" + reason;
+}
+
 async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { ok: false, diagnostic: "missing_api_key" };
 
   let cache = null;
   let cacheKey = null;
@@ -4265,13 +4271,13 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
       cache: "no-store"
     });
     const searchData = await searchResponse.json().catch(() => null);
-    if (!searchResponse.ok || !Array.isArray(searchData?.items)) return null;
+    if (!searchResponse.ok || !Array.isArray(searchData?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("search", searchResponse.status, searchData) };
 
     const searchItems = searchData.items.filter(item =>
       /^[A-Za-z0-9_-]{11}$/.test(String(item?.id?.videoId || ""))
     ).slice(0, 25);
     const ids = searchItems.map(item => String(item.id.videoId));
-    if (!ids.length) return null;
+    if (!ids.length) return { ok: false, diagnostic: "search_no_video_ids" };
 
     const detailsUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
     detailsUrl.searchParams.set("part", "snippet,contentDetails,status");
@@ -4283,7 +4289,7 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
       cache: "no-store"
     });
     const detailsData = await detailsResponse.json().catch(() => null);
-    if (!detailsResponse.ok || !Array.isArray(detailsData?.items)) return null;
+    if (!detailsResponse.ok || !Array.isArray(detailsData?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("videos", detailsResponse.status, detailsData) };
 
     const byId = new Map(detailsData.items.map(item => [String(item?.id || ""), item]));
     const results = searchItems.map(searchItem => {
@@ -4321,7 +4327,7 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
       };
     }).filter(Boolean);
 
-    if (!results.length) return null;
+    if (!results.length) return { ok: false, diagnostic: "no_public_embeddable_long_form_results" };
     const nextPageToken = String(searchData.nextPageToken || "").slice(0, 1000);
     const result = {
       ok: true,
@@ -4344,8 +4350,8 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
       } catch {}
     }
     return result;
-  } catch {
-    return null;
+  } catch (error) {
+    return { ok: false, diagnostic: "network_" + String(error?.name || "error").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32) };
   }
 }
 
@@ -4359,8 +4365,9 @@ export async function youtubeHomeFeed(request, env = {}){
     if(!pageToken||pageToken.length>1000||pageToken.split("").some(char=>char.charCodeAt(0)<32))
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
     const dataApiPage=await youtubeDataApiHomeFeed(env,pageToken,requestUrl.origin);
-    if(dataApiPage)return json(dataApiPage);
-    return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true},502);
+    if(dataApiPage?.ok===true)return json(dataApiPage);
+    return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true,
+      fallbackDiagnostic:dataApiPage?.diagnostic||"data_api_fallback_unavailable"},502);
   }
 
   let fallbackIndex=null;
@@ -4477,10 +4484,11 @@ export async function youtubeHomeFeed(request, env = {}){
     });
   }
   const dataApiFallback=await youtubeDataApiHomeFeed(env,"",requestUrl.origin);
-  if(dataApiFallback)return json(dataApiFallback);
+  if(dataApiFallback?.ok===true)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
-    retryable:true
+    retryable:true,
+    fallbackDiagnostic:dataApiFallback?.diagnostic||"data_api_fallback_unavailable"
   },502);
 }
 

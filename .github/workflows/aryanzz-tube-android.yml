@@ -194,8 +194,14 @@ jobs:
           echo "The hosted Android emulator booted and installed the APK, but its UI smoke check did not pass. Review the workflow log before publishing." >> "$GITHUB_STEP_SUMMARY"
           echo "The APK passed source/privacy checks, signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
           echo "Production release publication was withheld because emulator QA did not pass." >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish signed APK for in-app updates
+      - name: Verify live Tube Home feed before publishing an in-app update
         if: github.ref == 'refs/heads/main' && steps.emulator_qa.outcome == 'success'
+        id: live_tube_release
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-youtube-home-feed-smoke.mjs
+      - name: Publish signed APK for in-app updates
+        if: github.ref == 'refs/heads/main' && steps.emulator_qa.outcome == 'success' && steps.live_tube_release.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
