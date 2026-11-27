@@ -559,7 +559,7 @@ console.log("✔ Image search validates short queries and image proxy blocks loc
 const healthResponse=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
 assert.equal(healthResponse.status,200);
 const health=await healthResponse.json();
-assert.equal(health.version,"V1");
+assert.equal(health.version,"V2");
 assert.equal(health.securityActive,true);
 assert.equal(health.selfHostedDownloader,false);
 assert.equal(health.youtubeDownloader,true);
@@ -568,7 +568,7 @@ assert.equal(health.platformBackend,"public-free-community-api");
 assert.equal(health.directMediaDownload,true);
 assert.equal(health.musicRecognitionConfigured,false);
 assert.equal(health.youtubeApiKeyConfigured,false);
-console.log("✔ V74.0 Worker health and zero-server status");
+console.log("✔ V2 Worker health and zero-server status");
 
 const securityHeadersResponse=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
 assert.equal(securityHeadersResponse.headers.get("x-content-type-options"),"nosniff");
@@ -1359,10 +1359,10 @@ try{
 
   const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
   const healthData=await health.json();
-  assert.equal(healthData.version,"V1");
+  assert.equal(healthData.version,"V2");
   assert.equal(healthData.cobalt,false);
   assert.equal(healthData.paidYoutubeProvider,false);
-  console.log("✔ Worker health reports V88.2 with no Cobalt or paid YouTube provider");
+  console.log("✔ V2 Worker health reports no Cobalt or paid YouTube provider");
 
   const invalidImagePost=await worker.fetch(new Request("https://aryanzz.example/api/image/extract?url="+encodeURIComponent("http://127.0.0.1/private.png")),{}); 
   assert.equal(invalidImagePost.status,400);
