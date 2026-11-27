@@ -176,16 +176,15 @@ assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator n
 assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH')
   && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
   && app.includes('private void bindSearchInput(EditText input, Runnable submit)')
-  && (app.split('bindSearchInput(').length - 1) >= 4
+  && (app.split('bindSearchInput(').length - 1) >= 3
   && app.includes('input.setOnKeyListener(')
   && app.includes('event.getAction() == KeyEvent.ACTION_DOWN'),
-  "Visible Cari buttons must stay removed while Home, Channel and Donghua searches submit through IME and Enter");
+  "Visible Cari buttons must stay removed while Home and Donghua searches submit through IME and Enter");
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")')
   && app.includes('searchIcon.setOnClickListener(v -> submitSearch())')
-  && app.includes('icon.setContentDescription("Jalankan pencarian channel")')
   && app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")')
   && app.includes('donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())'),
-  "Home, Channel and Donghua search icons must be accessible and actionable without a visible Cari button");
+  "Home and Donghua search icons must be accessible and actionable without a visible Cari button");
 assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
