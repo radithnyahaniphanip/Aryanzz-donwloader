@@ -160,6 +160,14 @@ assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable su
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
 assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
+assert.ok(app.includes('private String donghuaSort = "POPULARITY_DESC"')
+  && app.includes('{"Populer", "POPULARITY_DESC"}')
+  && app.includes('{"Trending", "TRENDING_DESC"}')
+  && app.includes('{"Terbaru", "START_DATE_DESC"}')
+  && app.includes('{"Update", "UPDATED_AT_DESC"}')
+  && app.includes('endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8")'),
+  "Anime and Donghua catalogs must expose source-backed popularity, trending, newest and update sorting");
+
 const homeStart = app.indexOf("private void showHome()");
 const homeEnd = app.indexOf("private void showShorts()", homeStart);
 const homeCode = app.slice(homeStart, homeEnd);
