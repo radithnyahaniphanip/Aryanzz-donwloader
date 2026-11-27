@@ -4569,7 +4569,7 @@ function youtubeChannelHeader(data,basePath,searchResult=null){
 // Prefer the documented YouTube Data API for channel uploads and playlists.
 async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
   const key=String(env?.YOUTUBE_API_KEY||env?.YOUTUBE_DATA_API_KEY||"").trim();
-  if(!key||!["home","videos","playlists","live"].includes(tab))return null;
+  if(!key||!["home","videos","shorts","playlists","live"].includes(tab))return null;
   async function api(resource,params){
     const u=new URL("https://www.googleapis.com/youtube/v3/"+resource);
     for(const [k,v] of Object.entries({...params,key}))if(v)u.searchParams.set(k,String(v));
@@ -4593,6 +4593,17 @@ async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
     }else if(tab==="live"){
       const data=await api("search",{part:"snippet",channelId:id,type:"video",eventType:"live",maxResults:50,pageToken});
       content.videos=(data.items||[]).filter(v=>v.id?.videoId).map(v=>({id:v.id.videoId,title:v.snippet?.title||"",url:"https://www.youtube.com/watch?v="+v.id.videoId,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:null,kind:"live",contentType:"video"}));
+      token=data.nextPageToken||"";
+    }else if(tab==="shorts"){
+      const data=await api("search",{part:"snippet",channelId:id,type:"video",q:"shorts",order:"date",maxResults:50,pageToken});
+      const ids=(data.items||[]).map(v=>v.id?.videoId).filter(v=>/^[\w-]{11}$/.test(v));
+      if(ids.length){
+        const detail=await api("videos",{part:"snippet,contentDetails,status",id:ids.join(",")});
+        const byId=new Map((detail.items||[]).map(v=>[v.id,v]));
+        content.videos=ids.map(v=>byId.get(v)).filter(v=>v&&v.status?.privacyStatus==="public")
+          .map(v=>({id:v.id,title:v.snippet?.title||"",url:"https://www.youtube.com/shorts/"+v.id,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:youtubeIsoDurationSeconds(v.contentDetails?.duration),kind:"shorts",contentType:"video"}))
+          .filter(v=>v.title&&v.duration>0&&v.duration<=180);
+      }
       token=data.nextPageToken||"";
     }else{
       const uploads=item.contentDetails?.relatedPlaylists?.uploads;
@@ -4634,7 +4645,7 @@ export async function youtubeChannelDetail(request,env={}){
   const finalChannelUrl="https://www.youtube.com"+finalPath;
   const handle=finalPath.startsWith("/@")?finalPath.slice(2).split("/")[0]:"";
   if(continuation.startsWith("data-api:")){
-    const match=continuation.match(/^data-api:(UC[\w-]{22}):(home|videos|playlists|live):(.+)$/);
+    const match=continuation.match(/^data-api:(UC[\w-]{22}):(home|videos|shorts|playlists|live):(.+)$/);
     if(!match||match[2]!==tab)return json({ok:false,error:"Token halaman channel tidak valid."},400);
     const result=await youtubeChannelApiPage(env,match[1],tab,match[3]);
     if(result)return json({ok:true,...result,tab,tabs:[],append:true});
