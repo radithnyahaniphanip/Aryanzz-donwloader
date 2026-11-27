@@ -46,6 +46,7 @@ function cleanUpdateParameters(){
  if(changed)history.replaceState(null,"",current.pathname+current.search+current.hash);
 }
 function refreshToVersion(version){
+ window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version}}));
  notifyUpdate("update","Pembaruan ARYANZZ selesai","Versi "+version+" berhasil dipasang. Rincian perubahan dan fungsi yang diperbarui tersedia di pusat notifikasi.","installed-"+version,["Website diperbarui tanpa popup yang menutupi beranda.","Unduhan aktif diselesaikan sebelum halaman dimuat ulang."]);
  rememberDismissedBuild(version);
  const next=new URL(location.href);
@@ -247,7 +248,10 @@ async function checkVersion(){
   const data=await response.json();
   const latest=String(data?.buildId||"").trim();
   if(!/^\d+\.\d+\.\d+$/.test(latest))return;
-  if(latest===localVersion){cleanUpdateParameters();return;}
+  if(latest===localVersion){
+   window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version:latest}}));
+   cleanUpdateParameters();return;
+  }
   const details=await releaseDetailsForVersion(latest);
   notifyUpdate("update","Pembaruan ARYANZZ "+latest+" tersedia",
    "Versi baru siap dipasang. Buka pusat notifikasi untuk membaca apa yang diperbaiki, fungsi yang terdampak, lalu pilih Pasang pembaruan.",
@@ -259,7 +263,11 @@ async function checkVersion(){
 }
 window.addEventListener("aryanzz:update-install",event=>{
  const version=String(event.detail?.version||"");
- if(!/^\d+\.\d+\.\d+$/.test(version)||version===localVersion)return;
+ if(!/^\d+\.\d+\.\d+$/.test(version))return;
+ if(version===localVersion){
+  window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version}}));
+  return;
+ }
  if(updating)return;
  notifyUpdate("update","Pemasangan pembaruan dimulai","Versi "+version+" sedang dipasang. Unduhan yang sedang berjalan akan diselesaikan sebelum halaman dimuat ulang.","installing-"+version,["Pemasangan berlangsung di latar belakang; tidak ada popup yang menutupi halaman."]);
  void startUpdate(version);
