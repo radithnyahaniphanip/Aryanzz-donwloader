@@ -32,6 +32,15 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
 public class PlayerActivity extends Activity {
     private static final String PREFS = "aryanzz_tube_preferences";
     private static final int BG = Color.rgb(8, 11, 18);
@@ -54,6 +63,7 @@ public class PlayerActivity extends Activity {
     private boolean inFullscreen = false;
     private int videoHeight;
     private LinearLayout root, toolbar, details, actionRow;
+    private TextView saveButton, likeButton;
     private FrameLayout playerFrame;
     private WebView webView;
     private View fullscreenView;
@@ -181,6 +191,12 @@ public class PlayerActivity extends Activity {
             }
         });
         playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        if (isShorts) {
+            TextView more = button("⋮", this::showMoreActions, false);
+            FrameLayout.LayoutParams moreParams = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.RIGHT | Gravity.BOTTOM);
+            moreParams.setMargins(0, 0, dp(14), dp(24));
+            playerFrame.addView(more, moreParams);
+        }
         root.addView(playerFrame, isShorts ? new LinearLayout.LayoutParams(-1, 0, 1)
                 : new LinearLayout.LayoutParams(-1, videoHeight));
 
@@ -209,12 +225,38 @@ public class PlayerActivity extends Activity {
         addEpisodeNavigation();
 
         actionRow = new LinearLayout(this);
-        actionRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView save = button(isSaved() ? "✓  Tersimpan" : "＋  Simpan", this::toggleSaved, true);
-        actionRow.addView(save, new LinearLayout.LayoutParams(0, dp(44), 1));
-        TextView note = button("Catatan", this::editNote, false);
-        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(0, dp(44), 1);
-        noteParams.leftMargin = dp(8);
+        actionRow.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout primaryActions = new LinearLayout(this);
+        primaryActions.setGravity(Gravity.CENTER_VERTICAL);
+        saveButton = button(isSaved() ? "✓  Tersimpan" : "＋  Simpan", this::toggleSaved, true);
+        primaryActions.addView(saveButton, new LinearLayout.LayoutParams(0, dp(42), 1));
+        likeButton = button(isLikedLocally() ? "♥  Suka lokal" : "♡  Suka lokal", this::toggleLocalLike, false);
+        LinearLayout.LayoutParams likeParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        likeParams.leftMargin = dp(7);
+        primaryActions.addView(likeButton, likeParams);
+        TextView comments = button("💬  Komentar", this::showComments, false);
+        LinearLayout.LayoutParams commentsParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        commentsParams.leftMargin = dp(7);
+        primaryActions.addView(comments, commentsParams);
+        actionRow.addView(primaryActions);
+
+        LinearLayout secondaryActions = new LinearLayout(this);
+        secondaryActions.setGravity(Gravity.CENTER_VERTICAL);
+        TextView quality = button("Kualitas", this::showQualityPicker, false);
+        secondaryActions.addView(quality, new LinearLayout.LayoutParams(0, dp(40), 1));
+        TextView offline = button("Unduh offline", this::showOfflineDownloadInfo, false);
+        LinearLayout.LayoutParams offlineParams = new LinearLayout.LayoutParams(0, dp(40), 1);
+        offlineParams.leftMargin = dp(7);
+        secondaryActions.addView(offline, offlineParams);
+        TextView report = button("Laporkan", this::showReportDialog, false);
+        LinearLayout.LayoutParams reportParams = new LinearLayout.LayoutParams(0, dp(40), 1);
+        reportParams.leftMargin = dp(7);
+        secondaryActions.addView(report, reportParams);
+        actionRow.addView(secondaryActions);
+
+        TextView note = button("Catatan pribadi", this::editNote, false);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, dp(38));
+        noteParams.topMargin = dp(7);
         actionRow.addView(note, noteParams);
         details.addView(actionRow);
 
@@ -387,6 +429,192 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    private boolean isLikedLocally() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("tube_local_like_" + videoId, false);
+    }
+
+    private void toggleLocalLike() {
+        boolean liked = !isLikedLocally();
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("tube_local_like_" + videoId, liked).apply();
+        if (likeButton != null) likeButton.setText(liked ? "♥  Suka lokal" : "♡  Suka lokal");
+        toast(liked ? "Suka lokal disimpan di perangkat ini; belum mengubah like YouTube." : "Suka lokal dibatalkan.");
+    }
+
+    private void showMoreActions() {
+        String[] actions = new String[]{
+                isLikedLocally() ? "Batal suka lokal" : "Suka lokal",
+                "Komentar",
+                "Kualitas video",
+                isSaved() ? "Hapus dari koleksi" : "Simpan ke koleksi",
+                "Unduh offline",
+                "Laporkan"
+        };
+        new AlertDialog.Builder(this).setTitle("Aksi video").setItems(actions, (dialog, which) -> {
+            switch (which) {
+                case 0: toggleLocalLike(); break;
+                case 1: showComments(); break;
+                case 2: showQualityPicker(); break;
+                case 3: toggleSaved(); break;
+                case 4: showOfflineDownloadInfo(); break;
+                case 5: showReportDialog(); break;
+            }
+        }).show();
+    }
+
+    private void showQualityPicker() {
+        if (webView == null) return;
+        String script = "(function(){try{return JSON.stringify(window.player&&player.getAvailableQualityLevels?player.getAvailableQualityLevels():[])}catch(e){return '[]'}})()";
+        webView.evaluateJavascript(script, value -> {
+            List<String> levels = new ArrayList<>();
+            try {
+                Object decoded = new org.json.JSONTokener(value == null ? "[]" : value).nextValue();
+                JSONArray available = new JSONArray(String.valueOf(decoded));
+                for (int i = 0; i < available.length(); i++) {
+                    String level = available.optString(i, "");
+                    if (!level.isEmpty() && !levels.contains(level)) levels.add(level);
+                }
+            } catch (Exception ignored) {}
+            List<String> names = new ArrayList<>();
+            List<String> values = new ArrayList<>();
+            names.add("Otomatis");
+            values.add("default");
+            for (String level : levels) {
+                String label;
+                switch (level) {
+                    case "hd2160": label = "4K · 2160p"; break;
+                    case "hd1440": label = "2K · 1440p"; break;
+                    case "hd1080": label = "Full HD · 1080p"; break;
+                    case "hd720": label = "HD · 720p"; break;
+                    case "large": label = "480p"; break;
+                    case "medium": label = "360p"; break;
+                    case "small": label = "240p"; break;
+                    case "tiny": label = "144p"; break;
+                    case "highres": label = "Kualitas tertinggi yang tersedia"; break;
+                    default: label = level;
+                }
+                if (!values.contains(level)) { values.add(level); names.add(label); }
+            }
+            if (levels.isEmpty()) {
+                new AlertDialog.Builder(this).setTitle("Kualitas video")
+                        .setMessage("YouTube belum memberikan daftar kualitas untuk video ini. Pemutar tetap menggunakan kualitas otomatis.")
+                        .setPositiveButton("Tutup", null).show();
+                return;
+            }
+            new AlertDialog.Builder(this).setTitle("Pilih kualitas video")
+                    .setItems(names.toArray(new String[0]), (dialog, which) -> {
+                        String selected = values.get(which);
+                        String command = "try{if(window.player&&player.setPlaybackQuality)player.setPlaybackQuality(" +
+                                JSONObject.quote(selected) + ")}catch(e){}";
+                        webView.evaluateJavascript(command, null);
+                        toast("Permintaan kualitas: " + names.get(which) + ". Ketersediaan akhir mengikuti YouTube.");
+                    }).show();
+        });
+    }
+
+    private void showComments() {
+        AlertDialog loading = new AlertDialog.Builder(this)
+                .setTitle("Komentar")
+                .setMessage("Memuat komentar publik YouTube…")
+                .setNegativeButton("Tutup", null).create();
+        loading.show();
+        new Thread(() -> {
+            JSONObject result = null;
+            String error = "";
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL("https://aryanzz-donwloader.aryanz.workers.dev/api/youtube/comments?videoId=" + videoId);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(10000);
+                connection.setRequestProperty("Accept", "application/json");
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+                if (stream != null) {
+                    StringBuilder body = new StringBuilder();
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) body.append(line);
+                    }
+                    result = new JSONObject(body.toString());
+                }
+                if (result == null || !result.optBoolean("ok", false)) {
+                    error = result == null ? "Komentar tidak dapat dimuat." : result.optString("error", "Komentar tidak tersedia.");
+                }
+            } catch (Exception exception) {
+                error = "Koneksi komentar gagal. Periksa internet lalu coba lagi.";
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            JSONObject finalResult = result;
+            String finalError = error;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (loading.isShowing()) loading.dismiss();
+                if (finalResult == null || !finalResult.optBoolean("ok", false)) {
+                    new AlertDialog.Builder(this).setTitle("Komentar belum tersedia")
+                            .setMessage(finalError).setPositiveButton("Tutup", null).show();
+                    return;
+                }
+                showCommentsResult(finalResult);
+            });
+        }, "TubeComments").start();
+    }
+
+    private void showCommentsResult(JSONObject result) {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(12), dp(8), dp(12), dp(8));
+        JSONArray comments = result.optJSONArray("comments");
+        if (comments == null || comments.length() == 0) {
+            list.addView(text("Belum ada komentar publik untuk video ini.", 13, Color.LTGRAY, false));
+        } else {
+            for (int i = 0; i < comments.length(); i++) {
+                JSONObject item = comments.optJSONObject(i);
+                if (item == null) continue;
+                LinearLayout card = new LinearLayout(this);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setPadding(dp(10), dp(9), dp(10), dp(9));
+                card.setBackground(rounded(PANEL, 12));
+                TextView author = text(item.optString("author", "Pengguna YouTube"), 12, Color.WHITE, true);
+                card.addView(author);
+                TextView body = text(item.optString("text", ""), 12, Color.rgb(218, 226, 239), false);
+                body.setPadding(0, dp(5), 0, dp(5));
+                card.addView(body);
+                card.addView(text("♥ " + item.optInt("likeCount", 0) + "  ·  ↩ " + item.optInt("replyCount", 0), 10, Color.rgb(155, 174, 200), false));
+                LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+                cardParams.bottomMargin = dp(8);
+                list.addView(card, cardParams);
+            }
+        }
+        scroll.addView(list);
+        new AlertDialog.Builder(this).setTitle("Komentar · " + result.optInt("total", 0))
+                .setView(scroll).setPositiveButton("Tutup", null).show();
+    }
+
+    private void showOfflineDownloadInfo() {
+        new AlertDialog.Builder(this).setTitle("Unduh offline")
+                .setMessage("Untuk video YouTube, ARYANZZ dapat menyimpan video ke koleksi, tetapi tidak dapat mengunduh file video melalui API resmi YouTube. Pemutaran offline YouTube harus memakai fitur resmi YouTube. Unduhan file hanya dapat ditambahkan untuk sumber yang secara eksplisit mengizinkan pengunduhan.")
+                .setPositiveButton("Simpan ke koleksi", (dialog, which) -> toggleSaved())
+                .setNegativeButton("Tutup", null).show();
+    }
+
+    private void showReportDialog() {
+        String[] reasons = new String[]{"Spam atau penipuan", "Konten menyesatkan", "Konten tidak pantas", "Masalah pemutaran", "Informasi lain"};
+        new AlertDialog.Builder(this).setTitle("Laporkan masalah video")
+                .setItems(reasons, (dialog, which) -> {
+                    String reason = reasons[which];
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("tube_report_" + videoId, reason)
+                            .putLong("tube_report_time_" + videoId, System.currentTimeMillis()).apply();
+                    new AlertDialog.Builder(this).setTitle("Laporan dicatat")
+                            .setMessage("Alasan \"" + reason + "\" disimpan sebagai laporan lokal ARYANZZ. Laporan ini belum dikirim ke YouTube.")
+                            .setPositiveButton("Tutup", null).show();
+                }).show();
+    }
+
     private JSONArray savedArray() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         try { return new JSONArray(prefs.getString("saved_videos", "[]")); }
@@ -423,9 +651,7 @@ public class PlayerActivity extends Activity {
         }
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("saved_videos", next.toString()).apply();
         toast(removed ? "Video dihapus dari koleksi." : "Video disimpan.");
-        if (actionRow != null && actionRow.getChildCount() > 0) {
-            ((TextView) actionRow.getChildAt(0)).setText(removed ? "＋  Simpan" : "✓  Tersimpan");
-        }
+        if (saveButton != null) saveButton.setText(removed ? "＋  Simpan" : "✓  Tersimpan");
     }
 
     private String savedNote() {

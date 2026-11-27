@@ -696,3 +696,36 @@ assert.ok(channelActivity.includes("setOnScrollChangeListener") && channelActivi
 assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab)) {'),
   "Shorts must not leak into the channel Videos tab");
 
+
+
+// User-reported visual and player regressions: never crop source thumbnails,
+// keep Shorts in a full-width vertical feed, and expose real player actions.
+assert.ok(app.includes("ImageView.ScaleType.FIT_CENTER") && app.includes("private void addShortsGrid(List<Video> list)"),
+  "Home and Shorts thumbnails must preserve the complete source frame");
+const shortsGridStart = app.indexOf("private void addShortsGrid(List<Video> list)");
+const shortsGridEnd = app.indexOf("private LinearLayout shortsTile(", shortsGridStart);
+const shortsGrid = app.slice(shortsGridStart, shortsGridEnd);
+assert.ok(shortsGridStart >= 0 && shortsGridEnd > shortsGridStart
+  && shortsGrid.includes("for (int i = 0; i < list.size(); i++)")
+  && !shortsGrid.includes("i += 2"),
+  "Shorts must render as a one-column vertical feed, not a two-column gallery");
+assert.ok(channelActivity.includes("if (shorts)") && channelActivity.includes("ImageView.ScaleType.FIT_CENTER")
+  && channelActivity.includes("shortTile ? availableWidth : availableWidth / 2"),
+  "Channel Shorts must use full-width vertical cards and preserve thumbnails");
+assert.ok(app.includes('"avatar_size_dp"') && app.includes("Ukuran foto profil"),
+  "Personalization Studio must let users size their profile avatar");
+assert.ok(player.includes("showComments()") && player.includes("/api/youtube/comments?videoId=")
+  && player.includes("showQualityPicker()") && player.includes("getAvailableQualityLevels")
+  && player.includes("showReportDialog()") && player.includes("showOfflineDownloadInfo()"),
+  "Player must expose comments, available YouTube quality, report and offline guidance actions");
+const episodeLoaderStart = donghuaEpisodes.indexOf("private void loadEpisodes(boolean append)");
+const episodeLoaderEnd = donghuaEpisodes.indexOf("private void renderSeriesHeader(", episodeLoaderStart);
+const episodeLoader = donghuaEpisodes.slice(episodeLoaderStart, episodeLoaderEnd);
+assert.ok(episodeLoaderStart >= 0 && episodeLoaderEnd > episodeLoaderStart
+  && !episodeLoader.includes('!episode.optBoolean("embeddable", false)'),
+  "Episode catalog must not silently hide region-limited or premium entries");
+
+assert.ok(donghuaApi.includes("function completeEpisodeCatalog") &&
+  donghuaApi.includes("Sumber resmi belum ditemukan") &&
+  donghuaApi.includes('availability: "source_not_found"'),
+  "Anime and Donghua detail must retain the declared episode count and mark missing official sources honestly");
