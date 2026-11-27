@@ -109,7 +109,7 @@ try {
   assert.equal(fallback.fallbackUsed, true);
   assert.equal(fallback.query, "podcast Indonesia full episode");
   assert.equal(fallback.results[0].title, "Video Populer Indonesia - Feed Fallback Test");
-  assert.equal(fallback.continuation, "aryanzz-home-feed:1");
+  assert.equal(fallback.continuation, "aryanzz-home-feed:1:1");
   assert.equal(fallback.hasMore, true);
   allowPopularFallback = false;
 
@@ -122,7 +122,7 @@ try {
   assert.equal(fallbackNext.ok, true);
   assert.equal(fallbackNext.query, "dokumenter Indonesia lengkap");
   assert.equal(fallbackNext.results[0].title, "Video Lucu Indonesia - Feed Fallback Test");
-  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:2");
+  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:2:1");
   allowVideoLucu = false;
 
   allowLoopedVideoLucu = true;
@@ -134,7 +134,7 @@ try {
   assert.equal(fallbackLoop.ok, true);
   assert.equal(fallbackLoop.query, "gameplay Indonesia full episode", "The fallback cursor must wrap around the category list after the final category");
   assert.equal(fallbackLoop.results[0].title, "Video Lucu Indonesia - Feed Fallback Loop Test");
-  assert.equal(fallbackLoop.continuation, "aryanzz-home-feed:12");
+  assert.equal(fallbackLoop.continuation, "aryanzz-home-feed:12:1");
   assert.equal(fallbackLoop.hasMore, true);
   allowLoopedVideoLucu = false;
 
@@ -149,7 +149,7 @@ try {
   assert.equal(skippedEmptyBatch.ok, true);
   assert.equal(skippedEmptyBatch.query, "travel vlog Indonesia full");
   assert.equal(skippedEmptyBatch.results[0].title, "Travel Indonesia - Feed Fallback Skip Test");
-  assert.equal(skippedEmptyBatch.continuation, "aryanzz-home-feed:7");
+  assert.equal(skippedEmptyBatch.continuation, "aryanzz-home-feed:7:1");
   allowTravelFallback = false;
 
   // If browse, InnerTube search, YouTube HTML, Piped and Invidious all fail,
@@ -220,7 +220,7 @@ try {
   assert.equal(freeFallback.results[0].duration, 754, "Public-search duration labels must be normalized to seconds for long-form video cards");
   assert.equal(freeFallback.results[0].durationSeconds, 754, "Home cards must expose verified duration seconds to Android and live QA");
   assert.ok(freeFallback.results.every(item => item.durationSeconds > 180 && !item.isShort), "Home must exclude Shorts and unknown-duration videos");
-  assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
+  assert.equal(freeFallback.continuation, "aryanzz-home-feed:1:1");
 
   // A browse page containing only Shorts and sub-three-minute clips must
   // fall through to a long-form search result instead of polluting Home.
