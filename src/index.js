@@ -4262,20 +4262,34 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
     for (let offset = 0; offset < 8 && pageIndex + offset < YOUTUBE_HOME_TRENDING_CATEGORIES.length; offset++) {
       const currentIndex = pageIndex + offset;
       const categoryId = YOUTUBE_HOME_TRENDING_CATEGORIES[currentIndex];
-      const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
-      endpoint.searchParams.set("part", "snippet,contentDetails,status");
-      endpoint.searchParams.set("chart", "mostPopular");
-      endpoint.searchParams.set("regionCode", "ID");
-      endpoint.searchParams.set("maxResults", "50");
-      if (categoryId) endpoint.searchParams.set("videoCategoryId", categoryId);
-      endpoint.searchParams.set("key", apiKey);
-
-      const response = await fetch(endpoint.href, {
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(9000),
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => null);
+      let response = null;
+      let data = null;
+      let lastNetworkError = null;
+      for (const host of ["youtube.googleapis.com", "www.googleapis.com"]) {
+        const endpoint = new URL("https://" + host + "/youtube/v3/videos");
+        endpoint.searchParams.set("part", "snippet,contentDetails,status");
+        endpoint.searchParams.set("chart", "mostPopular");
+        endpoint.searchParams.set("regionCode", "ID");
+        endpoint.searchParams.set("maxResults", "50");
+        if (categoryId) endpoint.searchParams.set("videoCategoryId", categoryId);
+        endpoint.searchParams.set("key", apiKey);
+        try {
+          response = await fetch(endpoint.href, {
+            headers: { accept: "application/json", "user-agent": "ARYANZZ-Tube/1.0" },
+            signal: AbortSignal.timeout(6500),
+            cache: "no-store"
+          });
+          data = await response.json().catch(() => null);
+          break;
+        } catch (error) {
+          lastNetworkError = error;
+        }
+      }
+      if (!response) {
+        const causeCode = String(lastNetworkError?.cause?.code || lastNetworkError?.name || "error")
+          .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
+        return { ok: false, diagnostic: "network_" + causeCode };
+      }
       if (!response.ok || !Array.isArray(data?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("videos", response.status, data) };
 
       const candidateResults = data.items.map(item => {
