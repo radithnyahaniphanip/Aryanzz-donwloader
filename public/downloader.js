@@ -2810,14 +2810,17 @@ function socialNetworkPlan(selected=0){
       header.append(details);
       box.append(header);
       if(imageGallery){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
-      if(isYouTube){
-        const audioPreview=(info.formats||[]).find(item=>item.mode==="audio"&&item.previewUrl&&item.verified===true);
+      const audioPreview=(info.formats||[]).find(item=>
+        item?.mode==="audio"&&item?.previewUrl&&item?.verified===true
+      );
+      if(audioPreview||requestedMediaMode==="audio"){
         const playerHost=make("div","ary-youtube-audio-player");
-        window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,url.href,{
-          title:info.title||"Audio YouTube",platform:"YouTube",thumbnail:info.thumbnail,
+        const playerSource=audioPreview?.previewUrl||url.href;
+        const mounted=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,playerSource,{
+          title:info.title||"Audio",platform:platformName(url),thumbnail:info.thumbnail,
           verified:!!audioPreview,previewUrl:audioPreview?.previewUrl
         });
-        box.append(playerHost);
+        if(mounted)box.append(playerHost);
       }
       if(!isYouTube){
         const previewCandidates=(info.formats||[])
