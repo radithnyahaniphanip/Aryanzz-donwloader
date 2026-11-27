@@ -3049,8 +3049,7 @@ public class MainActivity extends ComponentActivity {
                 }
                 int added = 0;
                 for (Video video : results) {
-                    if (video == null || video.id == null || video.id.isEmpty()) continue;
-                    if (video.shorts) continue;
+                    if (!isVerifiedLongFormVideo(video) || video.id == null || video.id.isEmpty()) continue;
                     if (homeVideoIds.add(video.id)) {
                         homeVideos.add(video);
                         added++;
@@ -3075,10 +3074,15 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
+    private boolean isVerifiedLongFormVideo(Video video) {
+        if (video == null || video.shorts) return false;
+        return parseDurationSeconds(video.duration) > 180;
+    }
+
     private boolean hasLongFormVideos(List<Video> list) {
         if (list == null) return false;
         for (Video video : list) {
-            if (video != null && !video.shorts) return true;
+            if (isVerifiedLongFormVideo(video)) return true;
         }
         return false;
     }
