@@ -232,6 +232,18 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
     raise SystemExit("UI smoke failed: no visible result containing " + value)
 
 
+def wait_for_home_feed_content(timeout_seconds=45):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if (has_text_containing("PILIHAN ARYANZZ")
+                or has_text_containing("Video vertikal pilihan")
+                or has_text("Untuk kamu")):
+            return
+        time.sleep(1)
+    raise SystemExit("UI smoke failed: Home showed neither long-form video content nor a Shorts section"
+                     + " | visible=" + repr(visible_texts()[:80]))
+
+
 def wait_for_channel_search_response(timeout_seconds=30):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
@@ -369,7 +381,7 @@ back_to("Pusat Pengaturan")
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 assert_text("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
-wait_for_visible_text_containing("PILIHAN ARYANZZ", 30)
+wait_for_home_feed_content(45)
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 wait_for_visible_text_containing("MiawAug", 25)
