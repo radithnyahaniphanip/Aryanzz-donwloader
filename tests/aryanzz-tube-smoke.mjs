@@ -239,6 +239,9 @@ assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && ani
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(!app.includes("openExternalVideo") && !app.includes('setPositiveButton("Buka YouTube"'), "Tube must not redirect to the YouTube app/browser when embedded playback is unavailable");
+assert.ok(app.includes("Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.") && app.includes('setPositiveButton("Mengerti", null)'), "Made-for-kids and non-embeddable videos must show an in-app unavailable state");
+assert.ok(player.includes("request.isForMainFrame()") && player.includes("webView.reload()") && !player.includes("Intent.ACTION_VIEW"), "Player must block external top-level navigation and retry in-app");
 assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show redundant external YouTube actions");
 assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Native Media3 player must remain available for authorized direct media");
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native Media3 player must recognize HLS, DASH and MP4");
