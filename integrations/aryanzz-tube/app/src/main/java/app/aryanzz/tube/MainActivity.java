@@ -1583,9 +1583,9 @@ public class MainActivity extends ComponentActivity {
 
     private void showSettings() {
         sectionTitle("Pengaturan", null);
-        body.addView(action("‹  Pusat", surface(), accent(), () -> renderTab("hub")), lp(-1, 38));
+        addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> renderTab("profile"));
 
-        sectionTitle("Tema", null);
+        sectionTitle("Tampilan · Tema", null);
         LinearLayout themes = row();
         String currentTheme = prefs.getString("theme", "dark");
         themes.addView(action("Gelap", "dark".equals(currentTheme) ? accent() : surface(),
@@ -1659,7 +1659,7 @@ public class MainActivity extends ComponentActivity {
             public void onStopTrackingTouch(SeekBar bar) { renderTab("settings"); }
         });
         body.addView(slider, lp(-1, 42));
-        sectionTitle("Performa", null);
+        sectionTitle("Pemutaran & performa", null);
         addSettingsToggle("Animasi antarmuka", "Transisi halus; dapat dimatikan kapan saja.", "motion_enabled");
         addSettingsToggle("Mode Lite", "Mengurangi elemen bergerak dan mematikan pramuat Shorts.", "tube_lite_mode");
         addSettingsToggle("Hemat baterai", "Mematikan animasi, pramuat Shorts, dan putar otomatis.", "tube_battery_saver");
@@ -1673,6 +1673,9 @@ public class MainActivity extends ComponentActivity {
         previews.addView(action("Preview baterai", surface(), accent(), () -> showModePreview(true)), batteryPreviewLp);
         body.addView(previews, lp(-1, 40));
 
+        sectionTitle("Privasi & pembaruan", null);
+        addProfileMenu("Kebijakan privasi", "Informasi penggunaan data", this::openPrivacyPage);
+        addProfileMenu("Periksa pembaruan", "Cari APK terbaru", () -> checkForUpdates(true));
         body.addView(label(BuildConfig.VERSION_NAME + "  ·  build " + BuildConfig.VERSION_CODE,
                 10, secondaryText(), false), lp(-1, 26));
     }
