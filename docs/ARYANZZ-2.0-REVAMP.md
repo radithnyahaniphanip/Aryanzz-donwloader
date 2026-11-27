@@ -1,7 +1,8 @@
 # ARYANZZ 2.0 — Full Revamp Work Plan
 
-Status: foundation implementation in progress
-Branch: revamp/aryanzz-2-0-foundation
+Status: unified revamp candidate implemented; production release remains gated
+Branch: revamp/aryanzz-unified-workspace-2026-11
+Pull request: #466 (open, not merged)
 
 ## Product goals
 
@@ -67,10 +68,23 @@ A feature is not complete merely because its button exists. Before release:
 6. Verify no credits are charged on failed AI inference and that refunds are reflected.
 7. Deploy only after the relevant gates pass; report any tests that require owner secrets, physical hardware, or a licensed source as pending rather than passed.
 
-## Current foundation slice
+## Verified progress snapshot — 2026-11-28
 
-- Replace Tube's external YouTube fallback with an in-app unavailable/retry state.
-- Prevent top-level WebView navigation away from the ARYANZZ player.
-- Remove external handoff links from audio title-search results and Music Finder.
-- Keep official Spotify/YouTube/SoundCloud embeds where supported.
-- Surface the backend's real AI pipeline stages in the thinking indicator.
+The following checks completed successfully on the current pull-request branch:
+- Manual JavaScript syntax validation.
+- Release smoke suite and the targeted AI, auth, membership, media, and regression suites.
+- Android release APK build using the configured stable signing keystore; APK signature and package identity checks passed.
+- Android emulator installation, launch, and ARYANZZ Tube navigation/search smoke test.
+- Live production YouTube Home-feed probe, including metadata-based duration verification, thumbnail loading, pagination, and public video search.
+- Cloudflare Workers preview build for this branch.
+
+The Android workflow produced a signed APK artifact named `aryanzz-tube-apk` (14-day retention). The workflow did not publish a public GitHub Release because this build was triggered by a pull request, not by `main`.
+
+### Remaining release gates
+- The pull request has not been merged, so the production Worker has not been deployed from this candidate.
+- Google OAuth still returns `403 access_denied` for accounts that are not allowed by the consent-screen audience. The project owner must add the intended account under Google Auth Platform → Audience → Test users while the app is in Testing, or complete the required public OAuth verification/publishing steps. The Android OAuth client must match package `app.aryanzz.tube` and the stable signing SHA-1 documented below.
+- Physical-device checks on the user's Android phones are still required; emulator QA does not prove Google account authorization on every device.
+- Live MP4/MP3 transfer probes were skipped in this CI run. A public, licensed test source and an end-to-end browser download check are still required before claiming those paths are production-verified.
+- Anime/Donghua episode availability and playback remain dependent on distributor rights, regional availability, and provider embed support.
+- The user-facing production release and in-app update feed remain pending until the production branch workflow runs successfully.
+
