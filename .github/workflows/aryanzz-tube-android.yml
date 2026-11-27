@@ -10,6 +10,7 @@ on:
       - "tests/live-donghua-smoke.mjs"
       - "tests/live-youtube-home-feed-smoke.mjs"
       - "tests/youtube-channel-smoke.mjs"
+      - "tests/youtube-comments-channel-tabs-smoke.mjs"
       - "tests/youtube-search-smoke.mjs"
       - "tests/youtube-home-feed-smoke.mjs"
       - "src/donghua-catalog.js"
@@ -24,6 +25,7 @@ on:
       - "tests/live-donghua-smoke.mjs"
       - "tests/live-youtube-home-feed-smoke.mjs"
       - "tests/youtube-channel-smoke.mjs"
+      - "tests/youtube-comments-channel-tabs-smoke.mjs"
       - "tests/youtube-search-smoke.mjs"
       - "tests/youtube-home-feed-smoke.mjs"
       - "src/donghua-catalog.js"
@@ -66,6 +68,7 @@ jobs:
           # Live provider checks run in the Cloudflare release workflow after deployment; do not race the old production Worker here.
           node tests/youtube-home-feed-smoke.mjs
           node tests/youtube-channel-smoke.mjs
+          node tests/youtube-comments-channel-tabs-smoke.mjs
           node tests/youtube-search-smoke.mjs
           node tests/tube-watch-party-smoke.mjs
       - name: Prepare stable release or fallback debug signing
