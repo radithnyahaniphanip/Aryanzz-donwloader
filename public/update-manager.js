@@ -3,64 +3,15 @@
 const meta=document.querySelector('meta[name="aryanzz-build-id"]');
 const localVersion=String(meta?.content||"").trim();
 const dismissedKey="aryanzz:update-dismissed-build:v1";
-const snoozeKey="aryanzz:update-snooze-until:v3";
-const FREE_STEP_KEY="aryanzz:update-free-snooze-step:v1";
 // Small health endpoint only; no file download until a visitor chooses to update.
 const CHECK_EVERY_MS=20*60*1000;
 let lastVersionCheck=0;
 let checking=false,updating=false,currentNotice=null,lastProgress=null;
-function readDismissedBuild(){
- try{return String(localStorage.getItem(dismissedKey)||"")}catch{}
- try{const match=document.cookie.match(/(?:^|;\s*)aryanzz_update_dismissed=([^;]*)/);return match?decodeURIComponent(match[1]):""}catch{return ""}
-}
 function rememberDismissedBuild(version){
  let stored=false;
  try{localStorage.setItem(dismissedKey,version);stored=localStorage.getItem(dismissedKey)===version}catch{}
  if(!stored){try{document.cookie="aryanzz_update_dismissed="+encodeURIComponent(version)+"; Max-Age=63072000; Path=/; Secure; SameSite=Lax"}catch{}}
  return stored;
-}
-function snoozedUntil(){
- try{return Math.max(0,Number(localStorage.getItem(snoozeKey)||0)||0)}catch{return 0}
-}
-function freeStep(){
- try{return Math.max(0,Math.min(68,Math.floor(Number(localStorage.getItem(FREE_STEP_KEY)||0)||0)))}catch{return 0}
-}
-function saveFreeStep(step){
- try{localStorage.setItem(FREE_STEP_KEY,String(Math.max(0,Math.min(68,step))))}catch{}
-}
-function freeSnoozeMinutes(step=freeStep()){return Math.min(23*60,20*(Math.max(0,step)+1))}
-function durationLabel(ms){
- if(ms<60*60*1000)return Math.round(ms/60000)+" menit";
- if(ms<24*60*60*1000){
-  const minutes=Math.round(ms/60000),hours=Math.floor(minutes/60),rest=minutes%60;
-  return rest?hours+" jam "+rest+" menit":hours+" jam";
- }
- return Math.round(ms/86400000)+" hari";
-}
-async function notificationPolicy(){
- // Membership must be verified server-side before weekly privileges apply.
- try{
-  const response=await fetch("/api/membership/me",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)});
-  if(response.ok){
-   const m=(await response.json()).membership||{};
-   if(m.status==="active"&&(!m.expiresAt||Number(m.expiresAt)>Date.now())){
-    if(m.billingPeriod==="weekly"){
-     const days=({starter:2,pro:4,ultra:10,max:20})[String(m.tier||"").toLowerCase()];
-     if(days)return {ms:days*86400000,label:days+" hari",free:false};
-    }
-    // No change to the existing policy for monthly/yearly subscribers.
-    return {ms:3*86400000,label:"3 hari",free:false};
-   }
-  }
- }catch{}
- const minutes=freeSnoozeMinutes();
- return {ms:minutes*60000,label:durationLabel(minutes*60000),free:true,step:freeStep()};
-}
-function setSnooze(policy){
- if(!policy||!Number.isFinite(policy.ms)||policy.ms<=0)return;
- const until=Date.now()+policy.ms;
- try{localStorage.setItem(snoozeKey,String(until))}catch{}
- if(policy.free)saveFreeStep((policy.step??freeStep())+1);
 }
 function notifyUpdate(type,title,body,id,details,action){
  try{
