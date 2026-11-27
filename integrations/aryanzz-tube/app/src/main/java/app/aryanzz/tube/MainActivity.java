@@ -767,6 +767,15 @@ public class MainActivity extends ComponentActivity {
         animateEntrance(tile, row.getChildCount() - 1);
     }
 
+    private void sectionTitle(String title, String subtitle) {
+        body.addView(label(title, 22, primaryText(), true), lp(-1, -2));
+        if (subtitle != null && !subtitle.trim().isEmpty()) {
+            TextView sub = label(subtitle, 12, secondaryText(), false);
+            sub.setPadding(0, dp(3), 0, dp(10));
+            body.addView(sub);
+        }
+    }
+
     private void showHome() {
         if (!activeSearchQuery.isEmpty()) {
             showSearch();
