@@ -1287,7 +1287,7 @@ try{
   const dynamicProxy=new URL(dynamicData.instance).hostname.endsWith("kavin.rocks")?"https://pipedproxy-bom.kavin.rocks":"https://pipedproxy.example.org";
   const dynamicFileUrl="https://aryanzz.example/api/youtube/hybrid/file?url="+encodeURIComponent(dynamicProxy+"/videoplayback?itag=18&sig=test")+"&ext=mp4&title=Dynamic%20Piped&instance="+encodeURIComponent(dynamicData.instance);
   const dynamicFile=await worker.fetch(new Request(dynamicFileUrl),{});
-  assert.equal(dynamicFile.status,200);
+  assert.equal(dynamicFile.status,200,"Dynamic Piped file rejected: "+await dynamicFile.clone().text()+"; trusted API instance="+dynamicData.instance+"; selected media URL="+dynamicProxy);
   assert.equal((await dynamicFile.arrayBuffer()).byteLength,4);
   console.log("✔ Dynamic Piped instance, sibling media proxy and M4A audio are supported");
 
