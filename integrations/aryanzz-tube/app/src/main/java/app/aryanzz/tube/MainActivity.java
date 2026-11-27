@@ -1696,7 +1696,7 @@ public class MainActivity extends ComponentActivity {
             shortsLoaded = true;
         } else {
             shortsLoaded = false;
-            if (!homeVideos.isEmpty()) loadShortsFeed();
+            loadShortsFeed();
         }
         if (homeSwipeRefresh != null) homeSwipeRefresh.setRefreshing(false);
         applySystemBars();
@@ -2727,6 +2727,7 @@ public class MainActivity extends ComponentActivity {
 
     private void loadPopular() {
         loadHomeFeedPage(false);
+        loadShortsFeed();
     }
 
     private void refreshHomeFeed() {
@@ -2739,6 +2740,7 @@ public class MainActivity extends ComponentActivity {
         shortsVideos.clear();
         shortsLoaded = false;
         loadHomeFeedPage(false);
+        loadShortsFeed();
     }
 
     private void loadHomeFeedPage(boolean append) {
@@ -2794,6 +2796,27 @@ public class MainActivity extends ComponentActivity {
                     } catch (Exception fallbackError) {
                         errorMessage = safeMessage(fallbackError);
                     }
+                }
+            }
+
+            if (!append) {
+                boolean hasLongForm = false;
+                for (Video video : parsed) {
+                    if (video != null && !video.shorts) { hasLongForm = true; break; }
+                }
+                if (!hasLongForm) {
+                    try {
+                        List<Video> fallbackVideos = searchPublicVideos("video populer Indonesia");
+                        boolean fallbackHasLongForm = false;
+                        for (Video video : fallbackVideos) {
+                            if (video != null && !video.shorts) { fallbackHasLongForm = true; break; }
+                        }
+                        if (fallbackHasLongForm) {
+                            parsed = fallbackVideos;
+                            fallbackUsed = true;
+                            nextContinuation = "";
+                        }
+                    } catch (Exception ignored) {}
                 }
             }
 
