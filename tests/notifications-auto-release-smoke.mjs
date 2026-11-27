@@ -60,6 +60,8 @@ assert.ok(!updateManager.includes("aryanzzReleaseAnnouncement"),"No release popu
 assert.ok(notifications.includes('n.action?.type==="update-install"'),"Notification cards render the update action");
 assert.ok(notifications.includes("Pasang pembaruan"),"Users can install an update directly from notifications");
 assert.ok(notifications.includes('window.dispatchEvent(new CustomEvent("aryanzz:update-install"'),"Notification action triggers the update manager");
+assert.ok(notifications.includes('items.some(item=>item.action?.type==="update-install")'),"An actionable update suppresses the duplicate release digest");
+assert.ok(notifications.includes('startsWith("v2-update-")'),"The action card replaces an already-created action-less release digest");
 const config=readFileSync(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
 assert.ok(config.includes("fetch-depth: 180"),"Deployment has sufficient code history for changelog");
 const version=readFileSync(new URL("../scripts/build-version.mjs",import.meta.url),"utf8");
