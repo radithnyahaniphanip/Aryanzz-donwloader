@@ -92,7 +92,7 @@ public class DonghuaEpisodesActivity extends Activity {
         back.setOnClickListener(v -> finish());
         toolbar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
 
-        TextView title = label("DAFTAR EPISODE", 12, TEXT, true);
+        TextView title = label("anime".equals(catalogType) ? "Anime · Episode" : "Donghua · Episode", 16, TEXT, true);
         toolbar.addView(title, new LinearLayout.LayoutParams(0, dp(44), 1));
 
         TextView refresh = button("↻", 24);
@@ -101,7 +101,7 @@ public class DonghuaEpisodesActivity extends Activity {
         page.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
+        progress.setIndeterminate(true);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         progress.setVisibility(View.GONE);
         page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
@@ -118,7 +118,13 @@ public class DonghuaEpisodesActivity extends Activity {
     }
 
     private void loadEpisodes(boolean append) {
-        if (loading || mediaId == null || mediaId.isEmpty()) return;
+        if (loading) return;
+        if (mediaId == null || mediaId.isEmpty()) {
+            body.removeAllViews();
+            body.addView(label("Judul tidak ditemukan. Kembali ke katalog dan pilih judul lain.", 14, MUTED, false), lp(-1, -2));
+            body.addView(action("Kembali ke katalog", ACCENT, Color.WHITE, this::finish), lp(-1, 46));
+            return;
+        }
         loading = true;
         progress.setVisibility(View.VISIBLE);
         body.removeAllViews();
@@ -203,6 +209,14 @@ public class DonghuaEpisodesActivity extends Activity {
                     episodeGrid.setClipToPadding(false);
                     body.addView(episodeGrid, lp(-1, -2));
                     episodeRow = null;
+                    TextView order = action("Urutan: episode terlama", CARD, TEXT, () -> {
+                        java.util.Collections.reverse(episodeItems);
+                        episodeGrid.removeAllViews();
+                        episodeRow = null;
+                        for (JSONObject episode : episodeItems) addEpisode(episode);
+                    });
+                    order.setText("Balik urutan episode");
+                    body.addView(order, body.indexOfChild(episodeGrid), lp(-1, 44));
                     for (JSONObject episode : episodeItems) addEpisode(episode);
                 }
                 addOfficialProviderButtons(finalResult.optJSONArray("watchProviders"));
