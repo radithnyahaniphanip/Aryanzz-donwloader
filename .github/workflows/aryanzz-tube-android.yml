@@ -220,5 +220,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Katalog Anime dan Donghua diperluas dengan AniList; episode publik dari kanal distributor resmi dapat diputar di dalam aplikasi; pembaruan stabilitas dan sistem notifikasi update." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Beranda hanya menampilkan video panjang di bagian 16:9; video hingga tiga menit masuk ke Shorts vertikal; Shorts dimuat mandiri dan diputar layar penuh; thumbnail, pencarian YouTube, channel, pagination, durasi, metadata, dan animasi diperbaiki." --repo "$GITHUB_REPOSITORY"
           fi
