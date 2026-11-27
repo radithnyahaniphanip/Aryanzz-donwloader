@@ -613,7 +613,7 @@ assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("p
   && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
   "Shorts must have a dedicated page with independent first-page and continuation loading");
 assert.ok(app.includes('String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi"')
-  && content.includes("shortsContinuation = finalError.isEmpty()"),
+  && app.includes("shortsContinuation = finalError.isEmpty()"),
   "Shorts pagination must retain its cursor and offer retry when a continuation request fails");
 const homeLoaderStart = app.indexOf("private void loadHomeFeedPage(boolean append)");
 const homeLoaderEnd = app.indexOf("\n    private boolean hasLongFormVideos", homeLoaderStart);
