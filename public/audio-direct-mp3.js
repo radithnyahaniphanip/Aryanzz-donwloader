@@ -524,7 +524,9 @@ function mountInlinePlayer(container,source,details={}){
    frame.setAttribute("allowfullscreen","");
    frame.style.cssText="display:block;width:100%;max-width:100%;height:"+embed.height+"px;border:0;border-radius:12px;background:#000";
    stage.append(frame);button.hidden=true;message.hidden=false;
-   message.textContent="Pemutar resmi "+embed.label+" · kontrol play dan progress tersedia di dalam pemutar.";
+   message.textContent=embed.label==="Spotify"
+    ?"Pemutar resmi Spotify · akses penuh dan durasi mengikuti akun serta ketersediaan wilayah."
+    :"Pemutar resmi "+embed.label+" · kontrol play dan progress tersedia di dalam pemutar.";
    return;
   }
   message.hidden=false;
