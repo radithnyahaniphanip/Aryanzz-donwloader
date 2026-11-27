@@ -127,6 +127,7 @@ public class PlayerActivity extends Activity {
         toolbar.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
         TextView mini = button("Mini player", this::enterMiniPlayer, true);
         toolbar.addView(mini, new LinearLayout.LayoutParams(-2, dp(40)));
+        toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(58)));
 
         int width = getResources().getDisplayMetrics().widthPixels;
@@ -207,9 +208,24 @@ public class PlayerActivity extends Activity {
         scroll.addView(details);
         root.addView(scroll, isShorts ? new LinearLayout.LayoutParams(-1, dp(110))
                 : new LinearLayout.LayoutParams(-1, 0, 1));
+        if (isShorts) {
+            scroll.setVisibility(View.GONE);
+            applyShortsImmersiveMode();
+        }
 
         webView.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", playerHtml(), "text/html", "UTF-8", null);
         updatePipParams();
+    }
+
+    private void applyShortsImmersiveMode() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && isShorts && !inFullscreen) applyShortsImmersiveMode();
     }
 
     private void addEpisodeNavigation() {
