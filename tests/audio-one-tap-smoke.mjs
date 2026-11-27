@@ -132,7 +132,7 @@ assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),
 assert.ok(page.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"'));
 assert.ok(page.includes('await window.ARYANZZAudioMP3.downloadSmart('),"Spotify button uses MP3 controller with offline-aware status");
 assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources retain their own platform MP3 action");
-assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
+assert.ok(page.includes('actions.append(playHost,download);'),"Spotify card keeps the in-page player and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
 assert.ok(typeof ctrl.officialEmbedUrl==="function","Official in-page embed resolver is exposed");
