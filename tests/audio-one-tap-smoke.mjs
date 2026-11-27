@@ -130,10 +130,14 @@ await new Promise(resolve=>setTimeout(resolve,25));
 assert.equal(downloads.length,2,"Selecting a song in the same card must create an MP3 download");
 assert.ok(requests.filter(req=>req.path==="/api/scrapr/youtube/audio/jobs").length>=2);
 assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),"Audio choices must fit phone screens");
-assert.ok(page.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"'));
-assert.ok(page.includes('await window.ARYANZZAudioMP3.downloadSmart('),"Spotify button uses MP3 controller with offline-aware status");
-assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources retain their own platform MP3 action");
-assert.ok(page.includes('actions.append(playHost,download);'),"Spotify card keeps the in-page player and Download MP3 controls");
+const spotifyStart=page.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyEnd=page.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
+assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart,"Spotify keeps a dedicated in-page result card");
+const spotifyUi=page.slice(spotifyStart,spotifyEnd);
+assert.ok(spotifyUi.includes("mountInlinePlayer")&&spotifyUi.includes("Spotify diputar melalui pemutar resminya"),"Spotify uses its official in-page player and explains playback limits");
+assert.ok(!spotifyUi.includes("downloadSmart")&&!spotifyUi.includes("Download MP3"),"Spotify results never offer a fake full-track MP3 download");
+assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Authorized pure-audio sources retain their own platform MP3 action");
+assert.ok(spotifyUi.includes('actions.append(playHost);'),"Spotify card keeps playback in the current page without a download action");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
 assert.ok(typeof ctrl.officialEmbedUrl==="function","Official in-page embed resolver is exposed");
@@ -151,13 +155,18 @@ assert.ok(inlineFrame.src.includes("youtube-nocookie.com/embed/"+goodId),"Clicki
 assert.ok(inlineFrame.allow.includes("autoplay"),"The official player is allowed to start after a user click");
 assert.equal(ctrl.mountInlinePlayer({children:[],append(){}}, "javascript:alert(1)"),false,"Unsafe player URLs are rejected");
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title-search audio results mount the in-page player");
-assert.ok(titleSearch.includes('if(kind==="audio"){') && titleSearch.includes("Tidak ada pengalihan ke situs lain"), "Audio title-search empty states must stay inside ARYANZZ");
-assert.ok(titleSearch.includes("action.disabled=!downloadAllowed") && titleSearch.includes("Spotify menyediakan pemutar resminya"), "Spotify title-search results must not expose an unrestricted MP3 download");
-assert.ok(!titleSearch.includes('fallback.textContent="▶ Buka sumber resmi"') && !script.includes('link.textContent=" Buka sumber resmi ↗"'), "Unsupported audio playback must not redirect outside ARYANZZ");
+assert.ok(titleSearch.includes('if(kind==="audio"){') && titleSearch.includes("Tidak ada pengalihan ke situs lain"),
+ "Audio title-search empty states must stay inside ARYANZZ");
+assert.ok(titleSearch.includes("action.disabled=!downloadAllowed") && titleSearch.includes("Spotify menyediakan pemutar resminya"),
+ "Spotify title-search results must use the official player and must not offer unsupported MP3 downloads");
+assert.ok(!titleSearch.includes('fallback.textContent="▶ Buka sumber resmi"') && !script.includes('link.textContent=" Buka sumber resmi ↗"'),
+ "Unsupported audio playback must not redirect outside ARYANZZ");
+assert.ok(!musicFinder.includes('link.href="https://www.youtube.com/watch?v="+id') && !musicFinder.includes("Lihat di YouTube"),
+ "Music Finder must keep playback and actions inside ARYANZZ");
+assert.ok(musicFinder.includes('textButton("Periksa di ARYANZZ"'),
+ "Music Finder must use the internal ARYANZZ inspection flow");
 assert.ok(titleSearch.includes('"▶ Putar di sini"')||script.includes('"▶ Putar di sini"'),"Audio results use the Putar di sini action");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results no longer send playback to YouTube");
-assert.ok(!musicFinder.includes('link.href="https://www.youtube.com/watch?v="+id') && !musicFinder.includes("Lihat di YouTube"),"Music Finder must keep playback and actions inside ARYANZZ");
-assert.ok(musicFinder.includes('textButton("Periksa di ARYANZZ"'),"Music Finder must use the internal ARYANZZ inspection flow");
 assert.ok(stylesheet.includes(".ary-inline-official-play"),"Inline official player is styled for mobile");
 assert.ok(stylesheet.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width layout");
 const reported=[];
