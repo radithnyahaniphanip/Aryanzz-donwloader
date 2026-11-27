@@ -1,6 +1,9 @@
 name: ARYANZZ — Manual syntax validation
 
 on:
+  push:
+    branches:
+      - 'revamp/**'
   workflow_dispatch:
 
 permissions:
@@ -21,6 +24,8 @@ jobs:
         run: |
           node --check src/index.js
           node --check public/v674.js
+          node --check public/ai-composer-plus.js
+          node --check public/ai-document-import.js
           node --check public/downloader.js
           node --check public/audio-studio.js
           node --check public/link-bypass.js
