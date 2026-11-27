@@ -3250,8 +3250,12 @@ public class MainActivity extends ComponentActivity {
                     if (item == null || !video.id.equals(item.optString("id"))) continue;
                     int seconds = item.optInt("durationSeconds", 0);
                     if (seconds <= 0) seconds = parseDurationSeconds(item.optString("duration", ""));
-                    if (seconds > 0 && seconds <= 86400) video.duration = formatDuration(seconds);
-                    else video.duration = "";
+                    if (seconds > 0 && seconds <= 86400) {
+                        video.duration = formatDuration(seconds);
+                        // Public search pages sometimes omit duration and identify
+                        // a Short only after the metadata lookup completes.
+                        if (seconds <= 180) video.shorts = true;
+                    } else video.duration = "";
                     break;
                 }
             }

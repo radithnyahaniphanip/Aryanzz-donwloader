@@ -47,19 +47,33 @@ function durationSeconds(item) {
   return parts.length > 1 && parts.every(Number.isFinite)
     ? parts.reduce((total, part) => total * 60 + part, 0) : 0;
 }
-function isShort(item) {
+function youtubeId(item) {
+  try {
+    const url = new URL(item.url);
+    return url.searchParams.get("v")
+      || url.pathname.match(/\\/(?:shorts|embed)\\/([A-Za-z0-9_-]{11})/)?.[1]
+      || (url.hostname === "youtu.be" ? url.pathname.split("/").filter(Boolean)[0] : "");
+  } catch { return ""; }
+}
+function isShort(item, seconds = durationSeconds(item)) {
   const url = String(item?.url || "");
   const kind = String(item?.kind || "").toLowerCase();
-  const seconds = durationSeconds(item);
   return item?.isShort === true || kind === "shorts" || url.toLowerCase().includes("/shorts/")
     || (seconds > 0 && seconds <= 180);
 }
-assert.ok(feed.results.every(item => !isShort(item)),
+const ids = feed.results.slice(0, 15).map(youtubeId).filter(Boolean);
+assert.ok(ids.length > 0, "Home feed must expose IDs for duration verification");
+const metadata = await getJson("/api/youtube/metadata?ids=" + encodeURIComponent(ids.join(",")),
+  "YouTube Home video duration metadata");
+const durationById = new Map((metadata.items || []).map(item =>
+  [String(item.id || ""), Number(item.durationSeconds || 0)]));
+const secondsFor = item => durationSeconds(item) || durationById.get(youtubeId(item)) || 0;
+assert.ok(feed.results.every(item => !isShort(item, secondsFor(item))),
   "Home feed must not mix Shorts or videos up to three minutes into long-form recommendations");
-const firstVideo = feed.results.find(item => isYoutubeVideo(item) && !isShort(item));
-assert.ok(firstVideo, "Home feed must contain a valid long-form YouTube video URL and thumbnail");
-assert.ok(feed.results.some(item => durationSeconds(item) > 180),
-  "Live Home feed must contain a video longer than three minutes");
+const firstVideo = feed.results.find(item => isYoutubeVideo(item) && secondsFor(item) > 180);
+assert.ok(firstVideo, "Home feed must contain a verified long-form YouTube video URL and thumbnail");
+assert.ok(feed.results.some(item => secondsFor(item) > 180),
+  "Live Home feed must contain a video longer than three minutes after metadata lookup");
 assert.ok(firstVideo.title.trim().length > 3, "Featured video title must be populated");
 
 const imageResponse = await fetch(firstVideo.thumbnail, {
