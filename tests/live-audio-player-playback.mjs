@@ -11,7 +11,7 @@ assert.ok(/^https:\/\/soundcloud\.com\//i.test(AUDIO_SOURCE_URL), 'The playback 
 const previewUrl = WORKER_URL + '/api/scrapr/public/audio/jobs/' + AUDIO_JOB_ID + '/file?inline=1';
 
 async function testDevice(browser, label, options) {
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({ ...options, acceptDownloads: true });
   try {
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
@@ -97,6 +97,38 @@ async function testDevice(browser, label, options) {
     assert.equal(final.speed, 1.25, label + ' playback speed control did not apply.');
     assert.equal(final.status, '', label + ' player reported a media error: ' + final.status);
     console.log('PASS ' + label + ' real MP3 player: duration=' + Math.round(final.duration) + 's, timeline advanced, play/pause, 50% seek and 1.25x speed verified.');
+    const downloadUrl = WORKER_URL + '/api/scrapr/public/audio/jobs/' + AUDIO_JOB_ID + '/file';
+    const downloadResponse = await page.request.get(downloadUrl, { headers: { range: 'bytes=0-31' } });
+    assert.equal(downloadResponse.status(), 206, label + ' MP3 download endpoint must support byte-range downloads.');
+    assert.match(downloadResponse.headers()['content-type'] || '', /audio\/mpeg/i, label + ' download response must be audio/mpeg.');
+    assert.match(downloadResponse.headers()['content-disposition'] || '', /^attachment;/i, label + ' download response must instruct Chrome to download, not display inline.');
+    const downloadButton = await page.evaluate(() => {
+      const button = document.createElement('button');
+      button.id = 'qa-download-mp3';
+      button.type = 'button';
+      button.textContent = '⬇ Download MP3';
+      button.style.cssText = 'position:fixed;top:12px;left:12px;z-index:2147483647;padding:14px;background:#176b43;color:white;border:0;border-radius:10px';
+      button.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = 'ARYANZZ-Audio-QA.mp3';
+        document.body.append(link);
+        link.click();
+        link.remove();
+      });
+      document.body.append(button);
+      return button.id;
+    });
+    assert.equal(downloadButton, 'qa-download-mp3');
+    const downloadEvent = page.waitForEvent('download', { timeout: 30000 });
+    await page.locator('#qa-download-mp3').click();
+    const downloaded = await downloadEvent;
+    assert.equal(downloaded.suggestedFilename(), 'ARYANZZ-Audio-QA.mp3', label + ' Chrome download filename is incorrect.');
+    assert.equal(await downloaded.failure(), null, label + ' Chrome download failed.');
+    const downloadedPath = await downloaded.path();
+    const { stat } = await import('node:fs/promises');
+    assert.ok((await stat(downloadedPath)).size > 100000, label + ' downloaded MP3 is unexpectedly empty or truncated.');
+    console.log('PASS ' + label + ' Chrome automatic MP3 download: attachment header, audio/mpeg, filename and downloaded bytes verified.');
     const youtubeHost = await page.evaluate(() => {
       const host = document.createElement('div');
       host.id = 'qa-youtube-player';
