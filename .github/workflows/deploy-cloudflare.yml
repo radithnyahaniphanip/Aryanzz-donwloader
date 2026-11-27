@@ -88,12 +88,7 @@ jobs:
           npm run test:release
       - name: Run full regression suite
         run: npm test
-      - name: Live production YouTube Home feed probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'revamp/aryanzz-unified-workspace-2026-11'
-        timeout-minutes: 2
-        env:
-          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-        run: node tests/live-youtube-home-feed-smoke.mjs
+
 
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
@@ -661,6 +656,11 @@ jobs:
           if ! wrangler deployments status; then
             echo "::warning::Wrangler version-history lookup has not propagated yet; continuing to the live HTTP release verification below."
           fi
+      - name: Verify live YouTube Home feed, metadata, thumbnails and pagination
+        timeout-minutes: 2
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-youtube-home-feed-smoke.mjs
       - name: Securely pair APK compiler secret via signed GitHub OIDC
         # Runner proves its repository/workflow/ref to Railway using a
         # GitHub-signed JWT. Neither the token nor pairing key goes in Git.
