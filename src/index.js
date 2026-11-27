@@ -4234,10 +4234,6 @@ export async function youtubeHomeFeed(request){
   }
 
   const index=fallbackIndex===null?0:fallbackIndex;
-  const candidates=Array.from({length:Math.min(3,YOUTUBE_HOME_FALLBACK_QUERIES.length)},(_,offset)=>{
-    const candidateIndex=index+offset;
-    return {query:YOUTUBE_HOME_FALLBACK_QUERIES[candidateIndex%YOUTUBE_HOME_FALLBACK_QUERIES.length],index:candidateIndex};
-  });
   const normalizeHomeResults=(items,provider)=>(
     (Array.isArray(items)?items:[])
       .filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url)&&isLongFormHomeItem(item))
@@ -4252,25 +4248,36 @@ export async function youtubeHomeFeed(request){
         searchProvider:item.searchProvider||item.provider||provider||"YouTube public search"
       }))
   );
-  const hybridAttempts=candidates.map(async candidate=>{
-    const fallback=await hybridYouTubeSearch(candidate.query);
-    const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
-    if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
-    return {results,query:candidate.query,index:candidate.index,provider:fallback?.provider||"YouTube public instances"};
-  });
-  // Keep the free source in the same race as hybrid providers. On a cold start
-  // its first request has already been running alongside the official browse call.
-  const freeCandidates=candidates;
-  const freeAttempts=freeCandidates.map(async (candidate,offset)=>{
-    const items=offset===0&&earlyFreeHomeFallbackPromise
-      ?await earlyFreeHomeFallbackPromise
-      :await freeYouTubeSearchItems(candidate.query,null,25000);
-    const results=normalizeHomeResults(items,"YouTube free public search");
-    if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
-    return {results,query:candidate.query,index:candidate.index,provider:"YouTube free public search"};
-  });
+  const findFallbackBatch=async(startIndex,useEarlyFree=false)=>{
+    const candidates=Array.from({length:Math.min(3,YOUTUBE_HOME_FALLBACK_QUERIES.length)},(_,offset)=>{
+      const candidateIndex=startIndex+offset;
+      return {query:YOUTUBE_HOME_FALLBACK_QUERIES[candidateIndex%YOUTUBE_HOME_FALLBACK_QUERIES.length],index:candidateIndex};
+    });
+    const hybridAttempts=candidates.map(async candidate=>{
+      const fallback=await hybridYouTubeSearch(candidate.query);
+      const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+      if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
+      return {results,query:candidate.query,index:candidate.index,provider:fallback?.provider||"YouTube public instances"};
+    });
+    // Keep the free source in the same race as hybrid providers. On a cold start
+    // its first request has already been running alongside the official browse call.
+    const freeAttempts=candidates.map(async(candidate,offset)=>{
+      const items=offset===0&&useEarlyFree&&earlyFreeHomeFallbackPromise
+        ?await earlyFreeHomeFallbackPromise
+        :await freeYouTubeSearchItems(candidate.query,null,25000);
+      const results=normalizeHomeResults(items,"YouTube free public search");
+      if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
+      return {results,query:candidate.query,index:candidate.index,provider:"YouTube free public search"};
+    });
+    try{return await Promise.any([...hybridAttempts,...freeAttempts]);}catch{return null;}
+  };
   let chosen=null;
-  try{chosen=await Promise.any([...hybridAttempts,...freeAttempts]);}catch{}
+  // Some broad categories have no verified long-form results at a given moment.
+  // Skip an empty batch and try the next set instead of returning a broken page
+  // token that strands the user's Home feed.
+  for(let batch=0;batch<3&&!chosen;batch++){
+    chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0);
+  }
   if(chosen){
     const nextIndex=chosen.index+1;
     const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex;

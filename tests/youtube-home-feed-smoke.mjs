@@ -63,6 +63,7 @@ try {
   let allowPopularFallback = true;
   let allowVideoLucu = false;
   let allowLoopedVideoLucu = false;
+  let allowTravelFallback = false;
   globalThis.fetch = async (url, options = {}) => {
     const address = String(url);
     if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
@@ -73,11 +74,16 @@ try {
       const isInitial = allowPopularFallback && payload.query === "podcast Indonesia full episode";
       const isSecondPageFallback = allowVideoLucu && payload.query === "dokumenter Indonesia lengkap";
       const isLoopedFallback = allowLoopedVideoLucu && payload.query === "gameplay Indonesia full episode";
+      const isTravelFallback = allowTravelFallback && payload.query === "travel vlog Indonesia full";
       const title = isInitial
         ? "Video Populer Indonesia - Feed Fallback Test"
-        : (isLoopedFallback ? "Video Lucu Indonesia - Feed Fallback Loop Test" : "Video Lucu Indonesia - Feed Fallback Test");
-      const id = isInitial ? "zyxwvutsrqp" : (isLoopedFallback ? "ponmlkjihgf" : "abcdefghijk");
-      const items = isInitial || isSecondPageFallback || isLoopedFallback ? [makeVideo(id, title)] : [];
+        : isLoopedFallback
+          ? "Video Lucu Indonesia - Feed Fallback Loop Test"
+          : isTravelFallback
+            ? "Travel Indonesia - Feed Fallback Skip Test"
+            : "Video Lucu Indonesia - Feed Fallback Test";
+      const id = isInitial ? "zyxwvutsrqp" : (isLoopedFallback ? "ponmlkjihgf" : isTravelFallback ? "qwertyuiopa" : "abcdefghijk");
+      const items = isInitial || isSecondPageFallback || isLoopedFallback || isTravelFallback ? [makeVideo(id, title)] : [];
       return new Response(JSON.stringify({
         contents: { twoColumnSearchResultsRenderer: { primaryContents: {
           sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: items } }] }
@@ -130,6 +136,21 @@ try {
   assert.equal(fallbackLoop.results[0].title, "Video Lucu Indonesia - Feed Fallback Loop Test");
   assert.equal(fallbackLoop.continuation, "aryanzz-home-feed:12");
   assert.equal(fallbackLoop.hasMore, true);
+  allowLoopedVideoLucu = false;
+
+  // If a whole three-query category batch has no long-form results, the feed
+  // must skip forward to the next batch instead of returning HTTP 502.
+  allowTravelFallback = true;
+  const skippedEmptyBatchResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A3"
+  ));
+  const skippedEmptyBatch = await skippedEmptyBatchResponse.json();
+  assert.equal(skippedEmptyBatchResponse.status, 200);
+  assert.equal(skippedEmptyBatch.ok, true);
+  assert.equal(skippedEmptyBatch.query, "travel vlog Indonesia full");
+  assert.equal(skippedEmptyBatch.results[0].title, "Travel Indonesia - Feed Fallback Skip Test");
+  assert.equal(skippedEmptyBatch.continuation, "aryanzz-home-feed:7");
+  allowTravelFallback = false;
 
   // If browse, InnerTube search, YouTube HTML, Piped and Invidious all fail,
   // Home must still use the same free public-search provider as title search.
