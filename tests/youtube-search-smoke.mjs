@@ -20,10 +20,18 @@ const channel = (id, title, handle) => ({
     thumbnail: { thumbnails: [{ url: "https://yt3.googleusercontent.com/" + handle + ".jpg", width: 88 }] }
   }
 });
+const short = {
+  shortsLockupViewModel: {
+    onTap: { innertubeCommand: { reelWatchEndpoint: { videoId: "short123456" } } },
+    overlayMetadata: { primaryText: { content: "Shorts search result" }, secondaryText: { content: "ARYANZZ Test Channel" } },
+    thumbnail: { sources: [{ url: "https://i.ytimg.com/vi/short123456/oardefault.jpg", width: 720, height: 1280 }] }
+  }
+};
 const firstVideoPage = {
   contents: { twoColumnSearchResultsRenderer: { primaryContents: {
     sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: [
       video("abcdefghijk", "Video search page one"),
+      short,
       { continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: "video-search-next" } } } }
     ] } }] }
   } } }
@@ -73,6 +81,10 @@ try {
   assert.equal(firstVideoResponse.status, 200);
   assert.equal(firstVideo.ok, true);
   assert.equal(firstVideo.results[0].title, "Video search page one");
+  assert.equal(firstVideo.results[1].title, "Shorts search result");
+  assert.equal(firstVideo.results[1].isShort, true);
+  assert.equal(firstVideo.results[1].url, "https://www.youtube.com/shorts/short123456");
+  assert.match(firstVideo.results[1].thumbnail, /oardefault\.jpg$/);
   assert.equal(firstVideo.continuation, "video-search-next");
   assert.equal(firstVideo.hasMore, true);
 

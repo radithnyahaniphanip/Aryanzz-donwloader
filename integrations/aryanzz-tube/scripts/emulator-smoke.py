@@ -232,6 +232,18 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
     raise SystemExit("UI smoke failed: no visible result containing " + value)
 
 
+def wait_for_home_feed_content(timeout_seconds=45):
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if (has_text_containing("PILIHAN ARYANZZ")
+                or has_text_containing("Video vertikal pilihan")
+                or has_text("Untuk kamu")):
+            return
+        time.sleep(1)
+    raise SystemExit("UI smoke failed: Home showed neither long-form video content nor a Shorts section"
+                     + " | visible=" + repr(visible_texts()[:80]))
+
+
 def wait_for_channel_search_response(timeout_seconds=30):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
@@ -312,7 +324,7 @@ assert_text("Pencarian YouTube")
 # Home is the only bottom-navigation destination; settings opens the hub.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
-for item in ["Donghua", "Channel", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
+for item in ["Donghua", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
     assert_text(item)
 
 tap_desc("Donghua")
@@ -338,17 +350,7 @@ else:
     print("Skipping live Donghua API result check on pull-request builds; the AniList Worker deploy is gated on merge.")
 back_to("Pusat Pengaturan")
 
-tap_desc("Channel")
-assert_text("Pencarian channel")
-search("Pencarian channel", "MiawAug", "Jalankan pencarian channel")
-if is_main_release:
-    # Main is tested only after the new Worker fallback has been deployed.
-    wait_for_visible_text_containing("MiawAug", 30)
-else:
-    # Pull-request builds still call the previous production Worker. Verify
-    # that the search returns a result or a clear empty state, not a crash.
-    wait_for_channel_search_response(30)
-back_to("Pusat Pengaturan")
+# Channel search is now exercised through the unified home search below.
 
 tap_desc("Profil")
 assert_text("Profil")
@@ -379,7 +381,10 @@ back_to("Pusat Pengaturan")
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 assert_text("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
-wait_for_visible_text_containing("PILIHAN ARYANZZ", 30)
+if is_main_release:
+    wait_for_home_feed_content(45)
+else:
+    print("Skipping live YouTube home-feed content check on pull-request builds; the updated Worker deploy is gated on merge.")
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 wait_for_visible_text_containing("MiawAug", 25)

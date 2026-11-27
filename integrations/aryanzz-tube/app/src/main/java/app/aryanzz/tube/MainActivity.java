@@ -115,12 +115,6 @@ public class MainActivity extends ComponentActivity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
     private final List<Channel> channelResults = new ArrayList<>();
-    private final List<Channel> channelHubResults = new ArrayList<>();
-    private String channelHubQuery = "";
-    private String channelHubContinuation = "";
-    private String channelHubError = "";
-    private boolean channelHubLoading = false;
-    private EditText channelHubSearchInput;
     private String videoSearchContinuation = "";
     private String channelSearchContinuation = "";
     private boolean searchMoreLoading = false;
@@ -188,7 +182,7 @@ public class MainActivity extends ComponentActivity {
 
     private static class Video {
         String id, title, channel, thumbnail, views, duration = "", note = "";
-        boolean statusChecked = false, madeForKids = false, embeddable = false;
+        boolean statusChecked = false, madeForKids = false, embeddable = false, shorts = false;
         Video(String id, String title, String channel, String thumbnail, String views) {
             this.id = id; this.title = title; this.channel = channel;
             this.thumbnail = thumbnail; this.views = views;
@@ -198,7 +192,7 @@ public class MainActivity extends ComponentActivity {
             try {
                 o.put("id", id); o.put("title", title); o.put("channel", channel);
                 o.put("thumbnail", thumbnail); o.put("views", views); o.put("duration", duration); o.put("note", note);
-                o.put("statusChecked", statusChecked); o.put("madeForKids", madeForKids); o.put("embeddable", embeddable);
+                o.put("shorts", shorts); o.put("statusChecked", statusChecked); o.put("madeForKids", madeForKids); o.put("embeddable", embeddable);
             } catch (Exception ignored) {}
             return o;
         }
@@ -209,6 +203,7 @@ public class MainActivity extends ComponentActivity {
             video.duration = ("null".equalsIgnoreCase(storedDuration) || "undefined".equalsIgnoreCase(storedDuration))
                     ? "" : storedDuration;
             video.note = o.optString("note", "");
+            video.shorts = o.optBoolean("shorts", false);
             video.statusChecked = o.optBoolean("statusChecked", false);
             video.madeForKids = o.optBoolean("madeForKids", false);
             video.embeddable = o.optBoolean("embeddable", false);
@@ -484,7 +479,15 @@ public class MainActivity extends ComponentActivity {
         v.setBackground(shape(background, 0, 16));
         v.setClickable(true);
         v.setFocusable(true);
-        v.setOnClickListener(view -> run.run());
+        v.setOnClickListener(view -> {
+            if (prefs.getBoolean("motion_enabled", true) && !prefs.getBoolean("tube_lite_mode", false)
+                    && !prefs.getBoolean("tube_battery_saver", false)) {
+                v.animate().cancel();
+                v.setScaleX(0.94f); v.setScaleY(0.94f);
+                v.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+            }
+            run.run();
+        });
         return v;
     }
 
@@ -575,8 +578,6 @@ public class MainActivity extends ComponentActivity {
                 if ("home".equals(currentTab)) {
                     if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
                     else loadMoreSearchResults();
-                } else if ("channelhub".equals(currentTab)) {
-                    loadMoreChannelHub();
                 }
             }
         });
@@ -660,7 +661,6 @@ public class MainActivity extends ComponentActivity {
 
     private void renderTab(String tab) {
         if ("search".equals(tab)) tab = "home";
-        if ("channels".equals(tab)) tab = "channelhub";
         if (!"studio".equals(tab) && studioMotionAnimator != null) {
             studioMotionAnimator.cancel();
             studioMotionAnimator = null;
@@ -692,7 +692,6 @@ public class MainActivity extends ComponentActivity {
         switch (tab) {
             case "hub": showSettingsHub(); break;
             case "donghua": showDonghua(); break;
-            case "channelhub": showChannelHub(); break;
             case "library": showLibrary(); break;
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
@@ -717,7 +716,6 @@ public class MainActivity extends ComponentActivity {
 
         LinearLayout first = row();
         addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
-        addHubTile(first, "◎", "Channel", this::openChannelHub);
         addHubRow(first, 0);
 
         sectionTitle("Akun & koleksi", null);
@@ -769,147 +767,6 @@ public class MainActivity extends ComponentActivity {
         animateEntrance(tile, row.getChildCount() - 1);
     }
 
-    private void openChannelHub() {
-        renderTab("channelhub");
-        if (channelHubSearchInput != null) {
-            channelHubSearchInput.requestFocus();
-            channelHubSearchInput.post(() -> {
-                InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                if (manager != null) manager.showSoftInput(channelHubSearchInput, InputMethodManager.SHOW_IMPLICIT);
-            });
-        }
-    }
-
-    private void showChannelHub() {
-        sectionTitle("Channel", null);
-        LinearLayout field = row();
-        field.setGravity(Gravity.CENTER_VERTICAL);
-        field.setPadding(dp(12), 0, dp(12), 0);
-        field.setBackground(shape(surface(), LINE, 15));
-        TextView icon = label("⌕", 22, accent(), true);
-        icon.setGravity(Gravity.CENTER);
-        icon.setContentDescription("Jalankan pencarian channel");
-        icon.setClickable(true);
-        icon.setFocusable(true);
-        icon.setOnClickListener(v -> runChannelHubSearch(
-                channelHubSearchInput == null ? "" : channelHubSearchInput.getText().toString().trim()));
-        field.addView(icon, lp(30, 44));
-        channelHubSearchInput = new EditText(this);
-        channelHubSearchInput.setSingleLine(true);
-        channelHubSearchInput.setTextSize(14);
-        channelHubSearchInput.setTextColor(primaryText());
-        channelHubSearchInput.setHintTextColor(secondaryText());
-        channelHubSearchInput.setHint("Nama atau @handle channel");
-        channelHubSearchInput.setContentDescription("Pencarian channel");
-        channelHubSearchInput.setBackgroundColor(Color.TRANSPARENT);
-        channelHubSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        channelHubSearchInput.setText(channelHubQuery);
-        field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bindSearchInput(channelHubSearchInput, () ->
-                runChannelHubSearch(channelHubSearchInput.getText().toString().trim()));
-        LinearLayout.LayoutParams fieldLp = lp(-1, 50);
-        fieldLp.bottomMargin = dp(12);
-        body.addView(field, fieldLp);
-
-        if (channelHubQuery.isEmpty()) {
-            notice("Temukan channel", "Ketik nama channel atau @handle.");
-        } else if (channelHubLoading && channelHubResults.isEmpty()) {
-            notice("Mencari channel", "Sedang memuat hasil…");
-        } else if (channelHubResults.isEmpty()) {
-            notice("Channel tidak ditemukan", channelHubError.isEmpty()
-                    ? "Coba kata kunci lain." : channelHubError);
-        } else {
-            addChannelList(channelHubResults);
-            if (channelHubLoading) body.addView(label("Memuat channel berikutnya…", 11, secondaryText(), false), lp(-1, 30));
-        }
-    }
-
-    private void runChannelHubSearch(String query) {
-        hideKeyboard();
-        channelHubQuery = query == null ? "" : query.trim();
-        channelHubResults.clear();
-        channelHubContinuation = "";
-        channelHubError = "";
-        if (channelHubQuery.isEmpty()) {
-            channelHubLoading = false;
-            renderTab("channelhub");
-            return;
-        }
-        channelHubLoading = true;
-        final String requested = channelHubQuery;
-        renderTab("channelhub");
-        io.execute(() -> {
-            List<Channel> found = new ArrayList<>();
-            String next = "";
-            String error = "";
-            try {
-                JSONObject response = searchPublicChannelsPage(requested, "");
-                found = parsePublicSearchChannels(response);
-                next = response.optString("continuation", "");
-                if ("null".equalsIgnoreCase(next)) next = "";
-            } catch (Exception failure) {
-                error = safeMessage(failure);
-            }
-            final List<Channel> result = found;
-            final String continuation = next;
-            final String failureMessage = error;
-            main.post(() -> {
-                if (!requested.equals(channelHubQuery)) return;
-                channelHubResults.clear();
-                channelHubResults.addAll(result);
-                channelHubContinuation = continuation;
-                channelHubError = failureMessage;
-                channelHubLoading = false;
-                if ("channelhub".equals(currentTab)) renderTab("channelhub");
-            });
-        });
-    }
-
-    private void loadMoreChannelHub() {
-        if (channelHubLoading || channelHubQuery.isEmpty() || channelHubContinuation.isEmpty()) return;
-        channelHubLoading = true;
-        final String requested = channelHubQuery;
-        final String token = channelHubContinuation;
-        final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
-        renderTab("channelhub");
-        if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
-        io.execute(() -> {
-            List<Channel> found = new ArrayList<>();
-            String next = token;
-            String error = "";
-            try {
-                JSONObject response = searchPublicChannelsPage(requested, token);
-                found = parsePublicSearchChannels(response);
-                next = response.optString("continuation", "");
-                if ("null".equalsIgnoreCase(next) || token.equals(next)) next = "";
-            } catch (Exception failure) {
-                error = safeMessage(failure);
-                next = "";
-            }
-            final List<Channel> result = found;
-            final String continuation = next;
-            final String failureMessage = error;
-            main.post(() -> {
-                if (!requested.equals(channelHubQuery)) return;
-                for (Channel item : result) {
-                    boolean exists = false;
-                    for (Channel current : channelHubResults) {
-                        if (current.url.equals(item.url)) { exists = true; break; }
-                    }
-                    if (!exists) channelHubResults.add(item);
-                }
-                channelHubContinuation = continuation;
-                channelHubError = failureMessage;
-                channelHubLoading = false;
-                if ("channelhub".equals(currentTab)) {
-                    renderTab("channelhub");
-                    if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
-                }
-            });
-        });
-    }
-
     private void sectionTitle(String title, String subtitle) {
         body.addView(label(title, 22, primaryText(), true), lp(-1, -2));
         if (subtitle != null && !subtitle.trim().isEmpty()) {
@@ -927,29 +784,29 @@ public class MainActivity extends ComponentActivity {
         sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.");
         addCategoryChips();
 
-        if (homeLoading && homeVideos.isEmpty()) {
+        if (!homeVideos.isEmpty()) {
+            addFeaturedVideo(homeVideos.get(0));
+        } else if (homeLoading) {
             notice("Menyiapkan beranda", "Sedang mengambil rekomendasi video dari YouTube.");
-        } else if (homeVideos.isEmpty()) {
+        } else if (shortsVideos.isEmpty()) {
             notice("Video belum tersedia", statusMessage.isEmpty()
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
-        } else {
-            addFeaturedVideo(homeVideos.get(0));
-            if (!shortsVideos.isEmpty()) {
-                sectionTitle("Shorts", "Video vertikal pilihan · geser ke samping");
-                addShortsCarousel(shortsVideos);
-            } else if (shortsLoading) {
-                body.addView(label("Menyiapkan Shorts…", 11, secondaryText(), false), lp(-1, 28));
-            }
-            if (homeVideos.size() > 1) {
-                sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
-                addVideoList(homeVideos.subList(1, homeVideos.size()));
-            }
-            if (homeMoreLoading) {
-                body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
-            }
         }
 
+        if (!shortsVideos.isEmpty()) {
+            sectionTitle("Shorts", "Video vertikal pilihan · geser ke samping");
+            addShortsCarousel(shortsVideos);
+        } else if (shortsLoading) {
+            body.addView(label("Menyiapkan Shorts…", 11, secondaryText(), false), lp(-1, 28));
+        }
+        if (homeVideos.size() > 1) {
+            sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
+            addVideoList(homeVideos.subList(1, homeVideos.size()));
+        }
+        if (homeMoreLoading) {
+            body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+        }
     }
 
     private void showSearch() {
@@ -968,9 +825,19 @@ public class MainActivity extends ComponentActivity {
             sectionTitle("Channel", "Channel publik yang cocok");
             addChannelList(channelResults);
         }
-        if (!videos.isEmpty()) {
-            sectionTitle("Video", "Video dan Shorts");
-            addVideoList(videos);
+        List<Video> longResults = new ArrayList<>();
+        List<Video> shortResults = new ArrayList<>();
+        for (Video video : videos) {
+            if (video.shorts) shortResults.add(video);
+            else longResults.add(video);
+        }
+        if (!longResults.isEmpty()) {
+            sectionTitle("Video", null);
+            addVideoList(longResults);
+        }
+        if (!shortResults.isEmpty()) {
+            sectionTitle("Shorts", null);
+            addShortsCarousel(shortResults);
         }
         if (searchMoreLoading) {
             body.addView(label("Memuat halaman berikutnya…", 11, secondaryText(), false), lp(-1, 34));
@@ -1848,12 +1715,12 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         target.setAlpha(0f);
-        target.setTranslationY(dp(9));
-        target.setScaleX(0.985f);
-        target.setScaleY(0.985f);
+        target.setTranslationY(dp(20));
+        target.setScaleX(0.95f);
+        target.setScaleY(0.95f);
         target.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setStartDelay(Math.min(180, Math.max(0, order) * 28L))
-                .setDuration(260L).start();
+                .setDuration(420L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     private void showAccountBackgroundPicker() {
@@ -2557,13 +2424,14 @@ public class MainActivity extends ComponentActivity {
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackgroundColor(CARD_ALT);
-        hero.addView(image, new FrameLayout.LayoutParams(-1, dp(206)));
+        int heroHeight = Math.max(dp(150), Math.round((getResources().getDisplayMetrics().widthPixels - dp(36)) * 9f / 16f));
+        hero.addView(image, new FrameLayout.LayoutParams(-1, heroHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
 
         View scrim = new View(this);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 new int[]{Color.argb(238, 4, 8, 16), Color.TRANSPARENT}));
-        hero.addView(scrim, new FrameLayout.LayoutParams(-1, dp(118), Gravity.BOTTOM));
+        hero.addView(scrim, new FrameLayout.LayoutParams(-1, Math.round(heroHeight * 0.58f), Gravity.BOTTOM));
 
         LinearLayout overlay = column();
         overlay.setPadding(dp(15), dp(10), dp(15), dp(13));
@@ -2581,7 +2449,7 @@ public class MainActivity extends ComponentActivity {
         playParams.setMargins(0, dp(12), dp(12), 0);
         hero.addView(play, playParams);
         hero.setOnClickListener(v -> openPlayer(video));
-        LinearLayout.LayoutParams p = lp(-1, 206);
+        LinearLayout.LayoutParams p = lp(-1, heroHeight);
         p.bottomMargin = dp(20);
         body.addView(hero, p);
         animateEntrance(hero, 0);
@@ -2615,7 +2483,9 @@ public class MainActivity extends ComponentActivity {
         ImageView thumb = new ImageView(this);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         thumb.setBackgroundColor(CARD_ALT);
-        media.addView(thumb, new FrameLayout.LayoutParams(-1, dp(104)));
+        int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
+        int mediaHeight = Math.max(dp(68), Math.round(tileWidth * 9f / 16f));
+        media.addView(thumb, new FrameLayout.LayoutParams(-1, mediaHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
 
         if (video.duration != null && !video.duration.isEmpty()) {
@@ -2636,7 +2506,7 @@ public class MainActivity extends ComponentActivity {
         FrameLayout.LayoutParams saveParams = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.RIGHT | Gravity.TOP);
         saveParams.setMargins(0, dp(7), dp(7), 0);
         media.addView(save, saveParams);
-        tile.addView(media, lp(-1, 104));
+        tile.addView(media, lp(-1, mediaHeight));
 
         TextView title = label(video.title, 12, primaryText(), true);
         title.setMaxLines(2);
@@ -2808,7 +2678,7 @@ public class MainActivity extends ComponentActivity {
                     if ("null".equalsIgnoreCase(nextVideo) || videoToken.equals(nextVideo)) nextVideo = "";
                 } catch (Exception failure) {
                     videoError = safeMessage(failure);
-                    nextVideo = "";
+                    nextVideo = videoToken;
                 }
             }
             if (!channelToken.isEmpty()) {
@@ -2819,9 +2689,10 @@ public class MainActivity extends ComponentActivity {
                     if ("null".equalsIgnoreCase(nextChannel) || channelToken.equals(nextChannel)) nextChannel = "";
                 } catch (Exception failure) {
                     channelError = safeMessage(failure);
-                    nextChannel = "";
+                    nextChannel = channelToken;
                 }
             }
+            try { loadVideoDurations(moreVideos); } catch (Exception ignored) {}
             final List<Video> videoPage = moreVideos;
             final List<Channel> channelPage = moreChannels;
             final String finalVideoToken = nextVideo;
@@ -2943,6 +2814,7 @@ public class MainActivity extends ComponentActivity {
                 int added = 0;
                 for (Video video : results) {
                     if (video == null || video.id == null || video.id.isEmpty()) continue;
+                    if (video.shorts) continue;
                     if (homeVideoIds.add(video.id)) {
                         homeVideos.add(video);
                         added++;
@@ -2984,8 +2856,7 @@ public class MainActivity extends ComponentActivity {
             } catch (Exception ignored) {}
             List<Video> filtered = new ArrayList<>();
             for (Video video : parsed) {
-                int seconds = parseDurationSeconds(video.duration);
-                if (seconds > 0 && seconds <= 180) filtered.add(video);
+                if (video.shorts) filtered.add(video);
             }
             final List<Video> results = filtered;
             main.post(() -> {
@@ -3026,7 +2897,7 @@ public class MainActivity extends ComponentActivity {
             FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(22), Gravity.TOP | Gravity.LEFT);
             badgeLp.setMargins(dp(7), dp(7), 0, 0);
             media.addView(badge, badgeLp);
-            tile.addView(media, lp(118, 190));
+            tile.addView(media, lp(118, 210));
             TextView title = label(video.title, 10, primaryText(), true);
             title.setMaxLines(2);
             title.setPadding(dp(8), dp(7), dp(8), dp(2));
@@ -3217,6 +3088,8 @@ public class MainActivity extends ComponentActivity {
             String views = item.optString("views", "").trim();
             Video video = new Video(id, title, channel, thumbnail, views);
             video.duration = duration;
+            video.shorts = item.optBoolean("isShort", false) || "shorts".equalsIgnoreCase(item.optString("kind"))
+                    || url.contains("/shorts/");
             out.add(video);
         }
         return out;
@@ -3328,12 +3201,7 @@ public class MainActivity extends ComponentActivity {
         List<Video> missing = new ArrayList<>();
         for (Video video : list) {
             if (video == null || video.id == null || !video.id.matches("[A-Za-z0-9_-]{11}")) continue;
-            if (video.duration == null || video.duration.trim().isEmpty()
-                    || "null".equalsIgnoreCase(video.duration.trim())
-                    || "undefined".equalsIgnoreCase(video.duration.trim())) {
-                video.duration = "";
-                missing.add(video);
-            }
+            missing.add(video);
         }
         for (int start = 0; start < missing.size(); start += batchSize) {
             int end = Math.min(start + batchSize, missing.size());
@@ -3354,6 +3222,7 @@ public class MainActivity extends ComponentActivity {
                     int seconds = item.optInt("durationSeconds", 0);
                     if (seconds <= 0) seconds = parseDurationSeconds(item.optString("duration", ""));
                     if (seconds > 0 && seconds <= 86400) video.duration = formatDuration(seconds);
+                    else video.duration = "";
                     break;
                 }
             }
@@ -3409,16 +3278,32 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception ignored) { return ""; }
     }
 
+    private final android.util.LruCache<String,Bitmap> tubeImageCache = new android.util.LruCache<String,Bitmap>(12*1024*1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
+
     private void loadThumbnail(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
+        Bitmap cached = tubeImageCache.get(url);
+        if (cached != null) { target.setImageBitmap(cached); return; }
         thumbnailIo.execute(() -> {
+            if (!url.equals(target.getTag())) return;
+            Bitmap bitmap = tubeImageCache.get(url);
+            if (bitmap == null) bitmap = fetchThumbnailBitmap(url, url);
             String proxy = thumbnailProxyUrl(url);
-            Bitmap bitmap = fetchThumbnailBitmap(proxy, url);
-            if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(url, url);
+            if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(proxy, url);
+            if (bitmap != null) tubeImageCache.put(url, bitmap);
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
-                if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
+                if (url.equals(target.getTag())) {
+                    target.setImageBitmap(finalBitmap);
+                    if (prefs.getBoolean("motion_enabled", true) && !prefs.getBoolean("tube_lite_mode", false)
+                            && !prefs.getBoolean("tube_battery_saver", false)) {
+                        target.setAlpha(0.45f);
+                        target.animate().alpha(1f).setDuration(320).start();
+                    }
+                }
             });
         });
     }
@@ -3498,6 +3383,7 @@ public class MainActivity extends ComponentActivity {
         intent.putExtra("video_title", video.title);
         intent.putExtra("video_channel", video.channel);
         intent.putExtra("video_thumbnail", video.thumbnail);
+        intent.putExtra("is_shorts", video.shorts);
         startActivity(intent);
     }
 

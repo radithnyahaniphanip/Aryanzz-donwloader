@@ -94,7 +94,6 @@ assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke se
 for (const feature of [
   'private void showTopMenu()',
   'private void showSettingsHub()',
-  'private void openChannelHub()',
   'case "hub": showSettingsHub(); break;',
   'private void showStudio()',
   'Studio Personalisasi',
@@ -154,10 +153,10 @@ assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && !app.includes(
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
 assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&
-  (app.match(/bindSearchInput\(/g) || []).length >= 4,
-  "Home, Channel and Donghua search fields must support both IME Search and Enter key submission");
+  (app.match(/bindSearchInput\(/g) || []).length >= 3,
+  "Home and Donghua search fields must support both IME Search and Enter key submission");
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
-assert.ok(app.includes('icon.setContentDescription("Jalankan pencarian channel")') && app.includes("runChannelHubSearch("), "The Channel search icon must submit the query without a separate Cari button");
+assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
 const homeStart = app.indexOf("private void showHome()");
 const homeEnd = app.indexOf("private void showSearch()", homeStart);
@@ -166,8 +165,9 @@ const searchStart = app.indexOf("private void runSearch(String query)");
 const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
+assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && homeCode.includes("if (!shortsVideos.isEmpty())"), "Home must still render Shorts when the long-form feed is empty");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
-assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void showChannelHub()") && app.includes("private void runChannelHubSearch(String query)") && app.includes("private void loadMoreChannelHub()") && app.includes('this::openChannelHub'), "Channel discovery must be available from the central hub and remain integrated into Home search");
+assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void runSearch(String query)") && !app.includes("channelHub"), "Channel results must be paginated and rendered in the unified YouTube search only");
 assert.ok(app.includes("donghuaSearchInput.setHint(") && app.includes('"Cari judul Anime"') && app.includes('"Cari judul Donghua"') && app.includes("submitDonghuaSearch"), "Anime and Donghua must keep separate catalogue search hints and one shared submit action");
 assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab)'), "Header search visibility must be limited to Home");
 assert.ok(workflow.includes('python3 integrations/aryanzz-tube/scripts/emulator-smoke.py')
@@ -177,26 +177,25 @@ assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator n
 assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH')
   && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
   && app.includes('private void bindSearchInput(EditText input, Runnable submit)')
-  && (app.split('bindSearchInput(').length - 1) >= 4
+  && (app.split('bindSearchInput(').length - 1) >= 3
   && app.includes('input.setOnKeyListener(')
   && app.includes('event.getAction() == KeyEvent.ACTION_DOWN'),
-  "Visible Cari buttons must stay removed while Home, Channel and Donghua searches submit through IME and Enter");
+  "Visible Cari buttons must stay removed while Home and Donghua searches submit through IME and Enter");
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")')
   && app.includes('searchIcon.setOnClickListener(v -> submitSearch())')
-  && app.includes('icon.setContentDescription("Jalankan pencarian channel")')
   && app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")')
   && app.includes('donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())'),
-  "Home, Channel and Donghua search icons must be accessible and actionable without a visible Cari button");
+  "Home and Donghua search icons must be accessible and actionable without a visible Cari button");
 assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
-assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && !app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
   && app.includes('addHubTile(third, "⚙", "Pengaturan"') && app.includes('addHubTile(third, "◉", "Nobar"')
   && !app.includes('addHubTile(third, "✦", "Studio"') && !app.includes('addHubTile(fourth, "▦", "Jadwal"')
   && app.includes('settingsMenuButton.setContentDescription("Pusat Pengaturan")') && app.includes('tile.setContentDescription(title)'),
-  "The central hub must expose only Donghua, Channel, Profile, Library, Settings and Nobar shortcuts");
+  "The central hub must expose Donghua, Profile, Library, Settings and Nobar shortcuts without Channel");
 assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");')
   && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
   "Back navigation must return feature pages to the central hub and Home navigation must clear active searches");
@@ -226,7 +225,7 @@ assert.ok(donghuaEpisodes.includes("private final ExecutorService imageIo = Exec
 
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
-assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request,env)") && worker.includes("youtubeChannelDetail(request)"), "Worker must expose public channel search and channel profile metadata");
+assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request,env)") && worker.includes("youtubeChannelDetail(request,env)"), "Worker must expose public channel search and channel profile metadata");
 assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard(")
@@ -590,3 +589,11 @@ assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includ
 
 assert.ok(animePlayer.includes("showSubtitles") && animePlayer.includes("C.TRACK_TYPE_TEXT") && animePlayer.includes("getCurrentTracks()"), "Native media must expose actual available subtitle and video tracks");
 assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePosition()") && donghuaEpisodes.includes("Lanjut menonton"), "Playback position must survive reopening an episode");
+
+assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))') && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()") && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"), "Shorts must open in an immersive vertical player while long videos retain a 16:9 player");
+assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
+
+assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("playlistItems"') && worker.includes('api("playlists"'), "Channel browsing must support official paginated uploads and playlists");
+
+assert.ok(app.includes("widthPixels - dp(46)") && app.includes("tileWidth * 9f / 16f") && channelActivity.includes('"shorts".equals(activeTab)') && channelActivity.includes("tileWidth * 16f / 9f"), "Long-form video cards must use 16:9 and Shorts cards must use 9:16 proportions");
+assert.ok(channelActivity.includes("appendVideoTiles(longVideos, \"Video\", false)") && channelActivity.includes("appendVideoTiles(shortVideos, \"Shorts\", true)") && channelActivity.includes("shortsHeadingAdded"), "Channel home must show long videos and Shorts in separate sections");
