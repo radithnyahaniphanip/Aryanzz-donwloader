@@ -128,9 +128,11 @@ public class MainActivity extends ComponentActivity {
     private boolean shortsLoading = false;
     private boolean shortsLoaded = false;
     private static final String[] HOME_FALLBACK_QUERIES = new String[]{
-            "gaming Indonesia", "musik viral Indonesia", "video lucu Indonesia",
-            "teknologi Indonesia", "olahraga Indonesia", "film trailer Indonesia",
-            "edukasi Indonesia", "shorts Indonesia", "berita populer Indonesia"
+            "podcast Indonesia full episode", "dokumenter Indonesia lengkap",
+            "gameplay Indonesia full episode", "review gadget Indonesia lengkap",
+            "tutorial teknologi Indonesia lengkap", "edukasi sains Indonesia lengkap",
+            "travel vlog Indonesia full", "berita Indonesia lengkap",
+            "musik Indonesia official video"
     };
     private final List<DonghuaItem> donghuaItems = new ArrayList<>();
     private final List<String[]> donghuaGenres = new ArrayList<>();
