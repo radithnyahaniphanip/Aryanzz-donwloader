@@ -568,9 +568,13 @@ if(searchType?.value==="audio"){
   verified:item.verified===true,previewUrl:item.previewUrl
  });
  if(!playerReady){
-  const fallback=document.createElement("a");fallback.className="v674-audio-inline-source";
-  fallback.textContent="▶ Buka sumber resmi";fallback.href=String(item.url||"");
-  fallback.target="_blank";fallback.rel="noopener noreferrer";playHost.append(fallback);
+  let safeSource="";
+  try{const source=new URL(String(item.url||""));if(source.protocol==="https:"&&!source.username&&!source.password)safeSource=source.href}catch{}
+  if(safeSource){
+   const fallback=document.createElement("a");fallback.className="v674-audio-inline-source";
+   fallback.textContent="▶ Buka sumber resmi";fallback.href=safeSource;
+   fallback.target="_blank";fallback.rel="noopener noreferrer";playHost.append(fallback);
+  }
  }
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";action.textContent="⬇ Download MP3";
