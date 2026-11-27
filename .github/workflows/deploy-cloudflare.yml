@@ -89,6 +89,13 @@ jobs:
       - name: Run legacy regression suite (diagnostic only)
         continue-on-error: true
         run: npm test
+      - name: Live production YouTube Home feed probe (metadata only; no download)
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'revamp/aryanzz-unified-workspace-2026-11'
+        timeout-minutes: 2
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-youtube-home-feed-smoke.mjs
+
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
         continue-on-error: true
