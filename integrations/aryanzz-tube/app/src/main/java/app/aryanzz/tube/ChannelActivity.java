@@ -60,6 +60,7 @@ public class ChannelActivity extends Activity {
     private boolean hasMore = false;
     private boolean loading = false;
     private boolean videoHeadingAdded = false;
+    private boolean shortsHeadingAdded = false;
     private boolean playlistHeadingAdded = false;
     private boolean postHeadingAdded = false;
     private int autoFillPages = 0;
@@ -129,6 +130,7 @@ public class ChannelActivity extends Activity {
             contentGrid = null;
             moreButton = null;
             videoHeadingAdded = false;
+            shortsHeadingAdded = false;
             playlistHeadingAdded = false;
             postHeadingAdded = false;
             progress.setVisibility(View.VISIBLE);
@@ -316,28 +318,17 @@ public class ChannelActivity extends Activity {
         int added = 0;
 
         if (videos != null && videos.length() > 0) {
-            if (!videoHeadingAdded) {
-                contentGrid.addView(label("Video", 15, TEXT, true), lp(-1, 30));
-                videoHeadingAdded = true;
+            List<JSONObject> longVideos = new ArrayList<>();
+            List<JSONObject> shortVideos = new ArrayList<>();
+            for (int i = 0; i < videos.length(); i++) {
+                JSONObject item = videos.optJSONObject(i);
+                if (item == null) continue;
+                boolean shortItem = "shorts".equalsIgnoreCase(item.optString("kind"));
+                if ("shorts".equals(activeTab) || ("home".equals(activeTab) && shortItem)) shortVideos.add(item);
+                else longVideos.add(item);
             }
-            for (int i = 0; i < videos.length(); i += 2) {
-                LinearLayout line = new LinearLayout(this);
-                line.setGravity(Gravity.TOP);
-                JSONObject first = videos.optJSONObject(i);
-                if (first != null) line.addView(videoTile(first), new LinearLayout.LayoutParams(0, -2, 1));
-                if (i + 1 < videos.length()) {
-                    JSONObject second = videos.optJSONObject(i + 1);
-                    line.addView(new View(this), lp(10, 1));
-                    if (second != null) line.addView(videoTile(second), new LinearLayout.LayoutParams(0, -2, 1));
-                } else {
-                    line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-                }
-                LinearLayout.LayoutParams lineLp = lp(-1, -2);
-                lineLp.bottomMargin = dp(13);
-                contentGrid.addView(line, lineLp);
-                added += first == null ? 0 : 1;
-                if (i + 1 < videos.length() && videos.optJSONObject(i + 1) != null) added++;
-            }
+            added += appendVideoTiles(longVideos, "Video", false);
+            added += appendVideoTiles(shortVideos, "Shorts", true);
         }
 
         if (playlists != null && playlists.length() > 0) {
@@ -442,6 +433,43 @@ public class ChannelActivity extends Activity {
         }
     }
 
+    private int appendVideoTiles(List<JSONObject> items, String heading, boolean shorts) {
+        if (items == null || items.isEmpty()) return 0;
+        if (shorts) {
+            if (!shortsHeadingAdded) {
+                contentGrid.addView(label(heading, 15, TEXT, true), lp(-1, 30));
+                shortsHeadingAdded = true;
+            }
+        } else if (!videoHeadingAdded) {
+            contentGrid.addView(label(heading, 15, TEXT, true), lp(-1, 30));
+            videoHeadingAdded = true;
+        }
+        int added = 0;
+        for (int i = 0; i < items.size(); i += 2) {
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(Gravity.TOP);
+            JSONObject first = items.get(i);
+            if (first != null) {
+                line.addView(videoTile(first), new LinearLayout.LayoutParams(0, -2, 1));
+                added++;
+            }
+            if (i + 1 < items.size()) {
+                JSONObject second = items.get(i + 1);
+                line.addView(new View(this), lp(10, 1));
+                if (second != null) {
+                    line.addView(videoTile(second), new LinearLayout.LayoutParams(0, -2, 1));
+                    added++;
+                }
+            } else {
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+            LinearLayout.LayoutParams lineLp = lp(-1, -2);
+            lineLp.bottomMargin = dp(13);
+            contentGrid.addView(line, lineLp);
+        }
+        return added;
+    }
+
     private LinearLayout videoTile(JSONObject video) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -449,7 +477,8 @@ public class ChannelActivity extends Activity {
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(shape(CARD_ALT, LINE, 12));
         int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(40)) / 2);
-        int mediaHeight = "shorts".equals(activeTab)
+        boolean shortTile = "shorts".equals(activeTab) || "shorts".equalsIgnoreCase(video.optString("kind"));
+        int mediaHeight = shortTile
                 ? Math.round(tileWidth * 16f / 9f) : Math.round(tileWidth * 9f / 16f);
         tile.addView(image, lp(-1, mediaHeight));
         String videoKey = video.optString("id", "");
