@@ -1465,26 +1465,12 @@ try{
     globalThis.fetch=async(input,init={})=>{
       const url=new URL(typeof input==="string"?input:input.url);
       apiCalls.push(url);
-      if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"){
+      if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/videos"&&url.searchParams.get("chart")==="mostPopular"){
         assert.equal(url.searchParams.get("key"),"test-youtube-key");
-        assert.equal(url.searchParams.has("videoDuration"),false,"Home fallback must include long videos over 20 minutes too");
-        const pageToken=url.searchParams.get("pageToken");
-        const ids=pageToken?["LONGVIDEO03"]:["LONGVIDEO01","SHORTVIDEO1","LONGVIDEO02","NOEMBEDVID1"];
-        const items=ids.map(id=>({
-          id:{videoId:id},
-          snippet:{
-            title:"Test "+id,
-            channelTitle:"ARYANZZ Test Channel",
-            thumbnails:{high:{url:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg"}}
-          }
-        }));
-        return new Response(JSON.stringify({items,nextPageToken:pageToken?"":"NEXT_PAGE_1"}),{
-          status:200,headers:{"content-type":"application/json"}
-        });
-      }
-      if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/videos"){
-        assert.equal(url.searchParams.get("key"),"test-youtube-key");
-        const ids=String(url.searchParams.get("id")||"").split(",");
+        assert.equal(url.searchParams.get("regionCode"),"ID");
+        assert.equal(url.searchParams.get("maxResults"),"50");
+        const category=url.searchParams.get("videoCategoryId")||"";
+        const ids=category==="1"?["LONGVIDEO03"]:["LONGVIDEO01","SHORTVIDEO1","LONGVIDEO02","NOEMBEDVID1"];
         const items=ids.map(id=>({
           id,
           snippet:{
@@ -1515,21 +1501,22 @@ try{
     );
     assert.equal(firstHome.status,200);
     const firstHomeData=await firstHome.json();
-    assert.equal(firstHomeData.provider,"YouTube Data API v3");
+    assert.equal(firstHomeData.provider,"YouTube Data API v3 · Most Popular");
     assert.deepEqual(firstHomeData.results.map(item=>item.id),["LONGVIDEO01","LONGVIDEO02"]);
     assert.ok(firstHomeData.results.every(item=>item.durationSeconds>180&&item.isShort===false));
-    assert.equal(firstHomeData.continuation,"aryanzz-youtube-data-api:NEXT_PAGE_1");
+    assert.equal(firstHomeData.continuation,"aryanzz-youtube-data-api:1");
     const nextHome=await worker.fetch(
       new Request("https://aryanzz.example/api/youtube/home-feed?continuation="+encodeURIComponent(firstHomeData.continuation)),
       {YOUTUBE_API_KEY:"test-youtube-key"}
     );
     assert.equal(nextHome.status,200);
     const nextHomeData=await nextHome.json();
-    assert.equal(nextHomeData.provider,"YouTube Data API v3");
+    assert.equal(nextHomeData.provider,"YouTube Data API v3 · Most Popular");
     assert.deepEqual(nextHomeData.results.map(item=>item.id),["LONGVIDEO03"]);
-    assert.equal(nextHomeData.continuation,null);
-    assert.equal(apiCalls.filter(url=>url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search").length,2);
-    console.log("✔ YouTube Home feed falls back to the official Data API, excludes Shorts by duration, and paginates");
+    assert.equal(nextHomeData.continuation,"aryanzz-youtube-data-api:2");
+    assert.equal(apiCalls.filter(url=>url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/videos"&&url.searchParams.get("chart")==="mostPopular").length,2);
+    assert.equal(apiCalls.some(url=>url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"),false);
+    console.log("✔ YouTube Home feed falls back to low-quota Most Popular Data API, excludes Shorts/non-embeddable videos, and paginates by category");
   }finally{
     globalThis.fetch=originalHomeFeedFetch;
   }
