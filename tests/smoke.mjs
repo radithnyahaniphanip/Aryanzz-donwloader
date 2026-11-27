@@ -374,6 +374,7 @@ try{
     '<a class="result__a" href="https://www.instagram.com/p/8102/">Meme kucing Instagram</a>',
     '<a class="result__a" href="https://www.reddit.com/r/cats/comments/8103/cat-meme/">Meme kucing Reddit</a>'
   ].join("");
+  const jpeg=new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]);
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
     if(url.hostname==="www.bing.com"){
@@ -382,6 +383,7 @@ try{
     }
     if(url.hostname==="html.duckduckgo.com")return new Response(ddgLinks,{status:200,headers:{"content-type":"text/html"}});
     if(url.hostname==="btch-downloader-api-green.vercel.app")return new Response(JSON.stringify({success:false}),{status:200,headers:{"content-type":"application/json"}});
+    if(url.hostname==="cdn.example")return new Response(jpeg,{status:200,headers:{"content-type":"image/jpeg","content-length":String(jpeg.length)}});
     if(["www.tiktok.com","www.instagram.com","www.reddit.com"].includes(url.hostname)){
       const slug=url.pathname.split("/").filter(Boolean).pop()||"cat";
       return new Response('<html><head><title>'+slug+' cat meme</title><meta property="og:image" content="https://cdn.example/'+slug+'.jpg"></head></html>',{status:200,headers:{"content-type":"text/html"}});
@@ -395,10 +397,11 @@ try{
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.ok,true);
-  assert.ok(data.imageCount>=7,"Fallback should add accessible images from other public platforms");
-  assert.ok(data.platformCounts.pinterest<=12,"Pinterest must not crowd out all other platforms");
+  assert.ok(data.imageCount>=5,"Fallback should add signature-verified images from TikTok and Instagram alongside Pinterest");
+  assert.ok(data.platformCounts.pinterest<=3,"Pinterest must respect the three-image per-platform cap");
+  assert.ok(data.platformCounts.tiktok>=1&&data.platformCounts.instagram>=1,"Fallback should preserve results from other supported public platforms");
   assert.ok(data.results.every(item=>item.sourceUrl&&item.images[0].downloadUrl));
-  console.log("✔ Legacy universal image search caps Pinterest-heavy results and returns validated source/download links");
+  console.log("✔ Legacy universal image search caps Pinterest-heavy results and returns verified TikTok, Instagram and Pinterest images");
 }finally{globalThis.fetch=originalDiverseImageSearchFetch;}
 
 const originalPublicWebImageFetch=globalThis.fetch;
