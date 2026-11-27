@@ -31,6 +31,8 @@ assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(play
 assert.ok(titleSearch.includes('void window.ARYANZZAudioMP3?.downloadSmart?.({'),"Title search sends MP3 requests through the verified audio job");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results do not send playback to YouTube");
 assert.ok(linkSearch.includes("mountInlinePlayer"),"Pasted audio links use the same inline player");
+assert.ok(linkSearch.includes('if(audioPreview||requestedMediaMode==="audio")'),"Pasted links expose in-page playback for audio mode or verified audio formats across supported platforms");
+assert.ok(linkSearch.includes("platform:platformName(url)"),"The inline player keeps the original source platform identity");
 assert.ok(musicFinder.includes("▶ Putar di sini")&&musicFinder.includes("youtube-nocookie.com/embed/"),"Music Finder plays through the official in-page player");
 assert.ok(audio.includes('button.textContent="▶ Putar di sini"'),"The inline audio action is labeled Putar di sini");
 assert.ok(audio.includes('a.click();return a;'),"Verified MP3 files are handed to the browser download flow");
