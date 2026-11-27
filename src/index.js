@@ -4483,7 +4483,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
         searchProvider:item.searchProvider||item.provider||provider||"YouTube public search"
       }))
   );
-  const findFallbackBatch=async(startIndex,useEarlyFree=false,requestedPage=1)=>{
+  const findFallbackBatch=async(startIndex,useEarlyFree=false,requestedPage=1,sequential=false)=>{
     const candidates=Array.from({length:Math.min(3,YOUTUBE_HOME_FALLBACK_QUERIES.length)},(_,offset)=>{
       const candidateIndex=startIndex+offset;
       return {
