@@ -326,9 +326,15 @@ public class DonghuaActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                // Embedded player frames may load their own media/CDN resources.
+                // Only top-level navigation is restricted to the trusted provider list.
+                if (!request.isForMainFrame()) return false;
                 String scheme = uri.getScheme();
-                if ("https".equalsIgnoreCase(scheme)) return false;
-                if ("http".equalsIgnoreCase(scheme) && isFirstPartyHost(uri.getHost())) return false;
+                if (("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))
+                        && isFirstPartyHost(uri.getHost())) return false;
+                if (episodePage && playerStatus != null) {
+                    showPlayerUnavailable("Tautan ke situs di luar daftar provider resmi diblokir. Kamu tetap berada di ARYANZZ.");
+                }
                 return true;
             }
         });
@@ -1040,17 +1046,25 @@ public class DonghuaActivity extends Activity {
         return button;
     }
 
-    private boolean isAllowedPage(String raw) {
+    public static boolean isAllowedPageUrl(String raw) {
         if (raw == null) return false;
         try {
             Uri uri = Uri.parse(raw);
-            return "https".equalsIgnoreCase(uri.getScheme()) && isFirstPartyHost(uri.getHost());
+            return "https".equalsIgnoreCase(uri.getScheme()) && isAllowedProviderHost(uri.getHost());
         } catch (Exception ignored) {
             return false;
         }
     }
 
+    private boolean isAllowedPage(String raw) {
+        return isAllowedPageUrl(raw);
+    }
+
     private boolean isFirstPartyHost(String host) {
+        return isAllowedProviderHost(host);
+    }
+
+    private static boolean isAllowedProviderHost(String host) {
         if (host == null) return false;
         String value = host.toLowerCase(java.util.Locale.ROOT);
         String[] allowed = new String[]{

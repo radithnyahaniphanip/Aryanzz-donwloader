@@ -71,6 +71,8 @@ assert.ok(client.includes("const timer=null; // Completion is verified by the se
  client.includes('set(100,"Selesai · hasil telah diverifikasi")')&&
  css.includes("#aiStudio .ary-ai-progress-percent"),
  "Media progress must not invent provider telemetry or reach 100 before verified completion");
+assert.ok(client.includes("stop.stage=label=>") && client.includes("stopThinking.stage?.(label)") && client.includes("liveStage=label"), "Chat thinking UI must consume real backend stage events and preserve stage status during streaming");
+assert.ok(client.includes('Tahap "+(index+1)+" dari 5') && css.includes("#aiStudio .ary-ai-thinking-progress") && css.includes("#aiStudio .ary-ai-live-stage"), "Chat progress must display the five real pipeline stages without invented percentage telemetry");
 
 
 assert.ok(client.includes('id=')===false||client.includes('aryAiProfileOpen'),"AI profile has its own panel");

@@ -214,6 +214,13 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  transform:translateY(-50%);
  animation:aryAiPulse1 1.2s ease-in-out infinite;
 }
+#aiStudio .ary-ai-thinking .ary-ai-bubble{
+ display:grid;gap:6px;padding-top:10px;padding-bottom:10px;
+}
+#aiStudio .ary-ai-thinking-stage{color:#c9eaff;font-size:10px;line-height:1.4}
+#aiStudio .ary-ai-thinking-progress{display:block;width:100%;height:5px;accent-color:#68d8e7;border-radius:9px}
+#aiStudio .ary-ai-thinking-count{color:#91b5cf;font-size:9px;font-variant-numeric:tabular-nums}
+#aiStudio .ary-ai-live-stage{display:block;margin-top:9px;padding-top:7px;border-top:1px solid rgba(155,204,232,.18);color:#9fcde8;font-size:10px;line-height:1.4}
 @keyframes aryAiPulse1{50%{opacity:.25;transform:translateY(-50%) scale(.6)}}
 @media(prefers-reduced-motion:reduce){
  #aiStudio .ary-ai-thinking .ary-ai-bubble::before{animation:none}

@@ -417,6 +417,11 @@ function searchResultBelongsTo(item,platform){
 }
 function showFallback(target,q,kind="video"){
 const card=document.createElement("article");card.className="v674-search-result v736-search-handoff";
+if(kind==="audio"){
+ const title=document.createElement("h3");title.textContent="Audio belum tersedia untuk diputar";
+ const note=document.createElement("p");note.textContent="Belum ada hasil audio publik yang dapat diverifikasi dari sumber yang dipilih. ARYANZZ tidak akan mengalihkanmu ke situs atau aplikasi lain. Coba judul yang lebih spesifik atau pilih sumber audio yang didukung.";
+ card.append(title,note);results.append(card);return;
+}
 const useYoutube=kind!=="image"&&selected==="all";
 const title=document.createElement("h3");title.textContent=useYoutube?"Pencarian YouTube sebagai cadangan":"Pencarian "+target.name+" belum mengirim hasil";
 const note=document.createElement("p");note.textContent=useYoutube
@@ -541,7 +546,7 @@ async function saveVerifiedSearchMp3(item,button,feedback){
 function render(items,target,q,unavailableCount=0,imageItems=[]){
 results.replaceChildren();
 const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageItems)?imageItems:[];
-if(!mediaCount&&!images.length)showFallback(target,q);
+if(!mediaCount&&!images.length)showFallback(target,q,searchType?.value==="audio"?"audio":searchType?.value==="image"?"image":"video");
 (items||[]).forEach(item=>{
 if(searchType?.value==="audio"){
  // Audio cards use the source's own player in-page; metadata-only durations are not trusted.
@@ -568,23 +573,29 @@ if(searchType?.value==="audio"){
   verified:item.verified===true,previewUrl:item.previewUrl
  });
  if(!playerReady){
-  let safeSource="";
-  try{const source=new URL(String(item.url||""));if(source.protocol==="https:"&&!source.username&&!source.password)safeSource=source.href}catch{}
-  if(safeSource){
-   const fallback=document.createElement("a");fallback.className="v674-audio-inline-source";
-   fallback.textContent="▶ Buka sumber resmi";fallback.href=safeSource;
-   fallback.target="_blank";fallback.rel="noopener noreferrer";playHost.append(fallback);
-  }
+  const fallback=document.createElement("small");fallback.className="v674-audio-inline-unavailable";
+  fallback.textContent="Pemutar langsung belum tersedia untuk sumber ini. Tidak ada pengalihan ke situs lain.";
+  playHost.append(fallback);
  }
+ const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
+ const sameSource=window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)!==false;
+ const verifiedMp3=item.verified===true&&String(item.extension||"").toLowerCase()==="mp3"&&!!item.downloadUrl&&sameSource;
+ const sourceMp3=!item.searchOnly&&window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource;
+ const downloadAllowed=verifiedMp3||sourceMp3;
  const action=document.createElement("button");action.type="button";
- action.className="v674-audio-inline-action";action.textContent="⬇ Download MP3";
+ action.className="v674-audio-inline-action";
+ action.textContent=downloadAllowed?"⬇ Download MP3":"MP3 tidak tersedia";
+ action.disabled=!downloadAllowed;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
- action.addEventListener("click",()=>{
-  if(item.verified&&String(item.extension||"").toLowerCase()==="mp3"&&item.downloadUrl){
+ if(!downloadAllowed){
+  feedback.textContent=String(item.platform||"").toLowerCase()==="spotify"
+   ?"Spotify menyediakan pemutar resminya di ARYANZZ, tetapi unduhan MP3 langsung tidak tersedia."
+   :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
+ }else action.addEventListener("click",()=>{
+  if(verifiedMp3){
    void saveVerifiedSearchMp3(item,action,feedback);return;
   }
-  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
   void window.ARYANZZAudioMP3?.downloadSmart?.({
    url:item.url,title:item.title,platform:targetPlatform
   },action,feedback,192);

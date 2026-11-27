@@ -562,14 +562,28 @@ function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
  const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
  const bubble=document.createElement("div");bubble.className="ary-ai-bubble";bubble.setAttribute("role","status");
- const phrase=document.createElement("span");phrase.textContent="Sedang menjawab · Menyusun jawaban";
+ const phrase=document.createElement("span");phrase.textContent="Sedang menyiapkan jawaban";
  const dots=document.createElement("span");dots.className="ary-ai-thinking-dots";dots.setAttribute("aria-hidden","true");
  for(let i=0;i<3;i++)dots.append(document.createElement("i"));
  const timerText=document.createElement("small");timerText.className="ary-ai-thinking-clock";timerText.textContent="0 dtk";
- bubble.append(phrase,dots,timerText);wrap.append(label,bubble);messages.append(wrap);followLiveEdge();
+ const stageText=document.createElement("small");stageText.className="ary-ai-thinking-stage";stageText.textContent="Menyiapkan konteks…";
+ const stageProgress=document.createElement("progress");stageProgress.className="ary-ai-thinking-progress";
+ stageProgress.max=5;stageProgress.value=0;stageProgress.setAttribute("aria-label","Tahapan pemrosesan ARYANZZ AI");
+ const stageCount=document.createElement("small");stageCount.className="ary-ai-thinking-count";stageCount.textContent="Menunggu tahap pertama";
+ bubble.append(phrase,dots,timerText,stageText,stageProgress,stageCount);
+ wrap.append(label,bubble);messages.append(wrap);followLiveEdge();
  const started=Date.now();
  const ticker=setInterval(()=>{if(wrap.isConnected)timerText.textContent=Math.floor((Date.now()-started)/1000)+" dtk";},1000);
- return ()=>{clearInterval(ticker);wrap.remove();};
+ const stop=()=>{clearInterval(ticker);wrap.remove();};
+ stop.stage=label=>{
+  stageText.textContent=String(label||"Memproses…");
+  const index=Object.values(chatStageLabels).indexOf(String(label||""));
+  if(index<0)return;
+  stageProgress.value=index+1;
+  stageCount.textContent="Tahap "+(index+1)+" dari 5";
+  followLiveEdge();
+ };
+ return stop;
 }
 // This shows real elapsed time, never fabricated private reasoning traces.
 // Finished answer text is revealed smoothly, without delaying file outputs.
@@ -1066,6 +1080,7 @@ async function openThread(id){
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
   if(requestedView!==viewVersion)return;
+  window.ARYANZZFileWorkspace?.clear();
   threadId=data.thread.id;rememberThread(threadId);followReply=true;messages.replaceChildren();lastAnswer="";lastImage="";
   for(const msg of data.messages||[]){
    addMessage(msg.role,msg.content,msg.id,threadId);
@@ -1081,6 +1096,7 @@ async function openThread(id){
 function newChat(){
  if(busy&&mode.value!=="chat")return;
  viewVersion++;openingThread=false;
+ window.ARYANZZFileWorkspace?.clear();
  threadId=null;rememberThread(null);followReply=true;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
  note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");
@@ -1393,13 +1409,17 @@ async function send(){
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
-   let liveCard=null,liveText="",liveDelivered=false,liveTimer=null;
+   let liveCard=null,liveText="",liveDelivered=false,liveTimer=null,liveStage="";
    const drawLive=()=>{
     liveTimer=null;
     if(requestedView!==viewVersion||!liveCard?.isConnected)return;
     const body=liveCard.querySelector(".ary-ai-bubble"),fragment=document.createDocumentFragment();
     renderAssistantReply(fragment,liveText,{live:true});
     body.replaceChildren(fragment);
+    if(liveStage){
+     const stage=document.createElement("small");stage.className="ary-ai-live-stage";
+     stage.textContent=liveStage;body.append(stage);
+    }
     followLiveEdge();
    };
    let data;
@@ -1417,7 +1437,11 @@ async function send(){
      if(requestedView!==viewVersion)return;
      note("Jawaban terpotong. AI sedang menyusun ulang jawaban lengkap…");
     },label=>{
-     if(requestedView===viewVersion)note(label);
+     if(requestedView!==viewVersion)return;
+     liveStage=label;
+     stopThinking.stage?.(label);
+     note(label);
+     if(liveCard?.isConnected&&liveText)drawLive();
     });
    }catch(error){
     if(liveTimer!==null){clearTimeout(liveTimer);liveTimer=null;}
@@ -1472,7 +1496,8 @@ async function send(){
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
-    if(file)window.ARYANZZFileWorkspace?.clear();
+    // Keep the explicitly attached local file available for follow-up turns.
+    // It stays in browser memory only and the user can remove it from the attachment chip.
     if(data.freeMode&&data.free){free=data.free;updateCredits(data.credits);}
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":

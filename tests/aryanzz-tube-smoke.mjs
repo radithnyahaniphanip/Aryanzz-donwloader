@@ -239,6 +239,9 @@ assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && ani
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(!app.includes("openExternalVideo") && !app.includes('setPositiveButton("Buka YouTube"'), "Tube must not redirect to the YouTube app/browser when embedded playback is unavailable");
+assert.ok(app.includes("Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.") && app.includes('setPositiveButton("Mengerti", null)'), "Made-for-kids and non-embeddable videos must show an in-app unavailable state");
+assert.ok(player.includes("request.isForMainFrame()") && player.includes("webView.reload()") && !player.includes("Intent.ACTION_VIEW"), "Player must block external top-level navigation and retry in-app");
 assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show redundant external YouTube actions");
 assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Native Media3 player must remain available for authorized direct media");
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native Media3 player must recognize HLS, DASH and MP4");
@@ -387,8 +390,10 @@ assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.in
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("isAllowedPage(") && donghua.includes("isFirstPartyHost(")
   && donghua.includes('"crunchyroll.com"') && donghua.includes('"netflix.com"')
-  && donghua.includes("playerWebView.loadUrl(target)"),
-  "Provider navigation must be limited to recognized HTTPS streaming services and load the official player page in-app");
+  && donghua.includes("playerWebView.loadUrl(target)")
+  && donghua.includes("if (!request.isForMainFrame()) return false;")
+  && donghua.includes("Tautan ke situs di luar daftar provider resmi diblokir"),
+  "Official provider player pages must stay in-app and block external top-level redirects while allowing embedded media frames");
 assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
   donghua.includes('enterRatioFullscreen(false)') &&
   donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
@@ -478,8 +483,10 @@ assert.ok(app.includes('action("Masuk", accent(), Color.WHITE, this::startYoutub
   "Profile login and registration must use Google authorization rather than the downloader website");
 assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(finalResult.optJSONArray(\"watchProviders\"))")
   && !donghuaEpisodes.includes('optString("searchUrl"')
-  && donghuaEpisodes.includes("Intent.ACTION_VIEW, uri"),
-  "Channel searches must never be opened inside a media player");
+  && donghuaEpisodes.includes("new Intent(this, DonghuaActivity.class)")
+  && donghuaEpisodes.includes('putExtra("official_provider_page", true)')
+  && donghua.includes("public static boolean isAllowedPageUrl(String raw)"),
+  "Official provider pages must open in the restricted in-app provider WebView, never the external browser");
 assert.ok(app.includes("postUpdateNotification(update)")
   && app.includes("NotificationCompat.Builder")
   && app.includes('setContentTitle("Pembaruan ARYANZZ Tube tersedia")')

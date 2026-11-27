@@ -335,22 +335,23 @@ public class DonghuaEpisodesActivity extends Activity {
             JSONObject item = providers.optJSONObject(i);
             if (item == null) continue;
             String target = item.optString("url", "");
+            if (!DonghuaActivity.isAllowedPageUrl(target)) continue;
             Uri uri = Uri.parse(target);
-            String host = uri.getHost();
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null) continue;
             // Discovery links, channel pages and website search are not playable episodes.
-            if (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be")) continue;
+            String host = uri.getHost();
+            if (host == null || host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be")) continue;
             if (!headingAdded) {
                 body.addView(label("Platform resmi (opsional)", 15, TEXT, true), lp(-1, 30));
                 headingAdded = true;
             }
             String name = item.optString("site", "Platform resmi");
-            TextView button = action("Lihat di " + name, CARD_ALT, TEXT, () -> {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                } catch (Exception ignored) {
-                    android.widget.Toast.makeText(this, "Platform tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show();
-                }
+            TextView button = action("Putar di ARYANZZ · " + name, CARD_ALT, TEXT, () -> {
+                Intent intent = new Intent(this, DonghuaActivity.class);
+                intent.putExtra("url", uri.toString());
+                intent.putExtra("title", name);
+                intent.putExtra("series_title", requestedTitle);
+                intent.putExtra("official_provider_page", true);
+                startActivity(intent);
             });
             LinearLayout.LayoutParams buttonLp = lp(-1, 40);
             buttonLp.topMargin = dp(6);

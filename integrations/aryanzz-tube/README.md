@@ -9,7 +9,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - A dedicated full-screen player using the official YouTube IFrame Player API, with Android Picture-in-Picture while an eligible embedded video is actively playing.
 - Native Donghua catalogue and episode screens, opened from the central settings hub; the bottom navigation contains only Beranda.
 - Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
-- Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
+- Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; child-directed or non-embeddable videos show an in-app unavailable state, and playback errors never redirect to an external browser/app.
 - No autoplay; playback begins only through the official YouTube player controls.
 - Saved video metadata and private notes stored locally on the device.
 - A dedicated native **Studio** tab, not a WebView or static mockup: Color Studio presets (Midnight, Ocean, Violet, Emerald), custom HEX colors for accent/background/panels, and a live preview.
