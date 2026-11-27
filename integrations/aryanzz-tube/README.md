@@ -2,21 +2,17 @@
 
 An original Android video workspace with ARYANZZ branding, the official YouTube Data API v3, Google authorization, and the official YouTube embedded player.
 
-## Prototype features
-- Native ARYANZZ home, discovery, saved-library, personalization studio, and profile screens.
-- A redesigned native home feed with a featured video, topic chips, a two-column thumbnail grid, and manual search.
+## Current app features
+- Native ARYANZZ home with a dedicated long-form video feed and a separate vertical Shorts feed. Long-form cards preserve the 16:9 source ratio; Shorts use a full-screen vertical experience.
+- Public YouTube video search, channel discovery, channel profiles, and paginated channel video lists.
+- Official YouTube IFrame Player playback for eligible videos, with Android Picture-in-Picture where the device and player permit it. Failed or restricted playback stays in an in-app status screen.
 - Local saved videos, private notes, and a persistent 50-item watch history.
-- A dedicated full-screen player using the official YouTube IFrame Player API, with Android Picture-in-Picture while an eligible embedded video is actively playing.
-- Native Donghua catalogue and episode screens, opened from the central settings hub; the bottom navigation contains only Beranda.
-- Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
-- Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; child-directed or non-embeddable videos show an in-app unavailable state, and playback errors never redirect to an external browser/app.
-- No autoplay; playback begins only through the official YouTube player controls.
-- Saved video metadata and private notes stored locally on the device.
-- A dedicated native **Studio** tab, not a WebView or static mockup: Color Studio presets (Midnight, Ocean, Violet, Emerald), custom HEX colors for accent/background/panels, and a live preview.
-- Native Advanced Design Studio controls for border style/color/width, corner radius, background patterns (gradient, solid, aurora, grid, dots, glass, animated), motion effects, animation speed/intensity, and animation toggle.
-- Studio settings persist locally and apply to the actual native app screens. Profile avatar selection and avatar-frame customization are also available inside the Studio.
-- The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`; the latter is used only to hand a user-approved APK update to Android's installer. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
-- No Google password is collected or stored.
+- A redesigned Profile workspace with avatar and account-background controls, Style Shop, watch/save/streak statistics, daily check-in, achievements, library/history shortcuts, app settings, privacy, and update controls.
+- A central navigation hub for Anime & Donghua, Profile, Library, Settings, and Nobar. The bottom navigation intentionally contains only Beranda; there is no separate Studio tab.
+- Separate Anime and Donghua catalogue filters, search, genre browsing, sorting, episode discovery, and schedule cards backed by public AniList metadata and verified distributor sources.
+- Google/YouTube authorization through the official Android authorization flow and the read-only `youtube.readonly` scope. No Google password is collected or stored.
+- Theme and background-texture preferences are integrated into Settings; profile appearance controls remain in Profile.
+- The app requests internet access and the package-install permission only for a user-confirmed in-app APK update. It does not request camera, microphone, contacts, location, or broad shared-storage permissions. Avatar selection uses Android's system document picker.
 
 ## Google Cloud configuration
 1. Create/select a Google Cloud project and enable **YouTube Data API v3**.
