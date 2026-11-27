@@ -39,6 +39,6 @@ assert.ok(audio.includes('a.click();return a;'),"Verified MP3 files are handed t
 assert.ok(audio.includes("function officialEmbedUrl(raw)"),"The player resolves supported official platform embeds");
 assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are rejected");
 assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
-assert.ok(audioCss.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important}"),"Audio search results use a full-width mobile-friendly layout");
+assert.ok(audioCss.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width mobile-friendly layout");
 
 console.log("ARYANZZ quiet updates, Tube maintenance, inline audio playback and MP3 download regression checks PASS");
