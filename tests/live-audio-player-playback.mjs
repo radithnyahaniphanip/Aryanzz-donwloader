@@ -121,7 +121,7 @@ async function testDevice(browser, label, options) {
     const downloadEvent = page.waitForEvent('download', { timeout: 60000 });
     await page.locator('#qa-download-mp3').click();
     const downloaded = await downloadEvent;
-    assert.match(downloaded.suggestedFilename(), /QA SoundCloud Download\.mp3$/i, label + ' Chrome download filename is incorrect: ' + downloaded.suggestedFilename());
+    assert.match(downloaded.suggestedFilename(), /Winterwell\.mp3$/i, label + ' Chrome download must keep the original track filename: ' + downloaded.suggestedFilename());
     assert.equal(await downloaded.failure(), null, label + ' Chrome download failed.');
     const downloadedPath = await downloaded.path();
     const { stat } = await import('node:fs/promises');
