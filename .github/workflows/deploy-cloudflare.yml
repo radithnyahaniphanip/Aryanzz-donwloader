@@ -86,8 +86,7 @@ jobs:
           node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
-      - name: Run legacy regression suite (diagnostic only)
-        continue-on-error: true
+      - name: Run full regression suite
         run: npm test
       - name: Live production YouTube Home feed probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'revamp/aryanzz-unified-workspace-2026-11'
