@@ -432,7 +432,7 @@ public class ChannelActivity extends Activity {
             LinearLayout.LayoutParams moreLp = lp(-1, 42);
             moreLp.topMargin = dp(8);
             contentGrid.addView(moreButton, moreLp);
-            if (autoFillPages < 2 && channelScroll != null
+            if (added > 0 && autoFillPages < 2 && channelScroll != null
                     && body.getHeight() < channelScroll.getHeight() + dp(120)) {
                 autoFillPages++;
                 channelScroll.post(() -> {
