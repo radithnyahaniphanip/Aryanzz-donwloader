@@ -495,6 +495,8 @@ function officialEmbedUrl(raw){
 }
 function mountInlinePlayer(container,source,details={}){
  if(!container||!source)return false;
+ let original;try{original=new URL(String(source))}catch{return false}
+ if(original.protocol!=="https:"||original.username||original.password)return false;
  const root=document.createElement("section");root.className="ary-inline-official-player";
  const button=document.createElement("button");button.type="button";
  const buttonClass=details.buttonClass==="ary-audio-v2-play"?" ary-audio-v2-play":"";
@@ -527,11 +529,12 @@ function mountInlinePlayer(container,source,details={}){
   }
   message.hidden=false;
   message.textContent="Platform ini belum menyediakan pemutar sematan di ARYANZZ. Buka sumber resminya untuk memutar audio.";
-  const link=document.createElement("a");link.href=String(source);link.target="_blank";
+  const link=document.createElement("a");link.href=original.href;link.target="_blank";
   link.rel="noopener noreferrer";link.textContent=" Buka sumber resmi ↗";
+  link.style.cssText="color:#8ed9f2;text-decoration:underline";
   message.append(link);
  });
  root.append(button,stage,message);container.append(root);return true;
 }
-window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,mountInlinePlayer,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
+window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,mountInlinePlayer,officialEmbedUrl,trustedPreviewUrl,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
 })();
