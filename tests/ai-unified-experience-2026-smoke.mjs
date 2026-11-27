@@ -51,7 +51,7 @@ for(const id of ["aryAiSelectAll","aryAiDeleteSelected","aryAiPhotoInput","aryAi
  assert.ok(html.includes('id="'+id+'"'),id+" must exist");
 assert.ok(html.includes('id="aryAiPhotoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple'));
 assert.ok(html.includes('src="/ai-document-import.js?v=__ARYANZZ_VERSION__"'));
-assert.ok(plus.includes("ARYANZZDocumentImport?.parse")&&plus.includes("fromUpload(parsed)"));
+assert.ok(plus.includes("const parser=window.ARYANZZDocumentImport")&&plus.includes("parser.parse(files[0]")&&plus.includes("parser.parseMany(files")&&plus.includes("fromUpload(parsed)"));
 assert.ok(plus.includes('photos.length>10')||plus.includes('chosen.length+photos.length>10'));
 assert.ok(workspace.includes("fileResult(source,answer,card)")&&workspace.includes("fromUpload(payload)"));
 assert.ok(ui.includes('document.addEventListener("aryanzz:file-ready"')&&ui.includes('post("vision",{images:'));

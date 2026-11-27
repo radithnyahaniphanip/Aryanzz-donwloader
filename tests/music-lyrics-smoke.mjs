@@ -21,6 +21,8 @@ const players=readFileSync("public/music-finder-players.js","utf8");
 new Function(players);
 assert.match(players,/youtube-nocookie\.com\/embed/);
 assert.match(players,/open\.spotify\.com\/embed/);
+assert.doesNotMatch(players,/target=["\']_blank["\']/,"Music results must not send playback to an external website");
+assert.doesNotMatch(players,/Lihat di YouTube/,"YouTube candidates must play in the embedded ARYANZZ player");
 assert.match(html,/allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"/);
 assert.match(players,/\/api\/search/);
 assert.match(html,/id="musicSpotifyPlay"/);
