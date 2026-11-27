@@ -4403,11 +4403,18 @@ export async function youtubeHomeFeed(request, env = {}){
   }
 
   let fallbackIndex=null;
+  let fallbackPage=1;
   if(continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)){
-    const rawIndex=continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length);
-    if(!/^\d+$/.test(rawIndex))return json({ok:false,error:"Token rekomendasi tidak valid."},400);
+    const rawToken=continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length);
+    const parts=rawToken.split(":");
+    const rawIndex=parts[0]||"";
+    const rawPage=parts[1]||"1";
+    if(parts.length>2||!/^\d+$/.test(rawIndex)||!/^\d+$/.test(rawPage))
+      return json({ok:false,error:"Token rekomendasi tidak valid."},400);
     fallbackIndex=Number(rawIndex);
-    if(!Number.isSafeInteger(fallbackIndex)||fallbackIndex<0||fallbackIndex>1000000)
+    fallbackPage=Number(rawPage);
+    if(!Number.isSafeInteger(fallbackIndex)||fallbackIndex<0||fallbackIndex>1000000
+      ||!Number.isSafeInteger(fallbackPage)||fallbackPage<1||fallbackPage>20)
       return json({ok:false,error:"Halaman rekomendasi tidak tersedia."},400);
   }
 
@@ -4476,27 +4483,31 @@ export async function youtubeHomeFeed(request, env = {}){
         searchProvider:item.searchProvider||item.provider||provider||"YouTube public search"
       }))
   );
-  const findFallbackBatch=async(startIndex,useEarlyFree=false)=>{
+  const findFallbackBatch=async(startIndex,useEarlyFree=false,requestedPage=1)=>{
     const candidates=Array.from({length:Math.min(3,YOUTUBE_HOME_FALLBACK_QUERIES.length)},(_,offset)=>{
       const candidateIndex=startIndex+offset;
-      return {query:YOUTUBE_HOME_FALLBACK_QUERIES[candidateIndex%YOUTUBE_HOME_FALLBACK_QUERIES.length],index:candidateIndex};
+      return {
+        query:YOUTUBE_HOME_FALLBACK_QUERIES[candidateIndex%YOUTUBE_HOME_FALLBACK_QUERIES.length],
+        index:candidateIndex,
+        page:offset===0?requestedPage:1
+      };
     });
     const hybridAttempts=candidates.map(async candidate=>{
-      const fallback=await hybridYouTubeSearch(candidate.query);
+      const fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
       const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
       if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
-      return {results,query:candidate.query,index:candidate.index,provider:fallback?.provider||"YouTube public instances"};
+      return {results,query:candidate.query,index:candidate.index,page:fallback?.page||candidate.page,provider:fallback?.provider||"YouTube public instances"};
     });
-    // Keep the free source in the same race as hybrid providers. On a cold start
-    // its first request has already been running alongside the official browse call.
-    const freeAttempts=candidates.map(async(candidate,offset)=>{
+    // The free downloader search endpoint does not expose a stable page token;
+    // use it for first pages only to avoid silently repeating the same results.
+    const freeAttempts=requestedPage===1?candidates.map(async(candidate,offset)=>{
       const items=offset===0&&useEarlyFree&&earlyFreeHomeFallbackPromise
         ?await earlyFreeHomeFallbackPromise
         :await freeYouTubeSearchItems(candidate.query,null,25000);
       const results=normalizeHomeResults(items,"YouTube free public search");
       if(!results.length)throw new Error("No free public recommendations for "+candidate.query);
-      return {results,query:candidate.query,index:candidate.index,provider:"YouTube free public search"};
-    });
+      return {results,query:candidate.query,index:candidate.index,page:1,provider:"YouTube free public search"};
+    }):[];
     try{return await Promise.any([...hybridAttempts,...freeAttempts]);}catch{return null;}
   };
   let chosen=null;
@@ -4504,18 +4515,21 @@ export async function youtubeHomeFeed(request, env = {}){
   // Skip an empty batch and try the next set instead of returning a broken page
   // token that strands the user's Home feed.
   for(let batch=0;batch<3&&!chosen;batch++){
-    chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0);
+    chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0,batch===0?fallbackPage:1);
   }
   if(chosen){
-    const nextIndex=chosen.index+1;
-    const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex;
+    const canPageProvider=chosen.provider==="Invidious public instances"||chosen.provider==="Piped public instances";
+    const nextIndex=canPageProvider?chosen.index:chosen.index+1;
+    const nextPage=canPageProvider?Math.min(20,(chosen.page||1)+1):1;
+    const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex+":"+nextPage;
     return json({
       ok:true,results:chosen.results,continuation:next,hasMore:Boolean(next),
       provider:chosen.provider||"YouTube public recommendation fallback",
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
   }
-  const dataApiFallback=await youtubeDataApiHomeFeed(env,0,requestUrl.origin);
+  const dataApiPageIndex=fallbackIndex===null?(continuation?1:0):Math.min(index+3,YOUTUBE_HOME_TRENDING_CATEGORIES.length-1);
+  const dataApiFallback=await youtubeDataApiHomeFeed(env,dataApiPageIndex,requestUrl.origin);
   if(dataApiFallback?.ok===true)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
@@ -5040,23 +5054,30 @@ async function youtubeHtmlSearch(query,parentSignal){
       continuation:tokens.length?tokens[tokens.length-1]:"",provider:"YouTube public results page"};
   }catch{return null;}
 }
-async function hybridYouTubeSearch(query){
+async function hybridYouTubeSearch(query,page=1){
+  const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
   const controller=new AbortController();
   const isRelevant=results=>Array.isArray(results)&&results.some(item=>publicSearchRelevance(query,item.title+" "+(item.channel||""))>=0.16);
-  const directAttempt=hybridInnerTubeSearch(query,controller.signal).then(result=>{
-    if(!isRelevant(result?.results))throw new Error("YouTube InnerTube returned no relevant titles");
-    controller.abort();
-    return result;
-  });
-  const htmlAttempt=youtubeHtmlSearch(query,controller.signal).then(result=>{
-    if(!isRelevant(result?.results))throw new Error("YouTube results page unavailable");
-    controller.abort();
-    return result;
-  });
+  const attempts=[];
+  // InnerTube and HTML search are useful for page one, but do not expose a
+  // stable page number. Use the public Piped/Invidious page parameter for
+  // subsequent pages rather than returning the same first-page results.
+  if(requestedPage===1){
+    attempts.push(hybridInnerTubeSearch(query,controller.signal).then(result=>{
+      if(!isRelevant(result?.results))throw new Error("YouTube InnerTube returned no relevant titles");
+      controller.abort();
+      return result;
+    }));
+    attempts.push(youtubeHtmlSearch(query,controller.signal).then(result=>{
+      if(!isRelevant(result?.results))throw new Error("YouTube results page unavailable");
+      controller.abort();
+      return result;
+    }));
+  }
   const [pipedInstances,invidiousSearchInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousSearchInstances()]);
   const candidates=[
-    ...pipedInstances.slice(0,3).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos"})),
-    ...invidiousSearchInstances.slice(0,6).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video"}))
+    ...pipedInstances.slice(0,3).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
+    ...invidiousSearchInstances.slice(0,6).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
   ];
   const normalize=(item,provider,instance)=>{
     const title=String(item?.title||item?.name||"").trim().slice(0,220);
@@ -5071,16 +5092,15 @@ async function hybridYouTubeSearch(query){
     const duration=Number(item?.duration||item?.lengthSeconds||item?.length_seconds)||null;
     return title&&isYouTubeVideoUrl(url)?{title,url,thumbnail,channel,duration,provider,instance,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:provider+" public search"}:null;
   };
-  const attempts=candidates.map(async candidate=>{
+  attempts.push(...candidates.map(async candidate=>{
     const data=await hybridFetchJson(candidate.url,controller.signal);
     const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
     const results=items.map(item=>normalize(item,candidate.provider,candidate.instance)).filter(Boolean);
     const relevant=results.filter(item=>publicSearchRelevance(query,item.title+" "+(item.channel||""))>=0.16);
     if(!relevant.length)throw new Error(candidate.provider+" tidak menemukan judul yang sesuai.");
     controller.abort();
-    return {ok:true,results:relevant.slice(0,8),provider:candidate.provider+" public instances"};
-  });
-  attempts.push(directAttempt,htmlAttempt);
+    return {ok:true,results:relevant.slice(0,8),provider:candidate.provider+" public instances",page:requestedPage};
+   }));
   try{return await Promise.any(attempts);}catch{return null;}
 }
 async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000){
