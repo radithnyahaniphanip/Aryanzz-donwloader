@@ -4223,12 +4223,145 @@ function isLongFormHomeItem(item){
   return youtubeHomeItemDurationSeconds(item)>180;
 }
 const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
+const YOUTUBE_HOME_DATA_API_PREFIX = "aryanzz-youtube-data-api:";
+const YOUTUBE_HOME_DATA_API_CACHE_SECONDS = 3600;
 
-export async function youtubeHomeFeed(request){
+async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
+  if (!apiKey) return null;
+
+  let cache = null;
+  let cacheKey = null;
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      cache = caches.default;
+      const cacheUrl = new URL("/__cache/youtube-home-data-api", origin);
+      if (pageToken) cacheUrl.searchParams.set("pageToken", pageToken);
+      cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+      const cached = await cache.match(cacheKey);
+      if (cached) {
+        const data = await cached.json().catch(() => null);
+        if (data?.ok === true && Array.isArray(data.results) && data.results.length) return data;
+      }
+    }
+  } catch {}
+
+  try {
+    const searchUrl = new URL("https://www.googleapis.com/youtube/v3/search");
+    searchUrl.searchParams.set("part", "snippet");
+    searchUrl.searchParams.set("type", "video");
+    searchUrl.searchParams.set("q", "Indonesia");
+    searchUrl.searchParams.set("maxResults", "25");
+    searchUrl.searchParams.set("regionCode", "ID");
+    searchUrl.searchParams.set("relevanceLanguage", "id");
+    searchUrl.searchParams.set("order", "relevance");
+    searchUrl.searchParams.set("safeSearch", "moderate");
+    searchUrl.searchParams.set("key", apiKey);
+    if (pageToken) searchUrl.searchParams.set("pageToken", pageToken);
+
+    const searchResponse = await fetch(searchUrl.href, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store"
+    });
+    const searchData = await searchResponse.json().catch(() => null);
+    if (!searchResponse.ok || !Array.isArray(searchData?.items)) return null;
+
+    const searchItems = searchData.items.filter(item =>
+      /^[A-Za-z0-9_-]{11}$/.test(String(item?.id?.videoId || ""))
+    ).slice(0, 25);
+    const ids = searchItems.map(item => String(item.id.videoId));
+    if (!ids.length) return null;
+
+    const detailsUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
+    detailsUrl.searchParams.set("part", "snippet,contentDetails,status");
+    detailsUrl.searchParams.set("id", ids.join(","));
+    detailsUrl.searchParams.set("key", apiKey);
+    const detailsResponse = await fetch(detailsUrl.href, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(9000),
+      cache: "no-store"
+    });
+    const detailsData = await detailsResponse.json().catch(() => null);
+    if (!detailsResponse.ok || !Array.isArray(detailsData?.items)) return null;
+
+    const byId = new Map(detailsData.items.map(item => [String(item?.id || ""), item]));
+    const results = searchItems.map(searchItem => {
+      const id = String(searchItem.id.videoId);
+      const detail = byId.get(id);
+      if (!detail || detail.status?.privacyStatus !== "public" || detail.status?.embeddable !== true) return null;
+      const durationSeconds = youtubeIsoDurationSeconds(detail.contentDetails?.duration);
+      if (durationSeconds <= 180 || durationSeconds > 86400) return null;
+      const snippet = detail.snippet || searchItem.snippet || {};
+      const thumbnails = snippet.thumbnails || searchItem.snippet?.thumbnails || {};
+      const thumbnail = [
+        thumbnails.maxres?.url,
+        thumbnails.high?.url,
+        thumbnails.medium?.url,
+        thumbnails.default?.url
+      ].find(value => typeof value === "string" && value.startsWith("https://")) || "";
+      const title = String(snippet.title || "").trim().slice(0, 220);
+      if (!title || !thumbnail) return null;
+      return {
+        id,
+        title,
+        url: "https://www.youtube.com/watch?v=" + id,
+        thumbnail,
+        channel: String(snippet.channelTitle || "").slice(0, 120),
+        duration: durationSeconds,
+        durationSeconds,
+        kind: "video",
+        isShort: false,
+        platform: "youtube",
+        mediaMode: "video",
+        verified: false,
+        downloadable: false,
+        searchOnly: true,
+        searchProvider: "YouTube Data API v3"
+      };
+    }).filter(Boolean);
+
+    if (!results.length) return null;
+    const nextPageToken = String(searchData.nextPageToken || "").slice(0, 1000);
+    const result = {
+      ok: true,
+      results,
+      continuation: nextPageToken ? YOUTUBE_HOME_DATA_API_PREFIX + nextPageToken : null,
+      hasMore: Boolean(nextPageToken),
+      provider: "YouTube Data API v3",
+      fallbackUsed: true,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (cache && cacheKey) {
+      try {
+        await cache.put(cacheKey, new Response(JSON.stringify(result), {
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "public, max-age=" + YOUTUBE_HOME_DATA_API_CACHE_SECONDS
+          }
+        }));
+      } catch {}
+    }
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+export async function youtubeHomeFeed(request, env = {}){
   if(request.method!=="GET")return json({ok:false,error:"Metode tidak didukung."},405);
   const requestUrl=new URL(request.url);
   const continuation=String(requestUrl.searchParams.get("continuation")||"").trim();
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
+  if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
+    const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
+    if(!pageToken||pageToken.length>1000||pageToken.split("").some(char=>char.charCodeAt(0)<32))
+      return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
+    const dataApiPage=await youtubeDataApiHomeFeed(env,pageToken,requestUrl.origin);
+    if(dataApiPage)return json(dataApiPage);
+    return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true},502);
+  }
 
   let fallbackIndex=null;
   if(continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)){
@@ -4343,6 +4476,8 @@ export async function youtubeHomeFeed(request){
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
   }
+  const dataApiFallback=await youtubeDataApiHomeFeed(env,"",requestUrl.origin);
+  if(dataApiFallback)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
     retryable:true
@@ -5496,7 +5631,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
-  if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request);
+  if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request,env);
   if(url.pathname==="/api/youtube/channels/search"&&request.method==="POST")return searchYouTubeChannels(request,env);
    if(url.pathname==="/api/youtube/channels/detail"&&request.method==="GET")return youtubeChannelDetail(request,env);
    if(url.pathname==="/api/youtube/metadata"&&request.method==="GET")return youtubePublicMetadata(request,env);

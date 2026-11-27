@@ -1459,6 +1459,81 @@ try{
 
 
 
+  const originalHomeFeedFetch=globalThis.fetch;
+  try{
+    const apiCalls=[];
+    globalThis.fetch=async(input,init={})=>{
+      const url=new URL(typeof input==="string"?input:input.url);
+      apiCalls.push(url);
+      if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"){
+        assert.equal(url.searchParams.get("key"),"test-youtube-key");
+        assert.equal(url.searchParams.has("videoDuration"),false,"Home fallback must include long videos over 20 minutes too");
+        const pageToken=url.searchParams.get("pageToken");
+        const ids=pageToken?["LONGVIDEO03"]:["LONGVIDEO01","SHORTVIDEO1","LONGVIDEO02","NOEMBEDVID1"];
+        const items=ids.map(id=>({
+          id:{videoId:id},
+          snippet:{
+            title:"Test "+id,
+            channelTitle:"ARYANZZ Test Channel",
+            thumbnails:{high:{url:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg"}}
+          }
+        }));
+        return new Response(JSON.stringify({items,nextPageToken:pageToken?"":"NEXT_PAGE_1"}),{
+          status:200,headers:{"content-type":"application/json"}
+        });
+      }
+      if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/videos"){
+        assert.equal(url.searchParams.get("key"),"test-youtube-key");
+        const ids=String(url.searchParams.get("id")||"").split(",");
+        const items=ids.map(id=>({
+          id,
+          snippet:{
+            title:"Test "+id,
+            channelTitle:"ARYANZZ Test Channel",
+            thumbnails:{high:{url:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg"}}
+          },
+          contentDetails:{duration:id==="SHORTVIDEO1"?"PT2M30S":"PT10M"},
+          status:{privacyStatus:"public",embeddable:id!=="NOEMBEDVID1"}
+        }));
+        return new Response(JSON.stringify({items}),{
+          status:200,headers:{"content-type":"application/json"}
+        });
+      }
+      if(url.hostname==="raw.githubusercontent.com"){
+        return new Response("https://pipedapi.example.org",{status:200,headers:{"content-type":"text/plain"}});
+      }
+      if(url.hostname==="api.invidious.io"){
+        return new Response(JSON.stringify([["https://inv.example.org",{api:true,cors:true}]]),{
+          status:200,headers:{"content-type":"application/json"}
+        });
+      }
+      return new Response("public provider unavailable",{status:503});
+    };
+    const firstHome=await worker.fetch(
+      new Request("https://aryanzz.example/api/youtube/home-feed"),
+      {YOUTUBE_API_KEY:"test-youtube-key"}
+    );
+    assert.equal(firstHome.status,200);
+    const firstHomeData=await firstHome.json();
+    assert.equal(firstHomeData.provider,"YouTube Data API v3");
+    assert.deepEqual(firstHomeData.results.map(item=>item.id),["LONGVIDEO01","LONGVIDEO02"]);
+    assert.ok(firstHomeData.results.every(item=>item.durationSeconds>180&&item.isShort===false));
+    assert.equal(firstHomeData.continuation,"aryanzz-youtube-data-api:NEXT_PAGE_1");
+    const nextHome=await worker.fetch(
+      new Request("https://aryanzz.example/api/youtube/home-feed?continuation="+encodeURIComponent(firstHomeData.continuation)),
+      {YOUTUBE_API_KEY:"test-youtube-key"}
+    );
+    assert.equal(nextHome.status,200);
+    const nextHomeData=await nextHome.json();
+    assert.equal(nextHomeData.provider,"YouTube Data API v3");
+    assert.deepEqual(nextHomeData.results.map(item=>item.id),["LONGVIDEO03"]);
+    assert.equal(nextHomeData.continuation,null);
+    assert.equal(apiCalls.filter(url=>url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search").length,2);
+    console.log("✔ YouTube Home feed falls back to the official Data API, excludes Shorts by duration, and paginates");
+  }finally{
+    globalThis.fetch=originalHomeFeedFetch;
+  }
+
 }finally{
   globalThis.fetch=originalFetch;
 }
