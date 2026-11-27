@@ -130,6 +130,10 @@ function add(type,title,body,extra={}){
  if(items.some(x=>x.id===id))return;
  const action=extra.action?.type==="update-install"&&/^\d+\.\d+\.\d+$/.test(String(extra.action.version||""))
   ?{type:"update-install",version:String(extra.action.version),label:shorten(extra.action.label||"Pasang pembaruan",50)}:null;
+ if(action){
+  const withoutDigest=items.filter(item=>!String(item.id||"").startsWith("v2-update-"));
+  if(withoutDigest.length!==items.length){items=withoutDigest;store();}
+ }
  const item={id,type:String(type||"update"),title:String(title||"Pemberitahuan").slice(0,130),
   body:shorten(body,700),details,action,date:extra.date||new Date().toLocaleString("id-ID"),
   createdAt:Date.now(),read:false};
@@ -154,6 +158,14 @@ async function loadReleaseNotes(){
    const current=data.notes.filter(note=>
     note?.automatic===true&&/^v2-auto-[a-f0-9]{16}$/.test(String(note.id||""))
    ).slice(0,9);
+   // A pending update card already contains this release's summary and install action.
+   // Mark the release cursor without creating a second, action-less digest card.
+   if(items.some(item=>item.action?.type==="update-install")){
+    seenRelease.push(...current.map(item=>item.id));
+    seenRelease=[...new Set(seenRelease)].slice(-250);
+    safeWrite(SEEN_KEY,seenRelease);
+    return;
+   }
    const fresh=current.filter(n=>!seenRelease.includes(n.id));
    const newest=String(data.generatedAt||data.date||"").replace(/\D/g,"").slice(0,14);
    const digestId="v2-update-"+(newest||"20261123000000");
