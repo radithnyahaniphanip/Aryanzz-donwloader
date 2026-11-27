@@ -4350,9 +4350,10 @@ export async function youtubeHomeFeed(request, env = {}){
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
   if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
     const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
-    if(!/^\\d+$/.test(pageToken)||pageToken.length>2)
+    const pageIndex=Number(pageToken);
+    if(!pageToken||!Number.isSafeInteger(pageIndex)||pageIndex<0||pageIndex>=YOUTUBE_HOME_TRENDING_CATEGORIES.length||String(pageIndex)!==pageToken)
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
-    const dataApiPage=await youtubeDataApiHomeFeed(env,Number(pageToken),requestUrl.origin);
+    const dataApiPage=await youtubeDataApiHomeFeed(env,pageIndex,requestUrl.origin);
     if(dataApiPage)return json(dataApiPage);
     return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true},502);
   }
