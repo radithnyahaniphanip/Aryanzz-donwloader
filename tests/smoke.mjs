@@ -864,13 +864,14 @@ try{
   }),{});
   assert.equal(socialSearch.status,200);
   const socialSearchData=await socialSearch.json();
-  assert.equal(socialSearchData.results.length,1,"unreachable social links must be filtered before display");
+  assert.equal(socialSearchData.results.length,1,"public title discovery should return the matching candidate");
   assert.match(socialSearchData.results[0].title,/DJ Tabola Bale/);
-  assert.match(socialSearchData.results[0].mediaTitle,/Verified DJ Tabola Bale/);
-  assert.equal(socialSearchData.results[0].duration,28);
-  assert.equal(socialSearchData.results[0].verified,true);
-  assert.equal(socialSearchData.verifiedCount,1);
-  console.log("✔ Social title search shows only provider-verified videos and skips dead links");
+  assert.equal(socialSearchData.results[0].verified,false,"search discovery must defer media verification until selection");
+  assert.equal(socialSearchData.results[0].downloadable,false,"unselected candidates must not be marked downloadable");
+  assert.equal(socialSearchData.results[0].searchOnly,true,"unselected candidates must be clearly marked search-only");
+  assert.equal(socialSearchData.verifiedCount,0);
+  assert.equal(socialSearchData.searchOnlyCount,1);
+  console.log("✔ Social title search returns a clearly marked candidate and defers media verification until selection");
 }finally{globalThis.fetch=originalSocialSearch;}
 const originalYoutubeSearch=globalThis.fetch;
 try{
