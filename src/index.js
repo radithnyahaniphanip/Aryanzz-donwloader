@@ -4360,9 +4360,10 @@ export async function youtubeHomeFeed(request, env = {}){
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
   if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
     const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
-    if(!pageToken||pageToken.length>1000||pageToken.split("").some(char=>char.charCodeAt(0)<32))
+    const pageIndex=Number(pageToken);
+    if(!pageToken||!Number.isSafeInteger(pageIndex)||pageIndex<0||pageIndex>=YOUTUBE_HOME_TRENDING_CATEGORIES.length||String(pageIndex)!==pageToken)
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
-    const dataApiPage=await youtubeDataApiHomeFeed(env,pageToken,requestUrl.origin);
+    const dataApiPage=await youtubeDataApiHomeFeed(env,pageIndex,requestUrl.origin);
     if(dataApiPage?.ok===true)return json(dataApiPage);
     return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true,
       fallbackDiagnostic:dataApiPage?.diagnostic||"data_api_fallback_unavailable"},502);
@@ -4481,7 +4482,7 @@ export async function youtubeHomeFeed(request, env = {}){
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
   }
-  const dataApiFallback=await youtubeDataApiHomeFeed(env,"",requestUrl.origin);
+  const dataApiFallback=await youtubeDataApiHomeFeed(env,0,requestUrl.origin);
   if(dataApiFallback?.ok===true)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
