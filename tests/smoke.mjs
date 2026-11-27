@@ -788,6 +788,13 @@ try{
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input.url);
     if(url.hostname==="html.duckduckgo.com")return new Response(cases.map(item=>item.anchor).join(""),{status:200,headers:{"content-type":"text/html"}});
+    if(url.hostname==="www.snackvideo.com")return new Response("public page unavailable in search fixture",{status:404});
+    if(url.hostname==="backend1.tioo.eu.org"){
+      const item=cases.find(entry=>entry.id==="snackvideo");
+      assert.equal(url.pathname,"/api/downloader/snackvideo");
+      assert.equal(url.searchParams.get("url"),item.url);
+      return new Response(JSON.stringify({success:true,result:{title:"Tabola Bale Verified snackvideo result",video_url:"https://cdn.example/snackvideo-search.mp4",duration:28,quality:"720p"}}),{status:200,headers:{"content-type":"application/json"}});
+    }
     if(url.hostname==="btch-downloader-api-green.vercel.app"){
       const item=cases.find(entry=>url.pathname==="/api/download/"+entry.key);assert.ok(item,"search provider route "+url.pathname);
       assert.equal(url.searchParams.get("url"),item.url);
