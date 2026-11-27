@@ -7,7 +7,7 @@ const snoozeKey="aryanzz:update-snooze-until:v3";
 const FREE_STEP_KEY="aryanzz:update-free-snooze-step:v1";
 // Small health endpoint only; no file download until a visitor chooses to update.
 const CHECK_EVERY_MS=20*60*1000;
-let lastVersionCheck=0,pendingSnooze=null;
+let lastVersionCheck=0;
 let checking=false,updating=false,currentNotice=null,lastProgress=null;
 function readDismissedBuild(){
  try{return String(localStorage.getItem(dismissedKey)||"")}catch{}
@@ -62,9 +62,9 @@ function setSnooze(policy){
  try{localStorage.setItem(snoozeKey,String(until))}catch{}
  if(policy.free)saveFreeStep((policy.step??freeStep())+1);
 }
-function notifyUpdate(type,title,body,id,details){
+function notifyUpdate(type,title,body,id,details,action){
  try{
-  const info={type,title,body,id,date:new Date().toLocaleString("id-ID"),details};
+  const info={type,title,body,id,date:new Date().toLocaleString("id-ID"),details,action};
   if(window.ARYANZZNotifications?.add)window.ARYANZZNotifications.add(type,title,body,info);
   else window.dispatchEvent(new CustomEvent("aryanzz:update-activity",{detail:info}));
  }catch{}
@@ -95,11 +95,7 @@ function cleanUpdateParameters(){
  if(changed)history.replaceState(null,"",current.pathname+current.search+current.hash);
 }
 function refreshToVersion(version){
- if(pendingSnooze){
-  setSnooze(pendingSnooze);
-  notifyUpdate("update","Pembaruan dipasang dan pengingat dijeda","Versi "+version+" terpasang. Pengingat pembaruan berikutnya disembunyikan selama "+pendingSnooze.label+".","installed-"+version,["Pembaruan terpasang otomatis tanpa unduhan manual.","File yang tidak berubah digunakan ulang jika tersedia di cache lokal."]);
- }
- pendingSnooze=null;
+ notifyUpdate("update","Pembaruan ARYANZZ selesai","Versi "+version+" berhasil dipasang. Rincian perubahan dan fungsi yang diperbarui tersedia di pusat notifikasi.","installed-"+version,["Website diperbarui tanpa popup yang menutupi beranda.","Unduhan aktif diselesaikan sebelum halaman dimuat ulang."]);
  rememberDismissedBuild(version);
  const next=new URL(location.href);
  for(const key of ["aryanzz_update","aryanzz_attempt","aryanzz_refresh"])next.searchParams.delete(key);
@@ -139,76 +135,6 @@ function refreshWhenDownloadsFinish(version){
  };
  window.addEventListener("aryanzz:download-state",check);
  waitingRefreshTimer=window.setInterval(check,850);
-}
-function showNotice(version){
- if(!version||snoozedUntil()>Date.now()||document.getElementById("aryanzzUpdateNotice"))return;
- const bar=document.createElement("section");
- bar.id="aryanzzUpdateNotice";
- bar.setAttribute("role","status");
- bar.setAttribute("aria-live","polite");
- bar.style.cssText="position:fixed;z-index:99999;left:12px;right:12px;top:12px;display:flex;flex-direction:column;gap:11px;padding:15px;border:1px solid #547cff;border-radius:17px;background:linear-gradient(145deg,#111d35,#0b1425);color:#f4f7ff;box-shadow:0 16px 45px #000b;font:600 13px/1.45 system-ui,sans-serif";
- const heading=document.createElement("div");
- heading.style.cssText="font-size:14px;font-weight:850";
- heading.textContent="Pembaruan ARYANZZ tersedia";
- const message=document.createElement("div");
- message.style.cssText="color:#c5d3e9;font-weight:500";
- message.textContent="Versi "+version+" tersedia. Perbarui sekali, atau sembunyikan pengingat sambil memasang versi terbaru otomatis.";
- const button=document.createElement("button");
- button.type="button";
- button.textContent="Perbarui sekarang";
- const snoozeButton=document.createElement("button");
- snoozeButton.type="button";
- snoozeButton.textContent="Memeriksa manfaat membership…";
- snoozeButton.disabled=true;
- snoozeButton.style.cssText="width:100%;border:1px solid #6783b3;border-radius:12px;padding:11px 14px;background:#15243f;color:#e5edff;font-weight:750";
- button.style.cssText="width:100%;border:0;border-radius:12px;padding:12px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850;letter-spacing:.1px";
- const progress=document.createElement("div");
- progress.hidden=true;
- progress.style.cssText="display:grid;gap:7px";
- const status=document.createElement("div");
- status.style.cssText="color:#d8e4f7;font-size:12px;font-weight:700";
- status.textContent="Menunggu konfirmasi pembaruan.";
- const track=document.createElement("div");
- track.setAttribute("role","progressbar");
- track.setAttribute("aria-label","Progress unduhan pembaruan website");
- track.setAttribute("aria-valuemin","0");
- track.setAttribute("aria-valuemax","100");
- track.setAttribute("aria-valuenow","0");
- track.style.cssText="height:10px;overflow:hidden;border-radius:20px;background:#263650";
- const fill=document.createElement("div");
- fill.style.cssText="height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#8c62ff,#32d9e8);transition:width .16s ease";
- track.append(fill);
- const metaRow=document.createElement("div");
- metaRow.style.cssText="display:flex;justify-content:space-between;gap:10px;color:#b6c6df;font-size:11px;font-variant-numeric:tabular-nums";
- const size=document.createElement("span");size.textContent="0.00 MB / menghitung ukuran";
- const percent=document.createElement("strong");percent.textContent="0%";
- metaRow.append(size,percent);
- const files=document.createElement("div");
- files.style.cssText="color:#9fb2d0;font-size:11px";
- files.textContent="Menunggu daftar file";
- const file=document.createElement("div");
- file.style.cssText="color:#8298b9;font-size:10px;overflow-wrap:anywhere";
- progress.append(status,track,metaRow,files,file);
- bar.append(heading,message,button,snoozeButton,progress);
- document.body.append(bar);
- currentNotice={version,bar,button,snoozeButton,progress,status,track,fill,size,percent,files,file,message,policy:{ms:20*60000,label:"20 menit",free:true,step:freeStep()}};
- button.addEventListener("click",()=>startUpdate(currentNotice.version));
- snoozeButton.addEventListener("click",()=>{
-  if(updating)return;
-  pendingSnooze=currentNotice.policy;
-  // Hiding the notification also starts the real update immediately.
-  bar.hidden=true;
-  bar.style.display="none";
-  notifyUpdate("update","Pembaruan otomatis dimulai","Mengunduh dan memasang versi "+version+" setelah tombol Jangan tampilkan lagi ditekan.","installing-"+version,["Tidak perlu menekan tombol unduh lagi.","Pengingat baru dijeda setelah pemasangan berhasil."]);
-  void startUpdate(currentNotice.version);
- });
- notificationPolicy().then(policy=>{
-  if(currentNotice?.bar!==bar)return;
-  currentNotice.policy=policy;
-  snoozeButton.textContent="Jangan tampilkan lagi ("+policy.label+")";
-  snoozeButton.disabled=false;
- });
- if(lastProgress?.buildId===version)setProgress(lastProgress);
 }
 async function readWorkerVersion(worker){
  if(!worker||typeof MessageChannel==="undefined")return "";
@@ -272,15 +198,17 @@ async function showReadyAndRefresh(version){
  refreshWhenDownloadsFinish(version);
 }
 async function startUpdate(version){
- if(updating||!currentNotice)return;
+ if(updating)return;
  updating=true;
  const ui=currentNotice;
- ui.button.disabled=true;
- if(ui.snoozeButton)ui.snoozeButton.disabled=true;
- ui.button.textContent="Mengunduh pembaruan…";
- ui.button.style.opacity=".7";
- ui.progress.hidden=false;
- ui.status.textContent="Menghubungi server pembaruan…";
+ if(ui){
+  ui.button.disabled=true;
+  if(ui.snoozeButton)ui.snoozeButton.disabled=true;
+  ui.button.textContent="Mengunduh pembaruan…";
+  ui.button.style.opacity=".7";
+  ui.progress.hidden=false;
+  ui.status.textContent="Menghubungi server pembaruan…";
+ }
  try{
   if("serviceWorker" in navigator){
    let controllerReadyResolve;
@@ -322,75 +250,42 @@ async function startUpdate(version){
   refreshWhenDownloadsFinish(version);
  }catch(error){
   updating=false;
-  pendingSnooze=null;
-  ui.bar.hidden=false;
-  ui.bar.style.display="flex";
-  notifyUpdate("fix","Pembaruan ARYANZZ gagal dipasang",String(error?.message||"Periksa koneksi dan coba lagi.").slice(0,350),"update-failed-"+version+"-"+Date.now());
-  ui.button.disabled=false;
-  if(ui.snoozeButton)ui.snoozeButton.disabled=false;
-  ui.button.textContent="Coba lagi";
-  ui.button.style.opacity="1";
-  ui.status.textContent=String(error?.message||"Pembaruan gagal. Periksa koneksi lalu coba lagi.");
+  const message=String(error?.message||"Periksa koneksi dan coba lagi.").slice(0,350);
+  notifyUpdate("fix","Pembaruan ARYANZZ gagal dipasang",message,"update-failed-"+version+"-"+Date.now(),["Coba pasang ulang dari tombol di pusat notifikasi."]);
+  window.dispatchEvent(new CustomEvent("aryanzz:update-install-failed",{detail:{version}}));
+  if(ui){
+   ui.bar.hidden=false;
+   ui.bar.style.display="flex";
+   ui.button.disabled=false;
+   if(ui.snoozeButton)ui.snoozeButton.disabled=false;
+   ui.button.textContent="Coba lagi";
+   ui.button.style.opacity="1";
+   ui.status.textContent=message;
+  }
  }
 }
-const RELEASE_ANNOUNCED_KEY="aryanzz:release-announced:v1";
-function readAnnouncedRelease(){
- try{return String(localStorage.getItem(RELEASE_ANNOUNCED_KEY)||"")}catch{return ""}
-}
-function rememberAnnouncedRelease(id){
- try{localStorage.setItem(RELEASE_ANNOUNCED_KEY,String(id))}catch{}
-}
-function showPublishedRelease(version,notes){
- if(!Array.isArray(notes)||!notes.length||document.getElementById("aryanzzReleaseAnnouncement"))return;
- const box=document.createElement("aside");box.id="aryanzzReleaseAnnouncement";
- box.setAttribute("role","status");box.setAttribute("aria-live","polite");
- box.style.cssText="position:fixed;z-index:99998;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:min(62dvh,560px);overflow:auto;display:grid;gap:10px;padding:15px;border:1px solid #647bb2;border-radius:17px;background:linear-gradient(145deg,#172746,#0b1729);color:#f4f7ff;box-shadow:0 16px 45px #000b;font:600 13px/1.45 system-ui,sans-serif;pointer-events:none";
- const head=document.createElement("div");head.style.cssText="display:flex;align-items:flex-start;justify-content:space-between;gap:10px";
- const title=document.createElement("strong");title.textContent="🎉 ARYANZZ baru diperbarui";
- const close=document.createElement("button");close.type="button";close.textContent="✕";close.setAttribute("aria-label","Tutup pengumuman pembaruan");
- close.style.cssText="flex:0 0 auto;border:1px solid #536b92;border-radius:9px;background:#203555;color:#fff;padding:5px 9px;pointer-events:auto";
- head.append(title,close);
- const intro=document.createElement("p");intro.textContent="Versi "+version+" sudah aktif. Berikut ringkasan perubahan terbaru:";
- intro.style.cssText="margin:0;color:#c9d8ed;font-weight:500";
- const list=document.createElement("div");list.style.cssText="display:grid;gap:7px";
- for(const item of notes.slice(0,3)){
-  const row=document.createElement("div");row.style.cssText="padding:9px 10px;border:1px solid #405a7c;border-radius:10px;background:#12233c";
-  const name=document.createElement("strong");name.textContent=String(item.title||"Pembaruan ARYANZZ").slice(0,120);
-  const body=document.createElement("p");body.textContent=String(item.body||"Perubahan website telah diterbitkan.").slice(0,260);
-  body.style.cssText="margin:4px 0 0;color:#b8cbe4;font-size:11px;font-weight:500";
-  row.append(name,body);list.append(row);
- }
- const view=document.createElement("button");view.type="button";view.textContent="Lihat catatan pembaruan";
- view.style.cssText="width:100%;border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(110deg,#9160ff,#328dff);color:white;font-weight:850;pointer-events:auto";
- view.addEventListener("click",()=>{
-  const bell=document.getElementById("aryNotifBell");
-  if(bell){window.ARYANZZNotifications?.reloadReleaseNotes?.();bell.click();}
-  box.remove();
- });
- close.addEventListener("click",()=>box.remove());
- box.append(head,intro,list,view);document.body.append(box);
-}
-async function announcePublishedRelease(){
- if(!localVersion)return;
+async function releaseDetailsForVersion(version){
  try{
-  if(localStorage.getItem("aryanzz.privacy.notifications.v1")==="0")return;
-  const [healthResponse,feedResponse]=await Promise.all([
-   fetch("/api/health?release_announcement="+encodeURIComponent(localVersion),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)}),
-   fetch("/release-notes.json?release_announcement="+encodeURIComponent(localVersion),{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)})
-  ]);
-  if(!healthResponse.ok||!feedResponse.ok)return;
-  const [health,feed]=await Promise.all([healthResponse.json(),feedResponse.json()]);
-  if(String(health?.buildId||"")!==localVersion||!Array.isArray(feed?.notes))return;
-  const notes=feed.notes.filter(item=>item?.automatic===true&&/^v2-auto-[a-f0-9]{16}$/.test(String(item.id||""))).slice(0,3);
-  if(!notes.length)return;
-  const latestId=String(notes[0].id||"");
-  if(!latestId||readAnnouncedRelease()===latestId)return;
-  rememberAnnouncedRelease(latestId);
-  showPublishedRelease(localVersion,notes);
- }catch{}
+  const response=await fetch("/release-notes.json?update="+encodeURIComponent(version),{
+   cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(7000)
+  });
+  if(!response.ok)return [];
+  const feed=await response.json();
+  return (Array.isArray(feed?.notes)?feed.notes:[])
+   .filter(item=>item?.automatic===true)
+   .slice(0,8)
+   .map(item=>{
+    const title=String(item.title||"Pembaruan website").slice(0,90);
+    const body=String(item.body||"").slice(0,150);
+    const affected=(Array.isArray(item.details)?item.details:[])
+     .find(line=>/^Fitur terdampak:/i.test(String(line)));
+    const feature=String(affected||"").replace(/^Fitur terdampak:\s*/i,"").slice(0,100);
+    return (title+(body?": "+body:"")+(feature?" Fungsi terkait: "+feature:"")).slice(0,350);
+   });
+ }catch{return []}
 }
 async function checkVersion(){
- if(checking||updating||document.visibilityState==="hidden"||snoozedUntil()>Date.now())return;
+ if(checking||updating||document.visibilityState==="hidden")return;
  const now=Date.now();
  if(now-lastVersionCheck<CHECK_EVERY_MS)return;
  lastVersionCheck=now;
@@ -402,13 +297,23 @@ async function checkVersion(){
   const latest=String(data?.buildId||"").trim();
   if(!/^\d+\.\d+\.\d+$/.test(latest))return;
   if(latest===localVersion){cleanUpdateParameters();return;}
-  notifyUpdate("update","Versi ARYANZZ "+latest+" tersedia","Ada pembaruan website. Pilih Perbarui sekarang atau Jangan tampilkan lagi untuk memasang otomatis dan menjeda pengingat.","available-"+latest);
+  const details=await releaseDetailsForVersion(latest);
+  notifyUpdate("update","Pembaruan ARYANZZ "+latest+" tersedia",
+   "Versi baru siap dipasang. Buka pusat notifikasi untuk membaca apa yang diperbaiki, fungsi yang terdampak, lalu pilih Pasang pembaruan.",
+   "available-action-"+latest,
+   details.length?details:["Catatan perubahan dan fungsi yang diperbarui akan ditampilkan di pusat notifikasi."],
+   {type:"update-install",version:latest,label:"Pasang pembaruan"});
   if(currentNotice)currentNotice.version=latest;
-  showNotice(latest);
  }catch{}finally{checking=false}
 }
+window.addEventListener("aryanzz:update-install",event=>{
+ const version=String(event.detail?.version||"");
+ if(!/^\d+\.\d+\.\d+$/.test(version)||version===localVersion)return;
+ if(updating)return;
+ notifyUpdate("update","Pemasangan pembaruan dimulai","Versi "+version+" sedang dipasang. Unduhan yang sedang berjalan akan diselesaikan sebelum halaman dimuat ulang.","installing-"+version,["Pemasangan berlangsung di latar belakang; tidak ada popup yang menutupi halaman."]);
+ void startUpdate(version);
+});
 window.addEventListener("load",checkVersion,{once:true});
-window.addEventListener("load",()=>{void announcePublishedRelease()},{once:true});
 window.addEventListener("focus",checkVersion);
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="visible")checkVersion();
