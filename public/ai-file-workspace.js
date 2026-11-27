@@ -1,6 +1,7 @@
 /* Local ARYANZZ file workspace: explicit user-initiated create/open/edit/export.
- * Local file bytes are in memory only. Only a deliberately attached excerpt
- * is sent to the chat API; it is never stored in D1 message history.
+ * Local file bytes are in memory only. An attached excerpt stays available
+ * across follow-up turns in this browser session until the user removes it.
+ * File bytes are never stored in D1 message history.
  */
 (()=>{
  "use strict";
