@@ -589,7 +589,7 @@ assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includ
 assert.ok(animePlayer.includes("showSubtitles") && animePlayer.includes("C.TRACK_TYPE_TEXT") && animePlayer.includes("getCurrentTracks()"), "Native media must expose actual available subtitle and video tracks");
 assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePosition()") && donghuaEpisodes.includes("Lanjut menonton"), "Playback position must survive reopening an episode");
 
-assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))') && player.includes('getBooleanExtra("is_shorts"'), "Shorts and long videos must have separate layouts and player modes");
+assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))') && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()") && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"), "Shorts must open in an immersive vertical player while long videos retain a 16:9 player");
 assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
 
 assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("playlistItems"') && worker.includes('api("playlists"'), "Channel browsing must support official paginated uploads and playlists");
