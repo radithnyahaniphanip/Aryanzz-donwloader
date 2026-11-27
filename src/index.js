@@ -451,10 +451,12 @@ async function platformMediaInfo(request,env){
   if(!platformEntry)return json({ok:false,error:"GAGAL — domain tautan tidak dikenali sebagai platform yang didukung."},400);
   const key=platformEntry.providerKey;
   const expected=String(body?.expectedPlatform||"").toLowerCase();
-  if(!expected||expected==="all")return json({ok:false,error:"Pilih satu platform khusus. AI Search lintas platform tidak menggunakan endpoint unduhan ini."},400);
-  const expectedEntry=PLATFORM_CATALOG_BY_ID.get(expected);
+  const expectedEntry=expected&&expected!=="all"?PLATFORM_CATALOG_BY_ID.get(expected):null;
+  if(expected&&expected!=="all"&&!expectedEntry)
+    return json({ok:false,error:"Platform pilihan tidak ditemukan di katalog ARYANZZ. Periksa ulang tautan atau pilih Semua Platform."},400);
   if(key==="aio"){
-    if(!expectedEntry||expectedEntry.id!==platformEntry.id)return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
+    if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))
+      return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
     const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
     // Bandcamp may block the generic page extractor; check the two existing
     // Scrapr audio providers, but surface only actual audio bytes.
@@ -484,7 +486,7 @@ async function platformMediaInfo(request,env){
     return original;
   }
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
-  if(normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(expectedEntry&&normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
 
   // Only rescue failed PUBLIC posts. Never override a valid native result,
