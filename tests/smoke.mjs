@@ -1381,7 +1381,7 @@ try{
   const noInstanceData=await noInstance.json();
   assert.equal(noInstanceData.providerReady,false);
   assert.equal(noInstanceData.formats.length,0);
-  assert.match(noInstanceData.providerMessage,/instance komunitas/i);
+  assert.match(noInstanceData.providerMessage,/provider publik belum mengembalikan stream/i);
   console.log("✔ Hybrid mode fails gracefully without paid API fallback when all instances fail");
 
   const hybridStatus=await worker.fetch(new Request("https://aryanzz.example/api/youtube/status"),{});
