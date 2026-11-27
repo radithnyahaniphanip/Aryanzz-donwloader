@@ -336,7 +336,6 @@ public class DonghuaEpisodesActivity extends Activity {
                 intent.putExtra("url", uri.toString());
                 intent.putExtra("title", name);
                 intent.putExtra("series_title", requestedTitle);
-                intent.putExtra("episode_thumbnail", episodeThumbnail);
                 intent.putExtra("official_provider_page", true);
                 startActivity(intent);
             });
