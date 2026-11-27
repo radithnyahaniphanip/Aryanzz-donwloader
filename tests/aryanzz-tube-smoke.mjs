@@ -451,7 +451,7 @@ for (const feature of [
   'showAccountBackgroundPicker()',
   'showModePreview(boolean batterySaver)',
   'applyPerformanceSettings()',
-  'Periksa update',
+  'Periksa pembaruan',
   'Privasi'
 ]) assert.ok(app.includes(feature), "Missing native profile/settings feature: " + feature);
 assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
