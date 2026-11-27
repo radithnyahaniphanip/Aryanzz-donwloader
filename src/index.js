@@ -3487,7 +3487,7 @@ function isYouTubeUrl(raw){
   try{const u=new URL(raw),h=u.hostname.toLowerCase();return ["http:","https:"].includes(u.protocol)&&["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(h);}catch{return false;}
 }
 const PIPED_PUBLIC_INSTANCES=[
-"https://pipedapi.kavin.rocks","https://pipedapi.leptons.xyz","https://pipedapi.nosebs.ru",
+"https://pipedapi.ducks.party","https://pipedapi.kavin.rocks","https://pipedapi.leptons.xyz","https://pipedapi.nosebs.ru",
 "https://pipedapi-libre.kavin.rocks","https://piped-api.privacy.com.de","https://pipedapi.adminforge.de",
 "https://api.piped.yt","https://pipedapi.drgns.space","https://pipedapi.owo.si",
 "https://pipedapi.ducks.party","https://piped-api.codespace.cz","https://pipedapi.reallyaweso.me",
@@ -3615,7 +3615,7 @@ async function currentHybridPipedInstances(){
     const markdown=await response.text();
     const found=[...markdown.matchAll(/https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\.[a-z0-9.-]+/gi)].map(match=>match[0].replace(/\/$/,""));
     const safe=found.filter(origin=>{try{const u=new URL(origin);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&hybridIsPipedApiInstance(origin);}catch{return false;}});
-    hybridPipedRegistryCache=[...new Set([...safe,...fallback])].slice(0,24);
+    hybridPipedRegistryCache=[...new Set([...fallback,...safe])].slice(0,24);
   }catch{hybridPipedRegistryCache=fallback;}
   hybridPipedRegistryAt=Date.now();
   return hybridPipedRegistryCache.slice();
@@ -4541,39 +4541,64 @@ async function youtubeHomeFeedUncached(request, env = {}){
 
 
 const YOUTUBE_HOME_FEED_CACHE_SECONDS = 1800;
+const YOUTUBE_HOME_FEED_STALE_CACHE_SECONDS = 21600;
 export async function youtubeHomeFeed(request, env = {}) {
   if (request.method !== "GET") return youtubeHomeFeedUncached(request, env);
   const requestUrl = new URL(request.url);
   const continuation = String(requestUrl.searchParams.get("continuation") || "").trim();
   let cache = null;
   let cacheKey = null;
+  let staleCacheKey = null;
   try {
     if (typeof caches !== "undefined" && caches.default) {
       cache = caches.default;
       const cacheUrl = new URL("/__cache/youtube-home-feed", requestUrl.origin);
-      if (continuation) cacheUrl.searchParams.set("continuation", continuation);
+      const staleCacheUrl = new URL("/__cache/youtube-home-feed-stale", requestUrl.origin);
+      if (continuation) {
+        cacheUrl.searchParams.set("continuation", continuation);
+        staleCacheUrl.searchParams.set("continuation", continuation);
+      }
       cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+      staleCacheKey = new Request(staleCacheUrl.toString(), { method: "GET" });
       const cached = await cache.match(cacheKey);
       if (cached) return cached;
     }
   } catch {}
 
   let response = await youtubeHomeFeedUncached(request, env);
-  // Public YouTube mirrors can briefly return no healthy instance while their
-  // directories rotate. Two bounded retries prevent a transient 502 from
-  // breaking the first Home render or the next-page request.
+  // Public YouTube providers occasionally fail during instance rotation. Keep
+  // retries bounded, then serve a recent last-known-good page instead of a 502.
   for (let attempt = 0; response.status === 502 && attempt < 2; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
     response = await youtubeHomeFeedUncached(request, env);
+  }
+
+  if (response.status !== 200 && cache && staleCacheKey) {
+    try {
+      const stale = await cache.match(staleCacheKey);
+      if (stale) {
+        const headers = new Headers(stale.headers);
+        headers.set("x-aryanzz-home-feed-stale", "1");
+        headers.set("cache-control", "no-store");
+        return new Response(stale.body, { status: 200, headers });
+      }
+    } catch {}
   }
 
   if (cache && cacheKey && response.status === 200) {
     try {
       const payload = await response.clone().json();
       if (payload?.ok === true && Array.isArray(payload.results) && payload.results.length) {
+        const body = JSON.stringify(payload);
         const headers = new Headers(response.headers);
         headers.set("cache-control", "public, max-age=" + YOUTUBE_HOME_FEED_CACHE_SECONDS);
-        await cache.put(cacheKey, new Response(JSON.stringify(payload), { status: 200, headers }));
+        await cache.put(cacheKey, new Response(body, { status: 200, headers }));
+
+        if (staleCacheKey) {
+          const staleHeaders = new Headers(headers);
+          staleHeaders.set("cache-control", "public, max-age=" + YOUTUBE_HOME_FEED_STALE_CACHE_SECONDS);
+          await cache.put(staleCacheKey, new Response(body, { status: 200, headers: staleHeaders }));
+        }
       }
     } catch {}
   }

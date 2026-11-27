@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { youtubeHomeFeed } from "../src/index.js";
 
 const originalFetch = globalThis.fetch;
+const originalCaches = globalThis.caches;
 const makeVideo = (id, title) => ({
   videoRenderer: {
     videoId: id,
@@ -284,6 +285,89 @@ try {
   assert.equal(longFormFallback.results[0].duration, 754);
   assert.equal(longFormFallback.results[0].kind, "video");
 
+  // A tested Piped public instance is kept at the front of the failover
+  // list so Home does not depend on a single Invidious search host.
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false"
+      || address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://pipedapi.ducks.party/search?")) {
+      return new Response(JSON.stringify({ items: [{
+        type: "stream",
+        title: "Podcast Indonesia Full Episode · Piped Home failover",
+        url: "/watch?v=abcdefghijk",
+        thumbnail: "https://piped-proxy.ducks.party/vi/abcdefghijk/hqdefault.jpg",
+        uploaderName: "Podcast Indonesia",
+        duration: 754
+      }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (/^https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i.test(address)
+      || /^https:\/\/(?:inv\.|invidious\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response(JSON.stringify({ success: false }), { status: 503 });
+    }
+    throw new Error("Unexpected Piped failover request: " + address);
+  };
+  const pipedFallbackResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const pipedFallback = await pipedFallbackResponse.json();
+  assert.equal(pipedFallbackResponse.status, 200);
+  assert.equal(pipedFallback.ok, true);
+  assert.equal(pipedFallback.provider, "Piped public instances");
+  assert.equal(pipedFallback.results[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
+  assert.equal(pipedFallback.results[0].durationSeconds, 754);
+
+  // Cache a known-good page, force the normal cache to miss and all providers
+  // to fail, then verify that the stale page is returned with HTTP 200.
+  const cacheEntries = new Map();
+  globalThis.caches = { default: {
+    async match(request) {
+      const key = request.url;
+      if (!key.includes("/__cache/youtube-home-feed-stale")) return null;
+      return cacheEntries.get(key)?.clone() || null;
+    },
+    async put(request, response) {
+      cacheEntries.set(request.url, response.clone());
+    }
+  } };
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
+      return new Response(JSON.stringify(firstPage), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")
+      || address.startsWith("https://raw.githubusercontent.com/TeamPiped/")
+      || address.startsWith("https://pipedapi.")
+      || address.startsWith("https://api.invidious.io/")
+      || address.startsWith("https://inv.")
+      || address.startsWith("https://invidious.")
+      || address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    throw new Error("Unexpected stale-cache request: " + address);
+  };
+  const cacheWarmResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  assert.equal(cacheWarmResponse.status, 200);
+  assert.ok(cacheEntries.size >= 2, "Successful feed must populate fresh and stale cache entries");
+  globalThis.fetch = async () => new Response("All providers unavailable", { status: 503 });
+  const staleResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const stalePayload = await staleResponse.json();
+  assert.equal(staleResponse.status, 200);
+  assert.equal(staleResponse.headers.get("x-aryanzz-home-feed-stale"), "1");
+  assert.equal(stalePayload.ok, true);
+  assert.equal(stalePayload.results[0].title, "Feed video one");
+
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
   ));
@@ -295,6 +379,8 @@ try {
   assert.equal(badToken.status, 400);
 } finally {
   globalThis.fetch = originalFetch;
+  if (originalCaches === undefined) delete globalThis.caches;
+  else globalThis.caches = originalCaches;
 }
 
 console.log("YouTube home feed browse, public-search fallback, fallback pagination, and request validation passed.");
