@@ -125,7 +125,10 @@ public class MainActivity extends ComponentActivity {
     private String homeContinuation = "";
     private int homeFallbackQueryIndex = 0;
     private boolean homeMoreLoading = false;
+    private String shortsContinuation = "";
+    private String shortsError = "";
     private boolean shortsLoading = false;
+    private boolean shortsMoreLoading = false;
     private boolean shortsLoaded = false;
     private static final String[] HOME_FALLBACK_QUERIES = new String[]{
             "podcast Indonesia full episode", "dokumenter Indonesia lengkap",
@@ -575,11 +578,13 @@ public class MainActivity extends ComponentActivity {
         body = column();
         body.setPadding(dp(18), dp(15), dp(18), dp(24));
         scroll.addView(body);
-        scroll.setOnScrollChangeListener((View view, int scrollY, int oldScrollY, int oldX, int oldY) -> {
+        scroll.setOnScrollChangeListener((View view, int scrollX, int scrollY, int oldScrollX, int oldScrollY) -> {
             if (scrollY + view.getHeight() >= body.getHeight() - dp(520)) {
                 if ("home".equals(currentTab)) {
                     if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
                     else loadMoreSearchResults();
+                } else if ("shorts".equals(currentTab)) {
+                    loadMoreShortsFeed();
                 }
             }
         });
@@ -698,6 +703,7 @@ public class MainActivity extends ComponentActivity {
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
             case "settings": showSettings(); break;
+            case "shorts": showShorts(); break;
             default: showHome(); break;
         }
         if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
@@ -783,31 +789,59 @@ public class MainActivity extends ComponentActivity {
             showSearch();
             return;
         }
-        sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.");
+        sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.");
         addCategoryChips();
 
         if (!homeVideos.isEmpty()) {
             addFeaturedVideo(homeVideos.get(0));
         } else if (homeLoading) {
-            notice("Menyiapkan beranda", "Sedang mengambil rekomendasi video dari YouTube.");
-        } else if (shortsVideos.isEmpty()) {
+            notice("Menyiapkan beranda", "Sedang mengambil rekomendasi video panjang dari YouTube.");
+        } else {
             notice("Video belum tersedia", statusMessage.isEmpty()
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
         }
 
-        if (!shortsVideos.isEmpty()) {
-            sectionTitle("Shorts", "Video vertikal pilihan · geser ke samping");
-            addShortsCarousel(shortsVideos);
-        } else if (shortsLoading) {
-            body.addView(label("Menyiapkan Shorts…", 11, secondaryText(), false), lp(-1, 28));
-        }
         if (homeVideos.size() > 1) {
-            sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
+            sectionTitle("Untuk kamu", "Rekomendasi video panjang lainnya");
             addVideoList(homeVideos.subList(1, homeVideos.size()));
         }
         if (homeMoreLoading) {
             body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+        }
+    }
+
+    private void showShorts() {
+        sectionTitle("Shorts", "Video pendek vertikal · pilih untuk membuka pemutar layar penuh.");
+        if (!shortsLoaded && !shortsLoading) {
+            notice("Menyiapkan Shorts", "Mengambil video pendek dari YouTube.");
+            loadShortsFeed();
+            return;
+        }
+        if (shortsLoading && shortsVideos.isEmpty()) {
+            notice("Menyiapkan Shorts", "Mengambil video pendek dari YouTube.");
+            return;
+        }
+        if (shortsVideos.isEmpty()) {
+            notice("Shorts belum tersedia", shortsError.isEmpty()
+                    ? "Belum ada video pendek yang dapat ditampilkan."
+                    : shortsError);
+            if (!shortsError.isEmpty()
+                    && !prefs.getBoolean("tube_lite_mode", false)
+                    && !prefs.getBoolean("tube_battery_saver", false)) {
+                body.addView(action("Coba lagi", surface(), accent(), () -> {
+                    shortsLoaded = false;
+                    shortsError = "";
+                    loadShortsFeed();
+                }), lp(-1, 42));
+            }
+            return;
+        }
+        addShortsGrid(shortsVideos);
+        if (shortsMoreLoading) {
+            body.addView(label("Memuat Shorts berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+        } else if (!shortsContinuation.isEmpty()) {
+            body.addView(action("Muat Shorts berikutnya", surface(), accent(), this::loadMoreShortsFeed), lp(-1, 42));
         }
     }
 
@@ -2408,7 +2442,10 @@ public class MainActivity extends ComponentActivity {
                 {"Shorts", "#shorts Indonesia"}
         };
         for (String[] category : categories) {
-            TextView chip = action(category[0], surface(), secondaryText(), () -> runSearch(category[1]));
+            Runnable click = "Shorts".equals(category[0])
+                    ? () -> renderTab("shorts")
+                    : () -> runSearch(category[1]);
+            TextView chip = action(category[0], surface(), secondaryText(), click);
             LinearLayout.LayoutParams p = lp(-2, 36);
             p.rightMargin = dp(8);
             chips.addView(chip, p);
@@ -2740,6 +2777,9 @@ public class MainActivity extends ComponentActivity {
         homeContinuation = "";
         homeFallbackQueryIndex = 0;
         shortsVideos.clear();
+        shortsContinuation = "";
+        shortsError = "";
+        shortsMoreLoading = false;
         shortsLoaded = false;
         loadHomeFeedPage(false);
         loadShortsFeed();
@@ -2808,33 +2848,35 @@ public class MainActivity extends ComponentActivity {
                 }
             }
 
-            if (!append) {
-                boolean hasLongForm = false;
-                for (Video video : parsed) {
-                    if (video != null && !video.shorts) { hasLongForm = true; break; }
-                }
-                if (!hasLongForm) {
-                    try {
-                        List<Video> fallbackVideos = searchPublicVideos("video populer Indonesia");
-                        boolean fallbackHasLongForm = false;
-                        for (Video video : fallbackVideos) {
-                            if (video != null && !video.shorts) { fallbackHasLongForm = true; break; }
-                        }
-                        if (fallbackHasLongForm) {
-                            parsed = fallbackVideos;
-                            fallbackUsed = true;
-                            nextContinuation = "";
-                        }
-                    } catch (Exception ignored) {}
-                }
-            }
-
             try {
                 loadVideoDurations(parsed);
             } catch (Exception metadataError) {
                 android.util.Log.e("ARYANZZ_HOME", "Duration metadata lookup failed: " + safeMessage(metadataError), metadataError);
             }
+
+            if (!append && !hasLongFormVideos(parsed)) {
+                String[] fallbackQueries = new String[]{
+                        "video populer Indonesia",
+                        "podcast Indonesia full episode",
+                        "dokumenter Indonesia lengkap"
+                };
+                for (String fallbackQuery : fallbackQueries) {
+                    try {
+                        List<Video> fallbackVideos = searchPublicVideos(fallbackQuery);
+                        loadVideoDurations(fallbackVideos);
+                        if (hasLongFormVideos(fallbackVideos)) {
+                            parsed = fallbackVideos;
+                            fallbackUsed = true;
+                            nextContinuation = "";
+                            break;
+                        }
+                    } catch (Exception fallbackError) {
+                        android.util.Log.w("ARYANZZ_HOME", "Long-form fallback failed: " + safeMessage(fallbackError));
+                    }
+                }
+            }
             android.util.Log.i("ARYANZZ_HOME", "Home candidates after metadata=" + parsed.size());
+            final boolean hasLongFormResults = hasLongFormVideos(parsed);
             final List<Video> results = parsed;
             final String finalContinuation = nextContinuation;
             final String finalError = errorMessage;
@@ -2850,7 +2892,7 @@ public class MainActivity extends ComponentActivity {
                         + " error=" + finalError + " append=" + append);
                 // Keep the visible feed in place if refresh fails; replace it
                 // only after a real page has arrived.
-                if (!append && (!results.isEmpty() || finalError.isEmpty())) {
+                if (!append && hasLongFormResults) {
                     homeVideos.clear();
                     homeVideoIds.clear();
                 }
@@ -2882,43 +2924,178 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
+    private boolean hasLongFormVideos(List<Video> list) {
+        if (list == null) return false;
+        for (Video video : list) {
+            if (video != null && !video.shorts) return true;
+        }
+        return false;
+    }
+
     private void loadShortsFeed() {
         if (prefs.getBoolean("tube_lite_mode", false) || prefs.getBoolean("tube_battery_saver", false)) {
             shortsVideos.clear();
+            shortsContinuation = "";
+            shortsError = "Shorts dijeda dalam mode hemat data atau hemat baterai.";
             shortsLoaded = true;
             shortsLoading = false;
+            if ("shorts".equals(currentTab)) renderTab("shorts");
             return;
         }
         if (shortsLoading || shortsLoaded) return;
         shortsLoading = true;
+        shortsError = "";
         io.execute(() -> {
             List<Video> parsed = new ArrayList<>();
+            String nextContinuation = "";
+            String errorMessage = "";
             try {
-                android.util.Log.i("ARYANZZ_HOME", "Loading Shorts feed");
-                parsed = searchPublicVideos("#shorts Indonesia");
+                android.util.Log.i("ARYANZZ_HOME", "Loading dedicated Shorts feed");
+                JSONObject response = searchPublicVideosPage("#shorts Indonesia", "");
+                parsed = parsePublicSearchVideos(response);
+                nextContinuation = response.optString("continuation", "");
+                if ("null".equalsIgnoreCase(nextContinuation)) nextContinuation = "";
                 loadVideoDurations(parsed);
             } catch (Exception shortsError) {
-                android.util.Log.e("ARYANZZ_HOME", "Shorts request failed: " + safeMessage(shortsError), shortsError);
+                errorMessage = safeMessage(shortsError);
+                android.util.Log.e("ARYANZZ_HOME", "Shorts request failed: " + errorMessage, shortsError);
             }
             List<Video> filtered = new ArrayList<>();
             for (Video video : parsed) {
-                if (video.shorts) filtered.add(video);
+                if (video != null && video.shorts) filtered.add(video);
             }
             final List<Video> results = filtered;
+            final String finalContinuation = nextContinuation;
+            final String finalError = errorMessage;
             android.util.Log.i("ARYANZZ_HOME", "Shorts results after duration filter=" + results.size()
                     + " candidates=" + parsed.size());
             main.post(() -> {
                 shortsVideos.clear();
                 shortsVideos.addAll(results);
+                shortsContinuation = finalContinuation;
+                shortsError = finalError;
                 shortsLoading = false;
                 shortsLoaded = true;
-                if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
-                    int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
-                    renderTab("home");
+                if ("shorts".equals(currentTab)) renderTab("shorts");
+            });
+        });
+    }
+
+    private void loadMoreShortsFeed() {
+        if (shortsMoreLoading || shortsContinuation.isEmpty()) return;
+        final String pageToken = shortsContinuation;
+        final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
+        shortsMoreLoading = true;
+        io.execute(() -> {
+            List<Video> parsed = new ArrayList<>();
+            String nextContinuation = pageToken;
+            String errorMessage = "";
+            try {
+                JSONObject response = searchPublicVideosPage("#shorts Indonesia", pageToken);
+                parsed = parsePublicSearchVideos(response);
+                nextContinuation = response.optString("continuation", "");
+                if ("null".equalsIgnoreCase(nextContinuation)) nextContinuation = "";
+                loadVideoDurations(parsed);
+            } catch (Exception error) {
+                errorMessage = safeMessage(error);
+                android.util.Log.e("ARYANZZ_HOME", "Shorts pagination failed: " + errorMessage, error);
+            }
+            List<Video> filtered = new ArrayList<>();
+            for (Video video : parsed) {
+                if (video != null && video.shorts) filtered.add(video);
+            }
+            final List<Video> results = filtered;
+            final String finalContinuation = nextContinuation;
+            final String finalError = errorMessage;
+            main.post(() -> {
+                if (!pageToken.equals(shortsContinuation)) {
+                    shortsMoreLoading = false;
+                    return;
+                }
+                Set<String> seen = new HashSet<>();
+                for (Video current : shortsVideos) if (current != null && current.id != null) seen.add(current.id);
+                for (Video video : results) {
+                    if (video.id != null && seen.add(video.id)) shortsVideos.add(video);
+                }
+                shortsContinuation = pageToken.equals(finalContinuation) ? "" : finalContinuation;
+                shortsError = finalError;
+                shortsMoreLoading = false;
+                if ("shorts".equals(currentTab)) {
+                    renderTab("shorts");
                     if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
                 }
             });
         });
+    }
+
+    private void addShortsGrid(List<Video> list) {
+        if (list == null || list.isEmpty()) return;
+        LinearLayout grid = column();
+        int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
+        int mediaHeight = Math.max(dp(150), Math.round(tileWidth * 16f / 9f));
+        for (int i = 0; i < list.size(); i += 2) {
+            LinearLayout line = row();
+            line.setGravity(Gravity.TOP);
+            LinearLayout first = shortsTile(list.get(i), mediaHeight);
+            line.addView(first, new LinearLayout.LayoutParams(0, -2, 1));
+            animateEntrance(first, i);
+            if (i + 1 < list.size()) {
+                line.addView(new View(this), lp(10, 1));
+                LinearLayout second = shortsTile(list.get(i + 1), mediaHeight);
+                line.addView(second, new LinearLayout.LayoutParams(0, -2, 1));
+                animateEntrance(second, i + 1);
+            } else {
+                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+            LinearLayout.LayoutParams lineLp = lp(-1, -2);
+            lineLp.bottomMargin = dp(14);
+            grid.addView(line, lineLp);
+        }
+        body.addView(grid);
+    }
+
+    private LinearLayout shortsTile(Video video, int mediaHeight) {
+        LinearLayout tile = column();
+        tile.setBackground(shape(surface(), LINE, 14));
+        tile.setClipToOutline(true);
+        FrameLayout media = new FrameLayout(this);
+        media.setBackground(shape(CARD_ALT, 0, 12));
+        media.setClipToOutline(true);
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackgroundColor(CARD_ALT);
+        media.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
+
+        TextView badge = label("SHORTS", 9, Color.WHITE, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding(dp(7), dp(3), dp(7), dp(3));
+        badge.setBackground(shape(Color.argb(210, 5, 9, 16), 0, 6));
+        FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(-2, dp(22), Gravity.TOP | Gravity.LEFT);
+        badgeParams.setMargins(dp(7), dp(7), 0, 0);
+        media.addView(badge, badgeParams);
+
+        if (video.duration != null && !video.duration.isEmpty()) {
+            TextView duration = label(video.duration, 9, Color.WHITE, true);
+            duration.setGravity(Gravity.CENTER);
+            duration.setPadding(dp(6), dp(3), dp(6), dp(3));
+            duration.setBackground(shape(Color.argb(220, 5, 9, 16), 0, 6));
+            FrameLayout.LayoutParams durationParams = new FrameLayout.LayoutParams(-2, dp(22), Gravity.RIGHT | Gravity.BOTTOM);
+            durationParams.setMargins(0, 0, dp(7), dp(7));
+            media.addView(duration, durationParams);
+        }
+
+        tile.addView(media, lp(-1, mediaHeight));
+        TextView title = label(video.title, 11, primaryText(), true);
+        title.setMaxLines(2);
+        title.setPadding(dp(8), dp(8), dp(8), dp(3));
+        tile.addView(title, lp(-1, -2));
+        TextView channel = label(video.channel, 9, secondaryText(), false);
+        channel.setMaxLines(1);
+        channel.setPadding(dp(8), 0, dp(8), dp(8));
+        tile.addView(channel, lp(-1, -2));
+        tile.setOnClickListener(v -> openPlayer(video));
+        return tile;
     }
 
     private void addShortsCarousel(List<Video> list) {
