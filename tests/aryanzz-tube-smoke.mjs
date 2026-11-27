@@ -129,6 +129,7 @@ const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchSt
 assert.ok(nativeSearchStart >= 0 && nativeSearchEnd > nativeSearchStart, "Native search flow must exist");
 assert.ok(!app.slice(nativeSearchStart, nativeSearchEnd).includes("if (API_KEY.trim().isEmpty() && accessToken == null)"), "Native search must not be blocked when the user is signed out");
 assert.ok(app.includes("authorizationError(Throwable error)") && app.includes("code == 10"), "OAuth diagnostics must identify Android OAuth configuration errors");
+assert.ok(app.includes("access_denied") && app.includes("Google Auth Platform") && app.includes("Test users"), "OAuth 403 access_denied must explain the consent-screen testing-mode allowlist");
 assert.ok(app.includes("final int batchSize = 15") && app.includes("start += batchSize"), "YouTube duration metadata requests must be chunked to the API's 15-ID limit");
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
