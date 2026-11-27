@@ -595,6 +595,7 @@ assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) contin
 assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
 assert.ok(app.includes('"null".equalsIgnoreCase(thumbnail.trim())') && app.includes('"undefined".equalsIgnoreCase(thumbnail.trim())') && app.includes('/hqdefault.jpg'), "Null Shorts thumbnails must fall back to a video-ID thumbnail");
 assert.ok(app.includes('durationSeconds > 0 && durationSeconds <= 180'), "Videos up to three minutes must be classified into the dedicated Shorts feed");
+assert.ok(app.includes('if (seconds <= 180) video.shorts = true;'), "Metadata lookup must reclassify short clips when search results omit their duration");
 assert.ok(app.includes('"podcast Indonesia full episode"') && !app.includes('"shorts Indonesia"'), "Home pagination fallback must search long-form topics only");
 
 assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("playlistItems"') && worker.includes('api("playlists"'), "Channel browsing must support official paginated uploads and playlists");
