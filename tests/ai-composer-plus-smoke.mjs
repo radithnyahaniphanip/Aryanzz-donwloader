@@ -21,6 +21,13 @@ assert.ok(worker.includes("/ai-composer-plus.js?v=")&&worker.includes("/ai-compo
 assert.ok(plus.includes("createImageBitmap(file)")&&plus.includes("image/jpeg"),"Camera/gallery must compress images before send");
 assert.ok(plus.includes("ARYANZZDocumentImport?.parse")&&plus.includes("fromUpload(parsed)"),"Selected files must be parsed and sent automatically to the unified AI chat");
 assert.ok(plus.includes("onProgress:updateFileProgress")&&plus.includes("finishFileProgress"),"Document intake must show real parser-stage progress before chat submission");
+assert.ok(html.match(/<input id="aryAiFileInput"[^>]*multiple/)&&plus.includes("parser.parseMany(files"),"The composer must support up to five Office/text files in one analysis message");
+assert.ok(typeof documentImport.parseMany==="function","The local document parser must expose multi-file intake");
+const multiEvents=[];
+const parsedMany=await documentImport.parseMany([{name:"one.txt",size:3,type:"text/plain",text:async()=>"Satu"},{name:"two.md",size:3,type:"text/markdown",text:async()=>"Dua"}],{onProgress:event=>multiEvents.push(event)});
+assert.equal(parsedMany.sourceFiles.length,2);
+assert.ok(parsedMany.content.includes("[FILE: one.txt]")&&parsedMany.content.includes("[FILE: two.md]"),"The AI context must preserve each source filename");
+assert.equal(multiEvents.at(-1).value,100,"Multi-file intake only completes after all files are extracted");
 assert.ok(css.includes(".ary-ai-file-progress")&&css.includes("@keyframes ary-ai-file-progress-sweep"),"Document intake progress must animate while unknown-length reads are running");
 const fileEvents=[];
 const parsedText=await documentImport.parse({name:"notes.txt",size:10,type:"text/plain",text:async()=>"halo dunia"},{onProgress:event=>fileEvents.push(event)});
