@@ -54,9 +54,8 @@
   const channel=document.createElement("small");channel.textContent="YouTube"+(item.channel?" · "+String(item.channel).slice(0,80):"")+" · Kandidat pencarian, belum diverifikasi";
   const actions=document.createElement("div");actions.className="music-result-links";
   actions.append(textButton("▶ Putar di sini",()=>playback(id,title.textContent)));
-  actions.append(textButton("Periksa / unduh jika tersedia",()=>homeLink("https://www.youtube.com/watch?v="+id)));
-  const link=document.createElement("a");link.href="https://www.youtube.com/watch?v="+id;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Lihat di YouTube";link.className="music-result-link";
-  actions.append(link);body.append(title,channel,actions);row.append(thumb,body);return row;
+  actions.append(textButton("Periksa di ARYANZZ",()=>homeLink("https://www.youtube.com/watch?v="+id)));
+  body.append(title,channel,actions);row.append(thumb,body);return row;
  }
  function normalize(text){return String(text||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim()}
  function prioritize(query,items){
