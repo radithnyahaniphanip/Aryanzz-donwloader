@@ -143,7 +143,12 @@ def wait_for_text_count(value, minimum, timeout=20):
     deadline = time.time() + timeout
     needle = normalize_text(value)
     while time.time() < deadline:
-        count = sum(1 for node in nodes() if normalize_text(node.get("text")) == needle)
+        width, height = display_size()
+        count = sum(
+            normalize_text(node.get("text")).count(needle)
+            for node in nodes()
+            if is_fully_visible(node, width, height)
+        )
         if count >= minimum:
             return
         time.sleep(0.5)
