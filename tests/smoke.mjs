@@ -32,6 +32,9 @@ const ownerCss=file("../public/owner.css");
 const audioStudioJs=file("../public/audio-studio.js");
 const audioStudioCss=file("../public/audio-studio.css");
 const workspaceNavigationJs=file("../public/workspace-navigation.js");
+const workspaceHomeJs=file("../public/workspace-home.js");
+const workspaceLibraryJs=file("../public/workspace-library.js");
+const workspaceLibraryCss=file("../public/workspace-library.css");
 const ffmpegBootstrap=file("../public/ffmpeg-worker-bootstrap.js");
 const imageStudioJs=file("../public/image-studio.js");
 const imageStudioCss=file("../public/image-studio.css");
@@ -252,7 +255,7 @@ const checks=[
   ["V80.1 Image Studio supports all requested aspect ratios and custom pixel dimensions",html.includes('value="1:1"')&&html.includes('value="4:3"')&&html.includes('value="3:2"')&&html.includes('value="16:9"')&&html.includes('value="9:16"')&&html.includes('value="6:8"')&&html.includes('data-image-ratio="9:16"')&&html.includes('class="image-ratio-gallery"')&&imageStudioJs.includes('syncRatioGallery')&&imageStudioJs.includes('imageCustomWidth')&&imageStudioJs.includes('imageCustomHeight')],
   ["V80.1 Image Downloader has platform search and public-post extraction controls",html.includes('id="imageSearchPlatform"')&&html.includes('id="imageSearchQuery"')&&html.includes('id="imageExtractButton"')&&workerSource.includes('async function searchSocialImages')&&workerSource.includes('async function imagePostMetadata')],
   ["V85.2 resolves social media formats before image fallback so video links cannot be replaced by image galleries",downloader.indexOf('postJson("/api/info", {url:url.href})')<downloader.indexOf("/api/image/extract?url=")&&downloader.includes("const hasVideoFormat=")&&downloader.includes("!hasVideoFormat")&&downloader.includes("aryanzz-inline-image-grid")],
-  ["V93.0 title search uses explicit video/audio/image modes, All Platforms fanout and strict source-domain filtering",v674.includes('const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video"')&&v674.includes('JSON.stringify({query:q,platform:selected,mediaType:kind})')&&html.includes('data-platform="all"')&&workerSource.includes('const desiredMode=["audio","image"].includes(requestedMode)?requestedMode:"video"')&&workerSource.includes("platformSupportsSearchMode(canonicalPlatform,desiredMode)")&&workerSource.includes('!domains.some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain))')],
+  ["V93.0 title search uses explicit video/audio/image modes, All Platforms fanout and strict source-domain filtering",v674.includes('const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video"')&&v674.includes('JSON.stringify({query:q,platform:selected,mediaType:kind})')&&html.includes('data-platform="all"')&&workerSource.includes('const supportedModes=platform==="all"?[]:platformSearchModes(canonicalPlatform)')&&workerSource.includes('const desiredMode=["audio","image","video"].includes(requestedMode)')&&workerSource.includes('supportedModes.includes("audio")')&&workerSource.includes("platformSupportsSearchMode(canonicalPlatform,desiredMode)")&&workerSource.includes('!domains.some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain))')],
   ["V87.0 social title search expands query spelling while retaining strict platform domains",workerSource.includes("function socialSearchQueryVariants")&&workerSource.includes("if(green){")&&workerSource.includes('add("green screen meme","green screen meme template","chroma key meme"')&&workerSource.includes("domains.some(domain=>link.hostname===domain||link.hostname.endsWith")&&workerSource.includes('verification:"download-verified-on-search-or-selection"')],
   ["V86.1 social title search has Bing web fallback, strict source domains and relevance filtering",workerSource.includes("function parseBingSocialVideoResults")&&workerSource.includes('new URL("https://www.bing.com/search")')&&workerSource.includes('publicSearchRelevance(query,title+" "+snippet)<0.25')],
   ["V87.0 video search treats Green Screen as normal query text, uses bounded per-platform search and reports deferred verification diagnostics",workerSource.includes("ddgCandidateCount")&&workerSource.includes("bingCandidateCount")&&workerSource.includes("searchOnlyCount")&&workerSource.includes("const searchSites=platform===\"all\"")&&workerSource.includes("?searchTargets.map(item=>\"site:\"+item.domains[0])")&&workerSource.includes(":domains.map(domain=>\"site:\"+domain)")&&workerSource.includes("const verificationLimit=0")&&workerSource.includes("verification:\"download-verified-on-search-or-selection\"")&&workerSource.includes("providerDiagnostics")&&workerSource.includes("async function searchTikTokPublicPage(query,desiredMode=\"video\")")&&workerSource.includes("function collectTikTokSearchItems")&&workerSource.includes("tiktokPublicPage:tiktokPageDiagnostics")],
@@ -261,33 +264,33 @@ const checks=[
   ["V85.4.0 title search does not hide results behind V85 relevance thresholds",!v674.includes("rankRelevant")&&!v674.includes("SEARCH_EQUIVALENTS")],
 
   ["V88.14 unified app navigation hides home while opening a tool and keeps one active panel",html.includes('id="home"')&&html.includes('id="toolsArea"')&&workspaceNavigationJs.includes("home.hidden=!isHome")&&workspaceNavigationJs.includes("toolsArea.hidden=isHome")&&workspaceNavigationJs.includes("panel.id===panelId")&&workspaceNavigationJs.includes("panel.hidden=!active")&&workspaceNavigationJs.includes('panel.classList.toggle("active",active)')&&workspaceNavigationJs.includes("document.body.dataset.view=view")],
-  ["V88.14 audio discovery renders compact MP3 actions and caps audio results at 50",v674.includes("v674-audio-inline-result")&&v674.includes("Download MP3")&&workerSource.includes('desiredMode==="audio"?50:80')&&html.includes("V93.0 · GRATIS")],
-  ["V88.14 Security Center is read-only and polls sanitized counters",html.includes("id=\"securityCenter\"")&&v674.includes("initSecurityCenter")&&v674.includes("/api/security/status")],
-  ["V88.14 header shows security state and polls the sanitized security endpoint",html.includes("id=\"securityStatusIndicator\"")&&v674.includes("async function initSecurityIndicator")&&v674.includes("fetch(\"/api/security/status\"")&&v674Css.includes(".v674-security-indicator.is-active")],
-  ["V88.11 universal ALL search stays within Worker subrequest budget and prioritizes media intent",workerSource.includes("const verificationLimit=12")&&workerSource.includes('searchOnlyRemainder=orderedCandidates.slice(verificationLimit,desiredMode==="audio"?50:80)')&&workerSource.includes("[query,query+\" audio\",query+\" song\"")&&workerSource.includes("previewUrl:playable.mode===\"audio\"?playable.previewUrl:null")],
+  ["V88.14 audio discovery renders compact MP3 actions and caps audio results at 50",v674.includes("v674-audio-inline-result")&&v674.includes("Download MP3")&&workerSource.includes('const resultLimit=desiredMode==="audio"?50:100')],
+  ["V88.14 Security Center is read-only and polls sanitized counters",html.includes("id=\"securityCenter\"")&&ownerJs.includes("initSecurityCenter")&&ownerJs.includes("/api/security/status")],
+  ["V88.14 header shows security state and polls the sanitized security endpoint",html.includes("id=\"securityStatusIndicator\"")&&workspaceHomeJs.includes("async function initSecurityIndicator")&&workspaceHomeJs.includes("fetch(\"/api/security/status\"")&&v674Css.includes(".v674-security-indicator.is-active")],
+  ["V88.11 ALL search bounds provider lookups, prioritizes audio query variants, and defers download verification until selection",workerSource.includes('searchTargets.map(item=>"site:"+item.domains[0])')&&workerSource.includes("async function boundedLookup(inputs,task,parallel=6)")&&workerSource.includes('const searchTerms=platform==="all"?[query]')&&workerSource.includes("const verificationLimit=0")&&workerSource.includes("const verificationCandidates=orderedCandidates.slice(0,verificationLimit)")&&workerSource.includes('const resultLimit=desiredMode==="audio"?50:100')&&workerSource.includes('query+" audio",query+" song",query+" soundtrack"')&&workerSource.includes("previewUrl:playable.mode===\"audio\"?playable.previewUrl:null")],
   ["V93.0 title search keeps the requested video, audio and image modes",titleSearchMarkup.includes('<option value="audio">Audio / MP3</option>')&&v674.includes('searchType?.value==="audio"')&&v674.includes('mediaType:kind')],
   ["V93.0 title search exposes video, audio/MP3 and image modes",html.includes('id="titleSearchType"')&&titleSearchMarkup.includes('<option value="image">Gambar</option>')&&titleSearchMarkup.includes('<option value="video">Video</option>')&&titleSearchMarkup.includes('<option value="audio">Audio / MP3</option>')&&!titleSearchMarkup.includes('<option value="greenscreen">Green Screen</option>')],
   ["V87.0 image search expands candidate coverage while excluding TikTok video thumbnails",workerSource.includes("publicSearchRelevance(query,title)<0.12")&&workerSource.includes('resultPlatform==="tiktok"&&!/\\/photo\\//i.test(source.pathname)')&&workerSource.includes('resultPlatform==="tiktok"&&!/\\/photo\\//i.test(link.pathname)')],
   ["V85.3 Tools Center uses compact mobile cards and horizontal category filters",v677css.includes("#allTools .v674-tool-filters{position:sticky")&&v677css.includes("grid-template-columns:repeat(2,minmax(0,1fr))")&&v677css.includes("#allTools .tool{min-height:119px")],
-  ["V93.0 assets and PWA cache are versioned consistently",html.includes("V93.0 · GRATIS")&&html.includes("/v674.js?v=89.2")&&html.includes("/v677.css?v=85.3")&&html.includes("/v674.css?v=85.5.0")&&sw.includes("aryanzz-v93-0")&&sw.includes("/v674.js?v=89.2")&&sw.includes("/v677.css?v=85.3")&&sw.includes("/v674.css?v=85.5.0")],
+  ["V2 assets and PWA cache use the same generated build-version placeholder",html.includes("/v674.js?v=__ARYANZZ_VERSION__")&&html.includes("/v677.css?v=85.3")&&html.includes("/v674.css?v=__ARYANZZ_VERSION__")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes("/v674.js?v=__ARYANZZ_VERSION__")&&sw.includes("/v677.css?v=85.3")&&sw.includes("/v674.css?v=__ARYANZZ_VERSION__")],
 
-  ["V85.5.0 image results are filtered to the selected platform source host",v674.includes("const expected=aliases[selected]||selected")&&v674.includes("host===domain||host.endsWith")&&v674.includes('gambar dari "+target.name')],
-  ["V81.4 universal image search accepts all public platform domains and detects each result source",workerSource.includes('if(platform==="all")return [...new Set(Object.values(map).flat())]')&&workerSource.includes('const resultPlatform=socialImagePlatformKey(source.href,allowWeb?"web":platform)')&&workerSource.includes('platformCounts')],
+  ["V85.5.0 image results are filtered to the selected platform source host",v674.includes("function searchResultBelongsTo(item,platform)")&&v674.includes("searchDomainsForPlatform(key).some")&&v674.includes("host.endsWith")&&v674.includes("searchResultBelongsTo({url:item.sourceUrl},selected)")&&v674.includes('gambar dari "+target.name')],
+  ["V81.4 universal image search uses the full catalogue domain set and detects each supported source",workerSource.includes('if(platform==="all")return PLATFORM_DOMAINS')&&workerSource.includes('const resultPlatform=socialImagePlatformKey(source.href,allowWeb?"web":platform)')&&workerSource.includes("platformCounts")],
   ["V81.4 image action buttons remain full-width horizontal labels on narrow screens",downloaderCss.includes("grid-template-columns:minmax(0,1fr)!important")&&downloaderCss.includes("writing-mode:horizontal-tb!important")&&downloaderCss.includes(".aryanzz-inline-image-caption")],
   ["V81.4 image-only cards expand a single result and keep download/source actions horizontal",downloaderCss.includes("repeat(auto-fit,minmax(min(100%,160px),1fr))")&&downloaderCss.includes("writing-mode:horizontal-tb!important")&&imageStudioCss.includes("repeat(auto-fit,minmax(min(100%,160px),1fr))")],
   ["V81.4 social image extraction prioritizes the canonical post page over provider preview thumbnails",workerSource.includes('...(page?.images||[]).map(item=>({...item,type:"image"')&&workerSource.indexOf('...(page?.images||[]).map(item=>({...item,type:"image"')<workerSource.indexOf('...providerImages.map(item=>({...item,url:item.url,source:"provider"')],
-  ["V81.4 universal image search limits each platform to four images before using public-post fallback",workerSource.includes('const maxPerPlatform=platform==="all"?20:100')&&workerSource.includes("for(let round=0;results.length<100;round++)")],
+  ["V81.4 universal image search caps All at three results per provider, verifies twelve All or twenty-four selected images and retains safe public-web results",workerSource.includes('const maxPerPlatform=platform==="all"?3:24')&&workerSource.includes("const maxResults=24")&&workerSource.includes('const verificationLimit=platform==="all"?12:24')&&workerSource.includes('const isPublicWeb=item.platform==="web"&&!sourcePlatform')&&workerSource.includes("return isPublicWeb||platformSupportsSearchMode(sourcePlatform,\"image\")")],
   ["V81.4 universal image search can include public-web images and preserve their source-page referrer",workerSource.includes("allowWeb=false")&&workerSource.includes("allowWeb?safePublicMediaUrl")&&workerSource.includes('referer:sourcePage?sourcePage.href:current.origin+"/"')&&workerSource.includes('if(source)out.searchParams.set("source",source.href)')],
 
-  ["V93.0 welcome slogan and concise helper copy remain intentional",html.includes("<span>dari satu tautan.</span>")&&!html.includes("v75-platform-note")&&!html.includes("Tempel tautan media atau cari judul untuk memulai.")],
-  ["V93.0 keeps the reduced-motion background and refreshed service worker cache",!v674Css.includes("body::before{content")&&!v674Css.includes("v674-aurora")&&sw.includes("aryanzz-v93-0")&&html.includes("V93.0 · GRATIS")],
+  ["V93.0 welcome slogan and concise helper copy remain intentional",html.includes('<span class="ary-v1-hero-line ary-v1-hero-gradient">dari satu tautan</span>')&&!html.includes("v75-platform-note")&&!html.includes("Tempel tautan media atau cari judul untuk memulai.")],
+  ["V2 keeps the reduced-motion background disabled and uses the generated PWA cache key",!v674Css.includes("body::before{content")&&!v674Css.includes("v674-aurora")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&html.includes("v674.css?v=__ARYANZZ_VERSION__")],
   ["V80.1 image downloads use a validated same-origin image proxy and reject non-image content",workerSource.includes('url.pathname==="/api/image/file"')&&workerSource.includes('safePublicMediaUrl(raw)')&&workerSource.includes('image/jpeg')&&workerSource.includes('Sumber tidak mengirim file gambar yang didukung')],
   ["V80.1 Image Studio CSS and JavaScript are loaded and cached by the service worker",html.includes('/image-studio.css?v=81.4')&&html.includes('/image-studio.js?v=81.4')&&sw.includes('/image-studio.css?v=81.4')&&sw.includes('/image-studio.js?v=81.4')&&imageStudioCss.includes('.image-download-results')],
   ["V82.1 CapCut and SnackVideo marks use correct full-size SVG geometry",html.includes('aria-label="CapCut"')&&html.includes('M24.189 6.442')&&html.includes('aria-label="SnackVideo"')&&html.includes('viewBox="0 0 48 48"')&&html.includes('brand-refresh.css?v=82.1')],
-  ["V82.2 homepage exposes indexable SEO metadata, canonical URL and structured data",html.includes('name="robots" content="index,follow')&&html.includes('rel="canonical"')&&html.includes('application/ld+json')&&html.includes('ARYANZZ Downloader — Unduh Video, Audio & Gambar Online')],
-  ["V82.2 crawler discovery files expose an open robots policy, sitemap and branded favicon",robots.includes("User-agent: *")&&robots.includes("Allow: /")&&robots.includes("/sitemap.xml")&&sitemap.includes("<urlset")&&sitemap.includes("https://aryanzz-donwloader.radithnyahaniphanip.workers.dev/")&&favicon.includes("<svg")],
-  ["V82.2 web app manifest uses the ARYANZZ Downloader brand",manifest.name==="ARYANZZ Downloader — Pengunduh Video, Audio & Gambar"&&manifest.short_name==="ARYANZZ"],
-  ["V93.0 compact Pustaka tabs and local favorites",html.includes("aryLibraryHistoryTab")&&html.includes("aryLibraryFavoriteTab")&&html.includes("function renderLibrary")&&html.includes("aryanzz-library-favorites-v1")&&sw.includes("aryanzz-v93-0")],
+  ["V82.2 homepage exposes indexable SEO metadata, canonical URL and structured data",html.includes('name="robots" content="index,follow')&&html.includes('rel="canonical"')&&html.includes('application/ld+json')&&html.includes('property="og:title" content="ARYANZZ Downloader V2 — Creative Media Tools Online"')],
+  ["V82.2 crawler discovery files expose an open robots policy, sitemap and branded favicon",robots.includes("User-agent: *")&&robots.includes("Allow: /")&&robots.includes("/sitemap.xml")&&sitemap.includes("<urlset")&&sitemap.includes("https://aryanzz-donwloader.aryanz.workers.dev/")&&favicon.includes("<svg")],
+  ["V82.2 web app manifest uses the ARYANZZ brand and Indonesian install description",manifest.name==="ARYANZZ"&&manifest.short_name==="ARYANZZ"&&manifest.description.includes("Unduh video, audio, dan gambar")],
+  ["V2 compact Pustaka tabs and local favorites are included in the PWA shell",html.includes("aryLibraryHistoryTab")&&html.includes("aryLibraryFavoriteTab")&&workspaceLibraryJs.includes("function renderLibrary")&&workspaceLibraryJs.includes("aryanzz-library-favorites-v1")&&workspaceLibraryCss.includes(".ary-library-switch")&&sw.includes("/workspace-library.js?v=__ARYANZZ_VERSION__")&&sw.includes("/workspace-library.css?v=__ARYANZZ_VERSION__")],
 
   ["V85.0 explicit profile motion toggle overrides OS reduced-motion only after user opt-in",profileJs.includes('saved==="on"||(!reduceMotion&&saved!=="off")')&&profileJs.includes('input.disabled=false;')&&profileJs.includes('const next=input.checked;')],
   ["V85.0 profile cover and stats visibly animate when motion is enabled",profileJs.includes('saved==="on"')&&file("../public/v25.css").includes('body[data-motion="on"] .v25-profile-cover:after')&&file("../public/v25.css").includes('body[data-motion="on"] .v25-avatar')],
@@ -301,37 +304,47 @@ const checks=[
 const originalUniversalImageFetch=globalThis.fetch;
 try{
   const platforms=[
-    ["pinterest","site:pinterest.com","https://www.pinterest.com/pin/3001/"],
-    ["tiktok","site:tiktok.com","https://www.tiktok.com/@cat/video/3002"],
+    ["tiktok","site:tiktok.com","https://www.tiktok.com/@cat/photo/3002"],
+    ["capcut","site:capcut.com","https://www.capcut.com/template-detail/3011"],
     ["instagram","site:instagram.com","https://www.instagram.com/p/3003/"],
+    ["pinterest","site:pinterest.com","https://www.pinterest.com/pin/3001/"],
     ["facebook","site:facebook.com","https://www.facebook.com/photo/?fbid=3004"],
     ["x","site:x.com","https://x.com/cats/status/3005"],
-    ["reddit","site:reddit.com","https://www.reddit.com/r/cats/comments/3006/meme/"],
     ["threads","site:threads.net","https://www.threads.net/@cats/post/3007"],
-    ["snackvideo","site:snackvideo.com","https://www.snackvideo.com/@cat/video/3008"],
-    ["capcut","site:capcut.com","https://www.capcut.com/t/abc3009"],
-    ["youtube","site:youtube.com","https://www.youtube.com/watch?v=3010"],
-    ["vimeo","site:vimeo.com","https://vimeo.com/3011"],
-    ["soundcloud","site:soundcloud.com","https://soundcloud.com/cats/track3012"]
+    ["xiaohongshu","site:xiaohongshu.com","https://www.xiaohongshu.com/explore/3008"],
+    ["googledrive","site:drive.google.com","https://drive.google.com/file/d/3009/view"],
+    ["mediafire","site:mediafire.com","https://www.mediafire.com/file/3010/cat.jpg/file"]
   ];
   const calls=[];let generalCalls=0;
+  const jpeg=new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]);
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
-    assert.equal(url.hostname,"www.bing.com");
-    assert.equal(url.pathname,"/images/search");
-    const query=url.searchParams.get("q")||"";
-    assert.match(query,/meme cat/i);
-    if(query==="meme cat"){generalCalls++;return new Response("",{status:200,headers:{"content-type":"text/html"}});}
-    const entry=platforms.find(item=>query.includes(item[1]));
-    assert.ok(entry,"Universal image search should query each supported platform in small batches: "+query);
-    calls.push(entry[0]);
-    const html=Array.from({length:2},(_,i)=>{
-      let purl=entry[2];
-      if(i===1)purl=purl.replace(/(\d+)(\/?$)/,(_,id,slash)=>String(Number(id)+100)+slash);
-      const meta={murl:"https://cdn.example/universal-cat-"+entry[0]+"-"+i+".jpg",purl,desc:"Meme kucing dari "+entry[0],w:900,h:900};
-      return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
-    }).join("");
-    return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+    if(url.hostname==="www.bing.com"){
+      assert.equal(url.pathname,"/images/search");
+      const query=url.searchParams.get("q")||"";
+      if(query==="meme cat"){
+        generalCalls++;
+        const html=platforms.map((entry,index)=>{
+          const meta={murl:"https://cdn.example/universal-general-"+entry[0]+".jpg",purl:entry[2],desc:"Meme kucing dari "+entry[0],w:900,h:900};
+          return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
+        }).join("");
+        return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+      }
+      const entry=platforms.find(item=>query.includes(item[1]));
+      assert.ok(entry,"Universal search should query each provider-backed image platform: "+query);
+      calls.push(entry[0]);
+      const html=Array.from({length:2},(_,i)=>{
+        let purl=entry[2];
+        if(i===1)purl=purl.replace(/(\d+)(\/?$)/,(_,id,slash)=>String(Number(id)+100)+slash);
+        const meta={murl:"https://cdn.example/universal-cat-"+entry[0]+"-"+i+".jpg",purl,desc:"Meme kucing dari "+entry[0],w:900,h:900};
+        return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
+      }).join("");
+      return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+    }
+    if(url.hostname==="cdn.example"){
+      return new Response(jpeg,{status:200,headers:{"content-type":"image/jpeg","content-length":String(jpeg.length)}});
+    }
+    throw new Error("Unexpected universal image verification request: "+url.hostname);
   };
   const response=await worker.fetch(new Request("https://aryanzz.example/api/image/search",{
     method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.84"},
@@ -341,11 +354,14 @@ try{
   const data=await response.json();
   assert.equal(data.ok,true);
   assert.equal(generalCalls,1);
-  assert.equal(calls.length,12,"Universal search should query 12 platforms in bounded batches");
-  assert.ok(data.imageCount>=19,"Universal search should return at least 19 real image results");
-  assert.ok(Object.keys(data.platformCounts).length>=10);
+  assert.equal(calls.length,10,"All ten provider-backed image platforms should receive a bounded targeted query");
+  assert.equal(data.searchablePlatformCount,10);
+  assert.equal(data.imageCount,12,"The API must verify up to twelve actual image files before returning results");
+  assert.equal(data.verifiedCount,12);
+  assert.equal(data.failedImageChecks,0);
+  assert.equal(Object.keys(data.platformCounts).length,10);
   assert.ok(data.results.every(item=>item.sourceUrl&&item.images[0].downloadUrl&&item.images[0].previewUrl));
-  console.log("✔ V81.4 universal image search queries all 12 platforms in bounded batches and returns at least 19 mixed results with source/download links");
+  console.log("✔ V81.4 universal image search queries all ten provider-backed image platforms, verifies real JPEG signatures, and returns twelve source-linked results");
 }finally{globalThis.fetch=originalUniversalImageFetch;}
 
 const originalDiverseImageSearchFetch=globalThis.fetch;
@@ -355,10 +371,10 @@ try{
     return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
   }).join("");
   const ddgLinks=[
-    '<a class="result__a" href="https://www.tiktok.com/@cats/photo/8101">Foto meme kucing TikTok</a>',
     '<a class="result__a" href="https://www.instagram.com/p/8102/">Meme kucing Instagram</a>',
     '<a class="result__a" href="https://www.reddit.com/r/cats/comments/8103/cat-meme/">Meme kucing Reddit</a>'
   ].join("");
+  const jpeg=new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]);
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
     if(url.hostname==="www.bing.com"){
@@ -367,7 +383,8 @@ try{
     }
     if(url.hostname==="html.duckduckgo.com")return new Response(ddgLinks,{status:200,headers:{"content-type":"text/html"}});
     if(url.hostname==="btch-downloader-api-green.vercel.app")return new Response(JSON.stringify({success:false}),{status:200,headers:{"content-type":"application/json"}});
-    if(["www.tiktok.com","www.instagram.com","www.reddit.com"].includes(url.hostname)){
+    if(url.hostname==="cdn.example")return new Response(jpeg,{status:200,headers:{"content-type":"image/jpeg","content-length":String(jpeg.length)}});
+    if(["www.instagram.com","www.reddit.com"].includes(url.hostname)){
       const slug=url.pathname.split("/").filter(Boolean).pop()||"cat";
       return new Response('<html><head><title>'+slug+' cat meme</title><meta property="og:image" content="https://cdn.example/'+slug+'.jpg"></head></html>',{status:200,headers:{"content-type":"text/html"}});
     }
@@ -380,10 +397,12 @@ try{
   assert.equal(response.status,200);
   const data=await response.json();
   assert.equal(data.ok,true);
-  assert.ok(data.imageCount>=7,"Fallback should add accessible images from other public platforms");
-  assert.ok(data.platformCounts.pinterest<=12,"Pinterest must not crowd out all other platforms");
+  assert.ok(data.imageCount>=4,"Fallback should add signature-verified Instagram images alongside Pinterest");
+  assert.ok(data.platformCounts.pinterest<=3,"Pinterest must respect the three-image per-platform cap");
+  assert.ok(data.platformCounts.instagram>=1,"Fallback should preserve results from another supported public platform");
+  assert.ok(!data.platformCounts.reddit,"AIO-only Reddit links must not be mislabeled as verified image-search results");
   assert.ok(data.results.every(item=>item.sourceUrl&&item.images[0].downloadUrl));
-  console.log("✔ Legacy universal image search caps Pinterest-heavy results and returns validated source/download links");
+  console.log("✔ Legacy universal image search caps Pinterest-heavy results and returns verified Instagram and Pinterest images");
 }finally{globalThis.fetch=originalDiverseImageSearchFetch;}
 
 const originalPublicWebImageFetch=globalThis.fetch;
@@ -401,7 +420,7 @@ try{
     if(url.hostname==="html.duckduckgo.com")return new Response("",{status:200,headers:{"content-type":"text/html"}});
     if(url.hostname==="cdn.example"){
       imageReferer=init.headers?.referer||"";
-      return new Response(new Uint8Array([1,2,3,4]),{status:200,headers:{"content-type":"image/jpeg","content-length":"4"}});
+      return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
     }
     throw new Error("Unexpected public-web image request: "+url.hostname);
   };
@@ -428,6 +447,7 @@ try{
   let requestedQuery="";
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example")return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
     assert.equal(url.hostname,"www.bing.com");
     assert.equal(url.pathname,"/images/search");
     requestedQuery=url.searchParams.get("q")||"";
@@ -454,6 +474,7 @@ const originalBingImageFetch=globalThis.fetch;
 try{
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example")return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
     assert.equal(url.hostname,"www.bing.com");
     assert.equal(url.pathname,"/images/search");
     assert.match(url.searchParams.get("q")||"",/meme cat/i);
@@ -539,7 +560,7 @@ console.log("✔ Image search validates short queries and image proxy blocks loc
 const healthResponse=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
 assert.equal(healthResponse.status,200);
 const health=await healthResponse.json();
-assert.equal(health.version,"V1");
+assert.equal(health.version,"V2");
 assert.equal(health.securityActive,true);
 assert.equal(health.selfHostedDownloader,false);
 assert.equal(health.youtubeDownloader,true);
@@ -548,7 +569,7 @@ assert.equal(health.platformBackend,"public-free-community-api");
 assert.equal(health.directMediaDownload,true);
 assert.equal(health.musicRecognitionConfigured,false);
 assert.equal(health.youtubeApiKeyConfigured,false);
-console.log("✔ V74.0 Worker health and zero-server status");
+console.log("✔ V2 Worker health and zero-server status");
 
 const securityHeadersResponse=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
 assert.equal(securityHeadersResponse.headers.get("x-content-type-options"),"nosniff");
@@ -575,12 +596,19 @@ assert.equal(platformStatusResponse.status,200);
 const platformStatus=await platformStatusResponse.json();
 assert.equal(platformStatus.configured,false);
 assert.equal(platformStatus.backend,"public-community-api");
-assert.deepEqual(platformStatus.platforms.map(item=>item.id),["youtube","tiktok","instagram","snackvideo","capcut","pinterest","facebook","x","reddit","vimeo","threads","soundcloud"]);
+const catalogRowsMatch=platformCatalog.match(/const rows = (\[[\s\S]*?\]);/);
+assert.ok(catalogRowsMatch,"shared platform catalogue must expose its canonical rows");
+const expectedPlatformIds=JSON.parse(catalogRowsMatch[1]).map(item=>item.id);
+assert.deepEqual(platformStatus.platforms.map(item=>item.id),expectedPlatformIds,"platform status must match the complete shared catalogue");
 assert.ok(platformStatus.platforms.find(item=>item.id==="instagram").domains.includes("instagr.am"));
 assert.ok(platformStatus.platforms.find(item=>item.id==="pinterest").domains.includes("pin.it"));
 assert.ok(platformStatus.platforms.find(item=>item.id==="reddit").domains.includes("v.redd.it"));
 assert.ok(platformStatus.platforms.find(item=>item.id==="soundcloud").mediaModes.includes("audio"));
-assert.ok(platformStatus.platforms.every(item=>item.pasteLink&&item.titleSearch&&item.preview));
+assert.ok(platformStatus.platforms.every(item=>item.preview),"every catalogue source must declare its preview handling");
+assert.ok(platformStatus.platforms.every(item=>item.pasteLink||item.titleSearch),"every catalogue source must support at least one truthful input mode");
+assert.ok(platformStatus.platforms.every(item=>item.titleSearch===(Array.isArray(item.searchModes)&&item.searchModes.length>0)),"title-search availability must reflect verified provider modes");
+assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio").every(item=>!item.titleSearch),"AIO-only sources must remain link-only until a verified title-search provider exists");
+assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio"&&item.mediaModes.length===1&&item.mediaModes[0]==="audio").every(item=>item.pasteLink),"AIO-only audio sources must remain reachable through pasted links");
 console.log("✔ Platform status reports free public provider with no private extractor");
 const originalSocialFetch=globalThis.fetch;
 try{
@@ -673,16 +701,24 @@ const originalPlatformMatrixFetch=globalThis.fetch;
 try{
   const cases=[
     {id:"tiktok",url:"https://vm.tiktok.com/ZTestTikTok/",key:"tiktok"},
-    {id:"instagram",url:"https://instagr.am/p/TestInstagram/",key:"instagram"},
+    {id:"instagram",url:"https://instagr.am/p/TestInstagram/",canonicalUrl:"https://www.instagram.com/p/TestInstagram/",key:"instagram"},
     {id:"snackvideo",url:"https://s.snackvideo.com/p/TestSnackVideo",key:"snackvideo"},
     {id:"capcut",url:"https://www.capcut.com/t/TestCapCut",key:"capcut"}
   ];
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="instagr.am")return new Response(null,{status:302,headers:{location:"https://www.instagram.com/p/TestInstagram/"}});
+    if(url.hostname==="www.instagram.com")return new Response('<html><head><link rel="canonical" href="https://www.instagram.com/p/TestInstagram/"></head><body></body></html>',{status:200,headers:{"content-type":"text/html"}});
+    if(url.hostname==="s.snackvideo.com")return new Response("public page unavailable in provider-matrix fixture",{status:404});
+    if(url.hostname==="backend1.tioo.eu.org"){
+      assert.equal(url.pathname,"/api/downloader/snackvideo");
+      assert.equal(url.searchParams.get("url"),"https://s.snackvideo.com/p/TestSnackVideo");
+      return new Response(JSON.stringify({success:true,result:{title:"Verified snackvideo",video_url:"https://cdn.example/snackvideo.mp4",duration:28,quality:"720p"}}),{status:200,headers:{"content-type":"application/json"}});
+    }
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
     const key=cases.find(item=>url.pathname==="/api/download/"+item.key);
     assert.ok(key,"provider endpoint must match one platform in the matrix");
-    assert.equal(url.searchParams.get("url"),key.url);
+    assert.equal(url.searchParams.get("url"),key.canonicalUrl||key.url);
     const normalized={kind:"media",title:"Verified "+key.id,thumbnail:"https://cdn.example/"+key.id+".jpg",duration:28,media:[{label:"Video MP4 720p",type:"video",mimeType:"video/mp4",url:"https://cdn.example/"+key.id+".mp4",height:720}]};
     const payload=key.id==="capcut"?{success:true,result:{title:"Verified capcut",video_url:"https://cdn.example/capcut.mp4",duration:28}}:{success:true,normalized};
     return new Response(JSON.stringify(payload),{status:200,headers:{"content-type":"application/json"}});
@@ -706,15 +742,15 @@ try{
     {id:"pinterest",url:"https://pin.it/TestPin123",key:"pinterest",mode:"video"},
     {id:"facebook",url:"https://fb.watch/TestFacebook123/",key:"facebook",mode:"video"},
     {id:"x",url:"https://x.com/demo/status/123456789",key:"twitter",mode:"video"},
-    {id:"reddit",url:"https://v.redd.it/TestReddit123",key:"reddit",mode:"video"},
-    {id:"vimeo",url:"https://vimeo.com/123456789",key:"vimeo",mode:"video"},
+    {id:"reddit",url:"https://v.redd.it/TestReddit123",key:"aio",mode:"video"},
+    {id:"vimeo",url:"https://vimeo.com/123456789",key:"aio",mode:"video"},
     {id:"threads",url:"https://www.threads.net/@demo/post/TestThreads123",key:"threads",mode:"video"},
     {id:"soundcloud",url:"https://soundcloud.com/demo/test-track",key:"soundcloud",mode:"audio"}
   ];
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
-    const item=cases.find(entry=>url.pathname==="/api/download/"+entry.key);assert.ok(item,"provider route should match "+url.pathname);
+    const item=cases.find(entry=>url.pathname==="/api/download/"+entry.key&&url.searchParams.get("url")===entry.url);assert.ok(item,"provider route and source URL should match "+url.pathname);
     assert.equal(url.searchParams.get("url"),item.url);
     const media=item.mode==="audio"
       ?[{label:"Audio MP3",type:"audio",mimeType:"audio/mpeg",url:"https://cdn.example/"+item.id+".mp3"}]
@@ -725,7 +761,7 @@ try{
     const response=await worker.fetch(new Request("https://aryanzz.example/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:item.url})}),{});
     assert.equal(response.status,200,item.id+" share URL must be accepted");
     const data=await response.json();
-    assert.equal(data.platform,item.id==="x"?"twitter":item.id);
+    assert.equal(data.platform,item.id,"API platform IDs must use the canonical catalogue ID, including x rather than the provider route key twitter");
     assert.equal(data.capabilities.linkAccepted,true);
     assert.equal(data.capabilities.preview,true);
     assert.equal(data.capabilities.mp4,item.mode==="video");
@@ -743,8 +779,6 @@ try{
     {id:"pinterest",key:"pinterest",url:"https://www.pinterest.com/pin/TestPin123/",anchor:'<a class="result__a" href="https://www.pinterest.com/pin/TestPin123/">Tabola Bale Pinterest video pin result</a>',mode:"video"},
     {id:"facebook",key:"facebook",url:"https://www.facebook.com/watch/?v=123456789",anchor:'<a class="result__a" href="https://www.facebook.com/watch/?v=123456789">Tabola Bale Facebook video result</a>',mode:"video"},
     {id:"x",key:"twitter",url:"https://x.com/demo/status/123456789",anchor:'<a class="result__a" href="https://x.com/demo/status/123456789">Tabola Bale X video post result</a>',mode:"video"},
-    {id:"reddit",key:"reddit",url:"https://www.reddit.com/r/videos/comments/TestReddit123/demo/",anchor:'<a class="result__a" href="https://www.reddit.com/r/videos/comments/TestReddit123/demo/">Tabola Bale Reddit video result</a>',mode:"video"},
-    {id:"vimeo",key:"vimeo",url:"https://vimeo.com/123456789",anchor:'<a class="result__a" href="https://vimeo.com/123456789">Tabola Bale Vimeo video result</a>',mode:"video"},
     {id:"threads",key:"threads",url:"https://www.threads.net/@demo/post/TestThreads123",anchor:'<a class="result__a" href="https://www.threads.net/@demo/post/TestThreads123">Tabola Bale Threads video result</a>',mode:"video"},
     {id:"soundcloud",key:"soundcloud",url:"https://soundcloud.com/demo/test-track",anchor:'<a class="result__a" href="https://soundcloud.com/demo/test-track">Tabola Bale SoundCloud audio track result</a>',mode:"audio"}
   ];
@@ -753,6 +787,13 @@ try{
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input.url);
     if(url.hostname==="html.duckduckgo.com")return new Response(cases.map(item=>item.anchor).join(""),{status:200,headers:{"content-type":"text/html"}});
+    if(url.hostname==="www.snackvideo.com")return new Response("public page unavailable in search fixture",{status:404});
+    if(url.hostname==="backend1.tioo.eu.org"){
+      const item=cases.find(entry=>entry.id==="snackvideo");
+      assert.equal(url.pathname,"/api/downloader/snackvideo");
+      assert.equal(url.searchParams.get("url"),item.url);
+      return new Response(JSON.stringify({success:true,result:{title:"Tabola Bale Verified snackvideo result",video_url:"https://cdn.example/snackvideo-search.mp4",duration:28,quality:"720p"}}),{status:200,headers:{"content-type":"application/json"}});
+    }
     if(url.hostname==="btch-downloader-api-green.vercel.app"){
       const item=cases.find(entry=>url.pathname==="/api/download/"+entry.key);assert.ok(item,"search provider route "+url.pathname);
       assert.equal(url.searchParams.get("url"),item.url);
@@ -772,13 +813,24 @@ try{
     assert.equal(response.status,200,item.id+" title search should complete");
     const data=await response.json();
     assert.equal(data.results.length,1,item.id+" search should show a provider-verified playable result");
-    assert.equal(data.results[0].verified,true);
-    assert.equal(data.results[0].duration,28);
+    assert.equal(data.results[0].verified,false,"search discovery must not claim media verification before the user selects a result");
+    assert.equal(data.results[0].downloadable,false,"unselected search candidates must not be presented as downloadable");
+    assert.equal(data.results[0].searchOnly,true,"public search discovery must be explicitly marked search-only");
     assert.equal(data.results[0].mediaMode,item.mode);
     assert.equal(data.unavailableCount,0);
   }
-  console.log("✔ All 10 non-YouTube platform title searches verify video results; SoundCloud verifies playable audio");
+  console.log("✔ All 8 provider-backed non-YouTube title searches return clearly marked candidates; media is verified only after selection");
 }finally{globalThis.fetch=originalAdditionalSearchFetch;}
+for(const platform of ["reddit","vimeo"]){
+  const response=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({platform,query:"Tabola Bale",mode:"video"})
+  }),{});
+  assert.equal(response.status,400,platform+" AIO-only search must not be advertised as a verified title-search provider");
+  const data=await response.json();
+  assert.match(data.error,/Tempel Tautan/);
+}
+console.log("✔ AIO-only Reddit and Vimeo reject title search with pasted-link guidance");
 const originalSocialSearch=globalThis.fetch;
 try{
   const searchMp4Bytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
@@ -813,13 +865,14 @@ try{
   }),{});
   assert.equal(socialSearch.status,200);
   const socialSearchData=await socialSearch.json();
-  assert.equal(socialSearchData.results.length,1,"unreachable social links must be filtered before display");
+  assert.equal(socialSearchData.results.length,1,"public title discovery should return the matching candidate");
   assert.match(socialSearchData.results[0].title,/DJ Tabola Bale/);
-  assert.match(socialSearchData.results[0].mediaTitle,/Verified DJ Tabola Bale/);
-  assert.equal(socialSearchData.results[0].duration,28);
-  assert.equal(socialSearchData.results[0].verified,true);
-  assert.equal(socialSearchData.verifiedCount,1);
-  console.log("✔ Social title search shows only provider-verified videos and skips dead links");
+  assert.equal(socialSearchData.results[0].verified,false,"search discovery must defer media verification until selection");
+  assert.equal(socialSearchData.results[0].downloadable,false,"unselected candidates must not be marked downloadable");
+  assert.equal(socialSearchData.results[0].searchOnly,true,"unselected candidates must be clearly marked search-only");
+  assert.equal(socialSearchData.verifiedCount,0);
+  assert.equal(socialSearchData.searchOnlyCount,1);
+  console.log("✔ Social title search returns a clearly marked candidate and defers media verification until selection");
 }finally{globalThis.fetch=originalSocialSearch;}
 const originalYoutubeSearch=globalThis.fetch;
 try{
@@ -979,8 +1032,10 @@ try{
 const insecureSearch=await worker.fetch(new Request("https://aryanzz.example/api/search",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({query:"lofi beats"})
 }),{PLATFORM_API_ORIGIN:"http://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"});
-assert.equal(insecureSearch.status,500);
-console.log("✔ V67.9 title search rejects insecure HTTP backend origins");
+assert.ok([200,502].includes(insecureSearch.status),"an insecure backend origin must be skipped and the public fallback may succeed or report unavailable");
+const insecureSearchData=await insecureSearch.json();
+assert.ok(!JSON.stringify(insecureSearchData).includes("test-platform-token"),"backend credentials must never appear in fallback responses");
+console.log("✔ V67.9 insecure HTTP backend origins are skipped and title search uses a safe public fallback");
 
 const originalDirectFetch=globalThis.fetch;
 try{
@@ -1151,10 +1206,11 @@ try{
     }
     if(url.hostname==="inv.nadeko.net"&&url.pathname==="/videoplayback"){
       if(url.searchParams.get("itag")==="403")return new Response("forbidden",{status:403});
-      const bytes=new Uint8Array([1,2,3,4]);
-      if(init.headers?.range==="bytes=0-0")return new Response(bytes.slice(0,1),{status:206,headers:{"content-type":"video/mp4","content-length":"1","content-range":"bytes 0-0/4","accept-ranges":"bytes"}});
-      if(init.headers?.range==="bytes=0-1")return new Response(bytes.slice(0,2),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/4","accept-ranges":"bytes"}});
-      return new Response(bytes,{status:200,headers:{"content-type":"video/mp4","content-length":"4","accept-ranges":"bytes"}});
+      const bytes=new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
+      if(init.headers?.range==="bytes=0-0")return new Response(bytes.slice(0,1),{status:206,headers:{"content-type":"video/mp4","content-length":"1","content-range":"bytes 0-0/24","accept-ranges":"bytes"}});
+      if(init.headers?.range==="bytes=0-1")return new Response(bytes.slice(0,2),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/24","accept-ranges":"bytes"}});
+      if(init.headers?.range==="bytes=0-15")return new Response(bytes.slice(0,16),{status:206,headers:{"content-type":"video/mp4","content-length":"16","content-range":"bytes 0-15/24","accept-ranges":"bytes"}});
+      return new Response(bytes,{status:200,headers:{"content-type":"video/mp4","content-length":"24","accept-ranges":"bytes"}});
     }
     if(url.hostname==="inv.dynamic.example"&&url.pathname==="/videoplayback"){
       const bytes=new Uint8Array([1,2,3,4]);
@@ -1232,7 +1288,7 @@ try{
   const dynamicProxy=new URL(dynamicData.instance).hostname.endsWith("kavin.rocks")?"https://pipedproxy-bom.kavin.rocks":"https://pipedproxy.example.org";
   const dynamicFileUrl="https://aryanzz.example/api/youtube/hybrid/file?url="+encodeURIComponent(dynamicProxy+"/videoplayback?itag=18&sig=test")+"&ext=mp4&title=Dynamic%20Piped&instance="+encodeURIComponent(dynamicData.instance);
   const dynamicFile=await worker.fetch(new Request(dynamicFileUrl),{});
-  assert.equal(dynamicFile.status,200);
+  assert.equal(dynamicFile.status,200,"Dynamic Piped file rejected: "+await dynamicFile.clone().text()+"; trusted API instance="+dynamicData.instance+"; selected media URL="+dynamicProxy);
   assert.equal((await dynamicFile.arrayBuffer()).byteLength,4);
   console.log("✔ Dynamic Piped instance, sibling media proxy and M4A audio are supported");
 
@@ -1269,13 +1325,13 @@ try{
   assert.equal(invidiousProxyProbe.status,200);
   const invidiousProbeData=await invidiousProxyProbe.json();
   assert.equal(invidiousProbeData.ok,true);
-  assert.equal(invidiousProbeData.totalBytes,4);
-  assert.equal(invidiousProbeData.contentRange,"bytes 0-0/4");
+  assert.equal(invidiousProbeData.totalBytes,24);
+  assert.equal(invidiousProbeData.contentRange,"bytes 0-15/24");
   console.log("✔ MP4 preflight returns the real total byte count for resumable range downloads");
   const invidiousProxyFile=await worker.fetch(new Request(invidiousProxyFileUrl),{});
   assert.equal(invidiousProxyFile.status,200);
   assert.match(invidiousProxyFile.headers.get("content-disposition"),/Invidious%20Proxy%20Test\.mp4/);
-  assert.equal((await invidiousProxyFile.arrayBuffer()).byteLength,4);
+  assert.equal((await invidiousProxyFile.arrayBuffer()).byteLength,24);
   console.log("✔ Invidious local proxy stream passes one-byte preflight and streams directly as an attachment");
   const thumbnailUrl="https://aryanzz.example/api/youtube/hybrid/thumbnail?url="+encodeURIComponent("https://i.ytimg.com/vi/4dpnHLPMQGs/hqdefault.jpg")+"&title="+encodeURIComponent("Test YouTube Thumbnail");
   const thumbnailResponse=await worker.fetch(new Request(thumbnailUrl),{});
@@ -1306,8 +1362,8 @@ try{
       if(retryCalls===1)return new Response("forbidden",{status:403});
       assert.equal(init.headers?.referer,"https://inv.nadeko.net/");
       assert.equal(init.headers?.origin,"https://inv.nadeko.net");
-      assert.equal(init.headers?.range,"bytes=0-0");
-      return new Response(new Uint8Array([1]),{status:206,headers:{"content-type":"video/mp4","content-length":"1","content-range":"bytes 0-0/4","accept-ranges":"bytes"}});
+      assert.equal(init.headers?.range,"bytes=0-15");
+      return new Response(new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0]),{status:206,headers:{"content-type":"video/mp4","content-length":"16","content-range":"bytes 0-15/24","accept-ranges":"bytes"}});
     };
     const retryUrl="https://aryanzz.example/api/youtube/hybrid/file?url="+encodeURIComponent("https://rr1---sn.googlevideo.com/videoplayback?itag=18")+"&ext=mp4&instance="+encodeURIComponent("https://inv.nadeko.net")+"&probe=1";
     const retried=await worker.fetch(new Request(retryUrl),{});
@@ -1326,7 +1382,7 @@ try{
   const noInstanceData=await noInstance.json();
   assert.equal(noInstanceData.providerReady,false);
   assert.equal(noInstanceData.formats.length,0);
-  assert.match(noInstanceData.providerMessage,/instance komunitas/i);
+  assert.match(noInstanceData.providerMessage,/provider publik belum mengembalikan stream/i);
   console.log("✔ Hybrid mode fails gracefully without paid API fallback when all instances fail");
 
   const hybridStatus=await worker.fetch(new Request("https://aryanzz.example/api/youtube/status"),{});
@@ -1339,10 +1395,10 @@ try{
 
   const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
   const healthData=await health.json();
-  assert.equal(healthData.version,"V1");
+  assert.equal(healthData.version,"V2");
   assert.equal(healthData.cobalt,false);
   assert.equal(healthData.paidYoutubeProvider,false);
-  console.log("✔ Worker health reports V88.2 with no Cobalt or paid YouTube provider");
+  console.log("✔ V2 Worker health reports no Cobalt or paid YouTube provider");
 
   const invalidImagePost=await worker.fetch(new Request("https://aryanzz.example/api/image/extract?url="+encodeURIComponent("http://127.0.0.1/private.png")),{}); 
   assert.equal(invalidImagePost.status,400);
@@ -1367,6 +1423,7 @@ try{
       if(url.hostname==="www.capcut.com"){
         return new Response("<html><head><title>CapCut photo post</title></head><body></body></html>",{status:200,headers:{"content-type":"text/html"}});
       }
+      if(url.hostname==="cdn.example")return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
       throw new Error("Unexpected image-search fetch host: "+url.hostname);
     };
     const capcutImageSearch=await worker.fetch(new Request("https://aryanzz.example/api/image/search",{

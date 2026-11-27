@@ -334,6 +334,7 @@ assert_text_containing("Jadwal tayang")
 # Search immediately after opening Donghua, while its first catalogue request may
 # still be in flight. The newer query must supersede that initial request.
 is_main_release = os.environ.get("GITHUB_REF") == "refs/heads/main"
+is_home_feed_test = is_main_release or os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
 if is_main_release:
     # Wait for the Worker release and verify its server-side YouTube Data API
     # secret is configured before accepting the APK build.
@@ -355,7 +356,7 @@ back_to("Pusat Pengaturan")
 tap_desc("Profil")
 assert_text("Profil")
 assert_text("Masuk")
-assert_text("Daftar")
+assert_text("Google / YouTube")
 assert_text("Hadiah harian")
 back_to("Pusat Pengaturan")
 
@@ -381,10 +382,10 @@ back_to("Pusat Pengaturan")
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
 assert_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
-if is_main_release:
+if is_home_feed_test:
     wait_for_home_feed_content(45)
 else:
-    print("Skipping live YouTube home-feed content check on pull-request builds; the updated Worker deploy is gated on merge.")
+    print("Skipping live YouTube home-feed content check outside pull requests and main releases.")
 
 # Shorts has its own page and Back returns to the long-form Home feed.
 width, height = display_size()

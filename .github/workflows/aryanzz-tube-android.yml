@@ -2,7 +2,7 @@ name: ARYANZZ Tube Android APK
 
 on:
   push:
-    branches: [main, feature/aryanzz-tube-native-android]
+    branches: [main, feature/aryanzz-tube-native-android, 'revamp/**']
     paths:
       - "integrations/aryanzz-tube/**"
       - "tests/aryanzz-tube-smoke.mjs"
@@ -152,7 +152,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Grant Android emulator access to KVM
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         run: |
           if [ ! -e /dev/kvm ]; then
             echo "::error::This runner does not expose /dev/kvm; Android x86_64 emulator QA cannot run."
@@ -163,7 +163,7 @@ jobs:
           ls -l /dev/kvm
           echo "KVM access is ready for the Android emulator."
       - name: Install and launch on Android emulator
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         id: emulator_qa
         timeout-minutes: 8
         continue-on-error: true

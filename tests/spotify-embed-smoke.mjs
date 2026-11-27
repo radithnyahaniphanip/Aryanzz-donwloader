@@ -3,6 +3,14 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const downloaderUi = fs.readFileSync(new URL("../public/downloader.js", import.meta.url), "utf8");
+const spotifyUiStart = downloaderUi.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyUiEnd = downloaderUi.indexOf("const isTikTokResolvedPhotoPost", spotifyUiStart);
+assert.ok(spotifyUiStart >= 0 && spotifyUiEnd > spotifyUiStart, "Spotify link results must have a dedicated UI path");
+const spotifyUi = downloaderUi.slice(spotifyUiStart, spotifyUiEnd);
+assert.ok(spotifyUi.includes("mountInlinePlayer"), "Spotify must play through its official in-page embed");
+assert.ok(spotifyUi.includes("Spotify diputar melalui pemutar resminya"), "Spotify UI must explain official playback limits");
+assert.ok(!spotifyUi.includes("Download MP3") && !spotifyUi.includes("downloadSmart"), "Spotify track results must not offer an unsupported MP3 download action");
 const start = source.indexOf("async function spotifyEmbedInfo");
 const end = source.indexOf("\nasync function platformMediaInfo", start);
 assert.ok(start >= 0 && end > start, "Spotify share-link resolver must exist before platformMediaInfo");

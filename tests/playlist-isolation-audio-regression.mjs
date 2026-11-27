@@ -20,11 +20,15 @@ assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-
 assert.ok(down.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href'),"Spotify playback opens the official in-page player");
 assert.ok(read("public/audio-direct-mp3.js").includes('"https://open.spotify.com/embed/"')&&read("public/audio-direct-mp3.js").includes("akses penuh dan durasi mengikuti akun"),"Spotify playback uses its official embed and clearly preserves account/region limits");
 assert.ok(!down.includes('const frame=make("iframe","ary-audio-v2-frame")'),"Do not construct an unverified Spotify iframe in the downloader");
-assert.ok(down.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  down.includes('⬇ Download MP3') &&
-  down.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
-  !down.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify MP3 action checks the source without substituting other platforms");
+const spotifyStart=down.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyEnd=down.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
+const spotifyCard=down.slice(spotifyStart,spotifyEnd);
+assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart&&
+  spotifyCard.includes("mountInlinePlayer")&&
+  spotifyCard.includes("Spotify diputar melalui pemutar resminya")&&
+  !spotifyCard.includes("downloadSmart")&&
+  !spotifyCard.includes('"⬇ Download MP3"'),
+ "Spotify playlist links retain official playback but never expose an unsupported MP3 action");
 assert.ok(style.includes('.ary-spotify-inline-frame')&&style.includes('#downloadResult[hidden]'));
 assert.ok(html.includes('id="downloadPlaylistMode"')&&html.includes('id="downloadResult"'));
 console.log("Playlist tab isolation, link redirect, honest audio inspection and on-demand Spotify playback passed");

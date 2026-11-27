@@ -150,6 +150,7 @@ public class MainActivity extends ComponentActivity {
     private String donghuaQuery = "";
     private String donghuaGenre = "";
     private String donghuaType = "donghua";
+    private String donghuaSort = "POPULARITY_DESC";
     private String donghuaError = "";
     private EditText donghuaSearchInput;
     private ScrollView mainScroll;
@@ -800,6 +801,7 @@ public class MainActivity extends ComponentActivity {
             notice("Video belum tersedia", statusMessage.isEmpty()
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
+            body.addView(label("Tarik ke bawah untuk memuat ulang.", 11, secondaryText(), false), lp(-1, 30));
         }
 
         if (homeVideos.size() > 1) {
@@ -826,8 +828,7 @@ public class MainActivity extends ComponentActivity {
             notice("Shorts belum tersedia", shortsError.isEmpty()
                     ? "Belum ada video pendek yang dapat ditampilkan."
                     : shortsError);
-            if (!shortsError.isEmpty()
-                    && !prefs.getBoolean("tube_lite_mode", false)
+            if (!prefs.getBoolean("tube_lite_mode", false)
                     && !prefs.getBoolean("tube_battery_saver", false)) {
                 body.addView(action("Coba lagi", surface(), accent(), () -> {
                     shortsLoaded = false;
@@ -837,6 +838,12 @@ public class MainActivity extends ComponentActivity {
             }
             return;
         }
+        body.addView(action("Segarkan Shorts", surface(), accent(), () -> {
+            if (shortsLoading || shortsMoreLoading) return;
+            shortsLoaded = false;
+            shortsError = "";
+            loadShortsFeed();
+        }), lp(-1, 42));
         addShortsGrid(shortsVideos);
         if (shortsMoreLoading) {
             body.addView(label("Memuat Shorts berikutnya…", 11, secondaryText(), false), lp(-1, 34));
@@ -920,6 +927,32 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams typeTabsLp = lp(-1, 44);
         typeTabsLp.bottomMargin = dp(8);
         body.addView(typeTabs, typeTabsLp);
+
+        android.widget.HorizontalScrollView sortScroller = new android.widget.HorizontalScrollView(this);
+        sortScroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout sortRow = row();
+        String[][] sortOptions = new String[][]{
+                {"Populer", "POPULARITY_DESC"},
+                {"Trending", "TRENDING_DESC"},
+                {"Terbaru", "START_DATE_DESC"},
+                {"Update", "UPDATED_AT_DESC"}
+        };
+        for (String[] option : sortOptions) {
+            boolean selected = donghuaSort.equals(option[1]);
+            TextView chip = action(option[0], selected ? accent() : surface(),
+                    selected ? Color.WHITE : secondaryText(), () -> {
+                        if (donghuaSort.equals(option[1])) return;
+                        donghuaSort = option[1];
+                        loadDonghuaCatalog(false);
+                    });
+            LinearLayout.LayoutParams chipLp = lp(-2, 34);
+            chipLp.rightMargin = dp(7);
+            sortRow.addView(chip, chipLp);
+        }
+        sortScroller.addView(sortRow);
+        LinearLayout.LayoutParams sortLp = lp(-1, 40);
+        sortLp.bottomMargin = dp(5);
+        body.addView(sortScroller, sortLp);
 
         android.widget.HorizontalScrollView genreScroller = new android.widget.HorizontalScrollView(this);
         genreScroller.setHorizontalScrollBarEnabled(false);
@@ -1094,6 +1127,7 @@ public class MainActivity extends ComponentActivity {
             String error = "";
             try {
                 String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(donghuaType, "UTF-8") + "&page=" + requestedPage;
+                endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8");
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
                 else if (!genre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(genre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
@@ -1290,18 +1324,105 @@ public class MainActivity extends ComponentActivity {
         body.addView(clear, clearParams);
     }
 
+    private void addProfileMenu(String title, String subtitle, Runnable run) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(13), dp(10), dp(11), dp(10));
+        item.setBackground(shape(surface(), LINE, 15));
+
+        LinearLayout copy = column();
+        copy.setGravity(Gravity.CENTER_VERTICAL);
+        copy.addView(label(title, 13, primaryText(), true), lp(-1, 23));
+        if (subtitle != null && !subtitle.trim().isEmpty()) {
+            copy.addView(label(subtitle, 10, secondaryText(), false), lp(-1, 19));
+        }
+        item.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView arrow = label("›", 24, secondaryText(), false);
+        arrow.setGravity(Gravity.CENTER);
+        item.addView(arrow, lp(24, 38));
+        item.setContentDescription(title);
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setOnClickListener(v -> {
+            if (run != null) run.run();
+        });
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.topMargin = dp(7);
+        body.addView(item, params);
+    }
+
+    private void addProfileMenuGroup(String[][] entries, Runnable[] actions) {
+        if (entries == null || actions == null || entries.length != actions.length) return;
+        LinearLayout group = column();
+        group.setPadding(dp(8), dp(5), dp(8), dp(5));
+        group.setBackground(shape(surface(), LINE, 18));
+        for (int i = 0; i < entries.length; i++) {
+            final int index = i;
+            String[] entry = entries[i];
+            if (entry == null || entry.length < 3) continue;
+            LinearLayout item = row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setMinimumHeight(dp(68));
+            item.setPadding(dp(8), dp(7), dp(10), dp(7));
+
+            TextView glyph = label(entry[0], 18, accent(), true);
+            glyph.setGravity(Gravity.CENTER);
+            glyph.setBackground(shape(blend(surface(), accent(), 0.16f), 0, 13));
+            item.addView(glyph, lp(42, 42));
+
+            LinearLayout copy = column();
+            copy.setGravity(Gravity.CENTER_VERTICAL);
+            copy.setPadding(dp(12), 0, dp(8), 0);
+            copy.addView(label(entry[1], 14, primaryText(), true), lp(-1, 23));
+            copy.addView(label(entry[2], 11, secondaryText(), false), lp(-1, 19));
+            item.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+            TextView arrow = label("›", 24, secondaryText(), false);
+            arrow.setGravity(Gravity.CENTER);
+            item.addView(arrow, lp(24, 38));
+            item.setContentDescription(entry[1] + ". " + entry[2]);
+            item.setClickable(true);
+            item.setFocusable(true);
+            item.setOnClickListener(v -> actions[index].run());
+            group.addView(item, lp(-1, -2));
+
+            if (i < entries.length - 1) {
+                View divider = new View(this);
+                divider.setBackgroundColor(blend(surface(), secondaryText(), 0.18f));
+                LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, dp(1));
+                dividerLp.leftMargin = dp(60);
+                dividerLp.rightMargin = dp(12);
+                group.addView(divider, dividerLp);
+            }
+        }
+        LinearLayout.LayoutParams groupLp = lp(-1, -2);
+        groupLp.topMargin = dp(7);
+        body.addView(group, groupLp);
+    }
+
+    private void addProfileSectionTitle(String title) {
+        TextView heading = label(title, 14, secondaryText(), true);
+        heading.setLetterSpacing(0.025f);
+        LinearLayout.LayoutParams params = lp(-1, 34);
+        params.topMargin = dp(12);
+        body.addView(heading, params);
+    }
+
     private void showProfile() {
-        sectionTitle("Profil", null);
         int exp = Math.max(0, prefs.getInt("tube_profile_exp", 0));
         int coins = Math.max(0, prefs.getInt("tube_profile_coins", 0));
         int level = (exp / 1000) + 1;
         int progress = exp % 1000;
         int streak = Math.max(0, prefs.getInt("tube_checkin_streak", 0));
         boolean checkedToday = tubeTodayKey().equals(prefs.getString("tube_checkin_date", ""));
+        boolean youtubeConnected = accessToken != null && !accessToken.isEmpty();
 
-        LinearLayout hero = row();
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(15), dp(15), dp(15), dp(15));
+        TextView heading = label("Profil", 25, primaryText(), true);
+        body.addView(heading, lp(-1, 36));
+        body.addView(label("Akun, koleksi, dan preferensi pribadimu.", 12, secondaryText(), false),
+                lp(-1, 25));
+
         int[][] accountBackgrounds = new int[][]{
                 {Color.rgb(27, 86, 140), Color.rgb(14, 25, 53)},
                 {Color.rgb(111, 67, 173), Color.rgb(25, 20, 58)},
@@ -1310,9 +1431,12 @@ public class MainActivity extends ComponentActivity {
         };
         int backgroundIndex = Math.max(0, Math.min(accountBackgrounds.length - 1,
                 prefs.getInt("profile_background", 0)));
+        LinearLayout hero = row();
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(16), dp(16), dp(16), dp(16));
         GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 accountBackgrounds[backgroundIndex]);
-        heroBg.setCornerRadius(dp(21));
+        heroBg.setCornerRadius(dp(22));
         hero.setBackground(heroBg);
 
         FrameLayout avatarFrame = new FrameLayout(this);
@@ -1324,146 +1448,167 @@ public class MainActivity extends ComponentActivity {
         avatar.setClipToOutline(true);
         avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
         avatarFrame.setOnClickListener(v -> chooseAvatar());
-        hero.addView(avatarFrame, lp(62, 62));
+        avatarFrame.setContentDescription("Ganti foto profil");
+        hero.addView(avatarFrame, lp(66, 66));
         loadAvatar(avatar);
 
         LinearLayout identity = column();
-        identity.setPadding(dp(12), 0, 0, 0);
-        boolean youtubeConnected = accessToken != null && !accessToken.isEmpty();
-        identity.addView(label(channelTitle.isEmpty() ? "Penonton ARYANZZ" : channelTitle,
-                16, Color.WHITE, true), lp(-1, 25));
-        identity.addView(label(youtubeConnected ? "Akun Google / YouTube terhubung" : "Belum masuk dengan Google",
-                10, Color.rgb(230, 238, 255), false), lp(-1, 20));
-        identity.addView(label("Level " + level + "  ·  " + coins + " koin",
-                10, Color.WHITE, true), lp(-1, 19));
+        identity.setGravity(Gravity.CENTER_VERTICAL);
+        identity.setPadding(dp(13), 0, 0, 0);
+        String displayName = channelTitle == null || channelTitle.trim().isEmpty()
+                ? "Pengguna ARYANZZ" : channelTitle.trim();
+        identity.addView(label(displayName, 16, Color.WHITE, true), lp(-1, 27));
+        identity.addView(label(youtubeConnected ? "Google / YouTube terhubung" : "Akun lokal",
+                11, Color.rgb(226, 236, 255), false), lp(-1, 21));
+        identity.addView(label("LEVEL " + level + "   ·   " + coins + " koin",
+                10, Color.WHITE, true), lp(-1, 20));
         hero.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(hero, lp(-1, -2));
         animateEntrance(hero, 0);
 
         LinearLayout stats = row();
         String[][] values = new String[][]{
-                {"RIWAYAT", String.valueOf(historyVideos.size())},
-                {"KOLEKSI", String.valueOf(savedVideos.size())},
+                {"TONTONAN", String.valueOf(historyVideos.size())},
+                {"TERSIMPAN", String.valueOf(savedVideos.size())},
                 {"STREAK", streak + " hari"}
         };
         for (int i = 0; i < values.length; i++) {
             LinearLayout stat = column();
             stat.setGravity(Gravity.CENTER);
-            stat.setPadding(dp(7), dp(9), dp(7), dp(9));
-            stat.setBackground(shape(surface(), LINE, 13));
-            stat.addView(label(values[i][0], 8, secondaryText(), true));
-            stat.addView(label(values[i][1], 15, primaryText(), true));
-            LinearLayout.LayoutParams statLp = new LinearLayout.LayoutParams(0, dp(58), 1);
+            stat.setPadding(dp(6), dp(9), dp(6), dp(9));
+            stat.setBackground(shape(surface(), LINE, 15));
+            stat.addView(label(values[i][0], 9, secondaryText(), true));
+            stat.addView(label(values[i][1], 16, primaryText(), true));
+            LinearLayout.LayoutParams statLp = new LinearLayout.LayoutParams(0, dp(66), 1);
             if (i > 0) statLp.leftMargin = dp(7);
             stats.addView(stat, statLp);
         }
-        LinearLayout.LayoutParams statsLp = lp(-1, 58);
+        LinearLayout.LayoutParams statsLp = lp(-1, 66);
         statsLp.topMargin = dp(10);
         body.addView(stats, statsLp);
 
-        LinearLayout levelCard = column();
-        levelCard.setPadding(dp(13), dp(11), dp(13), dp(11));
-        levelCard.setBackground(shape(surface(), LINE, 15));
-        LinearLayout levelTop = row();
-        levelTop.addView(label("LEVEL " + level, 13, primaryText(), true),
+        LinearLayout activity = column();
+        activity.setPadding(dp(14), dp(12), dp(14), dp(12));
+        activity.setBackground(shape(surface(), LINE, 17));
+        LinearLayout activityTop = row();
+        activityTop.addView(label("Aktivitas akun", 13, primaryText(), true),
                 new LinearLayout.LayoutParams(0, -2, 1));
-        levelTop.addView(label(exp + " EXP", 10, secondaryText(), true));
-        levelCard.addView(levelTop);
-        android.widget.ProgressBar bar = new android.widget.ProgressBar(
+        activityTop.addView(label(exp + " EXP", 10, secondaryText(), true));
+        activity.addView(activityTop);
+        LinearLayout levelRow = row();
+        levelRow.setPadding(0, dp(5), 0, 0);
+        levelRow.addView(label("Level " + level, 11, secondaryText(), false),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        levelRow.addView(label((1000 - progress) + " EXP ke level berikutnya", 10,
+                secondaryText(), false));
+        activity.addView(levelRow);
+        android.widget.ProgressBar levelBar = new android.widget.ProgressBar(
                 this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        bar.setProgress(progress);
-        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
-        LinearLayout.LayoutParams barLp = lp(-1, 7);
-        barLp.topMargin = dp(8);
-        levelCard.addView(bar, barLp);
-        LinearLayout.LayoutParams levelLp = lp(-1, -2);
-        levelLp.topMargin = dp(9);
-        body.addView(levelCard, levelLp);
+        levelBar.setMax(1000);
+        levelBar.setProgress(progress);
+        levelBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent()));
+        LinearLayout.LayoutParams levelBarLp = lp(-1, 6);
+        levelBarLp.topMargin = dp(7);
+        activity.addView(levelBar, levelBarLp);
 
-        LinearLayout daily = row();
-        daily.setGravity(Gravity.CENTER_VERTICAL);
-        daily.setPadding(dp(13), dp(11), dp(13), dp(11));
-        daily.setBackground(shape(surface(), LINE, 15));
-        LinearLayout dailyText = column();
-        dailyText.addView(label("Hadiah harian", 12, primaryText(), true));
-        dailyText.addView(label(checkedToday ? "Sudah diklaim" : "+125 EXP  ·  +5 koin",
+        LinearLayout dailyRow = row();
+        dailyRow.setGravity(Gravity.CENTER_VERTICAL);
+        dailyRow.setPadding(0, dp(10), 0, 0);
+        LinearLayout dailyCopy = column();
+        dailyCopy.addView(label("Hadiah harian", 12, primaryText(), true));
+        dailyCopy.addView(label(checkedToday ? "Sudah diklaim hari ini" : "+125 EXP  ·  +5 koin",
                 10, secondaryText(), false));
-        daily.addView(dailyText, new LinearLayout.LayoutParams(0, -2, 1));
-        daily.addView(action(checkedToday ? "✓" : "Klaim",
-                checkedToday ? CARD_ALT : accent(), Color.WHITE, this::claimDailyCheckin), lp(76, 36));
-        LinearLayout.LayoutParams dailyLp = lp(-1, -2);
-        dailyLp.topMargin = dp(9);
-        body.addView(daily, dailyLp);
+        dailyRow.addView(dailyCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        dailyRow.addView(action(checkedToday ? "✓ Diklaim" : "Klaim",
+                checkedToday ? CARD_ALT : accent(), Color.WHITE, this::claimDailyCheckin), lp(96, 36));
+        activity.addView(dailyRow);
+        LinearLayout.LayoutParams activityLp = lp(-1, -2);
+        activityLp.topMargin = dp(10);
+        body.addView(activity, activityLp);
 
-        sectionTitle("Akun Google / YouTube", null);
-        LinearLayout accountActions = row();
-        if (youtubeConnected) {
-            accountActions.addView(action("Keluar", surface(), accent(), this::disconnectYoutube),
-                    new LinearLayout.LayoutParams(0, dp(40), 1));
-        } else {
-            accountActions.addView(action("Masuk", accent(), Color.WHITE, this::startYoutubeAuthorization),
-                    new LinearLayout.LayoutParams(0, dp(40), 1));
-            LinearLayout.LayoutParams registerLp = new LinearLayout.LayoutParams(0, dp(40), 1);
-            registerLp.leftMargin = dp(8);
-            accountActions.addView(action("Daftar", surface(), accent(), () -> {
-                new AlertDialog.Builder(this).setTitle("Daftar dengan Google")
-                        .setMessage("Gunakan akun Google yang sudah ada atau pilih Tambahkan akun di pemilih akun Google. ARYANZZ Tube tidak meminta password Google.")
-                        .setNegativeButton("Batal", null)
-                        .setPositiveButton("Lanjutkan", (dialog, which) -> startYoutubeAuthorization()).show();
-            }), registerLp);
-        }
-        body.addView(accountActions, lp(-1, 40));
+        addProfileSectionTitle("Akun Google");
+        LinearLayout account = row();
+        account.setGravity(Gravity.CENTER_VERTICAL);
+        account.setPadding(dp(13), dp(11), dp(11), dp(11));
+        account.setBackground(shape(surface(), LINE, 17));
+        TextView googleMark = label("G", 19, accent(), true);
+        googleMark.setGravity(Gravity.CENTER);
+        googleMark.setBackground(shape(blend(surface(), accent(), 0.16f), 0, 13));
+        account.addView(googleMark, lp(42, 42));
+        LinearLayout accountCopy = column();
+        accountCopy.setGravity(Gravity.CENTER_VERTICAL);
+        accountCopy.setPadding(dp(11), 0, dp(7), 0);
+        accountCopy.addView(label("Google / YouTube", 13, primaryText(), true), lp(-1, 22));
+        accountCopy.addView(label(youtubeConnected ? "Akun sudah terhubung" : "Hubungkan untuk akses channel",
+                10, secondaryText(), false), lp(-1, 19));
+        account.addView(accountCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        account.addView(action(youtubeConnected ? "Keluar" : "Masuk",
+                youtubeConnected ? CARD_ALT : accent(), Color.WHITE,
+                youtubeConnected ? this::disconnectYoutube : this::startYoutubeAuthorization), lp(82, 36));
+        LinearLayout.LayoutParams accountLp = lp(-1, -2);
+        accountLp.topMargin = dp(7);
+        body.addView(account, accountLp);
 
-        LinearLayout actions = row();
-        addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
-        addHubTile(actions, "✦", "Style Shop", this::showStyleShop);
-        LinearLayout.LayoutParams actionsLp = lp(-1, 96);
-        actionsLp.topMargin = dp(9);
-        body.addView(actions, actionsLp);
+        addProfileSectionTitle("Koleksi & aktivitas");
+        addProfileMenuGroup(new String[][]{
+                {"▣", "Koleksi & riwayat", "Video tersimpan dan riwayat tontonan"},
+                {"◇", "Pencapaian", "Lihat badge dan target aktivitas"}
+        }, new Runnable[]{
+                () -> renderTab("library"),
+                this::showAchievementsDialog
+        });
 
-        LinearLayout avatarActions = row();
-        avatarActions.addView(action("Ganti foto", surface(), accent(), this::chooseAvatar),
-                new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        removeLp.leftMargin = dp(8);
-        avatarActions.addView(action("Hapus foto", surface(), secondaryText(), () -> {
-            prefs.edit().remove("avatar_uri").apply();
-            renderTab("profile");
-        }), removeLp);
-        LinearLayout.LayoutParams avatarLp = lp(-1, 38);
-        avatarLp.topMargin = dp(9);
-        body.addView(avatarActions, avatarLp);
+        addProfileSectionTitle("Personalisasi");
+        addProfileMenuGroup(new String[][]{
+                {"✦", "Style Shop", "Tema dan aksen tampilan"},
+                {"◉", "Latar akun", "Pilih suasana kartu profil"},
+                {"◎", "Foto profil", "Ganti atau hapus avatar"}
+        }, new Runnable[]{
+                this::showStyleShop,
+                this::showAccountBackgroundPicker,
+                this::chooseAvatar
+        });
 
-        LinearLayout profileTools = row();
-        profileTools.addView(action("Latar akun", surface(), accent(), this::showAccountBackgroundPicker),
-                new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams privacyLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        privacyLp.leftMargin = dp(8);
-        profileTools.addView(action("Privasi", surface(), accent(), this::openPrivacyPage), privacyLp);
-        LinearLayout.LayoutParams toolsLp = lp(-1, 38);
-        toolsLp.topMargin = dp(8);
-        body.addView(profileTools, toolsLp);
+        addProfileSectionTitle("Aplikasi & keamanan");
+        addProfileMenuGroup(new String[][]{
+                {"⚙", "Pengaturan", "Tema, pemutaran, dan performa"},
+                {"↻", "Pembaruan", "Periksa versi ARYANZZ Tube terbaru"},
+                {"⌑", "Privasi", "Kebijakan dan informasi data"}
+        }, new Runnable[]{
+                this::showTubeSettings,
+                () -> checkForUpdates(true),
+                this::openPrivacyPage
+        });
 
-        LinearLayout aboutTools = row();
-        aboutTools.addView(action("Periksa update", surface(), accent(), () -> checkForUpdates(true)),
-                new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams versionLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        versionLp.leftMargin = dp(8);
-        aboutTools.addView(action("Versi aplikasi", surface(), secondaryText(), () ->
-                toast(BuildConfig.VERSION_NAME + " · build " + BuildConfig.VERSION_CODE)), versionLp);
-        LinearLayout.LayoutParams aboutLp = lp(-1, 38);
-        aboutLp.topMargin = dp(8);
-        body.addView(aboutTools, aboutLp);
-
-        sectionTitle("Pencapaian", null);
-        addTubeAchievement("Penonton", historyVideos.size() >= 1, "1 video");
-        addTubeAchievement("Kolektor", savedVideos.size() >= 3, "3 tersimpan");
-        addTubeAchievement("Konsisten", streak >= 3, "3 hari");
-        addTubeAchievement("Penjelajah", historyVideos.size() >= 10, "10 video");
+        TextView version = label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME
+                + "  ·  build " + BuildConfig.VERSION_CODE, 10, secondaryText(), false);
+        version.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams versionLp = lp(-1, 34);
+        versionLp.topMargin = dp(9);
+        body.addView(version, versionLp);
     }
 
-        private String tubeTodayKey() {
+    private void showAchievementsDialog() {
+        int watched = historyVideos.size();
+        int saved = savedVideos.size();
+        int streak = Math.max(0, prefs.getInt("tube_checkin_streak", 0));
+        StringBuilder details = new StringBuilder();
+        details.append(watched >= 1 ? "✓ " : "◇ ").append("Penonton · ")
+                .append(watched >= 1 ? "Terbuka" : "Tonton 1 video").append("\n\n");
+        details.append(saved >= 3 ? "✓ " : "◇ ").append("Kolektor · ")
+                .append(saved >= 3 ? "Terbuka" : "Simpan 3 video").append("\n\n");
+        details.append(streak >= 3 ? "✓ " : "◇ ").append("Konsisten · ")
+                .append(streak >= 3 ? "Terbuka" : "Cek-in 3 hari berturut-turut").append("\n\n");
+        details.append(watched >= 10 ? "✓ " : "◇ ").append("Penjelajah · ")
+                .append(watched >= 10 ? "Terbuka" : "Tonton 10 video");
+        new AlertDialog.Builder(this)
+                .setTitle("Pencapaian")
+                .setMessage(details.toString())
+                .setPositiveButton("Tutup", null)
+                .show();
+    }
+
+    private String tubeTodayKey() {
         return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
                 .format(new java.util.Date());
     }
@@ -1592,9 +1737,9 @@ public class MainActivity extends ComponentActivity {
 
     private void showSettings() {
         sectionTitle("Pengaturan", null);
-        body.addView(action("‹  Pusat", surface(), accent(), () -> renderTab("hub")), lp(-1, 38));
+        addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> renderTab("profile"));
 
-        sectionTitle("Tema", null);
+        sectionTitle("Tampilan · Tema", null);
         LinearLayout themes = row();
         String currentTheme = prefs.getString("theme", "dark");
         themes.addView(action("Gelap", "dark".equals(currentTheme) ? accent() : surface(),
@@ -1668,7 +1813,7 @@ public class MainActivity extends ComponentActivity {
             public void onStopTrackingTouch(SeekBar bar) { renderTab("settings"); }
         });
         body.addView(slider, lp(-1, 42));
-        sectionTitle("Performa", null);
+        sectionTitle("Pemutaran & performa", null);
         addSettingsToggle("Animasi antarmuka", "Transisi halus; dapat dimatikan kapan saja.", "motion_enabled");
         addSettingsToggle("Mode Lite", "Mengurangi elemen bergerak dan mematikan pramuat Shorts.", "tube_lite_mode");
         addSettingsToggle("Hemat baterai", "Mematikan animasi, pramuat Shorts, dan putar otomatis.", "tube_battery_saver");
@@ -1682,6 +1827,9 @@ public class MainActivity extends ComponentActivity {
         previews.addView(action("Preview baterai", surface(), accent(), () -> showModePreview(true)), batteryPreviewLp);
         body.addView(previews, lp(-1, 40));
 
+        sectionTitle("Privasi & pembaruan", null);
+        addProfileMenu("Kebijakan privasi", "Informasi penggunaan data", this::openPrivacyPage);
+        addProfileMenu("Periksa pembaruan", "Cari APK terbaru", () -> checkForUpdates(true));
         body.addView(label(BuildConfig.VERSION_NAME + "  ·  build " + BuildConfig.VERSION_CODE,
                 10, secondaryText(), false), lp(-1, 26));
     }
@@ -2435,12 +2583,12 @@ public class MainActivity extends ComponentActivity {
         LinearLayout chips = row();
         String[][] categories = new String[][]{
                 {"Untukmu", "video populer Indonesia"},
+                {"Shorts", "#shorts Indonesia"},
                 {"Musik", "musik Indonesia terbaru"},
                 {"Gaming", "gameplay Indonesia"},
                 {"Film", "trailer film terbaru"},
                 {"Belajar", "video edukasi Indonesia"},
-                {"Olahraga", "highlight olahraga"},
-                {"Shorts", "#shorts Indonesia"}
+                {"Olahraga", "highlight olahraga"}
         };
         for (String[] category : categories) {
             Runnable click = "Shorts".equals(category[0])
@@ -2488,6 +2636,8 @@ public class MainActivity extends ComponentActivity {
         FrameLayout.LayoutParams playParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
         playParams.setMargins(0, dp(12), dp(12), 0);
         hero.addView(play, playParams);
+        hero.setContentDescription("PILIHAN ARYANZZ · " + video.title + " · " + video.channel + " · Video panjang 16:9");
+        hero.setFocusable(true);
         hero.setOnClickListener(v -> openPlayer(video));
         LinearLayout.LayoutParams p = lp(-1, heroHeight);
         p.bottomMargin = dp(20);
@@ -2899,8 +3049,7 @@ public class MainActivity extends ComponentActivity {
                 }
                 int added = 0;
                 for (Video video : results) {
-                    if (video == null || video.id == null || video.id.isEmpty()) continue;
-                    if (video.shorts) continue;
+                    if (!isVerifiedLongFormVideo(video) || video.id == null || video.id.isEmpty()) continue;
                     if (homeVideoIds.add(video.id)) {
                         homeVideos.add(video);
                         added++;
@@ -2925,10 +3074,15 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
+    private boolean isVerifiedLongFormVideo(Video video) {
+        if (video == null || video.shorts) return false;
+        return parseDurationSeconds(video.duration) > 180;
+    }
+
     private boolean hasLongFormVideos(List<Video> list) {
         if (list == null) return false;
         for (Video video : list) {
-            if (video != null && !video.shorts) return true;
+            if (isVerifiedLongFormVideo(video)) return true;
         }
         return false;
     }
@@ -3599,17 +3753,15 @@ public class MainActivity extends ComponentActivity {
         if (video.madeForKids) {
             new AlertDialog.Builder(this)
                     .setTitle("Konten khusus anak")
-                    .setMessage("Video ini ditandai Made for Kids. Untuk membatasi pemrosesan data oleh ARYANZZ Tube, konten dibuka melalui aplikasi atau situs YouTube resmi.")
-                    .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                    .setNegativeButton("Batal", null).show();
+                    .setMessage("Video ini ditandai Made for Kids dan tidak tersedia untuk pemutaran di ARYANZZ Tube. Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.")
+                    .setPositiveButton("Mengerti", null).show();
             return;
         }
         if (!video.embeddable) {
             new AlertDialog.Builder(this)
                     .setTitle("Pemutaran tertanam tidak tersedia")
-                    .setMessage("Pemilik video atau YouTube tidak mengizinkan pemutaran tertanam untuk video ini.")
-                    .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                    .setNegativeButton("Tutup", null).show();
+                    .setMessage("Pemilik video atau YouTube tidak mengizinkan pemutaran di aplikasi. ARYANZZ Tube tidak akan membuka situs atau aplikasi lain. Pilih video publik lain yang mengizinkan embed.")
+                    .setPositiveButton("Mengerti", null).show();
             return;
         }
         launchPlayer(video);
@@ -3644,23 +3796,18 @@ public class MainActivity extends ComponentActivity {
                     if (video.statusChecked) showVerifiedPlayer(video);
                     else new AlertDialog.Builder(this)
                             .setTitle("Status video belum tersedia")
-                            .setMessage("Informasi status belum tersedia. ARYANZZ Tube akan mencoba pemutaran tertanam; YouTube tetap menentukan apakah video ini boleh diputar di aplikasi.")
-                            .setPositiveButton("Putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
-                            .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video)).show();
+                            .setMessage("Status video belum dapat diverifikasi. ARYANZZ Tube hanya akan mencoba pemutar tertanam; jika ditolak, kamu tetap berada di dalam aplikasi.")
+                            .setPositiveButton("Coba putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
+                            .setNegativeButton("Tutup", null).show();
                 });
             } catch (Exception error) {
                 main.post(() -> new AlertDialog.Builder(this)
                         .setTitle("Status video belum dapat diverifikasi")
-                        .setMessage(safeMessage(error) + "\n\nKamu tetap bisa mencoba pemutaran tertanam. YouTube akan menolak video yang tidak mengizinkan embed.")
-                        .setPositiveButton("Coba putar", (dialog, which) -> launchPlayer(video))
-                        .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video)).show());
+                        .setMessage(safeMessage(error) + "\n\nKamu dapat mencoba pemutar tertanam. Jika YouTube menolak embed, pesan kegagalan akan ditampilkan di ARYANZZ Tube tanpa membuka aplikasi lain.")
+                        .setPositiveButton("Coba putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
+                        .setNegativeButton("Tutup", null).show());
             }
         });
-    }
-
-    private void openExternalVideo(Video video) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + video.id));
-        startActivity(intent);
     }
 
     private void editPrivateNote(Video video) {
@@ -3896,6 +4043,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private String authorizationError(Throwable error) {
+        String message = safeMessage(error).toLowerCase(java.util.Locale.ROOT);
+        if (message.contains("access_denied") || message.contains("403")) {
+            return "Google menolak akses aplikasi (403 access_denied). Jika aplikasi masih dalam mode Testing, pemilik proyek harus menambahkan akun Google ini di Google Auth Platform → Audience → Test users. Untuk akses publik, selesaikan verifikasi OAuth.";
+        }
         if (error instanceof ApiException) {
             int code = ((ApiException) error).getStatusCode();
             if (code == 10) {

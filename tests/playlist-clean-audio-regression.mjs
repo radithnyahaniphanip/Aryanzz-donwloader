@@ -20,11 +20,14 @@ assert.ok(sw.includes("playlist-workspace.js"));
 assert.ok(!downloader.includes('Buka di Spotify ↗'));
 assert.ok(!downloader.includes('frame.src=embedUrl.href'));
 assert.ok(downloader.includes('make("section","ary-audio-v2")'));
-assert.ok(downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
-  downloader.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
-  !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
- "Spotify MP3 action does not claim source bytes or cross-platform substitution");
+const spotifyStart=downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
+const spotifyEnd=downloader.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
+const spotifyCard=downloader.slice(spotifyStart,spotifyEnd);
+assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart&&
+  spotifyCard.includes("mountInlinePlayer")&&
+  spotifyCard.includes("Spotify tidak menyediakan file MP3 unduhan")&&
+  !spotifyCard.includes("downloadSmart"),
+  "Spotify share links use the official in-page player and never invent a downloadable MP3");
 assert.ok(downloader.includes('n<=(premiumResolutions?4320:1080)'));
 assert.ok(downloader.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'),

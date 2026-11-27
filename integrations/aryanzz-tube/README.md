@@ -2,21 +2,17 @@
 
 An original Android video workspace with ARYANZZ branding, the official YouTube Data API v3, Google authorization, and the official YouTube embedded player.
 
-## Prototype features
-- Native ARYANZZ home, discovery, saved-library, personalization studio, and profile screens.
-- A redesigned native home feed with a featured video, topic chips, a two-column thumbnail grid, and manual search.
+## Current app features
+- Native ARYANZZ home with a dedicated long-form video feed and a separate vertical Shorts feed. Long-form cards preserve the 16:9 source ratio; Shorts use a full-screen vertical experience.
+- Public YouTube video search, channel discovery, channel profiles, and paginated channel video lists.
+- Official YouTube IFrame Player playback for eligible videos, with Android Picture-in-Picture where the device and player permit it. Failed or restricted playback stays in an in-app status screen.
 - Local saved videos, private notes, and a persistent 50-item watch history.
-- A dedicated full-screen player using the official YouTube IFrame Player API, with Android Picture-in-Picture while an eligible embedded video is actively playing.
-- Native Donghua catalogue and episode screens, opened from the central settings hub; the bottom navigation contains only Beranda.
-- Google/YouTube authorization using the official Google authorization flow and the read-only `youtube.readonly` scope.
-- Fresh `madeForKids` and `embeddable` status checks before every embedded playback session; if status cannot be verified or the video is child-directed, the app offers to open it in the official YouTube app/browser.
-- No autoplay; playback begins only through the official YouTube player controls.
-- Saved video metadata and private notes stored locally on the device.
-- A dedicated native **Studio** tab, not a WebView or static mockup: Color Studio presets (Midnight, Ocean, Violet, Emerald), custom HEX colors for accent/background/panels, and a live preview.
-- Native Advanced Design Studio controls for border style/color/width, corner radius, background patterns (gradient, solid, aurora, grid, dots, glass, animated), motion effects, animation speed/intensity, and animation toggle.
-- Studio settings persist locally and apply to the actual native app screens. Profile avatar selection and avatar-frame customization are also available inside the Studio.
-- The app declares `INTERNET` and `REQUEST_INSTALL_PACKAGES`; the latter is used only to hand a user-approved APK update to Android's installer. No camera, microphone, contacts, location, or broad shared-storage permission is requested. Avatar selection uses Android's system document picker.
-- No Google password is collected or stored.
+- A redesigned Profile workspace with avatar and account-background controls, Style Shop, watch/save/streak statistics, daily check-in, achievements, library/history shortcuts, app settings, privacy, and update controls.
+- A central navigation hub for Anime & Donghua, Profile, Library, Settings, and Nobar. The bottom navigation intentionally contains only Beranda; there is no separate Studio tab.
+- Separate Anime and Donghua catalogue filters, search, genre browsing, sorting, episode discovery, and schedule cards backed by public AniList metadata and verified distributor sources.
+- Google/YouTube authorization through the official Android authorization flow and the read-only `youtube.readonly` scope. No Google password is collected or stored.
+- Theme and background-texture preferences are integrated into Settings; profile appearance controls remain in Profile.
+- The app requests internet access and the package-install permission only for a user-confirmed in-app APK update. It does not request camera, microphone, contacts, location, or broad shared-storage permissions. Avatar selection uses Android's system document picker.
 
 ## Google Cloud configuration
 1. Create/select a Google Cloud project and enable **YouTube Data API v3**.
@@ -65,7 +61,7 @@ The public App Center page is intentionally minimal: the Aryanzz Tube title, one
 
 - Native search uses the public ARYANZZ Worker endpoint `POST /api/search`, so browsing and keyword search do not require a Google login or an API key embedded in the APK.
 - Google authorization still uses the official Android authorization flow and the read-only `youtube.readonly` scope. In Google Cloud Console, register an **Android OAuth client** for package `app.aryanzz.tube` and the SHA-1 printed by the latest stable-signing workflow. The current stable build reported SHA-1: `E0:38:E0:2C:0C:DC:B4:E1:D6:F8:FB:F1:BA:B8:5F:C0:6F:30:B0:28`. If the signing key is rotated, register the new fingerprint instead. If the OAuth consent screen is in Testing, add the Google account used for testing as a test user.
-- A Google authorization error with status code 10 means the Android OAuth client configuration does not match the installed package/signing certificate; the app now reports this explicitly.
+- A Google authorization error with status code 10 means the Android OAuth client configuration does not match the installed package/signing certificate; the app reports this explicitly. A `403 access_denied` during OAuth consent means the selected Google account is not allowed by the consent-screen audience (commonly because the app is still in Testing). Add that account under Google Auth Platform → Audience → Test users, or complete public OAuth verification before opening access to everyone. The app now explains this case when Google returns the error to Android.
 - The APK is checked for its allowed permissions and signature. The only active permissions are internet access and `REQUEST_INSTALL_PACKAGES`, which is used only for the user's explicitly confirmed in-app update. The app does not silently install APKs, disable Play Protect, or hide security warnings.
 - If Play Protect identifies a build as harmful, do not tell users to bypass the warning. Review the APK, dependencies, permissions, privacy behavior, and package integrity first; if the classification is erroneous, submit a Play Protect appeal.
 - Main-branch production builds now require the stable signing key. Public release publication is withheld if hosted Android emulator QA fails; the build artifact remains available for a separate physical-device check.

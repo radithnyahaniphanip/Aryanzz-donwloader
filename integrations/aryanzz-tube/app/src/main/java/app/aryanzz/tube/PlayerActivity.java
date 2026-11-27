@@ -168,7 +168,16 @@ public class PlayerActivity extends Activity {
                     if (playerError != null) playerError.setVisibility(View.VISIBLE);
                     return true;
                 }
-                return false;
+                // Keep every top-level navigation inside ARYANZZ. The official
+                // YouTube iframe continues to load in its own subframe.
+                if (!request.isForMainFrame()) return false;
+                String scheme = uri.getScheme();
+                String host = uri.getHost();
+                if ("about".equalsIgnoreCase(scheme)) return false;
+                if ("https".equalsIgnoreCase(scheme)
+                        && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(host)) return false;
+                if (playerError != null) playerError.setVisibility(View.VISIBLE);
+                return true;
             }
         });
         playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
@@ -187,13 +196,13 @@ public class PlayerActivity extends Activity {
         TextView channel = text(videoChannel, 12, Color.rgb(154, 172, 198), false);
         channel.setPadding(0, dp(7), 0, dp(15));
         details.addView(channel);
-        playerError = button("Video tidak dapat diputar · buka video resmi", () -> {
-            try {
-                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        Uri.parse("https://www.youtube.com/watch?v=" + videoId)));
-            } catch (Exception ignored) {
-                Toast.makeText(this, "Video belum dapat dibuka.", Toast.LENGTH_SHORT).show();
+        playerError = button("Video belum dapat diputar · coba lagi", () -> {
+            if (webView == null) {
+                Toast.makeText(this, "Pemutar belum siap. Tutup lalu coba lagi.", Toast.LENGTH_SHORT).show();
+                return;
             }
+            playerError.setVisibility(View.GONE);
+            webView.reload();
         }, false);
         playerError.setVisibility(View.GONE);
         details.addView(playerError, new LinearLayout.LayoutParams(-1, -2));

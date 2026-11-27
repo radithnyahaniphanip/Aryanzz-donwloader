@@ -280,3 +280,20 @@
  #aiStudio .ary-ai-model-menu{max-height:min(31dvh,230px);padding:6px}
  #aiStudio .ary-ai-model-option{padding:8px}
 }
+
+/* Real, source-driven document intake progress. Unknown-length reads stay indeterminate. */
+#aiStudio .ary-ai-file-progress[hidden]{display:none!important}
+#aiStudio .ary-ai-file-progress{
+ display:block;margin:0 0 8px;padding:9px 11px;border:1px solid #405d7c;
+ border-radius:12px;background:#14263a;color:#e5f0ff
+}
+#aiStudio .ary-ai-file-progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font:12px/1.4 system-ui}
+#aiStudio .ary-ai-file-progress-head span:first-child{min-width:0;overflow-wrap:anywhere}
+#aiStudio .ary-ai-file-progress-head span:last-child{flex:0 0 auto;color:#b9c9e3;font-variant-numeric:tabular-nums}
+#aiStudio .ary-ai-file-progress-track{height:5px;margin-top:8px;border-radius:99px;overflow:hidden;background:#293d55}
+#aiStudio .ary-ai-file-progress-fill{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#6b8cff,#b28cff);transition:width .2s ease}
+#aiStudio .ary-ai-file-progress.is-indeterminate .ary-ai-file-progress-fill{width:35%!important;animation:ary-ai-file-progress-sweep 1.15s ease-in-out infinite alternate}
+#aiStudio .ary-ai-file-progress.is-error{border-color:#a34f65;background:#321d2a;color:#ffe4e8}
+#aiStudio .ary-ai-file-progress.is-error .ary-ai-file-progress-fill{background:#ed7187}
+@keyframes ary-ai-file-progress-sweep{from{transform:translateX(-45%)}to{transform:translateX(190%)}}
+@media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-file-progress-fill{transition:none!important;animation:none!important}}

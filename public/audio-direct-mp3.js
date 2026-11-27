@@ -530,11 +530,7 @@ function mountInlinePlayer(container,source,details={}){
    return;
   }
   message.hidden=false;
-  message.textContent="Platform ini belum menyediakan pemutar sematan di ARYANZZ. Buka sumber resminya untuk memutar audio.";
-  const link=document.createElement("a");link.href=original.href;link.target="_blank";
-  link.rel="noopener noreferrer";link.textContent=" Buka sumber resmi ↗";
-  link.style.cssText="color:#8ed9f2;text-decoration:underline";
-  message.append(link);
+  message.textContent="Pemutar langsung belum tersedia di ARYANZZ untuk sumber ini. Tidak ada pengalihan ke situs atau aplikasi lain.";
  });
  root.append(button,stage,message);container.append(root);return true;
 }

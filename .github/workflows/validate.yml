@@ -1,6 +1,9 @@
 name: ARYANZZ — Manual syntax validation
 
 on:
+  push:
+    branches:
+      - 'revamp/**'
   workflow_dispatch:
 
 permissions:
@@ -14,13 +17,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Install FFmpeg and FFprobe for media render tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
       - name: Check JavaScript syntax
         run: |
           node --check src/index.js
           node --check public/v674.js
+          node --check public/ai-composer-plus.js
+          node --check public/ai-document-import.js
           node --check public/downloader.js
           node --check public/audio-studio.js
           node --check public/link-bypass.js

@@ -129,6 +129,7 @@ const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchSt
 assert.ok(nativeSearchStart >= 0 && nativeSearchEnd > nativeSearchStart, "Native search flow must exist");
 assert.ok(!app.slice(nativeSearchStart, nativeSearchEnd).includes("if (API_KEY.trim().isEmpty() && accessToken == null)"), "Native search must not be blocked when the user is signed out");
 assert.ok(app.includes("authorizationError(Throwable error)") && app.includes("code == 10"), "OAuth diagnostics must identify Android OAuth configuration errors");
+assert.ok(app.includes("access_denied") && app.includes("Google Auth Platform") && app.includes("Test users"), "OAuth 403 access_denied must explain the consent-screen testing-mode allowlist");
 assert.ok(app.includes("final int batchSize = 15") && app.includes("start += batchSize"), "YouTube duration metadata requests must be chunked to the API's 15-ID limit");
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
@@ -141,7 +142,7 @@ assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir unt
   "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
-assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
+assert.ok(app.includes('private void showProfile()') && app.includes("TONTONAN") && app.includes("TERSIMPAN") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the premium account workspace, activity stats and working daily reward");
 assert.ok(!app.includes('addHubTile(third, "✦", "Studio"')
   && !app.includes('addHubTile(fourth, "▦", "Jadwal"')
   && app.includes('startActivity(new Intent(this, DonghuaScheduleActivity.class))'),
@@ -160,6 +161,14 @@ assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable su
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
 assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
+assert.ok(app.includes('private String donghuaSort = "POPULARITY_DESC"')
+  && app.includes('{"Populer", "POPULARITY_DESC"}')
+  && app.includes('{"Trending", "TRENDING_DESC"}')
+  && app.includes('{"Terbaru", "START_DATE_DESC"}')
+  && app.includes('{"Update", "UPDATED_AT_DESC"}')
+  && app.includes('endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8")'),
+  "Anime and Donghua catalogs must expose source-backed popularity, trending, newest and update sorting");
+
 const homeStart = app.indexOf("private void showHome()");
 const homeEnd = app.indexOf("private void showShorts()", homeStart);
 const homeCode = app.slice(homeStart, homeEnd);
@@ -168,8 +177,19 @@ const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
 assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
+const categoryStart = app.indexOf("private void addCategoryChips()");
+const categoryEnd = app.indexOf("\\n    private ", categoryStart);
+const categoryCode = app.slice(categoryStart, categoryEnd);
+assert.ok(categoryCode.indexOf('{"Shorts", "#shorts Indonesia"}') > 0
+  && categoryCode.indexOf('{"Shorts", "#shorts Indonesia"}') < categoryCode.indexOf('{"Musik", "musik Indonesia terbaru"}'),
+  "Shorts must be immediately visible as the second Home shortcut");
 assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("hasLongFormVideos(parsed)") && app.includes('searchPublicVideos("video populer Indonesia")')
   && app.includes('case "shorts": showShorts(); break;'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
+assert.ok(app.includes("private boolean isVerifiedLongFormVideo(Video video)")
+  && app.includes("parseDurationSeconds(video.duration) > 180")
+  && app.includes("if (!isVerifiedLongFormVideo(video) || video.id == null || video.id.isEmpty()) continue;")
+  && app.includes("if (isVerifiedLongFormVideo(video)) return true;"),
+  "Home must render only videos with verified durations over three minutes; Shorts and unknown-duration results must stay out");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
 assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void runSearch(String query)") && !app.includes("channelHub"), "Channel results must be paginated and rendered in the unified YouTube search only");
 assert.ok(app.includes("donghuaSearchInput.setHint(") && app.includes('"Cari judul Anime"') && app.includes('"Cari judul Donghua"') && app.includes("submitDonghuaSearch"), "Anime and Donghua must keep separate catalogue search hints and one shared submit action");
@@ -239,6 +259,9 @@ assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && ani
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(!app.includes("openExternalVideo") && !app.includes('setPositiveButton("Buka YouTube"'), "Tube must not redirect to the YouTube app/browser when embedded playback is unavailable");
+assert.ok(app.includes("Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.") && app.includes('setPositiveButton("Mengerti", null)'), "Made-for-kids and non-embeddable videos must show an in-app unavailable state");
+assert.ok(player.includes("request.isForMainFrame()") && player.includes("webView.reload()") && !player.includes("Intent.ACTION_VIEW"), "Player must block external top-level navigation and retry in-app");
 assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show redundant external YouTube actions");
 assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Native Media3 player must remain available for authorized direct media");
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native Media3 player must recognize HLS, DASH and MP4");
@@ -387,8 +410,10 @@ assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.in
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("isAllowedPage(") && donghua.includes("isFirstPartyHost(")
   && donghua.includes('"crunchyroll.com"') && donghua.includes('"netflix.com"')
-  && donghua.includes("playerWebView.loadUrl(target)"),
-  "Provider navigation must be limited to recognized HTTPS streaming services and load the official player page in-app");
+  && donghua.includes("playerWebView.loadUrl(target)")
+  && donghua.includes("if (!request.isForMainFrame()) return false;")
+  && donghua.includes("Tautan ke situs di luar daftar provider resmi diblokir"),
+  "Official provider player pages must stay in-app and block external top-level redirects while allowing embedded media frames");
 assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
   donghua.includes('enterRatioFullscreen(false)') &&
   donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
@@ -451,9 +476,31 @@ for (const feature of [
   'showAccountBackgroundPicker()',
   'showModePreview(boolean batterySaver)',
   'applyPerformanceSettings()',
-  'Periksa update',
+  'Periksa pembaruan',
   'Privasi'
 ]) assert.ok(app.includes(feature), "Missing native profile/settings feature: " + feature);
+const profileView = app.slice(app.indexOf("private void showProfile()"),
+  app.indexOf("private void showAchievementsDialog()"));
+assert.ok(app.includes("private void addProfileMenuGroup(") &&
+  app.includes("private void addProfileSectionTitle(") &&
+  profileView.includes("Akun, koleksi, dan preferensi pribadimu.") &&
+  profileView.includes("Google / YouTube") &&
+  profileView.includes("Koleksi & aktivitas") &&
+  profileView.includes("Personalisasi") &&
+  profileView.includes("Aplikasi & keamanan") &&
+  profileView.includes("addProfileMenuGroup("),
+  "Profile must use a compact premium account layout with grouped navigation and account status");
+assert.ok(!profileView.includes("addTubeAchievement(") &&
+  app.includes("private void showAchievementsDialog()") &&
+  profileView.includes("ARYANZZ Tube  ·  "),
+  "Achievements move to a separate detail view and the profile keeps a clean version footer");
+assert.ok(profileView.includes("this::showStyleShop") &&
+  profileView.includes("this::showAccountBackgroundPicker") &&
+  profileView.includes("this::chooseAvatar") &&
+  profileView.includes("this::showTubeSettings") &&
+  profileView.includes("this::openPrivacyPage") &&
+  profileView.includes("this::disconnectYoutube"),
+  "All profile personalization, settings, privacy, and account actions remain accessible");
 assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('case "settings": showSettings(); break;') &&
   app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
@@ -470,16 +517,20 @@ assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes(
 
 
 
-assert.ok(app.includes('action("Masuk", accent(), Color.WHITE, this::startYoutubeAuthorization)')
-  && app.includes('action("Daftar"') && app.includes('setTitle("Daftar dengan Google")')
+const profileAuth = app.slice(app.indexOf("private void showProfile()"),
+  app.indexOf("private void showAchievementsDialog()"));
+assert.ok(profileAuth.includes('youtubeConnected ? "Keluar" : "Masuk"')
+  && profileAuth.includes("this::startYoutubeAuthorization")
   && app.includes("Identity.getAuthorizationClient(this).authorize(request)")
   && !app.includes("openAccountActivity(")
   && !manifest.includes('android:name=".AccountActivity"'),
-  "Profile login and registration must use Google authorization rather than the downloader website");
+  "Profile must expose one clear Google sign-in action and use native Google authorization");
 assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(finalResult.optJSONArray(\"watchProviders\"))")
   && !donghuaEpisodes.includes('optString("searchUrl"')
-  && donghuaEpisodes.includes("Intent.ACTION_VIEW, uri"),
-  "Channel searches must never be opened inside a media player");
+  && donghuaEpisodes.includes("new Intent(this, DonghuaActivity.class)")
+  && donghuaEpisodes.includes('putExtra("official_provider_page", true)')
+  && donghua.includes("public static boolean isAllowedPageUrl(String raw)"),
+  "Official provider pages must open in the restricted in-app provider WebView, never the external browser");
 assert.ok(app.includes("postUpdateNotification(update)")
   && app.includes("NotificationCompat.Builder")
   && app.includes('setContentTitle("Pembaruan ARYANZZ Tube tersedia")')
@@ -492,12 +543,12 @@ assert.ok(app.includes("showModePreview(boolean batterySaver)")
   && app.includes("animateEntrance(")
   && app.includes("texture_style"),
   "Lite and battery modes, motion, and background textures must affect real app behavior");
-assert.ok(app.includes('action("Masuk"') && app.includes('action("Daftar"')
-  && app.includes("openPrivacyPage()")
-  && !app.includes('addSettingsActionCard("Pembaruan"')
-  && !app.includes('addSettingsActionCard("Privasi"')
+assert.ok(profileView.includes('youtubeConnected ? "Keluar" : "Masuk"')
+  && profileView.includes("this::startYoutubeAuthorization")
+  && profileView.includes("this::openPrivacyPage")
+  && profileView.includes("() -> checkForUpdates(true)")
   && !app.includes('addSettingsActionCard("Studio Personalisasi"'),
-  "Settings must stay compact while account, privacy and update actions remain available in Profile");
+  "Settings must stay compact while Google account, privacy and update actions remain available in Profile");
 assert.ok(app.includes('homeSwipeRefresh.setOnRefreshListener(this::refreshHomeFeed)')
   && app.includes('homeSwipeRefresh.setEnabled(canRefresh)')
   && app.includes('homeContinuation = ""'),
@@ -594,7 +645,7 @@ assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includ
 assert.ok(animePlayer.includes("showSubtitles") && animePlayer.includes("C.TRACK_TYPE_TEXT") && animePlayer.includes("getCurrentTracks()"), "Native media must expose actual available subtitle and video tracks");
 assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePosition()") && donghuaEpisodes.includes("Lanjut menonton"), "Playback position must survive reopening an episode");
 
-assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))')
+assert.ok(app.includes("shortResults") && app.includes("if (video != null && video.shorts) filtered.add(video);") && app.includes('tile.addView(media, lp(118, 210))')
   && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()")
   && player.includes("setRequestedOrientation(isShorts") && player.includes("SCREEN_ORIENTATION_SENSOR_PORTRAIT")
   && player.includes("SCREEN_ORIENTATION_SENSOR_LANDSCAPE") && player.includes("onConfigurationChanged(Configuration newConfig)")

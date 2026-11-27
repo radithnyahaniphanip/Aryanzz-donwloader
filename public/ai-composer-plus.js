@@ -108,30 +108,59 @@
    photos.push(...result);renderPhotos();close();composer.focus({preventScroll:true});
   }catch(error){window.alert(String(error.message||"Foto gagal dibaca."));}
  }
+ function updateFileProgress(event){
+  const panel=$("aryAiFileProgress");if(!panel)return;
+  const label=$("aryAiFileProgressLabel"),value=$("aryAiFileProgressValue"),fill=$("aryAiFileProgressFill");
+  const numeric=typeof event?.value==="number"&&Number.isFinite(event.value);
+  panel.hidden=false;panel.classList.toggle("is-indeterminate",!numeric);
+  panel.classList.toggle("is-error",event?.stage==="error");
+  if(label)label.textContent=String(event?.message||"Memproses file");
+  if(value)value.textContent=numeric?Math.max(0,Math.min(100,Math.round(event.value)))+"%":"Memproses";
+  if(fill)fill.style.width=numeric?Math.max(0,Math.min(100,event.value))+"%":"35%";
+ }
+ function finishFileProgress(message,isError=false){
+  updateFileProgress({stage:isError?"error":"ready",message,value:isError?null:100});
+  const panel=$("aryAiFileProgress");
+  if(panel)setTimeout(()=>{panel.hidden=true;},isError?5000:2200);
+ }
  async function onTextFile(event){
-  const file=event.target.files?.[0];event.target.value="";
-  if(!file)return;
+  const files=Array.from(event.target.files||[]);event.target.value="";
+  if(!files.length)return;
+  let parsingDocument=false;
   try{
-   const name=String(file.name||"");
-   if(/^image\/(?:png|jpeg|webp)$/.test(file.type)||/\.(?:png|jpe?g|webp)$/i.test(name)){
-    if(photos.length>=10)throw Error("Maksimal 10 foto.");
-    window.ARYANZZLocalMedia?.clear?.();
-    photos.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file,photoBudgetFor(1))});
-    renderPhotos();close();composer.focus({preventScroll:true});return;
-   }
-   if(window.ARYANZZLocalMedia?.typeOf?.(file)){
-    if(photos.length)throw Error("Hapus dulu foto yang dilampirkan sebelum menambah video/audio.");
-    window.ARYANZZLocalMedia.load(file);
-    close();composer.focus({preventScroll:true});return;
+   if(files.length===1){
+    const file=files[0],name=String(file.name||"");
+    if(/^image\/(?:png|jpeg|webp)$/.test(file.type)||/\.(?:png|jpe?g|webp)$/i.test(name)){
+     if(photos.length>=10)throw Error("Maksimal 10 foto.");
+     window.ARYANZZLocalMedia?.clear?.();
+     photos.push({kind:"image",name:file.name,originalFile:file,dataUrl:await compactImage(file,photoBudgetFor(1))});
+     renderPhotos();close();composer.focus({preventScroll:true});return;
+    }
+    if(window.ARYANZZLocalMedia?.typeOf?.(file)){
+     if(photos.length)throw Error("Hapus dulu foto yang dilampirkan sebelum menambah video/audio.");
+     window.ARYANZZLocalMedia.load(file);
+     close();composer.focus({preventScroll:true});return;
+    }
+   }else if(files.some(file=>/^image\//.test(String(file.type||""))||window.ARYANZZLocalMedia?.typeOf?.(file))){
+    throw Error("Untuk foto, video, atau audio, gunakan menu lampiran khusus. Pilih beberapa file hanya untuk dokumen.");
    }
    if(photos.length)throw Error("Kirim foto terlebih dahulu sebelum mengunggah file dokumen.");
    window.ARYANZZLocalMedia?.clear?.();
-   const parsed=await window.ARYANZZDocumentImport?.parse?.(file);
-   if(!parsed)throw Error("Pembaca dokumen belum siap. Muat ulang halaman.");
+   parsingDocument=true;
+   const parser=window.ARYANZZDocumentImport;
+   if(!parser?.parse)throw Error("Pembaca dokumen belum siap. Muat ulang halaman.");
+   const parsed=files.length>1
+    ?await parser.parseMany(files,{onProgress:updateFileProgress})
+    :await parser.parse(files[0],{onProgress:updateFileProgress});
+   if(!parsed)throw Error("Dokumen tidak dapat dibaca.");
    if(!window.ARYANZZFileWorkspace?.fromUpload)throw Error("Lampiran file belum siap.");
    close();
    window.ARYANZZFileWorkspace.fromUpload(parsed);
-  }catch(error){window.alert(String(error?.message||"File tidak dapat diperiksa."));}
+   finishFileProgress(files.length>1?files.length+" dokumen siap dianalisis. Tekan Kirim untuk mulai.":"File siap dianalisis. Tekan Kirim untuk mulai.");
+  }catch(error){
+   if(parsingDocument)finishFileProgress(String(error?.message||"File tidak dapat diperiksa."),true);
+   window.alert(String(error?.message||"File tidak dapat diperiksa."));
+  }
  }
 
  const moveControls=()=>{

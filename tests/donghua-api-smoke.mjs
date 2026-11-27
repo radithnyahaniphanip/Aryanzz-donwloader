@@ -223,6 +223,11 @@ try {
   assert.equal(donghuaJson.countryOfOrigin, "CN");
   assert.equal(donghuaJson.items[0].id, "127401");
   assert.equal(donghuaJson.items[0].type, "Donghua");
+  const trendingResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/catalog?type=anime&sort=TRENDING_DESC"));
+  assert.equal(trendingResponse.status, 200);
+  const trendingCall = calls.filter(call => call.url.includes("graphql.anilist.co")).at(-1);
+  assert.deepEqual(JSON.parse(trendingCall.body).variables.sort, ["TRENDING_DESC"],
+    "The catalogue must pass the selected sort to AniList rather than sorting a fixed result set locally.");
 
   const genresResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/genres"));
   const genresJson = await genresResponse.json();
