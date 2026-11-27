@@ -1080,6 +1080,7 @@ async function openThread(id){
  try{
   const data=await api("thread?id="+encodeURIComponent(id));
   if(requestedView!==viewVersion)return;
+  window.ARYANZZFileWorkspace?.clear();
   threadId=data.thread.id;rememberThread(threadId);followReply=true;messages.replaceChildren();lastAnswer="";lastImage="";
   for(const msg of data.messages||[]){
    addMessage(msg.role,msg.content,msg.id,threadId);
@@ -1095,6 +1096,7 @@ async function openThread(id){
 function newChat(){
  if(busy&&mode.value!=="chat")return;
  viewVersion++;openingThread=false;
+ window.ARYANZZFileWorkspace?.clear();
  threadId=null;rememberThread(null);followReply=true;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
  threadList.querySelectorAll("button.active").forEach(b=>b.classList.remove("active"));
  note(busy?"Chat baru dibuka. Jawaban sebelumnya tetap diproses dan akan masuk riwayat.":"Percakapan baru.");
