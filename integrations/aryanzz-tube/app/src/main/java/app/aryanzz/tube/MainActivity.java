@@ -3078,7 +3078,10 @@ public class MainActivity extends ComponentActivity {
             String channel = item.optString("channel",
                     item.optString("uploader", item.optString("searchProvider", "YouTube")));
             String thumbnail = item.optString("thumbnail", item.optString("thumbnail_url", ""));
-            if (thumbnail.isEmpty()) thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+            if (thumbnail.isEmpty() || "null".equalsIgnoreCase(thumbnail.trim())
+                    || "undefined".equalsIgnoreCase(thumbnail.trim())) {
+                thumbnail = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+            }
             Object durationValue = item.has("duration") && item.opt("duration") != JSONObject.NULL
                     ? item.opt("duration")
                     : item.has("durationSeconds") && item.opt("durationSeconds") != JSONObject.NULL

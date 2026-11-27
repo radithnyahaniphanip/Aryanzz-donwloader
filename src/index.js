@@ -4049,10 +4049,12 @@ function collectYouTubeSearchItems(value,out,seen,depth=0){
       seen.add(id);
       const thumbs=Array.isArray(renderer.thumbnail?.thumbnails)?renderer.thumbnail.thumbnails:
         Array.isArray(renderer.thumbnail?.sources)?renderer.thumbnail.sources:[];
-      const thumbnail=thumbs.slice().sort((a,b)=>(Number(b.width)||0)-(Number(a.width)||0))[0]?.url||null;
-      const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText||renderer.overlayMetadata?.secondaryText);
+      const thumbnail=thumbs.slice().sort((a,b)=>(Number(b.width)||0)-(Number(a.width)||0))[0]?.url
+        ||"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg";
+      const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText);
       const duration=youtubeSearchDuration(renderer.lengthText||renderer.thumbnailOverlays?.[0]?.thumbnailOverlayTimeStatusRenderer?.text);
-      const snippet=[channel,youtubeSearchText(renderer.viewCountText),youtubeSearchText(renderer.publishedTimeText)].filter(Boolean).join(" · ");
+      const views=youtubeSearchText(renderer.viewCountText||renderer.overlayMetadata?.secondaryText);
+      const snippet=[channel,views,youtubeSearchText(renderer.publishedTimeText)].filter(Boolean).join(" · ");
       const isShort=!!shortsRenderer||!!renderer.navigationEndpoint?.reelWatchEndpoint||renderer.thumbnailOverlays?.some(x=>x.thumbnailOverlayTimeStatusRenderer?.style==="SHORTS")||false;
       out.push({title,url:"https://www.youtube.com/"+(isShort?"shorts/":"watch?v=")+id,thumbnail,channel,duration,snippet,isShort,kind:isShort?"shorts":"video",platform:"youtube",mediaMode:"video",provider:"YouTube InnerTube",instance:"https://www.youtube.com",searchProvider:"YouTube official search",verified:false,downloadable:false,searchOnly:true});
     }

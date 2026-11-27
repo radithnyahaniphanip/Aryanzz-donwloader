@@ -592,6 +592,7 @@ assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePo
 
 assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))') && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()") && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"), "Shorts must open in an immersive vertical player while long videos retain a 16:9 player");
 assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
+assert.ok(app.includes('"null".equalsIgnoreCase(thumbnail.trim())') && app.includes('"undefined".equalsIgnoreCase(thumbnail.trim())') && app.includes('/hqdefault.jpg'), "Null Shorts thumbnails must fall back to a video-ID thumbnail");
 
 assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("playlistItems"') && worker.includes('api("playlists"'), "Channel browsing must support official paginated uploads and playlists");
 
