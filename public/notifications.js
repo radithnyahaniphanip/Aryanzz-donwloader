@@ -235,6 +235,12 @@ window.addEventListener("aryanzz:update-install-failed",event=>{
   button.disabled=false;button.textContent="Coba pasang lagi";
  });
 });
+window.addEventListener("aryanzz:update-installed",event=>{
+ const version=String(event.detail?.version||"");
+ if(!version)return;
+ const remaining=items.filter(item=>!(item.action?.type==="update-install"&&item.action.version===version));
+ if(remaining.length!==items.length){items=remaining;store();render();}
+});
 window.ARYANZZNotifications=Object.freeze({add,clear:()=>{items=[];store();render()},reloadReleaseNotes:loadReleaseNotes});
 // Keep the bell current in long-lived Android tabs without reloading the page.
 document.addEventListener("visibilitychange",()=>{
