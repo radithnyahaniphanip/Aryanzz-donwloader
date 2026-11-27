@@ -188,7 +188,7 @@ public class MainActivity extends ComponentActivity {
 
     private static class Video {
         String id, title, channel, thumbnail, views, duration = "", note = "";
-        boolean statusChecked = false, madeForKids = false, embeddable = false;
+        boolean statusChecked = false, madeForKids = false, embeddable = false, shorts = false;
         Video(String id, String title, String channel, String thumbnail, String views) {
             this.id = id; this.title = title; this.channel = channel;
             this.thumbnail = thumbnail; this.views = views;
@@ -198,7 +198,7 @@ public class MainActivity extends ComponentActivity {
             try {
                 o.put("id", id); o.put("title", title); o.put("channel", channel);
                 o.put("thumbnail", thumbnail); o.put("views", views); o.put("duration", duration); o.put("note", note);
-                o.put("statusChecked", statusChecked); o.put("madeForKids", madeForKids); o.put("embeddable", embeddable);
+                o.put("shorts", shorts); o.put("statusChecked", statusChecked); o.put("madeForKids", madeForKids); o.put("embeddable", embeddable);
             } catch (Exception ignored) {}
             return o;
         }
@@ -209,6 +209,7 @@ public class MainActivity extends ComponentActivity {
             video.duration = ("null".equalsIgnoreCase(storedDuration) || "undefined".equalsIgnoreCase(storedDuration))
                     ? "" : storedDuration;
             video.note = o.optString("note", "");
+            video.shorts = o.optBoolean("shorts", false);
             video.statusChecked = o.optBoolean("statusChecked", false);
             video.madeForKids = o.optBoolean("madeForKids", false);
             video.embeddable = o.optBoolean("embeddable", false);
@@ -717,7 +718,6 @@ public class MainActivity extends ComponentActivity {
 
         LinearLayout first = row();
         addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
-        addHubTile(first, "◎", "Channel", this::openChannelHub);
         addHubRow(first, 0);
 
         sectionTitle("Akun & koleksi", null);
@@ -968,9 +968,19 @@ public class MainActivity extends ComponentActivity {
             sectionTitle("Channel", "Channel publik yang cocok");
             addChannelList(channelResults);
         }
-        if (!videos.isEmpty()) {
-            sectionTitle("Video", "Video dan Shorts");
-            addVideoList(videos);
+        List<Video> longResults = new ArrayList<>();
+        List<Video> shortResults = new ArrayList<>();
+        for (Video video : videos) {
+            if (video.shorts) shortResults.add(video);
+            else longResults.add(video);
+        }
+        if (!longResults.isEmpty()) {
+            sectionTitle("Video", null);
+            addVideoList(longResults);
+        }
+        if (!shortResults.isEmpty()) {
+            sectionTitle("Shorts", null);
+            addShortsCarousel(shortResults);
         }
         if (searchMoreLoading) {
             body.addView(label("Memuat halaman berikutnya…", 11, secondaryText(), false), lp(-1, 34));
@@ -1848,12 +1858,12 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         target.setAlpha(0f);
-        target.setTranslationY(dp(9));
-        target.setScaleX(0.985f);
-        target.setScaleY(0.985f);
+        target.setTranslationY(dp(20));
+        target.setScaleX(0.95f);
+        target.setScaleY(0.95f);
         target.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setStartDelay(Math.min(180, Math.max(0, order) * 28L))
-                .setDuration(260L).start();
+                .setDuration(420L).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     private void showAccountBackgroundPicker() {
@@ -2943,6 +2953,7 @@ public class MainActivity extends ComponentActivity {
                 int added = 0;
                 for (Video video : results) {
                     if (video == null || video.id == null || video.id.isEmpty()) continue;
+                    if (video.shorts || parseDurationSeconds(video.duration) <= 180) continue;
                     if (homeVideoIds.add(video.id)) {
                         homeVideos.add(video);
                         added++;
@@ -2985,7 +2996,7 @@ public class MainActivity extends ComponentActivity {
             List<Video> filtered = new ArrayList<>();
             for (Video video : parsed) {
                 int seconds = parseDurationSeconds(video.duration);
-                if (seconds > 0 && seconds <= 180) filtered.add(video);
+                if (video.shorts && (seconds <= 180)) filtered.add(video);
             }
             final List<Video> results = filtered;
             main.post(() -> {
@@ -3217,6 +3228,8 @@ public class MainActivity extends ComponentActivity {
             String views = item.optString("views", "").trim();
             Video video = new Video(id, title, channel, thumbnail, views);
             video.duration = duration;
+            video.shorts = item.optBoolean("isShort", false) || "shorts".equalsIgnoreCase(item.optString("kind"))
+                    || url.contains("/shorts/");
             out.add(video);
         }
         return out;
@@ -3328,12 +3341,7 @@ public class MainActivity extends ComponentActivity {
         List<Video> missing = new ArrayList<>();
         for (Video video : list) {
             if (video == null || video.id == null || !video.id.matches("[A-Za-z0-9_-]{11}")) continue;
-            if (video.duration == null || video.duration.trim().isEmpty()
-                    || "null".equalsIgnoreCase(video.duration.trim())
-                    || "undefined".equalsIgnoreCase(video.duration.trim())) {
-                video.duration = "";
-                missing.add(video);
-            }
+            missing.add(video);
         }
         for (int start = 0; start < missing.size(); start += batchSize) {
             int end = Math.min(start + batchSize, missing.size());
@@ -3354,6 +3362,7 @@ public class MainActivity extends ComponentActivity {
                     int seconds = item.optInt("durationSeconds", 0);
                     if (seconds <= 0) seconds = parseDurationSeconds(item.optString("duration", ""));
                     if (seconds > 0 && seconds <= 86400) video.duration = formatDuration(seconds);
+                    else video.duration = "";
                     break;
                 }
             }
@@ -3409,16 +3418,32 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception ignored) { return ""; }
     }
 
+    private final android.util.LruCache<String,Bitmap> tubeImageCache = new android.util.LruCache<String,Bitmap>(12*1024*1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
+
     private void loadThumbnail(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
+        Bitmap cached = tubeImageCache.get(url);
+        if (cached != null) { target.setImageBitmap(cached); return; }
         thumbnailIo.execute(() -> {
+            if (!url.equals(target.getTag())) return;
+            Bitmap bitmap = tubeImageCache.get(url);
+            if (bitmap == null) bitmap = fetchThumbnailBitmap(url, url);
             String proxy = thumbnailProxyUrl(url);
-            Bitmap bitmap = fetchThumbnailBitmap(proxy, url);
-            if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(url, url);
+            if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(proxy, url);
+            if (bitmap != null) tubeImageCache.put(url, bitmap);
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
-                if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
+                if (url.equals(target.getTag())) {
+                    target.setImageBitmap(finalBitmap);
+                    if (prefs.getBoolean("motion_enabled", true) && !prefs.getBoolean("tube_lite_mode", false)
+                            && !prefs.getBoolean("tube_battery_saver", false)) {
+                        target.setAlpha(0.45f);
+                        target.animate().alpha(1f).setDuration(320).start();
+                    }
+                }
             });
         });
     }
@@ -3498,6 +3523,7 @@ public class MainActivity extends ComponentActivity {
         intent.putExtra("video_title", video.title);
         intent.putExtra("video_channel", video.channel);
         intent.putExtra("video_thumbnail", video.thumbnail);
+        intent.putExtra("is_shorts", video.shorts);
         startActivity(intent);
     }
 

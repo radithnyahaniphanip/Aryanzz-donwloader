@@ -48,6 +48,7 @@ public class PlayerActivity extends Activity {
     private final Runnable positionTask = new Runnable() {
         public void run() { saveYoutubePosition(); positionHandler.postDelayed(this, 5000); }
     };
+    private boolean isShorts = false;
     private boolean isPlaying = false;
     private boolean inFullscreen = false;
     private int videoHeight;
@@ -60,6 +61,7 @@ public class PlayerActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        isShorts = getIntent().getBooleanExtra("is_shorts", false);
         videoId = getIntent().getStringExtra("video_id");
         videoTitle = getIntent().getStringExtra("video_title");
         videoChannel = getIntent().getStringExtra("video_channel");
@@ -127,7 +129,9 @@ public class PlayerActivity extends Activity {
         toolbar.addView(mini, new LinearLayout.LayoutParams(-2, dp(40)));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(58)));
 
-        videoHeight = Math.min(dp(260), Math.round(getResources().getDisplayMetrics().widthPixels * 9f / 16f));
+        int width = getResources().getDisplayMetrics().widthPixels;
+        videoHeight = isShorts ? Math.min(Math.round(width * 16f / 9f),
+                getResources().getDisplayMetrics().heightPixels - dp(145)) : Math.round(width * 9f / 16f);
         playerFrame = new FrameLayout(this);
         playerFrame.setBackgroundColor(Color.BLACK);
         webView = new WebView(this);
@@ -163,7 +167,8 @@ public class PlayerActivity extends Activity {
             }
         });
         playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(playerFrame, new LinearLayout.LayoutParams(-1, videoHeight));
+        root.addView(playerFrame, isShorts ? new LinearLayout.LayoutParams(-1, 0, 1)
+                : new LinearLayout.LayoutParams(-1, videoHeight));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -200,7 +205,8 @@ public class PlayerActivity extends Activity {
         details.addView(actionRow);
 
         scroll.addView(details);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(scroll, isShorts ? new LinearLayout.LayoutParams(-1, dp(110))
+                : new LinearLayout.LayoutParams(-1, 0, 1));
 
         webView.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", playerHtml(), "text/html", "UTF-8", null);
         updatePipParams();

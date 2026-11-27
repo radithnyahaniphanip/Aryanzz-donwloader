@@ -192,8 +192,10 @@ public class ChannelActivity extends Activity {
         ImageView banner = new ImageView(this);
         banner.setScaleType(ImageView.ScaleType.CENTER_CROP);
         banner.setBackground(shape(CARD_ALT, 0, 14));
-        body.addView(banner, lp(-1, 108));
-        if (!bannerUrl.isEmpty()) loadImage(bannerUrl, banner);
+        if (!bannerUrl.isEmpty() && !"null".equals(bannerUrl)) {
+            body.addView(banner, lp(-1, 108));
+            loadImage(bannerUrl, banner);
+        }
 
         LinearLayout identity = new LinearLayout(this);
         identity.setGravity(Gravity.CENTER_VERTICAL);
@@ -447,7 +449,9 @@ public class ChannelActivity extends Activity {
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(shape(CARD_ALT, LINE, 12));
         tile.addView(image, lp(-1, 104));
-        String thumbnail = video.optString("thumbnail", "");
+        String videoKey = video.optString("id", "");
+        final String thumbnail = video.optString("thumbnail", "").isEmpty() || "null".equals(video.optString("thumbnail"))
+                ? "https://i.ytimg.com/vi/" + videoKey + "/hqdefault.jpg" : video.optString("thumbnail");
         if (!thumbnail.isEmpty()) loadImage(thumbnail, image);
         TextView title = label(video.optString("title"), 12, TEXT, true);
         title.setMaxLines(2);
@@ -466,6 +470,7 @@ public class ChannelActivity extends Activity {
             intent.putExtra("video_title", video.optString("title"));
             intent.putExtra("video_channel", video.optString("channel", title()));
             intent.putExtra("video_thumbnail", thumbnail);
+            intent.putExtra("is_shorts", "shorts".equals(activeTab) || "shorts".equals(video.optString("kind")));
             startActivity(intent);
         });
         return tile;
@@ -530,8 +535,8 @@ public class ChannelActivity extends Activity {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            Bitmap bitmap = fetchImageBitmap(url, true);
-            if (bitmap == null) bitmap = fetchImageBitmap(url, false);
+            Bitmap bitmap = fetchImageBitmap(url, false);
+            if (bitmap == null) bitmap = fetchImageBitmap(url, true);
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
                 if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);

@@ -191,7 +191,7 @@ assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
-assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('addHubTile(first, "◎", "Channel"')
+assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && !app.includes('addHubTile(first, "◎", "Channel"')
   && app.includes('addHubTile(second, "●", "Profil"') && app.includes('addHubTile(second, "▣", "Koleksi"')
   && app.includes('addHubTile(third, "⚙", "Pengaturan"') && app.includes('addHubTile(third, "◉", "Nobar"')
   && !app.includes('addHubTile(third, "✦", "Studio"') && !app.includes('addHubTile(fourth, "▦", "Jadwal"')
@@ -590,3 +590,6 @@ assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includ
 
 assert.ok(animePlayer.includes("showSubtitles") && animePlayer.includes("C.TRACK_TYPE_TEXT") && animePlayer.includes("getCurrentTracks()"), "Native media must expose actual available subtitle and video tracks");
 assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePosition()") && donghuaEpisodes.includes("Lanjut menonton"), "Playback position must survive reopening an episode");
+
+assert.ok(app.includes("shortResults") && app.includes("video.shorts || parseDurationSeconds(video.duration) <= 180") && player.includes('getBooleanExtra("is_shorts"'), "Shorts and long videos must have separate layouts and player modes");
+assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");

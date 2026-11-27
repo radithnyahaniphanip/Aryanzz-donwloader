@@ -3718,7 +3718,7 @@ async function youtubePublicMetadata(request, env) {
   if (!ids.length) return json({ ok: false, error: "Masukkan satu atau lebih ID video YouTube yang valid." }, 400);
 
   const metadata = new Map();
-  const apiKey = String(env?.YOUTUBE_API_KEY || "").trim();
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
   if (apiKey) {
     try {
       const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
@@ -4037,10 +4037,11 @@ function youtubeSearchDuration(value){
 function collectYouTubeSearchItems(value,out,seen,depth=0){
   if(depth>22||!value||typeof value!=="object")return;
   if(Array.isArray(value)){for(const item of value)collectYouTubeSearchItems(item,out,seen,depth+1);return;}
-  const renderer=value.videoRenderer||value.gridVideoRenderer||null;
+  const shortsRenderer=value.reelItemRenderer||value.shortsLockupViewModel||null;
+  const renderer=value.videoRenderer||value.gridVideoRenderer||shortsRenderer||null;
   if(renderer){
-    const id=String(renderer.videoId||renderer.navigationEndpoint?.watchEndpoint?.videoId||"").trim();
-    const title=youtubeSearchText(renderer.title||renderer.headline);
+    const id=String(renderer.videoId||renderer.navigationEndpoint?.watchEndpoint?.videoId||renderer.navigationEndpoint?.reelWatchEndpoint?.videoId||renderer.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId||"").trim();
+    const title=youtubeSearchText(renderer.title||renderer.headline||renderer.overlayMetadata?.primaryText);
     if(/^[A-Za-z0-9_-]{11}$/.test(id)&&title&&!seen.has(id)){
       seen.add(id);
       const thumbs=Array.isArray(renderer.thumbnail?.thumbnails)?renderer.thumbnail.thumbnails:[];
@@ -4048,7 +4049,8 @@ function collectYouTubeSearchItems(value,out,seen,depth=0){
       const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText);
       const duration=youtubeSearchDuration(renderer.lengthText||renderer.thumbnailOverlays?.[0]?.thumbnailOverlayTimeStatusRenderer?.text);
       const snippet=[channel,youtubeSearchText(renderer.viewCountText),youtubeSearchText(renderer.publishedTimeText)].filter(Boolean).join(" · ");
-      out.push({title,url:"https://www.youtube.com/watch?v="+id,thumbnail,channel,duration,snippet,platform:"youtube",mediaMode:"video",provider:"YouTube InnerTube",instance:"https://www.youtube.com",searchProvider:"YouTube official search",verified:false,downloadable:false,searchOnly:true});
+      const isShort=!!shortsRenderer||!!renderer.navigationEndpoint?.reelWatchEndpoint||renderer.thumbnailOverlays?.some(x=>x.thumbnailOverlayTimeStatusRenderer?.style==="SHORTS")||false;
+      out.push({title,url:"https://www.youtube.com/"+(isShort?"shorts/":"watch?v=")+id,thumbnail,channel,duration,snippet,isShort,kind:isShort?"shorts":"video",platform:"youtube",mediaMode:"video",provider:"YouTube InnerTube",instance:"https://www.youtube.com",searchProvider:"YouTube official search",verified:false,downloadable:false,searchOnly:true});
     }
   }
   for(const [key,item] of Object.entries(value))if(item&&typeof item==="object"&&key!=="videoRenderer"&&key!=="gridVideoRenderer")collectYouTubeSearchItems(item,out,seen,depth+1);
