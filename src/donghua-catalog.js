@@ -916,9 +916,9 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
     ? String(titles.zh_cn || titles.en_cn || normalized.title)
     : normalized.title;
   const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
-  const episodes = completeEpisodeCatalog(type === "donghua"
+  const episodes = type === "donghua"
     ? selectSeriesEpisodes(filterOfficialDonghuaEpisodes(candidates, aliases), numericId, Number(item?.attributes?.episodeCount) || 0)
-    : candidates, Number(item?.attributes?.episodeCount) || 0);
+    : completeEpisodeCatalog(candidates, Number(item?.attributes?.episodeCount) || 0);
   const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
   const response = {
     ok: true,
@@ -1164,9 +1164,9 @@ async function detailResponse(requestUrl, env) {
       ? String(media.title?.english || media.title?.romaji || media.title?.native || normalized.title)
       : normalized.title;
     const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
-    const episodes = completeEpisodeCatalog(type === "donghua"
+    const episodes = type === "donghua"
       ? filterOfficialDonghuaEpisodes(candidates, aliases)
-      : candidates, Number(media.episodes) || 0);
+      : completeEpisodeCatalog(candidates, Number(media.episodes) || 0);
     const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
     const response = {
       ok: true,
