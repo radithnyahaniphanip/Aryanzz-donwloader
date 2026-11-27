@@ -562,7 +562,7 @@ function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
  const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
  const bubble=document.createElement("div");bubble.className="ary-ai-bubble";bubble.setAttribute("role","status");
- const phrase=document.createElement("span");phrase.textContent="Sedang menyiapkan jawaban";
+ const phrase=document.createElement("span");phrase.textContent="Sedang menjawab";
  const dots=document.createElement("span");dots.className="ary-ai-thinking-dots";dots.setAttribute("aria-hidden","true");
  for(let i=0;i<3;i++)dots.append(document.createElement("i"));
  const timerText=document.createElement("small");timerText.className="ary-ai-thinking-clock";timerText.textContent="0 dtk";
