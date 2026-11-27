@@ -19,12 +19,13 @@ const galleryHtml=[
   "</body></html>"
 ].join("");
 const videoHtml=[
-  "<html><head><title>Flickr public video</title>",
-  '<meta property="og:title" content="Flickr public video">',
-  '<meta property="og:video" content="https://cdn.example.org/flickr-demo.mp4">',
-  '<meta property="og:video:type" content="video/mp4">',
-  "</head><body></body></html>"
-].join("");
+  "<html><head><title>Flickr public video carousel</title>",
+  '<meta property="og:title" content="Flickr public video carousel">',
+  '</head><body><div class="video-carousel">',
+  '<video><source src="https://cdn.example.org/clip-one.mp4" type="video/mp4"></video>',
+  '<video><source src="https://cdn.example.org/clip-two.mp4" type="video/mp4"></video>',
+  "</div></body></html>"
+].join("");;
 let responseHtml=galleryHtml;
 
 try{
@@ -57,6 +58,8 @@ try{
   assert.equal(infoData.ok,true);
   assert.equal(infoData.platform,"flickr");
   assert.ok(infoData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"));
+  assert.equal(infoData.contentKind,"video-slide","An explicitly marked multi-clip public post should be identified as a video slide");
+  assert.equal(infoData.videoCount,2,"Video-slide classification must count distinct source clips, not quality labels");
 
   responseHtml=videoHtml;
   const omittedExpectedResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
