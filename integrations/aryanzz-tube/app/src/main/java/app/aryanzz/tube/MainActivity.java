@@ -2612,8 +2612,8 @@ public class MainActivity extends ComponentActivity {
         hero.setBackground(shape(CARD_ALT, LINE, 20));
         hero.setClipToOutline(true);
         ImageView image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setBackgroundColor(CARD_ALT);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(Color.BLACK);
         int heroHeight = Math.max(dp(150), Math.round((getResources().getDisplayMetrics().widthPixels - dp(36)) * 9f / 16f));
         hero.addView(image, new FrameLayout.LayoutParams(-1, heroHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
@@ -3263,8 +3263,8 @@ public class MainActivity extends ComponentActivity {
             media.setBackground(shape(CARD_ALT, 0, 12));
             media.setClipToOutline(true);
             ImageView image = new ImageView(this);
-            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            image.setBackgroundColor(CARD_ALT);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setBackgroundColor(Color.BLACK);
             media.addView(image, new FrameLayout.LayoutParams(-1, -1));
             if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
             TextView badge = label("SHORTS", 9, Color.WHITE, true);
