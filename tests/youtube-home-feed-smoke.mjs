@@ -167,6 +167,19 @@ try {
             thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
             channel: "ARYANZZ QA Channel",
             meta: "12:34"
+          },
+          {
+            title: "Unknown duration must not enter Home · " + query,
+            url: "https://youtube.com/watch?v=unknowndur1",
+            thumbnail: "https://i.ytimg.com/vi/unknowndur1/hqdefault.jpg",
+            channel: "ARYANZZ QA Channel"
+          },
+          {
+            title: "Short clip must not enter Home · " + query,
+            url: "https://youtube.com/watch?v=shortdur123",
+            thumbnail: "https://i.ytimg.com/vi/shortdur123/hqdefault.jpg",
+            channel: "ARYANZZ QA Channel",
+            meta: "1:30"
           }
         ] }
       }), { status: 200, headers: { "content-type": "application/json" } });
@@ -184,6 +197,8 @@ try {
   assert.match(freeFallback.results[0].title, /^Free public Home fallback/);
   assert.equal(freeFallback.results[0].searchOnly, true);
   assert.equal(freeFallback.results[0].duration, 754, "Public-search duration labels must be normalized to seconds for long-form video cards");
+  assert.equal(freeFallback.results[0].durationSeconds, 754, "Home cards must expose verified duration seconds to Android and live QA");
+  assert.ok(freeFallback.results.every(item => item.durationSeconds > 180 && !item.isShort), "Home must exclude Shorts and unknown-duration videos");
   assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
 
   // A browse page containing only Shorts and sub-three-minute clips must
