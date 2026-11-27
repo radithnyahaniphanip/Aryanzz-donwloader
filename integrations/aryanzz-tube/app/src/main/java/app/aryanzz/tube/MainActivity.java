@@ -3919,7 +3919,9 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        if ("home".equals(currentTab)) {
+        if ("shorts".equals(currentTab)) {
+            openHome();
+        } else if ("home".equals(currentTab)) {
             if (!activeSearchQuery.isEmpty()) openHome();
             else super.onBackPressed();
         } else if ("hub".equals(currentTab)) {
