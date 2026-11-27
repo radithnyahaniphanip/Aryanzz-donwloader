@@ -33,6 +33,8 @@ const audioStudioJs=file("../public/audio-studio.js");
 const audioStudioCss=file("../public/audio-studio.css");
 const workspaceNavigationJs=file("../public/workspace-navigation.js");
 const workspaceHomeJs=file("../public/workspace-home.js");
+const workspaceLibraryJs=file("../public/workspace-library.js");
+const workspaceLibraryCss=file("../public/workspace-library.css");
 const ffmpegBootstrap=file("../public/ffmpeg-worker-bootstrap.js");
 const imageStudioJs=file("../public/image-studio.js");
 const imageStudioCss=file("../public/image-studio.css");
@@ -288,7 +290,7 @@ const checks=[
   ["V82.2 homepage exposes indexable SEO metadata, canonical URL and structured data",html.includes('name="robots" content="index,follow')&&html.includes('rel="canonical"')&&html.includes('application/ld+json')&&html.includes('property="og:title" content="ARYANZZ Downloader V2 — Creative Media Tools Online"')],
   ["V82.2 crawler discovery files expose an open robots policy, sitemap and branded favicon",robots.includes("User-agent: *")&&robots.includes("Allow: /")&&robots.includes("/sitemap.xml")&&sitemap.includes("<urlset")&&sitemap.includes("https://aryanzz-donwloader.aryanz.workers.dev/")&&favicon.includes("<svg")],
   ["V82.2 web app manifest uses the ARYANZZ brand and Indonesian install description",manifest.name==="ARYANZZ"&&manifest.short_name==="ARYANZZ"&&manifest.description.includes("Unduh video, audio, dan gambar")],
-  ["V2 compact Pustaka tabs and local favorites are included in the PWA shell",html.includes("aryLibraryHistoryTab")&&html.includes("aryLibraryFavoriteTab")&&html.includes("function renderLibrary")&&html.includes("aryanzz-library-favorites-v1")&&sw.includes("/workspace-library.js?v=__ARYANZZ_VERSION__")&&sw.includes("/workspace-library.css?v=__ARYANZZ_VERSION__")],
+  ["V2 compact Pustaka tabs and local favorites are included in the PWA shell",html.includes("aryLibraryHistoryTab")&&html.includes("aryLibraryFavoriteTab")&&workspaceLibraryJs.includes("function renderLibrary")&&workspaceLibraryJs.includes("aryanzz-library-favorites-v1")&&workspaceLibraryCss.includes(".ary-library-switch")&&sw.includes("/workspace-library.js?v=__ARYANZZ_VERSION__")&&sw.includes("/workspace-library.css?v=__ARYANZZ_VERSION__")],
 
   ["V85.0 explicit profile motion toggle overrides OS reduced-motion only after user opt-in",profileJs.includes('saved==="on"||(!reduceMotion&&saved!=="off")')&&profileJs.includes('input.disabled=false;')&&profileJs.includes('const next=input.checked;')],
   ["V85.0 profile cover and stats visibly animate when motion is enabled",profileJs.includes('saved==="on"')&&file("../public/v25.css").includes('body[data-motion="on"] .v25-profile-cover:after')&&file("../public/v25.css").includes('body[data-motion="on"] .v25-avatar')],
