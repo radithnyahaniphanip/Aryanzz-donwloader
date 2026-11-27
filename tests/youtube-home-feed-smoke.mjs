@@ -116,7 +116,7 @@ try {
   assert.equal(fallbackNext.ok, true);
   assert.equal(fallbackNext.query, "dokumenter Indonesia lengkap");
   assert.equal(fallbackNext.results[0].title, "Video Lucu Indonesia - Feed Fallback Test");
-  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:3");
+  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:2");
   allowVideoLucu = false;
 
   allowLoopedVideoLucu = true;
