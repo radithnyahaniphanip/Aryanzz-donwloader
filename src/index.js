@@ -4150,15 +4150,22 @@ const YOUTUBE_HOME_FALLBACK_QUERIES = [
   "musik Indonesia official video"
 ];
 
+function youtubeHomeItemDurationSeconds(item){
+  const raw=item?.durationSeconds??item?.duration??item?.lengthSeconds??item?.meta;
+  const parsed=typeof raw==="number"?raw:(youtubeSearchDuration(raw)||youtubeIsoDurationSeconds(raw));
+  return Number.isFinite(parsed)&&parsed>0&&parsed<=86400?Math.floor(parsed):0;
+}
+function normalizeYouTubeHomeItem(item){
+  const durationSeconds=youtubeHomeItemDurationSeconds(item);
+  return {...item,duration:durationSeconds,durationSeconds,kind:"video",isShort:false};
+}
 function isLongFormHomeItem(item){
   if(!item||typeof item!=="object")return false;
   const url=String(item.url||"").toLowerCase();
   if(item.isShort===true||String(item.kind||"").toLowerCase()==="shorts"||url.includes("/shorts/"))return false;
-  const raw=item.durationSeconds??item.duration??item.lengthSeconds??item.meta;
-  const duration=typeof raw==="number"?raw:youtubeSearchDuration(raw);
-  // Shorts can be up to three minutes. Keep the Home feed for longer videos;
-  // short-form results belong in the dedicated vertical Shorts section.
-  return !(Number.isFinite(duration)&&duration>0&&duration<=180);
+  // Unknown duration is not proof of long-form content. Home must contain
+  // only verified videos longer than three minutes; Shorts stay in their tab.
+  return youtubeHomeItemDurationSeconds(item)>180;
 }
 const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
 
@@ -4209,7 +4216,7 @@ export async function youtubeHomeFeed(request){
       if(!response.ok||!data)throw new Error("YouTube browse "+client.name+" HTTP "+response.status);
       const results=[],seen=new Set();
       collectYouTubeSearchItems(data,results,seen);
-      const longFormResults=results.filter(isLongFormHomeItem);
+      const longFormResults=results.filter(isLongFormHomeItem).map(normalizeYouTubeHomeItem);
       if(!longFormResults.length)throw new Error("YouTube browse tidak mengembalikan video panjang.");
       const tokens=collectYouTubeContinuationTokens(data);
       return {
@@ -4237,7 +4244,7 @@ export async function youtubeHomeFeed(request){
       .filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url)&&isLongFormHomeItem(item))
       .slice(0,30)
       .map(item=>({
-        ...item,
+        ...normalizeYouTubeHomeItem(item),
         platform:"youtube",
         mediaMode:"video",
         verified:item.verified===true&&item.downloadable===true,
