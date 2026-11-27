@@ -2422,24 +2422,10 @@ function socialNetworkPlan(selected=0){
           browse.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
           actions.append(playHost,browse);
         }else{
-          const download=make("button","tag ary-audio-v2-find","⬇ Download MP3");
-          download.type="button";
-          const status=make("small","ary-audio-v2-status","");
-          status.hidden=true;status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-          if(info.offlineMetadataOnly||window.ARYANZZ_NETWORK_MODE==="offline"){
-            status.hidden=false;
-            status.textContent="Info tersimpan · MP3 baru memerlukan Online.";
-          }
-          download.addEventListener("click",async()=>{
-            status.hidden=false;
-            if(!window.ARYANZZAudioMP3?.downloadSmart){
-              status.textContent="Mesin MP3 belum dimuat. Muat ulang halaman.";return;
-            }
-            await window.ARYANZZAudioMP3.downloadSmart({
-              url:url.href,title:info.title,artist:info.artist,platform:"spotify"
-            },download,status,192);
-          });
-          actions.append(playHost,download);
+          const status=make("small","ary-audio-v2-status",
+            "Spotify diputar melalui pemutar resminya di halaman ini. Spotify tidak menyediakan file MP3 unduhan dari tautan track; pemutaran penuh mengikuti akun, wilayah, dan ketentuan Spotify.");
+          status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+          actions.append(playHost);
           card.append(head,actions,status);
         }
         if(isCollection)card.append(head,actions);
