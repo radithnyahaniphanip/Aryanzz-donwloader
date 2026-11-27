@@ -96,7 +96,7 @@ function render(){
    for(const detail of n.details.slice(0,8))ul.append(node("li",detail));
    more.append(ul);card.append(more);
   }
-  if(n.action?.type==="update-install"&&/^\\d+\\.\\d+\\.\\d+$/.test(String(n.action.version||""))){
+  if(n.action?.type==="update-install"&&/^\d+\.\d+\.\d+$/.test(String(n.action.version||""))){
    const action=node("button",String(n.action.label||"Pasang pembaruan"));
    action.type="button";action.className="ary-notif-action";
    action.dataset.version=String(n.action.version);
@@ -128,7 +128,7 @@ function add(type,title,body,extra={}){
  const details=Array.isArray(extra.details)?extra.details.filter(x=>typeof x==="string").slice(0,12).map(x=>shorten(x,400)):[];
  const id=String(extra.id||type+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7));
  if(items.some(x=>x.id===id))return;
- const action=extra.action?.type==="update-install"&&/^\\d+\\.\\d+\\.\\d+$/.test(String(extra.action.version||""))
+ const action=extra.action?.type==="update-install"&&/^\d+\.\d+\.\d+$/.test(String(extra.action.version||""))
   ?{type:"update-install",version:String(extra.action.version),label:shorten(extra.action.label||"Pasang pembaruan",50)}:null;
  const item={id,type:String(type||"update"),title:String(title||"Pemberitahuan").slice(0,130),
   body:shorten(body,700),details,action,date:extra.date||new Date().toLocaleString("id-ID"),
