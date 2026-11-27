@@ -708,6 +708,12 @@ try{
     const url=new URL(typeof input==="string"?input:input.url);
     if(url.hostname==="instagr.am")return new Response(null,{status:302,headers:{location:"https://www.instagram.com/p/TestInstagram/"}});
     if(url.hostname==="www.instagram.com")return new Response('<html><head><link rel="canonical" href="https://www.instagram.com/p/TestInstagram/"></head><body></body></html>',{status:200,headers:{"content-type":"text/html"}});
+    if(url.hostname==="s.snackvideo.com")return new Response("public page unavailable in provider-matrix fixture",{status:404});
+    if(url.hostname==="backend1.tioo.eu.org"){
+      assert.equal(url.pathname,"/api/downloader/snackvideo");
+      assert.equal(url.searchParams.get("url"),"https://s.snackvideo.com/p/TestSnackVideo");
+      return new Response(JSON.stringify({success:true,result:{title:"Verified snackvideo",video_url:"https://cdn.example/snackvideo.mp4",duration:28,quality:"720p"}}),{status:200,headers:{"content-type":"application/json"}});
+    }
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
     const key=cases.find(item=>url.pathname==="/api/download/"+item.key);
     assert.ok(key,"provider endpoint must match one platform in the matrix");
