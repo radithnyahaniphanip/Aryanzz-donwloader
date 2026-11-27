@@ -44,7 +44,7 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"'), "Homepage should link to the ARYANZZ Tube app page");
+assert.ok(home.includes('data-aryanzz-tube-maintenance')&&home.includes("26 Januari 2027")&&!home.includes('href="/youtube-app.html"'), "Homepage should open the ARYANZZ Tube maintenance notice instead of navigating to the unfinished app");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
