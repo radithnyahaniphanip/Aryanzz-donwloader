@@ -88,7 +88,7 @@ window.ARYANZZ_AI_TOOLS=Object.freeze([
   else dialog.hidden=false;
  }
  window.ARYANZZShowTubeMaintenance=showTubeMaintenance;
- document.addEventListener("click",event=>{
+ if(typeof document!=="undefined")document.addEventListener("click",event=>{
   const trigger=event.target?.closest?.("[data-aryanzz-tube-maintenance]");
   if(!trigger)return;
   event.preventDefault();showTubeMaintenance();
