@@ -1194,11 +1194,11 @@ try{
         title:"Hybrid Piped Test Video",duration:125,uploader:"Test Channel",
         thumbnailUrl:"https://img.example/piped-thumb.jpg",
         videoStreams:[
-          {mimeType:"video/mp4",format:"MPEG_4",height:360,quality:"360p",videoOnly:false,url:id==="DYNAMIC1"?"https://pipedproxy.example.org/videoplayback?itag=18&sig=test":"https://pipedproxy-bom.kavin.rocks/videoplayback?itag=18&sig=test",bitrate:500000},
+          {mimeType:"video/mp4",format:"MPEG_4",height:360,quality:"360p",videoOnly:false,url:id==="DYNAMIC1"?"https://pipedproxy."+url.hostname.replace(/^(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i,"")+"/videoplayback?itag=18&sig=test":"https://pipedproxy-bom.kavin.rocks/videoplayback?itag=18&sig=test",bitrate:500000},
           {mimeType:"video/mp4",format:"MPEG_4",height:720,quality:"720p",videoOnly:false,url:"https://pipedproxy-bom.kavin.rocks/videoplayback?itag=22&sig=test",bitrate:1500000},
           {mimeType:"video/mp4",format:"MPEG_4",height:1080,quality:"1080p",videoOnly:true,url:"https://pipedproxy-bom.kavin.rocks/videoplayback?itag=137&sig=test",bitrate:3000000}
         ],
-        audioStreams:[{mimeType:"audio/mp4",format:"M4A",quality:"128 kbps",bitrate:128000,url:id==="DYNAMIC1"?"https://pipedproxy.example.org/videoplayback?itag=140&sig=test":"https://pipedproxy-bom.kavin.rocks/videoplayback?itag=140&sig=test"}]
+        audioStreams:[{mimeType:"audio/mp4",format:"M4A",quality:"128 kbps",bitrate:128000,url:id==="DYNAMIC1"?"https://pipedproxy."+url.hostname.replace(/^(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i,"")+"/videoplayback?itag=140&sig=test":"https://pipedproxy-bom.kavin.rocks/videoplayback?itag=140&sig=test"}]
       }),{status:200,headers:{"content-type":"application/json"}});
     }
     if(url.hostname==="i.ytimg.com"&&url.pathname==="/vi/4dpnHLPMQGs/hqdefault.jpg"){
