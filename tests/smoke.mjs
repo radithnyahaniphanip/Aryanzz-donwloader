@@ -700,16 +700,18 @@ const originalPlatformMatrixFetch=globalThis.fetch;
 try{
   const cases=[
     {id:"tiktok",url:"https://vm.tiktok.com/ZTestTikTok/",key:"tiktok"},
-    {id:"instagram",url:"https://instagr.am/p/TestInstagram/",key:"instagram"},
+    {id:"instagram",url:"https://instagr.am/p/TestInstagram/",canonicalUrl:"https://www.instagram.com/p/TestInstagram/",key:"instagram"},
     {id:"snackvideo",url:"https://s.snackvideo.com/p/TestSnackVideo",key:"snackvideo"},
     {id:"capcut",url:"https://www.capcut.com/t/TestCapCut",key:"capcut"}
   ];
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="instagr.am")return new Response(null,{status:302,headers:{location:"https://www.instagram.com/p/TestInstagram/"}});
+    if(url.hostname==="www.instagram.com")return new Response('<html><head><link rel="canonical" href="https://www.instagram.com/p/TestInstagram/"></head><body></body></html>',{status:200,headers:{"content-type":"text/html"}});
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
     const key=cases.find(item=>url.pathname==="/api/download/"+item.key);
     assert.ok(key,"provider endpoint must match one platform in the matrix");
-    assert.equal(url.searchParams.get("url"),key.url);
+    assert.equal(url.searchParams.get("url"),key.canonicalUrl||key.url);
     const normalized={kind:"media",title:"Verified "+key.id,thumbnail:"https://cdn.example/"+key.id+".jpg",duration:28,media:[{label:"Video MP4 720p",type:"video",mimeType:"video/mp4",url:"https://cdn.example/"+key.id+".mp4",height:720}]};
     const payload=key.id==="capcut"?{success:true,result:{title:"Verified capcut",video_url:"https://cdn.example/capcut.mp4",duration:28}}:{success:true,normalized};
     return new Response(JSON.stringify(payload),{status:200,headers:{"content-type":"application/json"}});
