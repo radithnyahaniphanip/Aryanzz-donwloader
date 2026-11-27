@@ -425,6 +425,40 @@ function selectSeriesEpisodes(videos, sourceId, episodeCount = 0) {
   return [...byNumber.values()].sort((a,b)=>Number(a.number)-Number(b.number));
 }
 
+function completeEpisodeCatalog(videos, episodeCount = 0) {
+  const total = Math.max(0, Math.min(240, Number(episodeCount) || 0));
+  const byNumber = new Map();
+  for (const video of Array.isArray(videos) ? videos : []) {
+    const number = Number(video?.number || episodeNumber(video?.title, 0));
+    if (Number.isInteger(number) && number > 0 && (!total || number <= total)) {
+      const previous = byNumber.get(number);
+      if (!previous || (!previous.thumbnail && video.thumbnail)) byNumber.set(number, video);
+    }
+  }
+  if (!total) return [...byNumber.values()].sort((a,b)=>Number(a.number)-Number(b.number));
+  const complete = [];
+  for (let number = 1; number <= total; number++) {
+    const existing = byNumber.get(number);
+    complete.push(existing || {
+      number: String(number),
+      title: "Episode " + number,
+      videoId: "",
+      url: "",
+      thumbnail: "",
+      channel: "Sumber resmi belum ditemukan",
+      provider: "Unavailable",
+      duration: "",
+      embeddable: false,
+      available: false,
+      availability: "source_not_found",
+      contentType: "episode"
+    });
+  }
+  // Keep verified extras only when they fall within the catalog's declared
+  // episode count; placeholders make missing sources visible without inventing URLs.
+  return complete;
+}
+
 function fallbackOfficialChannels(title, type) {
   const query = encodeURIComponent(String(title || ""));
   return officialSearchChannels(type).map(channel => ({
@@ -882,9 +916,9 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
     ? String(titles.zh_cn || titles.en_cn || normalized.title)
     : normalized.title;
   const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
-  const episodes = type === "donghua"
+  const episodes = completeEpisodeCatalog(type === "donghua"
     ? selectSeriesEpisodes(filterOfficialDonghuaEpisodes(candidates, aliases), numericId, Number(item?.attributes?.episodeCount) || 0)
-    : candidates;
+    : candidates, Number(item?.attributes?.episodeCount) || 0);
   const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
   const response = {
     ok: true,
@@ -898,7 +932,9 @@ async function kitsuDetailResponse(id, env, mediaType = "anime") {
     total: episodes.length,
     episodeCount: Number(item?.attributes?.episodeCount) || 0,
     officialChannels: channels,
-    streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
+    count: episodes.filter(episode => episode.embeddable !== false && /^[A-Za-z0-9_-]{11}$/.test(String(episode.videoId || ""))).length,
+    total: episodes.length,
+    streamStatus: !apiKey ? "youtube_api_key_required" : episodes.some(episode => episode.embeddable !== false && episode.videoId) ? "ready" : "no_public_episode_found"
   };
   return json(cacheWrite("detail:kitsu:" + type + ":" + id, response, 10 * 60 * 1000));
 }
@@ -1012,15 +1048,19 @@ async function jikanDetailResponse(id, env) {
   const title = String(item.title_english || item.title || "");
   const aliases = [title,item.title,item.title_japanese,...(item.title_synonyms || [])].filter(Boolean);
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
-  const episodes = filterOfficialVideosByAliases(await fetchOfficialVideos(title,"anime",apiKey,aliases),aliases);
+  const episodes = completeEpisodeCatalog(
+    filterOfficialVideosByAliases(await fetchOfficialVideos(title,"anime",apiKey,aliases),aliases),
+    Number(item.episodes) || 0
+  );
   const pageUrl = "https://myanimelist.net/anime/" + id;
   return json({ok:true,provider:"Jikan + kanal distributor resmi",source:"Jikan",id:"mal-"+id,
     type:"Anime",countryOfOrigin:"JP",title,image:safeHttpsUrl(item.images?.jpg?.image_url,["cdn.myanimelist.net"]),
     pageUrl,seriesUrl:pageUrl,year:item.year || 0,status:item.status || "",rating:item.score || "",
     synopsis:stripMarkup(item.synopsis || "").slice(0,1800),genres:(item.genres || []).map(g=>g.name),
-    episodeCount:Number(item.episodes)||0,episodes,count:episodes.length,total:episodes.length,
+    episodeCount:Number(item.episodes)||0,episodes,
+    count:episodes.filter(episode=>episode.embeddable!==false&&/^[A-Za-z0-9_-]{11}$/.test(String(episode.videoId||""))).length,total:episodes.length,
     watchProviders:(item.streaming || []).map(p=>({site:p.name,url:safeStreamingUrl(p.url)})).filter(p=>p.url),
-    officialChannels:fallbackOfficialChannels(title,"anime"),streamStatus:episodes.length?"ready":apiKey?"no_public_episode_found":"youtube_api_key_required"});
+    officialChannels:fallbackOfficialChannels(title,"anime"),streamStatus:episodes.some(episode=>episode.embeddable!==false&&episode.videoId)?"ready":apiKey?"no_public_episode_found":"youtube_api_key_required"});
 }
 
 async function catalogResponse(requestUrl) {
@@ -1124,9 +1164,9 @@ async function detailResponse(requestUrl, env) {
       ? String(media.title?.english || media.title?.romaji || media.title?.native || normalized.title)
       : normalized.title;
     const candidates = await fetchOfficialVideos(searchTitle, type, apiKey, aliases);
-    const episodes = type === "donghua"
+    const episodes = completeEpisodeCatalog(type === "donghua"
       ? filterOfficialDonghuaEpisodes(candidates, aliases)
-      : candidates;
+      : candidates, Number(media.episodes) || 0);
     const channels = fallbackOfficialChannels(aliases.filter(Boolean).join(" "), type);
     const response = {
       ok: true,
@@ -1135,13 +1175,13 @@ async function detailResponse(requestUrl, env) {
       sourceAttribution: "Metadata dari AniList; video hanya dari kanal distributor resmi yang diizinkan untuk embed di YouTube.",
       ...normalized,
       episodes,
-      count: episodes.length,
+      count: episodes.filter(episode => episode.embeddable !== false && /^[A-Za-z0-9_-]{11}$/.test(String(episode.videoId || ""))).length,
       total: episodes.length,
       episodeCount: Number(media.episodes) || 0,
       watchProviders: normalized.watchProviders,
       officialChannels: channels,
       trailer: normalized.trailer,
-      streamStatus: !apiKey ? "youtube_api_key_required" : episodes.length ? "ready" : "no_public_episode_found"
+      streamStatus: !apiKey ? "youtube_api_key_required" : episodes.some(episode => episode.embeddable !== false && episode.videoId) ? "ready" : "no_public_episode_found"
     };
     return json(cacheWrite(key, response, 10 * 60 * 1000));
   } catch (error) {
