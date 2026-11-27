@@ -331,11 +331,15 @@ public class DonghuaEpisodesActivity extends Activity {
                 headingAdded = true;
             }
             String name = item.optString("site", "Platform resmi");
-            TextView button = action("Lihat di " + name, CARD_ALT, TEXT, () -> {
+            TextView button = action("Putar di ARYANZZ · " + name, CARD_ALT, TEXT, () -> {
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    Intent intent = new Intent(this, DonghuaActivity.class);
+                    intent.putExtra("url", uri.toString());
+                    intent.putExtra("title", requestedTitle);
+                    intent.putExtra("official_provider_page", true);
+                    startActivity(intent);
                 } catch (Exception ignored) {
-                    android.widget.Toast.makeText(this, "Platform tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(this, "Pemutar resmi tidak dapat dibuka di ARYANZZ.", android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
             LinearLayout.LayoutParams buttonLp = lp(-1, 40);
