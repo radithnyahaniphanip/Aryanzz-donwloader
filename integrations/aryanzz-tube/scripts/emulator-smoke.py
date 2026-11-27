@@ -356,7 +356,7 @@ back_to("Pusat Pengaturan")
 tap_desc("Profil")
 assert_text("Profil")
 assert_text("Masuk")
-assert_text("Daftar")
+assert_text("Google / YouTube")
 assert_text("Hadiah harian")
 back_to("Pusat Pengaturan")
 
