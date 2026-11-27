@@ -33,7 +33,7 @@ assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results 
 assert.ok(linkSearch.includes("mountInlinePlayer"),"Pasted audio links use the same inline player");
 assert.ok(musicFinder.includes("▶ Putar di sini")&&musicFinder.includes("youtube-nocookie.com/embed/"),"Music Finder plays through the official in-page player");
 assert.ok(audio.includes('button.textContent="▶ Putar di sini"'),"The inline audio action is labeled Putar di sini");
-assert.ok(audio.includes('download.click()')||audio.includes('link.click()'),"Verified MP3 files are handed to the browser download flow");
+assert.ok(audio.includes('a.click();return a;'),"Verified MP3 files are handed to the browser download flow");
 assert.ok(audio.includes("function officialEmbedUrl(raw)"),"The player resolves supported official platform embeds");
 assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are rejected");
 assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
