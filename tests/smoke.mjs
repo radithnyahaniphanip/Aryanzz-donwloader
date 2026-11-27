@@ -741,15 +741,15 @@ try{
     {id:"pinterest",url:"https://pin.it/TestPin123",key:"pinterest",mode:"video"},
     {id:"facebook",url:"https://fb.watch/TestFacebook123/",key:"facebook",mode:"video"},
     {id:"x",url:"https://x.com/demo/status/123456789",key:"twitter",mode:"video"},
-    {id:"reddit",url:"https://v.redd.it/TestReddit123",key:"reddit",mode:"video"},
-    {id:"vimeo",url:"https://vimeo.com/123456789",key:"vimeo",mode:"video"},
+    {id:"reddit",url:"https://v.redd.it/TestReddit123",key:"aio",mode:"video"},
+    {id:"vimeo",url:"https://vimeo.com/123456789",key:"aio",mode:"video"},
     {id:"threads",url:"https://www.threads.net/@demo/post/TestThreads123",key:"threads",mode:"video"},
     {id:"soundcloud",url:"https://soundcloud.com/demo/test-track",key:"soundcloud",mode:"audio"}
   ];
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
-    const item=cases.find(entry=>url.pathname==="/api/download/"+entry.key);assert.ok(item,"provider route should match "+url.pathname);
+    const item=cases.find(entry=>url.pathname==="/api/download/"+entry.key&&url.searchParams.get("url")===entry.url);assert.ok(item,"provider route and source URL should match "+url.pathname);
     assert.equal(url.searchParams.get("url"),item.url);
     const media=item.mode==="audio"
       ?[{label:"Audio MP3",type:"audio",mimeType:"audio/mpeg",url:"https://cdn.example/"+item.id+".mp3"}]
@@ -778,8 +778,6 @@ try{
     {id:"pinterest",key:"pinterest",url:"https://www.pinterest.com/pin/TestPin123/",anchor:'<a class="result__a" href="https://www.pinterest.com/pin/TestPin123/">Tabola Bale Pinterest video pin result</a>',mode:"video"},
     {id:"facebook",key:"facebook",url:"https://www.facebook.com/watch/?v=123456789",anchor:'<a class="result__a" href="https://www.facebook.com/watch/?v=123456789">Tabola Bale Facebook video result</a>',mode:"video"},
     {id:"x",key:"twitter",url:"https://x.com/demo/status/123456789",anchor:'<a class="result__a" href="https://x.com/demo/status/123456789">Tabola Bale X video post result</a>',mode:"video"},
-    {id:"reddit",key:"reddit",url:"https://www.reddit.com/r/videos/comments/TestReddit123/demo/",anchor:'<a class="result__a" href="https://www.reddit.com/r/videos/comments/TestReddit123/demo/">Tabola Bale Reddit video result</a>',mode:"video"},
-    {id:"vimeo",key:"vimeo",url:"https://vimeo.com/123456789",anchor:'<a class="result__a" href="https://vimeo.com/123456789">Tabola Bale Vimeo video result</a>',mode:"video"},
     {id:"threads",key:"threads",url:"https://www.threads.net/@demo/post/TestThreads123",anchor:'<a class="result__a" href="https://www.threads.net/@demo/post/TestThreads123">Tabola Bale Threads video result</a>',mode:"video"},
     {id:"soundcloud",key:"soundcloud",url:"https://soundcloud.com/demo/test-track",anchor:'<a class="result__a" href="https://soundcloud.com/demo/test-track">Tabola Bale SoundCloud audio track result</a>',mode:"audio"}
   ];
@@ -819,8 +817,18 @@ try{
     assert.equal(data.results[0].mediaMode,item.mode);
     assert.equal(data.unavailableCount,0);
   }
-  console.log("✔ All 10 non-YouTube platform title searches verify video results; SoundCloud verifies playable audio");
+  console.log("✔ All 8 provider-backed non-YouTube title searches verify playable results; AIO-only Reddit and Vimeo remain link-only");
 }finally{globalThis.fetch=originalAdditionalSearchFetch;}
+for(const platform of ["reddit","vimeo"]){
+  const response=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({platform,query:"Tabola Bale",mode:"video"})
+  }),{});
+  assert.equal(response.status,400,platform+" AIO-only search must not be advertised as a verified title-search provider");
+  const data=await response.json();
+  assert.match(data.error,/Tempel Tautan/);
+}
+console.log("✔ AIO-only Reddit and Vimeo reject title search with pasted-link guidance");
 const originalSocialSearch=globalThis.fetch;
 try{
   const searchMp4Bytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
