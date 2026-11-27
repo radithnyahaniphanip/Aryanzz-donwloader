@@ -603,7 +603,8 @@ assert.ok(platformStatus.platforms.find(item=>item.id==="instagram").domains.inc
 assert.ok(platformStatus.platforms.find(item=>item.id==="pinterest").domains.includes("pin.it"));
 assert.ok(platformStatus.platforms.find(item=>item.id==="reddit").domains.includes("v.redd.it"));
 assert.ok(platformStatus.platforms.find(item=>item.id==="soundcloud").mediaModes.includes("audio"));
-assert.ok(platformStatus.platforms.every(item=>item.pasteLink&&item.preview));
+assert.ok(platformStatus.platforms.every(item=>item.preview),"every catalogue source must declare its preview handling");
+assert.ok(platformStatus.platforms.every(item=>item.pasteLink||item.titleSearch),"every catalogue source must support at least one truthful input mode");
 assert.ok(platformStatus.platforms.every(item=>item.titleSearch===(Array.isArray(item.searchModes)&&item.searchModes.length>0)),"title-search availability must reflect verified provider modes");
 assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio").every(item=>!item.titleSearch),"AIO-only sources must remain link-only until a verified title-search provider exists");
 console.log("✔ Platform status reports free public provider with no private extractor");
