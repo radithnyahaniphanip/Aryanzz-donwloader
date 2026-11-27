@@ -544,8 +544,7 @@ const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageI
 if(!mediaCount&&!images.length)showFallback(target,q);
 (items||[]).forEach(item=>{
 if(searchType?.value==="audio"){
- // Audio title search NEVER changes the source platform. A Spotify link is
- // still a Spotify link; no YouTube, TikTok or similarly titled remix is offered.
+ // Audio cards use the source's own player in-page; metadata-only durations are not trusted.
  if(selected!=="all"&&!searchResultBelongsTo(item,selected))return;
  const card=document.createElement("article");card.className="v674-audio-inline-result";
  const imageUrl=searchThumbnailUrl(item);
@@ -559,12 +558,20 @@ if(searchType?.value==="audio"){
  }
  const main=document.createElement("div");main.className="v674-audio-inline-main";
  const title=document.createElement("b");title.textContent=String(item.title||"Audio").slice(0,115);
- const meta=document.createElement("small");meta.textContent=[
-  platformDisplayName(item.platform)||target.name,
-  Number(item.duration)>0?duration(item.duration):""
- ].filter(Boolean).join(" · ");
+ const meta=document.createElement("small");meta.textContent=platformDisplayName(item.platform)||target.name;
  main.append(title,meta);card.append(main);
  const actions=document.createElement("div");actions.className="v674-audio-inline-actions";
+ const playHost=document.createElement("div");playHost.className="v674-audio-inline-play-host";
+ const playerReady=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url,{
+  title:item.title,thumbnail:item.thumbnail||imageUrl,
+  platform:platformDisplayName(item.platform)||target.name,
+  verified:item.verified===true,previewUrl:item.previewUrl
+ });
+ if(!playerReady){
+  const fallback=document.createElement("a");fallback.className="v674-audio-inline-source";
+  fallback.textContent="▶ Buka sumber resmi";fallback.href=String(item.url||"");
+  fallback.target="_blank";fallback.rel="noopener noreferrer";playHost.append(fallback);
+ }
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";action.textContent="⬇ Download MP3";
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
@@ -578,25 +585,8 @@ if(searchType?.value==="audio"){
    url:item.url,title:item.title,platform:targetPlatform
   },action,feedback,192);
  });
- actions.append(action);
- const siteLink=document.createElement("a");siteLink.className="v674-audio-inline-source";
- siteLink.textContent="▶ Putar di "+(platformDisplayName(item.platform)||target.name);
- try{
-  const external=new URL(item.url);
-  if(external.protocol==="https:"){siteLink.href=external.href;siteLink.target="_blank";siteLink.rel="noopener noreferrer";actions.append(siteLink)}
- }catch{}
+ actions.append(playHost,action);
  card.append(actions,feedback);
- if(item.verified===true&&item.previewUrl){
-  try{
-   const media=new URL(item.previewUrl,location.origin);
-   if(media.origin===location.origin&&media.pathname==="/api/social-file"){
-    window.ARYANZZAudioMP3?.mountPlayer?.(card,media.href,{
-     title:item.title,thumbnail:item.thumbnail,
-     platform:platformDisplayName(item.platform)||target.name
-    });
-   }
-  }catch{}
- }
  results.append(card);return;
 }
 const card=document.createElement("article");card.className="v674-search-result v737-media-result";
