@@ -523,12 +523,12 @@ assert.ok(app.includes("showModePreview(boolean batterySaver)")
   && app.includes("animateEntrance(")
   && app.includes("texture_style"),
   "Lite and battery modes, motion, and background textures must affect real app behavior");
-assert.ok(app.includes('action("Masuk"') && app.includes('action("Daftar"')
-  && app.includes("openPrivacyPage()")
-  && !app.includes('addSettingsActionCard("Pembaruan"')
-  && !app.includes('addSettingsActionCard("Privasi"')
+assert.ok(profileView.includes('youtubeConnected ? "Keluar" : "Masuk"')
+  && profileView.includes("this::startYoutubeAuthorization")
+  && profileView.includes("this::openPrivacyPage")
+  && profileView.includes("() -> checkForUpdates(true)")
   && !app.includes('addSettingsActionCard("Studio Personalisasi"'),
-  "Settings must stay compact while account, privacy and update actions remain available in Profile");
+  "Settings must stay compact while Google account, privacy and update actions remain available in Profile");
 assert.ok(app.includes('homeSwipeRefresh.setOnRefreshListener(this::refreshHomeFeed)')
   && app.includes('homeSwipeRefresh.setEnabled(canRefresh)')
   && app.includes('homeContinuation = ""'),
