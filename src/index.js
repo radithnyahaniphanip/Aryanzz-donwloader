@@ -4227,11 +4227,17 @@ const YOUTUBE_HOME_DATA_API_PREFIX = "aryanzz-youtube-data-api:";
 const YOUTUBE_HOME_DATA_API_CACHE_SECONDS = 3600;
 const YOUTUBE_HOME_TRENDING_CATEGORIES = ["", "1", "10", "17", "20", "22", "23", "24", "25", "26", "27", "28"];
 
+function youtubeDataApiFailureDiagnostic(stage, status, data) {
+  const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || "provider_error")
+    .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+  return stage + "_http_" + String(Number(status) || 0) + "_" + reason;
+}
+
 // videos.list chart=mostPopular costs one quota unit and returns real durations,
 // embeddability and thumbnails in one request. Use it only after free sources fail.
 async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { ok: false, diagnostic: "missing_api_key" };
   if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= YOUTUBE_HOME_TRENDING_CATEGORIES.length) return null;
 
   let cache = null;
@@ -4270,7 +4276,7 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
         cache: "no-store"
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(data?.items)) return null;
+      if (!response.ok || !Array.isArray(data?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("videos", response.status, data) };
 
       const candidateResults = data.items.map(item => {
         const id = String(item?.id || "");
@@ -4314,7 +4320,7 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
       }
     }
 
-    if (!results.length) return null;
+    if (!results.length) return { ok: false, diagnostic: "no_public_embeddable_long_form_results" };
     const nextIndex = selectedIndex + 1;
     const nextPage = nextIndex < YOUTUBE_HOME_TRENDING_CATEGORIES.length ? String(nextIndex) : "";
     const result = {
@@ -4338,8 +4344,8 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
       } catch {}
     }
     return result;
-  } catch {
-    return null;
+  } catch (error) {
+    return { ok: false, diagnostic: "network_" + String(error?.name || "error").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32) };
   }
 }
 
@@ -4354,8 +4360,9 @@ export async function youtubeHomeFeed(request, env = {}){
     if(!pageToken||!Number.isSafeInteger(pageIndex)||pageIndex<0||pageIndex>=YOUTUBE_HOME_TRENDING_CATEGORIES.length||String(pageIndex)!==pageToken)
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
     const dataApiPage=await youtubeDataApiHomeFeed(env,pageIndex,requestUrl.origin);
-    if(dataApiPage)return json(dataApiPage);
-    return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true},502);
+    if(dataApiPage?.ok===true)return json(dataApiPage);
+    return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true,
+      fallbackDiagnostic:dataApiPage?.diagnostic||"data_api_fallback_unavailable"},502);
   }
 
   let fallbackIndex=null;
@@ -4472,10 +4479,11 @@ export async function youtubeHomeFeed(request, env = {}){
     });
   }
   const dataApiFallback=await youtubeDataApiHomeFeed(env,0,requestUrl.origin);
-  if(dataApiFallback)return json(dataApiFallback);
+  if(dataApiFallback?.ok===true)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
-    retryable:true
+    retryable:true,
+    fallbackDiagnostic:dataApiFallback?.diagnostic||"data_api_fallback_unavailable"
   },502);
 }
 
