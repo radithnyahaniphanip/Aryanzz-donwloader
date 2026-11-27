@@ -326,9 +326,15 @@ public class DonghuaActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                // Embedded player frames may load their own media/CDN resources.
+                // Only top-level navigation is restricted to the trusted provider list.
+                if (!request.isForMainFrame()) return false;
                 String scheme = uri.getScheme();
-                if ("https".equalsIgnoreCase(scheme)) return false;
-                if ("http".equalsIgnoreCase(scheme) && isFirstPartyHost(uri.getHost())) return false;
+                if (("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))
+                        && isFirstPartyHost(uri.getHost())) return false;
+                if (episodePage && playerStatus != null) {
+                    showPlayerUnavailable("Tautan ke situs di luar daftar provider resmi diblokir. Kamu tetap berada di ARYANZZ.");
+                }
                 return true;
             }
         });
