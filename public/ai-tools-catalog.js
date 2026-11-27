@@ -27,7 +27,7 @@ window.ARYANZZ_AI_TOOLS=Object.freeze([
   prompt:"Musik original 30 detik dengan instrumen dan suasana: "},
  {id:"music",icon:"🎵",name:"Cari & putar musik legal",description:"Gunakan pemutar resmi YouTube atau Spotify",mode:"chat",
   prompt:"Carikan lagu atau video musik berikut dari platform resmi dan tautan pemutar legal. Jangan menyediakan file bajakan:\n"},
- {id:"aryanzz-tube",icon:"▶️",name:"ARYANZZ Tube",description:"Aplikasi sedang dalam tahap perbaikan dan penyempurnaan",mode:"chat",action:"tube-maintenance"},
+ {id:"aryanzz-tube",icon:"▶️",name:"ARYANZZ Tube",description:"Aplikasi sedang dalam tahap perbaikan dan penyempurnaan",mode:"chat",action:"tube-maintenance",prompt:"ARYANZZ Tube sedang dalam tahap perbaikan dan penyempurnaan. Tampilkan pemberitahuan pemeliharaan saat pengguna memilih fitur ini."},
  {id:"downloads",icon:"⬇️",name:"Unduh media berizin",description:"Buka downloader video ARYANZZ (konten berizin)",mode:"chat",open:"/download-video",
   prompt:"Bantu aku menggunakan ARYANZZ Downloader untuk mengunduh media yang kumiliki atau berhak kuunduh. Periksa platform, URL, format MP4/MP3 yang tersedia, serta batasan hak cipta. Tautan:\n"},
  {id:"mp3-download",icon:"🎧",name:"MP3 & Audio milikmu",description:"Buka alat konversi / unduhan audio yang diizinkan",mode:"chat",open:"/download-mp3",
