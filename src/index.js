@@ -1623,7 +1623,7 @@ function parseGoogleSocialVideoResults(html,platform,query,seen,desiredMode="vid
   }
   return out;
 }
-async function searchSocial(request){
+async function searchSocial(request, env = {}){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const platform=String(body?.platform||"").toLowerCase(),query=String(body?.query||"").replace(/\s+/g," ").trim();
   const requestedMode=String(body?.mediaType||"video").toLowerCase();
@@ -1800,7 +1800,7 @@ async function searchSocial(request){
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7;
       });
     const shouldRunYoutubeFallback=(platform==="all"||platform==="youtube")&&desiredMode!=="image"&&!hasRelevantSelectedCandidate;
-    let youtubeFallbackAttempted=false,youtubeFallbackCandidateCount=0,youtubeFallbackCandidates=[];
+    let youtubeFallbackAttempted=false,youtubeFallbackCandidateCount=0,youtubeDataApiCandidateCount=0,youtubeFallbackCandidates=[];
     if(shouldRunYoutubeFallback){
       youtubeFallbackAttempted=true;
       // If the selected social provider has no relevant public title result,
@@ -1811,16 +1811,21 @@ async function searchSocial(request){
         :[query,query+" official video",query+" video",query+" lagu",query+" song",query+" DJ remix",...variants])
         .map(value=>String(value||"").replace(/\s+/g," ").trim())
         .filter((value,index,array)=>value.length>=2&&array.indexOf(value)===index).slice(0,platform==="all"?4:6);
-      const [hybridPages,directYoutube]=await Promise.all([
+      const [hybridPages,directYoutube,dataApiYoutube]=await Promise.all([
         Promise.all(youtubeTerms.slice(0,2).map(term=>hybridYouTubeSearch(term))),
-        freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500)
+        freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500),
+        searchYouTubeDataApiItems(query,env)
       ]);
+      youtubeDataApiCandidateCount=dataApiYoutube.length;
       const rawFallback=[];
       for(const page of hybridPages)for(const item of page?.results||[]){
         if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",snippet:item.channel||"YouTube video",searchProvider:item.provider||"YouTube public search"});}
       }
       for(const item of directYoutube){
         if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",snippet:item.channel||"YouTube video",searchProvider:item.searchProvider||"YouTube public search"});}
+      }
+      for(const item of dataApiYoutube){
+        if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",snippet:item.channel||"YouTube video",searchProvider:item.searchProvider||"YouTube Data API v3"});}
       }
       youtubeFallbackCandidates=rawFallback.filter(item=>strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7);
       youtubeFallbackCandidateCount=youtubeFallbackCandidates.length;
@@ -1866,7 +1871,7 @@ async function searchSocial(request){
     const verifiedCount=resultsWithThumbnails.filter(item=>item.verified===true&&item.downloadable===true).length;
     const verificationFailedCount=Math.max(0,checked.length-verifiedResults.length);
     const unsupportedCandidateCount=Math.max(0,candidates.length-platformScopedCandidates.length);
-    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
+    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,youtubeDataApiCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
 }
 
 function imageSafeFilename(title,index,ext){
@@ -4741,6 +4746,60 @@ async function hybridYouTubeSearch(query){
   attempts.push(directAttempt,htmlAttempt);
   try{return await Promise.any(attempts);}catch{return null;}
 }
+const YOUTUBE_DATA_SEARCH_CACHE = new Map();
+async function searchYouTubeDataApiItems(query, env = {}) {
+  const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
+  const term = String(query || "").replace(/\\s+/g, " ").trim().slice(0, 160);
+  if (!apiKey || term.length < 2) return [];
+  const cacheKey = term.toLocaleLowerCase();
+  const cached = YOUTUBE_DATA_SEARCH_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.at < 90_000) return cached.items;
+  if (cached) YOUTUBE_DATA_SEARCH_CACHE.delete(cacheKey);
+  try {
+    const endpoint = new URL("https://www.googleapis.com/youtube/v3/search");
+    endpoint.searchParams.set("part", "snippet");
+    endpoint.searchParams.set("type", "video");
+    endpoint.searchParams.set("maxResults", "10");
+    endpoint.searchParams.set("q", term);
+    endpoint.searchParams.set("regionCode", "ID");
+    endpoint.searchParams.set("safeSearch", "moderate");
+    endpoint.searchParams.set("videoEmbeddable", "true");
+    const response = await fetch(endpoint.href, {
+      headers: { accept: "application/json", "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(7500),
+      cache: "no-store"
+    });
+    if (!response.ok) return [];
+    const payload = await response.json().catch(() => ({}));
+    if (payload?.error) return [];
+    const items = (Array.isArray(payload?.items) ? payload.items : []).map(item => {
+      const id = String(item?.id?.videoId || "").trim();
+      const snippet = item?.snippet || {};
+      const title = String(snippet.title || "").trim().slice(0, 220);
+      if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !title) return null;
+      const thumbnails = snippet.thumbnails || {};
+      return {
+        title,
+        url: "https://www.youtube.com/watch?v=" + id,
+        thumbnail: String(thumbnails.high?.url || thumbnails.medium?.url || thumbnails.default?.url || ""),
+        channel: String(snippet.channelTitle || "YouTube").slice(0, 120),
+        duration: null,
+        platform: "youtube",
+        searchProvider: "YouTube Data API v3"
+      };
+    }).filter(Boolean);
+    if (items.length) {
+      YOUTUBE_DATA_SEARCH_CACHE.set(cacheKey, { at: Date.now(), items });
+      if (YOUTUBE_DATA_SEARCH_CACHE.size > 50) {
+        const oldest = YOUTUBE_DATA_SEARCH_CACHE.keys().next().value;
+        if (oldest) YOUTUBE_DATA_SEARCH_CACHE.delete(oldest);
+      }
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
 async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000){
   const variants=Array.isArray(queryVariants)&&queryVariants.length?queryVariants:[query];
   const responses=await Promise.all(variants.slice(0,5).map(async term=>{
@@ -5320,7 +5379,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/status"&&request.method==="GET")return musicStatus(env);
   if(url.pathname==="/api/media/playlist-search"&&request.method==="POST")return searchYouTubePlaylists(request,env);
   if(url.pathname==="/api/search"&&request.method==="POST")return searchYouTube(request,env);
-  if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request);
+  if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request,env);
   if(url.pathname==="/api/social/images"&&request.method==="POST")return socialImageInfo(request);
   if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request);
   if(url.pathname==="/api/social-image-file"&&request.method==="GET")return socialImageFile(request);
