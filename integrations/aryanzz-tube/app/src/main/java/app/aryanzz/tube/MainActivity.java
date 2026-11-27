@@ -800,6 +800,7 @@ public class MainActivity extends ComponentActivity {
             notice("Video belum tersedia", statusMessage.isEmpty()
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
+            body.addView(action("Muat ulang beranda", surface(), accent(), this::refreshHomeFeed), lp(-1, 44));
         }
 
         if (homeVideos.size() > 1) {
@@ -826,8 +827,7 @@ public class MainActivity extends ComponentActivity {
             notice("Shorts belum tersedia", shortsError.isEmpty()
                     ? "Belum ada video pendek yang dapat ditampilkan."
                     : shortsError);
-            if (!shortsError.isEmpty()
-                    && !prefs.getBoolean("tube_lite_mode", false)
+            if (!prefs.getBoolean("tube_lite_mode", false)
                     && !prefs.getBoolean("tube_battery_saver", false)) {
                 body.addView(action("Coba lagi", surface(), accent(), () -> {
                     shortsLoaded = false;
@@ -837,6 +837,12 @@ public class MainActivity extends ComponentActivity {
             }
             return;
         }
+        body.addView(action("Segarkan Shorts", surface(), accent(), () -> {
+            if (shortsLoading || shortsMoreLoading) return;
+            shortsLoaded = false;
+            shortsError = "";
+            loadShortsFeed();
+        }), lp(-1, 42));
         addShortsGrid(shortsVideos);
         if (shortsMoreLoading) {
             body.addView(label("Memuat Shorts berikutnya…", 11, secondaryText(), false), lp(-1, 34));
