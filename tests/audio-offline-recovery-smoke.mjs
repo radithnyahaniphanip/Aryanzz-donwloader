@@ -69,8 +69,8 @@ assert.ok(mode.includes('verified:false,downloadable:false,searchOnly:true,offli
  "Metadata in local search must not claim verified MP3 bytes");
 assert.ok(downloader.includes("const cachedAudioInfo=info?._aryanzzCached===true"),
  "Cached source results are clearly metadata-only");
-assert.ok(downloader.includes('status.textContent="Info tersimpan · MP3 baru memerlukan Online."'),
- "Offline Spotify card gives clear source state");
-assert.ok(!downloader.includes('if(ok!==true)status.textContent="MP3 belum tersedia dari tautan Spotify."'),
- "Spotify UI must not overwrite Online recovery button");
+assert.ok(downloader.includes("Spotify diputar melalui pemutar resminya di halaman ini.")&&downloader.includes("Spotify tidak menyediakan file MP3 unduhan"),
+ "Spotify card must explain official in-page playback and the lack of a downloadable MP3");
+assert.ok(!downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"'),
+ "Spotify results must not render a misleading MP3 download button");
 console.log("ARYANZZ Offline/Online MP3 recovery, cached metadata truth and source isolation PASS");
