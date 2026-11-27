@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -62,6 +63,9 @@ public class PlayerActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         isShorts = getIntent().getBooleanExtra("is_shorts", false);
+        setRequestedOrientation(isShorts
+                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         videoId = getIntent().getStringExtra("video_id");
         videoTitle = getIntent().getStringExtra("video_title");
         videoChannel = getIntent().getStringExtra("video_channel");
@@ -215,6 +219,21 @@ public class PlayerActivity extends Activity {
 
         webView.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", playerHtml(), "text/html", "UTF-8", null);
         updatePipParams();
+    }
+
+    @Override public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (!isShorts && playerFrame != null) {
+            int width = getResources().getDisplayMetrics().widthPixels;
+            videoHeight = Math.round(width * 9f / 16f);
+            ViewGroup.LayoutParams params = playerFrame.getLayoutParams();
+            if (params != null) {
+                params.height = videoHeight;
+                playerFrame.setLayoutParams(params);
+            }
+        } else if (isShorts && getWindow().getDecorView().hasWindowFocus()) {
+            applyShortsImmersiveMode();
+        }
     }
 
     private void applyShortsImmersiveMode() {
