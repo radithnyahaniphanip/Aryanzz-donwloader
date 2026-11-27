@@ -3,6 +3,7 @@ import vm from "node:vm";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const script=read("public/audio-direct-mp3.js"),page=read("public/downloader.js");
+const titleSearch=read("public/v674.js");
 const stylesheet=read("public/audio-result-clean.css");
 const requests=[],downloads=[];
 const bandcampSource="https://davsantmusic.bandcamp.com/track/time-for-it";
@@ -133,6 +134,16 @@ assert.ok(page.includes('audioEngine?.downloadSmart?.({'),"Pure-audio sources re
 assert.ok(page.includes('actions.append(play,download);'),"Spotify card keeps playback and Download MP3 controls");
 assert.ok(page.includes('const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3")'));
 assert.ok(stylesheet.includes(".ary-audio-v2-status[hidden]"));
+assert.ok(typeof ctrl.officialEmbedUrl==="function","Official in-page embed resolver is exposed");
+assert.ok(ctrl.officialEmbedUrl("https://www.youtube.com/watch?v="+goodId)?.url.includes("/embed/"+goodId),"YouTube audio results use the official in-page player");
+assert.ok(ctrl.officialEmbedUrl("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")?.url.includes("open.spotify.com/embed/track/"),"Spotify uses its official in-page player");
+assert.equal(ctrl.officialEmbedUrl("https://evil.example/track/123"),null,"Unknown hosts never become embedded players");
+assert.equal(ctrl.trustedPreviewUrl("https://evil.example/api/social-file"),null,"Audio previews are restricted to the same-origin media proxy");
+assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title-search audio results mount the in-page player");
+assert.ok(titleSearch.includes('"▶ Putar di sini"')||script.includes('"▶ Putar di sini"'),"Audio results use the Putar di sini action");
+assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results no longer send playback to YouTube");
+assert.ok(stylesheet.includes(".ary-inline-official-play"),"Inline official player is styled for mobile");
+assert.ok(stylesheet.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important}"),"Audio search results use a full-width layout");
 const reported=[];
 const repeated=await ctrl.downloadSmart({url:"https://www.youtube.com/watch?v="+goodId,platform:"youtube"},
  button,status,192,details=>reported.push(details));
