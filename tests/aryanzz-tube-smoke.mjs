@@ -240,6 +240,9 @@ assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && ani
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
 assert.ok(!player.includes('button("Buka YouTube"') && !player.includes("Mini-player tersedia saat video sedang diputar"), "Now-playing page must not show redundant external YouTube actions");
+assert.ok(player.includes('button("Coba putar lagi di ARYANZZ"') && player.includes("webView.reload()"), "Player errors must retry inside ARYANZZ");
+assert.ok(!player.includes("Intent.ACTION_VIEW") && !player.includes("youtube.com/watch?v="), "YouTube playback errors must not launch external apps or websites");
+assert.ok(!app.includes("openExternalVideo") && !app.includes("https://www.youtube.com/watch?v=\" + video.id"), "Main navigation must not offer external YouTube redirects");
 assert.ok(animePlayer.includes("new ExoPlayer.Builder(this)") && animePlayer.includes("PlayerView") && animePlayer.includes("Player.STATE_BUFFERING"), "Native Media3 player must remain available for authorized direct media");
 assert.ok(animePlayer.includes("MimeTypes.APPLICATION_M3U8") && animePlayer.includes("MimeTypes.APPLICATION_MPD") && animePlayer.includes("MimeTypes.VIDEO_MP4"), "Native Media3 player must recognize HLS, DASH and MP4");
 assert.ok(animePlayer.includes("playerView.setUseController(true)") && animePlayer.includes("toggleFullscreen()") && animePlayer.includes("retryPlayback()"), "Native Media3 player must expose controls, fullscreen and retry");
