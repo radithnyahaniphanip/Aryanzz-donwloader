@@ -183,7 +183,7 @@ jobs:
             adb install -r "$APK_PATH"
             adb shell am start -n app.aryanzz.tube/.MainActivity
             sleep 8
-            python3 integrations/aryanzz-tube/scripts/emulator-smoke.py
+            timeout 240s python3 integrations/aryanzz-tube/scripts/emulator-smoke.py
             adb logcat -d -s AndroidRuntime:E | tee /tmp/aryanzz-tube-logcat.txt
             ! grep -q "FATAL EXCEPTION" /tmp/aryanzz-tube-logcat.txt
             adb shell pidof app.aryanzz.tube

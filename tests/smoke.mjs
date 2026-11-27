@@ -1465,6 +1465,9 @@ try{
     globalThis.fetch=async(input,init={})=>{
       const url=new URL(typeof input==="string"?input:input.url);
       apiCalls.push(url);
+      if(url.hostname==="youtube.googleapis.com"&&url.pathname==="/youtube/v3/videos"&&url.searchParams.get("chart")==="mostPopular"){
+        throw new Error("simulated transient connection failure on primary Google API hostname");
+      }
       if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/videos"&&url.searchParams.get("chart")==="mostPopular"){
         assert.equal(url.searchParams.get("key"),"test-youtube-key");
         assert.equal(url.searchParams.get("regionCode"),"ID");
@@ -1515,6 +1518,7 @@ try{
     assert.deepEqual(nextHomeData.results.map(item=>item.id),["LONGVIDEO03"]);
     assert.equal(nextHomeData.continuation,"aryanzz-youtube-data-api:2");
     assert.equal(apiCalls.filter(url=>url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/videos"&&url.searchParams.get("chart")==="mostPopular").length,2);
+    assert.equal(apiCalls.filter(url=>url.hostname==="youtube.googleapis.com"&&url.pathname==="/youtube/v3/videos"&&url.searchParams.get("chart")==="mostPopular").length,2);
     assert.equal(apiCalls.some(url=>url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"),false);
     console.log("✔ YouTube Home feed falls back to low-quota Most Popular Data API, excludes Shorts/non-embeddable videos, and paginates by category");
   }finally{
