@@ -121,7 +121,36 @@
   }
   throw Error("Format belum didukung. Gunakan PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, atau file teks/kode. Untuk format WPS lama (.wps), ekspor ke DOCX dahulu.");
  }
- const api=Object.freeze({parse,xmlText});
+ async function parseMany(files,options={}){
+  const list=Array.from(files||[]);
+  if(!list.length)throw Error("Pilih minimal satu dokumen.");
+  if(list.length>5)throw Error("Maksimal 5 dokumen dalam satu pesan.");
+  const totalBytes=list.reduce((sum,file)=>sum+Math.max(0,Number(file?.size)||0),0);
+  if(totalBytes>12*1024*1024)throw Error("Total ukuran beberapa dokumen maksimal 12 MB.");
+  if(list.length===1)return parse(list[0],options);
+  if(list.some(file=>extOf(file?.name)==="pdf"))
+   throw Error("PDF dilampirkan satu per permintaan. Kirim PDF secara terpisah; beberapa dokumen Office/teks bisa dianalisis bersama.");
+  const parsed=[];
+  const onProgress=typeof options?.onProgress==="function"?options.onProgress:()=>{};
+  for(let index=0;index<list.length;index++){
+   const file=list[index];
+   const item=await parse(file,{onProgress:event=>{
+    const value=typeof event?.value==="number"&&Number.isFinite(event.value)
+     ?Math.round((index+event.value/100)/list.length*100):null;
+    try{onProgress({...event,message:"Dokumen "+(index+1)+"/"+list.length+" · "+file.name+": "+String(event?.message||"Memproses"),value})}catch{}
+   }});
+   if(item.base64)throw Error("PDF dilampirkan satu per permintaan.");
+   parsed.push(item);
+  }
+  const content=parsed.map(item=>"[FILE: "+item.name+"]\n"+item.content).join("\n\n");
+  if(content.length>MAX_TEXT)
+   throw Error("Gabungan dokumen melebihi 12.000 karakter. Pilih lebih sedikit file atau kirim dalam beberapa pesan.");
+  const result={name:parsed.length+" dokumen",content,mimeType:"text/plain",
+   sourceFiles:parsed.map(item=>({name:item.name,mimeType:item.mimeType}))};
+  try{onProgress({stage:"ready",message:parsed.length+" dokumen siap dianalisis AI",value:100})}catch{}
+  return result;
+ }
+ const api=Object.freeze({parse,parseMany,xmlText});
  if(root)root.ARYANZZDocumentImport=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
