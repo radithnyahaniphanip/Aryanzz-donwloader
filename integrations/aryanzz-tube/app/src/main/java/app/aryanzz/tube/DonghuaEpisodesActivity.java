@@ -164,7 +164,10 @@ public class DonghuaEpisodesActivity extends Activity {
                 if (episodes != null) {
                     for (int i = 0; i < episodes.length(); i++) {
                         JSONObject episode = episodes.optJSONObject(i);
-                        if (episode == null || !episode.optBoolean("embeddable", false)) continue;
+                        // Keep every catalog episode visible, including premium or
+                        // region-limited entries. Availability is shown on the card;
+                        // it must not silently remove the episode from the season.
+                        if (episode == null) continue;
                         episodeItems.add(episode);
                     }
                 }
@@ -451,8 +454,14 @@ public class DonghuaEpisodesActivity extends Activity {
         if ("Bilibili".equalsIgnoreCase(episode.optString("provider"))) {
             String target = episode.optString("embedUrl", "");
             if (!target.startsWith("https://player.bilibili.com/")) {
-                android.widget.Toast.makeText(this, "Pemutar episode belum tersedia.", android.widget.Toast.LENGTH_SHORT).show();
-                return;
+                // Restricted/region-limited episodes remain visible and can still
+                // be opened on their official Bilibili page without bypassing access.
+                String officialPage = episode.optString("url", "");
+                if (officialPage.startsWith("https://www.bilibili.com/")) target = officialPage;
+                else {
+                    android.widget.Toast.makeText(this, "Sumber resmi untuk episode ini belum tersedia.", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
             }
             Intent intent = new Intent(this, DonghuaActivity.class);
             intent.putExtra("url", target);
