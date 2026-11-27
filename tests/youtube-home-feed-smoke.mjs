@@ -327,6 +327,59 @@ try {
   assert.equal(pipedFallback.results[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
   assert.equal(pipedFallback.results[0].durationSeconds, 754);
 
+  // A continuation should request the next topic with bounded provider
+  // fan-out; do not launch three topic searches at once against public mirrors.
+  let activePipedContinuation = 0;
+  let maxActivePipedContinuation = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false"
+      || address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://pipedapi.ducks.party/search?")) {
+      activePipedContinuation++;
+      maxActivePipedContinuation = Math.max(maxActivePipedContinuation, activePipedContinuation);
+      const query = new URL(address).searchParams.get("q") || "";
+      await new Promise(resolve => setTimeout(resolve, 10));
+      activePipedContinuation--;
+      return new Response(JSON.stringify({ items: [{
+        type: "stream",
+        title: query === "dokumenter Indonesia lengkap"
+          ? "Dokumenter Indonesia lengkap · Piped continuation"
+          : "Podcast Indonesia Full Episode · Piped continuation",
+        url: "/watch?v=lmnopqrstuv",
+        thumbnail: "https://piped-proxy.ducks.party/vi/lmnopqrstuv/hqdefault.jpg",
+        uploaderName: "Podcast Indonesia",
+        duration: 754
+      }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (/^https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i.test(address)
+      || /^https:\/\/(?:inv\.|invidious\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response(JSON.stringify({ success: false }), { status: 503 });
+    }
+    throw new Error("Unexpected Piped continuation request: " + address);
+  };
+  const pipedContinuationResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A1%3A1"
+  ));
+  const pipedContinuation = await pipedContinuationResponse.json();
+  assert.equal(pipedContinuationResponse.status, 200);
+  assert.equal(pipedContinuation.ok, true);
+  assert.equal(pipedContinuation.query, "dokumenter Indonesia lengkap");
+  assert.equal(pipedContinuation.results[0].title, "Dokumenter Indonesia lengkap · Piped continuation");
+  assert.equal(maxActivePipedContinuation, 1, "Continuation should not fan out across multiple topic searches simultaneously");
+
   // Cache a known-good page, force the normal cache to miss and all providers
   // to fail, then verify that the stale page is returned with HTTP 200.
   const cacheEntries = new Map();
