@@ -3,19 +3,41 @@ import assert from "node:assert/strict";
 const base = (process.env.WORKER_URL || "https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/$/, "");
 const timeout = () => AbortSignal.timeout(20000);
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 async function getJson(path, label) {
-  const response = await fetch(base + path, {
-    cache: "no-store",
-    signal: timeout(),
-    headers: { accept: "application/json" }
-  });
-  const raw = await response.text();
-  let payload;
-  try { payload = JSON.parse(raw); }
-  catch { throw new Error(label + " did not return JSON (HTTP " + response.status + "): " + raw.slice(0, 220)); }
-  assert.equal(response.status, 200, label + " failed: " + JSON.stringify(payload).slice(0, 260));
-  assert.equal(payload?.ok, true, label + " returned ok=false: " + JSON.stringify(payload).slice(0, 260));
-  return payload;
+  let lastNetworkError = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let response;
+    try {
+      response = await fetch(base + path, {
+        cache: "no-store",
+        signal: timeout(),
+        headers: { accept: "application/json" }
+      });
+    } catch (error) {
+      lastNetworkError = error;
+      if (attempt === 3) throw new Error(label + " network request failed after retries: " + String(error?.message || error));
+      await sleep(500 * (attempt + 1));
+      continue;
+    }
+
+    if ([502, 503, 504].includes(response.status) && attempt < 3) {
+      lastNetworkError = new Error(label + " temporary HTTP " + response.status);
+      await response.body?.cancel().catch(() => {});
+      await sleep(500 * (attempt + 1));
+      continue;
+    }
+
+    const raw = await response.text();
+    let payload;
+    try { payload = JSON.parse(raw); }
+    catch { throw new Error(label + " did not return JSON (HTTP " + response.status + "): " + raw.slice(0, 220)); }
+    assert.equal(response.status, 200, label + " failed: " + JSON.stringify(payload).slice(0, 260));
+    assert.equal(payload?.ok, true, label + " returned ok=false: " + JSON.stringify(payload).slice(0, 260));
+    return payload;
+  }
+  throw lastNetworkError || new Error(label + " failed after bounded retries.");
 }
 
 function isYoutubeVideo(item) {
