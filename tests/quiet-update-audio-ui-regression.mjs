@@ -26,6 +26,7 @@ assert.ok(!updates.includes("function showNotice(version)"),"Update flow no long
 assert.ok(!updates.includes("announcePublishedRelease"),"Published release notes do not create a home-screen popup");
 assert.ok(notifications.includes('n.action?.type==="update-install"'),"Notification cards display the install action");
 assert.ok(notifications.includes("Pasang pembaruan"),"The notification center has an install button");
+assert.ok(updates.includes('new CustomEvent("aryanzz:update-installed"')&&notifications.includes('window.addEventListener("aryanzz:update-installed"'),"Installed updates remove their stale notification action");
 
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title search mounts the inline audio player");
 assert.ok(titleSearch.includes('void window.ARYANZZAudioMP3?.downloadSmart?.({'),"Title search sends MP3 requests through the verified audio job");
