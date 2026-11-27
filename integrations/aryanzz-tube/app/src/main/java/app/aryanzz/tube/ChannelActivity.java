@@ -460,6 +460,18 @@ public class ChannelActivity extends Activity {
             videoHeadingAdded = true;
         }
         int added = 0;
+        if (shorts) {
+            // Channel Shorts use the same single-column vertical poster layout as
+            // the dedicated Shorts tab; never squeeze them into two half-width cards.
+            for (JSONObject item : items) {
+                if (item == null) continue;
+                contentGrid.addView(videoTile(item), lp(-1, -2));
+                View spacer = new View(this);
+                contentGrid.addView(spacer, lp(1, dp(13)));
+                added++;
+            }
+            return added;
+        }
         for (int i = 0; i < items.size(); i += 2) {
             LinearLayout line = new LinearLayout(this);
             line.setGravity(Gravity.TOP);
@@ -489,10 +501,11 @@ public class ChannelActivity extends Activity {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
         ImageView image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setBackground(shape(CARD_ALT, LINE, 12));
-        int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(40)) / 2);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackground(shape(Color.BLACK, LINE, 12));
         boolean shortTile = "shorts".equals(activeTab) || "shorts".equalsIgnoreCase(video.optString("kind"));
+        int availableWidth = getResources().getDisplayMetrics().widthPixels - dp(shortTile ? 30 : 40);
+        int tileWidth = Math.max(dp(120), shortTile ? availableWidth : availableWidth / 2);
         int mediaHeight = shortTile
                 ? Math.round(tileWidth * 16f / 9f) : Math.round(tileWidth * 9f / 16f);
         tile.addView(image, lp(-1, mediaHeight));
