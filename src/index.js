@@ -4328,7 +4328,7 @@ export async function youtubeHomeFeed(request, env = {}){
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
   if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
     const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
-    if(!pageToken||pageToken.length>1000||/[\\u0000-\\u001f]/.test(pageToken))
+    if(!pageToken||pageToken.length>1000||pageToken.split("").some(char=>char.charCodeAt(0)<32))
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
     const dataApiPage=await youtubeDataApiHomeFeed(env,pageToken,requestUrl.origin);
     if(dataApiPage)return json(dataApiPage);
