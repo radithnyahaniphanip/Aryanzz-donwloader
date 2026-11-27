@@ -141,7 +141,7 @@ assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir unt
   "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
-assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
+assert.ok(app.includes('private void showProfile()') && app.includes("TONTONAN") && app.includes("TERSIMPAN") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the premium account workspace, activity stats and working daily reward");
 assert.ok(!app.includes('addHubTile(third, "✦", "Studio"')
   && !app.includes('addHubTile(fourth, "▦", "Jadwal"')
   && app.includes('startActivity(new Intent(this, DonghuaScheduleActivity.class))'),
