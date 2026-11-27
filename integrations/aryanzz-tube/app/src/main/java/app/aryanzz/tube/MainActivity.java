@@ -841,7 +841,8 @@ public class MainActivity extends ComponentActivity {
         if (shortsMoreLoading) {
             body.addView(label("Memuat Shorts berikutnya…", 11, secondaryText(), false), lp(-1, 34));
         } else if (!shortsContinuation.isEmpty()) {
-            body.addView(action("Muat Shorts berikutnya", surface(), accent(), this::loadMoreShortsFeed), lp(-1, 42));
+            String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi";
+            body.addView(action(moreLabel, surface(), accent(), this::loadMoreShortsFeed), lp(-1, 42));
         }
     }
 
@@ -3017,7 +3018,9 @@ public class MainActivity extends ComponentActivity {
                 for (Video video : results) {
                     if (video.id != null && seen.add(video.id)) shortsVideos.add(video);
                 }
-                shortsContinuation = pageToken.equals(finalContinuation) ? "" : finalContinuation;
+                shortsContinuation = finalError.isEmpty()
+                        ? (pageToken.equals(finalContinuation) ? "" : finalContinuation)
+                        : pageToken;
                 shortsError = finalError;
                 shortsMoreLoading = false;
                 if ("shorts".equals(currentTab)) {
