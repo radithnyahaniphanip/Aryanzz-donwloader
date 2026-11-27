@@ -724,3 +724,8 @@ const episodeLoader = donghuaEpisodes.slice(episodeLoaderStart, episodeLoaderEnd
 assert.ok(episodeLoaderStart >= 0 && episodeLoaderEnd > episodeLoaderStart
   && !episodeLoader.includes('!episode.optBoolean("embeddable", false)'),
   "Episode catalog must not silently hide region-limited or premium entries");
+
+assert.ok(donghuaApi.includes("function completeEpisodeCatalog") &&
+  donghuaApi.includes("Sumber resmi belum ditemukan") &&
+  donghuaApi.includes('availability: "source_not_found"'),
+  "Anime and Donghua detail must retain the declared episode count and mark missing official sources honestly");
