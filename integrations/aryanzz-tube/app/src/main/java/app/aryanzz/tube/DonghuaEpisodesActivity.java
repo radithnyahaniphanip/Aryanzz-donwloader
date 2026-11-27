@@ -373,6 +373,11 @@ public class DonghuaEpisodesActivity extends Activity {
         String episodeUrl = episode.optString("url", "");
         String embedUrl = episode.optString("embedUrl", "");
         String thumbnailValue = episode.optString("thumbnail", "").trim();
+        boolean hasOfficialTarget = videoId.matches("[A-Za-z0-9_-]{11}")
+                || episodeUrl.startsWith("https://www.bilibili.com/")
+                || embedUrl.startsWith("https://player.bilibili.com/");
+        if (!hasOfficialTarget) channel = "Sumber resmi belum ditemukan";
+        else if (episode.optBoolean("requiresLogin", false)) channel = channel + " · akses akun/wilayah";
 
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -385,19 +390,20 @@ public class DonghuaEpisodesActivity extends Activity {
         media.setBackground(shape(CARD_ALT, 0, 10));
         media.setClipToOutline(true);
         ImageView image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(Color.BLACK);
         image.setBackground(episodeFallbackBackground(number, title));
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if (!thumbnailValue.isEmpty()) loadImage(thumbnailValue, image);
 
-        TextView episodeBadge = label(number.isEmpty() ? "VIDEO" : "EP " + number, 11, Color.WHITE, true);
+        TextView episodeBadge = label(!hasOfficialTarget ? "SUMBER BELUM ADA" : (number.isEmpty() ? "VIDEO" : "EP " + number), 10, Color.WHITE, true);
         episodeBadge.setGravity(Gravity.CENTER);
         episodeBadge.setPadding(dp(7), dp(4), dp(7), dp(4));
         episodeBadge.setBackground(shape(Color.argb(205, 7, 12, 22), 0, 7));
         FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(23), Gravity.TOP | Gravity.LEFT);
         badgeLp.setMargins(dp(7), dp(7), 0, 0);
         media.addView(episodeBadge, badgeLp);
-        TextView play = label("▶", 13, Color.WHITE, true);
+        TextView play = label(hasOfficialTarget ? "▶" : "!", 13, Color.WHITE, true);
         play.setGravity(Gravity.CENTER);
         play.setBackground(shape(Color.argb(190, 7, 12, 22), 0, 24));
         media.addView(play, new FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER));
@@ -472,7 +478,12 @@ public class DonghuaEpisodesActivity extends Activity {
             startActivity(intent);
             return;
         }
-        if (!videoId.matches("[A-Za-z0-9_-]{11}")) return;
+        if (!videoId.matches("[A-Za-z0-9_-]{11}")) {
+            android.widget.Toast.makeText(this,
+                    "Episode ini tetap tercatat di katalog, tetapi sumber video resminya belum ditemukan.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("video_id", videoId);
         intent.putExtra("video_title", title);
