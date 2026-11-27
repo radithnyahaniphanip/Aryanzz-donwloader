@@ -602,3 +602,29 @@ assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("play
 
 assert.ok(app.includes("widthPixels - dp(46)") && app.includes("tileWidth * 9f / 16f") && channelActivity.includes('"shorts".equals(activeTab)') && channelActivity.includes("tileWidth * 16f / 9f"), "Long-form video cards must use 16:9 and Shorts cards must use 9:16 proportions");
 assert.ok(channelActivity.includes("appendVideoTiles(longVideos, \"Video\", false)") && channelActivity.includes("appendVideoTiles(shortVideos, \"Shorts\", true)") && channelActivity.includes("shortsHeadingAdded"), "Channel home must show long videos and Shorts in separate sections");
+const homeViewStart = app.indexOf("private void showHome()");
+const homeViewEnd = app.indexOf("\n    private void showShorts()", homeViewStart);
+assert.ok(homeViewStart >= 0 && homeViewEnd > homeViewStart, "Home and Shorts screens must remain separate methods");
+const homeView = app.slice(homeViewStart, homeViewEnd);
+assert.ok(!homeView.includes("addShortsCarousel") && !homeView.includes("addShortsGrid"),
+  "The Home page must contain long-form videos only; Shorts belong to their dedicated page");
+assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("private void loadMoreShortsFeed()")
+  && app.includes('searchPublicVideosPage("#shorts Indonesia", "")')
+  && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
+  "Shorts must have a dedicated page with independent first-page and continuation loading");
+const homeLoaderStart = app.indexOf("private void loadHomeFeedPage(boolean append)");
+const homeLoaderEnd = app.indexOf("\n    private boolean hasLongFormVideos", homeLoaderStart);
+const homeLoader = app.slice(homeLoaderStart, homeLoaderEnd);
+assert.ok(homeLoader.indexOf("loadVideoDurations(parsed)") >= 0
+  && homeLoader.indexOf("if (!append && !hasLongFormVideos(parsed))") > homeLoader.indexOf("loadVideoDurations(parsed)")
+  && homeLoader.includes("loadVideoDurations(fallbackVideos)"),
+  "Home must verify duration metadata before deciding whether a result page contains long-form videos");
+assert.ok(app.includes("scrollX, int scrollY, int oldScrollX, int oldScrollY")
+  && app.includes('else if ("shorts".equals(currentTab))'),
+  "Home and Shorts infinite scrolling must use the vertical scroll offset");
+assert.ok(channelActivity.includes("setOnScrollChangeListener") && channelActivity.includes("autoLoadRequestedToken")
+  && channelActivity.includes("scrollY + view.getHeight()"),
+  "Channel tabs must load subsequent pages automatically when the user scrolls near the bottom");
+assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab)) {'),
+  "Shorts must not leak into the channel Videos tab");
+
