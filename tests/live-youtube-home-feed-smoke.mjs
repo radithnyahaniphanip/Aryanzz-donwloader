@@ -42,7 +42,7 @@ function durationSeconds(item) {
   const raw = item?.durationSeconds ?? item?.duration ?? item?.lengthSeconds;
   if (typeof raw === "number") return raw;
   const value = String(raw || "").trim();
-  if (/^\\d+$/.test(value)) return Number(value);
+  if (/^[0-9]+$/.test(value)) return Number(value);
   const parts = value.split(":").map(Number);
   return parts.length > 1 && parts.every(Number.isFinite)
     ? parts.reduce((total, part) => total * 60 + part, 0) : 0;
@@ -51,7 +51,7 @@ function isShort(item) {
   const url = String(item?.url || "");
   const kind = String(item?.kind || "").toLowerCase();
   const seconds = durationSeconds(item);
-  return item?.isShort === true || kind === "shorts" || /\\/shorts\\//i.test(url)
+  return item?.isShort === true || kind === "shorts" || url.toLowerCase().includes("/shorts/")
     || (seconds > 0 && seconds <= 180);
 }
 assert.ok(feed.results.every(item => !isShort(item)),
