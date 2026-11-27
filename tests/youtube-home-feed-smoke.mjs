@@ -191,14 +191,14 @@ try {
   globalThis.fetch = async (url, options = {}) => {
     const address = String(url);
     if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
-      const shortClip = makeVideo("shortclip123", "Fifteen second clip");
+      const shortClip = makeVideo("shortclip12", "Fifteen second clip");
       shortClip.videoRenderer.lengthText = { simpleText: "0:15" };
       const shortsRenderer = {
         reelItemRenderer: {
-          videoId: "shortreel123",
+          videoId: "shortreel12",
           title: { simpleText: "Shorts-only browse result" },
           lengthText: { simpleText: "0:20" },
-          thumbnail: { thumbnails: [{ url: "https://i.ytimg.com/vi/shortreel123/hqdefault.jpg", width: 480 }] }
+          thumbnail: { thumbnails: [{ url: "https://i.ytimg.com/vi/shortreel12/hqdefault.jpg", width: 480 }] }
         }
       };
       return new Response(JSON.stringify({
@@ -211,7 +211,7 @@ try {
     if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
       const payload = JSON.parse(options.body);
       const results = payload.query === "podcast Indonesia full episode"
-        ? [makeVideo("longvid12345", "Podcast Indonesia Full Episode")]
+        ? [makeVideo("longvid1234", "Podcast Indonesia Full Episode")]
         : [];
       return new Response(JSON.stringify({
         contents: { twoColumnSearchResultsRenderer: { primaryContents: {
