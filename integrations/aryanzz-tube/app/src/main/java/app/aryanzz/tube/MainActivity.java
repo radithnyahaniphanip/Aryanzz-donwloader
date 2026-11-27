@@ -2583,12 +2583,12 @@ public class MainActivity extends ComponentActivity {
         LinearLayout chips = row();
         String[][] categories = new String[][]{
                 {"Untukmu", "video populer Indonesia"},
+                {"Shorts", "#shorts Indonesia"},
                 {"Musik", "musik Indonesia terbaru"},
                 {"Gaming", "gameplay Indonesia"},
                 {"Film", "trailer film terbaru"},
                 {"Belajar", "video edukasi Indonesia"},
-                {"Olahraga", "highlight olahraga"},
-                {"Shorts", "#shorts Indonesia"}
+                {"Olahraga", "highlight olahraga"}
         };
         for (String[] category : categories) {
             Runnable click = "Shorts".equals(category[0])
