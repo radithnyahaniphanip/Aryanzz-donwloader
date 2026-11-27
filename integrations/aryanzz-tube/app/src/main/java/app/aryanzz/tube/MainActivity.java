@@ -2861,9 +2861,9 @@ public class MainActivity extends ComponentActivity {
                         "podcast Indonesia full episode",
                         "dokumenter Indonesia lengkap"
                 };
-                for (String fallbackQuery : fallbackQueries) {
+                for (String candidateQuery : fallbackQueries) {
                     try {
-                        List<Video> fallbackVideos = searchPublicVideos(fallbackQuery);
+                        List<Video> fallbackVideos = searchPublicVideos(candidateQuery);
                         loadVideoDurations(fallbackVideos);
                         if (hasLongFormVideos(fallbackVideos)) {
                             parsed = fallbackVideos;
