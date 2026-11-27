@@ -241,7 +241,10 @@ try {
   const noKeyJson = await detailWithoutKey.json();
   assert.equal(detailWithoutKey.status, 200);
   assert.equal(noKeyJson.streamStatus, "youtube_api_key_required");
-  assert.equal(noKeyJson.episodes.length, 0);
+  assert.equal(noKeyJson.episodes.length, 15, "The catalogue's 15 declared episodes remain visible even without a configured YouTube key.");
+  assert.equal(noKeyJson.count, 0);
+  assert.equal(noKeyJson.episodes[0].number, "1");
+  assert.equal(noKeyJson.episodes[0].availability, "source_not_found");
   assert.equal(noKeyJson.watchProviders[0].site, "Bilibili");
   assert.equal(noKeyJson.officialChannels.length, 4);
 
@@ -252,8 +255,10 @@ try {
   const detailJson = await detailWithKey.json();
   assert.equal(detailWithKey.status, 200);
   assert.equal(detailJson.streamStatus, "ready");
-  assert.equal(detailJson.episodes.length, 1);
+  assert.equal(detailJson.episodes.length, 15);
+  assert.equal(detailJson.count, 1);
   assert.equal(detailJson.episodes[0].videoId, "abcdefghijk");
+  assert.equal(detailJson.episodes[1].availability, "source_not_found");
   assert.equal(detailJson.episodes[0].channel, "Made By Bilibili");
   assert.equal(detailJson.episodes[0].embeddable, true);
   assert.equal(detailJson.episodes[0].duration, "23:15");
@@ -265,7 +270,8 @@ try {
   const legacySecretJson = await detailWithLegacySecretName.json();
   assert.equal(detailWithLegacySecretName.status, 200);
   assert.equal(legacySecretJson.streamStatus, "ready");
-  assert.equal(legacySecretJson.episodes.length, 1, "Existing YOUTUBE_DATA_API_KEY secret must enable official episode search");
+  assert.equal(legacySecretJson.episodes.length, 15, "Existing YOUTUBE_DATA_API_KEY secret must enable official episode search and retain the declared catalog count.");
+  assert.equal(legacySecretJson.count, 1);
 
   const scheduleResponse = await handleDonghuaApi(new Request("https://worker.test/api/donghua/schedule"));
   const scheduleJson = await scheduleResponse.json();
