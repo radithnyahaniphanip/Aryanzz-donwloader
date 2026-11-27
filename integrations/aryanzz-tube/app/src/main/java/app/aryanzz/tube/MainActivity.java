@@ -784,29 +784,29 @@ public class MainActivity extends ComponentActivity {
         sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.");
         addCategoryChips();
 
-        if (homeLoading && homeVideos.isEmpty()) {
+        if (!homeVideos.isEmpty()) {
+            addFeaturedVideo(homeVideos.get(0));
+        } else if (homeLoading) {
             notice("Menyiapkan beranda", "Sedang mengambil rekomendasi video dari YouTube.");
-        } else if (homeVideos.isEmpty()) {
+        } else if (shortsVideos.isEmpty()) {
             notice("Video belum tersedia", statusMessage.isEmpty()
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
-        } else {
-            addFeaturedVideo(homeVideos.get(0));
-            if (!shortsVideos.isEmpty()) {
-                sectionTitle("Shorts", "Video vertikal pilihan · geser ke samping");
-                addShortsCarousel(shortsVideos);
-            } else if (shortsLoading) {
-                body.addView(label("Menyiapkan Shorts…", 11, secondaryText(), false), lp(-1, 28));
-            }
-            if (homeVideos.size() > 1) {
-                sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
-                addVideoList(homeVideos.subList(1, homeVideos.size()));
-            }
-            if (homeMoreLoading) {
-                body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
-            }
         }
 
+        if (!shortsVideos.isEmpty()) {
+            sectionTitle("Shorts", "Video vertikal pilihan · geser ke samping");
+            addShortsCarousel(shortsVideos);
+        } else if (shortsLoading) {
+            body.addView(label("Menyiapkan Shorts…", 11, secondaryText(), false), lp(-1, 28));
+        }
+        if (homeVideos.size() > 1) {
+            sectionTitle("Untuk kamu", "Rekomendasi video lainnya");
+            addVideoList(homeVideos.subList(1, homeVideos.size()));
+        }
+        if (homeMoreLoading) {
+            body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+        }
     }
 
     private void showSearch() {
