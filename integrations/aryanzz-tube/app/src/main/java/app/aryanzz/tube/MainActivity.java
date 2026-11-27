@@ -150,6 +150,7 @@ public class MainActivity extends ComponentActivity {
     private String donghuaQuery = "";
     private String donghuaGenre = "";
     private String donghuaType = "donghua";
+    private String donghuaSort = "POPULARITY_DESC";
     private String donghuaError = "";
     private EditText donghuaSearchInput;
     private ScrollView mainScroll;
@@ -927,6 +928,32 @@ public class MainActivity extends ComponentActivity {
         typeTabsLp.bottomMargin = dp(8);
         body.addView(typeTabs, typeTabsLp);
 
+        android.widget.HorizontalScrollView sortScroller = new android.widget.HorizontalScrollView(this);
+        sortScroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout sortRow = row();
+        String[][] sortOptions = new String[][]{
+                {"Populer", "POPULARITY_DESC"},
+                {"Trending", "TRENDING_DESC"},
+                {"Terbaru", "START_DATE_DESC"},
+                {"Update", "UPDATED_AT_DESC"}
+        };
+        for (String[] option : sortOptions) {
+            boolean selected = donghuaSort.equals(option[1]);
+            TextView chip = action(option[0], selected ? accent() : surface(),
+                    selected ? Color.WHITE : secondaryText(), () -> {
+                        if (donghuaSort.equals(option[1])) return;
+                        donghuaSort = option[1];
+                        loadDonghuaCatalog(false);
+                    });
+            LinearLayout.LayoutParams chipLp = lp(-2, 34);
+            chipLp.rightMargin = dp(7);
+            sortRow.addView(chip, chipLp);
+        }
+        sortScroller.addView(sortRow);
+        LinearLayout.LayoutParams sortLp = lp(-1, 40);
+        sortLp.bottomMargin = dp(5);
+        body.addView(sortScroller, sortLp);
+
         android.widget.HorizontalScrollView genreScroller = new android.widget.HorizontalScrollView(this);
         genreScroller.setHorizontalScrollBarEnabled(false);
         LinearLayout genreRow = row();
@@ -1100,6 +1127,7 @@ public class MainActivity extends ComponentActivity {
             String error = "";
             try {
                 String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(donghuaType, "UTF-8") + "&page=" + requestedPage;
+                endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8");
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
                 else if (!genre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(genre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
