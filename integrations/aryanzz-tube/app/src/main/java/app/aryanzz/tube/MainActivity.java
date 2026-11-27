@@ -2636,6 +2636,8 @@ public class MainActivity extends ComponentActivity {
         FrameLayout.LayoutParams playParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
         playParams.setMargins(0, dp(12), dp(12), 0);
         hero.addView(play, playParams);
+        hero.setContentDescription("PILIHAN ARYANZZ · " + video.title + " · " + video.channel + " · Video panjang 16:9");
+        hero.setFocusable(true);
         hero.setOnClickListener(v -> openPlayer(video));
         LinearLayout.LayoutParams p = lp(-1, heroHeight);
         p.bottomMargin = dp(20);
