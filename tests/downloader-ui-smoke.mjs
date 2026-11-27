@@ -29,13 +29,13 @@ assert.ok(
   downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
   downloader.includes("ary-audio-v2") &&
   downloader.includes("ary-audio-v2-play") &&
-  downloader.includes('play.href=info.externalUrl||url.href') &&
+  downloader.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href') &&
   downloader.includes("ary-audio-v2-find") &&
   downloader.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
   downloader.includes('window.ARYANZZAudioMP3.downloadSmart(') &&
   downloader.includes('ary-audio-v2-status') &&
   !downloader.includes('action.disabled=true;action.title="File MP3 tidak disediakan oleh sumber ini."'),
-  "Spotify share links use official playback without fake full-track iframe"
+  "Spotify share links use the official in-page player with separate MP3 controls"
 );
 assert.ok(
   audioResultCss.includes("@media(max-width:520px)") &&
