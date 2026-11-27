@@ -102,7 +102,7 @@ async function testDevice(browser, label, options) {
     assert.equal(downloadResponse.status(), 206, label + ' MP3 download endpoint must support byte-range downloads.');
     assert.match(downloadResponse.headers()['content-type'] || '', /audio\/mpeg/i, label + ' download response must be audio/mpeg.');
     assert.match(downloadResponse.headers()['content-disposition'] || '', /^attachment;/i, label + ' download response must instruct Chrome to download, not display inline.');
-    const downloadButton = await page.evaluate(() => {
+    const downloadButton = await page.evaluate((url) => {
       const button = document.createElement('button');
       button.id = 'qa-download-mp3';
       button.type = 'button';
@@ -110,7 +110,7 @@ async function testDevice(browser, label, options) {
       button.style.cssText = 'position:fixed;top:12px;left:12px;z-index:2147483647;padding:14px;background:#176b43;color:white;border:0;border-radius:10px';
       button.addEventListener('click', () => {
         const link = document.createElement('a');
-        link.href = downloadUrl;
+        link.href = url;
         link.download = 'ARYANZZ-Audio-QA.mp3';
         document.body.append(link);
         link.click();
@@ -118,7 +118,7 @@ async function testDevice(browser, label, options) {
       });
       document.body.append(button);
       return button.id;
-    });
+    }, downloadUrl);
     assert.equal(downloadButton, 'qa-download-mp3');
     const downloadEvent = page.waitForEvent('download', { timeout: 30000 });
     await page.locator('#qa-download-mp3').click();
