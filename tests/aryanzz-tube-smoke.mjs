@@ -132,11 +132,12 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")')
+assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
   && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
   && app.includes("SwipeRefreshLayout") && app.includes("refreshHomeFeed()")
-  && app.includes("homeRequestToken") && !app.includes('action("Muat ulang beranda"'),
-  "Home must retain an infinite paginated feed and use pull-to-refresh without a reload button");
+  && app.includes("homeRequestToken") && app.includes("scrollY + view.getHeight()")
+  && !app.includes('action("Muat ulang beranda"'),
+  "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
@@ -159,14 +160,15 @@ assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian You
 assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
 const homeStart = app.indexOf("private void showHome()");
-const homeEnd = app.indexOf("private void showSearch()", homeStart);
+const homeEnd = app.indexOf("private void showShorts()", homeStart);
 const homeCode = app.slice(homeStart, homeEnd);
 const searchStart = app.indexOf("private void runSearch(String query)");
 const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
-assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && homeCode.includes("if (!shortsVideos.isEmpty())"), "Home must still render Shorts when the long-form feed is empty");
-assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("boolean hasLongForm = false") && app.includes('searchPublicVideos("video populer Indonesia")'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
+assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
+assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("hasLongFormVideos(parsed)") && app.includes('searchPublicVideos("video populer Indonesia")')
+  && app.includes('case "shorts": showShorts(); break;'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
 assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void runSearch(String query)") && !app.includes("channelHub"), "Channel results must be paginated and rendered in the unified YouTube search only");
 assert.ok(app.includes("donghuaSearchInput.setHint(") && app.includes('"Cari judul Anime"') && app.includes('"Cari judul Donghua"') && app.includes("submitDonghuaSearch"), "Anime and Donghua must keep separate catalogue search hints and one shared submit action");
@@ -591,7 +593,12 @@ assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includ
 assert.ok(animePlayer.includes("showSubtitles") && animePlayer.includes("C.TRACK_TYPE_TEXT") && animePlayer.includes("getCurrentTracks()"), "Native media must expose actual available subtitle and video tracks");
 assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePosition()") && donghuaEpisodes.includes("Lanjut menonton"), "Playback position must survive reopening an episode");
 
-assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))') && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()") && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"), "Shorts must open in an immersive vertical player while long videos retain a 16:9 player");
+assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))')
+  && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()")
+  && player.includes("setRequestedOrientation(isShorts") && player.includes("SCREEN_ORIENTATION_SENSOR_PORTRAIT")
+  && player.includes("SCREEN_ORIENTATION_SENSOR_LANDSCAPE") && player.includes("onConfigurationChanged(Configuration newConfig)")
+  && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"),
+  "Shorts must lock to portrait and long videos must rotate to landscape with a 16:9 player");
 assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
 assert.ok(app.includes('"null".equalsIgnoreCase(thumbnail.trim())') && app.includes('"undefined".equalsIgnoreCase(thumbnail.trim())') && app.includes('/hqdefault.jpg'), "Null Shorts thumbnails must fall back to a video-ID thumbnail");
 assert.ok(app.includes('durationSeconds > 0 && durationSeconds <= 180'), "Videos up to three minutes must be classified into the dedicated Shorts feed");
@@ -602,3 +609,32 @@ assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("play
 
 assert.ok(app.includes("widthPixels - dp(46)") && app.includes("tileWidth * 9f / 16f") && channelActivity.includes('"shorts".equals(activeTab)') && channelActivity.includes("tileWidth * 16f / 9f"), "Long-form video cards must use 16:9 and Shorts cards must use 9:16 proportions");
 assert.ok(channelActivity.includes("appendVideoTiles(longVideos, \"Video\", false)") && channelActivity.includes("appendVideoTiles(shortVideos, \"Shorts\", true)") && channelActivity.includes("shortsHeadingAdded"), "Channel home must show long videos and Shorts in separate sections");
+const homeViewStart = app.indexOf("private void showHome()");
+const homeViewEnd = app.indexOf("\n    private void showShorts()", homeViewStart);
+assert.ok(homeViewStart >= 0 && homeViewEnd > homeViewStart, "Home and Shorts screens must remain separate methods");
+const homeView = app.slice(homeViewStart, homeViewEnd);
+assert.ok(!homeView.includes("addShortsCarousel") && !homeView.includes("addShortsGrid"),
+  "The Home page must contain long-form videos only; Shorts belong to their dedicated page");
+assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("private void loadMoreShortsFeed()")
+  && app.includes('searchPublicVideosPage("#shorts Indonesia", "")')
+  && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
+  "Shorts must have a dedicated page with independent first-page and continuation loading");
+assert.ok(app.includes('String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi"')
+  && app.includes("shortsContinuation = finalError.isEmpty()"),
+  "Shorts pagination must retain its cursor and offer retry when a continuation request fails");
+const homeLoaderStart = app.indexOf("private void loadHomeFeedPage(boolean append)");
+const homeLoaderEnd = app.indexOf("\n    private boolean hasLongFormVideos", homeLoaderStart);
+const homeLoader = app.slice(homeLoaderStart, homeLoaderEnd);
+assert.ok(homeLoader.indexOf("loadVideoDurations(parsed)") >= 0
+  && homeLoader.indexOf("if (!append && !hasLongFormVideos(parsed))") > homeLoader.indexOf("loadVideoDurations(parsed)")
+  && homeLoader.includes("loadVideoDurations(fallbackVideos)"),
+  "Home must verify duration metadata before deciding whether a result page contains long-form videos");
+assert.ok(app.includes("scrollX, int scrollY, int oldScrollX, int oldScrollY")
+  && app.includes('else if ("shorts".equals(currentTab))'),
+  "Home and Shorts infinite scrolling must use the vertical scroll offset");
+assert.ok(channelActivity.includes("setOnScrollChangeListener") && channelActivity.includes("autoLoadRequestedToken")
+  && channelActivity.includes("scrollY + view.getHeight()"),
+  "Channel tabs must load subsequent pages automatically when the user scrolls near the bottom");
+assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab)) {'),
+  "Shorts must not leak into the channel Videos tab");
+
