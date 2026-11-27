@@ -595,3 +595,4 @@ assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") &
 assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("playlistItems"') && worker.includes('api("playlists"'), "Channel browsing must support official paginated uploads and playlists");
 
 assert.ok(app.includes("widthPixels - dp(46)") && app.includes("tileWidth * 9f / 16f") && channelActivity.includes('"shorts".equals(activeTab)') && channelActivity.includes("tileWidth * 16f / 9f"), "Long-form video cards must use 16:9 and Shorts cards must use 9:16 proportions");
+assert.ok(channelActivity.includes("appendVideoTiles(longVideos, \"Video\", false)") && channelActivity.includes("appendVideoTiles(shortVideos, \"Shorts\", true)") && channelActivity.includes("shortsHeadingAdded"), "Channel home must show long videos and Shorts in separate sections");
