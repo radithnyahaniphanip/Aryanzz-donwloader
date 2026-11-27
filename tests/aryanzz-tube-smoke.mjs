@@ -166,6 +166,7 @@ const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
 assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && homeCode.includes("if (!shortsVideos.isEmpty())"), "Home must still render Shorts when the long-form feed is empty");
+assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("boolean hasLongForm = false") && app.includes('searchPublicVideos("video populer Indonesia")'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
 assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void runSearch(String query)") && !app.includes("channelHub"), "Channel results must be paginated and rendered in the unified YouTube search only");
 assert.ok(app.includes("donghuaSearchInput.setHint(") && app.includes('"Cari judul Anime"') && app.includes('"Cari judul Donghua"') && app.includes("submitDonghuaSearch"), "Anime and Donghua must keep separate catalogue search hints and one shared submit action");
@@ -592,6 +593,7 @@ assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePo
 
 assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))') && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()") && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"), "Shorts must open in an immersive vertical player while long videos retain a 16:9 player");
 assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
+assert.ok(app.includes('"null".equalsIgnoreCase(thumbnail.trim())') && app.includes('"undefined".equalsIgnoreCase(thumbnail.trim())') && app.includes('/hqdefault.jpg'), "Null Shorts thumbnails must fall back to a video-ID thumbnail");
 
 assert.ok(worker.includes("youtubeChannelApiPage") && worker.includes('api("playlistItems"') && worker.includes('api("playlists"'), "Channel browsing must support official paginated uploads and playlists");
 

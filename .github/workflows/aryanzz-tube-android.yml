@@ -211,7 +211,7 @@ jobs:
             --arg versionName "ARYANZZ Tube $VERSION_NAME" \
             --arg apkUrl "$APK_URL" \
             --arg sha256 "$SHA256" \
-            --arg releaseNotes "Version-Code: $VERSION_CODE - Beranda memisahkan video panjang 16:9 dan Shorts vertikal; Shorts diputar layar penuh; pencarian YouTube menggabungkan video dan channel; halaman channel mendukung pagination video dan playlist; thumbnail, durasi, dan animasi diperbaiki." \
+            --arg releaseNotes "Version-Code: $VERSION_CODE - Beranda memisahkan video panjang 16:9 dan Shorts vertikal; Shorts dimuat mandiri dan video panjang memiliki fallback; Shorts diputar layar penuh; thumbnail Shorts memiliki fallback; pencarian YouTube menggabungkan video dan channel; halaman channel mendukung pagination video dan playlist; durasi, metadata, dan animasi diperbaiki." \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --argjson versionCode "$VERSION_CODE" \
             '{ok:true,available:true,versionCode:$versionCode,versionName:$versionName,apkUrl:$apkUrl,sha256:$sha256,releaseNotes:$releaseNotes,publishedAt:$publishedAt}' \
