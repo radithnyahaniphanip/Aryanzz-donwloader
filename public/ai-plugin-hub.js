@@ -155,6 +155,11 @@
   const el=$("aryAiPluginInfo");if(el)el.textContent=message;
  }
  function openNative(item){
+  if(item.action==="tube-maintenance"){
+   toggle(false);
+   window.ARYANZZShowTubeMaintenance?.();
+   return;
+  }
   const validModes=["chat","image","video","voice","music"];
   const mode=$("aryAiMode"),prompt=$("aryAiPrompt");
   if(!mode||!prompt)return info("Percakapan ARYANZZ belum siap.");
