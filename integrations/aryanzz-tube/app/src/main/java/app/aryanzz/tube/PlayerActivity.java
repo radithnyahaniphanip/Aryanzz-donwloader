@@ -610,7 +610,7 @@ public class PlayerActivity extends Activity {
                             .putString("tube_report_" + videoId, reason)
                             .putLong("tube_report_time_" + videoId, System.currentTimeMillis()).apply();
                     new AlertDialog.Builder(this).setTitle("Laporan dicatat")
-                            .setMessage("Alasan "" + reason + "" disimpan sebagai laporan lokal ARYANZZ. Laporan ini belum dikirim ke YouTube.")
+                            .setMessage("Alasan \\"" + reason + "\\" disimpan sebagai laporan lokal ARYANZZ. Laporan ini belum dikirim ke YouTube.")
                             .setPositiveButton("Tutup", null).show();
                 }).show();
     }
