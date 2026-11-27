@@ -1361,8 +1361,8 @@ try{
       if(retryCalls===1)return new Response("forbidden",{status:403});
       assert.equal(init.headers?.referer,"https://inv.nadeko.net/");
       assert.equal(init.headers?.origin,"https://inv.nadeko.net");
-      assert.equal(init.headers?.range,"bytes=0-0");
-      return new Response(new Uint8Array([1]),{status:206,headers:{"content-type":"video/mp4","content-length":"1","content-range":"bytes 0-0/4","accept-ranges":"bytes"}});
+      assert.equal(init.headers?.range,"bytes=0-15");
+      return new Response(new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0]),{status:206,headers:{"content-type":"video/mp4","content-length":"16","content-range":"bytes 0-15/24","accept-ranges":"bytes"}});
     };
     const retryUrl="https://aryanzz.example/api/youtube/hybrid/file?url="+encodeURIComponent("https://rr1---sn.googlevideo.com/videoplayback?itag=18")+"&ext=mp4&instance="+encodeURIComponent("https://inv.nadeko.net")+"&probe=1";
     const retried=await worker.fetch(new Request(retryUrl),{});
