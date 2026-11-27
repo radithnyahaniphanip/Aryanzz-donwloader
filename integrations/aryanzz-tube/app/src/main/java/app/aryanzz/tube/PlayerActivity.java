@@ -230,7 +230,7 @@ public class PlayerActivity extends Activity {
         primaryActions.setGravity(Gravity.CENTER_VERTICAL);
         saveButton = button(isSaved() ? "✓  Tersimpan" : "＋  Simpan", this::toggleSaved, true);
         primaryActions.addView(saveButton, new LinearLayout.LayoutParams(0, dp(42), 1));
-        likeButton = button(isLikedLocally() ? "♥  Suka" : "♡  Suka", this::toggleLocalLike, false);
+        likeButton = button(isLikedLocally() ? "♥  Suka lokal" : "♡  Suka lokal", this::toggleLocalLike, false);
         LinearLayout.LayoutParams likeParams = new LinearLayout.LayoutParams(0, dp(42), 1);
         likeParams.leftMargin = dp(7);
         primaryActions.addView(likeButton, likeParams);
@@ -438,12 +438,12 @@ public class PlayerActivity extends Activity {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean("tube_local_like_" + videoId, liked).apply();
         if (likeButton != null) likeButton.setText(liked ? "♥  Suka" : "♡  Suka");
-        toast(liked ? "Suka disimpan di perangkat ini." : "Suka lokal dibatalkan.");
+        toast(liked ? "Suka lokal disimpan di perangkat ini; belum mengubah like YouTube." : "Suka lokal dibatalkan.");
     }
 
     private void showMoreActions() {
         String[] actions = new String[]{
-                isLikedLocally() ? "Batal suka" : "Suka",
+                isLikedLocally() ? "Batal suka lokal" : "Suka lokal",
                 "Komentar",
                 "Kualitas video",
                 isSaved() ? "Hapus dari koleksi" : "Simpan ke koleksi",
@@ -603,7 +603,7 @@ public class PlayerActivity extends Activity {
 
     private void showReportDialog() {
         String[] reasons = new String[]{"Spam atau penipuan", "Konten menyesatkan", "Konten tidak pantas", "Masalah pemutaran", "Informasi lain"};
-        new AlertDialog.Builder(this).setTitle("Laporkan video")
+        new AlertDialog.Builder(this).setTitle("Laporkan masalah video")
                 .setItems(reasons, (dialog, which) -> {
                     String reason = reasons[which];
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
