@@ -3244,14 +3244,17 @@ async function socialImageSearch(request){
         return response.ok?parseBingSocialImageResults(await response.text(),scope,request.url,query,allowWeb):[];
       }catch{return []}
     };
-    const buckets=imageSearchPlatforms.map(key=>({platform:key,results:[]}));
+    // Keep public-web discoveries in their own bucket: they are verified by
+    // HTTPS safety + real image signatures, not by a social-platform catalogue ID.
+    const buckets=[...imageSearchPlatforms.map(key=>({platform:key,results:[]})),{platform:"web",results:[]}];
     if(platform==="all"){
       const general=await fetchBing(query,"all",true);
       for(const item of general){
         const key=canonicalPlatformId(item.platform||"");
-        if(!platformSupportsSearchMode(key,"image"))continue;
-        const bucket=buckets.find(entry=>entry.platform===key);
-        if(bucket&&!bucket.results.some(existing=>existing.url===item.url))bucket.results.push({...item,platform:key});
+        const isPublicWeb=key==="web"&&!platformIdForUrl(item.sourceUrl);
+        if(!isPublicWeb&&!platformSupportsSearchMode(key,"image"))continue;
+        const bucket=buckets.find(entry=>entry.platform===(isPublicWeb?"web":key));
+        if(bucket&&!bucket.results.some(existing=>existing.url===item.url))bucket.results.push({...item,platform:isPublicWeb?"web":key});
       }
       // The global Bing Images query already covers every catalogued domain.
       // Probe only a small supplementary batch so a 124-provider catalogue cannot
@@ -3326,7 +3329,11 @@ async function socialImageSearch(request){
         if(results.length>=100)break;
       }
     }
-    const verificationCandidates=results.slice(0,platform==="all"?12:12).filter(item=>platformSupportsSearchMode(platformIdForUrl(item.sourceUrl),"image"));
+    const verificationCandidates=results.slice(0,12).filter(item=>{
+      const sourcePlatform=platformIdForUrl(item.sourceUrl);
+      const isPublicWeb=item.platform==="web"&&!sourcePlatform;
+      return isPublicWeb||platformSupportsSearchMode(sourcePlatform,"image");
+    });
     // Probe the true MIME/signature concurrently; do not mark unchecked images as verified.
     const verifiedImages=(await Promise.all(verificationCandidates.map(item=>verifySocialImageSearchResult(item,request.url)))).filter(Boolean);
     const grouped=verifiedImages.map(item=>({title:item.title||query,sourceUrl:item.sourceUrl,platform:item.platform||platform,verified:true,images:[item]}));
