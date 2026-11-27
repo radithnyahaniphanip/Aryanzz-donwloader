@@ -28,6 +28,7 @@ const parsedMany=await documentImport.parseMany([{name:"one.txt",size:3,type:"te
 assert.equal(parsedMany.sourceFiles.length,2);
 assert.ok(parsedMany.content.includes("[FILE: one.txt]")&&parsedMany.content.includes("[FILE: two.md]"),"The AI context must preserve each source filename");
 assert.equal(multiEvents.at(-1).value,100,"Multi-file intake only completes after all files are extracted");
+await assert.rejects(documentImport.parseMany(Array.from({length:6},(_,index)=>({name:"file"+index+".txt",size:1,type:"text/plain",text:async()=>"x"}))),/Maksimal 5/);
 assert.ok(css.includes(".ary-ai-file-progress")&&css.includes("@keyframes ary-ai-file-progress-sweep"),"Document intake progress must animate while unknown-length reads are running");
 const fileEvents=[];
 const parsedText=await documentImport.parse({name:"notes.txt",size:10,type:"text/plain",text:async()=>"halo dunia"},{onProgress:event=>fileEvents.push(event)});
