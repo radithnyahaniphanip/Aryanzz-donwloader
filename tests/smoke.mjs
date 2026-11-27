@@ -812,12 +812,13 @@ try{
     assert.equal(response.status,200,item.id+" title search should complete");
     const data=await response.json();
     assert.equal(data.results.length,1,item.id+" search should show a provider-verified playable result");
-    assert.equal(data.results[0].verified,true);
-    assert.equal(data.results[0].duration,28);
+    assert.equal(data.results[0].verified,false,"search discovery must not claim media verification before the user selects a result");
+    assert.equal(data.results[0].downloadable,false,"unselected search candidates must not be presented as downloadable");
+    assert.equal(data.results[0].searchOnly,true,"public search discovery must be explicitly marked search-only");
     assert.equal(data.results[0].mediaMode,item.mode);
     assert.equal(data.unavailableCount,0);
   }
-  console.log("✔ All 8 provider-backed non-YouTube title searches verify playable results; AIO-only Reddit and Vimeo remain link-only");
+  console.log("✔ All 8 provider-backed non-YouTube title searches return clearly marked candidates; media is verified only after selection");
 }finally{globalThis.fetch=originalAdditionalSearchFetch;}
 for(const platform of ["reddit","vimeo"]){
   const response=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
