@@ -1324,6 +1324,34 @@ public class MainActivity extends ComponentActivity {
         body.addView(clear, clearParams);
     }
 
+    private void addProfileMenu(String title, String subtitle, Runnable run) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(13), dp(10), dp(11), dp(10));
+        item.setBackground(shape(surface(), LINE, 15));
+
+        LinearLayout copy = column();
+        copy.setGravity(Gravity.CENTER_VERTICAL);
+        copy.addView(label(title, 13, primaryText(), true), lp(-1, 23));
+        if (subtitle != null && !subtitle.trim().isEmpty()) {
+            copy.addView(label(subtitle, 10, secondaryText(), false), lp(-1, 19));
+        }
+        item.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView arrow = label("›", 24, secondaryText(), false);
+        arrow.setGravity(Gravity.CENTER);
+        item.addView(arrow, lp(24, 38));
+        item.setContentDescription(title);
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setOnClickListener(v -> {
+            if (run != null) run.run();
+        });
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.topMargin = dp(7);
+        body.addView(item, params);
+    }
+
     private void addProfileMenuGroup(String[][] entries, Runnable[] actions) {
         if (entries == null || actions == null || entries.length != actions.length) return;
         LinearLayout group = column();
