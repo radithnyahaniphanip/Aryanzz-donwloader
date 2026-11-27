@@ -1285,7 +1285,9 @@ try{
   assert.equal(dynamicInfo.status,200);
   const dynamicData=await dynamicInfo.json();
   assert.equal(dynamicData.providerReady,true);
-  const dynamicHost=new URL(dynamicData.instance).hostname;\n  const dynamicRoot=dynamicHost.replace(/^(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i,"");\n  const dynamicProxy="https://pipedproxy."+dynamicRoot;
+  const dynamicHost=new URL(dynamicData.instance).hostname;
+  const dynamicRoot=dynamicHost.replace(/^(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i,"");
+  const dynamicProxy="https://pipedproxy."+dynamicRoot;
   const dynamicFileUrl="https://aryanzz.example/api/youtube/hybrid/file?url="+encodeURIComponent(dynamicProxy+"/videoplayback?itag=18&sig=test")+"&ext=mp4&title=Dynamic%20Piped&instance="+encodeURIComponent(dynamicData.instance);
   const dynamicFile=await worker.fetch(new Request(dynamicFileUrl),{});
   assert.equal(dynamicFile.status,200,"Dynamic Piped file rejected: "+await dynamicFile.clone().text()+"; trusted API instance="+dynamicData.instance+"; selected media URL="+dynamicProxy);
