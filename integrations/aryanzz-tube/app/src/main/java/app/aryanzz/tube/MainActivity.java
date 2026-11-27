@@ -115,12 +115,6 @@ public class MainActivity extends ComponentActivity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<Video> videos = new ArrayList<>();
     private final List<Channel> channelResults = new ArrayList<>();
-    private final List<Channel> channelHubResults = new ArrayList<>();
-    private String channelHubQuery = "";
-    private String channelHubContinuation = "";
-    private String channelHubError = "";
-    private boolean channelHubLoading = false;
-    private EditText channelHubSearchInput;
     private String videoSearchContinuation = "";
     private String channelSearchContinuation = "";
     private boolean searchMoreLoading = false;
@@ -584,8 +578,6 @@ public class MainActivity extends ComponentActivity {
                 if ("home".equals(currentTab)) {
                     if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
                     else loadMoreSearchResults();
-                } else if ("channelhub".equals(currentTab)) {
-                    loadMoreChannelHub();
                 }
             }
         });
@@ -669,7 +661,6 @@ public class MainActivity extends ComponentActivity {
 
     private void renderTab(String tab) {
         if ("search".equals(tab)) tab = "home";
-        if ("channels".equals(tab)) tab = "channelhub";
         if (!"studio".equals(tab) && studioMotionAnimator != null) {
             studioMotionAnimator.cancel();
             studioMotionAnimator = null;
@@ -701,7 +692,6 @@ public class MainActivity extends ComponentActivity {
         switch (tab) {
             case "hub": showSettingsHub(); break;
             case "donghua": showDonghua(); break;
-            case "channelhub": showChannelHub(); break;
             case "library": showLibrary(); break;
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
@@ -775,156 +765,6 @@ public class MainActivity extends ComponentActivity {
         if (row.getChildCount() > 0) tileLp.leftMargin = dp(9);
         row.addView(tile, tileLp);
         animateEntrance(tile, row.getChildCount() - 1);
-    }
-
-    private void openChannelHub() {
-        renderTab("channelhub");
-        if (channelHubSearchInput != null) {
-            channelHubSearchInput.requestFocus();
-            channelHubSearchInput.post(() -> {
-                InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                if (manager != null) manager.showSoftInput(channelHubSearchInput, InputMethodManager.SHOW_IMPLICIT);
-            });
-        }
-    }
-
-    private void showChannelHub() {
-        sectionTitle("Channel", null);
-        LinearLayout field = row();
-        field.setGravity(Gravity.CENTER_VERTICAL);
-        field.setPadding(dp(12), 0, dp(12), 0);
-        field.setBackground(shape(surface(), LINE, 15));
-        TextView icon = label("⌕", 22, accent(), true);
-        icon.setGravity(Gravity.CENTER);
-        icon.setContentDescription("Jalankan pencarian channel");
-        icon.setClickable(true);
-        icon.setFocusable(true);
-        icon.setOnClickListener(v -> runChannelHubSearch(
-                channelHubSearchInput == null ? "" : channelHubSearchInput.getText().toString().trim()));
-        field.addView(icon, lp(30, 44));
-        channelHubSearchInput = new EditText(this);
-        channelHubSearchInput.setSingleLine(true);
-        channelHubSearchInput.setTextSize(14);
-        channelHubSearchInput.setTextColor(primaryText());
-        channelHubSearchInput.setHintTextColor(secondaryText());
-        channelHubSearchInput.setHint("Nama atau @handle channel");
-        channelHubSearchInput.setContentDescription("Pencarian channel");
-        channelHubSearchInput.setBackgroundColor(Color.TRANSPARENT);
-        channelHubSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        channelHubSearchInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        channelHubSearchInput.setText(channelHubQuery);
-        field.addView(channelHubSearchInput, new LinearLayout.LayoutParams(0, dp(48), 1));
-        bindSearchInput(channelHubSearchInput, () ->
-                runChannelHubSearch(channelHubSearchInput.getText().toString().trim()));
-        LinearLayout.LayoutParams fieldLp = lp(-1, 50);
-        fieldLp.bottomMargin = dp(12);
-        body.addView(field, fieldLp);
-
-        if (channelHubQuery.isEmpty()) {
-            notice("Temukan channel", "Ketik nama channel atau @handle.");
-        } else if (channelHubLoading && channelHubResults.isEmpty()) {
-            notice("Mencari channel", "Sedang memuat hasil…");
-        } else if (channelHubResults.isEmpty()) {
-            notice("Channel tidak ditemukan", channelHubError.isEmpty()
-                    ? "Coba kata kunci lain." : channelHubError);
-        } else {
-            addChannelList(channelHubResults);
-            if (channelHubLoading) body.addView(label("Memuat channel berikutnya…", 11, secondaryText(), false), lp(-1, 30));
-        }
-    }
-
-    private void runChannelHubSearch(String query) {
-        hideKeyboard();
-        channelHubQuery = query == null ? "" : query.trim();
-        channelHubResults.clear();
-        channelHubContinuation = "";
-        channelHubError = "";
-        if (channelHubQuery.isEmpty()) {
-            channelHubLoading = false;
-            renderTab("channelhub");
-            return;
-        }
-        channelHubLoading = true;
-        final String requested = channelHubQuery;
-        renderTab("channelhub");
-        io.execute(() -> {
-            List<Channel> found = new ArrayList<>();
-            String next = "";
-            String error = "";
-            try {
-                JSONObject response = searchPublicChannelsPage(requested, "");
-                found = parsePublicSearchChannels(response);
-                next = response.optString("continuation", "");
-                if ("null".equalsIgnoreCase(next)) next = "";
-            } catch (Exception failure) {
-                error = safeMessage(failure);
-            }
-            final List<Channel> result = found;
-            final String continuation = next;
-            final String failureMessage = error;
-            main.post(() -> {
-                if (!requested.equals(channelHubQuery)) return;
-                channelHubResults.clear();
-                channelHubResults.addAll(result);
-                channelHubContinuation = continuation;
-                channelHubError = failureMessage;
-                channelHubLoading = false;
-                if ("channelhub".equals(currentTab)) renderTab("channelhub");
-            });
-        });
-    }
-
-    private void loadMoreChannelHub() {
-        if (channelHubLoading || channelHubQuery.isEmpty() || channelHubContinuation.isEmpty()) return;
-        channelHubLoading = true;
-        final String requested = channelHubQuery;
-        final String token = channelHubContinuation;
-        final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
-        renderTab("channelhub");
-        if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
-        io.execute(() -> {
-            List<Channel> found = new ArrayList<>();
-            String next = token;
-            String error = "";
-            try {
-                JSONObject response = searchPublicChannelsPage(requested, token);
-                found = parsePublicSearchChannels(response);
-                next = response.optString("continuation", "");
-                if ("null".equalsIgnoreCase(next) || token.equals(next)) next = "";
-            } catch (Exception failure) {
-                error = safeMessage(failure);
-                next = "";
-            }
-            final List<Channel> result = found;
-            final String continuation = next;
-            final String failureMessage = error;
-            main.post(() -> {
-                if (!requested.equals(channelHubQuery)) return;
-                for (Channel item : result) {
-                    boolean exists = false;
-                    for (Channel current : channelHubResults) {
-                        if (current.url.equals(item.url)) { exists = true; break; }
-                    }
-                    if (!exists) channelHubResults.add(item);
-                }
-                channelHubContinuation = continuation;
-                channelHubError = failureMessage;
-                channelHubLoading = false;
-                if ("channelhub".equals(currentTab)) {
-                    renderTab("channelhub");
-                    if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
-                }
-            });
-        });
-    }
-
-    private void sectionTitle(String title, String subtitle) {
-        body.addView(label(title, 22, primaryText(), true), lp(-1, -2));
-        if (subtitle != null && !subtitle.trim().isEmpty()) {
-            TextView sub = label(subtitle, 12, secondaryText(), false);
-            sub.setPadding(0, dp(3), 0, dp(10));
-            body.addView(sub);
-        }
     }
 
     private void showHome() {
@@ -2575,13 +2415,14 @@ public class MainActivity extends ComponentActivity {
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackgroundColor(CARD_ALT);
-        hero.addView(image, new FrameLayout.LayoutParams(-1, dp(206)));
+        int heroHeight = Math.max(dp(150), Math.round((getResources().getDisplayMetrics().widthPixels - dp(36)) * 9f / 16f));
+        hero.addView(image, new FrameLayout.LayoutParams(-1, heroHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
 
         View scrim = new View(this);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 new int[]{Color.argb(238, 4, 8, 16), Color.TRANSPARENT}));
-        hero.addView(scrim, new FrameLayout.LayoutParams(-1, dp(118), Gravity.BOTTOM));
+        hero.addView(scrim, new FrameLayout.LayoutParams(-1, Math.round(heroHeight * 0.58f), Gravity.BOTTOM));
 
         LinearLayout overlay = column();
         overlay.setPadding(dp(15), dp(10), dp(15), dp(13));
@@ -2599,7 +2440,7 @@ public class MainActivity extends ComponentActivity {
         playParams.setMargins(0, dp(12), dp(12), 0);
         hero.addView(play, playParams);
         hero.setOnClickListener(v -> openPlayer(video));
-        LinearLayout.LayoutParams p = lp(-1, 206);
+        LinearLayout.LayoutParams p = lp(-1, heroHeight);
         p.bottomMargin = dp(20);
         body.addView(hero, p);
         animateEntrance(hero, 0);
@@ -2633,7 +2474,9 @@ public class MainActivity extends ComponentActivity {
         ImageView thumb = new ImageView(this);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         thumb.setBackgroundColor(CARD_ALT);
-        media.addView(thumb, new FrameLayout.LayoutParams(-1, dp(104)));
+        int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
+        int mediaHeight = Math.max(dp(68), Math.round(tileWidth * 9f / 16f));
+        media.addView(thumb, new FrameLayout.LayoutParams(-1, mediaHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
 
         if (video.duration != null && !video.duration.isEmpty()) {
@@ -2654,7 +2497,7 @@ public class MainActivity extends ComponentActivity {
         FrameLayout.LayoutParams saveParams = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.RIGHT | Gravity.TOP);
         saveParams.setMargins(0, dp(7), dp(7), 0);
         media.addView(save, saveParams);
-        tile.addView(media, lp(-1, 104));
+        tile.addView(media, lp(-1, mediaHeight));
 
         TextView title = label(video.title, 12, primaryText(), true);
         title.setMaxLines(2);
@@ -2962,7 +2805,7 @@ public class MainActivity extends ComponentActivity {
                 int added = 0;
                 for (Video video : results) {
                     if (video == null || video.id == null || video.id.isEmpty()) continue;
-                    if (video.shorts || parseDurationSeconds(video.duration) <= 180) continue;
+                    if (video.shorts) continue;
                     if (homeVideoIds.add(video.id)) {
                         homeVideos.add(video);
                         added++;
@@ -3004,8 +2847,7 @@ public class MainActivity extends ComponentActivity {
             } catch (Exception ignored) {}
             List<Video> filtered = new ArrayList<>();
             for (Video video : parsed) {
-                int seconds = parseDurationSeconds(video.duration);
-                if (video.shorts && (seconds <= 180)) filtered.add(video);
+                if (video.shorts) filtered.add(video);
             }
             final List<Video> results = filtered;
             main.post(() -> {
@@ -3046,7 +2888,7 @@ public class MainActivity extends ComponentActivity {
             FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(-2, dp(22), Gravity.TOP | Gravity.LEFT);
             badgeLp.setMargins(dp(7), dp(7), 0, 0);
             media.addView(badge, badgeLp);
-            tile.addView(media, lp(118, 190));
+            tile.addView(media, lp(118, 210));
             TextView title = label(video.title, 10, primaryText(), true);
             title.setMaxLines(2);
             title.setPadding(dp(8), dp(7), dp(8), dp(2));

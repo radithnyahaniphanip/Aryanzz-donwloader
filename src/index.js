@@ -4024,6 +4024,9 @@ function youtubeSearchText(value){
   if(typeof value==="string")return value.trim();
   if(!value||typeof value!=="object")return "";
   if(typeof value.simpleText==="string")return value.simpleText.trim();
+  if(typeof value.content==="string")return value.content.trim();
+  if(typeof value.text==="string")return value.text.trim();
+  if(value.text&&typeof value.text==="object")return youtubeSearchText(value.text);
   if(Array.isArray(value.runs))return value.runs.map(run=>String(run?.text||"")).join("").trim();
   return String(value.accessibility?.accessibilityData?.label||"").trim();
 }
@@ -4044,9 +4047,10 @@ function collectYouTubeSearchItems(value,out,seen,depth=0){
     const title=youtubeSearchText(renderer.title||renderer.headline||renderer.overlayMetadata?.primaryText);
     if(/^[A-Za-z0-9_-]{11}$/.test(id)&&title&&!seen.has(id)){
       seen.add(id);
-      const thumbs=Array.isArray(renderer.thumbnail?.thumbnails)?renderer.thumbnail.thumbnails:[];
+      const thumbs=Array.isArray(renderer.thumbnail?.thumbnails)?renderer.thumbnail.thumbnails:
+        Array.isArray(renderer.thumbnail?.sources)?renderer.thumbnail.sources:[];
       const thumbnail=thumbs.slice().sort((a,b)=>(Number(b.width)||0)-(Number(a.width)||0))[0]?.url||null;
-      const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText);
+      const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText||renderer.overlayMetadata?.secondaryText);
       const duration=youtubeSearchDuration(renderer.lengthText||renderer.thumbnailOverlays?.[0]?.thumbnailOverlayTimeStatusRenderer?.text);
       const snippet=[channel,youtubeSearchText(renderer.viewCountText),youtubeSearchText(renderer.publishedTimeText)].filter(Boolean).join(" · ");
       const isShort=!!shortsRenderer||!!renderer.navigationEndpoint?.reelWatchEndpoint||renderer.thumbnailOverlays?.some(x=>x.thumbnailOverlayTimeStatusRenderer?.style==="SHORTS")||false;
@@ -4647,7 +4651,8 @@ export async function youtubeChannelDetail(request,env={}){
       return json({ok:false,error:"Halaman berikutnya pada channel belum dapat dimuat. Coba lagi."},502);
     }
   }
-  const apiFirst=await youtubeChannelApiPage(env,finalPath.match(/^\/channel\/(UC[\w-]+)/i)?.[1]||"",tab,"",handle);
+  const apiFirst=["playlists","live"].includes(tab)
+    ?await youtubeChannelApiPage(env,finalPath.match(/^\/channel\/(UC[\w-]+)/i)?.[1]||"",tab,"",handle):null;
   if(apiFirst&&(tab!=="live"||apiFirst.videos.length))return json({ok:true,...apiFirst,tabs:youtubeChannelTabs(null,apiFirst.channel.url),tab,updatedAt:new Date().toISOString()});
   let htmlData=null;
   let searchResult=null;
@@ -4689,8 +4694,12 @@ export async function youtubeChannelDetail(request,env={}){
   const browseContent=browseData?collectYouTubeChannelContent(browseData):{videos:[],playlists:[],posts:[]};
   const hasBrowseContent=browseContent.videos.length||browseContent.playlists.length||browseContent.posts.length;
   const data=hasBrowseContent?browseData:(htmlData||browseData);
-  if(!data)return json({ok:false,error:"YouTube belum mengembalikan data channel. Coba lagi sebentar."},502);
   const content=hasBrowseContent?browseContent:htmlContent;
+  if(!content.videos.length&&!content.playlists.length&&!content.posts.length){
+    const fallback=await youtubeChannelApiPage(env,channelId||pathChannelId,tab,"",handle);
+    if(fallback)return json({ok:true,...fallback,tabs:youtubeChannelTabs(null,fallback.channel.url),tab,updatedAt:new Date().toISOString()});
+  }
+  if(!data&&!hasBrowseContent)return json({ok:false,error:"YouTube belum mengembalikan data channel. Coba lagi sebentar."},502);
   if(tab==="shorts")content.videos=content.videos.filter(v=>v.kind==="shorts");
   if(tab==="videos")content.videos=content.videos.filter(v=>v.kind!=="shorts");
   const headerData=htmlData||browseData;

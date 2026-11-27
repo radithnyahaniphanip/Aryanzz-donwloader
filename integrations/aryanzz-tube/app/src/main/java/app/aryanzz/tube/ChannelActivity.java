@@ -448,7 +448,10 @@ public class ChannelActivity extends Activity {
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(shape(CARD_ALT, LINE, 12));
-        tile.addView(image, lp(-1, 104));
+        int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(40)) / 2);
+        int mediaHeight = "shorts".equals(activeTab)
+                ? Math.round(tileWidth * 16f / 9f) : Math.round(tileWidth * 9f / 16f);
+        tile.addView(image, lp(-1, mediaHeight));
         String videoKey = video.optString("id", "");
         final String thumbnail = video.optString("thumbnail", "").isEmpty() || "null".equals(video.optString("thumbnail"))
                 ? "https://i.ytimg.com/vi/" + videoKey + "/hqdefault.jpg" : video.optString("thumbnail");
