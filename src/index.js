@@ -3636,6 +3636,35 @@ async function currentHybridInvidiousInstances(){
   hybridInvidiousRegistryAt=Date.now();
   return hybridInvidiousRegistryCache.slice();
 }
+
+// Search-only directory: some healthy public Invidious instances expose a
+// working server-side search API but are intentionally excluded from stream
+// probing. Keep discovery separate so they never become media-download origins.
+const INVIDIOUS_SEARCH_FALLBACK_INSTANCES=["https://yt.chocolatemoo53.com"];
+let hybridInvidiousSearchRegistryCache=null,hybridInvidiousSearchRegistryAt=0;
+async function currentHybridInvidiousSearchInstances(){
+  if(hybridInvidiousSearchRegistryCache&&Date.now()-hybridInvidiousSearchRegistryAt<300000)return hybridInvidiousSearchRegistryCache.slice();
+  const fallback=INVIDIOUS_SEARCH_FALLBACK_INSTANCES.slice();
+  try{
+    const response=await fetch("https://api.invidious.io/instances.json?sort_by=type,health",{headers:{accept:"application/json"},signal:AbortSignal.timeout(3500),cache:"no-store"});
+    if(!response.ok)throw new Error("Invidious search directory HTTP "+response.status);
+    const rows=await response.json();if(!Array.isArray(rows))throw new Error("Invidious search directory response invalid");
+    const discovered=rows.map(row=>{
+      const raw=Array.isArray(row)?row[0]:row?.uri,meta=Array.isArray(row)?row[1]:row;
+      try{
+        const u=new URL(raw);
+        const safe=u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.pathname==="/"&&!u.search&&!u.hash&&!u.hostname.endsWith(".onion");
+        const healthy=meta?.api===true&&meta?.monitor?.down!==true&&(!meta?.monitor?.last_status||Number(meta.monitor.last_status)===200);
+        return safe&&healthy?u.origin:null;
+      }catch{return null;}
+    }).filter(Boolean);
+    hybridInvidiousSearchRegistryCache=[...new Set([...fallback,...discovered,...INVIDIOUS_PUBLIC_INSTANCES])].slice(0,24);
+  }catch{
+    hybridInvidiousSearchRegistryCache=[...new Set([...fallback,...INVIDIOUS_PUBLIC_INSTANCES])];
+  }
+  hybridInvidiousSearchRegistryAt=Date.now();
+  return hybridInvidiousSearchRegistryCache.slice();
+}
 const HYBRID_PROVIDER_HEALTH=new Map();
 async function hybridProbeGroup(instances,pathFor,parser){
   const provider=parser===hybridFromPiped?"Piped":"Invidious",now=Date.now();
@@ -4849,10 +4878,10 @@ async function hybridYouTubeSearch(query){
     controller.abort();
     return result;
   });
-  const [pipedInstances,invidiousInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousInstances()]);
+  const [pipedInstances,invidiousSearchInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousSearchInstances()]);
   const candidates=[
     ...pipedInstances.slice(0,3).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos"})),
-    ...invidiousInstances.slice(0,3).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video"}))
+    ...invidiousSearchInstances.slice(0,6).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video"}))
   ];
   const normalize=(item,provider,instance)=>{
     const title=String(item?.title||item?.name||"").trim().slice(0,220);
