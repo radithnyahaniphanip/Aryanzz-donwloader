@@ -166,8 +166,9 @@ const searchStart = app.indexOf("private void runSearch(String query)");
 const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
-assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && homeCode.includes("if (!shortsVideos.isEmpty())"), "Home must still render Shorts when the long-form feed is empty");
-assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("boolean hasLongForm = false") && app.includes('searchPublicVideos("video populer Indonesia")'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
+assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
+assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("hasLongFormVideos(parsed)") && app.includes('searchPublicVideos("video populer Indonesia")')
+  && app.includes('case "shorts": showShorts(); break;'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
 assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("DONGHUA_CATALOG_API") && !searchCode.includes("DonghuaItem"), "Global search must search only YouTube videos and channels");
 assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void runSearch(String query)") && !app.includes("channelHub"), "Channel results must be paginated and rendered in the unified YouTube search only");
 assert.ok(app.includes("donghuaSearchInput.setHint(") && app.includes('"Cari judul Anime"') && app.includes('"Cari judul Donghua"') && app.includes("submitDonghuaSearch"), "Anime and Donghua must keep separate catalogue search hints and one shared submit action");
