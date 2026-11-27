@@ -153,7 +153,7 @@ assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(play
 assert.ok(titleSearch.includes('"▶ Putar di sini"')||script.includes('"▶ Putar di sini"'),"Audio results use the Putar di sini action");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results no longer send playback to YouTube");
 assert.ok(stylesheet.includes(".ary-inline-official-play"),"Inline official player is styled for mobile");
-assert.ok(stylesheet.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important}"),"Audio search results use a full-width layout");
+assert.ok(stylesheet.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width layout");
 const reported=[];
 const repeated=await ctrl.downloadSmart({url:"https://www.youtube.com/watch?v="+goodId,platform:"youtube"},
  button,status,192,details=>reported.push(details));
