@@ -4540,7 +4540,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
 }
 
 
-const YOUTUBE_HOME_FEED_CACHE_SECONDS = 90;
+const YOUTUBE_HOME_FEED_CACHE_SECONDS = 1800;
 export async function youtubeHomeFeed(request, env = {}) {
   if (request.method !== "GET") return youtubeHomeFeedUncached(request, env);
   const requestUrl = new URL(request.url);
@@ -4560,9 +4560,9 @@ export async function youtubeHomeFeed(request, env = {}) {
 
   let response = await youtubeHomeFeedUncached(request, env);
   // Public YouTube mirrors can briefly return no healthy instance while their
-  // directories rotate. One bounded retry prevents a transient 502 from
+  // directories rotate. Two bounded retries prevent a transient 502 from
   // breaking the first Home render or the next-page request.
-  if (response.status === 502) {
+  for (let attempt = 0; response.status === 502 && attempt < 2; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 250));
     response = await youtubeHomeFeedUncached(request, env);
   }
