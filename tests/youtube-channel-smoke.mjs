@@ -237,6 +237,87 @@ try {
   assert.equal(apiNext.videos[0].id, "lmnopqrstuv");
   assert.equal(apiNext.hasMore, false);
 
+  // Shorts fallback is channel-scoped and paginates independently from uploads.
+  const apiShortVideo = (id, title) => ({
+    id,
+    snippet: { title, channelTitle: "MiawAug", thumbnails: { high: { url: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", width: 480 } } },
+    contentDetails: { duration: "PT1M30S" },
+    status: { privacyStatus: "public" }
+  });
+  globalThis.fetch = async (url) => {
+    const address = String(url);
+    if (address.startsWith("https://www.youtube.com/channel/" + channelId + "/shorts")) {
+      return new Response("<html><body>Consent page</body></html>", { status: 200, headers: { "content-type": "text/html" } });
+    }
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
+      throw new Error("InnerTube Shorts browse unavailable");
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/channels?")) {
+      return new Response(JSON.stringify({ items: [apiChannel] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/search?")) {
+      const endpoint = new URL(address);
+      assert.equal(endpoint.searchParams.get("channelId"), channelId);
+      assert.equal(endpoint.searchParams.get("q"), "shorts");
+      assert.equal(endpoint.searchParams.get("type"), "video");
+      assert.equal(endpoint.searchParams.get("key"), "test-data-api-key");
+      assert.equal(endpoint.searchParams.get("pageToken") || "", "");
+      return new Response(JSON.stringify({
+        items: [{ id: { videoId: "abcdefghijk" } }],
+        nextPageToken: "shorts-next-page"
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/videos?")) {
+      return new Response(JSON.stringify({ items: [apiShortVideo("abcdefghijk", "MiawAug Shorts fallback video")] }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected Shorts fallback URL: " + address);
+  };
+  const shortsFallbackResponse = await youtubeChannelDetail(new Request(
+    "https://worker.test/api/youtube/channels/detail?url=" +
+    encodeURIComponent("https://www.youtube.com/channel/" + channelId) + "&tab=shorts"
+  ), { YOUTUBE_DATA_API_KEY: "test-data-api-key" });
+  const shortsFallback = await shortsFallbackResponse.json();
+  assert.equal(shortsFallbackResponse.status, 200);
+  assert.equal(shortsFallback.ok, true);
+  assert.equal(shortsFallback.videos[0].kind, "shorts");
+  assert.equal(shortsFallback.videos[0].url, "https://www.youtube.com/shorts/abcdefghijk");
+  assert.equal(shortsFallback.videos[0].duration, 90);
+  assert.equal(shortsFallback.continuation, "data-api:" + channelId + ":shorts:shorts-next-page");
+
+  globalThis.fetch = async (url) => {
+    const address = String(url);
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/channels?")) {
+      return new Response(JSON.stringify({ items: [apiChannel] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/search?")) {
+      const endpoint = new URL(address);
+      assert.equal(endpoint.searchParams.get("pageToken"), "shorts-next-page");
+      return new Response(JSON.stringify({ items: [{ id: { videoId: "lmnopqrstuv" } }] }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/videos?")) {
+      return new Response(JSON.stringify({ items: [apiShortVideo("lmnopqrstuv", "MiawAug Shorts fallback page two")] }), {
+        status: 200, headers: { "content-type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected Shorts continuation URL: " + address);
+  };
+  const shortsNextResponse = await youtubeChannelDetail(new Request(
+    "https://worker.test/api/youtube/channels/detail?url=" +
+    encodeURIComponent("https://www.youtube.com/channel/" + channelId) +
+    "&tab=shorts&continuation=" + encodeURIComponent(shortsFallback.continuation)
+  ), { YOUTUBE_DATA_API_KEY: "test-data-api-key" });
+  const shortsNext = await shortsNextResponse.json();
+  assert.equal(shortsNextResponse.status, 200);
+  assert.equal(shortsNext.ok, true);
+  assert.equal(shortsNext.append, true);
+  assert.equal(shortsNext.videos[0].kind, "shorts");
+  assert.equal(shortsNext.videos[0].id, "lmnopqrstuv");
+  assert.equal(shortsNext.hasMore, false);
+
   // Channel search falls back to the official Data API when YouTube's public
   // HTML/InnerTube endpoints do not return channel cards.
   globalThis.fetch = async (url, options = {}) => {
