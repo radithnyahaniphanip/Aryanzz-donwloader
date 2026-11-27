@@ -50,9 +50,11 @@ function durationSeconds(item) {
 function youtubeId(item) {
   try {
     const url = new URL(item.url);
+    const parts = url.pathname.split("/").filter(Boolean);
+    const marker = parts.findIndex(part => part === "shorts" || part === "embed");
     return url.searchParams.get("v")
-      || url.pathname.match(/\\/(?:shorts|embed)\\/([A-Za-z0-9_-]{11})/)?.[1]
-      || (url.hostname === "youtu.be" ? url.pathname.split("/").filter(Boolean)[0] : "");
+      || (marker >= 0 ? parts[marker + 1] : "")
+      || (url.hostname === "youtu.be" ? parts[0] : "");
   } catch { return ""; }
 }
 function isShort(item, seconds = durationSeconds(item)) {
