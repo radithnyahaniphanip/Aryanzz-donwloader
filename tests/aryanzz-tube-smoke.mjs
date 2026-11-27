@@ -638,7 +638,7 @@ assert.ok(watchPartyActivity.includes("Salin kode") && watchPartyActivity.includ
 assert.ok(animePlayer.includes("showSubtitles") && animePlayer.includes("C.TRACK_TYPE_TEXT") && animePlayer.includes("getCurrentTracks()"), "Native media must expose actual available subtitle and video tracks");
 assert.ok(player.includes("saveYoutubePosition") && animePlayer.includes("savePosition()") && donghuaEpisodes.includes("Lanjut menonton"), "Playback position must survive reopening an episode");
 
-assert.ok(app.includes("shortResults") && app.includes("if (video.shorts) continue;") && app.includes('tile.addView(media, lp(118, 210))')
+assert.ok(app.includes("shortResults") && app.includes("if (video != null && video.shorts) filtered.add(video);") && app.includes('tile.addView(media, lp(118, 210))')
   && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()")
   && player.includes("setRequestedOrientation(isShorts") && player.includes("SCREEN_ORIENTATION_SENSOR_PORTRAIT")
   && player.includes("SCREEN_ORIENTATION_SENSOR_LANDSCAPE") && player.includes("onConfigurationChanged(Configuration newConfig)")
