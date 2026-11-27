@@ -2778,25 +2778,32 @@ public class MainActivity extends ComponentActivity {
             boolean serverFallbackUsed = false;
             try {
                 if (useFallback) {
+                    android.util.Log.i("ARYANZZ_HOME", "Loading fallback query: " + fallbackQuery);
                     parsed = searchPublicVideos(fallbackQuery);
                 } else {
                     String endpoint = PUBLIC_HOME_FEED_URL;
                     if (!continuation.isEmpty()) endpoint += "?continuation=" + URLEncoder.encode(continuation, "UTF-8");
+                    android.util.Log.i("ARYANZZ_HOME", "GET " + endpoint);
                     JSONObject response = requestJson(endpoint, null);
                     if (!response.optBoolean("ok", false)) throw new Exception(response.optString("error", "Feed belum tersedia."));
                     parsed = parsePublicSearchVideos(response);
                     nextContinuation = response.optString("continuation", "");
                     if ("null".equalsIgnoreCase(nextContinuation)) nextContinuation = "";
                     serverFallbackUsed = response.optBoolean("fallbackUsed", false);
+                    android.util.Log.i("ARYANZZ_HOME", "Home response parsed=" + parsed.size()
+                            + " fallback=" + serverFallbackUsed + " continuation=" + !nextContinuation.isEmpty());
                 }
             } catch (Exception error) {
                 errorMessage = safeMessage(error);
+                android.util.Log.e("ARYANZZ_HOME", "Home request failed: " + errorMessage, error);
                 if (!append) {
                     try {
                         parsed = searchPublicVideos("video populer Indonesia");
                         fallbackUsed = true;
+                        android.util.Log.i("ARYANZZ_HOME", "Client search fallback parsed=" + parsed.size());
                     } catch (Exception fallbackError) {
                         errorMessage = safeMessage(fallbackError);
+                        android.util.Log.e("ARYANZZ_HOME", "Client search fallback failed: " + errorMessage, fallbackError);
                     }
                 }
             }
@@ -2822,14 +2829,25 @@ public class MainActivity extends ComponentActivity {
                 }
             }
 
-            try { loadVideoDurations(parsed); } catch (Exception ignored) {}
+            try {
+                loadVideoDurations(parsed);
+            } catch (Exception metadataError) {
+                android.util.Log.e("ARYANZZ_HOME", "Duration metadata lookup failed: " + safeMessage(metadataError), metadataError);
+            }
+            android.util.Log.i("ARYANZZ_HOME", "Home candidates after metadata=" + parsed.size());
             final List<Video> results = parsed;
             final String finalContinuation = nextContinuation;
             final String finalError = errorMessage;
             final boolean usedFallback = fallbackUsed;
             final boolean usedServerFallback = serverFallbackUsed;
             main.post(() -> {
-                if (requestToken != homeRequestToken) return;
+                if (requestToken != homeRequestToken) {
+                    android.util.Log.w("ARYANZZ_HOME", "Discarded stale home response token=" + requestToken
+                            + " current=" + homeRequestToken);
+                    return;
+                }
+                android.util.Log.i("ARYANZZ_HOME", "Applying home results=" + results.size()
+                        + " error=" + finalError + " append=" + append);
                 // Keep the visible feed in place if refresh fails; replace it
                 // only after a real page has arrived.
                 if (!append && (!results.isEmpty() || finalError.isEmpty())) {
@@ -2876,14 +2894,19 @@ public class MainActivity extends ComponentActivity {
         io.execute(() -> {
             List<Video> parsed = new ArrayList<>();
             try {
+                android.util.Log.i("ARYANZZ_HOME", "Loading Shorts feed");
                 parsed = searchPublicVideos("#shorts Indonesia");
                 loadVideoDurations(parsed);
-            } catch (Exception ignored) {}
+            } catch (Exception shortsError) {
+                android.util.Log.e("ARYANZZ_HOME", "Shorts request failed: " + safeMessage(shortsError), shortsError);
+            }
             List<Video> filtered = new ArrayList<>();
             for (Video video : parsed) {
                 if (video.shorts) filtered.add(video);
             }
             final List<Video> results = filtered;
+            android.util.Log.i("ARYANZZ_HOME", "Shorts results after duration filter=" + results.size()
+                    + " candidates=" + parsed.size());
             main.post(() -> {
                 shortsVideos.clear();
                 shortsVideos.addAll(results);
@@ -3016,7 +3039,10 @@ public class MainActivity extends ComponentActivity {
         JSONObject payload = new JSONObject();
         payload.put("query", query);
         if (continuation != null && !continuation.isEmpty()) payload.put("continuation", continuation);
+        android.util.Log.i("ARYANZZ_NET", "POST " + PUBLIC_SEARCH_URL + " query=" + query);
         JSONObject response = postJson(PUBLIC_SEARCH_URL, payload);
+        android.util.Log.i("ARYANZZ_NET", "Search response ok=" + response.optBoolean("ok", false)
+                + " results=" + (response.optJSONArray("results") == null ? 0 : response.optJSONArray("results").length()));
         if (!response.optBoolean("ok", false)) {
             throw new Exception(response.optString("error", "Sumber pencarian publik belum mengembalikan video."));
         }
@@ -3077,6 +3103,10 @@ public class MainActivity extends ComponentActivity {
             }
         } finally {
             connection.disconnect();
+        }
+        String requestPath = connection.getURL() == null ? "unknown" : connection.getURL().getPath();
+        if (requestPath.contains("/api/youtube/") || requestPath.equals("/api/search")) {
+            android.util.Log.i("ARYANZZ_NET", "HTTP " + status + " " + requestPath + " bytes=" + text.length());
         }
         JSONObject json = new JSONObject(text.length() == 0 ? "{}" : text.toString());
         if (status < 200 || status >= 300) {

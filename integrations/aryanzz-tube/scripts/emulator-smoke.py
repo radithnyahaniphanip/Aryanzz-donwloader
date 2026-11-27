@@ -240,8 +240,10 @@ def wait_for_home_feed_content(timeout_seconds=45):
                 or has_text("Untuk kamu")):
             return
         time.sleep(1)
+    app_logs = adb("logcat", "-d", "-s", "ARYANZZ_HOME:I", "ARYANZZ_NET:I", "AndroidRuntime:E", check=False).stdout
     raise SystemExit("UI smoke failed: Home showed neither long-form video content nor a Shorts section"
-                     + " | visible=" + repr(visible_texts()[:80]))
+                     + " | visible=" + repr(visible_texts()[:80])
+                     + " | app_logcat=" + repr(app_logs[-9000:]))
 
 
 def wait_for_channel_search_response(timeout_seconds=30):
