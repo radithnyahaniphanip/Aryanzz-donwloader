@@ -437,7 +437,7 @@ public class PlayerActivity extends Activity {
         boolean liked = !isLikedLocally();
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean("tube_local_like_" + videoId, liked).apply();
-        if (likeButton != null) likeButton.setText(liked ? "♥  Suka" : "♡  Suka");
+        if (likeButton != null) likeButton.setText(liked ? "♥  Suka lokal" : "♡  Suka lokal");
         toast(liked ? "Suka lokal disimpan di perangkat ini; belum mengubah like YouTube." : "Suka lokal dibatalkan.");
     }
 
