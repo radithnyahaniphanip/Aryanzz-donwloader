@@ -4326,6 +4326,14 @@ export async function youtubeHomeFeed(request, env = {}){
   const requestUrl=new URL(request.url);
   const continuation=String(requestUrl.searchParams.get("continuation")||"").trim();
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
+  if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
+    const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
+    if(!pageToken||pageToken.length>1000||/[\\u0000-\\u001f]/.test(pageToken))
+      return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
+    const dataApiPage=await youtubeDataApiHomeFeed(env,pageToken,requestUrl.origin);
+    if(dataApiPage)return json(dataApiPage);
+    return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true},502);
+  }
 
   let fallbackIndex=null;
   if(continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)){
@@ -4440,6 +4448,8 @@ export async function youtubeHomeFeed(request, env = {}){
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
   }
+  const dataApiFallback=await youtubeDataApiHomeFeed(env,"",requestUrl.origin);
+  if(dataApiFallback)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
     retryable:true
@@ -5593,7 +5603,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
-  if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request);
+  if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request,env);
   if(url.pathname==="/api/youtube/channels/search"&&request.method==="POST")return searchYouTubeChannels(request,env);
    if(url.pathname==="/api/youtube/channels/detail"&&request.method==="GET")return youtubeChannelDetail(request,env);
    if(url.pathname==="/api/youtube/metadata"&&request.method==="GET")return youtubePublicMetadata(request,env);
