@@ -4225,6 +4225,7 @@ function isLongFormHomeItem(item){
 const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
 const YOUTUBE_HOME_DATA_API_PREFIX = "aryanzz-youtube-data-api:";
 const YOUTUBE_HOME_DATA_API_CACHE_SECONDS = 3600;
+const YOUTUBE_HOME_TRENDING_CATEGORIES = ["", "1", "10", "17", "20", "22", "23", "24", "25", "26", "27", "28"];
 
 function youtubeDataApiFailureDiagnostic(stage, status, data) {
   const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || "provider_error")
@@ -4232,17 +4233,20 @@ function youtubeDataApiFailureDiagnostic(stage, status, data) {
   return stage + "_http_" + String(Number(status) || 0) + "_" + reason;
 }
 
-async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
+// videos.list chart=mostPopular costs one quota unit and returns real durations,
+// embeddability and thumbnails in one request. Use it only after free sources fail.
+async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
   const apiKey = String(env?.YOUTUBE_API_KEY || env?.YOUTUBE_DATA_API_KEY || "").trim();
   if (!apiKey) return { ok: false, diagnostic: "missing_api_key" };
+  if (!Number.isSafeInteger(pageIndex) || pageIndex < 0 || pageIndex >= YOUTUBE_HOME_TRENDING_CATEGORIES.length) return null;
 
   let cache = null;
   let cacheKey = null;
   try {
     if (typeof caches !== "undefined" && caches.default) {
       cache = caches.default;
-      const cacheUrl = new URL("/__cache/youtube-home-data-api", origin);
-      if (pageToken) cacheUrl.searchParams.set("pageToken", pageToken);
+      const cacheUrl = new URL("/__cache/youtube-home-trending", origin);
+      cacheUrl.searchParams.set("categoryPage", String(pageIndex));
       cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
       const cached = await cache.match(cacheKey);
       if (cached) {
@@ -4253,88 +4257,78 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
   } catch {}
 
   try {
-    const searchUrl = new URL("https://www.googleapis.com/youtube/v3/search");
-    searchUrl.searchParams.set("part", "snippet");
-    searchUrl.searchParams.set("type", "video");
-    searchUrl.searchParams.set("q", "Indonesia");
-    searchUrl.searchParams.set("maxResults", "25");
-    searchUrl.searchParams.set("regionCode", "ID");
-    searchUrl.searchParams.set("relevanceLanguage", "id");
-    searchUrl.searchParams.set("order", "relevance");
-    searchUrl.searchParams.set("safeSearch", "moderate");
-    searchUrl.searchParams.set("key", apiKey);
-    if (pageToken) searchUrl.searchParams.set("pageToken", pageToken);
+    let results = [];
+    let selectedIndex = pageIndex;
+    for (let offset = 0; offset < 8 && pageIndex + offset < YOUTUBE_HOME_TRENDING_CATEGORIES.length; offset++) {
+      const currentIndex = pageIndex + offset;
+      const categoryId = YOUTUBE_HOME_TRENDING_CATEGORIES[currentIndex];
+      const endpoint = new URL("https://www.googleapis.com/youtube/v3/videos");
+      endpoint.searchParams.set("part", "snippet,contentDetails,status");
+      endpoint.searchParams.set("chart", "mostPopular");
+      endpoint.searchParams.set("regionCode", "ID");
+      endpoint.searchParams.set("maxResults", "50");
+      if (categoryId) endpoint.searchParams.set("videoCategoryId", categoryId);
+      endpoint.searchParams.set("key", apiKey);
 
-    const searchResponse = await fetch(searchUrl.href, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(9000),
-      cache: "no-store"
-    });
-    const searchData = await searchResponse.json().catch(() => null);
-    if (!searchResponse.ok || !Array.isArray(searchData?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("search", searchResponse.status, searchData) };
+      const response = await fetch(endpoint.href, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(9000),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(data?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("videos", response.status, data) };
 
-    const searchItems = searchData.items.filter(item =>
-      /^[A-Za-z0-9_-]{11}$/.test(String(item?.id?.videoId || ""))
-    ).slice(0, 25);
-    const ids = searchItems.map(item => String(item.id.videoId));
-    if (!ids.length) return { ok: false, diagnostic: "search_no_video_ids" };
+      const candidateResults = data.items.map(item => {
+        const id = String(item?.id || "");
+        if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+        if (item.status?.privacyStatus !== "public" || item.status?.embeddable !== true) return null;
+        const durationSeconds = youtubeIsoDurationSeconds(item.contentDetails?.duration);
+        if (durationSeconds <= 180 || durationSeconds > 86400) return null;
+        const snippet = item.snippet || {};
+        const thumbnails = snippet.thumbnails || {};
+        const thumbnail = [
+          thumbnails.maxres?.url,
+          thumbnails.high?.url,
+          thumbnails.medium?.url,
+          thumbnails.default?.url
+        ].find(value => typeof value === "string" && value.startsWith("https://")) || "";
+        const title = String(snippet.title || "").trim().slice(0, 220);
+        if (!title || !thumbnail) return null;
+        return {
+          id,
+          title,
+          url: "https://www.youtube.com/watch?v=" + id,
+          thumbnail,
+          channel: String(snippet.channelTitle || "").slice(0, 120),
+          duration: durationSeconds,
+          durationSeconds,
+          kind: "video",
+          isShort: false,
+          platform: "youtube",
+          mediaMode: "video",
+          verified: false,
+          downloadable: false,
+          searchOnly: true,
+          searchProvider: "YouTube Data API v3 · Most Popular"
+        };
+      }).filter(Boolean);
 
-    const detailsUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
-    detailsUrl.searchParams.set("part", "snippet,contentDetails,status");
-    detailsUrl.searchParams.set("id", ids.join(","));
-    detailsUrl.searchParams.set("key", apiKey);
-    const detailsResponse = await fetch(detailsUrl.href, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(9000),
-      cache: "no-store"
-    });
-    const detailsData = await detailsResponse.json().catch(() => null);
-    if (!detailsResponse.ok || !Array.isArray(detailsData?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("videos", detailsResponse.status, detailsData) };
-
-    const byId = new Map(detailsData.items.map(item => [String(item?.id || ""), item]));
-    const results = searchItems.map(searchItem => {
-      const id = String(searchItem.id.videoId);
-      const detail = byId.get(id);
-      if (!detail || detail.status?.privacyStatus !== "public" || detail.status?.embeddable !== true) return null;
-      const durationSeconds = youtubeIsoDurationSeconds(detail.contentDetails?.duration);
-      if (durationSeconds <= 180 || durationSeconds > 86400) return null;
-      const snippet = detail.snippet || searchItem.snippet || {};
-      const thumbnails = snippet.thumbnails || searchItem.snippet?.thumbnails || {};
-      const thumbnail = [
-        thumbnails.maxres?.url,
-        thumbnails.high?.url,
-        thumbnails.medium?.url,
-        thumbnails.default?.url
-      ].find(value => typeof value === "string" && value.startsWith("https://")) || "";
-      const title = String(snippet.title || "").trim().slice(0, 220);
-      if (!title || !thumbnail) return null;
-      return {
-        id,
-        title,
-        url: "https://www.youtube.com/watch?v=" + id,
-        thumbnail,
-        channel: String(snippet.channelTitle || "").slice(0, 120),
-        duration: durationSeconds,
-        durationSeconds,
-        kind: "video",
-        isShort: false,
-        platform: "youtube",
-        mediaMode: "video",
-        verified: false,
-        downloadable: false,
-        searchOnly: true,
-        searchProvider: "YouTube Data API v3"
-      };
-    }).filter(Boolean);
+      if (candidateResults.length) {
+        results = candidateResults;
+        selectedIndex = currentIndex;
+        break;
+      }
+    }
 
     if (!results.length) return { ok: false, diagnostic: "no_public_embeddable_long_form_results" };
-    const nextPageToken = String(searchData.nextPageToken || "").slice(0, 1000);
+    const nextIndex = selectedIndex + 1;
+    const nextPage = nextIndex < YOUTUBE_HOME_TRENDING_CATEGORIES.length ? String(nextIndex) : "";
     const result = {
       ok: true,
-      results,
-      continuation: nextPageToken ? YOUTUBE_HOME_DATA_API_PREFIX + nextPageToken : null,
-      hasMore: Boolean(nextPageToken),
-      provider: "YouTube Data API v3",
+      results: results.slice(0, 30),
+      continuation: nextPage ? YOUTUBE_HOME_DATA_API_PREFIX + nextPage : null,
+      hasMore: Boolean(nextPage),
+      provider: "YouTube Data API v3 · Most Popular",
       fallbackUsed: true,
       updatedAt: new Date().toISOString()
     };
@@ -4362,9 +4356,10 @@ export async function youtubeHomeFeed(request, env = {}){
   if(continuation.length>12000)return json({ok:false,error:"Token feed tidak valid."},400);
   if(continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)){
     const pageToken=continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
-    if(!pageToken||pageToken.length>1000||pageToken.split("").some(char=>char.charCodeAt(0)<32))
+    const pageIndex=Number(pageToken);
+    if(!pageToken||!Number.isSafeInteger(pageIndex)||pageIndex<0||pageIndex>=YOUTUBE_HOME_TRENDING_CATEGORIES.length||String(pageIndex)!==pageToken)
       return json({ok:false,error:"Token halaman rekomendasi tidak valid."},400);
-    const dataApiPage=await youtubeDataApiHomeFeed(env,pageToken,requestUrl.origin);
+    const dataApiPage=await youtubeDataApiHomeFeed(env,pageIndex,requestUrl.origin);
     if(dataApiPage?.ok===true)return json(dataApiPage);
     return json({ok:false,error:"Halaman rekomendasi YouTube sementara tidak tersedia.",retryable:true,
       fallbackDiagnostic:dataApiPage?.diagnostic||"data_api_fallback_unavailable"},502);
@@ -4483,7 +4478,7 @@ export async function youtubeHomeFeed(request, env = {}){
       fallbackUsed:true,query:chosen.query,updatedAt:new Date().toISOString()
     });
   }
-  const dataApiFallback=await youtubeDataApiHomeFeed(env,"",requestUrl.origin);
+  const dataApiFallback=await youtubeDataApiHomeFeed(env,0,requestUrl.origin);
   if(dataApiFallback?.ok===true)return json(dataApiFallback);
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
