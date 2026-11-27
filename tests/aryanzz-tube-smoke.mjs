@@ -390,8 +390,10 @@ assert.ok(worker.includes('url.pathname==="/api/youtube/metadata"') && worker.in
 assert.ok(worker.includes("durationSeconds") && worker.includes("youtubeIsoDurationSeconds"), "YouTube duration endpoint must normalize metadata and never return a literal null duration");
 assert.ok(donghua.includes("isAllowedPage(") && donghua.includes("isFirstPartyHost(")
   && donghua.includes('"crunchyroll.com"') && donghua.includes('"netflix.com"')
-  && donghua.includes("playerWebView.loadUrl(target)"),
-  "Provider navigation must be limited to recognized HTTPS streaming services and load the official player page in-app");
+  && donghua.includes("playerWebView.loadUrl(target)")
+  && donghua.includes("if (!request.isForMainFrame()) return false;")
+  && donghua.includes("Tautan ke situs di luar daftar provider resmi diblokir"),
+  "Official provider player pages must stay in-app and block external top-level redirects while allowing embedded media frames");
 assert.ok(donghua.includes('enterRatioFullscreen(true)') &&
   donghua.includes('enterRatioFullscreen(false)') &&
   donghua.includes('SCREEN_ORIENTATION_LANDSCAPE') &&
