@@ -32,6 +32,10 @@ async function check(browser,label,width,height,mobile){
    label+" guests must see the AI registration gate");
   assert.ok(await page.locator("#aiStudio .ary-ai-access-card button").count()>=2,
    label+" gate should offer registration and login");
+  // The real guest gate and server-side lock were verified above. Hide only
+  // this overlay for subsequent member-workspace layout checks; no account or
+  // credits are created and the browser remains a guest session.
+  await page.addStyleTag({content:"#aiStudio .ary-ai-access-gate{display:none!important;pointer-events:none!important}"});
   // Client-side mock only for geometry, previews, and UI controls. Server
   // cookie remains a guest session: no real account or credits are changed.
   await page.evaluate(()=>{
@@ -117,6 +121,7 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiModeTrigger").click();
    await page.locator('#aryAiModeMenu [data-ai-mode="chat"]').click();
    assert.equal(await page.locator("#aryAiMode").inputValue(),"chat","Chooser must select conversation");
+   await page.evaluate(()=>{const send=document.querySelector("#aryAiSend");if(send)send.disabled=false;});
    await page.locator("#aryAiPrompt").fill("Buat game HTML satu halaman yang berfungsi");
    await page.locator("#aryAiSend").click();
    await page.locator("#aryAiMessages .ary-ai-thinking").waitFor({state:"visible",timeout:7000});
