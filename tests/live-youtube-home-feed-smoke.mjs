@@ -38,8 +38,28 @@ function isYoutubeVideo(item) {
 const feed = await getJson("/api/youtube/home-feed", "YouTube Home feed");
 assert.ok(Array.isArray(feed.results) && feed.results.length > 0,
   "Live Home feed must contain at least one video");
-const firstVideo = feed.results.find(isYoutubeVideo);
-assert.ok(firstVideo, "Home feed must contain a valid YouTube video URL and thumbnail");
+function durationSeconds(item) {
+  const raw = item?.durationSeconds ?? item?.duration ?? item?.lengthSeconds;
+  if (typeof raw === "number") return raw;
+  const value = String(raw || "").trim();
+  if (/^[0-9]+$/.test(value)) return Number(value);
+  const parts = value.split(":").map(Number);
+  return parts.length > 1 && parts.every(Number.isFinite)
+    ? parts.reduce((total, part) => total * 60 + part, 0) : 0;
+}
+function isShort(item) {
+  const url = String(item?.url || "");
+  const kind = String(item?.kind || "").toLowerCase();
+  const seconds = durationSeconds(item);
+  return item?.isShort === true || kind === "shorts" || url.toLowerCase().includes("/shorts/")
+    || (seconds > 0 && seconds <= 180);
+}
+assert.ok(feed.results.every(item => !isShort(item)),
+  "Home feed must not mix Shorts or videos up to three minutes into long-form recommendations");
+const firstVideo = feed.results.find(item => isYoutubeVideo(item) && !isShort(item));
+assert.ok(firstVideo, "Home feed must contain a valid long-form YouTube video URL and thumbnail");
+assert.ok(feed.results.some(item => durationSeconds(item) > 180),
+  "Live Home feed must contain a video longer than three minutes");
 assert.ok(firstVideo.title.trim().length > 3, "Featured video title must be populated");
 
 const imageResponse = await fetch(firstVideo.thumbnail, {

@@ -70,9 +70,9 @@ try {
     }
     if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
       const payload = JSON.parse(options.body);
-      const isInitial = allowPopularFallback && payload.query === "video viral Indonesia";
-      const isSecondPageFallback = allowVideoLucu && payload.query === "video lucu Indonesia";
-      const isLoopedFallback = allowLoopedVideoLucu && payload.query === "video lucu Indonesia";
+      const isInitial = allowPopularFallback && payload.query === "podcast Indonesia full episode";
+      const isSecondPageFallback = allowVideoLucu && payload.query === "dokumenter Indonesia lengkap";
+      const isLoopedFallback = allowLoopedVideoLucu && payload.query === "gameplay Indonesia full episode";
       const title = isInitial
         ? "Video Populer Indonesia - Feed Fallback Test"
         : (isLoopedFallback ? "Video Lucu Indonesia - Feed Fallback Loop Test" : "Video Lucu Indonesia - Feed Fallback Test");
@@ -101,7 +101,7 @@ try {
   assert.equal(fallbackResponse.status, 200);
   assert.equal(fallback.ok, true);
   assert.equal(fallback.fallbackUsed, true);
-  assert.equal(fallback.query, "video viral Indonesia");
+  assert.equal(fallback.query, "podcast Indonesia full episode");
   assert.equal(fallback.results[0].title, "Video Populer Indonesia - Feed Fallback Test");
   assert.equal(fallback.continuation, "aryanzz-home-feed:1");
   assert.equal(fallback.hasMore, true);
@@ -114,9 +114,9 @@ try {
   const fallbackNext = await fallbackNextResponse.json();
   assert.equal(fallbackNextResponse.status, 200);
   assert.equal(fallbackNext.ok, true);
-  assert.equal(fallbackNext.query, "video lucu Indonesia");
+  assert.equal(fallbackNext.query, "dokumenter Indonesia lengkap");
   assert.equal(fallbackNext.results[0].title, "Video Lucu Indonesia - Feed Fallback Test");
-  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:3");
+  assert.equal(fallbackNext.continuation, "aryanzz-home-feed:2");
   allowVideoLucu = false;
 
   allowLoopedVideoLucu = true;
@@ -126,7 +126,7 @@ try {
   const fallbackLoop = await fallbackLoopResponse.json();
   assert.equal(fallbackLoopResponse.status, 200);
   assert.equal(fallbackLoop.ok, true);
-  assert.equal(fallbackLoop.query, "video lucu Indonesia", "The fallback cursor must wrap around the category list after the final category");
+  assert.equal(fallbackLoop.query, "gameplay Indonesia full episode", "The fallback cursor must wrap around the category list after the final category");
   assert.equal(fallbackLoop.results[0].title, "Video Lucu Indonesia - Feed Fallback Loop Test");
   assert.equal(fallbackLoop.continuation, "aryanzz-home-feed:12");
   assert.equal(fallbackLoop.hasMore, true);
@@ -166,7 +166,7 @@ try {
             url: "https://youtube.com/watch?v=abcdefghijk",
             thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
             channel: "ARYANZZ QA Channel",
-            meta: "0:11"
+            meta: "12:34"
           }
         ] }
       }), { status: 200, headers: { "content-type": "application/json" } });
@@ -183,8 +183,70 @@ try {
   assert.equal(freeFallback.results[0].url, "https://youtube.com/watch?v=abcdefghijk");
   assert.match(freeFallback.results[0].title, /^Free public Home fallback/);
   assert.equal(freeFallback.results[0].searchOnly, true);
-  assert.equal(freeFallback.results[0].duration, 11, "Public-search duration labels must be normalized to seconds for Shorts and video cards");
+  assert.equal(freeFallback.results[0].duration, 754, "Public-search duration labels must be normalized to seconds for long-form video cards");
   assert.equal(freeFallback.continuation, "aryanzz-home-feed:1");
+
+  // A browse page containing only Shorts and sub-three-minute clips must
+  // fall through to a long-form search result instead of polluting Home.
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
+      const shortClip = makeVideo("shortclip12", "Fifteen second clip");
+      shortClip.videoRenderer.lengthText = { simpleText: "0:15" };
+      const shortsRenderer = {
+        reelItemRenderer: {
+          videoId: "shortreel12",
+          title: { simpleText: "Shorts-only browse result" },
+          lengthText: { simpleText: "0:20" },
+          thumbnail: { thumbnails: [{ url: "https://i.ytimg.com/vi/shortreel12/hqdefault.jpg", width: 480 }] }
+        }
+      };
+      return new Response(JSON.stringify({
+        contents: { richGridRenderer: { contents: [
+          { richItemRenderer: { content: shortClip } },
+          { richItemRenderer: { content: shortsRenderer } }
+        ] } }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false") {
+      const payload = JSON.parse(options.body);
+      const results = payload.query === "podcast Indonesia full episode"
+        ? [makeVideo("longvid1234", "Podcast Indonesia Full Episode")]
+        : [];
+      return new Response(JSON.stringify({
+        contents: { twoColumnSearchResultsRenderer: { primaryContents: {
+          sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: results } }] }
+        } } }
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube HTML blocked", { status: 503 });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (/^https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i.test(address)
+      || /^https:\/\/(?:inv\.|invidious\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response(JSON.stringify({ success: false }), { status: 503 });
+    }
+    throw new Error("Unexpected long-form fallback request: " + address);
+  };
+  const longFormFallbackResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const longFormFallback = await longFormFallbackResponse.json();
+  assert.equal(longFormFallbackResponse.status, 200);
+  assert.equal(longFormFallback.ok, true);
+  assert.equal(longFormFallback.fallbackUsed, true);
+  assert.equal(longFormFallback.query, "podcast Indonesia full episode");
+  assert.equal(longFormFallback.results.length, 1);
+  assert.equal(longFormFallback.results[0].title, "Podcast Indonesia Full Episode");
+  assert.equal(longFormFallback.results[0].duration, 754);
+  assert.equal(longFormFallback.results[0].kind, "video");
 
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
