@@ -4043,6 +4043,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     private String authorizationError(Throwable error) {
+        String message = safeMessage(error).toLowerCase(java.util.Locale.ROOT);
+        if (message.contains("access_denied") || message.contains("403")) {
+            return "Google menolak akses aplikasi (403 access_denied). Jika aplikasi masih dalam mode Testing, pemilik proyek harus menambahkan akun Google ini di Google Auth Platform → Audience → Test users. Untuk akses publik, selesaikan verifikasi OAuth.";
+        }
         if (error instanceof ApiException) {
             int code = ((ApiException) error).getStatusCode();
             if (code == 10) {
