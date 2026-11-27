@@ -176,6 +176,12 @@ const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
 assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
+const categoryStart = app.indexOf("private void addCategoryChips()");
+const categoryEnd = app.indexOf("\\n    private ", categoryStart);
+const categoryCode = app.slice(categoryStart, categoryEnd);
+assert.ok(categoryCode.indexOf('{"Shorts", "#shorts Indonesia"}') > 0
+  && categoryCode.indexOf('{"Shorts", "#shorts Indonesia"}') < categoryCode.indexOf('{"Musik", "musik Indonesia terbaru"}'),
+  "Shorts must be immediately visible as the second Home shortcut");
 assert.ok(app.includes("private void loadPopular() {\n        loadHomeFeedPage(false);\n        loadShortsFeed();") && app.includes("hasLongFormVideos(parsed)") && app.includes('searchPublicVideos("video populer Indonesia")')
   && app.includes('case "shorts": showShorts(); break;'), "Shorts must load independently and an empty long-form feed must fall back to YouTube video search");
 assert.ok(app.includes("private boolean isVerifiedLongFormVideo(Video video)")
