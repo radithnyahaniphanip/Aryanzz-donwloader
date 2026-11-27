@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const script=read("public/audio-direct-mp3.js"),page=read("public/downloader.js");
 const titleSearch=read("public/v674.js");
+const musicFinder=read("public/music-finder-players.js");
 const stylesheet=read("public/audio-result-clean.css");
 const requests=[],downloads=[];
 const bandcampSource="https://davsantmusic.bandcamp.com/track/time-for-it";
@@ -155,6 +156,8 @@ assert.ok(titleSearch.includes("action.disabled=!downloadAllowed") && titleSearc
 assert.ok(!titleSearch.includes('fallback.textContent="▶ Buka sumber resmi"') && !script.includes('link.textContent=" Buka sumber resmi ↗"'), "Unsupported audio playback must not redirect outside ARYANZZ");
 assert.ok(titleSearch.includes('"▶ Putar di sini"')||script.includes('"▶ Putar di sini"'),"Audio results use the Putar di sini action");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results no longer send playback to YouTube");
+assert.ok(!musicFinder.includes('link.href="https://www.youtube.com/watch?v="+id') && !musicFinder.includes("Lihat di YouTube"),"Music Finder must keep playback and actions inside ARYANZZ");
+assert.ok(musicFinder.includes('textButton("Periksa di ARYANZZ"'),"Music Finder must use the internal ARYANZZ inspection flow");
 assert.ok(stylesheet.includes(".ary-inline-official-play"),"Inline official player is styled for mobile");
 assert.ok(stylesheet.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width layout");
 const reported=[];
