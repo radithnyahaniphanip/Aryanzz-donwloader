@@ -760,7 +760,7 @@ try{
     const response=await worker.fetch(new Request("https://aryanzz.example/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:item.url})}),{});
     assert.equal(response.status,200,item.id+" share URL must be accepted");
     const data=await response.json();
-    assert.equal(data.platform,item.id==="x"?"twitter":item.id);
+    assert.equal(data.platform,item.id,"API platform IDs must use the canonical catalogue ID, including x rather than the provider route key twitter");
     assert.equal(data.capabilities.linkAccepted,true);
     assert.equal(data.capabilities.preview,true);
     assert.equal(data.capabilities.mp4,item.mode==="video");
