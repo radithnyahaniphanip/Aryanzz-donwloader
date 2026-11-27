@@ -3197,8 +3197,13 @@ function parseSocialImageSearchLinks(html,platform,seen,limit=18){
 }
 async function verifySocialImageSearchResult(item,requestUrl){
   const sourceUrl=String(item?.sourceUrl||"");
-  const platformId=platformIdForUrl(sourceUrl);
-  if(!platformSupportsSearchMode(platformId,"image"))return null;
+  const safeSource=safePublicMediaUrl(sourceUrl);
+  if(!safeSource)return null;
+  const platformId=platformIdForUrl(safeSource.href);
+  // "web" is reserved for a public HTTPS page discovered by the global image
+  // search. Provider-backed platforms still require their own image capability.
+  const isPublicWeb=String(item?.platform||"")==="web"&&!platformId;
+  if(!isPublicWeb&&!platformSupportsSearchMode(platformId,"image"))return null;
   let preview;
   try{preview=new URL(item.previewUrl,requestUrl)}catch{return null}
   if(preview.origin!==new URL(requestUrl).origin||preview.pathname!=="/api/social-image-file")return null;
@@ -3208,7 +3213,7 @@ async function verifySocialImageSearchResult(item,requestUrl){
     const data=await response.json().catch(()=>({}));
     const mime=String(data.mimeType||"").split(";")[0].toLowerCase();
     if(!response.ok||data.valid!==true||!/^image\/(?:jpeg|png|webp|gif|avif|bmp)$/.test(mime))return null;
-    return {...item,platform:canonicalPlatformId(platformId),verified:true,mediaVerified:true,mimeType:mime,imageSignature:data.signature||null};
+    return {...item,platform:isPublicWeb?"web":canonicalPlatformId(platformId),verified:true,mediaVerified:true,mimeType:mime,imageSignature:data.signature||null};
   }catch{return null}
 }
 async function socialImageSearch(request){

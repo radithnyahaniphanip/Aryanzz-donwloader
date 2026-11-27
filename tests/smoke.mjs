@@ -419,7 +419,7 @@ try{
     if(url.hostname==="html.duckduckgo.com")return new Response("",{status:200,headers:{"content-type":"text/html"}});
     if(url.hostname==="cdn.example"){
       imageReferer=init.headers?.referer||"";
-      return new Response(new Uint8Array([1,2,3,4]),{status:200,headers:{"content-type":"image/jpeg","content-length":"4"}});
+      return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
     }
     throw new Error("Unexpected public-web image request: "+url.hostname);
   };
