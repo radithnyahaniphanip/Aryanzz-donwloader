@@ -54,3 +54,9 @@ Target: ARYANZZ Downloader V2 production on Cloudflare Workers
 - [ ] Audio Finder search/player/queue work without requiring Spotify app navigation where official playback permits.
 - [ ] Spotify-protected streams are not ripped or DRM-stripped.
 - [ ] Mobile/desktop smoke tests pass; no regressions in auth, membership, billing, or PWA updates.
+
+## Verification snapshot — 2026-11-28
+
+The current candidate has passed the PR release suite, manual syntax validation, a stable-signed Android APK build, Android emulator install/launch/navigation/search smoke, the live production YouTube Home-feed probe, and the Cloudflare preview build. These results do not mean production deployment or every media path is complete.
+
+Still pending: merge and production deployment; owner-side Google OAuth audience/verification configuration; physical-device checks; live MP4/MP3 transfer tests against an authorized source; and source-by-source Anime/Donghua playback verification. The CI live MP4/MP3 probes were skipped in this run.
