@@ -4225,7 +4225,6 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
     searchUrl.searchParams.set("maxResults", "25");
     searchUrl.searchParams.set("regionCode", "ID");
     searchUrl.searchParams.set("relevanceLanguage", "id");
-    searchUrl.searchParams.set("videoDuration", "medium");
     searchUrl.searchParams.set("order", "relevance");
     searchUrl.searchParams.set("safeSearch", "moderate");
     searchUrl.searchParams.set("key", apiKey);
@@ -4261,7 +4260,7 @@ async function youtubeDataApiHomeFeed(env, pageToken = "", origin = "https://ary
     const results = searchItems.map(searchItem => {
       const id = String(searchItem.id.videoId);
       const detail = byId.get(id);
-      if (!detail || (detail.status?.privacyStatus && detail.status.privacyStatus !== "public")) return null;
+      if (!detail || detail.status?.privacyStatus !== "public" || detail.status?.embeddable !== true) return null;
       const durationSeconds = youtubeIsoDurationSeconds(detail.contentDetails?.duration);
       if (durationSeconds <= 180 || durationSeconds > 86400) return null;
       const snippet = detail.snippet || searchItem.snippet || {};
