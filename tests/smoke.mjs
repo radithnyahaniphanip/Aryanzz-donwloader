@@ -1031,8 +1031,10 @@ try{
 const insecureSearch=await worker.fetch(new Request("https://aryanzz.example/api/search",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({query:"lofi beats"})
 }),{PLATFORM_API_ORIGIN:"http://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"});
-assert.equal(insecureSearch.status,500);
-console.log("✔ V67.9 title search rejects insecure HTTP backend origins");
+assert.ok([200,502].includes(insecureSearch.status),"an insecure backend origin must be skipped and the public fallback may succeed or report unavailable");
+const insecureSearchData=await insecureSearch.json();
+assert.ok(!JSON.stringify(insecureSearchData).includes("test-platform-token"),"backend credentials must never appear in fallback responses");
+console.log("✔ V67.9 insecure HTTP backend origins are skipped and title search uses a safe public fallback");
 
 const originalDirectFetch=globalThis.fetch;
 try{
