@@ -235,13 +235,11 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
 def wait_for_home_feed_content(timeout_seconds=45):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
-        if (has_text_containing("PILIHAN ARYANZZ")
-                or has_text_containing("Video vertikal pilihan")
-                or has_text("Untuk kamu")):
+        if (has_text_containing("PILIHAN ARYANZZ") or has_text("Untuk kamu")):
             return
         time.sleep(1)
     app_logs = adb("logcat", "-d", "-s", "ARYANZZ_HOME:I", "ARYANZZ_NET:I", "AndroidRuntime:E", check=False).stdout
-    raise SystemExit("UI smoke failed: Home showed neither long-form video content nor a Shorts section"
+    raise SystemExit("UI smoke failed: Home showed no long-form video content"
                      + " | visible=" + repr(visible_texts()[:80])
                      + " | app_logcat=" + repr(app_logs[-9000:]))
 
@@ -382,15 +380,31 @@ back_to("Pusat Pengaturan")
 
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
-assert_text("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
+assert_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
 if is_main_release:
     wait_for_home_feed_content(45)
 else:
     print("Skipping live YouTube home-feed content check on pull-request builds; the updated Worker deploy is gated on merge.")
+
+# Shorts has its own page and Back returns to the long-form Home feed.
+width, height = display_size()
+for _ in range(4):
+    if has_visible_text("Shorts"):
+        break
+    chip_y = int(height * 0.26)
+    adb("shell", "input", "swipe", str(int(width * 0.88)), str(chip_y),
+        str(int(width * 0.18)), str(chip_y), "350")
+    time.sleep(0.6)
+tap_text("Shorts")
+wait_for_visible_text_containing("Video pendek vertikal", 20)
+assert_visible_text("Shorts")
+adb("shell", "input", "keyevent", "4")
+wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 wait_for_visible_text_containing("MiawAug", 25)
-back_to("Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")
+back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
 
 tap_desc("Pusat Pengaturan")
 tap_desc("Donghua")

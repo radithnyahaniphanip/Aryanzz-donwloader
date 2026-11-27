@@ -18,6 +18,7 @@ const channelActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tu
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
+const emulatorSmoke = fs.readFileSync(root + "scripts/emulator-smoke.py", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
 const worker = fs.readFileSync("src/index.js", "utf8");
 
@@ -619,6 +620,12 @@ assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("p
   && app.includes('searchPublicVideosPage("#shorts Indonesia", "")')
   && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
   "Shorts must have a dedicated page with independent first-page and continuation loading");
+assert.ok(app.includes('if ("shorts".equals(currentTab)) {\n            openHome();\n        }'),
+  "Back from Shorts must return directly to Home instead of the settings hub");
+assert.ok(emulatorSmoke.includes('wait_for_visible_text_containing("Video pendek vertikal", 20)')
+  && emulatorSmoke.includes('wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
+  && !emulatorSmoke.includes("Tarik ke bawah untuk memperbarui"),
+  "Emulator smoke must test the separate Shorts page and the current Home label");
 assert.ok(app.includes('String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi"')
   && app.includes("shortsContinuation = finalError.isEmpty()"),
   "Shorts pagination must retain its cursor and offer retry when a continuation request fails");
