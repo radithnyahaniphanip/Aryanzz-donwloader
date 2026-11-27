@@ -18,6 +18,8 @@ async function testDevice(browser, label, options) {
     await page.goto(WORKER_URL + '/', { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.locator('#url').waitFor({ state: 'visible', timeout: 90000 });
     await page.waitForFunction(() => typeof window.ARYANZZAudioMP3?.mountInlinePlayer === 'function', null, { timeout: 30000 });
+    await page.waitForFunction(() => Boolean(window.aryanzzAuthUser?.id), null, { timeout: 30000 });
+    await page.evaluate(async () => { await window.aryanzzAuthReady; await window.aryanzzGuestReady; });
     const gate = page.locator('#aryAuthGate');
     if (await gate.isVisible().catch(() => false)) {
       const close = page.locator('#aryAuthClose');
@@ -94,6 +96,23 @@ async function testDevice(browser, label, options) {
     }));
     assert.equal(final.speed, 1.25, label + ' playback speed control did not apply.');
     assert.equal(final.status, '', label + ' player reported a media error: ' + final.status);
+    const youtubeHost = await page.evaluate(() => {
+      const host = document.createElement('div');
+      host.id = 'qa-youtube-player';
+      document.body.append(host);
+      const mounted = window.ARYANZZAudioMP3.mountInlinePlayer(host, 'https://www.youtube.com/watch?v=YE7VzlLtp-4', { title: 'QA YouTube audio', platform: 'YouTube' });
+      if (!mounted) throw new Error('YouTube in-page player could not be mounted.');
+      return true;
+    });
+    assert.equal(youtubeHost, true);
+    const youtubeLaunch = page.locator('#qa-youtube-player .ary-inline-official-play');
+    assert.equal((await youtubeLaunch.innerText()).trim(), '▶ Putar di sini', label + ' YouTube results must use the same in-page play label.');
+    await youtubeLaunch.click();
+    const youtubeFrame = page.locator('#qa-youtube-player iframe');
+    await youtubeFrame.waitFor({ state: 'visible', timeout: 15000 });
+    const youtubeFrameUrl = await youtubeFrame.getAttribute('src');
+    assert.ok(youtubeFrameUrl.includes('youtube-nocookie.com/embed/YE7VzlLtp-4') && youtubeFrameUrl.includes('controls=1'), label + ' YouTube result must open its official player with timeline controls: ' + youtubeFrameUrl);
+    assert.ok((await page.locator('#qa-youtube-player .ary-inline-official-note').innerText()).includes('kontrol play dan progress'), label + ' YouTube player must explain its in-player controls.');
     console.log('PASS ' + label + ' real MP3 player: duration=' + Math.round(final.duration) + 's, timeline advanced, play/pause, 50% seek and 1.25x speed verified.');
     await page.close();
   } finally {
