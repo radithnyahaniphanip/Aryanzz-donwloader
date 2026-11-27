@@ -46,8 +46,9 @@ const context=vm.createContext({
     tag,style:{},textContent:"",href:"",download:"",children:[],handlers:{},
     append(...children){this.children.push(...children)},
     addEventListener(type,handler){this.handlers[type]=handler},
+    setAttribute(name,value){(this.attributes||={})[name]=value;},
     classList:{add(){}},
-    click(){if(this.tag==="a")downloads.push({href:this.href,download:this.download});else return this.handlers.click?.();}
+    click(){if(this.tag==="a")downloads.push({href:this.href,download:this.download});else return this.handlers.click?.({stopPropagation(){}});}
    };
    return el;
   },
@@ -139,6 +140,15 @@ assert.ok(ctrl.officialEmbedUrl("https://www.youtube.com/watch?v="+goodId)?.url.
 assert.ok(ctrl.officialEmbedUrl("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")?.url.includes("open.spotify.com/embed/track/"),"Spotify uses its official in-page player");
 assert.equal(ctrl.officialEmbedUrl("https://evil.example/track/123"),null,"Unknown hosts never become embedded players");
 assert.equal(ctrl.trustedPreviewUrl("https://evil.example/api/social-file"),null,"Audio previews are restricted to the same-origin media proxy");
+const playerHost={children:[],append(...children){this.children.push(...children)}};
+assert.equal(ctrl.mountInlinePlayer(playerHost,"https://www.youtube.com/watch?v="+goodId,{title:"Test song"}),true);
+const inlineButton=playerHost.children[0].children[0];
+assert.equal(inlineButton.textContent,"▶ Putar di sini","Audio results use the in-page play action");
+inlineButton.click();
+const inlineFrame=playerHost.children[0].children[1].children[0];
+assert.ok(inlineFrame.src.includes("youtube-nocookie.com/embed/"+goodId),"Clicking Putar di sini opens the official player in-page");
+assert.ok(inlineFrame.allow.includes("autoplay"),"The official player is allowed to start after a user click");
+assert.equal(ctrl.mountInlinePlayer({children:[],append(){}}, "javascript:alert(1)"),false,"Unsafe player URLs are rejected");
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title-search audio results mount the in-page player");
 assert.ok(titleSearch.includes('"▶ Putar di sini"')||script.includes('"▶ Putar di sini"'),"Audio results use the Putar di sini action");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results no longer send playback to YouTube");
