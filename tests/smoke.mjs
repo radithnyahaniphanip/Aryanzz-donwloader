@@ -1205,10 +1205,11 @@ try{
     }
     if(url.hostname==="inv.nadeko.net"&&url.pathname==="/videoplayback"){
       if(url.searchParams.get("itag")==="403")return new Response("forbidden",{status:403});
-      const bytes=new Uint8Array([1,2,3,4]);
-      if(init.headers?.range==="bytes=0-0")return new Response(bytes.slice(0,1),{status:206,headers:{"content-type":"video/mp4","content-length":"1","content-range":"bytes 0-0/4","accept-ranges":"bytes"}});
-      if(init.headers?.range==="bytes=0-1")return new Response(bytes.slice(0,2),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/4","accept-ranges":"bytes"}});
-      return new Response(bytes,{status:200,headers:{"content-type":"video/mp4","content-length":"4","accept-ranges":"bytes"}});
+      const bytes=new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
+      if(init.headers?.range==="bytes=0-0")return new Response(bytes.slice(0,1),{status:206,headers:{"content-type":"video/mp4","content-length":"1","content-range":"bytes 0-0/24","accept-ranges":"bytes"}});
+      if(init.headers?.range==="bytes=0-1")return new Response(bytes.slice(0,2),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/24","accept-ranges":"bytes"}});
+      if(init.headers?.range==="bytes=0-15")return new Response(bytes.slice(0,16),{status:206,headers:{"content-type":"video/mp4","content-length":"16","content-range":"bytes 0-15/24","accept-ranges":"bytes"}});
+      return new Response(bytes,{status:200,headers:{"content-type":"video/mp4","content-length":"24","accept-ranges":"bytes"}});
     }
     if(url.hostname==="inv.dynamic.example"&&url.pathname==="/videoplayback"){
       const bytes=new Uint8Array([1,2,3,4]);
@@ -1323,13 +1324,13 @@ try{
   assert.equal(invidiousProxyProbe.status,200);
   const invidiousProbeData=await invidiousProxyProbe.json();
   assert.equal(invidiousProbeData.ok,true);
-  assert.equal(invidiousProbeData.totalBytes,4);
-  assert.equal(invidiousProbeData.contentRange,"bytes 0-0/4");
+  assert.equal(invidiousProbeData.totalBytes,24);
+  assert.equal(invidiousProbeData.contentRange,"bytes 0-15/24");
   console.log("✔ MP4 preflight returns the real total byte count for resumable range downloads");
   const invidiousProxyFile=await worker.fetch(new Request(invidiousProxyFileUrl),{});
   assert.equal(invidiousProxyFile.status,200);
   assert.match(invidiousProxyFile.headers.get("content-disposition"),/Invidious%20Proxy%20Test\.mp4/);
-  assert.equal((await invidiousProxyFile.arrayBuffer()).byteLength,4);
+  assert.equal((await invidiousProxyFile.arrayBuffer()).byteLength,24);
   console.log("✔ Invidious local proxy stream passes one-byte preflight and streams directly as an attachment");
   const thumbnailUrl="https://aryanzz.example/api/youtube/hybrid/thumbnail?url="+encodeURIComponent("https://i.ytimg.com/vi/4dpnHLPMQGs/hqdefault.jpg")+"&title="+encodeURIComponent("Test YouTube Thumbnail");
   const thumbnailResponse=await worker.fetch(new Request(thumbnailUrl),{});
