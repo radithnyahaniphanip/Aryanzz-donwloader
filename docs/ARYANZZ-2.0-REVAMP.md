@@ -42,7 +42,7 @@ The audio title-search experience is a separate workstream. It must not alter MP
 - Keep secrets server-side and report unavailable providers honestly.
 - Show real pipeline stages (context, plan, generation, verification, save) without exposing private chain-of-thought or inventing percent completion.
 - Keep token streaming when the selected route supports it; buffered routes must still show an honest working state.
-- Preserve file attachments, explicit local file editing, export and CSV analysis. Expand document parsing only when the parser can actually extract the format.
+- Preserve file attachments, explicit local file editing, export and CSV analysis. Expand document parsing only when the parser can actually extract the format. Keep an attached file available for follow-up turns in the same browser session until the user removes it; do not persist file bytes in D1. Current direct analysis limits remain explicit in the UI.
 - Test multi-turn context, file upload, document output, CSV analysis, failure/refund paths and mobile layout.
 
 ### C. Audio title search
