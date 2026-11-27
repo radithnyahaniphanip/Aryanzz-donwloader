@@ -459,6 +459,28 @@ for (const feature of [
   'Periksa pembaruan',
   'Privasi'
 ]) assert.ok(app.includes(feature), "Missing native profile/settings feature: " + feature);
+const profileView = app.slice(app.indexOf("private void showProfile()"),
+  app.indexOf("private void showAchievementsDialog()"));
+assert.ok(app.includes("private void addProfileMenuGroup(") &&
+  app.includes("private void addProfileSectionTitle(") &&
+  profileView.includes("Akun, koleksi, dan preferensi pribadimu.") &&
+  profileView.includes("Google / YouTube") &&
+  profileView.includes("Koleksi & aktivitas") &&
+  profileView.includes("Personalisasi") &&
+  profileView.includes("Aplikasi & keamanan") &&
+  profileView.includes("addProfileMenuGroup("),
+  "Profile must use a compact premium account layout with grouped navigation and account status");
+assert.ok(!profileView.includes("addTubeAchievement(") &&
+  app.includes("private void showAchievementsDialog()") &&
+  profileView.includes("ARYANZZ Tube  ·  "),
+  "Achievements move to a separate detail view and the profile keeps a clean version footer");
+assert.ok(profileView.includes("this::showStyleShop") &&
+  profileView.includes("this::showAccountBackgroundPicker") &&
+  profileView.includes("this::chooseAvatar") &&
+  profileView.includes("this::showTubeSettings") &&
+  profileView.includes("this::openPrivacyPage") &&
+  profileView.includes("this::disconnectYoutube"),
+  "All profile personalization, settings, privacy, and account actions remain accessible");
 assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('case "settings": showSettings(); break;') &&
   app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
