@@ -1836,9 +1836,8 @@ async function searchSocial(request){
       return score>=0.7;
     });
     const orderedCandidates=platform==="all"?(()=>{const buckets=new Map();for(const item of relevantCandidates){const key=canonicalPlatformId(platformIdForUrl(item.url)||"other");if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(item)}const out=[];for(let round=0;round<12;round++)for(const list of buckets.values())if(list[round])out.push(list[round]);return out})():relevantCandidates;
-    // Verify the first candidates for direct download availability, but do not discard valid public title results.
-    // Search discovery and download extraction are separate stages: an unverified result can still be opened and checked on selection.
-    // Public title discovery and playable-file verification are separate. Verify the stream when the result is selected.
+    // Keep title discovery bounded: do not fan out one extraction request per candidate.
+    // Every result remains explicitly unverified here; the selected URL is checked by the existing download flow.
     const verificationLimit=0;
     const verificationCandidates=orderedCandidates.slice(0,verificationLimit);
     const checked=await Promise.all(verificationCandidates.map(item=>verifySocialSearchResult(item,request.url,desiredMode)));
