@@ -160,7 +160,7 @@ assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian You
 assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
 const homeStart = app.indexOf("private void showHome()");
-const homeEnd = app.indexOf("private void showSearch()", homeStart);
+const homeEnd = app.indexOf("private void showShorts()", homeStart);
 const homeCode = app.slice(homeStart, homeEnd);
 const searchStart = app.indexOf("private void runSearch(String query)");
 const searchEnd = app.indexOf("private void loadPopular()", searchStart);
