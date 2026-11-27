@@ -20,6 +20,7 @@ assert.ok(workspaceCss.includes("margin:26px 0 12px")&&workspaceCss.includes(".v
 
 const originalFetch=globalThis.fetch;
 const publicSearchRequests=[];
+let forceYoutubePublicSearchFailure=false;
 const imageSearchHtml='<a class="iusc" m=\'{"purl":"https://www.instagram.com/p/123/","murl":"https://cdn.example/cat.jpg","desc":"cat photo","w":640,"h":480}\'></a>';
 const videoSearchHtml='<a class="result__a" href="https://bsky.app/profile/demo/post/123">Cat video</a><div class="result__snippet">Cat video from a public post</div>';
 const publicPostHtml='<html><head><title>Cat video post</title><meta property="og:title" content="Cat video post"><meta property="og:image" content="https://cdn.example/cat.jpg"><meta property="og:video" content="https://cdn.example/clip.mp4"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="1920"><meta property="og:video:height" content="1080"></head><body></body></html>';
@@ -54,6 +55,22 @@ globalThis.fetch=async(input,init={})=>{
   }
   if(url.hostname==="www.bing.com"&&url.pathname==="/search")
     return new Response(videoSearchHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
+  if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"){
+    const headers=new Headers(init.headers||{});
+    assert.equal(headers.get("x-goog-api-key"),"test-key","The YouTube Data API key must be sent in a header, not exposed in the URL.");
+    assert.equal(url.searchParams.get("key"),null,"The YouTube API key must not be placed in the request URL.");
+    assert.equal(url.searchParams.get("videoEmbeddable"),"true","Only embeddable public YouTube results should be returned.");
+    return new Response(JSON.stringify({
+      items:[{
+        id:{videoId:"zyxwvutsrqp"},
+        snippet:{
+          title:"Tabola Bale - Official Music Video",
+          channelTitle:"Test Channel",
+          thumbnails:{high:{url:"https://i.ytimg.com/vi/zyxwvutsrqp/hqdefault.jpg"}}
+        }
+      }]
+    }),{status:200,headers:{"content-type":"application/json"}});
+  }
   if(url.hostname==="www.youtube.com"&&url.pathname==="/youtubei/v1/search"){
     const body=JSON.parse(init.body||"{}");
     const query=String(body.query||"Tabola Bale");
@@ -64,6 +81,7 @@ globalThis.fetch=async(input,init={})=>{
   }
   if(url.hostname==="www.youtube.com"&&url.pathname==="/results"){
     const query=String(url.searchParams.get("search_query")||"Tabola Bale");
+    if(forceYoutubePublicSearchFailure&&/tabola bale/i.test(query))return new Response("",{status:503});
     const title=/tabola bale/i.test(query)?"Tabola Bale - Official Music Video":query+" video";
     const initial={contents:{twoColumnSearchResultsRenderer:{primaryContents:{sectionListRenderer:{contents:[{itemSectionRenderer:{contents:[{videoRenderer:{videoId:"zyxwvutsrqp",title:{runs:[{text:title}]},ownerText:{runs:[{text:"Test Channel"}]},lengthText:{simpleText:"3:45"},thumbnail:{thumbnails:[{url:"https://i.ytimg.com/vi/zyxwvutsrqp/hqdefault.jpg",width:480,height:360}]}}}]}}]}}}}};
     return new Response("<html><script>var ytInitialData = "+JSON.stringify(initial)+";</script></html>",{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
@@ -208,6 +226,21 @@ try{
   assert.ok(allTabolaData.results.every(item=>item.searchOnly===true||item.verified===true),"YouTube fallback results must keep their unverified/downloadable status explicit");
   console.log("✔ All-platform title search falls back to exact YouTube results when indexed candidates are irrelevant");
 
+  forceYoutubePublicSearchFailure=true;
+  const dataApiTabolaSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
+    method:"POST",
+    headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.43"},
+    body:JSON.stringify({query:"Tabola Bale",platform:"youtube",mediaType:"video"})
+  }),{YOUTUBE_API_KEY:"test-key"});
+  forceYoutubePublicSearchFailure=false;
+  assert.equal(dataApiTabolaSearch.status,200,"The configured YouTube Data API must recover exact-title search when public HTML/index providers fail.");
+  const dataApiTabolaData=await dataApiTabolaSearch.json();
+  const dataApiTabola=dataApiTabolaData.results.find(item=>item.platform==="youtube"&&/tabola bale/i.test(item.title));
+  assert.ok(dataApiTabola,"YouTube Data API fallback must return the exact Tabola Bale title.");
+  assert.equal(dataApiTabola.searchProvider,"YouTube Data API v3");
+  assert.equal(dataApiTabola.searchOnly,true,"YouTube API search results must remain explicitly unverified until selected.");
+  assert.equal(dataApiTabolaData.youtubeDataApiCandidateCount,1);
+  console.log("✔ YouTube Data API fallback restores exact-title results when public search indexes fail");
 
   publicSearchRequests.length=0;
   const expansionSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
