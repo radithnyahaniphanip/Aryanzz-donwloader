@@ -1040,17 +1040,25 @@ public class DonghuaActivity extends Activity {
         return button;
     }
 
-    private boolean isAllowedPage(String raw) {
+    public static boolean isAllowedPageUrl(String raw) {
         if (raw == null) return false;
         try {
             Uri uri = Uri.parse(raw);
-            return "https".equalsIgnoreCase(uri.getScheme()) && isFirstPartyHost(uri.getHost());
+            return "https".equalsIgnoreCase(uri.getScheme()) && isAllowedProviderHost(uri.getHost());
         } catch (Exception ignored) {
             return false;
         }
     }
 
+    private boolean isAllowedPage(String raw) {
+        return isAllowedPageUrl(raw);
+    }
+
     private boolean isFirstPartyHost(String host) {
+        return isAllowedProviderHost(host);
+    }
+
+    private static boolean isAllowedProviderHost(String host) {
         if (host == null) return false;
         String value = host.toLowerCase(java.util.Locale.ROOT);
         String[] allowed = new String[]{
