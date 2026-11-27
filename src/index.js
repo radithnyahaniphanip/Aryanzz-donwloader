@@ -4386,7 +4386,7 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
   }
 }
 
-export async function youtubeHomeFeed(request, env = {}){
+async function youtubeHomeFeedUncached(request, env = {}){
   if(request.method!=="GET")return json({ok:false,error:"Metode tidak didukung."},405);
   const requestUrl=new URL(request.url);
   const continuation=String(requestUrl.searchParams.get("continuation")||"").trim();
@@ -4518,10 +4518,11 @@ export async function youtubeHomeFeed(request, env = {}){
     chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0,batch===0?fallbackPage:1);
   }
   if(chosen){
-    const canPageProvider=chosen.provider==="Invidious public instances"||chosen.provider==="Piped public instances";
-    const nextIndex=canPageProvider?chosen.index:chosen.index+1;
-    const nextPage=canPageProvider?Math.min(20,(chosen.page||1)+1):1;
-    const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex+":"+nextPage;
+    // Advance to the next search topic instead of relying on mirror-specific
+    // page=2 support, which is inconsistent across public Invidious/Piped hosts.
+    // Each continuation therefore gets a fresh first-page result set.
+    const nextIndex=chosen.index+1;
+    const next=YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex+":1";
     return json({
       ok:true,results:chosen.results,continuation:next,hasMore:Boolean(next),
       provider:chosen.provider||"YouTube public recommendation fallback",
@@ -4536,6 +4537,47 @@ export async function youtubeHomeFeed(request, env = {}){
     retryable:true,
     fallbackDiagnostic:dataApiFallback?.diagnostic||"data_api_fallback_unavailable"
   },502);
+}
+
+
+const YOUTUBE_HOME_FEED_CACHE_SECONDS = 90;
+export async function youtubeHomeFeed(request, env = {}) {
+  if (request.method !== "GET") return youtubeHomeFeedUncached(request, env);
+  const requestUrl = new URL(request.url);
+  const continuation = String(requestUrl.searchParams.get("continuation") || "").trim();
+  let cache = null;
+  let cacheKey = null;
+  try {
+    if (typeof caches !== "undefined" && caches.default) {
+      cache = caches.default;
+      const cacheUrl = new URL("/__cache/youtube-home-feed", requestUrl.origin);
+      if (continuation) cacheUrl.searchParams.set("continuation", continuation);
+      cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+    }
+  } catch {}
+
+  let response = await youtubeHomeFeedUncached(request, env);
+  // Public YouTube mirrors can briefly return no healthy instance while their
+  // directories rotate. One bounded retry prevents a transient 502 from
+  // breaking the first Home render or the next-page request.
+  if (response.status === 502) {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    response = await youtubeHomeFeedUncached(request, env);
+  }
+
+  if (cache && cacheKey && response.status === 200) {
+    try {
+      const payload = await response.clone().json();
+      if (payload?.ok === true && Array.isArray(payload.results) && payload.results.length) {
+        const headers = new Headers(response.headers);
+        headers.set("cache-control", "public, max-age=" + YOUTUBE_HOME_FEED_CACHE_SECONDS);
+        await cache.put(cacheKey, new Response(JSON.stringify(payload), { status: 200, headers }));
+      }
+    } catch {}
+  }
+  return response;
 }
 
 async function youtubeHtmlChannelSearch(query,parentSignal){
