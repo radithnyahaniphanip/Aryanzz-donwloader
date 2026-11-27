@@ -96,9 +96,11 @@ async function testDevice(browser, label, options) {
     }));
     assert.equal(final.speed, 1.25, label + ' playback speed control did not apply.');
     assert.equal(final.status, '', label + ' player reported a media error: ' + final.status);
+    console.log('PASS ' + label + ' real MP3 player: duration=' + Math.round(final.duration) + 's, timeline advanced, play/pause, 50% seek and 1.25x speed verified.');
     const youtubeHost = await page.evaluate(() => {
       const host = document.createElement('div');
       host.id = 'qa-youtube-player';
+      host.style.cssText = 'position:fixed;top:110px;left:8px;right:8px;z-index:2147483647;max-width:640px;margin:0 auto;padding:12px;background:#07152a;border-radius:16px';
       document.body.append(host);
       const mounted = window.ARYANZZAudioMP3.mountInlinePlayer(host, 'https://www.youtube.com/watch?v=YE7VzlLtp-4', { title: 'QA YouTube audio', platform: 'YouTube' });
       if (!mounted) throw new Error('YouTube in-page player could not be mounted.');
@@ -113,7 +115,7 @@ async function testDevice(browser, label, options) {
     const youtubeFrameUrl = await youtubeFrame.getAttribute('src');
     assert.ok(youtubeFrameUrl.includes('youtube-nocookie.com/embed/YE7VzlLtp-4') && youtubeFrameUrl.includes('controls=1'), label + ' YouTube result must open its official player with timeline controls: ' + youtubeFrameUrl);
     assert.ok((await page.locator('#qa-youtube-player .ary-inline-official-note').innerText()).includes('kontrol play dan progress'), label + ' YouTube player must explain its in-player controls.');
-    console.log('PASS ' + label + ' real MP3 player: duration=' + Math.round(final.duration) + 's, timeline advanced, play/pause, 50% seek and 1.25x speed verified.');
+    console.log('PASS ' + label + ' YouTube official embed and in-player timeline controls verified.');
     await page.close();
   } finally {
     await context.close();
