@@ -1626,9 +1626,17 @@ function parseGoogleSocialVideoResults(html,platform,query,seen,desiredMode="vid
 async function searchSocial(request){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const platform=String(body?.platform||"").toLowerCase(),query=String(body?.query||"").replace(/\s+/g," ").trim();
-  const requestedMode=String(body?.mediaType||"video").toLowerCase();
-  const desiredMode=["audio","image"].includes(requestedMode)?requestedMode:"video";
+  const requestedMode=String(body?.mediaType||"").toLowerCase();
   const canonicalPlatform=platform==="all"?"all":canonicalPlatformId(platform);
+  const supportedModes=platform==="all"?[]:platformSearchModes(canonicalPlatform);
+  // Audio-only providers such as SoundCloud should default to their sole
+  // supported search mode when older clients omit mediaType. Explicit modes
+  // still take precedence, and multi-mode platforms keep video as the default.
+  const desiredMode=["audio","image","video"].includes(requestedMode)
+    ?requestedMode
+    :supportedModes.includes("video")?"video"
+      :supportedModes.includes("audio")?"audio"
+        :supportedModes.includes("image")?"image":"video";
   const domains=socialSearchDomains(platform);
   if(!domains.length)return json({ok:false,error:"Platform pencarian belum didukung."},400);
   if(platform!=="all"&&!platformSupportsSearchMode(canonicalPlatform,desiredMode)){
