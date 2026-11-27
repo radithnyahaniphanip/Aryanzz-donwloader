@@ -19,7 +19,7 @@ for(const id of ["aryAiComposerPlus","aryAiComposerPlusMenu","aryAiPlusCamera","
 assert.ok(html.includes("/ai-composer-plus.js?v=")&&html.includes("/ai-composer-plus.css?v="));
 assert.ok(worker.includes("/ai-composer-plus.js?v=")&&worker.includes("/ai-composer-plus.css?v="));
 assert.ok(plus.includes("createImageBitmap(file)")&&plus.includes("image/jpeg"),"Camera/gallery must compress images before send");
-assert.ok(plus.includes("ARYANZZDocumentImport?.parse")&&plus.includes("fromUpload(parsed)"),"Selected files must be parsed and sent automatically to the unified AI chat");
+assert.ok(plus.includes("const parser=window.ARYANZZDocumentImport")&&plus.includes("parser.parse(files[0]")&&plus.includes("fromUpload(parsed)"),"Selected files must be parsed and sent automatically to the unified AI chat");
 assert.ok(plus.includes("onProgress:updateFileProgress")&&plus.includes("finishFileProgress"),"Document intake must show real parser-stage progress before chat submission");
 assert.ok(html.match(/<input id="aryAiFileInput"[^>]*multiple/)&&plus.includes("parser.parseMany(files"),"The composer must support up to five Office/text files in one analysis message");
 assert.ok(typeof documentImport.parseMany==="function","The local document parser must expose multi-file intake");
