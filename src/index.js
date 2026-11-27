@@ -5092,7 +5092,7 @@ async function hybridYouTubeSearch(query,page=1){
     const duration=Number(item?.duration||item?.lengthSeconds||item?.length_seconds)||null;
     return title&&isYouTubeVideoUrl(url)?{title,url,thumbnail,channel,duration,provider,instance,platform:"youtube",mediaMode:"video",verified:false,downloadable:false,searchOnly:true,searchProvider:provider+" public search"}:null;
   };
-  const attempts=candidates.map(async candidate=>{
+  attempts.push(...candidates.map(async candidate=>{
     const data=await hybridFetchJson(candidate.url,controller.signal);
     const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
     const results=items.map(item=>normalize(item,candidate.provider,candidate.instance)).filter(Boolean);
@@ -5100,7 +5100,7 @@ async function hybridYouTubeSearch(query,page=1){
     if(!relevant.length)throw new Error(candidate.provider+" tidak menemukan judul yang sesuai.");
     controller.abort();
     return {ok:true,results:relevant.slice(0,8),provider:candidate.provider+" public instances",page:requestedPage};
-  });
+   }));
   try{return await Promise.any(attempts);}catch{return null;}
 }
 async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000){
