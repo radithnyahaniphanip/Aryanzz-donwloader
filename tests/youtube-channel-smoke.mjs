@@ -201,3 +201,25 @@ try {
 }
 
 console.log("YouTube channel metadata, video/playlist/community parsing, and continuation pagination passed.");
+
+// Validate official uploads pagination using a mock API, independent of public browse.
+try {
+  globalThis.fetch = async (raw) => {
+    const u = new URL(String(raw));
+    assert.equal(u.hostname, "www.googleapis.com");
+    const endpoint = u.pathname.split("/").pop();
+    if (endpoint === "channels") return Response.json({items:[{id:channelId,snippet:{title:"MiawAug"},contentDetails:{relatedPlaylists:{uploads:"UU1234567890123456789012"}}}]});
+    if (endpoint === "playlistItems") return Response.json({items:[{contentDetails:{videoId:u.searchParams.has("pageToken")?"lmnopqrstuv":"abcdefghijk"}}],nextPageToken:u.searchParams.has("pageToken")?undefined:"next-upload"});
+    if (endpoint === "videos") return Response.json({items:[{id:u.searchParams.get("id"),snippet:{title:"Official upload"},status:{privacyStatus:"public"},contentDetails:{duration:"PT12M34S"}}]});
+    throw new Error("Unexpected endpoint "+endpoint);
+  };
+  const url = "https://worker.test/api/youtube/channels/detail?url="+encodeURIComponent("https://www.youtube.com/channel/"+channelId)+"&tab=videos";
+  const env = {YOUTUBE_DATA_API_KEY:"test-key"};
+  const first = await (await youtubeChannelDetail(new Request(url),env)).json();
+  assert.equal(first.provider,"YouTube Data API v3");
+  assert.equal(first.videos[0].duration,754);
+  assert.equal(first.hasMore,true);
+  const next = await (await youtubeChannelDetail(new Request(url+"&continuation="+encodeURIComponent(first.continuation)),env)).json();
+  assert.equal(next.videos[0].id,"lmnopqrstuv");
+  assert.equal(next.hasMore,false);
+} finally { globalThis.fetch=originalFetch; }

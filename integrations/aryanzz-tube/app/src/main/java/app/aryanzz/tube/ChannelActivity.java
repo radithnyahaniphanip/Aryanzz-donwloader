@@ -458,7 +458,17 @@ public class ChannelActivity extends Activity {
         LinearLayout.LayoutParams titleLp = lp(-1, 40);
         titleLp.topMargin = dp(5);
         tile.addView(title, titleLp);
-        TextView meta = label(video.optString("duration", ""), 10, MUTED, false);
+        String duration = video.optString("duration", "");
+        if (duration.matches("[0-9]+")) {
+            try {
+                long seconds = Long.parseLong(duration);
+                duration = seconds <= 0 ? "" : seconds >= 3600
+                    ? String.format(java.util.Locale.US,"%d:%02d:%02d",seconds/3600,(seconds%3600)/60,seconds%60)
+                    : String.format(java.util.Locale.US,"%d:%02d",seconds/60,seconds%60);
+            } catch (NumberFormatException ignored) { duration = ""; }
+        }
+        if ("null".equals(duration)) duration = "";
+        TextView meta = label(duration, 10, MUTED, false);
         tile.addView(meta, lp(-1, 18));
         tile.setOnClickListener(v -> {
             String url = video.optString("url", "");

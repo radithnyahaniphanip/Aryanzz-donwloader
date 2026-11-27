@@ -485,7 +485,15 @@ public class MainActivity extends ComponentActivity {
         v.setBackground(shape(background, 0, 16));
         v.setClickable(true);
         v.setFocusable(true);
-        v.setOnClickListener(view -> run.run());
+        v.setOnClickListener(view -> {
+            if (prefs.getBoolean("motion_enabled", true) && !prefs.getBoolean("tube_lite_mode", false)
+                    && !prefs.getBoolean("tube_battery_saver", false)) {
+                v.animate().cancel();
+                v.setScaleX(0.94f); v.setScaleY(0.94f);
+                v.animate().scaleX(1f).scaleY(1f).setDuration(180).start();
+            }
+            run.run();
+        });
         return v;
     }
 
@@ -2818,7 +2826,7 @@ public class MainActivity extends ComponentActivity {
                     if ("null".equalsIgnoreCase(nextVideo) || videoToken.equals(nextVideo)) nextVideo = "";
                 } catch (Exception failure) {
                     videoError = safeMessage(failure);
-                    nextVideo = "";
+                    nextVideo = videoToken;
                 }
             }
             if (!channelToken.isEmpty()) {
@@ -2829,9 +2837,10 @@ public class MainActivity extends ComponentActivity {
                     if ("null".equalsIgnoreCase(nextChannel) || channelToken.equals(nextChannel)) nextChannel = "";
                 } catch (Exception failure) {
                     channelError = safeMessage(failure);
-                    nextChannel = "";
+                    nextChannel = channelToken;
                 }
             }
+            try { loadVideoDurations(moreVideos); } catch (Exception ignored) {}
             final List<Video> videoPage = moreVideos;
             final List<Channel> channelPage = moreChannels;
             final String finalVideoToken = nextVideo;

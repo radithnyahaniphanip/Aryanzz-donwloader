@@ -4562,10 +4562,10 @@ function youtubeChannelHeader(data,basePath,searchResult=null){
   };
 }
 
-export // Prefer the documented YouTube Data API for channel uploads and playlists.
+// Prefer the documented YouTube Data API for channel uploads and playlists.
 async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
   const key=String(env?.YOUTUBE_API_KEY||env?.YOUTUBE_DATA_API_KEY||"").trim();
-  if(!key||!["home","videos","playlists"].includes(tab))return null;
+  if(!key||!["home","videos","playlists","live"].includes(tab))return null;
   async function api(resource,params){
     const u=new URL("https://www.googleapis.com/youtube/v3/"+resource);
     for(const [k,v] of Object.entries({...params,key}))if(v)u.searchParams.set(k,String(v));
@@ -4586,6 +4586,10 @@ async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
       const data=await api("playlists",{part:"snippet,contentDetails",channelId:id,maxResults:50,pageToken});
       content.playlists=(data.items||[]).map(p=>({id:p.id,title:p.snippet?.title||"",thumbnail:thumbnailOf(p.snippet?.thumbnails),url:"https://www.youtube.com/playlist?list="+p.id,videoCount:String(p.contentDetails?.itemCount||0)+" video"})).filter(p=>p.id&&p.title);
       token=data.nextPageToken||"";
+    }else if(tab==="live"){
+      const data=await api("search",{part:"snippet",channelId:id,type:"video",eventType:"live",maxResults:50,pageToken});
+      content.videos=(data.items||[]).filter(v=>v.id?.videoId).map(v=>({id:v.id.videoId,title:v.snippet?.title||"",url:"https://www.youtube.com/watch?v="+v.id.videoId,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:null,kind:"live",contentType:"video"}));
+      token=data.nextPageToken||"";
     }else{
       const uploads=item.contentDetails?.relatedPlaylists?.uploads;
       if(!uploads)return null;
@@ -4605,7 +4609,7 @@ async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
   }catch{return null;}
 }
 
-async function youtubeChannelDetail(request,env={}){
+export async function youtubeChannelDetail(request,env={}){
   const requestUrl=new URL(request.url);
   const raw=String(requestUrl.searchParams.get("url")||"").trim();
   let channelUrl;
@@ -4626,7 +4630,7 @@ async function youtubeChannelDetail(request,env={}){
   const finalChannelUrl="https://www.youtube.com"+finalPath;
   const handle=finalPath.startsWith("/@")?finalPath.slice(2).split("/")[0]:"";
   if(continuation.startsWith("data-api:")){
-    const match=continuation.match(/^data-api:(UC[\w-]{22}):(home|videos|playlists):(.+)$/);
+    const match=continuation.match(/^data-api:(UC[\w-]{22}):(home|videos|playlists|live):(.+)$/);
     if(!match||match[2]!==tab)return json({ok:false,error:"Token halaman channel tidak valid."},400);
     const result=await youtubeChannelApiPage(env,match[1],tab,match[3]);
     if(result)return json({ok:true,...result,tab,tabs:[],append:true});
@@ -4644,7 +4648,7 @@ async function youtubeChannelDetail(request,env={}){
     }
   }
   const apiFirst=await youtubeChannelApiPage(env,finalPath.match(/^\/channel\/(UC[\w-]+)/i)?.[1]||"",tab,"",handle);
-  if(apiFirst)return json({ok:true,...apiFirst,tabs:youtubeChannelTabs(null,apiFirst.channel.url),tab,updatedAt:new Date().toISOString()});
+  if(apiFirst&&(tab!=="live"||apiFirst.videos.length))return json({ok:true,...apiFirst,tabs:youtubeChannelTabs(null,apiFirst.channel.url),tab,updatedAt:new Date().toISOString()});
   let htmlData=null;
   let searchResult=null;
   try{
