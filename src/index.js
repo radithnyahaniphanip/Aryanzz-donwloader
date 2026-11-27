@@ -4233,6 +4233,16 @@ function youtubeDataApiFailureDiagnostic(stage, status, data) {
   return stage + "_http_" + String(Number(status) || 0) + "_" + reason;
 }
 
+function youtubeDataApiNetworkDiagnostic(error) {
+  const message = String(error?.message || error || "").toLowerCase();
+  const category = /timeout|timed out|abort/.test(message) ? "timeout"
+    : /dns|resolve|hostname|host not found/.test(message) ? "dns"
+    : /tls|ssl|certificate/.test(message) ? "tls"
+    : /connect|socket|fetch/.test(message) ? "connection"
+    : "unknown";
+  return "network_" + category;
+}
+
 // videos.list chart=mostPopular costs one quota unit and returns real durations,
 // embeddability and thumbnails in one request. Use it only after free sources fail.
 async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://aryanzz-donwloader.aryanz.workers.dev") {
@@ -4270,13 +4280,40 @@ async function youtubeDataApiHomeFeed(env, pageIndex = 0, origin = "https://arya
       if (categoryId) endpoint.searchParams.set("videoCategoryId", categoryId);
       endpoint.searchParams.set("key", apiKey);
 
-      const response = await fetch(endpoint.href, {
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(9000),
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(data?.items)) return { ok: false, diagnostic: youtubeDataApiFailureDiagnostic("videos", response.status, data) };
+      let response = null;
+      let data = null;
+      let lastNetworkError = null;
+      let lastHttpFailure = null;
+      // Workers can occasionally fail to establish a connection to one Google
+      // API hostname. Retry the same official endpoint through Google's
+      // service-specific hostname before reporting the Home page unavailable.
+      for (const hostname of ["youtube.googleapis.com", "www.googleapis.com"]) {
+        const apiEndpoint = new URL(endpoint.href);
+        apiEndpoint.hostname = hostname;
+        try {
+          const candidate = await fetch(apiEndpoint.href, {
+            headers: { accept: "application/json" },
+            signal: AbortSignal.timeout(6500),
+            cache: "no-store"
+          });
+          const candidateData = await candidate.json().catch(() => null);
+          if (candidate.ok && Array.isArray(candidateData?.items)) {
+            response = candidate;
+            data = candidateData;
+            break;
+          }
+          lastHttpFailure = youtubeDataApiFailureDiagnostic("videos", candidate.status, candidateData);
+          // Retry only transient server failures; quota/auth/invalid-request
+          // responses should not spend another request or hide their cause.
+          if (candidate.status < 500) return { ok: false, diagnostic: lastHttpFailure };
+        } catch (error) {
+          lastNetworkError = error;
+        }
+      }
+      if (!response || !Array.isArray(data?.items)) {
+        if (lastHttpFailure) return { ok: false, diagnostic: lastHttpFailure };
+        return { ok: false, diagnostic: youtubeDataApiNetworkDiagnostic(lastNetworkError) };
+      }
 
       const candidateResults = data.items.map(item => {
         const id = String(item?.id || "");
