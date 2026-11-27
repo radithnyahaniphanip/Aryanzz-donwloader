@@ -67,7 +67,7 @@ jobs:
               throw Error("Returned bytes not a genuine MP3");
             console.log("AUDIO_PROVIDER_REAL_MP3_PASS",provider,JSON.stringify({bytes:ready.bytes,status:download.status,type:download.headers.get("content-type"),title:ready.title}));
             const {appendFileSync}=await import("node:fs");
-            appendFileSync(process.env.GITHUB_OUTPUT,"job_id="+job.id+"\\n");
+            appendFileSync(process.env.GITHUB_OUTPUT,"job_id="+job.id+"\n");
           }catch(error){console.error("AUDIO_PROVIDER_REAL_MP3_FAIL",provider,String(error.message||error));process.exitCode=1}
           NODE
 
