@@ -2217,11 +2217,14 @@ function socialNetworkPlan(selected=0){
       const isSocialImagePostRoute=!isDirectMediaUrl&&/\/(?:p|post|posts|status|pin|photo|photos|image|images|album|gallery|share)\//i.test(url.pathname);
       const isThreadsPlatform=!isDirectMediaUrl&&selectedPlatform==="threads";
       const isImageCapable=!!catalogPlatform?.mediaModes?.includes("image");
-      const isPhotoSocial=["tiktok","instagram","facebook","threads","x","pinterest","reddit","snapchat"].includes(selectedPlatform);
+      // Any catalogue platform that declares image support must enter the
+      // image-extraction branch. Avoid a short allow-list that excludes Flickr,
+      // Bluesky, Tumblr, VK, Telegram, cloud albums and other catalogue entries.
+      const isPhotoSocial=isImageCapable;
       const shouldTryImageExtraction=!isDirectMediaUrl&&(
         isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||
-        isSocialImagePostRoute&&isPhotoSocial||
-        isImageCapable&&isPhotoSocial&&!isExplicitVideoRoute&&selectedPlatform!=="soundcloud"
+        isSocialImagePostRoute&&isImageCapable||
+        isImageCapable&&selectedPlatform!=="soundcloud"
       );
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
       // Share-link resolution and image extraction may require multiple upstream requests.
