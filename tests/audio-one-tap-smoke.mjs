@@ -150,6 +150,9 @@ assert.ok(inlineFrame.src.includes("youtube-nocookie.com/embed/"+goodId),"Clicki
 assert.ok(inlineFrame.allow.includes("autoplay"),"The official player is allowed to start after a user click");
 assert.equal(ctrl.mountInlinePlayer({children:[],append(){}}, "javascript:alert(1)"),false,"Unsafe player URLs are rejected");
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title-search audio results mount the in-page player");
+assert.ok(titleSearch.includes('if(kind==="audio"){') && titleSearch.includes("Tidak ada pengalihan ke situs lain"), "Audio title-search empty states must stay inside ARYANZZ");
+assert.ok(titleSearch.includes("action.disabled=!downloadAllowed") && titleSearch.includes("Spotify menyediakan pemutar resminya"), "Spotify title-search results must not expose an unrestricted MP3 download");
+assert.ok(!titleSearch.includes('fallback.textContent="▶ Buka sumber resmi"') && !script.includes('link.textContent=" Buka sumber resmi ↗"'), "Unsupported audio playback must not redirect outside ARYANZZ");
 assert.ok(titleSearch.includes('"▶ Putar di sini"')||script.includes('"▶ Putar di sini"'),"Audio results use the Putar di sini action");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results no longer send playback to YouTube");
 assert.ok(stylesheet.includes(".ary-inline-official-play"),"Inline official player is styled for mobile");
