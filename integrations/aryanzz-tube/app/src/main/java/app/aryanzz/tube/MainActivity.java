@@ -800,7 +800,7 @@ public class MainActivity extends ComponentActivity {
             notice("Video belum tersedia", statusMessage.isEmpty()
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
-            body.addView(action("Muat ulang beranda", surface(), accent(), this::refreshHomeFeed), lp(-1, 44));
+            body.addView(label("Tarik ke bawah untuk memuat ulang.", 11, secondaryText(), false), lp(-1, 30));
         }
 
         if (homeVideos.size() > 1) {
