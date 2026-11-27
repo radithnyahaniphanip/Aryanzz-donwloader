@@ -305,6 +305,7 @@ const originalUniversalImageFetch=globalThis.fetch;
 try{
   const platforms=[
     ["tiktok","site:tiktok.com","https://www.tiktok.com/@cat/photo/3002"],
+    ["capcut","site:capcut.com","https://www.capcut.com/template-detail/3011"],
     ["instagram","site:instagram.com","https://www.instagram.com/p/3003/"],
     ["pinterest","site:pinterest.com","https://www.pinterest.com/pin/3001/"],
     ["facebook","site:facebook.com","https://www.facebook.com/photo/?fbid=3004"],
