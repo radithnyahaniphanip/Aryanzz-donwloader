@@ -3598,18 +3598,16 @@ public class MainActivity extends ComponentActivity {
         }
         if (video.madeForKids) {
             new AlertDialog.Builder(this)
-                    .setTitle("Konten khusus anak")
-                    .setMessage("Video ini ditandai Made for Kids. Untuk membatasi pemrosesan data oleh ARYANZZ Tube, konten dibuka melalui aplikasi atau situs YouTube resmi.")
-                    .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                    .setNegativeButton("Batal", null).show();
+                    .setTitle("Video tidak tersedia di ARYANZZ")
+                    .setMessage("Video ini ditandai Made for Kids. Pemutaran untuk konten khusus anak dinonaktifkan di sesi ARYANZZ ini.")
+                    .setPositiveButton("Mengerti", null).show();
             return;
         }
         if (!video.embeddable) {
             new AlertDialog.Builder(this)
-                    .setTitle("Pemutaran tertanam tidak tersedia")
-                    .setMessage("Pemilik video atau YouTube tidak mengizinkan pemutaran tertanam untuk video ini.")
-                    .setPositiveButton("Buka YouTube", (dialog, which) -> openExternalVideo(video))
-                    .setNegativeButton("Tutup", null).show();
+                    .setTitle("Tidak dapat diputar di ARYANZZ")
+                    .setMessage("Pemilik video atau YouTube menonaktifkan pemutaran tertanam. ARYANZZ tidak akan mengalihkan ke aplikasi atau situs lain; pilih video lain yang mengizinkan pemutaran di dalam aplikasi.")
+                    .setPositiveButton("Tutup", null).show();
             return;
         }
         launchPlayer(video);
@@ -3644,23 +3642,18 @@ public class MainActivity extends ComponentActivity {
                     if (video.statusChecked) showVerifiedPlayer(video);
                     else new AlertDialog.Builder(this)
                             .setTitle("Status video belum tersedia")
-                            .setMessage("Informasi status belum tersedia. ARYANZZ Tube akan mencoba pemutaran tertanam; YouTube tetap menentukan apakah video ini boleh diputar di aplikasi.")
-                            .setPositiveButton("Putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
-                            .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video)).show();
+                            .setMessage("Status pemutaran belum dapat diverifikasi. ARYANZZ akan mencoba pemutar tertanam; jika YouTube menolak embed, video akan tetap berada di layar ini.")
+                            .setPositiveButton("Coba putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
+                            .setNegativeButton("Tutup", null).show();
                 });
             } catch (Exception error) {
                 main.post(() -> new AlertDialog.Builder(this)
                         .setTitle("Status video belum dapat diverifikasi")
-                        .setMessage(safeMessage(error) + "\n\nKamu tetap bisa mencoba pemutaran tertanam. YouTube akan menolak video yang tidak mengizinkan embed.")
-                        .setPositiveButton("Coba putar", (dialog, which) -> launchPlayer(video))
-                        .setNegativeButton("Buka YouTube", (dialog, which) -> openExternalVideo(video)).show());
+                        .setMessage(safeMessage(error) + "\n\nKamu tetap bisa mencoba pemutaran tertanam di ARYANZZ. Jika sumber menolak embed, tidak ada pengalihan otomatis.")
+                        .setPositiveButton("Coba putar di ARYANZZ", (dialog, which) -> launchPlayer(video))
+                        .setNegativeButton("Tutup", null).show());
             }
         });
-    }
-
-    private void openExternalVideo(Video video) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + video.id));
-        startActivity(intent);
     }
 
     private void editPrivateNote(Video video) {
