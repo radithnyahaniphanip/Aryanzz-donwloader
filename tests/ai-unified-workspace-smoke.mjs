@@ -54,6 +54,8 @@ assert.ok(html.includes("/ai-file-workspace.js")&&service.includes("/ai-file-wor
 assert.ok(editor.includes("URL.createObjectURL(new Blob(")&&editor.includes("newFile(file.name,raw)"),"Local editor must create and download files");
 assert.ok(editor.includes("window.ARYANZZFileWorkspace=Object.freeze"));
 assert.ok(client.includes("window.ARYANZZFileWorkspace?.current()")&&client.includes("file:file||undefined"));
+assert.ok(!client.includes("if(file)window.ARYANZZFileWorkspace?.clear();") && client.includes("Keep the explicitly attached local file available for follow-up turns"), "Attached files remain available for multi-turn follow-up until the user removes the local attachment");
+assert.ok(editor.includes('remove.addEventListener("click",()=>{attached=false;sync();})'), "The user must be able to remove a retained file attachment explicitly");
 assert.ok(client.includes('action("✎ Edit file"'),"Every generated code answer must offer editor action");
 assert.ok(server.includes("const fileContext=file?")&&server.includes("body?.file??null"));
 assert.ok(server.includes("file.content.length>12000")&&server.includes("AI_FILE_INVALID"));
