@@ -1449,7 +1449,8 @@ public class MainActivity extends ComponentActivity {
         avatarFrame.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
         avatarFrame.setOnClickListener(v -> chooseAvatar());
         avatarFrame.setContentDescription("Ganti foto profil");
-        hero.addView(avatarFrame, lp(66, 66));
+        int avatarSize = Math.max(48, Math.min(104, prefs.getInt("avatar_size_dp", 66)));
+        hero.addView(avatarFrame, lp(avatarSize, avatarSize));
         loadAvatar(avatar);
 
         LinearLayout identity = column();
@@ -2277,6 +2278,7 @@ public class MainActivity extends ComponentActivity {
         addStudioChoice(avatar, "Bingkai avatar", "Pilih gaya border untuk avatar.", "avatar_frame",
                 new String[]{"glow", "gradient", "solid", "none"},
                 new String[]{"Glow", "Gradient", "Solid", "Tanpa border"});
+        addStudioSlider(avatar, "Ukuran foto profil", "Atur ukuran avatar agar pas dengan kartu profil.", "avatar_size_dp", 48, 104, 66, " dp", false);
         LinearLayout avatarActions = row();
         avatarActions.addView(action("Pilih foto avatar", surface(), accent(), this::chooseAvatar),
                 new LinearLayout.LayoutParams(0, dp(42), 1));
@@ -2671,8 +2673,10 @@ public class MainActivity extends ComponentActivity {
         media.setBackground(shape(CARD_ALT, LINE, 14));
         media.setClipToOutline(true);
         ImageView thumb = new ImageView(this);
-        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        thumb.setBackgroundColor(CARD_ALT);
+        // Preserve the entire source thumbnail. YouTube returns landscape thumbnails
+        // even for some vertical Shorts, so CENTER_CROP visibly cuts off the frame.
+        thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        thumb.setBackgroundColor(Color.BLACK);
         int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
         int mediaHeight = Math.max(dp(68), Math.round(tileWidth * 9f / 16f));
         media.addView(thumb, new FrameLayout.LayoutParams(-1, mediaHeight));
@@ -3187,26 +3191,17 @@ public class MainActivity extends ComponentActivity {
 
     private void addShortsGrid(List<Video> list) {
         if (list == null || list.isEmpty()) return;
+        // Shorts are a vertical feed, not a two-column landscape gallery.
+        // One full-width 9:16 poster per row mirrors the expected swipe-feed shape.
         LinearLayout grid = column();
-        int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
-        int mediaHeight = Math.max(dp(150), Math.round(tileWidth * 16f / 9f));
-        for (int i = 0; i < list.size(); i += 2) {
-            LinearLayout line = row();
-            line.setGravity(Gravity.TOP);
-            LinearLayout first = shortsTile(list.get(i), mediaHeight);
-            line.addView(first, new LinearLayout.LayoutParams(0, -2, 1));
-            animateEntrance(first, i);
-            if (i + 1 < list.size()) {
-                line.addView(new View(this), lp(10, 1));
-                LinearLayout second = shortsTile(list.get(i + 1), mediaHeight);
-                line.addView(second, new LinearLayout.LayoutParams(0, -2, 1));
-                animateEntrance(second, i + 1);
-            } else {
-                line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-            }
-            LinearLayout.LayoutParams lineLp = lp(-1, -2);
-            lineLp.bottomMargin = dp(14);
-            grid.addView(line, lineLp);
+        int tileWidth = Math.max(dp(180), getResources().getDisplayMetrics().widthPixels - dp(30));
+        int mediaHeight = Math.max(dp(320), Math.round(tileWidth * 16f / 9f));
+        for (int i = 0; i < list.size(); i++) {
+            LinearLayout tile = shortsTile(list.get(i), mediaHeight);
+            animateEntrance(tile, i);
+            LinearLayout.LayoutParams tileLp = lp(-1, -2);
+            tileLp.bottomMargin = dp(16);
+            grid.addView(tile, tileLp);
         }
         body.addView(grid);
     }
@@ -3219,8 +3214,8 @@ public class MainActivity extends ComponentActivity {
         media.setBackground(shape(CARD_ALT, 0, 12));
         media.setClipToOutline(true);
         ImageView image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setBackgroundColor(CARD_ALT);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(Color.BLACK);
         media.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
 
