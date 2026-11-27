@@ -1,9 +1,6 @@
 name: ARYANZZ — Public audio platform live probe
 
 on:
-  push:
-    paths:
-      - ".github/workflows/audio-link-live-check.yml"
   workflow_run:
     workflows: ["ARYANZZ — Validate and deploy V2 Full Release"]
     types: [completed]
@@ -69,9 +66,33 @@ jobs:
             if(download.status!==206||!download.headers.get("content-type")?.includes("audio/mpeg")||!mp3)
               throw Error("Returned bytes not a genuine MP3");
             console.log("AUDIO_PROVIDER_REAL_MP3_PASS",provider,JSON.stringify({bytes:ready.bytes,status:download.status,type:download.headers.get("content-type"),title:ready.title}));
+            const {appendFileSync}=await import("node:fs");
+            appendFileSync(process.env.GITHUB_OUTPUT,"job_id="+job.id+"\n");
           }catch(error){console.error("AUDIO_PROVIDER_REAL_MP3_FAIL",provider,String(error.message||error));process.exitCode=1}
           NODE
 
+      - name: Checkout player browser QA
+        if: matrix.provider == 'SoundCloud' && steps.primary.outcome == 'success'
+        uses: actions/checkout@v4
+      - name: Setup Node.js for browser QA
+        if: matrix.provider == 'SoundCloud' && steps.primary.outcome == 'success'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright for live audio player QA
+        if: matrix.provider == 'SoundCloud' && steps.primary.outcome == 'success'
+        run: npm install --prefix /tmp/aryanzz-audio-qa --no-save playwright@latest
+      - name: Install Chromium for live audio player QA
+        if: matrix.provider == 'SoundCloud' && steps.primary.outcome == 'success'
+        run: /tmp/aryanzz-audio-qa/node_modules/.bin/playwright install chromium
+      - name: Verify real in-page audio playback controls and progress
+        if: matrix.provider == 'SoundCloud' && steps.primary.outcome == 'success'
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          AUDIO_JOB_ID: ${{ steps.primary.outputs.job_id }}
+          AUDIO_SOURCE_URL: ${{ matrix.source_url }}
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-audio-qa/node_modules/playwright/index.mjs
+        run: node tests/live-audio-player-playback.mjs
       - name: Verify same-source Bandcamp Scrapr fallback as genuine MP3 after site challenge
         if: always() && matrix.provider == 'Bandcamp' && steps.primary.outcome == 'failure'
         run: |
