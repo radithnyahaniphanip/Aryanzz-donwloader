@@ -162,7 +162,6 @@
    window.alert(String(error?.message||"File tidak dapat diperiksa."));
   }
  }
- }
 
  const moveControls=()=>{
   const advanced=$("aryAiAdvanced"),holder=$("aryAiThinkingPanel");
