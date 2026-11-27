@@ -1290,6 +1290,23 @@ public class MainActivity extends ComponentActivity {
         body.addView(clear, clearParams);
     }
 
+    private void addProfileMenu(String title, String subtitle, Runnable run) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(16), dp(12), dp(16), dp(12));
+        item.setBackground(shape(surface(), LINE, 16));
+        LinearLayout copy = column();
+        copy.addView(label(title, 15, primaryText(), true));
+        copy.addView(label(subtitle, 12, secondaryText(), false));
+        item.addView(copy, new LinearLayout.LayoutParams(0, -2, 1));
+        item.addView(label("›", 22, secondaryText(), false));
+        item.setContentDescription(title);
+        item.setOnClickListener(v -> run.run());
+        LinearLayout.LayoutParams params = lp(-1, -2);
+        params.bottomMargin = dp(7);
+        body.addView(item, params);
+    }
+
     private void showProfile() {
         sectionTitle("Profil", null);
         int exp = Math.max(0, prefs.getInt("tube_profile_exp", 0));
@@ -1415,47 +1432,21 @@ public class MainActivity extends ComponentActivity {
         }
         body.addView(accountActions, lp(-1, 40));
 
-        LinearLayout actions = row();
-        addHubTile(actions, "▣", "Koleksi", () -> renderTab("library"));
-        addHubTile(actions, "✦", "Style Shop", this::showStyleShop);
-        LinearLayout.LayoutParams actionsLp = lp(-1, 96);
-        actionsLp.topMargin = dp(9);
-        body.addView(actions, actionsLp);
-
-        LinearLayout avatarActions = row();
-        avatarActions.addView(action("Ganti foto", surface(), accent(), this::chooseAvatar),
-                new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        removeLp.leftMargin = dp(8);
-        avatarActions.addView(action("Hapus foto", surface(), secondaryText(), () -> {
+        sectionTitle("Koleksi & personalisasi", null);
+        addProfileMenu("Koleksi saya", "Video tersimpan dan riwayat", () -> renderTab("library"));
+        addProfileMenu("Foto profil", "Pilih avatar", this::chooseAvatar);
+        addProfileMenu("Hapus foto", "Kembalikan avatar bawaan", () -> {
             prefs.edit().remove("avatar_uri").apply();
             renderTab("profile");
-        }), removeLp);
-        LinearLayout.LayoutParams avatarLp = lp(-1, 38);
-        avatarLp.topMargin = dp(9);
-        body.addView(avatarActions, avatarLp);
-
-        LinearLayout profileTools = row();
-        profileTools.addView(action("Latar akun", surface(), accent(), this::showAccountBackgroundPicker),
-                new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams privacyLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        privacyLp.leftMargin = dp(8);
-        profileTools.addView(action("Privasi", surface(), accent(), this::openPrivacyPage), privacyLp);
-        LinearLayout.LayoutParams toolsLp = lp(-1, 38);
-        toolsLp.topMargin = dp(8);
-        body.addView(profileTools, toolsLp);
-
-        LinearLayout aboutTools = row();
-        aboutTools.addView(action("Periksa update", surface(), accent(), () -> checkForUpdates(true)),
-                new LinearLayout.LayoutParams(0, dp(38), 1));
-        LinearLayout.LayoutParams versionLp = new LinearLayout.LayoutParams(0, dp(38), 1);
-        versionLp.leftMargin = dp(8);
-        aboutTools.addView(action("Versi aplikasi", surface(), secondaryText(), () ->
-                toast(BuildConfig.VERSION_NAME + " · build " + BuildConfig.VERSION_CODE)), versionLp);
-        LinearLayout.LayoutParams aboutLp = lp(-1, 38);
-        aboutLp.topMargin = dp(8);
-        body.addView(aboutTools, aboutLp);
-
+        });
+        addProfileMenu("Style Shop", "Frame dan dekorasi", this::showStyleShop);
+        addProfileMenu("Latar akun", "Personalisasi tampilan", this::showAccountBackgroundPicker);
+        sectionTitle("Aplikasi & keamanan", null);
+        addProfileMenu("Pengaturan", "Tema, pemutaran dan performa", this::showTubeSettings);
+        addProfileMenu("Privasi", "Kebijakan privasi", this::openPrivacyPage);
+        addProfileMenu("Pembaruan", "Periksa versi terbaru", () -> checkForUpdates(true));
+        addProfileMenu("Versi aplikasi", BuildConfig.VERSION_NAME, () ->
+                toast(BuildConfig.VERSION_NAME + " · build " + BuildConfig.VERSION_CODE));
         sectionTitle("Pencapaian", null);
         addTubeAchievement("Penonton", historyVideos.size() >= 1, "1 video");
         addTubeAchievement("Kolektor", savedVideos.size() >= 3, "3 tersimpan");
