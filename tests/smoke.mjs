@@ -273,11 +273,11 @@ const checks=[
   ["V2 assets and PWA cache use the same generated build-version placeholder",html.includes("/v674.js?v=__ARYANZZ_VERSION__")&&html.includes("/v677.css?v=85.3")&&html.includes("/v674.css?v=__ARYANZZ_VERSION__")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes("/v674.js?v=__ARYANZZ_VERSION__")&&sw.includes("/v677.css?v=85.3")&&sw.includes("/v674.css?v=__ARYANZZ_VERSION__")],
 
   ["V85.5.0 image results are filtered to the selected platform source host",v674.includes("function searchResultBelongsTo(item,platform)")&&v674.includes("searchDomainsForPlatform(key).some")&&v674.includes("host.endsWith")&&v674.includes("searchResultBelongsTo({url:item.sourceUrl},selected)")&&v674.includes('gambar dari "+target.name')],
-  ["V81.4 universal image search accepts all public platform domains and detects each result source",workerSource.includes('if(platform==="all")return [...new Set(Object.values(map).flat())]')&&workerSource.includes('const resultPlatform=socialImagePlatformKey(source.href,allowWeb?"web":platform)')&&workerSource.includes('platformCounts')],
+  ["V81.4 universal image search uses the full catalogue domain set and detects each supported source",workerSource.includes('if(platform==="all")return PLATFORM_DOMAINS')&&workerSource.includes('const resultPlatform=socialImagePlatformKey(source.href,allowWeb?"web":platform)')&&workerSource.includes("platformCounts")],
   ["V81.4 image action buttons remain full-width horizontal labels on narrow screens",downloaderCss.includes("grid-template-columns:minmax(0,1fr)!important")&&downloaderCss.includes("writing-mode:horizontal-tb!important")&&downloaderCss.includes(".aryanzz-inline-image-caption")],
   ["V81.4 image-only cards expand a single result and keep download/source actions horizontal",downloaderCss.includes("repeat(auto-fit,minmax(min(100%,160px),1fr))")&&downloaderCss.includes("writing-mode:horizontal-tb!important")&&imageStudioCss.includes("repeat(auto-fit,minmax(min(100%,160px),1fr))")],
   ["V81.4 social image extraction prioritizes the canonical post page over provider preview thumbnails",workerSource.includes('...(page?.images||[]).map(item=>({...item,type:"image"')&&workerSource.indexOf('...(page?.images||[]).map(item=>({...item,type:"image"')<workerSource.indexOf('...providerImages.map(item=>({...item,url:item.url,source:"provider"')],
-  ["V81.4 universal image search limits each platform to four images before using public-post fallback",workerSource.includes('const maxPerPlatform=platform==="all"?20:100')&&workerSource.includes("for(let round=0;results.length<100;round++)")],
+  ["V81.4 universal image search caps All at three results per provider and verifies up to twelve image signatures",workerSource.includes('const maxPerPlatform=platform==="all"?3:24')&&workerSource.includes("const maxResults=24")&&workerSource.includes('const verificationCandidates=results.slice(0,platform==="all"?12:12)')],
   ["V81.4 universal image search can include public-web images and preserve their source-page referrer",workerSource.includes("allowWeb=false")&&workerSource.includes("allowWeb?safePublicMediaUrl")&&workerSource.includes('referer:sourcePage?sourcePage.href:current.origin+"/"')&&workerSource.includes('if(source)out.searchParams.set("source",source.href)')],
 
   ["V93.0 welcome slogan and concise helper copy remain intentional",html.includes("<span>dari satu tautan.</span>")&&!html.includes("v75-platform-note")&&!html.includes("Tempel tautan media atau cari judul untuk memulai.")],
@@ -302,37 +302,46 @@ const checks=[
 const originalUniversalImageFetch=globalThis.fetch;
 try{
   const platforms=[
-    ["pinterest","site:pinterest.com","https://www.pinterest.com/pin/3001/"],
-    ["tiktok","site:tiktok.com","https://www.tiktok.com/@cat/video/3002"],
+    ["tiktok","site:tiktok.com","https://www.tiktok.com/@cat/photo/3002"],
     ["instagram","site:instagram.com","https://www.instagram.com/p/3003/"],
+    ["pinterest","site:pinterest.com","https://www.pinterest.com/pin/3001/"],
     ["facebook","site:facebook.com","https://www.facebook.com/photo/?fbid=3004"],
     ["x","site:x.com","https://x.com/cats/status/3005"],
-    ["reddit","site:reddit.com","https://www.reddit.com/r/cats/comments/3006/meme/"],
     ["threads","site:threads.net","https://www.threads.net/@cats/post/3007"],
-    ["snackvideo","site:snackvideo.com","https://www.snackvideo.com/@cat/video/3008"],
-    ["capcut","site:capcut.com","https://www.capcut.com/t/abc3009"],
-    ["youtube","site:youtube.com","https://www.youtube.com/watch?v=3010"],
-    ["vimeo","site:vimeo.com","https://vimeo.com/3011"],
-    ["soundcloud","site:soundcloud.com","https://soundcloud.com/cats/track3012"]
+    ["xiaohongshu","site:xiaohongshu.com","https://www.xiaohongshu.com/explore/3008"],
+    ["googledrive","site:drive.google.com","https://drive.google.com/file/d/3009/view"],
+    ["mediafire","site:mediafire.com","https://www.mediafire.com/file/3010/cat.jpg/file"]
   ];
   const calls=[];let generalCalls=0;
+  const jpeg=new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]);
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
-    assert.equal(url.hostname,"www.bing.com");
-    assert.equal(url.pathname,"/images/search");
-    const query=url.searchParams.get("q")||"";
-    assert.match(query,/meme cat/i);
-    if(query==="meme cat"){generalCalls++;return new Response("",{status:200,headers:{"content-type":"text/html"}});}
-    const entry=platforms.find(item=>query.includes(item[1]));
-    assert.ok(entry,"Universal image search should query each supported platform in small batches: "+query);
-    calls.push(entry[0]);
-    const html=Array.from({length:2},(_,i)=>{
-      let purl=entry[2];
-      if(i===1)purl=purl.replace(/(\d+)(\/?$)/,(_,id,slash)=>String(Number(id)+100)+slash);
-      const meta={murl:"https://cdn.example/universal-cat-"+entry[0]+"-"+i+".jpg",purl,desc:"Meme kucing dari "+entry[0],w:900,h:900};
-      return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
-    }).join("");
-    return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+    if(url.hostname==="www.bing.com"){
+      assert.equal(url.pathname,"/images/search");
+      const query=url.searchParams.get("q")||"";
+      if(query==="meme cat"){
+        generalCalls++;
+        const html=platforms.map((entry,index)=>{
+          const meta={murl:"https://cdn.example/universal-general-"+entry[0]+".jpg",purl:entry[2],desc:"Meme kucing dari "+entry[0],w:900,h:900};
+          return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
+        }).join("");
+        return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+      }
+      const entry=platforms.find(item=>query.includes(item[1]));
+      assert.ok(entry,"Universal search should query each provider-backed image platform: "+query);
+      calls.push(entry[0]);
+      const html=Array.from({length:2},(_,i)=>{
+        let purl=entry[2];
+        if(i===1)purl=purl.replace(/(\d+)(\/?$)/,(_,id,slash)=>String(Number(id)+100)+slash);
+        const meta={murl:"https://cdn.example/universal-cat-"+entry[0]+"-"+i+".jpg",purl,desc:"Meme kucing dari "+entry[0],w:900,h:900};
+        return '<a class="iusc" m="'+JSON.stringify(meta).replace(/"/g,"&quot;")+'"></a>';
+      }).join("");
+      return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+    }
+    if(url.hostname==="cdn.example"){
+      return new Response(jpeg,{status:200,headers:{"content-type":"image/jpeg","content-length":String(jpeg.length)}});
+    }
+    throw new Error("Unexpected universal image verification request: "+url.hostname);
   };
   const response=await worker.fetch(new Request("https://aryanzz.example/api/image/search",{
     method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.84"},
@@ -342,11 +351,14 @@ try{
   const data=await response.json();
   assert.equal(data.ok,true);
   assert.equal(generalCalls,1);
-  assert.equal(calls.length,12,"Universal search should query 12 platforms in bounded batches");
-  assert.ok(data.imageCount>=19,"Universal search should return at least 19 real image results");
-  assert.ok(Object.keys(data.platformCounts).length>=10);
+  assert.equal(calls.length,9,"All nine provider-backed image platforms should receive a bounded targeted query");
+  assert.equal(data.searchablePlatformCount,9);
+  assert.equal(data.imageCount,12,"The API must verify up to twelve actual image files before returning results");
+  assert.equal(data.verifiedCount,12);
+  assert.equal(data.failedImageChecks,0);
+  assert.equal(Object.keys(data.platformCounts).length,9);
   assert.ok(data.results.every(item=>item.sourceUrl&&item.images[0].downloadUrl&&item.images[0].previewUrl));
-  console.log("✔ V81.4 universal image search queries all 12 platforms in bounded batches and returns at least 19 mixed results with source/download links");
+  console.log("✔ V81.4 universal image search queries all nine provider-backed image platforms, verifies real JPEG signatures, and returns twelve source-linked results");
 }finally{globalThis.fetch=originalUniversalImageFetch;}
 
 const originalDiverseImageSearchFetch=globalThis.fetch;
