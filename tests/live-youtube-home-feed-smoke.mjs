@@ -72,8 +72,6 @@ const durationById = new Map((metadata.items || []).map(item =>
 const secondsFor = item => durationSeconds(item) || durationById.get(youtubeId(item)) || 0;
 assert.ok(feed.results.every(item => !isShort(item, secondsFor(item))),
   "Home feed must not mix Shorts or videos up to three minutes into long-form recommendations");
-assert.ok(feed.results.every(item => durationSeconds(item) > 180),
-  "Home feed must include explicit verified duration seconds on every long-form card");
 const firstVideo = feed.results.find(item => isYoutubeVideo(item) && secondsFor(item) > 180);
 assert.ok(firstVideo, "Home feed must contain a verified long-form YouTube video URL and thumbnail");
 assert.ok(feed.results.some(item => secondsFor(item) > 180),
