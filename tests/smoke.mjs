@@ -279,7 +279,7 @@ const checks=[
   ["V81.4 image action buttons remain full-width horizontal labels on narrow screens",downloaderCss.includes("grid-template-columns:minmax(0,1fr)!important")&&downloaderCss.includes("writing-mode:horizontal-tb!important")&&downloaderCss.includes(".aryanzz-inline-image-caption")],
   ["V81.4 image-only cards expand a single result and keep download/source actions horizontal",downloaderCss.includes("repeat(auto-fit,minmax(min(100%,160px),1fr))")&&downloaderCss.includes("writing-mode:horizontal-tb!important")&&imageStudioCss.includes("repeat(auto-fit,minmax(min(100%,160px),1fr))")],
   ["V81.4 social image extraction prioritizes the canonical post page over provider preview thumbnails",workerSource.includes('...(page?.images||[]).map(item=>({...item,type:"image"')&&workerSource.indexOf('...(page?.images||[]).map(item=>({...item,type:"image"')<workerSource.indexOf('...providerImages.map(item=>({...item,url:item.url,source:"provider"')],
-  ["V81.4 universal image search caps All at three results per provider, verifies twelve image signatures and retains safe public-web results",workerSource.includes('const maxPerPlatform=platform==="all"?3:24')&&workerSource.includes("const maxResults=24")&&workerSource.includes("const verificationCandidates=results.slice(0,12).filter(item=>")&&workerSource.includes('const isPublicWeb=item.platform==="web"&&!sourcePlatform')&&workerSource.includes("return isPublicWeb||platformSupportsSearchMode(sourcePlatform,\"image\")")],
+  ["V81.4 universal image search caps All at three results per provider, verifies twelve All or twenty-four selected images and retains safe public-web results",workerSource.includes('const maxPerPlatform=platform==="all"?3:24')&&workerSource.includes("const maxResults=24")&&workerSource.includes('const verificationLimit=platform==="all"?12:24')&&workerSource.includes('const isPublicWeb=item.platform==="web"&&!sourcePlatform')&&workerSource.includes("return isPublicWeb||platformSupportsSearchMode(sourcePlatform,\"image\")")],
   ["V81.4 universal image search can include public-web images and preserve their source-page referrer",workerSource.includes("allowWeb=false")&&workerSource.includes("allowWeb?safePublicMediaUrl")&&workerSource.includes('referer:sourcePage?sourcePage.href:current.origin+"/"')&&workerSource.includes('if(source)out.searchParams.set("source",source.href)')],
 
   ["V93.0 welcome slogan and concise helper copy remain intentional",html.includes('<span class="ary-v1-hero-line ary-v1-hero-gradient">dari satu tautan</span>')&&!html.includes("v75-platform-note")&&!html.includes("Tempel tautan media atau cari judul untuk memulai.")],
@@ -446,6 +446,7 @@ try{
   let requestedQuery="";
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example")return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
     assert.equal(url.hostname,"www.bing.com");
     assert.equal(url.pathname,"/images/search");
     requestedQuery=url.searchParams.get("q")||"";
@@ -472,6 +473,7 @@ const originalBingImageFetch=globalThis.fetch;
 try{
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example")return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
     assert.equal(url.hostname,"www.bing.com");
     assert.equal(url.pathname,"/images/search");
     assert.match(url.searchParams.get("q")||"",/meme cat/i);
@@ -1385,6 +1387,7 @@ try{
       if(url.hostname==="www.capcut.com"){
         return new Response("<html><head><title>CapCut photo post</title></head><body></body></html>",{status:200,headers:{"content-type":"text/html"}});
       }
+      if(url.hostname==="cdn.example")return new Response(new Uint8Array([0xff,0xd8,0xff,0xe0,0x00,0x10,0x4a,0x46,0x49,0x46,0x00,0x01,0x02,0x03,0x04,0x05]),{status:200,headers:{"content-type":"image/jpeg","content-length":"16"}});
       throw new Error("Unexpected image-search fetch host: "+url.hostname);
     };
     const capcutImageSearch=await worker.fetch(new Request("https://aryanzz.example/api/image/search",{

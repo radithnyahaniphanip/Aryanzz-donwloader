@@ -3329,7 +3329,8 @@ async function socialImageSearch(request){
         if(results.length>=100)break;
       }
     }
-    const verificationCandidates=results.slice(0,12).filter(item=>{
+    const verificationLimit=platform==="all"?12:24;
+    const verificationCandidates=results.slice(0,verificationLimit).filter(item=>{
       const sourcePlatform=platformIdForUrl(item.sourceUrl);
       const isPublicWeb=item.platform==="web"&&!sourcePlatform;
       return isPublicWeb||platformSupportsSearchMode(sourcePlatform,"image");
