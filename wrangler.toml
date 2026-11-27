@@ -73,3 +73,18 @@ ARYANZZ_D1_SCHEMA_BOOTSTRAP = "enabled"
 # AI inference stays in Cloudflare Worker; no provider token is exposed to browsers.
 [ai]
 binding = "AI"
+
+# Branch previews intentionally do not inherit production D1, Durable Object,
+# AI bindings, secrets, or paid-provider settings. Public browse/search routes
+# can be smoke-tested without exposing or mutating production resources.
+[previews]
+
+[previews.vars]
+ARYANZZ_EXTERNAL_IMAGE_ENABLED = "false"
+ARYANZZ_VIDEO_ENABLED = "false"
+ARYANZZ_LOCAL_VISUAL_ONLY = "true"
+ARYANZZ_VOICE_ENABLED = "false"
+ARYANZZ_MUSIC_ENABLED = "false"
+ARYANZZ_EXTERNAL_AI_ENABLED = "false"
+ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED = "false"
+AUTH_LOGIN_CAPTCHA_ENABLED = "false"
