@@ -607,6 +607,7 @@ assert.ok(platformStatus.platforms.every(item=>item.preview),"every catalogue so
 assert.ok(platformStatus.platforms.every(item=>item.pasteLink||item.titleSearch),"every catalogue source must support at least one truthful input mode");
 assert.ok(platformStatus.platforms.every(item=>item.titleSearch===(Array.isArray(item.searchModes)&&item.searchModes.length>0)),"title-search availability must reflect verified provider modes");
 assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio").every(item=>!item.titleSearch),"AIO-only sources must remain link-only until a verified title-search provider exists");
+assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio"&&item.mediaModes.length===1&&item.mediaModes[0]==="audio").every(item=>item.pasteLink),"AIO-only audio sources must remain reachable through pasted links");
 console.log("✔ Platform status reports free public provider with no private extractor");
 const originalSocialFetch=globalThis.fetch;
 try{

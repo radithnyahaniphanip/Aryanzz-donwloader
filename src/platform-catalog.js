@@ -7,8 +7,8 @@ const searchOnlyAudio = new Set(["applemusic","deezer","tidal","amazonmusic","au
 const linkOnlyAudio = new Set(["mixcloud","spreaker","podbean","buzzsprout","acast","simplecast","transistor","captivate"]);
 export const PLATFORM_CATALOG = rows.map(row => {
   const audioOnly = row.mediaModes.length === 1 && row.mediaModes[0] === "audio";
-  const inputModes = audioOnly && searchOnlyAudio.has(row.id) ? ["search"]
-    : audioOnly && linkOnlyAudio.has(row.id) ? ["link"]
+  const inputModes = audioOnly && searchOnlyAudio.has(row.id) && row.providerKey !== "aio" ? ["search"]
+    : audioOnly && (linkOnlyAudio.has(row.id) || row.providerKey === "aio") ? ["link"]
     : ["link","search"];
   // Title search only advertises media types with a real provider route.
   // The 180 AIO catalogue entries remain available for pasted-link auto-detection,
