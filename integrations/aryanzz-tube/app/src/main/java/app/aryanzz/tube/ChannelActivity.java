@@ -64,6 +64,7 @@ public class ChannelActivity extends Activity {
     private boolean playlistHeadingAdded = false;
     private boolean postHeadingAdded = false;
     private int autoFillPages = 0;
+    private String autoLoadRequestedToken = "";
     private int loadGeneration = 0;
 
     @Override
@@ -110,6 +111,14 @@ public class ChannelActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(15), dp(12), dp(15), dp(28));
         scroll.addView(body);
+        scroll.setOnScrollChangeListener((View view, int scrollX, int scrollY, int oldScrollX, int oldScrollY) -> {
+            if (scrollY + view.getHeight() >= body.getHeight() - dp(420)
+                    && hasMore && !loading && !continuation.isEmpty()
+                    && !continuation.equals(autoLoadRequestedToken)) {
+                autoLoadRequestedToken = continuation;
+                loadChannel(activeTab, true);
+            }
+        });
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
     }
@@ -125,6 +134,7 @@ public class ChannelActivity extends Activity {
         if (!append) {
             activeTab = tab;
             autoFillPages = 0;
+            autoLoadRequestedToken = "";
             continuation = "";
             hasMore = false;
             contentGrid = null;
@@ -324,8 +334,11 @@ public class ChannelActivity extends Activity {
                 JSONObject item = videos.optJSONObject(i);
                 if (item == null) continue;
                 boolean shortItem = "shorts".equalsIgnoreCase(item.optString("kind"));
-                if ("shorts".equals(activeTab) || ("home".equals(activeTab) && shortItem)) shortVideos.add(item);
-                else longVideos.add(item);
+                if (shortItem) {
+                    if ("home".equals(activeTab) || "shorts".equals(activeTab)) shortVideos.add(item);
+                } else if (!"shorts".equals(activeTab)) {
+                    longVideos.add(item);
+                }
             }
             added += appendVideoTiles(longVideos, "Video", false);
             added += appendVideoTiles(shortVideos, "Shorts", true);
@@ -424,7 +437,9 @@ public class ChannelActivity extends Activity {
             moreLp.topMargin = dp(8);
             contentGrid.addView(moreButton, moreLp);
             if (added > 0 && autoFillPages < 2 && channelScroll != null
-                    && body.getHeight() < channelScroll.getHeight() + dp(120)) {
+                    && body.getHeight() < channelScroll.getHeight() + dp(120)
+                    && !continuation.isEmpty() && !continuation.equals(autoLoadRequestedToken)) {
+                autoLoadRequestedToken = continuation;
                 autoFillPages++;
                 channelScroll.post(() -> {
                     if (!loading && hasMore && !isFinishing()) loadChannel(activeTab, true);
