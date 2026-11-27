@@ -3114,8 +3114,9 @@ public class MainActivity extends ComponentActivity {
             String views = item.optString("views", "").trim();
             Video video = new Video(id, title, channel, thumbnail, views);
             video.duration = duration;
+            int durationSeconds = parseDurationSeconds(duration);
             video.shorts = item.optBoolean("isShort", false) || "shorts".equalsIgnoreCase(item.optString("kind"))
-                    || url.contains("/shorts/");
+                    || url.contains("/shorts/") || (durationSeconds > 0 && durationSeconds <= 180);
             out.add(video);
         }
         return out;

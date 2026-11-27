@@ -4139,16 +4139,27 @@ function collectYouTubeContinuationTokens(value,out=[],depth=0){
 }
 
 const YOUTUBE_HOME_FALLBACK_QUERIES = [
-  "video viral Indonesia",
-  "gaming Indonesia",
-  "video lucu Indonesia",
-  "film trailer Indonesia",
-  "edukasi Indonesia",
-  "olahraga Indonesia",
-  "teknologi Indonesia",
-  "musik Indonesia terbaru",
-  "shorts Indonesia"
+  "podcast Indonesia full episode",
+  "dokumenter Indonesia lengkap",
+  "gameplay Indonesia full episode",
+  "review gadget Indonesia lengkap",
+  "tutorial teknologi Indonesia lengkap",
+  "edukasi sains Indonesia lengkap",
+  "travel vlog Indonesia full",
+  "berita Indonesia lengkap",
+  "musik Indonesia official video"
 ];
+
+function isLongFormHomeItem(item){
+  if(!item||typeof item!=="object")return false;
+  const url=String(item.url||"").toLowerCase();
+  if(item.isShort===true||String(item.kind||"").toLowerCase()==="shorts"||url.includes("/shorts/"))return false;
+  const raw=item.durationSeconds??item.duration??item.lengthSeconds??item.meta;
+  const duration=typeof raw==="number"?raw:youtubeSearchDuration(raw);
+  // Shorts can be up to three minutes. Keep the Home feed for longer videos;
+  // short-form results belong in the dedicated vertical Shorts section.
+  return !(Number.isFinite(duration)&&duration>0&&duration<=180);
+}
 const YOUTUBE_HOME_FALLBACK_PREFIX = "aryanzz-home-feed:";
 
 export async function youtubeHomeFeed(request){
@@ -4198,10 +4209,11 @@ export async function youtubeHomeFeed(request){
       if(!response.ok||!data)throw new Error("YouTube browse "+client.name+" HTTP "+response.status);
       const results=[],seen=new Set();
       collectYouTubeSearchItems(data,results,seen);
-      if(!results.length)throw new Error("YouTube browse tidak mengembalikan video.");
+      const longFormResults=results.filter(isLongFormHomeItem);
+      if(!longFormResults.length)throw new Error("YouTube browse tidak mengembalikan video panjang.");
       const tokens=collectYouTubeContinuationTokens(data);
       return {
-        results:results.slice(0,30),
+        results:longFormResults.slice(0,30),
         continuation:tokens.length?tokens[tokens.length-1]:"",
         provider:"YouTube public home feed"
       };
@@ -4222,7 +4234,7 @@ export async function youtubeHomeFeed(request){
   });
   const normalizeHomeResults=(items,provider)=>(
     (Array.isArray(items)?items:[])
-      .filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url))
+      .filter(item=>item&&typeof item.title==="string"&&isYouTubeVideoUrl(item.url)&&isLongFormHomeItem(item))
       .slice(0,30)
       .map(item=>({
         ...item,
