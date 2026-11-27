@@ -132,11 +132,12 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Tarik ke bawah untuk memperbarui · gulir untuk video berikutnya.")')
+assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
   && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
   && app.includes("SwipeRefreshLayout") && app.includes("refreshHomeFeed()")
-  && app.includes("homeRequestToken") && !app.includes('action("Muat ulang beranda"'),
-  "Home must retain an infinite paginated feed and use pull-to-refresh without a reload button");
+  && app.includes("homeRequestToken") && app.includes("scrollY + view.getHeight()")
+  && !app.includes('action("Muat ulang beranda"'),
+  "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("RIWAYAT") && app.includes("KOLEKSI") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the compact member card, activity stats and working daily reward");
