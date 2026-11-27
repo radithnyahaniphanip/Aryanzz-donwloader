@@ -17,8 +17,9 @@ assert.ok(playlist.includes("window.aryanzzAutoSelectPlatform"),"Use platform AP
 assert.ok(down.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&down.includes("const requestedMediaMode=playlistMediaMode;"),"Bind playlist audio mode only to the clicked video, independently from automatic source-type detection");
 assert.ok(down.includes('requestedMediaMode==="audio"'),"Audio mode must have its own empty state");
 assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-only error for audio");
-assert.ok(down.includes('make("a","primary ary-audio-v2-play","▶ Putar di Spotify")'),"Spotify playback opens the official source, not a restricted embed");
-assert.ok(down.includes('play.href=info.externalUrl||url.href')&&!down.includes('const frame=make("iframe","ary-audio-v2-frame")'),"Do not render iframe controls outside site ownership");
+assert.ok(down.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href'),"Spotify playback opens the official in-page player");
+assert.ok(read("public/audio-direct-mp3.js").includes('"https://open.spotify.com/embed/"')&&read("public/audio-direct-mp3.js").includes("akses penuh dan durasi mengikuti akun"),"Spotify playback uses its official embed and clearly preserves account/region limits");
+assert.ok(!down.includes('const frame=make("iframe","ary-audio-v2-frame")'),"Do not construct an unverified Spotify iframe in the downloader");
 assert.ok(down.includes('const download=make("button","tag ary-audio-v2-find","⬇ Download MP3"') &&
   down.includes('⬇ Download MP3') &&
   down.includes('window.ARYANZZAudioMP3.downloadSmart(') &&

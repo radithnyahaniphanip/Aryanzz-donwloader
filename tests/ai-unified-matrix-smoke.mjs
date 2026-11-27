@@ -82,7 +82,8 @@ assert.ok(html.includes('id="aryAiModelTrigger"')&&html.includes('id="aryAiModel
 assert.ok(ui.includes("function renderModelPicker()")&&ui.includes("MODEL_PERIOD_LABELS"),"Model picker groups tiers and explains locked access");
 assert.ok(source("public/ai-composer-plus.css").includes(".ary-ai-model-menu")&&source("public/ai-composer-plus.css").includes("max-height:min(34dvh,270px)"),"Android model menu stays bounded inside the page");
 const releaseManager=source("public/update-manager.js");
-assert.ok(releaseManager.includes("announcePublishedRelease")&&releaseManager.includes("aryanzzReleaseAnnouncement"),"A deployed release announces itself on the live site");
+const notificationManager=source("public/notifications.js");
+assert.ok(releaseManager.includes("releaseDetailsForVersion")&&releaseManager.includes("aryanzz:update-install")&&!releaseManager.includes("announcePublishedRelease")&&!releaseManager.includes("aryanzzReleaseAnnouncement")&&notificationManager.includes('n.action?.type==="update-install"'),"A deployed release is announced and installed through the notification center without a blocking popup");
 assert.ok(ui.includes("chatCost=premiumPricing?"));
 assert.ok(source("integrations/scrapr-bridge/ai-video-stitch.cjs").includes('square=ratio==="1:1"'));
 

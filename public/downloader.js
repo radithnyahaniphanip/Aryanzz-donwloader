@@ -2410,19 +2410,17 @@ function socialNetworkPlan(selected=0){
         if(String(info.artist||"").trim())details.append(make("small","ary-audio-v2-artist",info.artist));
         head.append(details);
         const actions=make("div","ary-audio-v2-actions");
-        // Spotify embeds own the (+), (•••) and "Preview" UI and may limit playback.
-        // Do not disguise or crop those official controls: open Spotify in its
-        // legitimate player instead; in-page full playback requires playable bytes.
-        const play=make("a","primary ary-audio-v2-play","▶ Putar di Spotify");
-        play.href=info.externalUrl||url.href;
-        play.target="_blank";play.rel="noopener noreferrer";
+        // Spotify's official embed keeps its own play and progress controls in-page.
+        const playHost=make("div","ary-audio-v2-player-host");
+        window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,info.externalUrl||url.href,{
+          title:info.title||"Audio Spotify",platform:"Spotify",thumbnail:info.thumbnail,buttonClass:"ary-audio-v2-play"
+        });
         const isCollection=["playlist","album","show"].includes(info.spotifyType);
-        play.textContent="▶ Putar";play.setAttribute("aria-label","Putar di Spotify");
         if(isCollection){
           const browse=make("button","tag ary-audio-v2-list","♫ Pilih lagu");
           browse.type="button";
           browse.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
-          actions.append(play,browse);
+          actions.append(playHost,browse);
         }else{
           const download=make("button","tag ary-audio-v2-find","⬇ Download MP3");
           download.type="button";
@@ -2441,7 +2439,7 @@ function socialNetworkPlan(selected=0){
               url:url.href,title:info.title,artist:info.artist,platform:"spotify"
             },download,status,192);
           });
-          actions.append(play,download);
+          actions.append(playHost,download);
           card.append(head,actions,status);
         }
         if(isCollection)card.append(head,actions);
@@ -2735,9 +2733,16 @@ function socialNetworkPlan(selected=0){
             url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
           },downloadButton,feedback,192));
           audioCard.append(downloadButton,feedback);
-          const sourceLink=make("a","ary-audio-source-link","▶ Putar di "+(catalogPlatform?.name||"platform asal"));
-          sourceLink.href=info.externalUrl||url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
-          audioCard.append(sourceLink);
+          const playerHost=make("div","ary-audio-source-player");
+          const playerMounted=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,url.href,{
+            title:info.title||"Audio",platform:catalogPlatform?.name||selectedPlatform,thumbnail:info.thumbnail
+          });
+          if(playerMounted)audioCard.append(playerHost);
+          else{
+            const sourceLink=make("a","ary-audio-source-link","▶ Buka sumber resmi");
+            sourceLink.href=info.externalUrl||url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+            audioCard.append(sourceLink);
+          }
           return;
         }
         if(isYouTube){
@@ -2751,21 +2756,27 @@ function socialNetworkPlan(selected=0){
               ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
               :"Resolusi yang tersedia akan muncul di menu kualitas di bawah.")
           );
-          const original=make("a","tag",audioRequested?"Buka sumber audio di YouTube":"Buka video di YouTube");
-          original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
-          // Even without a public Hybrid stream, offer YouTube preview and
-          // the real Railway server that can combine video with audio.
-          const videoId=url.hostname.toLowerCase().includes("youtu.be")
-            ?url.pathname.split("/").filter(Boolean)[0]
-            :url.searchParams.get("v")||url.pathname.match(/\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1];
-          if(/^[A-Za-z0-9_-]{11}$/.test(String(videoId||""))){
-            const frame=make("iframe","youtube-embed-frame");
-            frame.src="https://www.youtube-nocookie.com/embed/"+videoId;
-            frame.title="Tonton YouTube · "+(info.title||"video");
-            frame.loading="lazy";frame.allowFullscreen=true;
-            frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
-            const preview=make("div","youtube-embed-wrap");preview.append(frame);box.append(preview);
-            addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId);
+          if(audioRequested){
+            const playerHost=make("div","ary-youtube-audio-player");
+            window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,url.href,{
+              title:info.title||"Audio YouTube",platform:"YouTube",thumbnail:info.thumbnail
+            });
+            box.append(playerHost);
+          }else{
+            const original=make("a","tag","Buka video di YouTube");
+            original.href=url.href;original.target="_blank";original.rel="noopener noreferrer";box.append(original);
+            const videoId=url.hostname.toLowerCase().includes("youtu.be")
+              ?url.pathname.split("/").filter(Boolean)[0]
+              :url.searchParams.get("v")||url.pathname.match(/\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1];
+            if(/^[A-Za-z0-9_-]{11}$/.test(String(videoId||""))){
+              const frame=make("iframe","youtube-embed-frame");
+              frame.src="https://www.youtube-nocookie.com/embed/"+videoId;
+              frame.title="Tonton YouTube · "+(info.title||"video");
+              frame.loading="lazy";frame.allowFullscreen=true;
+              frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
+              const preview=make("div","youtube-embed-wrap");preview.append(frame);box.append(preview);
+              addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId);
+            }
           }
           window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Unduh MP3 · server audio");
           return;
@@ -2799,20 +2810,17 @@ function socialNetworkPlan(selected=0){
       header.append(details);
       box.append(header);
       if(imageGallery){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
-      if(isYouTube){
-        const videoId=url.hostname.toLowerCase().includes("youtu.be")
-          ?url.pathname.split("/").filter(Boolean)[0]||""
-          :url.searchParams.get("v")||url.pathname.match(/\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/)?.[1]||"";
-        if(/^[A-Za-z0-9_-]{11}$/.test(videoId)){
-          const previewWrap=make("div","youtube-embed-wrap");
-          const frame=make("iframe","youtube-embed-frame");
-          frame.src="https://www.youtube-nocookie.com/embed/"+videoId;
-          frame.title="Pratinjau YouTube · "+(info.title||"video");
-          frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";
-          frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-          frame.allowFullscreen=true;
-          previewWrap.append(frame);box.append(previewWrap);
-        }
+      const audioPreview=(info.formats||[]).find(item=>
+        item?.mode==="audio"&&item?.previewUrl&&item?.verified===true
+      );
+      if(audioPreview||requestedMediaMode==="audio"){
+        const playerHost=make("div","ary-youtube-audio-player");
+        const playerSource=audioPreview?.previewUrl||url.href;
+        const mounted=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,playerSource,{
+          title:info.title||"Audio",platform:platformName(url),thumbnail:info.thumbnail,
+          verified:!!audioPreview,previewUrl:audioPreview?.previewUrl
+        });
+        if(mounted)box.append(playerHost);
       }
       if(!isYouTube){
         const previewCandidates=(info.formats||[])
@@ -3063,13 +3071,6 @@ function socialNetworkPlan(selected=0){
            previewWrap.append(preview);
            updatePlayerControls();
            box.append(previewWrap,previewStatus);
-        }else{
-          const audioPreview=(info.formats||[]).find(item=>item.mode==="audio"&&item.url);
-          if(audioPreview?.previewUrl&&audioPreview.verified===true){
-            window.ARYANZZAudioMP3?.mountPlayer?.(box,audioPreview.previewUrl,{
-              title:info.title||"Audio",platform:catalogPlatform?.name||selectedPlatform,thumbnail:info.thumbnail
-            });
-          }
         }
       }
       if(isYouTube){

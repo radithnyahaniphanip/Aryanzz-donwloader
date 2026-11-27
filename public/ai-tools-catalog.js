@@ -27,6 +27,7 @@ window.ARYANZZ_AI_TOOLS=Object.freeze([
   prompt:"Musik original 30 detik dengan instrumen dan suasana: "},
  {id:"music",icon:"🎵",name:"Cari & putar musik legal",description:"Gunakan pemutar resmi YouTube atau Spotify",mode:"chat",
   prompt:"Carikan lagu atau video musik berikut dari platform resmi dan tautan pemutar legal. Jangan menyediakan file bajakan:\n"},
+ {id:"aryanzz-tube",icon:"▶️",name:"ARYANZZ Tube",description:"Aplikasi sedang dalam tahap perbaikan dan penyempurnaan",mode:"chat",action:"tube-maintenance",prompt:"ARYANZZ Tube sedang dalam tahap perbaikan dan penyempurnaan. Tampilkan pemberitahuan pemeliharaan saat pengguna memilih fitur ini."},
  {id:"downloads",icon:"⬇️",name:"Unduh media berizin",description:"Buka downloader video ARYANZZ (konten berizin)",mode:"chat",open:"/download-video",
   prompt:"Bantu aku menggunakan ARYANZZ Downloader untuk mengunduh media yang kumiliki atau berhak kuunduh. Periksa platform, URL, format MP4/MP3 yang tersedia, serta batasan hak cipta. Tautan:\n"},
  {id:"mp3-download",icon:"🎧",name:"MP3 & Audio milikmu",description:"Buka alat konversi / unduhan audio yang diizinkan",mode:"chat",open:"/download-mp3",
@@ -46,3 +47,50 @@ window.ARYANZZ_AI_TOOLS=Object.freeze([
  {id:"review",icon:"🔍",name:"Review kode",description:"Cari bug, risiko dan solusinya",mode:"chat",
   prompt:"Review kode berikut untuk bug, keamanan defensif, performa, serta solusi dengan kode revisi. Jangan mengaku sudah menjalankannya jika belum diuji:\n"}
 ]);
+
+(()=>{
+ "use strict";
+ function showTubeMaintenance(){
+  let dialog=document.getElementById("aryanzzTubeMaintenanceDialog");
+  if(!dialog){
+   dialog=document.createElement("dialog");
+   dialog.id="aryanzzTubeMaintenanceDialog";
+   dialog.setAttribute("aria-labelledby","aryanzzTubeMaintenanceTitle");
+   dialog.style.cssText="width:min(440px,calc(100vw - 28px));max-width:calc(100vw - 28px);padding:0;border:1px solid #526b91;border-radius:20px;background:linear-gradient(145deg,#172945,#0b1729);color:#f4f7ff;box-shadow:0 22px 65px #000b;font:600 14px/1.55 system-ui,sans-serif";
+   const shell=document.createElement("section");
+   shell.style.cssText="display:grid;gap:14px;padding:20px";
+   const header=document.createElement("div");
+   header.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px";
+   const title=document.createElement("strong");
+   title.id="aryanzzTubeMaintenanceTitle";
+   title.textContent="▶ ARYANZZ Tube";
+   title.style.cssText="font-size:18px;font-weight:900";
+   const close=document.createElement("button");
+   close.type="button";close.textContent="×";close.setAttribute("aria-label","Tutup pemberitahuan");
+   close.style.cssText="width:36px;height:36px;border:1px solid #526b91;border-radius:11px;background:#203653;color:#fff;font-size:23px;line-height:1;cursor:pointer";
+   close.addEventListener("click",()=>dialog.close());
+   header.append(title,close);
+   const status=document.createElement("p");
+   status.textContent="Lagi dalam tahap perbaikan dan penyempurnaan. Stay tuned 26 Januari 2027.";
+   status.style.cssText="margin:0;color:#d9e7fb";
+   const credits=document.createElement("p");
+   credits.textContent="Tenang, kredit yang sudah kamu beli akan ditambahkan otomatis setelah pembaruan dan perbaikan menyeluruh selesai.";
+   credits.style.cssText="margin:0;padding:12px;border:1px solid #355b75;border-radius:13px;background:#102d3b;color:#bfeee4";
+   const okay=document.createElement("button");
+   okay.type="button";okay.textContent="Mengerti";
+   okay.style.cssText="width:100%;min-height:43px;border:0;border-radius:12px;background:linear-gradient(110deg,#8658ef,#328de8);color:white;font-weight:850;cursor:pointer";
+   okay.addEventListener("click",()=>dialog.close());
+   shell.append(header,status,credits,okay);dialog.append(shell);
+   dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close()});
+   document.body.append(dialog);
+  }
+  if(typeof dialog.showModal==="function"&&!dialog.open)dialog.showModal();
+  else dialog.hidden=false;
+ }
+ window.ARYANZZShowTubeMaintenance=showTubeMaintenance;
+ if(typeof document!=="undefined")document.addEventListener("click",event=>{
+  const trigger=event.target?.closest?.("[data-aryanzz-tube-maintenance]");
+  if(!trigger)return;
+  event.preventDefault();showTubeMaintenance();
+ });
+})();

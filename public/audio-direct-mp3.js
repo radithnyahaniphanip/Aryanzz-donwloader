@@ -174,9 +174,9 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
       const privateSource=/sign in|login required|private|subscription|access denied/i.test(detail);
       const busy=/antrean|busy|terlalu banyak|429/i.test(detail);
       status.textContent=blocked
-        ?"Sumber membatasi akses otomatis. Gunakan pencarian audio alternatif atau unduh dari sumber resminya."
+        ?"Sumber membatasi akses otomatis. Gunakan pemutar resmi di ARYANZZ atau sumber publik lain."
         :privateSource
-          ?"Audio ini dibatasi login atau akses privat. Pilih sumber publik lain."
+          ?"Chrome belum menerima file MP3 karena sumber ini meminta login atau membatasi akses privat. Putar melalui pemutar resmi di ARYANZZ atau gunakan sumber publik yang dapat diunduh."
           :busy
             ?"Mesin MP3 sedang sibuk. Permintaan lain sedang diproses."
             :"MP3 belum tersedia dari sumber ini. "+detail.split("http")[0].slice(0,105);
@@ -444,5 +444,99 @@ function mountPlayer(container,source,details={}){
   container.append(root);return true;
 }
 
-window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
+
+function trustedPreviewUrl(raw){
+ let url;try{url=new URL(String(raw||""),location.origin)}catch{return null}
+ if(url.origin!==location.origin)return null;
+ if(url.pathname==="/api/social-file")return url.href;
+ if(/^\/api\/scrapr\/(?:youtube|public)\/audio\/jobs\/[a-f0-9-]{36}\/file$/.test(url.pathname))return url.href;
+ return null;
+}
+function officialEmbedUrl(raw){
+ let url;try{url=new URL(String(raw||""))}catch{return null}
+ if(url.protocol!=="https:"||url.username||url.password||url.port)return null;
+ const host=url.hostname.toLowerCase();
+ const youtube=videoId(url.href);
+ if(youtube)return {url:"https://www.youtube-nocookie.com/embed/"+youtube+"?autoplay=1&controls=1&playsinline=1&rel=0",height:225,label:"YouTube"};
+ if(host==="open.spotify.com"||host==="www.open.spotify.com"){
+  const match=url.pathname.match(/^\/(track|album|playlist|episode|show)\/([a-zA-Z0-9]{22})(?:\/|$)/);
+  if(!match)return null;
+  const collection=["album","playlist","show"].includes(match[1]);
+  return {url:"https://open.spotify.com/embed/"+match[1]+"/"+match[2]+"?utm_source=generator",height:collection?352:152,label:"Spotify"};
+ }
+ if(host==="soundcloud.com"||host.endsWith(".soundcloud.com")){
+  if(url.pathname.split("/").filter(Boolean).length<2)return null;
+  return {url:"https://w.soundcloud.com/player/?url="+encodeURIComponent(url.href)+"&auto_play=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&visual=true",height:220,label:"SoundCloud"};
+ }
+ if(host==="vimeo.com"||host==="www.vimeo.com"||host==="player.vimeo.com"){
+  const id=url.pathname.match(/^\/(?:video\/)?(\d+)(?:\/|$)/)?.[1];
+  return id?{url:"https://player.vimeo.com/video/"+id+"?autoplay=1&title=0&byline=0&portrait=0",height:240,label:"Vimeo"}:null;
+ }
+ if(host==="dailymotion.com"||host==="www.dailymotion.com"||host==="dai.ly"){
+  const id=host==="dai.ly"?url.pathname.slice(1):url.pathname.match(/^\/video\/([a-zA-Z0-9]+)/)?.[1];
+  return /^[a-zA-Z0-9]{4,20}$/.test(String(id||""))?{url:"https://www.dailymotion.com/embed/video/"+id+"?autoplay=1",height:240,label:"Dailymotion"}:null;
+ }
+ if(host==="tiktok.com"||host.endsWith(".tiktok.com")){
+  const id=url.pathname.match(/\/video\/(\d{12,24})(?:\/|$)/)?.[1];
+  return id?{url:"https://www.tiktok.com/player/v1/"+id+"?controls=1&timestamp=1&description=1&music_info=1&rel=0",height:560,label:"TikTok"}:null;
+ }
+ if(host==="instagram.com"||host.endsWith(".instagram.com")){
+  const match=url.pathname.match(/^\/(p|reel|tv)\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+  return match?{url:"https://www.instagram.com/"+match[1]+"/"+match[2]+"/embed/",height:430,label:"Instagram"}:null;
+ }
+ if(host==="facebook.com"||host.endsWith(".facebook.com")||host==="fb.watch"){
+  return {url:"https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(url.href)+"&show_text=false&width=500",height:280,label:"Facebook"};
+ }
+ if(host==="x.com"||host==="www.x.com"||host==="twitter.com"||host==="www.twitter.com"){
+  const id=url.pathname.match(/\/status\/(\d+)/)?.[1];
+  return id?{url:"https://platform.twitter.com/embed/Tweet.html?id="+id+"&theme=dark",height:360,label:"X"}:null;
+ }
+ return null;
+}
+function mountInlinePlayer(container,source,details={}){
+ if(!container||!source)return false;
+ let original;try{original=new URL(String(source))}catch{return false}
+ if(original.protocol!=="https:"||original.username||original.password)return false;
+ const root=document.createElement("section");root.className="ary-inline-official-player";
+ const button=document.createElement("button");button.type="button";
+ const buttonClass=details.buttonClass==="ary-audio-v2-play"?" ary-audio-v2-play":"";
+ button.className="ary-inline-official-play"+buttonClass;
+ button.textContent="▶ Putar di sini";
+ button.setAttribute("aria-label","Putar audio di ARYANZZ");
+ const stage=document.createElement("div");stage.className="ary-inline-official-stage";stage.hidden=true;
+ const message=document.createElement("small");message.className="ary-inline-official-note";message.hidden=true;
+ button.addEventListener("click",()=>{
+  if(button.disabled)return;
+  const preview=details.verified===true?trustedPreviewUrl(details.previewUrl):null;
+  if(preview&&mountPlayer(stage,preview,{...details,platform:details.platform||"Audio asli"})){
+   stage.hidden=false;button.hidden=true;message.hidden=false;
+   message.textContent="Audio asli terverifikasi · tombol putar, jeda, durasi, dan progress aktif.";
+   return;
+  }
+  const embed=officialEmbedUrl(source);
+  if(embed){
+   stage.hidden=false;
+   const frame=document.createElement("iframe");
+   frame.src=embed.url;frame.loading="lazy";
+   frame.referrerPolicy="strict-origin-when-cross-origin";
+   frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
+   frame.title="Pemutar resmi "+embed.label+" · "+String(details.title||"audio").slice(0,90);
+   frame.setAttribute("allowfullscreen","");
+   frame.style.cssText="display:block;width:100%;max-width:100%;height:"+embed.height+"px;border:0;border-radius:12px;background:#000";
+   stage.append(frame);button.hidden=true;message.hidden=false;
+   message.textContent=embed.label==="Spotify"
+    ?"Pemutar resmi Spotify · akses penuh dan durasi mengikuti akun serta ketersediaan wilayah."
+    :"Pemutar resmi "+embed.label+" · kontrol play dan progress tersedia di dalam pemutar.";
+   return;
+  }
+  message.hidden=false;
+  message.textContent="Platform ini belum menyediakan pemutar sematan di ARYANZZ. Buka sumber resminya untuk memutar audio.";
+  const link=document.createElement("a");link.href=original.href;link.target="_blank";
+  link.rel="noopener noreferrer";link.textContent=" Buka sumber resmi ↗";
+  link.style.cssText="color:#8ed9f2;text-decoration:underline";
+  message.append(link);
+ });
+ root.append(button,stage,message);container.append(root);return true;
+}
+window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,mountInlinePlayer,officialEmbedUrl,trustedPreviewUrl,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
 })();

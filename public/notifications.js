@@ -96,6 +96,19 @@ function render(){
    for(const detail of n.details.slice(0,8))ul.append(node("li",detail));
    more.append(ul);card.append(more);
   }
+  if(n.action?.type==="update-install"&&/^\d+\.\d+\.\d+$/.test(String(n.action.version||""))){
+   const action=node("button",String(n.action.label||"Pasang pembaruan"));
+   action.type="button";action.className="ary-notif-action";
+   action.dataset.version=String(n.action.version);
+   action.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:9px;padding:9px 12px;border:0;border-radius:10px;background:linear-gradient(110deg,#8259ef,#328de8);color:#fff;font:800 12px/1.3 system-ui,sans-serif;cursor:pointer";
+   action.addEventListener("click",event=>{
+    event.stopPropagation();if(action.disabled)return;
+    action.disabled=true;action.textContent="Memasang pembaruan…";
+    if(!n.read){n.read=true;store();card.classList.remove("unread");updateBadge();}
+    window.dispatchEvent(new CustomEvent("aryanzz:update-install",{detail:{version:n.action.version}}));
+   });
+   card.append(action);
+  }
   const kind={update:"Pembaruan",fix:"Perbaikan",feature:"Fitur",download:"Unduhan"}[n.type]||"Info";
   card.append(node("small",(n.date||"")+" · "+kind));
   // Version notes remain readable without a noisy 20-minute delete timer.
@@ -115,8 +128,14 @@ function add(type,title,body,extra={}){
  const details=Array.isArray(extra.details)?extra.details.filter(x=>typeof x==="string").slice(0,12).map(x=>shorten(x,400)):[];
  const id=String(extra.id||type+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7));
  if(items.some(x=>x.id===id))return;
+ const action=extra.action?.type==="update-install"&&/^\d+\.\d+\.\d+$/.test(String(extra.action.version||""))
+  ?{type:"update-install",version:String(extra.action.version),label:shorten(extra.action.label||"Pasang pembaruan",50)}:null;
+ if(action){
+  const withoutDigest=items.filter(item=>!String(item.id||"").startsWith("v2-update-"));
+  if(withoutDigest.length!==items.length){items=withoutDigest;store();}
+ }
  const item={id,type:String(type||"update"),title:String(title||"Pemberitahuan").slice(0,130),
-  body:shorten(body,700),details,date:extra.date||new Date().toLocaleString("id-ID"),
+  body:shorten(body,700),details,action,date:extra.date||new Date().toLocaleString("id-ID"),
   createdAt:Date.now(),read:false};
  items.unshift(tidyReleaseItem(localizeAutomaticNote(item)));items=items.slice(0,80);store();render();
 }
@@ -139,6 +158,14 @@ async function loadReleaseNotes(){
    const current=data.notes.filter(note=>
     note?.automatic===true&&/^v2-auto-[a-f0-9]{16}$/.test(String(note.id||""))
    ).slice(0,9);
+   // A pending update card already contains this release's summary and install action.
+   // Mark the release cursor without creating a second, action-less digest card.
+   if(items.some(item=>item.action?.type==="update-install")){
+    seenRelease.push(...current.map(item=>item.id));
+    seenRelease=[...new Set(seenRelease)].slice(-250);
+    safeWrite(SEEN_KEY,seenRelease);
+    return;
+   }
    const fresh=current.filter(n=>!seenRelease.includes(n.id));
    const newest=String(data.generatedAt||data.date||"").replace(/\D/g,"").slice(0,14);
    const digestId="v2-update-"+(newest||"20261123000000");
@@ -198,7 +225,21 @@ window.addEventListener("storage",e=>{
 window.addEventListener("aryanzz:update-activity",event=>{
  const note=event.detail||{};
  if(!["update","fix","feature"].includes(note.type))return;
- add(note.type,note.title,note.body,{id:note.id,date:note.date,details:note.details});
+ add(note.type,note.title,note.body,{id:note.id,date:note.date,details:note.details,action:note.action});
+});
+window.addEventListener("aryanzz:update-install-failed",event=>{
+ const version=String(event.detail?.version||"");
+ if(!version)return;
+ list.querySelectorAll(".ary-notif-action").forEach(button=>{
+  if(button.dataset.version!==version)return;
+  button.disabled=false;button.textContent="Coba pasang lagi";
+ });
+});
+window.addEventListener("aryanzz:update-installed",event=>{
+ const version=String(event.detail?.version||"");
+ if(!version)return;
+ const remaining=items.filter(item=>!(item.action?.type==="update-install"&&item.action.version===version));
+ if(remaining.length!==items.length){items=remaining;store();render();}
 });
 window.ARYANZZNotifications=Object.freeze({add,clear:()=>{items=[];store();render()},reloadReleaseNotes:loadReleaseNotes});
 // Keep the bell current in long-lived Android tabs without reloading the page.
