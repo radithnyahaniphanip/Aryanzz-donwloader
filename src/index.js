@@ -4492,6 +4492,22 @@ async function youtubeHomeFeedUncached(request, env = {}){
         page:offset===0?requestedPage:1
       };
     });
+    if(sequential){
+      // A continuation is already a retry-sensitive request. Search the next
+      // topic one at a time so public mirrors are not flooded with three
+      // simultaneous multi-provider fan-outs.
+      for(const candidate of candidates){
+        const fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
+        const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+        if(results.length)return {results,query:candidate.query,index:candidate.index,page:fallback?.page||candidate.page,provider:fallback?.provider||"YouTube public instances"};
+        if(requestedPage===1){
+          const items=await freeYouTubeSearchItems(candidate.query,null,10000);
+          const freeResults=normalizeHomeResults(items,"YouTube free public search");
+          if(freeResults.length)return {results:freeResults,query:candidate.query,index:candidate.index,page:1,provider:"YouTube free public search"};
+        }
+      }
+      return null;
+    }
     const hybridAttempts=candidates.map(async candidate=>{
       const fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
       const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
@@ -4515,7 +4531,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
   // Skip an empty batch and try the next set instead of returning a broken page
   // token that strands the user's Home feed.
   for(let batch=0;batch<3&&!chosen;batch++){
-    chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0,batch===0?fallbackPage:1);
+    chosen=await findFallbackBatch(index+batch*3,fallbackIndex===null&&batch===0,batch===0?fallbackPage:1,fallbackIndex!==null);
   }
   if(chosen){
     // Advance to the next search topic instead of relying on mirror-specific
@@ -5143,8 +5159,8 @@ async function hybridYouTubeSearch(query,page=1){
   }
   const [pipedInstances,invidiousSearchInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousSearchInstances()]);
   const candidates=[
-    ...pipedInstances.slice(0,3).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
-    ...invidiousSearchInstances.slice(0,6).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
+    ...pipedInstances.slice(0,2).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
+    ...invidiousSearchInstances.slice(0,3).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
   ];
   const normalize=(item,provider,instance)=>{
     const title=String(item?.title||item?.name||"").trim().slice(0,220);
