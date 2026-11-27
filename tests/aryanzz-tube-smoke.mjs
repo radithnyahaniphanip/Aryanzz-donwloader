@@ -481,8 +481,10 @@ assert.ok(app.includes('action("Masuk", accent(), Color.WHITE, this::startYoutub
   "Profile login and registration must use Google authorization rather than the downloader website");
 assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(finalResult.optJSONArray(\"watchProviders\"))")
   && !donghuaEpisodes.includes('optString("searchUrl"')
-  && donghuaEpisodes.includes("Intent.ACTION_VIEW, uri"),
-  "Channel searches must never be opened inside a media player");
+  && donghuaEpisodes.includes("new Intent(this, DonghuaActivity.class)")
+  && donghuaEpisodes.includes('putExtra("official_provider_page", true)')
+  && donghua.includes("public static boolean isAllowedPageUrl(String raw)"),
+  "Official provider pages must open in the restricted in-app provider WebView, never the external browser");
 assert.ok(app.includes("postUpdateNotification(update)")
   && app.includes("NotificationCompat.Builder")
   && app.includes('setContentTitle("Pembaruan ARYANZZ Tube tersedia")')
