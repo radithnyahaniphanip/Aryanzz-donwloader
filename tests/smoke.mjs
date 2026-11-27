@@ -353,14 +353,14 @@ try{
   const data=await response.json();
   assert.equal(data.ok,true);
   assert.equal(generalCalls,1);
-  assert.equal(calls.length,9,"All nine provider-backed image platforms should receive a bounded targeted query");
-  assert.equal(data.searchablePlatformCount,9);
+  assert.equal(calls.length,10,"All ten provider-backed image platforms should receive a bounded targeted query");
+  assert.equal(data.searchablePlatformCount,10);
   assert.equal(data.imageCount,12,"The API must verify up to twelve actual image files before returning results");
   assert.equal(data.verifiedCount,12);
   assert.equal(data.failedImageChecks,0);
-  assert.equal(Object.keys(data.platformCounts).length,9);
+  assert.equal(Object.keys(data.platformCounts).length,10);
   assert.ok(data.results.every(item=>item.sourceUrl&&item.images[0].downloadUrl&&item.images[0].previewUrl));
-  console.log("✔ V81.4 universal image search queries all nine provider-backed image platforms, verifies real JPEG signatures, and returns twelve source-linked results");
+  console.log("✔ V81.4 universal image search queries all ten provider-backed image platforms, verifies real JPEG signatures, and returns twelve source-linked results");
 }finally{globalThis.fetch=originalUniversalImageFetch;}
 
 const originalDiverseImageSearchFetch=globalThis.fetch;
