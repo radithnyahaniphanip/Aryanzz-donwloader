@@ -1232,7 +1232,7 @@ try{
         adaptiveFormats:[{url:"https://inv.nadeko.net/videoplayback?itag=137",type:"video/mp4; codecs=avc1",qualityLabel:"1080p",itag:"137"},{url:"https://inv.nadeko.net/videoplayback?itag=140",type:"audio/mp4; codecs=mp4a.40.2",audioQuality:"AUDIO_QUALITY_MEDIUM"}]
       }),{status:200,headers:{"content-type":"application/json"}});
     }
-    if(url.hostname==="pipedproxy-bom.kavin.rocks"||url.hostname==="pipedproxy.example.org"||url.hostname==="rr1---sn.googlevideo.com"){
+    if(url.hostname.startsWith("pipedproxy.")||url.hostname.startsWith("pipedproxy-bom.")||url.hostname==="rr1---sn.googlevideo.com"){
       const bytes=new Uint8Array([1,2,3,4]);
       if(init.headers?.range==="bytes=0-1")return new Response(bytes.slice(0,2),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/4","accept-ranges":"bytes"}});
       return new Response(bytes,{status:200,headers:{"content-type":"video/mp4","content-length":"4","accept-ranges":"bytes"}});
@@ -1285,7 +1285,7 @@ try{
   assert.equal(dynamicInfo.status,200);
   const dynamicData=await dynamicInfo.json();
   assert.equal(dynamicData.providerReady,true);
-  const dynamicProxy=new URL(dynamicData.instance).hostname.endsWith("kavin.rocks")?"https://pipedproxy-bom.kavin.rocks":"https://pipedproxy.example.org";
+  const dynamicHost=new URL(dynamicData.instance).hostname;\n  const dynamicRoot=dynamicHost.replace(/^(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i,"");\n  const dynamicProxy="https://pipedproxy."+dynamicRoot;
   const dynamicFileUrl="https://aryanzz.example/api/youtube/hybrid/file?url="+encodeURIComponent(dynamicProxy+"/videoplayback?itag=18&sig=test")+"&ext=mp4&title=Dynamic%20Piped&instance="+encodeURIComponent(dynamicData.instance);
   const dynamicFile=await worker.fetch(new Request(dynamicFileUrl),{});
   assert.equal(dynamicFile.status,200,"Dynamic Piped file rejected: "+await dynamicFile.clone().text()+"; trusted API instance="+dynamicData.instance+"; selected media URL="+dynamicProxy);
