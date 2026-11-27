@@ -497,12 +497,14 @@ assert.ok(app.includes('putString("tube_checkin_date", today)') && app.includes(
 
 
 
-assert.ok(app.includes('action("Masuk", accent(), Color.WHITE, this::startYoutubeAuthorization)')
-  && app.includes('action("Daftar"') && app.includes('setTitle("Daftar dengan Google")')
+const profileAuth = app.slice(app.indexOf("private void showProfile()"),
+  app.indexOf("private void showAchievementsDialog()"));
+assert.ok(profileAuth.includes('youtubeConnected ? "Keluar" : "Masuk"')
+  && profileAuth.includes("this::startYoutubeAuthorization")
   && app.includes("Identity.getAuthorizationClient(this).authorize(request)")
   && !app.includes("openAccountActivity(")
   && !manifest.includes('android:name=".AccountActivity"'),
-  "Profile login and registration must use Google authorization rather than the downloader website");
+  "Profile must expose one clear Google sign-in action and use native Google authorization");
 assert.ok(donghuaEpisodes.includes("addOfficialProviderButtons(finalResult.optJSONArray(\"watchProviders\"))")
   && !donghuaEpisodes.includes('optString("searchUrl"')
   && donghuaEpisodes.includes("new Intent(this, DonghuaActivity.class)")
