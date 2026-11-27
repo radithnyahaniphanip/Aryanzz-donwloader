@@ -187,12 +187,12 @@ public class PlayerActivity extends Activity {
         TextView channel = text(videoChannel, 12, Color.rgb(154, 172, 198), false);
         channel.setPadding(0, dp(7), 0, dp(15));
         details.addView(channel);
-        playerError = button("Video tidak dapat diputar · buka video resmi", () -> {
-            try {
-                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        Uri.parse("https://www.youtube.com/watch?v=" + videoId)));
-            } catch (Exception ignored) {
-                Toast.makeText(this, "Video belum dapat dibuka.", Toast.LENGTH_SHORT).show();
+        playerError = button("Coba putar lagi di ARYANZZ", () -> {
+            if (webView != null) {
+                playerError.setVisibility(View.GONE);
+                webView.reload();
+            } else {
+                Toast.makeText(this, "Pemutar belum siap. Tutup lalu coba lagi.", Toast.LENGTH_SHORT).show();
             }
         }, false);
         playerError.setVisibility(View.GONE);
