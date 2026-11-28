@@ -3,7 +3,7 @@
   <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#073c9c"/><stop offset=".48" stop-color="#073078"/><stop offset="1" stop-color="#061b56"/></linearGradient>
   <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#168dff"/><stop offset=".52" stop-color="#3478ff"/><stop offset="1" stop-color="#164bd2"/></linearGradient>
   <linearGradient id="cyan" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#29f0ff"/><stop offset=".55" stop-color="#08c9ed"/><stop offset="1" stop-color="#079ce5"/></linearGradient>
-  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a46cff"/><stop offset=".55" stop-color="#7642e9"/><stop offset="1" stop-color="#5425bd"/></linearGradient>
+  <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a46cff"/><stop offset=".55" stop-color="#7642e9"/><stop offset="1" stop-color="#5425bd"/></linearGradient>
   <linearGradient id="violetSide" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7541dc"/><stop offset="1" stop-color="#391c9a"/></linearGradient>
   <radialGradient id="shine" cx=".28" cy=".1" r=".9"><stop stop-color="#278cff" stop-opacity=".28"/><stop offset="1" stop-color="#278cff" stop-opacity="0"/></radialGradient>
   <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
@@ -21,7 +21,7 @@
 <path d="M82 405 205 111c8-19 20-29 38-29h28L157 405Z" fill="url(#cyan)"/>
 <path d="m205 111 38-29h28L157 405l-31 0Z" fill="#08b9e8" opacity=".32"/>
 <!-- Violet right stroke -->
-<path d="M246 82h43c10 0 18 6 23 18l119 305h-82L246 82Z" fill="url(#violet)"/>
+<path d="M246 82h43c10 0 18 6 23 18l119 305h-82L246 82Z" fill="url(#mark)"/>
 <path d="m289 82 23 18 119 305-35-18Z" fill="url(#violetSide)" opacity=".8"/>
 <!-- Crossbar -->
 <path d="M145 272h213l19 45H126Z" fill="url(#cyan)"/>
