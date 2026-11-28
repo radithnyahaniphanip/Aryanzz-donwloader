@@ -10,7 +10,7 @@ const manifest=JSON.parse(readFileSync("public/manifest.webmanifest","utf8"));
 assert.ok(html.includes('href="/brand-system.css?v=__ARYANZZ_VERSION__"'),"Premium design system must be loaded by the homepage");
 assert.ok(html.indexOf('href="/brand-system.css')>html.indexOf('href="/brand-polish.css'),"Design system must load after legacy brand styles");
 assert.ok(html.includes("Semua berawal")&&html.includes("dari satu tautan"),"Homepage must use approved ARYANZZ V2 hero copy");
-assert.ok(html.includes('class="ary-brand-symbol"'),"Header must use the refreshed vector brand symbol");
+assert.ok(html.includes('class="logo v674-logo" aria-hidden="true"><img src="/favicon.svg?v=aryanzz-mark-20261128-2"')&&html.includes('class="v89-welcome-mark" id="aryHeroReplay"')&&html.includes('src="/favicon.svg?v=aryanzz-mark-20261128-2"'),"Header and hero must use the refreshed unified SVG brand symbol");
 assert.ok(css.includes("#downloadResult .youtube-result{")&&css.includes("width:100%!important"),"Download result must use the full available content width");
 assert.ok(css.includes(".ary-tiktok-player")&&css.includes("--ary-tiktok-aspect")&&css.includes("aspect-ratio:var(--ary-tiktok-aspect,9/16)"),"TikTok official preview must use intrinsic source dimensions with a portrait fallback");
 assert.ok(downloader.includes("info.width||info.videoWidth")&&downloader.includes("previewWrap.style.setProperty"),"TikTok embed preview must size itself from source dimensions when available");
