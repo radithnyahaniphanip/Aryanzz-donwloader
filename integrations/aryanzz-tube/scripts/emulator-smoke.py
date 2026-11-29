@@ -326,7 +326,23 @@ adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
 assert_text("Pencarian YouTube")
 
-# Home is the only bottom-navigation destination; settings opens the hub.
+# Verify the five native bottom-navigation destinations before opening the full settings hub.
+tap_text("Shorts")
+wait_for_visible_text_containing("Video pendek vertikal", 20)
+assert_visible_text("Shorts")
+adb("shell", "input", "keyevent", "4")
+wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+
+tap_text("Katalog")
+assert_text("Anime & Donghua")
+tap_text("Koleksi")
+assert_text("Koleksi")
+tap_text("Profil")
+assert_text("Profil")
+tap_text("Beranda")
+assert_text("Beranda")
+
+# Additional account, schedule, and app settings remain in the central hub.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
 for item in ["Donghua", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
