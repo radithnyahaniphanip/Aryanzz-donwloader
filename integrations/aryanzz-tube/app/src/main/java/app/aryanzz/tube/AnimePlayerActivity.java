@@ -50,6 +50,10 @@ public class AnimePlayerActivity extends Activity {
     private FrameLayout playerFrame;
     private TextView status;
     private TextView fullscreenButton;
+    private TextView settingsButton;
+    private TextView speedControl;
+    private TextView qualityControl;
+    private TextView subtitleControl;
     private LinearLayout ratioRow;
     private int previousRequestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private String streamUrl = "";
@@ -86,6 +90,9 @@ public class AnimePlayerActivity extends Activity {
         }
         resumeKey = "native_resume_" + java.util.UUID.nameUUIDFromBytes(streamUrl.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         buildPlayerUi();
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         initializePlayer();
     }
 
@@ -126,13 +133,8 @@ public class AnimePlayerActivity extends Activity {
         TextView back = toolbarButton("‹", this::finish);
         toolbar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(46)));
 
-        TextView heading = label("ARYANZZ  /  NOW PLAYING", 12, TEXT, true);
-        heading.setPadding(dp(10), 0, 0, 0);
-        toolbar.addView(heading, new LinearLayout.LayoutParams(0, dp(46), 1));
-
-        TextView fullscreen = toolbarButton("⛶", this::toggleFullscreen);
-        toolbar.addView(fullscreen, new LinearLayout.LayoutParams(dp(44), dp(46)));
-        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
+        toolbar.setVisibility(View.GONE);
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, 0));
 
         playerFrame = new FrameLayout(this);
         playerFrame.setBackgroundColor(Color.BLACK);
@@ -147,8 +149,16 @@ public class AnimePlayerActivity extends Activity {
         playerView.setKeepContentOnPlayerReset(true);
         playerView.setBackgroundColor(Color.BLACK);
         playerFrame.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
+        settingsButton = toolbarButton("⋮", this::showPlayerActions);
+        settingsButton.setVisibility(View.GONE);
+        FrameLayout.LayoutParams settingsParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
+        settingsParams.setMargins(0, dp(12), dp(12), 0);
+        playerFrame.addView(settingsButton, settingsParams);
+        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
+            if (settingsButton != null) settingsButton.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE);
+        });
         playerHeight = Math.min(dp(260), Math.round(getResources().getDisplayMetrics().widthPixels * 9f / 16f));
-        root.addView(playerFrame, new LinearLayout.LayoutParams(-1, playerHeight));
+        root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1));
 
         details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
@@ -168,27 +178,27 @@ public class AnimePlayerActivity extends Activity {
         ratioRow.addView(tallRatio, tallRatioLp);
         details.addView(ratioRow, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout mediaControls = new LinearLayout(this);
-        TextView speed = ratioButton("Kecepatan", false);
-        speed.setOnClickListener(v -> {
+        speedControl = ratioButton("Kecepatan", false);
+        speedControl.setOnClickListener(v -> {
             if (player == null) return;
             final float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
             new android.app.AlertDialog.Builder(this).setTitle("Kecepatan pemutaran")
                     .setItems(new String[]{"0,5×", "0,75×", "Normal", "1,25×", "1,5×", "2×"},
                             (dialog, which) -> {
                                 if (player != null) player.setPlaybackSpeed(speeds[which]);
-                                speed.setText(speeds[which] + "×");
+                                speedControl.setText(speeds[which] + "×");
                             }).show();
         });
-        mediaControls.addView(speed, new LinearLayout.LayoutParams(0, dp(40), 1));
-        TextView quality = ratioButton("Kualitas · Auto", false);
-        quality.setOnClickListener(v -> showVideoQuality(quality));
+        mediaControls.addView(speedControl, new LinearLayout.LayoutParams(0, dp(40), 1));
+        qualityControl = ratioButton("Kualitas · Auto", false);
+        qualityControl.setOnClickListener(v -> showVideoQuality(qualityControl));
         LinearLayout.LayoutParams qualityLp = new LinearLayout.LayoutParams(0, dp(40), 1);
         qualityLp.leftMargin = dp(8);
-        mediaControls.addView(quality, qualityLp);
+        mediaControls.addView(qualityControl, qualityLp);
         details.addView(mediaControls, new LinearLayout.LayoutParams(-1, -2));
-        TextView captions = ratioButton("Subtitle", false);
-        captions.setOnClickListener(v -> showSubtitles(captions));
-        details.addView(captions, new LinearLayout.LayoutParams(-1, dp(40)));
+        subtitleControl = ratioButton("Subtitle", false);
+        subtitleControl.setOnClickListener(v -> showSubtitles(subtitleControl));
+        details.addView(subtitleControl, new LinearLayout.LayoutParams(-1, dp(40)));
 
         status = label("Menyiapkan video…", 12, MUTED, false);
         status.setPadding(0, dp(9), 0, dp(12));
@@ -202,7 +212,20 @@ public class AnimePlayerActivity extends Activity {
         retry.setOnClickListener(v -> retryPlayback());
         details.addView(retry, new LinearLayout.LayoutParams(-2, dp(42)));
         details.setTag(retry);
-        root.addView(details, new LinearLayout.LayoutParams(-1, 0, 1));
+        details.setVisibility(View.GONE);
+        root.addView(details, new LinearLayout.LayoutParams(-1, 0));
+    }
+
+    private void showPlayerActions() {
+        String[] actions = new String[]{"Kecepatan", "Kualitas video", "Subtitle"};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Kontrol pemutaran")
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0 && speedControl != null) speedControl.performClick();
+                    else if (which == 1 && qualityControl != null) qualityControl.performClick();
+                    else if (which == 2 && subtitleControl != null) subtitleControl.performClick();
+                })
+                .show();
     }
 
     private void showVideoQuality(TextView button) {
@@ -325,6 +348,9 @@ public class AnimePlayerActivity extends Activity {
                     status.setText("Gagal memutar: " + detail);
                     View retry = (View) details.getTag();
                     if (retry != null) retry.setVisibility(View.VISIBLE);
+                    details.setVisibility(View.VISIBLE);
+                    details.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+                    Toast.makeText(AnimePlayerActivity.this, "Sumber video tidak dapat diputar. Coba sumber resmi lain.", Toast.LENGTH_LONG).show();
                 }
             });
 
@@ -496,8 +522,7 @@ public class AnimePlayerActivity extends Activity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (!fullscreen && playerFrame != null) {
-            updatePlayerHeightForCurrentOrientation();
-            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, playerHeight));
+            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
         }
     }
 

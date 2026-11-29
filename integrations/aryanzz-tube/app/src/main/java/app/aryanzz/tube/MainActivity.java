@@ -162,6 +162,7 @@ public class MainActivity extends ComponentActivity {
     private TextView settingsMenuButton;
     private EditText searchInput;
     private String currentTab = "home";
+    private String shortsReturnTab = "home";
     private String accessToken;
     private Account connectedAccount;
     private String channelTitle = "";
@@ -608,11 +609,8 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
+        // Keep the primary app bar intentionally minimal: only Beranda is visible.
         addNavItem("home", "⌂", "Beranda");
-        addNavItem("shorts", "▣", "Shorts");
-        addNavItem("donghua", "◈", "Katalog");
-        addNavItem("library", "▤", "Koleksi");
-        addNavItem("profile", "◉", "Profil");
     }
 
     private void showTopMenu() {
@@ -679,6 +677,9 @@ public class MainActivity extends ComponentActivity {
             studioMotionAnimator = null;
         }
         String previousTab = currentTab;
+        if ("shorts".equals(tab)) {
+            shortsReturnTab = ("settings".equals(previousTab) || "hub".equals(previousTab)) ? "hub" : "home";
+        }
         if ("home".equals(tab) && !"home".equals(previousTab)) {
             activeSearchQuery = "";
             videos.clear();
@@ -727,27 +728,16 @@ public class MainActivity extends ComponentActivity {
         hubGradient.setCornerRadius(dp(20));
         hero.setBackground(hubGradient);
         hero.addView(label("ARYANZZ SPACE", 11, accent(), true), lp(-1, 20));
-        hero.addView(label("Jelajahi · Personalisasi · Nobar", 16, primaryText(), true), lp(-1, 32));
+        hero.addView(label("Menu aplikasi dan pengaturan", 16, primaryText(), true), lp(-1, 32));
         body.addView(hero, lp(-1, -2));
-        sectionTitle("Jelajahi", null);
 
         LinearLayout first = row();
-        addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
-        addHubTile(first, "✦", "Shiro AI", () -> startActivity(new Intent(this, ShiroActivity.class)));
-        addHubRow(first, 0);
-
-        sectionTitle("Akun & koleksi", null);
-        LinearLayout second = row();
-        addHubTile(second, "●", "Profil", () -> renderTab("profile"));
-        addHubTile(second, "▣", "Koleksi", () -> renderTab("library"));
-        addHubRow(second, 9);
-
-        sectionTitle("Kontrol aplikasi", null);
-        LinearLayout third = row();
-        addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"));
-        addHubTile(third, "◉", "Nobar", () ->
+        addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"));
+        addHubTile(first, "✦", "Shiro AI", () ->
+                startActivity(new Intent(this, ShiroActivity.class)));
+        addHubTile(first, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
-        addHubRow(third, 9);
+        addHubRow(first, 10);
 
         body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
                 lp(-1, 26));
@@ -819,7 +809,7 @@ public class MainActivity extends ComponentActivity {
 
         if (homeVideos.size() > 1) {
             sectionTitle("Untuk kamu", "Rekomendasi video panjang lainnya");
-            addVideoList(homeVideos.subList(1, homeVideos.size()));
+            addHomeVideoList(homeVideos.subList(1, homeVideos.size()));
         }
         if (homeMoreLoading) {
             body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
@@ -1749,8 +1739,32 @@ public class MainActivity extends ComponentActivity {
         renderTab("settings");
     }
 
+    private void openDownloadedVideos() {
+        try {
+            startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS"));
+        } catch (Exception error) {
+            toast("Daftar unduhan Android tidak tersedia di perangkat ini.");
+        }
+    }
+
     private void showSettings() {
         sectionTitle("Pengaturan", null);
+        sectionTitle("Navigasi aplikasi", "Menu utama lainnya dipindahkan ke sini.");
+
+        LinearLayout navigationTop = row();
+        addHubTile(navigationTop, "▣", "Shorts", () -> renderTab("shorts"));
+        addHubTile(navigationTop, "◈", "Katalog", () -> renderTab("donghua"));
+        addHubTile(navigationTop, "▤", "Simpan Video", () -> {
+            libraryMode = "saved";
+            renderTab("library");
+        });
+        addHubRow(navigationTop, 0);
+
+        LinearLayout navigationBottom = row();
+        addHubTile(navigationBottom, "⇩", "Video Download", this::openDownloadedVideos);
+        addHubTile(navigationBottom, "◉", "Profil", () -> renderTab("profile"));
+        addHubRow(navigationBottom, 8);
+
         addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> renderTab("profile"));
 
         sectionTitle("Tampilan · Tema", null);
@@ -2122,8 +2136,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void downloadUpdate(JSONObject update) {
-        String rawUrl = update.optString("apkUrl", "");
-        if (!rawUrl.startsWith("https://github.com/")) {
+        String rawUrl = update.optString("downloadUrl", update.optString("apkUrl", ""));
+        Uri updateUri = Uri.parse(rawUrl);
+        boolean officialProxy = "https".equalsIgnoreCase(updateUri.getScheme())
+                && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(updateUri.getHost())
+                && "/api/tube/apk".equals(updateUri.getPath());
+        boolean legacyRelease = rawUrl.startsWith("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-");
+        if (!officialProxy && !legacyRelease) {
             toast("Tautan pembaruan tidak valid.");
             return;
         }
@@ -2622,42 +2641,74 @@ public class MainActivity extends ComponentActivity {
 
     private void addFeaturedVideo(Video video) {
         FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(shape(CARD_ALT, LINE, 20));
+        hero.setBackground(shape(CARD_ALT, LINE, 18));
         hero.setClipToOutline(true);
         ImageView image = new ImageView(this);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setBackgroundColor(Color.BLACK);
-        int heroHeight = Math.max(dp(150), Math.round((getResources().getDisplayMetrics().widthPixels - dp(36)) * 9f / 16f));
+        int heroWidth = getResources().getDisplayMetrics().widthPixels - dp(36);
+        int heroHeight = Math.max(dp(150), Math.round(heroWidth * 9f / 16f));
         hero.addView(image, new FrameLayout.LayoutParams(-1, heroHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
-
-        View scrim = new View(this);
-        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{Color.argb(238, 4, 8, 16), Color.TRANSPARENT}));
-        hero.addView(scrim, new FrameLayout.LayoutParams(-1, Math.round(heroHeight * 0.58f), Gravity.BOTTOM));
-
-        LinearLayout overlay = column();
-        overlay.setPadding(dp(15), dp(10), dp(15), dp(13));
-        overlay.addView(label("PILIHAN ARYANZZ", 9, Color.rgb(120, 218, 255), true));
-        TextView title = label(video.title, 17, Color.WHITE, true);
-        title.setMaxLines(2);
-        overlay.addView(title, lp(-1, -2));
-        TextView channel = label(video.channel, 10, Color.rgb(218, 226, 240), false);
-        channel.setPadding(0, dp(4), 0, 0);
-        overlay.addView(channel);
-        hero.addView(overlay, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-
-        TextView play = action("▶", Color.argb(210, 9, 15, 25), Color.WHITE, () -> openPlayer(video));
-        FrameLayout.LayoutParams playParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
-        playParams.setMargins(0, dp(12), dp(12), 0);
-        hero.addView(play, playParams);
-        hero.setContentDescription("PILIHAN ARYANZZ · " + video.title + " · " + video.channel + " · Video panjang 16:9");
+        hero.setContentDescription(video.title + " · " + video.channel);
         hero.setFocusable(true);
         hero.setOnClickListener(v -> openPlayer(video));
         LinearLayout.LayoutParams p = lp(-1, heroHeight);
-        p.bottomMargin = dp(20);
+        p.bottomMargin = dp(9);
         body.addView(hero, p);
+
+        TextView title = label(video.title, 16, primaryText(), true);
+        title.setMaxLines(2);
+        body.addView(title, lp(-1, -2));
+        TextView channel = label(video.channel, 11, secondaryText(), false);
+        channel.setPadding(0, dp(4), 0, dp(14));
+        body.addView(channel, lp(-1, -2));
         animateEntrance(hero, 0);
+    }
+
+    private void addHomeVideoList(List<Video> list) {
+        LinearLayout stack = column();
+        int width = Math.max(dp(160), getResources().getDisplayMetrics().widthPixels - dp(36));
+        int height = Math.max(dp(90), Math.round(width * 9f / 16f));
+        for (Video video : list) {
+            LinearLayout card = column();
+            FrameLayout media = new FrameLayout(this);
+            media.setBackground(shape(CARD_ALT, LINE, 16));
+            media.setClipToOutline(true);
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setBackgroundColor(Color.BLACK);
+            media.addView(image, new FrameLayout.LayoutParams(-1, height));
+            if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, image);
+            media.setContentDescription(video.title + " · " + video.channel);
+            media.setOnClickListener(v -> openPlayer(video));
+            card.addView(media, lp(-1, height));
+
+            TextView title = label(video.title, 14, primaryText(), true);
+            title.setMaxLines(2);
+            title.setPadding(0, dp(8), 0, 0);
+            card.addView(title, lp(-1, -2));
+            TextView channel = label(video.channel, 10, secondaryText(), false);
+            channel.setMaxLines(1);
+            channel.setPadding(0, dp(3), 0, 0);
+            card.addView(channel, lp(-1, -2));
+            String metaText = video.duration == null || video.duration.isEmpty() ? "" : "Durasi " + video.duration;
+            if (video.views != null && !video.views.trim().isEmpty()) {
+                metaText += (metaText.isEmpty() ? "" : " · ") + video.views;
+                if (!metaText.endsWith("tayangan")) metaText += " tayangan";
+            }
+            if (!metaText.isEmpty()) {
+                TextView meta = label(metaText, 9, secondaryText(), false);
+                meta.setPadding(0, dp(3), 0, dp(12));
+                card.addView(meta, lp(-1, -2));
+            }
+            card.setClickable(true);
+            card.setOnClickListener(v -> openPlayer(video));
+            LinearLayout.LayoutParams cardParams = lp(-1, -2);
+            cardParams.bottomMargin = dp(18);
+            stack.addView(card, cardParams);
+        }
+        body.addView(stack);
     }
 
     private void addVideoGrid(List<Video> list) {
@@ -2686,33 +2737,12 @@ public class MainActivity extends ComponentActivity {
         media.setBackground(shape(CARD_ALT, LINE, 14));
         media.setClipToOutline(true);
         ImageView thumb = new ImageView(this);
-        // Preserve the entire source thumbnail. YouTube returns landscape thumbnails
-        // even for some vertical Shorts, so CENTER_CROP visibly cuts off the frame.
         thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
         thumb.setBackgroundColor(Color.BLACK);
         int tileWidth = Math.max(dp(120), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
         int mediaHeight = Math.max(dp(68), Math.round(tileWidth * 9f / 16f));
         media.addView(thumb, new FrameLayout.LayoutParams(-1, mediaHeight));
         if (video.thumbnail != null && !video.thumbnail.isEmpty()) loadThumbnail(video.thumbnail, thumb);
-
-        if (video.duration != null && !video.duration.isEmpty()) {
-            TextView durationBadge = label(video.duration, 9, Color.WHITE, true);
-            durationBadge.setGravity(Gravity.CENTER);
-            durationBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
-            durationBadge.setBackground(shape(Color.argb(220, 5, 9, 16), 0, 6));
-            FrameLayout.LayoutParams durationParams = new FrameLayout.LayoutParams(-2, dp(22), Gravity.RIGHT | Gravity.BOTTOM);
-            durationParams.setMargins(0, 0, dp(7), dp(7));
-            media.addView(durationBadge, durationParams);
-        }
-
-        TextView save = action(isSaved(video.id) ? "✓" : "＋",
-                Color.argb(220, 8, 13, 23), Color.WHITE, () -> {
-                    toggleSaved(video);
-                    renderTab(currentTab);
-                });
-        FrameLayout.LayoutParams saveParams = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.RIGHT | Gravity.TOP);
-        saveParams.setMargins(0, dp(7), dp(7), 0);
-        media.addView(save, saveParams);
         tile.addView(media, lp(-1, mediaHeight));
 
         TextView title = label(video.title, 12, primaryText(), true);
@@ -2722,13 +2752,16 @@ public class MainActivity extends ComponentActivity {
         TextView channel = label(video.channel, 10, secondaryText(), false);
         channel.setMaxLines(1);
         tile.addView(channel, lp(-1, 18));
-        String metaText = video.views == null || video.views.trim().isEmpty() ? "Video" : video.views;
-        if (!metaText.startsWith("Durasi ") && !metaText.equals("Video YouTube") && !metaText.endsWith("tayangan")) {
-            metaText += " tayangan";
+        String metaText = video.duration == null || video.duration.isEmpty() ? "" : "Durasi " + video.duration;
+        if (video.views != null && !video.views.trim().isEmpty()) {
+            metaText += (metaText.isEmpty() ? "" : " · ") + video.views;
+            if (!metaText.endsWith("tayangan")) metaText += " tayangan";
         }
-        TextView meta = label(metaText, 9, secondaryText(), false);
-        meta.setMaxLines(1);
-        tile.addView(meta, lp(-1, 17));
+        if (!metaText.isEmpty()) {
+            TextView meta = label(metaText, 9, secondaryText(), false);
+            meta.setMaxLines(1);
+            tile.addView(meta, lp(-1, 17));
+        }
         tile.setClickable(true);
         tile.setOnClickListener(v -> openPlayer(video));
         animateEntrance(tile, body.getChildCount() + 1);
@@ -4083,7 +4116,8 @@ public class MainActivity extends ComponentActivity {
 
     @Override public void onBackPressed() {
         if ("shorts".equals(currentTab)) {
-            openHome();
+            if ("hub".equals(shortsReturnTab)) renderTab("hub");
+            else openHome();
         } else if ("home".equals(currentTab)) {
             if (!activeSearchQuery.isEmpty()) openHome();
             else super.onBackPressed();
