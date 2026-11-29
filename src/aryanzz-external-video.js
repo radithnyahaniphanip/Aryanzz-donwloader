@@ -11,7 +11,7 @@ export function configuredXaiVideo(env={}){
 }
 export async function createXaiVideo(env,prompt,{
  duration=5,aspectRatio="16:9",resolution="720p",fetcher=fetch,
- wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxWaitMs=120000,pollIntervalMs=4000
+ wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxWaitMs=300000,pollIntervalMs=5000
 }={}){
  if(!configuredXaiVideo(env))throw failure("XAI_VIDEO_NOT_ENABLED","AUTH");
  const text=String(prompt||"").trim();
@@ -22,7 +22,7 @@ export async function createXaiVideo(env,prompt,{
  if(!ratio)throw failure("XAI_VIDEO_RATIO_UNSUPPORTED");
  const size=["720p","1080p"].includes(resolution)?resolution:"720p";
  const model=String(env.XAI_VIDEO_MODEL||"grok-imagine-video-1.5");
- if(!/^[\\w.-]{3,80}$/.test(model))throw failure("XAI_VIDEO_MODEL_INVALID","AUTH");
+ if(!/^[A-Za-z0-9_.-]{3,80}$/.test(model))throw failure("XAI_VIDEO_MODEL_INVALID","AUTH");
  const headers={authorization:"Bearer "+String(env.XAI_API_KEY),"content-type":"application/json"};
  let started;
  try{
@@ -35,7 +35,7 @@ export async function createXaiVideo(env,prompt,{
  if(!started.ok)throw failure("XAI_VIDEO_START_REJECTED_"+started.status,statusCategory(started.status));
  const requestId=String(startBody?.request_id||"");
  if(!/^[A-Za-z0-9-]{8,120}$/.test(requestId))throw failure("XAI_VIDEO_REQUEST_ID_INVALID");
- const timeout=Math.max(10000,Math.min(180000,Number(maxWaitMs)||120000));
+ const timeout=Math.max(10000,Math.min(300000,Number(maxWaitMs)||300000));
  const interval=Math.max(1000,Math.min(8000,Number(pollIntervalMs)||4000));
  const deadline=Date.now()+timeout;
  while(Date.now()<deadline){
