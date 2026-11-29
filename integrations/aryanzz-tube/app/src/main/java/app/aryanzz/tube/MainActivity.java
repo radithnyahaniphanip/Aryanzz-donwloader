@@ -730,6 +730,7 @@ public class MainActivity extends ComponentActivity {
 
         LinearLayout first = row();
         addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
+        addHubTile(first, "✦", "Shiro AI", () -> startActivity(new Intent(this, ShiroActivity.class)));
         addHubRow(first, 0);
 
         sectionTitle("Akun & koleksi", null);
