@@ -7,9 +7,16 @@ import {schoolSubject} from "./ai-study-verification.js";
 import {solveVerifiedArithmetic,solveVerifiedElementaryMath} from "./ai-math-verified.js";
 import {FIRST_PARTY_TOOL_DIRECTORY} from "./ai-tool-brain.js";
 export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","xai","openrouter","dola","ensemble"]);
-const PROVIDER_ALIASES=Object.freeze({grok:"xai",grox:"xai"});
+const PROVIDER_ALIASES=Object.freeze({
+ grok:"xai",grox:"xai",
+ chatgpt:"openai","chat-gpt":"openai",gpt:"openai","openai-api":"openai",
+ claude:"anthropic","claude-ai":"anthropic",
+ google:"gemini","google-gemini":"gemini",
+ groqcloud:"groq","groq-cloud":"groq",
+ "dola-ai":"dola"
+});
 export const providerOf=value=>{
- const raw=String(value||"aryanzz").trim().toLowerCase(),id=PROVIDER_ALIASES[raw]||raw;
+ const raw=String(value||"aryanzz").trim().toLowerCase().replace(/\\s+/g,"-"),id=PROVIDER_ALIASES[raw]||raw;
  return PROVIDER_IDS.includes(id)?id:null;
 };
 export function providerStatus(env={}){
