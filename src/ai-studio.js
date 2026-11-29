@@ -381,7 +381,7 @@ export async function handleAIStudio(request,env){
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET"){
   const aiBindingReady=typeof env.AI?.run==="function";
-  return reply({ok:true,ready:providerStatus(env).auto,providers:providerStatus(env),providerDirectory:providerDirectory(env),
+  return reply({ok:true,ready:providerStatus(env).auto,
    videoEnabled:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true",
    voiceEnabled:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
    musicEnabled:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true",
@@ -526,6 +526,7 @@ export async function handleAIStudio(request,env){
   if(!isId(id))return reply({ok:false,error:"ID percakapan tidak valid."},400);
   const thread=await ownerThread(db,user,id);
   if(!thread)return reply({ok:false,error:"Percakapan tidak ditemukan."},404);
+  await invalidateXaiProviderContext(db,id,user.id);
   await db.prepare("DELETE FROM ai_messages WHERE thread_id=?1").bind(id).run();
   await db.prepare("DELETE FROM ai_threads WHERE id=?1 AND user_id=?2").bind(id,user.id).run();
   return reply({ok:true,deleted:true});
@@ -553,12 +554,14 @@ export async function handleAIStudio(request,env){
   if(all){
    const count=await db.prepare("SELECT COUNT(*) AS count FROM ai_threads WHERE user_id=?1").bind(user.id).first();
    deleted=Number(count?.count||0);
+   await invalidateBulkXaiProviderContext(db,user.id);
    await db.batch([
     db.prepare("DELETE FROM ai_messages WHERE thread_id IN (SELECT id FROM ai_threads WHERE user_id=?1)").bind(user.id),
     db.prepare("DELETE FROM ai_threads WHERE user_id=?1").bind(user.id)
    ]);
   }else{
    const marks=owned.map(()=>"?").join(",");
+   await invalidateBulkXaiProviderContext(db,user.id,owned.map(x=>x.id));
    await db.batch([
     db.prepare("DELETE FROM ai_messages WHERE thread_id IN ("+marks+")").bind(...owned.map(x=>x.id)),
     db.prepare("DELETE FROM ai_threads WHERE user_id=?1 AND id IN ("+marks+")").bind(user.id,...owned.map(x=>x.id))
@@ -574,6 +577,7 @@ export async function handleAIStudio(request,env){
   if(!thread)return reply({ok:false,error:"Percakapan bukan milik akun ini."},404);
   const removed=await db.prepare("DELETE FROM ai_messages WHERE id=?1 AND thread_id=?2").bind(messageId,id).run();
   if(Number(removed?.meta?.changes||0)!==1)return reply({ok:false,error:"Pesan tidak ditemukan."},404);
+  await invalidateXaiProviderContext(db,id,user.id);
   return reply({ok:true,deleted:true,messageId});
  }
  // User-selected camera/photos are analyzed only after Send. Never store
@@ -835,6 +839,7 @@ export async function handleAIStudio(request,env){
    if(!provider||!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Belum ada layanan AI yang aktif untuk Shiro. Periksa konfigurasi provider di Cloudflare."},503);
    if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider ini belum termasuk akses membership akun."},403);
    const {profile,effort}=selection;
+   const xaiProviderContext=provider==="xai"?await loadXaiProviderContext(db,env,user,thread):null;
    const effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
    const externalModels=allowed.filter(p=>["groq","gemini","xai","openrouter","openai","anthropic"].includes(p));
    const deepReview=!quickTask&&!mergeCode&&!verifiedMath&&effortRank>=2&&externalModels.length>=2;
@@ -969,7 +974,7 @@ export async function handleAIStudio(request,env){
    const bufferedModel=async(recover=false)=>{
     try{return await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:boundedSystem(recover),maxTokens:execution?.maxTokens||tierGenerationBudget(profile,effort,{quickTask,codeTask}),
-    freeOnly:false,ensemble:deepReview||provider==="ensemble",thinking,toolUse,
+    freeOnly:false,ensemble:deepReview||provider==="ensemble",thinking,toolUse,providerContext:xaiProviderContext,
     maxAttempts:recover||subject==="matematika"?2:undefined,
     validate:result=>{
      if(!result?.text||hasIncompleteCode(result.text)||isIncompleteAnswer(result.text,result.finishReason))return false;
@@ -1001,6 +1006,7 @@ export async function handleAIStudio(request,env){
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
+   if(model.provider==="xai")await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
     localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});
@@ -1291,4 +1297,56 @@ export async function handleAIStudio(request,env){
   }
  }
  return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);
+}
+
+async function ensureXaiContextTable(db){
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_xai_context (thread_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,history_json TEXT NOT NULL,thread_updated_at INTEGER NOT NULL,key_fingerprint TEXT NOT NULL,updated_at INTEGER NOT NULL,FOREIGN KEY(thread_id) REFERENCES ai_threads(id) ON DELETE CASCADE,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+}
+async function loadXaiProviderContext(db,env,user,thread){
+ if(!thread||!String(env.XAI_API_KEY||"").trim())return null;
+ try{
+  await ensureXaiContextTable(db);
+  const row=await db.prepare("SELECT history_json,thread_updated_at,key_fingerprint FROM ai_xai_context WHERE thread_id=?1 AND user_id=?2")
+   .bind(thread.id,user.id).first();
+  if(!row||Number(row.thread_updated_at)!==Number(thread.updated_at))return null;
+  if(row.key_fingerprint!==await sha(String(env.XAI_API_KEY)))return null;
+  const history=JSON.parse(row.history_json);
+  if(!Array.isArray(history)||!history.length||history.length>400)return null;
+  return {history};
+ }catch(error){
+  console.warn("[ARYANZZ_AI] xai_context_load_unavailable",String(error?.name||"StorageError").slice(0,30));
+  return null;
+ }
+}
+async function saveXaiProviderContextSafe(db,env,user,threadId,threadUpdatedAt,providerContext){
+ if(!providerContext||!Array.isArray(providerContext.history)||!String(env.XAI_API_KEY||"").trim())return;
+ try{
+  const historyJson=JSON.stringify(providerContext.history);
+  const bytes=new TextEncoder().encode(historyJson).byteLength;
+  await ensureXaiContextTable(db);
+  if(bytes>800000||providerContext.history.length>400){
+   await db.prepare("DELETE FROM ai_xai_context WHERE thread_id=?1 AND user_id=?2").bind(threadId,user.id).run();
+   return;
+  }
+  await db.prepare("INSERT INTO ai_xai_context(thread_id,user_id,history_json,thread_updated_at,key_fingerprint,updated_at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(thread_id) DO UPDATE SET user_id=excluded.user_id,history_json=excluded.history_json,thread_updated_at=excluded.thread_updated_at,key_fingerprint=excluded.key_fingerprint,updated_at=excluded.updated_at")
+   .bind(threadId,user.id,historyJson,threadUpdatedAt,await sha(String(env.XAI_API_KEY)),Date.now()).run();
+ }catch(error){
+  console.warn("[ARYANZZ_AI] xai_context_save_unavailable",String(error?.name||"StorageError").slice(0,30));
+ }
+}
+async function invalidateXaiProviderContext(db,threadId,userId){
+ try{
+  await ensureXaiContextTable(db);
+  await db.prepare("DELETE FROM ai_xai_context WHERE thread_id=?1 AND user_id=?2").bind(threadId,userId).run();
+ }catch{}
+}
+async function invalidateBulkXaiProviderContext(db,userId,threadIds=null){
+ try{
+  await ensureXaiContextTable(db);
+  if(threadIds===null)await db.prepare("DELETE FROM ai_xai_context WHERE user_id=?1").bind(userId).run();
+  else if(threadIds.length){
+   const marks=threadIds.map(()=>"?").join(",");
+   await db.prepare("DELETE FROM ai_xai_context WHERE user_id=?1 AND thread_id IN ("+marks+")").bind(userId,...threadIds).run();
+  }
+ }catch{}
 }
