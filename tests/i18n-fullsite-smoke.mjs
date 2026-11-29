@@ -26,7 +26,9 @@ assert.ok(ui.includes("setLeafDirection"),"RTL text is scoped to leaf elements")
 assert.ok(ui.includes("precacheSite(lang,backgroundId)"),"Unopened menus translate progressively");
 assert.ok(ui.includes("dirtyWhileRunning"),"Text added during translation is reprocessed");
 assert.ok(ui.includes("LANGUAGE_CACHE_KEY"),"Previously verified language choices work during provider outages");
-assert.ok(ui.includes("paintCached()"),"Saved translations appear immediately");
+assert.ok(ui.includes("const staged=new Map()")&&!ui.includes("paintCached()"),"Translations must be staged before changing visible UI");
+assert.ok(ui.includes("if(failed||staged.size!==refs.size)")&&ui.includes('selected="id"')&&ui.includes('localStorage.setItem(STORAGE_KEY,"id")'),"An incomplete translation must restore the whole website to Indonesian instead of leaving mixed languages");
+assert.ok(ui.includes("selected===lang)void precacheSite"),"A failed language switch must not start background translation after rollback");
 assert.ok(ui.includes("TRANSLATION_CACHE_KEY"),"Translations must be cached across page loads");
 assert.ok(ui.includes("const opt=new Option(label,row.code)"),"No raw language-code labels");
 assert.ok(ui.includes("whenReady:()=>languageCatalogReady")&&ui.includes("matchCommand:commandLanguage"),"Natural-language commands replace the language selector");
