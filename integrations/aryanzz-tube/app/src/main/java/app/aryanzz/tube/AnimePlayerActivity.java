@@ -154,7 +154,7 @@ public class AnimePlayerActivity extends Activity {
         FrameLayout.LayoutParams settingsParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
         settingsParams.setMargins(0, dp(12), dp(12), 0);
         playerFrame.addView(settingsButton, settingsParams);
-        playerView.setControllerVisibilityListener(visibility -> {
+        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
             if (settingsButton != null) settingsButton.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE);
         });
         playerHeight = Math.min(dp(260), Math.round(getResources().getDisplayMetrics().widthPixels * 9f / 16f));
