@@ -1,4 +1,4 @@
-name: ARYANZZ — Verify live free AI providers
+name: ARYANZZ — Verify live connected AI providers
 
 on:
   workflow_dispatch:
