@@ -720,8 +720,12 @@ if(!response.ok||data.ok===false){
  searchFailure=new Error(response.status===429
   ?"Terlalu banyak pencarian ke sumber publik. Tunggu sebentar sebelum mencoba lagi."
   :data.error||"Pencarian "+target.name+" belum tersedia (HTTP "+response.status+").");
- // A 429/503 is NOT evidence that a title does not exist on TikTok.
- throw searchFailure;
+ // Smart Search can still return the dedicated YouTube catalogue when a
+ // secondary social index is rate-limited; it never treats that as a full
+ // cross-platform result or claims that missing sources do not exist.
+ if(selected==="all"&&(kind==="video"||kind==="audio")){
+  data={ok:true,results:[],unavailableCount:0,fallbackUsed:true};
+ }else throw searchFailure;
 }
 if(requestId!==searchRequestId)return;
 if(directYoutubeVideoSearch)youtubeContinuation=String(data.continuation||"").trim();
