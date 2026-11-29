@@ -1,17 +1,22 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {providerStatus,allowedChatProviders,selectChatProvider,runFederatedChat,callExternalChat} from "../src/aryanzz-provider-router.js";
+import {providerStatus,providerOf,providerDirectory,allowedChatProviders,selectChatProvider,runFederatedChat,callExternalChat} from "../src/aryanzz-provider-router.js";
 import {readPublicWebsite} from "../src/ai-website-reader.js";
 const repoFile=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const inactiveUser={id:"ARY-TESTACCOUNT",role:"member"},inactiveTier={active:false,tier:"free"};
 const paidUser={id:"ARY-PAIDACCOUNT",role:"member"},paidTier={active:true,tier:"starter",period:"weekly"};
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",
  GROQ_API_KEY:"test-groq",GEMINI_API_KEY:"test-gemini",OPENROUTER_API_KEY:"test-openrouter",
- OPENAI_API_KEY:"test-paid",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
+ OPENAI_API_KEY:"test-paid",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
  AI:{run:async()=>{throw Object.assign(new Error("quota"),{status:429,category:"QUOTA"});}}};
 assert.equal(providerStatus({ARYANZZ_EXTERNAL_AI_ENABLED:"true"}).auto,false);
 assert.equal(providerStatus(env).ensemble,true);
 assert.equal(providerStatus(env).openrouter,true);
+assert.equal(providerStatus(env).xai,true,"Grok/xAI is a separate provider from GroqCloud.");
+assert.equal(providerStatus(env).dola,false,"Dola must not be shown as connected without a verified official developer API.");
+assert.equal(providerOf("grok"),"xai");assert.equal(providerOf("grox"),"xai");
+assert.equal(providerDirectory(env).find(x=>x.id==="xai").configured,true);
+assert.equal(providerDirectory(env).find(x=>x.id==="dola").configured,false);
 const inactiveAllowed=allowedChatProviders(env,inactiveUser,inactiveTier);
 assert.deepEqual(inactiveAllowed,[],"Inactive accounts cannot use any Shiro provider.");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:inactiveAllowed,allowExternal:true}),null);
@@ -23,7 +28,7 @@ await assert.rejects(callExternalChat(env,"openrouter",[{role:"user",content:"Ha
  }),error=>error.category==="AUTH");
 
 const allowed=allowedChatProviders(env,paidUser,paidTier);
-assert.deepEqual(allowed,["aryanzz","openai","groq","gemini","openrouter"]);
+assert.deepEqual(allowed,["aryanzz","openai","groq","gemini","xai","openrouter"]);
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"openai");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:["aryanzz"],allowExternal:false}),"aryanzz");
 const originalFetch=globalThis.fetch;
@@ -32,6 +37,17 @@ let behavior="quota";
 globalThis.fetch=async (url,opt)=>{
  const address=String(url),body=JSON.parse(opt?.body||"{}");
  calls.push({url:address,body});
+ if(address.includes("api.x.ai/v1/responses")){
+  assert.equal(body.model,"grok-4.7");
+  assert.equal(body.reasoning.effort,"high");
+  assert.deepEqual(body.tools,[{type:"web_search"},{type:"x_search"}]);
+  return Response.json({id:"resp-test",status:"completed",model:"grok-4.7",
+   output_text:"Jawaban Grok terbaru [[1]](https://example.com/source)",
+   citations:["https://example.com/source"],
+   output:[{type:"reasoning",encrypted_content:"opaque-encrypted-reasoning"},
+    {type:"message",content:[{type:"output_text",text:"Jawaban Grok terbaru [[1]](https://example.com/source)",
+     annotations:[{type:"url_citation",url:"https://example.com/source",title:"1"}]}]}]});
+ }
  if(address.includes("api.openai.com")){
   const synthesis=body.input.at(-1)?.content?.includes("Jawaban A");
   return Response.json({output_text:synthesis?"Hasil sintesis konsisten OpenAI dan Gemini":"Jawaban OpenAI",model:"test-model"});
@@ -59,6 +75,12 @@ try{
  assert.equal(answer.fallbackReason,"QUOTA");
  assert.ok(calls.some(c=>c.url.includes("groq.com"))&&calls.some(c=>c.url.includes("generativelanguage")));
  assert.ok(!calls.some(c=>c.url.includes("api.openai.com")));
+ const grok=await callExternalChat(env,"xai",[{role:"user",content:"Cari berita terbaru di X tentang AI"}],{
+  system:"Jawab dengan sumber.",maxTokens:700,freeOnly:false,thinking:"high",toolUse:true
+ });
+ assert.equal(grok.provider,"xai");assert.equal(grok.model,"grok-4.7");
+ assert.match(grok.text,/Jawaban Grok terbaru/);
+ assert.equal(grok.sources[0].url,"https://example.com/source");
  const paidResponse=await callExternalChat(env,"openrouter",[{role:"user",content:"Halo"}],{
   system:"Jawab pendek",maxTokens:400,freeOnly:false});
  assert.equal(paidResponse.provider,"openrouter");
@@ -96,4 +118,4 @@ assert.ok(!wrangler.includes("ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED"),
 for(const file of ["public/index.html","public/ai-studio.js"])
  for(const secret of ["test-groq","test-gemini","test-openrouter"])
   assert.ok(!repoFile(file).includes(secret),"No secret value may appear in published assets");
-console.log("PASS Shiro provider routing: inactive membership blocked, paid automatic fallback, paid OpenRouter, authorized two-provider cross-review and public YouTube metadata.");
+console.log("PASS Shiro provider routing: inactive membership blocked, paid automatic fallback, Grok/xAI Responses API + native tools/citations, paid OpenRouter, authorized two-provider cross-review and public YouTube metadata.");
