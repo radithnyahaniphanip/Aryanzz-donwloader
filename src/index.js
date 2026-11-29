@@ -5732,6 +5732,7 @@ const workerHandler = {async fetch(request,env){
       const finalUrl=new URL(String(upstream.url||upstreamUrl));
       const finalHost=finalUrl.hostname.toLowerCase();
       const trustedHost=finalUrl.protocol==="https:"&&(
+        finalHost==="release-assets.githubusercontent.com"||finalHost==="objects.githubusercontent.com"||
         finalHost.endsWith(".githubusercontent.com")||
         (finalHost==="github.com"&&finalUrl.pathname.includes("/releases/download/aryanzz-tube-"))
       );
