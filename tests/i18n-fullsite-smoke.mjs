@@ -13,7 +13,7 @@ assert.ok(source.includes("translate.googleapis.com"),"Free Google public endpoi
 assert.ok(ui.includes("const refs=collectNodes(true);"),"Restoring language also covers unopened pages");
 assert.ok(ui.includes('fetch("/api/i18n/languages"'),"UI must obtain human-readable language names");
 assert.ok(ui.includes('fetch("/api/i18n/translate"'),"UI should translate every visible interface string");
-assert.match(html,/^<!doctype html>\\s*<html lang="id" translate="no" class="notranslate">/,"The public homepage must start in Indonesian and resist browser auto-translation");
+assert.match(html,/^<!doctype html>\s*<html lang="id" translate="no" class="notranslate">/,"The public homepage must start in Indonesian and resist browser auto-translation");
 assert.ok(html.includes('<meta name="google" content="notranslate">'),"Google Translate must not rewrite the Indonesian homepage automatically");
 assert.ok(ui.includes("document.createTreeWalker"),"Text-node walker must cover entire UI");
 assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must be translated");
