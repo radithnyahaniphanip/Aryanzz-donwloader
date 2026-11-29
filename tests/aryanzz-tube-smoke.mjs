@@ -226,13 +226,13 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video sampai di dalam APK."), "App Center must show the short approved ARYANZZ Tube description");
-assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must link directly to the latest APK asset, not GitHub Actions");
-assert.ok(appCenter.includes(">↓ Unduh APK</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Video panjang, Shorts, channel YouTube, Anime, dan Donghua dalam satu aplikasi Android"), "App Center must describe the full ARYANZZ Tube experience");
+assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must keep a direct official latest-APK fallback");
+assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('fetch("/api/tube/update"'), "App Center must resolve the current signed APK from the live update endpoint");
+assert.ok(appCenter.includes(">↓ Unduh APK terbaru</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
 assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "App Center must never send users to the GitHub Actions workflow page");
-assert.ok(!appCenter.includes('class="device"') && !appCenter.includes("Pratinjau antarmuka"), "App Center must not show the oversized fake phone preview");
-assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun dan privasi."), "App Center must keep the public page minimal");
-assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
+assert.ok(appCenter.includes('class="feature"') && appCenter.includes("Anime &amp; Donghua") && appCenter.includes("Koleksi &amp; riwayat"), "App Center must explain the real app sections instead of a fake phone preview");
+assert.ok(!appCenter.includes("LibreTube"), "App Center must not advertise a third-party APK");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
