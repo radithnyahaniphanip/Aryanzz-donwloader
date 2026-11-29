@@ -20,8 +20,8 @@ assert.ok(html.includes('id="aryAiOwnerLoginInfo"')&&html.includes('id="aryAiPro
  "Member-facing setup must explain why the Owner key panel is unavailable");
 assert.ok(!html.includes('type="password" name="OPENAI_API_KEY"'),
  "Upstream provider secrets must not be entered in a publicly rendered form");
-assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{auto:true,ensemble:false,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,openrouter:false});
-assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{auto:true,ensemble:true,aryanzz:true,openai:true,anthropic:true,gemini:false,groq:false,openrouter:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"test",ANTHROPIC_API_KEY:"test"}),{auto:true,ensemble:false,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,xai:false,openrouter:false,dola:false});
+assert.deepEqual(providerStatus({AI:{run(){}},OPENAI_API_KEY:"a",ANTHROPIC_API_KEY:"b",ARYANZZ_EXTERNAL_AI_ENABLED:"true"}),{auto:true,ensemble:true,aryanzz:true,openai:true,anthropic:true,gemini:false,groq:false,xai:false,openrouter:false,dola:false});
 assert.equal(canUseExternal({role:"guest"},{active:false}),false);
 assert.equal(canUseExternal({role:"member"},{active:true}),true);
 assert.equal(canUseExternal({role:"owner"},{active:false}),true);
