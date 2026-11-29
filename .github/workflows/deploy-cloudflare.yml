@@ -770,7 +770,7 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-ai-studio-smoke.mjs
-      - name: Probe real Workers AI engines and registered Basic chat (diagnostic)
+      - name: Probe real Workers AI engines and Shiro membership gate (diagnostic)
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Chat Stability') || contains(github.event.head_commit.message, '[AI-LIVE-QA]')
         continue-on-error: true
         timeout-minutes: 8
