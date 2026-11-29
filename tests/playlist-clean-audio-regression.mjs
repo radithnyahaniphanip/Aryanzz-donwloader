@@ -66,7 +66,54 @@ try{
  assert.equal(spotData.items.length,0,"Spotify metadata is not a freely accessible list without credentials");
  assert.equal(spotData.canDownload,false);
  const spotifySearch=await playlistApi(new Request("https://example.test/api/playlist/search?platform=spotify&query=party"),{});
- assert.equal(spotifySearch.status,503,"No Spotify title enumeration without authorized app credentials");
+ assert.equal(spotifySearch.status,503,"No Spotify playlist enumeration without authorized app credentials");
+ const noSpotifyCredentials=await playlistApi(new Request("https://example.test/api/music/search?query=Tabola%20Bale"),{});
+ assert.equal(noSpotifyCredentials.status,503,"Spotify track title search requires official app credentials");
+ const previousSpotifyFetch=globalThis.fetch;
+ let spotifyTokenRequested=false,spotifyCatalogRequested=false;
+ globalThis.fetch=async(raw,options={})=>{
+  const address=String(raw);
+  if(address==="https://accounts.spotify.com/api/token"){
+   spotifyTokenRequested=true;
+   assert.equal(options.method,"POST");
+   assert.match(String(options.headers?.authorization||""),/^Basic /);
+   return Response.json({access_token:"test-spotify-token",token_type:"Bearer",expires_in:3600});
+  }
+  if(address.startsWith("https://api.spotify.com/v1/search?")){
+   spotifyCatalogRequested=true;
+   assert.equal(options.headers?.authorization,"Bearer test-spotify-token");
+   const parsed=new URL(address);
+   assert.equal(parsed.searchParams.get("type"),"track");
+   assert.equal(parsed.searchParams.get("q"),"Tabola Bale");
+   return Response.json({tracks:{items:[{
+    id:"4uLU6hMCjMI75M1A2tKUQC",name:"Tabola Bale",
+    artists:[{name:"Silet Open Up"}],
+    album:{images:[{url:"https://i.scdn.co/image/test-cover"}]},
+    duration_ms:211000,
+    external_urls:{spotify:"https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"}
+   }] }});
+  }
+  throw new Error("Unexpected Spotify request: "+address);
+ };
+ try{
+  const trackSearch=await playlistApi(new Request("https://example.test/api/music/search?query=Tabola%20Bale"),{
+   SPOTIFY_CLIENT_ID:"test-client-id",SPOTIFY_CLIENT_SECRET:"test-client-secret"
+  });
+  const trackData=await trackSearch.json();
+  assert.equal(trackSearch.status,200);
+  assert.equal(trackData.platform,"spotify");
+  assert.equal(trackData.results.length,1);
+  assert.equal(trackData.results[0].title,"Tabola Bale");
+  assert.equal(trackData.results[0].artist,"Silet Open Up");
+  assert.equal(trackData.results[0].url,"https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC");
+  assert.equal(trackData.results[0].embedUrl,"https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC");
+  assert.equal(trackData.results[0].canDownload,false,"Spotify catalogue metadata must never be represented as an MP3 file");
+  assert.equal(trackData.canDownload,false);
+  assert.equal(spotifyTokenRequested,true);
+  assert.equal(spotifyCatalogRequested,true);
+ }finally{globalThis.fetch=previousSpotifyFetch}
+ const worker=read("src/index.js");
+ assert.ok(worker.includes('url.pathname==="/api/music/search"'),"Worker must route Spotify track search to the official catalogue handler");
  const invalid=await playlistApi(new Request("https://example.test/api/playlist/resolve?url="+encodeURIComponent("https://evil.test/playlist?list="+id)),{});
  assert.equal(invalid.status,400);
 }finally{globalThis.fetch=original}
