@@ -186,7 +186,7 @@ public class AnimePlayerActivity extends Activity {
                     .setItems(new String[]{"0,5×", "0,75×", "Normal", "1,25×", "1,5×", "2×"},
                             (dialog, which) -> {
                                 if (player != null) player.setPlaybackSpeed(speeds[which]);
-                                speed.setText(speeds[which] + "×");
+                                speedControl.setText(speeds[which] + "×");
                             }).show();
         });
         mediaControls.addView(speedControl, new LinearLayout.LayoutParams(0, dp(40), 1));
@@ -349,6 +349,7 @@ public class AnimePlayerActivity extends Activity {
                     View retry = (View) details.getTag();
                     if (retry != null) retry.setVisibility(View.VISIBLE);
                     details.setVisibility(View.VISIBLE);
+                    details.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
                     Toast.makeText(AnimePlayerActivity.this, "Sumber video tidak dapat diputar. Coba sumber resmi lain.", Toast.LENGTH_LONG).show();
                 }
             });
