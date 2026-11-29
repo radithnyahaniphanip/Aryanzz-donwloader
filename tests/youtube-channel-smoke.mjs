@@ -9,7 +9,8 @@ const video = {
     title: { simpleText: "MiawAug channel test video" },
     thumbnail: { thumbnails: [{ url: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", width: 480 }] },
     ownerText: { simpleText: "MiawAug" },
-    lengthText: { simpleText: "12:34" }
+    lengthText: { simpleText: "12:34" },
+    descriptionSnippet: { simpleText: "Public video description for this channel upload" }
   }
 };
 const pageData = {
@@ -110,8 +111,10 @@ try {
   assert.equal(first.channel.avatar, "https://yt3.googleusercontent.com/avatar.jpg");
   assert.equal(first.channel.banner, "https://yt3.googleusercontent.com/banner.jpg");
   assert.equal(first.channel.videoCount, "1.200 video");
+  assert.ok(first.channel.tabs.some(tab => /live/i.test(tab.title)), "Every channel profile must expose a Live tab even if YouTube omits it from the current page response");
   assert.equal(first.videos.length, 1);
   assert.equal(first.videos[0].title, "MiawAug channel test video");
+  assert.equal(first.videos[0].description, "Public video description for this channel upload");
   assert.equal(first.playlists.length, 1);
   assert.equal(first.playlists[0].id, "PL1234567890");
   assert.equal(first.posts.length, 1);
@@ -160,7 +163,7 @@ try {
   };
   const apiVideo = (id, title) => ({
     id,
-    snippet: { title, channelTitle: "MiawAug", thumbnails: { high: { url: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", width: 480 } } },
+    snippet: { title, description: "Official YouTube description for " + title, channelTitle: "MiawAug", thumbnails: { high: { url: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", width: 480 } } },
     contentDetails: { duration: "PT5M" },
     status: { privacyStatus: "public" }
   });
@@ -203,6 +206,7 @@ try {
   assert.equal(apiFallback.provider, "YouTube Data API v3");
   assert.equal(apiFallback.videos[0].title, "MiawAug API fallback video");
   assert.equal(apiFallback.videos[0].duration, 300);
+  assert.equal(apiFallback.videos[0].description, "Official YouTube description for MiawAug API fallback video");
   assert.equal(apiFallback.hasMore, true);
   assert.equal(apiFallback.continuation, "data-api:" + channelId + ":videos:api-next-page");
 
@@ -369,6 +373,51 @@ try {
   assert.equal(search.results[0].url, "https://www.youtube.com/channel/" + channelId);
   assert.equal(search.results[0].avatar, "https://yt3.ggpht.com/miawaug-avatar.jpg");
   assert.equal(search.continuation, "data-api-next-page");
+
+  
+  // The Live tab remains available and prioritizes active streams after checking archived broadcasts.
+  globalThis.fetch = async (raw) => {
+    const address = String(raw);
+    if (address.startsWith("https://www.youtube.com/channel/" + channelId + "/streams")) {
+      return new Response("<html><body>Consent page</body></html>", { status: 200, headers: { "content-type": "text/html" } });
+    }
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false") {
+      throw new Error("InnerTube Live browse unavailable");
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/channels?")) {
+      return new Response(JSON.stringify({ items: [apiChannel] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://www.googleapis.com/youtube/v3/search?")) {
+      const endpoint = new URL(address);
+      assert.equal(endpoint.searchParams.get("channelId"), channelId);
+      assert.equal(endpoint.searchParams.get("type"), "video");
+      assert.equal(endpoint.searchParams.get("key"), "test-data-api-key");
+      const eventType = endpoint.searchParams.get("eventType");
+      if (eventType === "completed") return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      assert.equal(eventType, "live");
+      return new Response(JSON.stringify({ items: [{
+        id: { videoId: "abcdefghijk" },
+        snippet: {
+          title: "MiawAug is live",
+          description: "Current live stream description",
+          channelTitle: "MiawAug",
+          thumbnails: { high: { url: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", width: 480 } }
+        }
+      }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("Unexpected Live fallback URL: " + address);
+  };
+  const liveResponse = await youtubeChannelDetail(new Request(
+    "https://worker.test/api/youtube/channels/detail?url=" +
+    encodeURIComponent("https://www.youtube.com/channel/" + channelId) + "&tab=live"
+  ), { YOUTUBE_DATA_API_KEY: "test-data-api-key" });
+  const live = await liveResponse.json();
+  assert.equal(liveResponse.status, 200);
+  assert.equal(live.ok, true);
+  assert.equal(live.videos[0].kind, "live");
+  assert.equal(live.videos[0].liveStatus, "Sedang live");
+  assert.equal(live.videos[0].description, "Current live stream description");
+ 
 } finally {
   globalThis.fetch = originalFetch;
 }
