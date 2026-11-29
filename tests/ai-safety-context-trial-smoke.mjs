@@ -88,8 +88,8 @@ const qaDb={prepare(sql){return {
  async first(){return {used:20};},
  async run(){return {meta:{changes:1}};}
 };}};
-const qaTime=Date.parse("2026-11-24T00:02:00+07:00");
-assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,880);
+const qaTime=Date.parse("2026-11-30T00:02:00+07:00");
+assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,7980);
 assert.ok(await reserveQaAiCredits(qaDb,QA_AI_ACCOUNT_ID,8,"chat",qaTime));
 for(const {sql,args} of qaStatements){
  const day=sql.startsWith("UPDATE ai_daily_usage SET used=used+?1")?args[2]:args[1];
