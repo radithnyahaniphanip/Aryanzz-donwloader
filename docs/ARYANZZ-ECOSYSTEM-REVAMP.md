@@ -69,3 +69,5 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 - Dola remains deferred until a verifiable official developer API is available; do not imitate private app endpoints or scrape user sessions.
 - The capability registry contains 37 distinct capability modules with dynamic task matching; “19JT tasks” is a scalability ambition, not 19 million individually hard-coded or completed tasks.
 - “700%” is a development aspiration, not a measured performance claim.
+
+- Add optional owner-only Grok image generation through the official xAI Responses API `image_generation` tool. Existing ARYANZZ moderation, membership, Credits, and output checks remain in front of delivery.
