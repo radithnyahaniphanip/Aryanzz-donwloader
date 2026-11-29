@@ -1118,7 +1118,7 @@ export async function handleAIStudio(request,env){
     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
    }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
-   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,provider:render.provider||"cloudflare",engine:render.engine||null,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
+   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
