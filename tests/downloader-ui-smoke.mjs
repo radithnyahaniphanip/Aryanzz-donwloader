@@ -46,7 +46,11 @@ assert.ok(
 );
 assert.ok(downloader.includes("preview.controls=true") && downloader.includes('preview.setAttribute("controls","")'), "media preview exposes native playback controls instead of an inert custom player");
 assert.ok(search.includes("const requestId=++searchRequestId") && search.includes("if(requestId!==searchRequestId)return;") && !search.includes("recentTitleSearch"), "repeated identical title searches always run a fresh request and stale requests cannot overwrite results");
-assert.ok(search.includes("searchResultBelongsTo(item,selected)") && search.includes('selected==="all"&&!hasYoutubeResult'), "title-search results stay on the selected platform; YouTube fallback is limited to Smart Search");
+assert.ok(search.includes("searchResultBelongsTo(item,selected)") && search.includes('selected==="all"&&!hasYoutubeResult') &&
+  search.includes('directYoutubeVideoSearch=kind==="video"&&selected==="youtube"') &&
+  search.includes('spotifyAudioSearch=kind==="audio"&&selected==="spotify"') &&
+  search.includes('if(selected==="all"&&kind==="video"){'),
+  "YouTube title search must use the dedicated YouTube index, Spotify audio search must use the official track catalogue, and Smart Search must always supplement results with YouTube");
 assert.ok(catalog.includes('"id":"spotify"') && catalog.includes('const linkOnlyAudio') && catalogFallback.includes('"id":"spotify"') && catalogFallback.includes('"searchModes":["audio"]'), "Spotify is registered for direct share-link analysis rather than title search");
 assert.ok(library.includes('"aryanzz.history.v2"') && library.includes('"aryanzz.favorites.v2"') && library.includes('aryanzz:history-updated'), "Pustaka history and favorites use the same storage keys as the Profile counters");
 assert.ok(profile.includes('Chrome Android: ketuk ikon pengaturan') && profile.includes('Setelan situs → Lokasi'), "location denial explains how to re-enable Chrome site permissions");
