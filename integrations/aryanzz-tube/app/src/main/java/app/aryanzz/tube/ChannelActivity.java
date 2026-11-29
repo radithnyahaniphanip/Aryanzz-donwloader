@@ -48,7 +48,7 @@ public class ChannelActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private String channelUrl = "";
-    private String activeTab = "home";
+    private String activeTab = "videos";
     private LinearLayout body;
     private LinearLayout tabRow;
     private LinearLayout contentGrid;
@@ -60,6 +60,7 @@ public class ChannelActivity extends Activity {
     private boolean hasMore = false;
     private boolean loading = false;
     private boolean videoHeadingAdded = false;
+    private boolean liveHeadingAdded = false;
     private boolean shortsHeadingAdded = false;
     private boolean playlistHeadingAdded = false;
     private boolean postHeadingAdded = false;
@@ -75,7 +76,7 @@ public class ChannelActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(Color.BLACK);
         buildShell();
-        loadChannel("home");
+        loadChannel("videos");
     }
 
     private void buildShell() {
@@ -140,6 +141,7 @@ public class ChannelActivity extends Activity {
             contentGrid = null;
             moreButton = null;
             videoHeadingAdded = false;
+            liveHeadingAdded = false;
             shortsHeadingAdded = false;
             playlistHeadingAdded = false;
             postHeadingAdded = false;
@@ -291,6 +293,11 @@ public class ChannelActivity extends Activity {
             tabOptions.add(new String[]{"Live", "live"});
             tabOptions.add(new String[]{"Playlist", "playlists"});
             tabOptions.add(new String[]{"Postingan", "community"});
+        } else {
+            boolean hasVideos = tabOptions.stream().anyMatch(option -> "videos".equals(option[1]));
+            boolean hasLive = tabOptions.stream().anyMatch(option -> "live".equals(option[1]));
+            if (!hasVideos) tabOptions.add(new String[]{"Video", "videos"});
+            if (!hasLive) tabOptions.add(new String[]{"Live", "live"});
         }
         for (String[] option : tabOptions) {
             boolean selected = activeTab.equals(option[1]);
@@ -329,18 +336,23 @@ public class ChannelActivity extends Activity {
 
         if (videos != null && videos.length() > 0) {
             List<JSONObject> longVideos = new ArrayList<>();
+            List<JSONObject> liveVideos = new ArrayList<>();
             List<JSONObject> shortVideos = new ArrayList<>();
             for (int i = 0; i < videos.length(); i++) {
                 JSONObject item = videos.optJSONObject(i);
                 if (item == null) continue;
                 boolean shortItem = "shorts".equalsIgnoreCase(item.optString("kind"));
-                if (shortItem) {
+                boolean liveItem = "live".equalsIgnoreCase(item.optString("kind")) || "live".equals(activeTab);
+                if (liveItem) {
+                    liveVideos.add(item);
+                } else if (shortItem) {
                     if ("home".equals(activeTab) || "shorts".equals(activeTab)) shortVideos.add(item);
-                } else if (!"shorts".equals(activeTab)) {
+                } else if (!"shorts".equals(activeTab) && !"live".equals(activeTab)) {
                     longVideos.add(item);
                 }
             }
             added += appendVideoTiles(longVideos, "Video", false);
+            added += appendVideoTiles(liveVideos, "Live & Siaran", false);
             added += appendVideoTiles(shortVideos, "Shorts", true);
         }
 
@@ -429,7 +441,8 @@ public class ChannelActivity extends Activity {
         if ("null".equalsIgnoreCase(continuation)) continuation = "";
         hasMore = result.optBoolean("hasMore", false) && !continuation.isEmpty();
         if (added == 0 && !hasMore && contentGrid.getChildCount() == 0) {
-            contentGrid.addView(label("Belum ada konten yang dapat ditampilkan pada tab ini.", 12, MUTED, false), lp(-1, 48));
+            String empty = "live".equals(activeTab) ? "Belum ada siaran publik di channel ini." : "Belum ada konten yang dapat ditampilkan pada tab ini.";
+            contentGrid.addView(label(empty, 12, MUTED, false), lp(-1, 48));
         }
         if (hasMore) {
             moreButton = action("Muat lebih banyak", ACCENT, Color.WHITE, () -> loadChannel(activeTab, true));
@@ -454,6 +467,11 @@ public class ChannelActivity extends Activity {
             if (!shortsHeadingAdded) {
                 contentGrid.addView(label(heading, 15, TEXT, true), lp(-1, 30));
                 shortsHeadingAdded = true;
+            }
+        } else if ("Live & Siaran".equals(heading)) {
+            if (!liveHeadingAdded) {
+                contentGrid.addView(label(heading, 15, TEXT, true), lp(-1, 30));
+                liveHeadingAdded = true;
             }
         } else if (!videoHeadingAdded) {
             contentGrid.addView(label(heading, 15, TEXT, true), lp(-1, 30));
@@ -518,6 +536,22 @@ public class ChannelActivity extends Activity {
         LinearLayout.LayoutParams titleLp = lp(-1, 40);
         titleLp.topMargin = dp(5);
         tile.addView(title, titleLp);
+        String liveStatus = video.optString("liveStatus", "");
+        if ("null".equalsIgnoreCase(liveStatus)) liveStatus = "";
+        if ("live".equals(activeTab) && liveStatus.isEmpty()) liveStatus = "Siaran";
+        if (!liveStatus.isEmpty()) {
+            TextView live = label(liveStatus, 9, ACCENT, true);
+            tile.addView(live, lp(-1, 18));
+        }
+        String description = video.optString("description", "");
+        if (!description.isEmpty() && !"null".equalsIgnoreCase(description)) {
+            TextView summary = label(description, 10, MUTED, false);
+            summary.setMaxLines(3);
+            summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams summaryLp = lp(-1, -2);
+            summaryLp.topMargin = dp(2);
+            tile.addView(summary, summaryLp);
+        }
         String duration = video.optString("duration", "");
         if (duration.matches("[0-9]+")) {
             try {
@@ -601,12 +635,37 @@ public class ChannelActivity extends Activity {
         return result;
     }
 
+    private List<String> youtubeThumbnailCandidates(String raw) {
+        List<String> candidates = new ArrayList<>();
+        try {
+            Uri uri = Uri.parse(raw);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            List<String> segments = uri.getPathSegments();
+            if ((host.equals("i.ytimg.com") || host.equals("img.youtube.com")) && segments.size() >= 3
+                    && ("vi".equals(segments.get(0)) || "vi_webp".equals(segments.get(0)))) {
+                String videoId = segments.get(1);
+                if (videoId.matches("[A-Za-z0-9_-]{11}")) {
+                    for (String variant : new String[]{"maxresdefault", "hq720", "sddefault", "hqdefault", "mqdefault", "default"}) {
+                        String candidate = "https://" + host + "/vi/" + videoId + "/" + variant + ".jpg";
+                        if (!candidates.contains(candidate)) candidates.add(candidate);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        if (raw != null && !raw.isEmpty() && !candidates.contains(raw)) candidates.add(raw);
+        return candidates;
+    }
+
     private void loadImage(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
         io.execute(() -> {
-            Bitmap bitmap = fetchImageBitmap(url, false);
-            if (bitmap == null) bitmap = fetchImageBitmap(url, true);
+            Bitmap bitmap = null;
+            for (String candidate : youtubeThumbnailCandidates(url)) {
+                if (bitmap != null || !url.equals(target.getTag())) break;
+                bitmap = fetchImageBitmap(candidate, false);
+                if (bitmap == null) bitmap = fetchImageBitmap(candidate, true);
+            }
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
                 if (url.equals(target.getTag())) target.setImageBitmap(finalBitmap);
@@ -620,8 +679,8 @@ public class ChannelActivity extends Activity {
             String requestUrl = sourceUrl;
             if (proxy) requestUrl = THUMBNAIL_API_URL + "?url=" + URLEncoder.encode(sourceUrl, "UTF-8");
             connection = (HttpURLConnection) new URL(requestUrl).openConnection();
-            connection.setConnectTimeout(12000);
-            connection.setReadTimeout(12000);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(7000);
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
             connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
