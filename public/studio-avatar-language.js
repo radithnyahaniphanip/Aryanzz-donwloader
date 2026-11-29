@@ -160,6 +160,15 @@
     link.href=canvas.toDataURL("image/png");
     document.body.appendChild(link);link.click();link.remove();
   }
+  function applyShiroProfile(){
+    try{
+      const dataUrl=canvas.toDataURL("image/jpeg",.82);
+      window.dispatchEvent(new CustomEvent("aryanzz:shiro-avatar-selected",{detail:{dataUrl}}));
+      if(status)status.textContent="Avatar dibuat dan dikirim ke profil Shiro.";
+    }catch{
+      if(status)status.textContent="Avatar Shiro tidak dapat dibuat pada perangkat ini.";
+    }
+  }
   function applyProfile(){
     const key="aryanzz.profile.design.v25";
     try{
@@ -177,6 +186,7 @@
   $("aryAvatarRandom")?.addEventListener("click",vary);
   $("aryAvatarDownload")?.addEventListener("click",download);
   $("aryAvatarApply")?.addEventListener("click",applyProfile);
+  $("aryAvatarApplyShiro")?.addEventListener("click",applyShiroProfile);
   paint();
   }
   }
