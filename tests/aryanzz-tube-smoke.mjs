@@ -21,7 +21,6 @@ const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const emulatorSmoke = fs.readFileSync(root + "scripts/emulator-smoke.py", "utf8");
-const emulatorSmoke = fs.readFileSync(root + "scripts/emulator-smoke.py", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
 const worker = fs.readFileSync("src/index.js", "utf8");
 
