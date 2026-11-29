@@ -4,31 +4,34 @@ import {AI_PROFILES,AI_EFFORTS,priceForAI,profileOf,publicAiCatalog,isUnmeteredC
 import {handleTranslationApi} from "../src/i18n-translate.js";
 import "../public/ai-auto-artifacts.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
-const freeIds=["ary22"];
-const freeCatalog=publicAiCatalog({tier:"free",period:null,active:false});
-for(const id of freeIds){
- const profile=profileOf(id);
- assert.ok(profile?.freeChat);
- assert.equal(isUnmeteredChatProfile(id),true);
- assert.equal(freeCatalog.models.find(x=>x.id===id)?.unlocked,true);
- for(const effort of AI_EFFORTS){
-  assert.equal(priceForAI(profile,effort,"chat"),Math.min(8,AI_EFFORTS.indexOf(effort)+1));
-  assert.ok(priceForAI(profile,effort,"image")>=5,"Media generation must still debit credits");
- }
-}
-assert.equal(AI_PROFILES.length,13);
+const inactiveCatalog=publicAiCatalog({tier:"free",period:null,active:false});
+const paidCatalog=publicAiCatalog({tier:"starter",period:"weekly",active:true});
+assert.equal(profileOf("ary22"),null,"The former free AI profile is retired.");
+assert.equal(isUnmeteredChatProfile("topux"),false,"No paid profile may be classified as unmetered.");
+assert.equal(inactiveCatalog.models.length,1);
+assert.equal(inactiveCatalog.models[0].id,"shiro");
+assert.equal(inactiveCatalog.models[0].unlocked,false,"Shiro is locked without active membership.");
+assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===false));
+assert.equal(paidCatalog.models[0].id,"topux");
+assert.equal(paidCatalog.models[0].name,"Shiro ARYANZZ");
+assert.equal(paidCatalog.models[0].unlocked,true);
+assert.deepEqual(paidCatalog.efforts.map(e=>e.id),["auto",...AI_EFFORTS.map(e=>e.id)]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.ok(paidCatalog.efforts.slice(1).every(e=>e.unlocked===true));
+assert.equal(AI_PROFILES.length,12);
 assert.equal(profileOf("rollz17"),null);
 assert.equal(profileOf("early20"),null);
 assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
  "The former credit-priced Topux must remain credit-priced");
 const server=read("src/ai-studio.js");
-assert.ok(server.includes("const unmeteredChat=isUnmeteredChatProfile(selection.profile)"));
-assert.ok(server.includes('if(unmeteredChat)allowed=["aryanzz"]'),"Free models cannot use paid external APIs");
-assert.ok(!server.includes("reserveFreeMessage(db,user.id)"),"Basic does not use rolling quota");
-assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true})'));
-assert.ok(server.includes("unmetered:freeMode&&unmeteredChat"),"Only actually free responses may claim zero-credit use");
+assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
+ "Every Shiro chat request requires an active membership or explicit QA entitlement.");
+assert.ok(!server.includes("unmeteredChat")&&!server.includes("freeMode")&&!server.includes("reserveFreeMessage(db,user.id)"),
+ "Retired free-chat paths must not be reachable from the AI endpoint.");
+assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
 const client=read("public/ai-studio.js");
-assert.ok(client.includes("data.unmetered")&&client.includes("basicFree"));
+assert.ok(!client.includes("data.unmetered")&&!client.includes("basicFree")&&!client.includes("Dasar gratis"));
+assert.ok(client.includes("60%")||client.includes("levelPercent"),"The seven paid reasoning levels must be visible.");
 assert.ok(client.includes("ARYANZZLanguageStudio.applyCommand"));
 const html=read("public/index.html");
 assert.ok(html.includes('id="aiStudio"')&&!html.includes('id="aiBrain"')&&!html.includes('data-panel="aiBrain"'),"AI Brain is unified into ARYANZZ AI");
@@ -78,7 +81,7 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(kind==="pdf")assert.equal(header,"%PDF");
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
-console.log("PASS one free ARYANZZ 2.2 profile with paid advanced chat, media pricing, 120+ languages, AI Brain and real document formats");
+console.log("PASS membership-only Shiro access, seven reasoning levels, 120+ languages, unified AI Brain and real document formats");
 
 for(const [q,format] of [["Aku mau buatin file PDF tentang fisika","pdf"],["Tolong buatkan file Excel anggaran","xlsx"],["Buatkan file Word laporan","docx"],["Buatkan gambar ke file SVG","svg"],["Buat video tentang file PDF",null],["Tolong jelaskan cara membuat PDF",null]])assert.equal(artifacts.intent(q),format,q);
 assert.ok(client.includes('||file||outputFormat?"chat"'),"Explicit document format takes priority over generic image mode");
