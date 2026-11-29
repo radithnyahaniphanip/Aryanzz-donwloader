@@ -1,4 +1,4 @@
-/* Live opt-in provider probe: one short chat call per external provider.
+/* Live opt-in provider probe: one short authenticated-service connectivity check per external provider.
  * This script is run by a restricted GitHub workflow, never inside a browser.
  * Never log provider secrets, upstream payloads, or prompts containing PII.
  */
@@ -23,7 +23,7 @@ for(const provider of providers){
    {role:"user",content:"Untuk pemeriksaan koneksi ARYANZZ, jawab satu kata: SIAP"}
   ],{
    system:"Tes konektivitas API yang aman. Jawab singkat tanpa informasi pribadi.",
-   maxTokens:300,freeOnly:true
+   maxTokens:300,freeOnly:false
   });
   if(!result.text.trim())throw Object.assign(Error("Empty answer"),{category:"INFERENCE"});
   if(provider==="gemini"&&result.model!=="gemini-3.1-flash-lite")
