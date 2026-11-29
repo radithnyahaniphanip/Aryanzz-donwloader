@@ -59,7 +59,7 @@ for(const text of [
 assert.ok(html.indexOf('/ai-chat-intent.js')<html.indexOf('/ai-studio.js'),
  "Intent detection must load before AI Studio");
 assert.ok(client.includes('window.ARYANZZChatMediaIntent?.detect(text)')&&
- client.includes('const selectedMode=formulaPoster||localMedia||photoAttachment||documentIntent?"chat":automatic?.kind||'),
+ client.includes('const selectedMode=formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||'),
  "Chat mode must dispatch media commands through the existing authorized API routes");
 assert.ok(client.includes('duration:videoRequestedDuration(text)'),
  "Natural-language video duration must reach the actual video endpoint");
