@@ -9,6 +9,44 @@ const modeTrigger=$("aryAiModeTrigger"),modeMenu=$("aryAiModeMenu");
 const MODE_LABELS={chat:"✦ Percakapan",image:"🎨 Buat gambar",video:"🎬 Buat video",voice:"🎙️ Voice-over MP3",music:"🎹 Musik original MP3"};
 const MODEL_PERIOD_LABELS={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
 const MODEL_TIER_LABELS={starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
+
+const SHIRO_AVATAR_STORAGE_KEY="aryanzz-shiro-avatar-v1";
+function readShiroAvatar(){
+ try{
+  const value=localStorage.getItem(SHIRO_AVATAR_STORAGE_KEY)||"";
+  return /^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value)?value:"";
+ }catch{return "";}
+}
+function applyShiroAvatar(value=readShiroAvatar()){
+ for(const mark of [$("aryAiHeaderAvatar"),$("aryAiProfileAvatar")]){
+  if(!mark)continue;
+  mark.classList.toggle("has-custom-avatar",!!value);
+  mark.replaceChildren();
+  if(value){
+   const image=document.createElement("img");
+   image.src=value;image.alt="";image.decoding="async";
+   mark.append(image);
+  }else mark.textContent="✦";
+ }
+}
+async function encodeShiroAvatar(file){
+ if(!file)return "";
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type))
+  throw new Error("Gunakan foto JPG, PNG, atau WebP.");
+ if(file.size>8*1024*1024)throw new Error("Ukuran foto maksimal 8 MB.");
+ if(typeof createImageBitmap!=="function")throw new Error("Browser belum mendukung pemrosesan foto Shiro.");
+ const bitmap=await createImageBitmap(file);
+ try{
+  if(!bitmap.width||!bitmap.height)throw new Error("Foto tidak dapat dibaca.");
+  const side=256,crop=Math.min(bitmap.width,bitmap.height);
+  const canvas=document.createElement("canvas");canvas.width=side;canvas.height=side;
+  const context=canvas.getContext("2d",{alpha:false});
+  if(!context)throw new Error("Pemrosesan foto tidak tersedia.");
+  context.fillStyle="#10243d";context.fillRect(0,0,side,side);
+  context.drawImage(bitmap,(bitmap.width-crop)/2,(bitmap.height-crop)/2,crop,crop,0,0,side,side);
+  return canvas.toDataURL("image/jpeg",0.84);
+ }finally{bitmap.close?.();}
+}
 if(modelChoice){modelChoice.classList.add("ary-ai-model-native");modelChoice.setAttribute("aria-hidden","true");modelChoice.tabIndex=-1;}
 function closeModelPicker(){
  if(!modelMenu||!modelTrigger)return;
@@ -560,7 +598,7 @@ function appendRichProse(target,value){
 }
 function thinkingIndicator(){
  const wrap=document.createElement("article");wrap.className="ary-ai-message is-assistant ary-ai-thinking";
- const label=document.createElement("small");label.textContent="✦ ARYANZZ AI";
+ const label=document.createElement("small");label.textContent="✦ Shiro ARYANZZ";
  const bubble=document.createElement("div");bubble.className="ary-ai-bubble";bubble.setAttribute("role","status");
  const phrase=document.createElement("span");phrase.textContent="Sedang menjawab";
  const dots=document.createElement("span");dots.className="ary-ai-thinking-dots";dots.setAttribute("aria-hidden","true");
@@ -568,7 +606,7 @@ function thinkingIndicator(){
  const timerText=document.createElement("small");timerText.className="ary-ai-thinking-clock";timerText.textContent="0 dtk";
  const stageText=document.createElement("small");stageText.className="ary-ai-thinking-stage";stageText.textContent="Menyiapkan konteks…";
  const stageProgress=document.createElement("progress");stageProgress.className="ary-ai-thinking-progress";
- stageProgress.max=5;stageProgress.value=0;stageProgress.setAttribute("aria-label","Tahapan pemrosesan ARYANZZ AI");
+ stageProgress.max=5;stageProgress.value=0;stageProgress.setAttribute("aria-label","Tahapan pemrosesan Shiro ARYANZZ");
  const stageCount=document.createElement("small");stageCount.className="ary-ai-thinking-count";stageCount.textContent="Menunggu tahap pertama";
  bubble.append(phrase,dots,timerText,stageText,stageProgress,stageCount);
  wrap.append(label,bubble);messages.append(wrap);followLiveEdge();
@@ -673,7 +711,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false)
  wrap._rawText=textToCopy;
  if(messageId)wrap.dataset.messageId=messageId;
  if(ownerThreadId)wrap.dataset.threadId=ownerThreadId;
- const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ ARYANZZ AI";
+ const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ Shiro ARYANZZ";
  const body=document.createElement("div");body.className="ary-ai-bubble";
  if(media)renderSavedMedia(body,media);
  else if(role==="user")appendPublicLinks(body,content);
@@ -1551,7 +1589,7 @@ function exportFile(){
  if(!format)return;
  let body=lastAnswer;
  if(kind==="json"){try{JSON.parse(body);}catch{note("Jawaban belum valid sebagai JSON. Pilih TXT atau minta JSON valid.",true);return;}}
- if(kind==="html")body='<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><body><pre>'+escapeHtml(body)+'</pre></body></html>';
+ if(kind==="html")body='<!doctype html><html lang="id"><meta charset="utf-8"><title>Shiro ARYANZZ</title><body><pre>'+escapeHtml(body)+'</pre></body></html>';
  const objectUrl=URL.createObjectURL(new Blob(["\ufeff",body],{type:format+";charset=utf-8"}));
  const a=document.createElement("a");a.href=objectUrl;a.download="aryanzz-ai-"+Date.now()+"."+kind;document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);note("File disiapkan untuk diunduh.");
@@ -1559,7 +1597,7 @@ function exportFile(){
 function printPDF(){
  if(!lastAnswer){note("Belum ada jawaban untuk dicetak.",true);return;}
  const win=window.open("","_blank");if(!win){note("Izinkan pop-up untuk menyimpan sebagai PDF.",true);return;}
- win.document.open();win.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><style>body{font:15px/1.6 system-ui;margin:40px}pre{white-space:pre-wrap;font:inherit}</style><h1>ARYANZZ AI</h1><pre>'+escapeHtml(lastAnswer)+"</pre></html>");
+ win.document.open();win.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>ARYANZZ AI</title><style>body{font:15px/1.6 system-ui;margin:40px}pre{white-space:pre-wrap;font:inherit}</style><h1>Shiro ARYANZZ</h1><pre>'+escapeHtml(lastAnswer)+"</pre></html>");
  win.document.close();win.focus();win.print();
 }
 async function remove(){
@@ -1573,6 +1611,7 @@ async function showProfile(){
   const data=await api("profile");
   $("aryAiProfileNickname").value=data.persona?.displayName||"";
   $("aryAiProfileStyle").value="adaptive";
+  applyShiroAvatar();
   membership=data.membership||membership;updateCredits(data.balance);
  }catch(e){note(e.message,true);}
  $("aryAiProfileDialog").hidden=false;toggleHistory(false);
@@ -1587,9 +1626,9 @@ function refreshProviderOptions(){
  // Keep the actual provider options. Entitlements are enforced by server
  // and each option's disabled state is updated from providerStatus.
  const only=providerChoice.querySelector('option[value="auto"]');
- if(only){only.disabled=false;only.textContent="ARYANZZ AI · Terpadu";providerChoice.value="auto";}
+ if(only){only.disabled=false;only.textContent="Shiro ARYANZZ · Terpadu";providerChoice.value="auto";}
  const permitted=!!membership.active||ownerGatewayAccess;
- const names={auto:"Otomatis · pilih AI yang tersedia",aryanzz:"ARYANZZ AI · Cloudflare",
+ const names={auto:"Shiro ARYANZZ · pilih jalur terbaik",aryanzz:"Shiro ARYANZZ · mesin internal",
   openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",
   gemini:"Gemini · Google API",groq:"GroqCloud · Groq API",
   openrouter:"OpenRouter · model gratis",ensemble:"Gabungan AI · cek silang 2 model"};
@@ -1759,6 +1798,13 @@ $("aryAiProfileTopUp").addEventListener("click",openMembership);
 $("aryAiProfileOpen").addEventListener("click",()=>void showProfile());
 $("aryAiProfileClose").addEventListener("click",()=>{$("aryAiProfileDialog").hidden=true;});
 $("aryAiProfileSave").addEventListener("click",()=>void saveProfile());
+$("aryAiAvatarFile").addEventListener("change",async event=>{
+ const file=event.currentTarget.files?.[0];if(!file)return;
+ try{const encoded=await encodeShiroAvatar(file);localStorage.setItem(SHIRO_AVATAR_STORAGE_KEY,encoded);applyShiroAvatar(encoded);note("Foto profil Shiro diperbarui dan disimpan di perangkat ini.");}
+ catch(error){note(error.message||"Foto Shiro tidak dapat diperbarui.",true);}
+ finally{event.currentTarget.value="";}
+});
+$("aryAiAvatarReset").addEventListener("click",()=>{try{localStorage.removeItem(SHIRO_AVATAR_STORAGE_KEY);applyShiroAvatar("");note("Avatar awal Shiro dipulihkan.");}catch{note("Avatar tidak dapat diubah pada penyimpanan browser ini.",true);}});
 $("aryAiExport").addEventListener("click",exportFile);$("aryAiPrint").addEventListener("click",printPDF);
 $("aryAiSaveCode").addEventListener("click",()=>downloadCode());
 $("aryAiRunCode").addEventListener("click",()=>previewCode());
@@ -1772,7 +1818,7 @@ document.addEventListener("aryanzz:panel-opened",event=>{
  else{toggleHistory(false);toggleTools(false);closeModelPicker();$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;closeGatewaySettings();}
 });
 async function init(){
- initTools();showEmpty();updateCost();
+ applyShiroAvatar();initTools();showEmpty();updateCost();
  try{
   if(!window.aryanzzAuthUser){
    await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"}).catch(()=>null);
