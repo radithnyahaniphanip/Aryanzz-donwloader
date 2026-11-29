@@ -7,6 +7,7 @@ const gateway=read("src/aryanzz-api-keys.js");
 const html=read("public/index.html");
 const front=read("public/ai-studio.js");
 const css=read("public/ai-studio.css");
+const navigation=read("public/workspace-navigation.js");
 
 assert.ok(persona.includes('export const SHIRO_PERSONA_PROMPT='),"Shiro needs one shared server-side identity prompt.");
 assert.ok(persona.includes("identitas asisten AI utama")&&persona.includes("Shiro ARYANZZ"),"Shiro must be the single assistant identity.");
@@ -14,6 +15,7 @@ assert.ok(persona.includes("Jangan menyebut angka seperti 700%"),"The assistant 
 assert.ok(persona.includes("Avatar/foto profil hanyalah representasi visual"),"The assistant must not claim its avatar is a real human.");
 assert.ok(studio.includes("DOLA_STYLE_PROMPT")&&studio.includes("const sharedSystem=DOLA_STYLE_PROMPT"),"First-party chat must use the shared Shiro persona.");
 assert.ok(gateway.includes("identitas percakapan Shiro ARYANZZ"),"The public API gateway must use the same Shiro identity.");
+assert.ok(navigation.includes('get("open")==="shiro"')&&navigation.includes('showPanel("aiStudio")'),"The website must support a Shiro deep link from the Tube app.");
 assert.ok(html.includes('id="aryAiTitle">Shiro ARYANZZ')&&html.includes('id="aryAiHeaderAvatar"'),"The AI workspace must display Shiro identity and avatar.");
 assert.ok(html.includes('id="aryAiAvatarFile"')&&html.includes('id="aryAiAvatarReset"'),"Users must be able to replace and reset Shiro's avatar.");
 assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perangkat ini"),"Avatar storage scope must be transparent.");
