@@ -2132,8 +2132,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void downloadUpdate(JSONObject update) {
-        String rawUrl = update.optString("apkUrl", "");
-        if (!rawUrl.startsWith("https://github.com/")) {
+        String rawUrl = update.optString("downloadUrl", update.optString("apkUrl", ""));
+        Uri updateUri = Uri.parse(rawUrl);
+        boolean officialProxy = "https".equalsIgnoreCase(updateUri.getScheme())
+                && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(updateUri.getHost())
+                && "/api/tube/apk".equals(updateUri.getPath());
+        boolean legacyRelease = rawUrl.startsWith("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-");
+        if (!officialProxy && !legacyRelease) {
             toast("Tautan pembaruan tidak valid.");
             return;
         }
