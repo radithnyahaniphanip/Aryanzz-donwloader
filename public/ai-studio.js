@@ -150,7 +150,7 @@ const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequ
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:null},free={mode:"disabled",active:false},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let membership={active:false,tier:null},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
 let walletLoading=false,walletRefreshPending=false;
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
@@ -302,7 +302,7 @@ async function wallet(force=false){
   // verifies invoices and grants the reward idempotently in Cloudflare D1.
   await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
   const data=await api("wallet");
-  membership=data.membership||membership;free=data.free||free;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
+  membership=data.membership||membership;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
   updateCredits(data.balance);
   refreshProviderOptions();
   $("aryAiSend").disabled=busy||!!moderation.blocked;
@@ -1532,17 +1532,12 @@ async function send(){
     else if(!file&&!vision)window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null);
     // Keep the explicitly attached local file available for follow-up turns.
     // It stays in browser memory only and the user can remove it from the attachment chip.
-    if(data.freeMode&&data.free){free=data.free;updateCredits(data.credits);}
     note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
-     data.unmetered?"Chat Dasar gratis · tersimpan dalam riwayat.":
-     data.freeMode?"Chat Dasar gratis.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
-     data.fallbackReason==="FREE_BACKUP_CURRENT_MESSAGE_ONLY"?"Jawaban tersimpan. Model cadangan gratis hanya menerima pesan saat ini, tanpa riwayat atau memori.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
      data.webSearched?"Jawaban dengan sumber internet tersimpan.":
      data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
-   }else note("Jawaban selesai dan disimpan di riwayat. Buka percakapan asal untuk melihatnya.");
    await listThreads();
   }
   progress?.complete();
