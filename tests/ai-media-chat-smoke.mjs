@@ -12,6 +12,7 @@ const index=read("public/index.html");
 const css=read("public/ai-composer-plus.css");
 const chat=read("public/ai-studio.js");
 const worker=read("src/index.js");
+const providerRouter=read("src/aryanzz-provider-router.js");
 
 for(const path of ["public/ai-media-chat.js","public/ai-studio.js","public/ai-composer-plus.js",
  "src/ai-studio.js","src/ai-playlist-search.js","src/ai-media-intent.js","src/index.js","src/ai-enhancements.js"])
@@ -81,8 +82,12 @@ assert.ok(css.includes('ary-ai-media-convert-progress')&&css.includes('aria-ai-d
 const audioEngine=read("public/audio-direct-mp3.js");
 assert.ok(audioEngine.includes('onProgress({percent:100,stage:"ready"})'),"100% requires an actual ready MP3 job");
 assert.ok(audioEngine.includes('onProgress({percent,stage:String(state.status||"processing")})'),"Progress is based on true Railway job state");
-assert.ok(server.includes('provider!=="aryanzz"'),"Internal Workers AI must not consume external-free daily quota");
-assert.ok(server.includes('provider="aryanzz";allowed=["aryanzz"]'),"External quota exhaustion must use internal fallback when available");
+assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
+ "Shiro chat requires verified active membership before any AI inference.");
+assert.ok(server.includes("allowedChatProviders(env,user,membership)"),
+ "Provider access must be derived from the user's verified membership.");
+assert.ok(providerRouter.includes('const fallbackOrder=["groq","gemini","openrouter","aryanzz","openai","anthropic"]')&&providerRouter.includes('typeof local==="function"?await local()'),
+ "When an authorized external provider fails, the orchestrator can recover through the configured internal Workers AI route.");
 
 const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
  method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"test-invalid-2026"},
