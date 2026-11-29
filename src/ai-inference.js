@@ -44,8 +44,8 @@ export async function withInferenceDeadline(work,ms=25000){
 export function isInferenceTimeout(error){return error?.code==="AI_INFERENCE_TIMEOUT";}
 export function basicGreeting(text){
  const value=String(text||"").trim().toLowerCase().replace(/[!?.]+$/,"").trim();
- if(/^(?:halo|hai|haii|hallo|hello|hi|hey|hei)(?:\s+(?:ai|aryanzz|aryanzz ai))?$/.test(value))
-  return /^(?:hello|hi|hey)\b/.test(value)?"Hello! I'm ARYANZZ AI. How can I help you today?":"Halo! Aku ARYANZZ AI. Ada yang bisa kubantu hari ini?";
+ if(/^(?:halo|hai|haii|hallo|hello|hi|hey|hei)(?:\s+(?:ai|aryanzz|aryanzz ai|shiro|shiro aryanzz))?$/.test(value))
+  return /^(?:hello|hi|hey)\b/.test(value)?"Hello! I'm Shiro ARYANZZ. How can I help you today?":"Halo! Aku Shiro ARYANZZ. Ada yang bisa kubantu hari ini?";
  return null;
 }
 export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false,strictBudget=false,timeoutMs=25000}={}){
