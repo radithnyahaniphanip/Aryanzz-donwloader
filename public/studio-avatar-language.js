@@ -420,30 +420,19 @@
   }
   async function translatePage(lang,token){
     const refs=collectNodes();
+    const staged=new Map();
     const missing=[];
     for(const original of refs.keys()){
       const cacheKey=lang+"\u0000"+original;
-      // Offline table is exact-match only; never invent translations.
+      // Exact offline translations and previously verified cache entries are
+      // staged, never painted until the complete visible batch is ready.
       const offline=OFFLINE_UI[lang]?.[original.trim()];
       if(offline&&!textCache.has(cacheKey))textCache.set(cacheKey,offline);
-      if(!textCache.has(cacheKey))missing.push(original);
+      const cached=textCache.get(cacheKey);
+      if(cached)staged.set(original,cached);
+      else missing.push(original);
     }
-    // Apply cached translations before the first network request, so users see
-    // the selected language immediately instead of waiting for all batches.
-    const paintCached=()=>{
-      for(const [original,rows] of refs){
-        const translation=textCache.get(lang+"\u0000"+original);
-        if(!translation)continue;
-        for(const ref of rows){
-          const leading=ref.original.match(/^\s*/)?.[0]||"";
-          const trailing=ref.original.match(/\s*$/)?.[0]||"";
-          commit(ref,leading+String(translation).trim()+trailing,availableLanguages.find(x=>x.code===lang)?.dir==="rtl");
-        }
-      }
-    };
-    paintCached();
-    // Translate only visible UI in small batches, then reuse persisted cache.
-    // A network outage must not discard already translated menus.
+
     const BATCH=12;
     let done=0,failed=false;
     for(let pos=0;pos<missing.length;pos+=BATCH){
@@ -453,23 +442,47 @@
       try{
         const result=await translateBatch(lang,slice);
         if(token!==generation)return;
-        result.forEach((v,i)=>{if(String(v||"").trim())textCache.set(lang+"\u0000"+slice[i],v);});
+        if(result.some(value=>!String(value||"").trim()))
+          throw Error("Penerjemah mengembalikan teks kosong.");
+        result.forEach((value,index)=>{
+          const translated=String(value);
+          staged.set(slice[index],translated);
+          textCache.set(lang+"\u0000"+slice[index],translated);
+        });
         done+=slice.length;
-        paintCached(); // Show each completed batch instead of leaving stale Indonesian labels.
+        t("Menyiapkan terjemahan "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
       }catch(error){
         failed=true;
-        t("Penerjemah gratis sedang membatasi permintaan. Mempertahankan "+done+" teks terjemahan dan cache yang tersedia.");
         break;
       }
-      t("Menerjemahkan menu aktif ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
-      await sleep(200);
+      await sleep(160);
     }
     if(token!==generation)return;
+
+    if(failed||staged.size!==refs.size){
+      // Never leave the website half Indonesian and half translated when a
+      // public translation provider throttles or returns incomplete data.
+      restore();
+      document.documentElement.lang="id";
+      document.documentElement.dir="ltr";
+      selected="id";
+      lselect.value="id";
+      updateQuick("id");
+      try{
+        localStorage.setItem(STORAGE_KEY,"id");
+        localStorage.setItem(previousKey,"id");
+      }catch{}
+      precacheSerial++;
+      retryVisible(false);
+      t("Terjemahan belum lengkap. Seluruh halaman dikembalikan ke Bahasa Indonesia agar teks tidak tercampur. Silakan coba lagi saat layanan tersedia.");
+      saveTranslationCache();
+      return;
+    }
+
     saveTranslationCache();
-    let applied=0,total=0;
+    let applied=0;
     for(const [original,rows] of refs){
-      const translation=textCache.get(lang+"\u0000"+original);
-      total++;
+      const translation=staged.get(original);
       if(!translation)continue;
       applied++;
       for(const ref of rows){
@@ -480,12 +493,10 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir="ltr"; // Keep the site layout LTR for Arabic and all languages.
-    const partial=failed||applied<total;
-    retryVisible(partial);
-    t(partial
-      ?"Terjemahan "+labelFor(lang)+" belum lengkap ("+applied+"/"+total+" teks terlihat). Tekan Lengkapi terjemahan untuk mencoba lagi."
-      :"Terjemahan "+labelFor(lang)+" aktif. Menu lain ikut diterjemahkan saat dibuka.");
+    retryVisible(false);
+    t("Terjemahan "+labelFor(lang)+" aktif pada seluruh "+applied+" kelompok teks yang terlihat. Menu lain ikut diterjemahkan saat dibuka.");
   }
+
   // Fill translations for unopened static tool pages gradually, without
   // switching the active menu or changing any hidden content.
   async function precacheSite(lang,serial){
@@ -573,7 +584,7 @@
     }finally{
       if(token===generation){
         running=false;apply.disabled=false;
-        if(lang!=="id"&&serviceReady)void precacheSite(lang,backgroundId);
+        if(lang!=="id"&&serviceReady&&selected===lang)void precacheSite(lang,backgroundId);
         if(dirtyWhileRunning){dirtyWhileRunning=false;refreshDynamic();}
       }
     }
