@@ -69,7 +69,7 @@ assert.equal((await memberEntitlement(db,QA_AI_ACCOUNT_ID,QA_AI_END)).tier,"free
 const trial=await reserveQaAiCredits(db,QA_AI_ACCOUNT_ID,180,"chat",qaNow);
 assert.ok(trial);assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,7820);
 await trial.refund();await trial.refund();
-assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,900);
+assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,8000);
 assert.equal(await reserveQaAiCredits(db,"ARY-OTHER1234",50,"video",qaNow),null);
 const code=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),apk=read("public/code-to-apk.js");
 assert.ok(!code.includes("model.text.slice(0,11000)"),"AI must never truncate HTML source mid-file");
