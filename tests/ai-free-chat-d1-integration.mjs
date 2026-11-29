@@ -115,7 +115,7 @@ try{
  for(const profile of AI_PROFILES){
   for(const effort of AI_EFFORTS){
    const before=await creditBalance(db,userId),callsBefore=aiCalls.length;
-   const result=await ask(profile.id,effort.id,"Jelaskan manfaat membaca buku dan susun langkah evaluasi yang jelas.","aryanzz");
+   const result=await ask(profile.id,effort.id,"Analisis mendalam tiga alternatif strategi belajar, evaluasi risiko dan audit asumsi, lalu buat rencana implementasi terperinci.","aryanzz");
    assert.equal(result.status,200,profile.id+"/"+effort.id+" "+JSON.stringify(result.body));
    assert.equal(result.body.model,"aryanzz-ai");
    assert.equal(result.body.identity,"Shiro ARYANZZ");
