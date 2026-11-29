@@ -92,12 +92,14 @@ assert.equal(requestedVideoSettings({prompt:"Video 9:16 10 detik",effort:"low"})
 const server=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),html=read("public/index.html");
 assert.ok(server.includes("chooseVideoModel(body,membership)")&&!server.includes('code:"AI_VIDEO_MEMBER_ONLY"'),
  "Video must be available to all membership tiers when credits suffice");
-assert.ok(!server.includes('reserveFreeMessage(db,user.id)')&&server.includes('if(unmeteredChat){freeMode=true;cost=0;'),
- "Free Basic must not consume credits or the retired rolling quota");
+assert.ok(!server.includes("reserveFreeMessage(db,user.id)")&&!server.includes("unmeteredChat")&&!server.includes("freeMode"),
+ "No free chat entitlement or retired rolling quota may be reachable.");
+assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
+ "Shiro chat must require membership before inference.");
 assert.ok(server.includes("duration,resolution,aspect_ratio:ratio"),"Backend must pass duration and 9:16 ratio to Pruna");
 assert.ok(server.includes('["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p"'),
  "Ultra Extreme and Astra Max must not reduce resolution below Extreme");
 assert.ok(ui.includes("videoCostNow()")&&ui.includes("isLongVideoRequest(text)"),"Frontend must show correct clip costs and reject long video");
 assert.ok(ui.includes("duration:videoRequestedDuration(text)")&&ui.includes("videoRatio.value")&&ui.includes("Number(videoDuration?.value||5)"),"Video UI must send both manually selected duration and natural-language override to the server");
 assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"'));
-console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; free chat fallback; video 1–20s all levels and 9:16");
+console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; membership-gated chat; video 1–20s and 9:16");
