@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {conversationContext} from "../src/ai-enhancements.js";
 import {classifyAiInput,verifyAiInput,aiModerationState,AI_COOLDOWNS} from "../src/ai-content-moderation.js";
-import {qaAiEligible,qaAiDayKey,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END} from "../src/ai-membership.js";
+import {qaAiEligible,qaAiDayKey,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END,QA_AI_BUDGET_PERIOD} from "../src/ai-membership.js";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const latestFirst=[
  {role:"user",content:"Berapa ibu kota Jepang?"},
@@ -92,8 +92,11 @@ const qaTime=Date.parse("2026-11-30T00:02:00+07:00");
 assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,7980);
 assert.ok(await reserveQaAiCredits(qaDb,QA_AI_ACCOUNT_ID,8,"chat",qaTime));
 for(const {sql,args} of qaStatements){
- const day=sql.startsWith("UPDATE ai_daily_usage SET used=used+?1")?args[2]:args[1];
- assert.equal(day,"2026-11-24","Both balance and debit must use the WIB calendar day");
+ if(sql.startsWith("UPDATE ai_daily_usage SET used=used+?1")){
+  assert.equal(args[2],QA_AI_BUDGET_PERIOD,"The 8,000-credit budget must use one fixed trial bucket, not reset daily");
+ }else if(sql.startsWith("UPDATE ai_daily_usage SET used=used+1")){
+  assert.equal(args[1],"2026-11-30","Per-feature safeguards must use the current WIB calendar day");
+ }
 }
 assert.equal(await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,QA_AI_END),null,
  "Temporary credit must disappear immediately when the owner trial expires");
