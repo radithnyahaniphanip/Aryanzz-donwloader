@@ -108,10 +108,10 @@ assert.equal(classifyProtectedPromptRequest("Jelaskan seluruh model ARYANZZ dan 
  "A public catalogue question must not whitelist a combined internal-engine probe.");
 assert.equal(asksAboutAryanzzModels("Model apa yang kamu gunakan?"),false);
 const safeKnowledge=aryanzzSelfKnowledge("Apa kemampuan ARYANZZ?");
-assert.match(safeKnowledge,/ARYANZZ AI/);
+assert.match(safeKnowledge,/Shiro ARYANZZ/);
 assert.doesNotMatch(safeKnowledge,/OpenAI|Anthropic|Gemini|Claude|Groq|OpenRouter|GPT-[\w.-]+|Cloudflare Workers/i,
  "Chat self-knowledge must not disclose serving provider or engine names.");
-assert.match(directCapabilityAnswer("siapa kamu"),/ARYANZZ AI/);
+assert.match(directCapabilityAnswer("siapa kamu"),/Shiro ARYANZZ/);
 
 const backend=read("src/ai-studio.js");
 const persona=read("src/ai-persona-security.js");
