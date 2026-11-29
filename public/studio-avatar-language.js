@@ -191,6 +191,40 @@
   }
   }
 
+  const aiAvatarButton=$("aryAvatarAiCreate");
+  aiAvatarButton?.addEventListener("click",()=>{
+    const modeField=$("aryAiMode"),promptField=$("aryAiPrompt");
+    if(!modeField||!promptField){
+      if(status)status.textContent="Shiro AI belum siap. Buka kembali Avatar Studio setelah halaman selesai dimuat.";
+      return;
+    }
+    if(promptField.value.trim()&&!window.confirm("Ganti pesan yang masih ada di composer Shiro dengan prompt avatar baru?"))return;
+    const visualStyle=$("aryAvatarAiStyle")?.selectedOptions?.[0]?.textContent||"Fotorealistis";
+    const extra=String($("aryAvatarAiPrompt")?.value||"").trim().slice(0,600);
+    const expression=mood?.selectedOptions?.[0]?.textContent||"Ramah";
+    const accessoryText=accessory?.selectedOptions?.[0]?.textContent||"Tanpa aksesori";
+    const accent=tone?.value||"#6d5df5";
+    const imagePrompt=[
+      "Create one original square 1:1 profile portrait for Shiro ARYANZZ, a fictional virtual AI assistant character. The portrait should feel warm, approachable and expressive like a polished human-facing digital companion, while remaining clearly an original fictional character.",
+      "Visual style: "+visualStyle+".",
+      "Composition: centered head-and-shoulders portrait, one face only, direct gentle eye contact, natural facial detail, balanced framing, clean uncluttered background, premium studio lighting and crisp professional finish.",
+      "Color direction: deep midnight navy with cyan accents and restrained violet highlights; use "+accent+" as a subtle accent color.",
+      "Expression: "+expression+". Accessories: "+accessoryText+".",
+      "Do not depict or imitate a real person. No text, letters, logos, watermark, user interface, border, collage or extra faces.",
+      extra?"Additional direction: "+extra:""
+    ].filter(Boolean).join(" ");
+    modeField.value="image";
+    modeField.dispatchEvent(new Event("change",{bubbles:true}));
+    promptField.value=imagePrompt;
+    promptField.dispatchEvent(new Event("input",{bubbles:true}));
+    window.aryanzzShowPanel?.("aiStudio");
+    requestAnimationFrame(()=>{
+      promptField.focus();
+      promptField.scrollIntoView({block:"nearest"});
+    });
+    if(status)status.textContent="Prompt avatar AI sudah disiapkan di Shiro. Periksa biaya Credits pada composer, lalu tekan Kirim untuk membuat gambar.";
+  });
+
   /* Full-site UI localization. Languages are sourced from the provider's
    * verified list, not a hand-written collection of abbreviated ISO codes.
    * The Worker owns the translation key; the browser never receives it.
