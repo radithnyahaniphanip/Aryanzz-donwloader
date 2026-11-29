@@ -8,10 +8,11 @@ import {solveVerifiedArithmetic,solveVerifiedElementaryMath} from "./ai-math-ver
 import {FIRST_PARTY_TOOL_DIRECTORY} from "./ai-tool-brain.js";
 export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","xai","openrouter","dola","ensemble"]);
 const PROVIDER_ALIASES=Object.freeze({
- grok:"xai",grox:"xai",
- chatgpt:"openai","chat-gpt":"openai",gpt:"openai","openai-api":"openai",
- claude:"anthropic","claude-ai":"anthropic",
- google:"gemini","google-gemini":"gemini",
+ grok:"xai",grox:"xai","grok-ai":"xai","x-ai":"xai",
+ shiro:"aryanzz","shiro-aryanzz":"aryanzz","ai-aryanzz":"aryanzz",
+ chatgpt:"openai","chat-gpt":"openai",gpt:"openai","openai-api":"openai","open-ai":"openai",
+ claude:"anthropic","claude-ai":"anthropic","anthropic-ai":"anthropic",
+ google:"gemini","google-gemini":"gemini","google-ai":"gemini","gemini-ai":"gemini",
  groqcloud:"groq","groq-cloud":"groq",
  "dola-ai":"dola"
 });
