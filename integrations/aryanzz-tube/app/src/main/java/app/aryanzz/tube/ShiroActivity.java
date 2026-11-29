@@ -49,7 +49,8 @@ public final class ShiroActivity extends Activity {
         back.setOnClickListener(view -> finish());
 
         TextView title = new TextView(this);
-        title.setText("✦  Shiro ARYANZZ");
+        title.setText("Shiro ARYANZZ");
+        title.setContentDescription("Shiro ARYANZZ");
         title.setTextColor(Color.WHITE);
         title.setTextSize(16);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
