@@ -56,7 +56,7 @@ assert.ok(ui.includes('imageProvider:localVisualOnly?"cloudflare":providerChoice
 assert.ok(server.includes('codeTask=isCodingTask(text)')&&server.includes('local:()=>runSmartText(env,profile,effort,messages,boundedSystem(recover),{codeTask,quickTask,mergeCode,separateCode})'),"Coding and uploaded code files must invoke executable script generation via chat");
 assert.ok(server.includes('code:"AI_PROVIDER_ACCESS_REQUIRED"'),"Backend explains when OpenAI is configured but restricted");
 assert.ok(server.includes('canUseExternal(user,membership)'),"Backend enforces external API permissions");
-assert.ok(server.includes('ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env)'),"Paid OpenAI images remain owner gated");
+assert.ok(server.includes('ownerOpenAI=isGatewayOwner(user)&&configuredOpenAIImage(env)')&&server.includes('ownerXai=isGatewayOwner(user)&&configuredXaiImage(env)'),"Paid OpenAI images remain owner gated");
 console.log("PASS: ChatGPT-first provider gating, truthful status, direct image/video/audio/code request routing");
 
 const encoder=new TextEncoder(),received=[];
