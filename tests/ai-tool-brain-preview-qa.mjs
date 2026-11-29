@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {memberEntitlement,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END} from "../src/ai-membership.js";
+import {memberEntitlement,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_START,QA_AI_END,QA_AI_TOTAL_CREDITS} from "../src/ai-membership.js";
 import {publicAiCatalog} from "../src/ai-models.js";
 import {toolBrainFor,FIRST_PARTY_TOOL_DIRECTORY} from "../src/ai-tool-brain.js";
 await import("../public/apk-source-parser.js");
@@ -29,6 +29,10 @@ assert.ok(FIRST_PARTY_TOOL_DIRECTORY.length>=18);
 assert.equal(toolBrainFor("Buat game HTML lalu build APK").recommendations[0].panel,"codeToApk");
 assert.equal(toolBrainFor("Cek EXIF foto").recommendations[0].panel,"v1LightTools");
 const qaNow=Date.parse("2026-11-30T10:00:00+07:00");
+assert.equal(QA_AI_ACCOUNT_ID,"ARY-QDXFE4EH3Z");
+assert.equal(QA_AI_TOTAL_CREDITS,8000);
+assert.equal(new Date(QA_AI_END).toISOString(),"2026-12-04T17:00:00.000Z","Trial remains active through 4 December WIB");
+assert.equal((await memberEntitlement(makeDb(),QA_AI_ACCOUNT_ID,QA_AI_START-1)).tier,"free");
 function makeDb(){
  const rows=new Map(),key=(sub,day,action)=>[sub,day,action].join("|");
  return {prepare(sql){return {async first(){return {n:3}},bind(...params){return {
@@ -70,6 +74,12 @@ const trial=await reserveQaAiCredits(db,QA_AI_ACCOUNT_ID,180,"chat",qaNow);
 assert.ok(trial);assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,7820);
 await trial.refund();await trial.refund();
 assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,8000);
+const nextDay=Date.parse("2026-12-01T10:00:00+07:00");
+assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,nextDay)).remaining,8000,"The trial pool must not reset at midnight");
+const nextDayDebit=await reserveQaAiCredits(db,QA_AI_ACCOUNT_ID,50,"chat",nextDay);
+assert.ok(nextDayDebit);
+assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,nextDay)).remaining,7950);
+await nextDayDebit.refund();
 assert.equal(await reserveQaAiCredits(db,"ARY-OTHER1234",50,"video",qaNow),null);
 const code=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),apk=read("public/code-to-apk.js");
 assert.ok(!code.includes("model.text.slice(0,11000)"),"AI must never truncate HTML source mid-file");
