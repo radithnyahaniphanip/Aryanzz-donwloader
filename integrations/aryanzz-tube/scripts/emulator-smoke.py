@@ -302,9 +302,16 @@ def back_to(value):
         if has_label(value):
             return
         adb("shell", "input", "keyevent", "4")
-        time.sleep(0.7)
+        # Allow the IME to close and native tab transitions to finish before
+        # sending another Back event; rapid repeats can exit the target screen.
+        deadline = time.time() + 2.5
+        while time.time() < deadline:
+            if has_label(value):
+                return
+            time.sleep(0.25)
     if not has_label(value):
-        raise SystemExit("UI smoke failed: did not return to " + value)
+        raise SystemExit("UI smoke failed: did not return to " + value
+                         + " | visible=" + repr(visible_texts()[:80]))
 
 
 def search(desc, query, submit_desc=None, expect=None):
