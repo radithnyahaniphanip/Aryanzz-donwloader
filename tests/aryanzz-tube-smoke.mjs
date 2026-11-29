@@ -263,7 +263,7 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Video panjang, Shorts, channel YouTube, Anime, Donghua, dan asisten Shiro AI dalam satu aplikasi Android"), "App Center must describe the full ARYANZZ Tube experience");
-assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must keep a direct official latest-APK fallback");
+assert.ok(appCenter.includes('href="/api/tube/apk"') && !appCenter.includes("github.com"), "App Center must keep a direct same-origin latest-APK fallback");
 assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('href="/api/tube/apk"') && appCenter.includes('fetch("/api/tube/update"') && !appCenter.includes("github.com"), "App Center must download the signed APK directly through ARYANZZ without sending users to GitHub");
 assert.ok(appCenter.includes(">↓ Unduh APK terbaru</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
 assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "App Center must never send users to the GitHub Actions workflow page");
