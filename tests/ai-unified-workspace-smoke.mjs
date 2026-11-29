@@ -37,7 +37,7 @@ globalThis.fetch=async(url,options)=>{
 try{
  const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",GROQ_API_KEY:"dummy",GEMINI_API_KEY:"dummy",AI:{run(){throw Error("Should not use local")}}};
  const result=await runFederatedChat(env,"groq",[{role:"user",content:"Buat game HTML"}],{
-  allowed:["groq","gemini"],system:"Berikan game lengkap",maxTokens:5500,freeOnly:true,
+  allowed:["groq","gemini"],system:"Berikan game lengkap",maxTokens:5500,freeOnly:false,
   validate:row=>!!row.text&&!(/^```html/.test(row.text)&&!/\n```$/.test(row.text))&&
    !["length","max_tokens"].includes(row.finishReason)
  });
