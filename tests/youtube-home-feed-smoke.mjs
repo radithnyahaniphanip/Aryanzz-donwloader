@@ -399,7 +399,8 @@ try {
         monitor: { down: false, last_status: 200 }
       }]]), { status: 200, headers: { "content-type": "application/json" } });
     }
-    if (address.startsWith("https://invidious.example.test/api/v1/search?")) {
+    if (address.startsWith("https://invidious.example.test/api/v1/search?")
+      || address.startsWith("https://yt.chocolatemoo53.com/api/v1/search?")) {
       assert.ok(options.headers["user-agent"].includes("Mozilla/5.0"));
       const query = new URL(address).searchParams.get("q") || "";
       const videoId = query === "dokumenter Indonesia lengkap" ? "lmnopqrstuv" : "abcdefghijk";
