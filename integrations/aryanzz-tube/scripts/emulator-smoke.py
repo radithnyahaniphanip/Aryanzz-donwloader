@@ -240,7 +240,7 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
 def wait_for_home_feed_content(timeout_seconds=45):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
-        if (has_text_containing("PILIHAN ARYANZZ") or has_text("Untuk kamu")):
+        if (has_text("Beranda") or has_text("Untuk kamu")):
             return
         time.sleep(1)
     app_logs = adb("logcat", "-d", "-s", "ARYANZZ_HOME:I", "ARYANZZ_NET:I", "AndroidRuntime:E", check=False).stdout
