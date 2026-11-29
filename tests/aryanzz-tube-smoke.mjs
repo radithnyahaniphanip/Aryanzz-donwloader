@@ -145,7 +145,9 @@ assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir unt
   && app.includes("homeRequestToken") && app.includes("scrollY + view.getHeight()")
   && !app.includes('action("Muat ulang beranda"'),
   "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
-assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("PILIHAN ARYANZZ"), "Home and search must use the redesigned featured tile and two-column video grid");
+assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("private void addHomeVideoList(List<Video> list)")
+  && app.includes("private void addFeaturedVideo(Video video)") && !app.includes("PILIHAN ARYANZZ")
+  && !app.includes("durationBadge"), "Home videos must use clean full-width thumbnails without ARYANZZ badges or overlay clutter");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("TONTONAN") && app.includes("TERSIMPAN") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the premium account workspace, activity stats and working daily reward");
 assert.ok(!app.includes('addHubTile(third, "✦", "Studio"')
@@ -367,7 +369,7 @@ assert.ok(interceptBlock.includes("return null;") && !interceptBlock.includes("l
 assert.ok(donghuaEpisodes.includes('new Intent(this, PlayerActivity.class)') && donghuaEpisodes.includes('putExtra("video_id", videoId)')
   && donghuaEpisodes.includes('putExtra("video_title", title)'),
   "Official YouTube episode cards must launch the in-app player with the correct video ID and title");
-assert.ok(player.includes("autoplay:0") && player.includes("playsinline:1"), "Video must not autoplay and must support inline playback");
+assert.ok(player.includes("autoplay:1") && player.includes("playsinline:1"), "A video selected by the user must start immediately in the immersive player");
 assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player.includes("setAllowFileAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep safe playback settings");
 assert.ok(player.includes("onPictureInPictureModeChanged") &&
   player.includes("private void enterMiniPlayer()") &&
@@ -408,7 +410,7 @@ assert.ok(worker.includes('if(url.pathname.startsWith("/api/donghua/"))return ha
 for (const feature of [
   'settings.setJavaScriptEnabled(true)',
   'settings.setDomStorageEnabled(true)',
-  'settings.setMediaPlaybackRequiresUserGesture(true)',
+  'settings.setMediaPlaybackRequiresUserGesture(false)',
   'settings.setAllowFileAccess(false)',
   'settings.setAllowContentAccess(false)',
   'settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)',
