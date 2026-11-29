@@ -719,8 +719,8 @@ assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("p
   && app.includes('searchPublicVideosPage("#shorts Indonesia", "")')
   && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
   "Shorts must have a dedicated page with independent first-page and continuation loading");
-assert.ok(app.includes('if ("shorts".equals(currentTab)) {\n            openHome();\n        }'),
-  "Back from Shorts must return directly to Home instead of the settings hub");
+assert.ok(app.includes('if ("shorts".equals(currentTab)) {\n            if ("hub".equals(shortsReturnTab)) renderTab("hub");\n            else openHome();\n        }'),
+  "Back from Shorts must return to the hub or Home that launched it");
 assert.ok(emulatorSmoke.includes('wait_for_visible_text_containing("Video pendek vertikal", 20)')
   && emulatorSmoke.includes('wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
   && !emulatorSmoke.includes("Tarik ke bawah untuk memperbarui"),
