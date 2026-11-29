@@ -1236,7 +1236,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   const seconds=Math.min(20,duration-i*20);
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(text,i,count),
-   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio});
+   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"cloudflare"});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
@@ -1675,7 +1675,7 @@ function refreshProviderOptions(){
    actual.filter(x=>x!=="aryanzz").join(", ")+". Mode gabungan memakai 2 model, bukan menggabungkan jaringan saraf.":
   "API eksternal belum terhubung. Tambahkan secret provider resmi di Cloudflare Worker.";
  const noteEl=$("aryAiProviderNote");
- if(noteEl)noteEl.textContent="Shiro memakai satu identitas dan memilih provider resmi yang benar-benar tersambung. ChatGPT/OpenAI, Claude, Gemini, GroqCloud, Grok/xAI dan OpenRouter memakai API serta tagihan masing-masing. Grok Web Search, X Search dan Code Interpreter hanya aktif setelah XAI_TOOLS_ENABLED diaktifkan pemilik. Pembuatan gambar Grok memerlukan XAI_IMAGE_ENABLED dan hanya tersedia untuk Owner. Dola belum dihubungkan karena dokumentasi developer API resminya belum terverifikasi.";
+ if(noteEl)noteEl.textContent="Shiro memakai satu identitas dan memilih provider resmi yang benar-benar tersambung. ChatGPT/OpenAI, Claude, Gemini, GroqCloud, Grok/xAI dan OpenRouter memakai API serta tagihan masing-masing. Grok Web Search, X Search dan Code Interpreter hanya aktif setelah XAI_TOOLS_ENABLED diaktifkan pemilik. Pembuatan gambar Grok memerlukan XAI_IMAGE_ENABLED, sedangkan video Grok memerlukan XAI_VIDEO_ENABLED dan hanya tersedia untuk Owner. Dola belum dihubungkan karena dokumentasi developer API resminya belum terverifikasi.";
  const media=$("aryAiExternalImageStatus");
  if(media)media.textContent=ownerExternalImages?
   "Untuk Owner, gambar dapat memakai OpenAI Images atau Grok. Video, suara dan musik memakai generator media tersendiri.":
