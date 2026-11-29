@@ -797,7 +797,7 @@ public class MainActivity extends ComponentActivity {
             showSearch();
             return;
         }
-        sectionTitle("Beranda", null);
+        sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.");
         addCategoryChips();
 
         if (!homeVideos.isEmpty()) {
