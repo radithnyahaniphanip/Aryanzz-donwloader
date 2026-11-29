@@ -104,7 +104,7 @@ assert.deepEqual(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basi
  {ok:true,duration:5,ratio:"16:9",credits:20});
 assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"low",aspectRatio:"16:9"}).credits,20);
 assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"unknown",aspectRatio:"16:9"}).code,"AI_VIDEO_EFFORT_INVALID");
-assert.ok(backend.includes('effortOf(requestedEffort==="basic"?"low":requestedEffort)'));
+assert.match(backend,/requestedEffort==="basic"\s*\?\s*"low"/,"Basic video selection must map to the lowest paid Shiro effort.");
 assert.ok(read("public/ai-studio.js").includes("effort:videoEffortNow(),duration:"));
 console.log("PASS free Basic text selector maps to paid lowest video render, never a free premium render");
 
