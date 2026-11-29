@@ -377,7 +377,7 @@ assert.ok(player.includes("onPictureInPictureModeChanged") &&
   "Player must keep manual Mini player support without automatically entering PiP when leaving the app or clearing Recents");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must be accessible from the central settings hub");
+assert.ok(app.includes('addHubTile(navigationTop, "◈", "Katalog", () -> renderTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must be accessible from Settings navigation");
 assert.ok(app.includes("private void addHubTile(LinearLayout row, String glyph, String title, Runnable run)")
   && app.includes("private void addHubRow(LinearLayout row, int topMargin)")
   && !app.includes("Anime & episode") && !app.includes("Tersimpan & riwayat"),
