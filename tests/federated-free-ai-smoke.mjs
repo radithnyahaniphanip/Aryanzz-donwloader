@@ -22,7 +22,7 @@ assert.equal(providerDirectory(env).find(x=>x.id==="xai").toolsEnabled,true);
 const capabilities=capabilityCatalog(env);
 assert.equal(capabilities.find(x=>x.id==="language").status,"configured","Grok must count as an active external chat engine.");
 assert.equal(capabilities.find(x=>x.id==="search").status,"configured","Owner-enabled Grok web search must be reflected in capability status.");
-assert.match(capabilityTaskGuidance("Buat video dan cari berita terbaru"),/Video Intelligence|Web Search Intelligence/);
+assert.match(capabilityTaskGuidance("Buat video dan cari berita terbaru"),/Klaim hasil pencarian hanya berdasarkan hasil alat|Jangan mengganti video yang diminta/);
 const inactiveAllowed=allowedChatProviders(env,inactiveUser,inactiveTier);
 assert.deepEqual(inactiveAllowed,[],"Inactive accounts cannot use any Shiro provider.");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:inactiveAllowed,allowExternal:true}),null);
