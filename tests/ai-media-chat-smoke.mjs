@@ -86,7 +86,7 @@ assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return re
  "Shiro chat requires verified active membership before any AI inference.");
 assert.ok(server.includes("allowedChatProviders(env,user,membership)"),
  "Provider access must be derived from the user's verified membership.");
-assert.ok(providerRouter.includes('const fallbackOrder=["groq","gemini","openrouter","aryanzz","openai","anthropic"]')&&providerRouter.includes('typeof local==="function"?await local()'),
+assert.ok(providerRouter.includes('const fallbackOrder=["groq","gemini","xai","openrouter","aryanzz","openai","anthropic"]')&&providerRouter.includes('typeof local==="function"?await local()'),
  "When an authorized external provider fails, the orchestrator can recover through the configured internal Workers AI route.");
 
 const invalid=await searchYouTubePlaylists(new Request("https://aryanzz.test/api/media/playlist-search",{
