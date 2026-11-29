@@ -16,7 +16,8 @@ export function providerStatus(env={}){
   anthropic:enabled&&!!String(env.ANTHROPIC_API_KEY||"").trim(),
   gemini:enabled&&!!String(env.GEMINI_API_KEY||"").trim(),
   groq:enabled&&!!String(env.GROQ_API_KEY||"").trim(),
-  openrouter:enabled&&!!String(env.OPENROUTER_API_KEY||"").trim()
+  openrouter:enabled&&!!String(env.OPENROUTER_API_KEY||"").trim()&&
+   !!String(env.OPENROUTER_CHAT_MODEL||"").trim()&&!/\bfree\b|:free$/i.test(String(env.OPENROUTER_CHAT_MODEL||""))
  };
  const configured=Object.entries(available).filter(([key,value])=>value&&key!=="aryanzz").length;
  return {auto:Object.values(available).some(Boolean),ensemble:configured>=2,...available};
@@ -36,9 +37,8 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
  const subject=schoolSubject(query);
  const explainProduct=/\b(aryanzz|mode(?:l)?|tingkat kemampuan)\b/i.test(query)&&
   /\b(jelaskan|fungsi|manfaat|pengertian|arti|makna|kelebihan|kegunaan|bagaimana)\b/i.test(query);
- // Use an already authorized external model for schoolwork, with Gemini
- // available for free-quota school tasks; never silently invoke paid
- // OpenAI/Claude for users without membership/owner access.
+ // Choose among providers authorized by the account's active membership or owner access.
+ // No public/free chat route is available.
  const order=coding?["anthropic","openai","groq","gemini","openrouter","aryanzz"]:
   subject==="matematika"?["openai","gemini","groq","aryanzz","openrouter","anthropic"]:
   subject==="ipa"?["gemini","openai","groq","aryanzz","openrouter","anthropic"]:
@@ -48,14 +48,12 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
   ["aryanzz","groq","gemini","openrouter","openai","anthropic"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
 }
-// Free users can reach only the explicitly configured lower-cost providers.
- // OpenAI/Anthropic are never silently charged to the owner for a free guest.
+// Every AI provider requires an active membership or verified owner access.
+ // Website/downloader features remain separate from Shiro AI entitlement.
 export function allowedChatProviders(env,user,membership){
- const st=providerStatus(env),ownerOrPaid=canUseExternal(user,membership);
- const freeEnabled=env.ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED==="true";
- const external=ownerOrPaid?["openai","anthropic","groq","gemini","openrouter"]:
-  freeEnabled?["groq","gemini","openrouter"]:[];
- return ["aryanzz",...external].filter(id=>st[id]);
+ if(!canUseExternal(user,membership))return [];
+ const st=providerStatus(env);
+ return ["aryanzz","openai","anthropic","groq","gemini","openrouter"].filter(id=>st[id]);
 }
 export const externalImageAvailable=env=>env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&
  env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&!!String(env.OPENAI_API_KEY||"").trim();
@@ -109,6 +107,7 @@ async function upstreamJson(url,apiKey,headers,body,{bearer=true}={}){
  return json;
 }
 export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false,thinking="low",toolUse=false}={}){
+ if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const available=providerStatus(env);
  if(!["openai","anthropic","gemini","groq","openrouter"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
@@ -143,10 +142,11 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"groq",finishReason:data?.choices?.[0]?.finish_reason||null};
  }
  if(provider==="openrouter"){
-  // Free Models Router never selects a paid model. Owner can override only
-  // when explicitly configured with another model id in server environment.
-  const model=freeOnly?"openrouter/free":String(env.OPENROUTER_CHAT_MODEL||"openrouter/free");
-  if(!/^[A-Za-z0-9_./:-]{3,100}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
+  // OpenRouter must use an explicitly configured paid model; never fall back
+  // to the free-model router or silently change billing class.
+  const model=String(env.OPENROUTER_CHAT_MODEL||"");
+  if(!/^[A-Za-z0-9_./:-]{3,100}$/.test(model)||/\bfree\b|:free$/i.test(model))
+   throw Object.assign(new Error("AI_PAID_OPENROUTER_MODEL_REQUIRED"),{category:"AUTH"});
   const data=await upstreamJson("https://openrouter.ai/api/v1/chat/completions",String(env.OPENROUTER_API_KEY),
    {"HTTP-Referer":"https://aryanzz-donwloader.aryanz.workers.dev","X-Title":"ARYANZZ AI"},
    {model,messages:clean,max_tokens:limit,temperature:0.4});
@@ -156,7 +156,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openrouter",finishReason:data?.choices?.[0]?.finish_reason||null};
  }
- if(provider==="gemini")return runGeminiChat(env,conversation,{system,maxTokens:limit,thinking,toolUse:toolUse&&!freeOnly});
+ if(provider==="gemini")return runGeminiChat(env,conversation,{system,maxTokens:limit,thinking,toolUse});
  const model=String(env.ANTHROPIC_CHAT_MODEL||"claude-sonnet-4-6");
  if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
  const messages=clean.filter(x=>x.role!=="system");
@@ -174,10 +174,11 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
  * authorized provider, not hammer the exhausted upstream. */
 export async function runFederatedChat(env,preferred,conversation,{system="",maxTokens=1300,
  allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6,thinking="low",toolUse=false}={}){
+ if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
- const freeFirst=["groq","gemini","openrouter","aryanzz","openai","anthropic"];
- const ordered=[preferred,...freeFirst,...configured].filter((x,i,a)=>
+ const fallbackOrder=["groq","gemini","openrouter","aryanzz","openai","anthropic"];
+ const ordered=[preferred,...fallbackOrder,...configured].filter((x,i,a)=>
   configured.includes(x)&&a.indexOf(x)===i);
  const invoke=async id=>{
   const result=id==="aryanzz"?
@@ -189,10 +190,10 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
  };
  let failures=[],completed=[];
  if(ensemble){
-  // Only existing authorized ensemble requests may prefer OpenAI + Gemini.
-  // Free-only accounts keep their existing free-provider pair and pricing.
-  const targets=!freeOnly&&configured.includes("openai")&&configured.includes("gemini")?
-   ["openai","gemini"]:ordered.filter(x=>x!=="aryanzz"&&(!freeOnly||!["openai","anthropic"].includes(x))).slice(0,2);
+  // Cross-review two independently authorized providers, then synthesize one
+  // user-facing answer. This is orchestration, not merged model weights.
+  const targets=configured.includes("openai")&&configured.includes("gemini")?
+   ["openai","gemini"]:ordered.filter(x=>x!=="aryanzz").slice(0,2);
   if(targets.length===2){
    const rows=await Promise.allSettled(targets.map(invoke));
    completed=rows.flatMap((row,i)=>row.status==="fulfilled"?[{provider:targets[i],...row.value}]:[]);
@@ -206,7 +207,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
          "\\n\\nJawaban A:\\n"+completed[0].text.slice(0,3800)+
          "\\n\\nJawaban B:\\n"+completed[1].text.slice(0,3800)+
          "\\n\\nBuat SATU jawaban final yang akurat. Periksa perbedaan, pertahankan fakta yang didukung sumber, dan sebutkan ketidakpastian. Jangan mengklaim semua model sepakat kalau tidak."}
-      ],{system,maxTokens:Math.min(5500,maxTokens),freeOnly});
+      ],{system,maxTokens:Math.min(5500,maxTokens),freeOnly:false});
      if(typeof validate==="function"&&!validate(final))throw Object.assign(new Error("AI_SYNTHESIS_INCOMPLETE"),{category:"INFERENCE"});
      return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false};
     }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
