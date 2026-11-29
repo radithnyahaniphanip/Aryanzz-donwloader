@@ -713,6 +713,9 @@ public class MainActivity extends ComponentActivity {
             default: showHome(); break;
         }
         if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
+        if (!tab.equals(previousTab) && mainScroll != null) {
+            mainScroll.post(() -> mainScroll.scrollTo(0, 0));
+        }
     }
 
     private void showSettingsHub() {
@@ -1108,7 +1111,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void submitDonghuaSearch() {
-        hideKeyboard();
+        hideKeyboard(donghuaSearchInput);
         if (donghuaSearchInput != null) donghuaQuery = donghuaSearchInput.getText().toString().trim();
         if (!donghuaQuery.isEmpty()) donghuaGenre = "";
         loadDonghuaCatalog(false);
@@ -4036,9 +4039,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void hideKeyboard() {
+        hideKeyboard(null);
+    }
+
+    private void hideKeyboard(View preferredInput) {
         try {
             InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            View focused = getCurrentFocus();
+            View focused = preferredInput != null ? preferredInput : getCurrentFocus();
             if (focused == null) focused = searchInput;
             if (manager != null && focused != null) {
                 manager.hideSoftInputFromWindow(focused.getWindowToken(), 0);
