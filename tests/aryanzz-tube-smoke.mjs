@@ -410,7 +410,7 @@ assert.ok(worker.includes('if(url.pathname.startsWith("/api/donghua/"))return ha
 for (const feature of [
   'settings.setJavaScriptEnabled(true)',
   'settings.setDomStorageEnabled(true)',
-  'settings.setMediaPlaybackRequiresUserGesture(false)',
+  'playerSettings.setMediaPlaybackRequiresUserGesture(watchPartyCode.isEmpty())',
   'settings.setAllowFileAccess(false)',
   'settings.setAllowContentAccess(false)',
   'settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)',
