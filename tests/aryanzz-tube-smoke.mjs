@@ -748,8 +748,8 @@ assert.ok(app.includes("scrollX, int scrollY, int oldScrollX, int oldScrollY")
 assert.ok(channelActivity.includes("setOnScrollChangeListener") && channelActivity.includes("autoLoadRequestedToken")
   && channelActivity.includes("scrollY + view.getHeight()"),
   "Channel tabs must load subsequent pages automatically when the user scrolls near the bottom");
-assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab)) {'),
-  "Shorts must not leak into the channel Videos tab");
+assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab) && !"live".equals(activeTab)) {'),
+  "Shorts and Live items must not leak into the channel Videos tab");
 
 
 
