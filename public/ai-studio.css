@@ -332,3 +332,17 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-stat-track{position:relative;height:10px;border-radius:6px;background:rgba(140,160,190,.2);overflow:hidden}
 #aiStudio .ary-ai-stat-bar{position:absolute;height:100%;border-radius:6px;background:#4c97b6}
 #aiStudio .ary-ai-research-status{display:block;margin-top:8px;font-size:11px;opacity:.85}
+
+/* Shiro Avatar Studio: explicit AI handoff and generated-image profile action. */
+.ary-avatar-ai-create{display:grid;gap:11px;margin:16px 0;padding:15px;border:1px solid rgba(112,164,218,.34);border-radius:17px;background:linear-gradient(145deg,rgba(24,45,75,.92),rgba(13,24,43,.96));}
+.ary-avatar-ai-create>div{display:grid;gap:5px}
+.ary-avatar-ai-create strong{color:#f1f7ff;font-size:13px}
+.ary-avatar-ai-create p{margin:0;color:#afc3df;font-size:11px;line-height:1.6}
+.ary-avatar-ai-create label{display:grid;gap:6px;color:#c7d8ed;font-size:11px;font-weight:700}
+.ary-avatar-ai-create select,.ary-avatar-ai-create textarea{box-sizing:border-box;width:100%;min-width:0;border:1px solid #3d5c80;border-radius:11px;background:#0b1729;color:#edf5ff;padding:10px;font:inherit;font-size:12px}
+.ary-avatar-ai-create textarea{min-height:76px;resize:vertical;line-height:1.5}
+.ary-avatar-ai-create button{min-height:42px;border:1px solid #6b7fda;border-radius:11px;background:linear-gradient(110deg,#654bd1,#267eaa);color:#fff;padding:10px 13px;font-size:12px;font-weight:800;cursor:pointer}
+.ary-avatar-ai-create small{color:#9fb4d1;font-size:10px;line-height:1.55}
+#aiStudio .ary-ai-avatar-apply{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-top:10px;padding:9px 13px;border:1px solid #6b7fda;border-radius:10px;background:linear-gradient(110deg,#654bd1,#267eaa);color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+#aiStudio .ary-ai-avatar-apply:disabled{opacity:.7;cursor:progress}
+@media(max-width:520px){.ary-avatar-ai-create{padding:12px}.ary-avatar-ai-create button{width:100%}}
