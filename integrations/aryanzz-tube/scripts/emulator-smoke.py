@@ -345,8 +345,14 @@ assert_text("Beranda")
 # Additional account, schedule, and app settings remain in the central hub.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
-for item in ["Donghua", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
+for item in ["Donghua", "Shiro AI", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
     assert_text(item)
+
+# Shiro is available inside Tube; its WebView stays on the official ARYANZZ origin.
+tap_desc("Shiro AI")
+assert_text("Shiro ARYANZZ")
+adb("shell", "input", "keyevent", "4")
+assert_text("Pusat Pengaturan")
 
 tap_desc("Donghua")
 assert_text("Anime & Donghua")
