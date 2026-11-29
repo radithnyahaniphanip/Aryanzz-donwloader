@@ -175,8 +175,8 @@ assert.equal(canUseChatEffort(profileOf("arzrall"),effortOf("low"),{active:true,
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const aiServer=read("src/ai-studio.js"),aiBrowser=read("public/ai-studio.js"),
  membershipBrowser=read("public/membership-ui.js"),membershipStore=read("src/membership-store.js");
-assert.equal(aiServer.split('const selection=chooseModel(body,membership);').length-1,3,
- "Image, voice and music must validate the selected model");
+assert.equal(aiServer.split('const selection=chooseModel(body,membership,{autoEffort:"high"});').length-1,3,
+ "Image, voice and music must validate the selected Shiro profile");
 assert.ok(aiServer.includes("chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})"));
 assert.ok(aiServer.includes("if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)"));
 assert.ok(!aiServer.includes("unmeteredChat")&&!aiServer.includes("freeMode"));
