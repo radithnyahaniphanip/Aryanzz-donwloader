@@ -1540,6 +1540,7 @@ async function send(){
      data.webUnavailable?"Jawaban tersimpan; pencarian online sedang tidak tersedia.":"Percakapan tersimpan.");
    await listThreads();
   }
+ }
   progress?.complete();
   void wallet(true);
  }catch(error){
