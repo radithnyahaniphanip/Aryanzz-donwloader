@@ -338,7 +338,7 @@ assert.ok(donghua.includes('getBooleanExtra("official_provider_page", false)') &
 assert.ok(donghua.includes("private void syncRoomTick()") && donghua.includes("readVideoStateScript") && donghua.includes("applyVideoStateScript"),
   "Nobar may synchronize only the HTML5 player state exposed by the official provider page");
 
-assert.ok(app.includes('addHubTile(first, "◈", "Donghua"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from the central settings hub");
+assert.ok(app.includes('addHubTile(navigationTop, "◈", "Katalog"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from Settings navigation");
 assert.ok(privacy.includes("4A. Anime & Donghua"), "Privacy policy must disclose the native Anime and Donghua catalogue");
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
