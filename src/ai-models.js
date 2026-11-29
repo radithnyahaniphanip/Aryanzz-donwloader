@@ -6,13 +6,13 @@
  */
 export const BASIC_EFFORT=null;
 export const AI_EFFORTS=Object.freeze([
- {id:"low",label:"Rendah",factor:1,output:950,steps:5,detail:"Cepat, ringkas dan hemat"},
- {id:"medium",label:"Medium",factor:2,output:1550,steps:6,detail:"Lebih lengkap dengan contoh"},
- {id:"high",label:"High",factor:3,output:2400,steps:7,detail:"Memeriksa solusi dan asumsi"},
- {id:"extreme",label:"Extreme",factor:5,output:3700,steps:8,detail:"Perencanaan dua tahap"},
- {id:"hard-extreme",label:"Hard Extreme",factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"},
- {id:"ultra-extreme",label:"Ultra Extreme",factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
- {id:"astra-max",label:"Astra Max",factor:12,output:7600,steps:8,detail:"Analisis mendalam dengan revisi dan verifikasi konsistensi"}
+ {id:"low",label:"Rendah",levelPercent:60,factor:1,output:950,steps:5,detail:"Cepat, ringkas dan hemat"},
+ {id:"medium",label:"Medium",levelPercent:66,factor:2,output:1550,steps:6,detail:"Lebih lengkap dengan contoh"},
+ {id:"high",label:"High",levelPercent:78,factor:3,output:2400,steps:7,detail:"Memeriksa solusi dan asumsi"},
+ {id:"extreme",label:"Extreme",levelPercent:80,factor:5,output:3700,steps:8,detail:"Perencanaan dua tahap"},
+ {id:"hard-extreme",label:"Hard Extreme",levelPercent:88,factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"},
+ {id:"ultra-extreme",label:"Ultra Extreme",levelPercent:90,factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
+ {id:"astra-max",label:"Astra Max",levelPercent:100,factor:12,output:7600,steps:8,detail:"Analisis mendalam dengan revisi dan verifikasi konsistensi"}
 ]);
 // One featured model for every paid period × tier, exactly as advertised.
 export const AI_PLAN_MODELS=Object.freeze({
@@ -101,7 +101,10 @@ export function publicAiCatalog(entitlement={active:false,tier:null,period:null}
  };
  return {
   models:[publicModel],
-  efforts:[{id:"auto",label:"Otomatis",factor:1,output:0,detail:"Shiro menyesuaikan kedalaman penalaran dengan tugas.",unlocked:!!featured}],
+  efforts:[
+   {id:"auto",label:"Otomatis",factor:1,output:0,detail:"Shiro memilih tingkat penalaran berdasarkan tugas.",unlocked:!!featured},
+   ...AI_EFFORTS.map(e=>({...e,unlocked:!!featured}))
+  ],
   guides:featured?AI_EFFORTS.map(e=>modelCapabilityGuide(featured,e,state)):[],
   costs:featured?AI_EFFORTS.map(e=>({model:featured.id,effort:e.id,
    chat:priceForAI(featured,e,"chat"),image:priceForAI(featured,e,"image"),video:videoCostForEffort(e)})):[],
