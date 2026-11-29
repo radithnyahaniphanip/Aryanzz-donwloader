@@ -20,9 +20,11 @@ const audioRenderStart=ui.indexOf('if(searchType?.value==="audio"){');
 const audioRenderEnd=ui.indexOf('const card=document.createElement("article");card.className="v674-search-result',audioRenderStart);
 const audioRender=ui.slice(audioRenderStart,audioRenderEnd);
 assert.ok(audioRender.includes("const verifiedMp3=item.verified===true") && audioRender.includes('String(item.extension||"").toLowerCase()==="mp3"') && audioRender.includes("!!item.downloadUrl") && audioRender.includes("sameSource"),"Audio search only offers a verified same-source MP3 file or an explicitly eligible source job");
-assert.ok(audioRender.includes('(!item.searchOnly||targetPlatform==="youtube")') &&
- audioRender.includes('targetPlatform==="youtube"?"⬇ Buat MP3"'),
- "YouTube title-search candidates must be allowed to start the real server-side MP3 job even when discovery itself is search-only");
+assert.ok(audioRender.includes("const sourceMp3=!item.searchOnly") &&
+ audioRender.includes("const needsSourceCheck=!downloadAllowed&&item.searchOnly&&targetPlatform!==\"spotify\"") &&
+ audioRender.includes('needsSourceCheck?"Periksa sumber"') &&
+ audioRender.includes("else if(needsSourceCheck)action.addEventListener"),
+ "Search-only audio candidates must play in-app and route to source verification; direct MP3 is enabled only for verified or eligible sources");
 assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resminya di ARYANZZ") && audioRender.includes("unduhan MP3 langsung tidak tersedia"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
 assert.ok(!audioRender.includes("target=\"_blank\"")&&!audioRender.includes("Buka sumber resmi"),"Audio title search never opens an external source page");
 assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)'),"Title search respects original platform and bounded audio timeout");
