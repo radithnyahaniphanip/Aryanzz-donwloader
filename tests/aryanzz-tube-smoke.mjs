@@ -777,6 +777,7 @@ assert.ok(app.includes('"avatar_size_dp"') && app.includes("Ukuran foto profil")
 assert.ok(player.includes("showComments()") && player.includes("/api/youtube/comments?videoId=")
   && player.includes("showQualityPicker()") && player.includes("getAvailableQualityLevels")
   && player.includes("vq:'hd1080'") && player.includes("setPlaybackQuality(q[0])")
+  && player.includes("8K · 4320p") && player.includes("4K · 2160p")
   && player.includes("showReportDialog()") && player.includes("showOfflineDownloadInfo()"),
   "Player must request HD, select the highest available quality, and expose useful video actions");
 const episodeLoaderStart = donghuaEpisodes.indexOf("private void loadEpisodes(boolean append)");
