@@ -1675,7 +1675,7 @@ function refreshProviderOptions(){
    actual.filter(x=>x!=="aryanzz").join(", ")+". Mode gabungan memakai 2 model, bukan menggabungkan jaringan saraf.":
   "API eksternal belum terhubung. Tambahkan secret provider resmi di Cloudflare Worker.";
  const noteEl=$("aryAiProviderNote");
- if(noteEl)noteEl.textContent="Shiro memakai satu identitas dan memilih provider resmi yang benar-benar tersambung. ChatGPT/OpenAI, Claude, Gemini, GroqCloud, Grok/xAI dan OpenRouter memakai API serta tagihan masing-masing. Grok Web Search, X Search dan Code Interpreter hanya aktif setelah XAI_TOOLS_ENABLED diaktifkan pemilik. Dola belum dihubungkan karena dokumentasi developer API resminya belum terverifikasi.";
+ if(noteEl)noteEl.textContent="Shiro memakai satu identitas dan memilih provider resmi yang benar-benar tersambung. ChatGPT/OpenAI, Claude, Gemini, GroqCloud, Grok/xAI dan OpenRouter memakai API serta tagihan masing-masing. Grok Web Search, X Search dan Code Interpreter hanya aktif setelah XAI_TOOLS_ENABLED diaktifkan pemilik. Pembuatan gambar Grok memerlukan XAI_IMAGE_ENABLED dan hanya tersedia untuk Owner. Dola belum dihubungkan karena dokumentasi developer API resminya belum terverifikasi.";
  const media=$("aryAiExternalImageStatus");
  if(media)media.textContent=ownerExternalImages?
   "Untuk Owner, gambar dapat memakai OpenAI Images. Video, suara dan musik memakai generator media tersendiri.":
