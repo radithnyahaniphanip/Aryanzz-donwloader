@@ -5,6 +5,8 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
+const shiroActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ShiroActivity.java", "utf8");
+const navigation = fs.readFileSync("public/workspace-navigation.js", "utf8");
 const appIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
 const notificationIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_notification.xml", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
@@ -67,6 +69,13 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
   "design_effect", "design_speed_tenths", "design_intensity", "motion_enabled", "design_enabled"]) {
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
+assert.ok(manifest.includes('android:name=".ShiroActivity"') && manifest.includes('android:exported="false"'), "Shiro must be a non-exported internal app screen");
+assert.ok(app.includes('addHubTile(first, "✦", "Shiro AI"') && app.includes("ShiroActivity.class"), "Tube settings hub must provide a direct Shiro AI entry");
+assert.ok(shiroActivity.includes('"/?open=shiro"') && shiroActivity.includes("setJavaScriptEnabled(true)") && shiroActivity.includes("setDomStorageEnabled(true)"), "In-app Shiro screen must open the website AI workspace with required web capabilities");
+assert.ok(shiroActivity.includes("MIXED_CONTENT_NEVER_ALLOW") && shiroActivity.includes('HOST.equalsIgnoreCase(uri.getHost())') && shiroActivity.includes("setAcceptThirdPartyCookies(webView, false)"), "Shiro WebView must restrict navigation to the official HTTPS origin and block third-party cookies");
+assert.ok(shiroActivity.includes("onShowFileChooser") && shiroActivity.includes("ACTION_VIEW"), "Shiro WebView must support user-selected attachments and open external links outside the app");
+assert.ok(navigation.includes('get("open")==="shiro"') && navigation.includes('showPanel("aiStudio")'), "Website must open the Shiro AI panel from the app deep link");
+assert.ok(privacy.includes("Shiro AI") && privacy.includes("cookie pihak ketiga tidak diaktifkan") && privacy.includes("Foto profil Shiro"), "Tube privacy policy must disclose Shiro AI and local avatar handling");
 assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES"));
 assert.ok(manifest.includes("androidx.core.content.FileProvider") && manifest.includes("@xml/file_paths"));
 assert.ok(gradle.includes("GITHUB_RUN_NUMBER"), "CI builds must have increasing version codes");
