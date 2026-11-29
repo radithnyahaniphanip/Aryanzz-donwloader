@@ -13,12 +13,10 @@ const titleSearch=read("public/v674.js");
 const musicFinder=read("public/music-finder-players.js");
 const audioCss=read("public/audio-result-clean.css");
 
-assert.ok(home.includes('data-aryanzz-tube-maintenance'),"Home ARYANZZ Tube shortcut opens the maintenance notice");
-assert.ok(!home.includes('href="/youtube-app.html"'),"The home shortcut no longer navigates into the unfinished Tube app");
-assert.ok(catalog.includes('id:"aryanzz-tube"')&&catalog.includes('action:"tube-maintenance"'),"AI tools catalog includes the Tube maintenance action");
-assert.ok(aiHub.includes('item.action==="tube-maintenance"'),"AI tools click handler opens the same maintenance notice");
-assert.ok(catalog.includes("Stay tuned 26 Januari 2027"),"Maintenance notice includes the requested date");
-assert.ok(catalog.includes("kredit yang sudah kamu beli akan ditambahkan otomatis"),"Maintenance notice reassures users about purchased credits");
+assert.ok(home.includes('href="/youtube-app.html"'),"Home ARYANZZ Tube shortcut opens the official app landing page");
+assert.ok(catalog.includes('id:"aryanzz-tube"')&&catalog.includes('open:"/youtube-app.html"'),"AI tools catalog links directly to the official Tube app page");
+assert.ok(aiHub.includes('"/youtube-app.html"].includes(item.open)'),"AI tools click handler opens the Tube app page");
+assert.ok(!catalog.includes("showTubeMaintenance")&&!catalog.includes("26 Januari 2027"),"The obsolete Tube maintenance placeholder is removed");
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
 assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Updates are installed only after the notification action");
