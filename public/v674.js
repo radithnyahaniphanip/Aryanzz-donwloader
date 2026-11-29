@@ -580,26 +580,36 @@ if(searchType?.value==="audio"){
  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
  const sameSource=window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)!==false;
  const verifiedMp3=item.verified===true&&String(item.extension||"").toLowerCase()==="mp3"&&!!item.downloadUrl&&sameSource;
- const sourceMp3=window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource&&
-  (!item.searchOnly||targetPlatform==="youtube");
+ const sourceMp3=!item.searchOnly&&window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource;
  const downloadAllowed=verifiedMp3||sourceMp3;
+ const needsSourceCheck=!downloadAllowed&&item.searchOnly&&targetPlatform!=="spotify"&&typeof item.url==="string";
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";
- action.textContent=downloadAllowed?(targetPlatform==="youtube"?"⬇ Buat MP3":"⬇ Download MP3"):"MP3 tidak tersedia";
- action.disabled=!downloadAllowed;
+ action.textContent=downloadAllowed?"⬇ Download MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
+ action.disabled=!downloadAllowed&&!needsSourceCheck;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
  if(!downloadAllowed){
   feedback.textContent=String(item.platform||"").toLowerCase()==="spotify"
-   ?"Spotify menyediakan pemutar resminya di ARYANZZ, tetapi unduhan MP3 langsung tidak tersedia."
-   :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
- }else action.addEventListener("click",()=>{
+   ?"Spotify menyediakan pemutar resmi di ARYANZZ, tetapi tidak menyediakan file MP3 penuh untuk diunduh. Hasil Spotify diputar melalui embed resmi."
+   :needsSourceCheck
+    ?"Kandidat pencarian belum diverifikasi untuk diunduh. Tekan Periksa sumber untuk memeriksa format dan izin sumber aslinya."
+    :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
+ }
+ if(verifiedMp3||sourceMp3)action.addEventListener("click",()=>{
   if(verifiedMp3){
    void saveVerifiedSearchMp3(item,action,feedback);return;
   }
   void window.ARYANZZAudioMP3?.downloadSmart?.({
    url:item.url,title:item.title,platform:targetPlatform
   },action,feedback,192);
+ });
+ else if(needsSourceCheck)action.addEventListener("click",()=>{
+  const input=$("url");if(!input||!item.url)return;
+  if(platforms[targetPlatform])setPlatform(targetPlatform);
+  setMode("link");input.value=item.url;
+  $("analyze")?.click();
+  $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
  });
  actions.append(playHost,action);
  card.append(actions,feedback);
