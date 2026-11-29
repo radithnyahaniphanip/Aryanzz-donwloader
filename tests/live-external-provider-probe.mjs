@@ -8,9 +8,11 @@ const env={
  ARYANZZ_EXTERNAL_AI_ENABLED:"true",
  GROQ_API_KEY:process.env.GROQ_API_KEY||"",
  GEMINI_API_KEY:process.env.GEMINI_API_KEY||"",
- OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY||""
+ OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY||"",
+ XAI_API_KEY:process.env.XAI_API_KEY||"",
+ XAI_CHAT_MODEL:process.env.XAI_CHAT_MODEL||"grok-4.7"
 };
-const providers=["groq","gemini","openrouter"];
+const providers=["groq","gemini","openrouter",...(env.XAI_API_KEY?["xai"]:[])];
 const status=providerStatus(env),results=[];
 for(const provider of providers){
  if(!status[provider]){
