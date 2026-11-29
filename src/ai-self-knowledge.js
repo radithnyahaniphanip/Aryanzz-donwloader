@@ -52,6 +52,6 @@ export function directCapabilityAnswer(question,env={}){
   "- **Media:** membuat gambar dan "+visual+", serta voice-over dan musik MP3 sesuai ketersediaan fitur.\n"+
   "- **Analisis:** membaca lampiran yang didukung dan mencari informasi web jika alat tersedia.\n"+
   "- **Personalisasi:** preferensi akun, skill personal dan konteks percakapan. Tidak semua integrasi selalu aktif.\n\n"+
-  "Pencarian web berjalan otomatis saat relevan dan tersedia. Tujuh tingkat penalaran dapat dipilih dari 60% sampai 100%; angka tersebut bukan jaminan akurasi. Fitur dan batas penggunaan bergantung pada membership, Credits, izin, serta ketersediaan layanan.\n\n"+
+  "Pencarian web berjalan otomatis saat relevan dan tersedia. Tujuh tingkat intensitas penalaran dapat dipilih dari 80% sampai 400%. Persentase ini menunjukkan alokasi kerja relatif, bukan peningkatan akurasi atau jaminan hasil; semua keluaran tetap perlu diverifikasi sesuai kebutuhan. Fitur dan batas penggunaan bergantung pada membership, Credits, izin, serta ketersediaan layanan.\n\n"+
   "Coba langsung, misalnya: “Jelaskan hukum Newton dengan contoh”, “Buatkan laporan PDF tentang energi”, atau “Buat video pemandangan 16:9”.";
 }
