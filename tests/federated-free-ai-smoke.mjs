@@ -20,7 +20,7 @@ assert.equal(providerDirectory(env).find(x=>x.id==="xai").configured,true);
 assert.equal(providerDirectory(env).find(x=>x.id==="dola").configured,false);
 assert.equal(providerDirectory(env).find(x=>x.id==="xai").toolsEnabled,true);
 const capabilities=capabilityCatalog(env);
-assert.equal(capabilities.find(x=>x.id==="chat").status,"configured","Grok must count as an active external chat engine.");
+assert.equal(capabilities.find(x=>x.id==="language").status,"configured","Grok must count as an active external chat engine.");
 assert.equal(capabilities.find(x=>x.id==="search").status,"configured","Owner-enabled Grok web search must be reflected in capability status.");
 assert.match(capabilityTaskGuidance("Buat video dan cari berita terbaru"),/Video Intelligence|Web Search Intelligence/);
 const inactiveAllowed=allowedChatProviders(env,inactiveUser,inactiveTier);
