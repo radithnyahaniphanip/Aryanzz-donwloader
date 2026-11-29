@@ -700,7 +700,7 @@ public class MainActivity extends ComponentActivity {
             if (!canRefresh) homeSwipeRefresh.setRefreshing(false);
         }
         root.setBackground(pageBackgroundDrawable());
-        nav.setBackground(shape(surface(), LINE, 0));
+        nav.setBackground(shape(surface(), LINE, 18));
         applySystemBars();
         switch (tab) {
             case "hub": showSettingsHub(); break;
