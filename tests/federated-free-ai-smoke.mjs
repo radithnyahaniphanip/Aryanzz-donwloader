@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {providerStatus,providerOf,providerDirectory,allowedChatProviders,selectChatProvider,runFederatedChat,callExternalChat} from "../src/aryanzz-provider-router.js";
+import {providerStatus,providerOf,providerDirectory,allowedChatProviders,selectChatProvider,runFederatedChat,callExternalChat,buildXaiInput,xaiHistoryAfterResponse} from "../src/aryanzz-provider-router.js";
 import {readPublicWebsite} from "../src/ai-website-reader.js";
 import {capabilityCatalog,capabilityTaskGuidance} from "../src/ai-capability-registry.js";
 const repoFile=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -48,6 +48,7 @@ globalThis.fetch=async (url,opt)=>{
   assert.equal(body.reasoning.effort,"high");
   assert.deepEqual(body.tools,[{type:"web_search"},{type:"x_search"}]);
   assert.equal(body.store,false,"Grok chat must not persist user conversations on the provider by default.");
+  assert.deepEqual(body.include,["reasoning.encrypted_content"],"Request encrypted reasoning for stateless multi-turn use.");
   return Response.json({id:"resp-test",status:"completed",model:"grok-4.7",
    output_text:"Jawaban Grok terbaru [[1]](https://example.com/source)",
    citations:["https://example.com/source"],
@@ -88,6 +89,25 @@ try{
  assert.equal(grok.provider,"xai");assert.equal(grok.model,"grok-4.7");
  assert.match(grok.text,/Jawaban Grok terbaru/);
  assert.equal(grok.sources[0].url,"https://example.com/source");
+ assert.ok(grok.providerContext.history.some(item=>item.type==="reasoning"&&item.encrypted_content==="opaque-encrypted-reasoning"),
+  "The encrypted reasoning item must be retained unchanged in the provider thread context.");
+ const secondConversation=[{role:"system",content:"Instruksi terbaru."},
+  {role:"user",content:"Cari berita terbaru di X tentang AI"},
+  {role:"assistant",content:"Jawaban Grok terbaru [[1]](https://example.com/source)"},
+  {role:"user",content:"Cari juga update terbaru di X hari ini"}];
+ const secondInput=buildXaiInput(secondConversation,grok.providerContext);
+ assert.equal(secondInput[0].content,"Instruksi terbaru.","The current system policy must replace the stored system policy.");
+ assert.ok(secondInput.some(item=>item.type==="reasoning"&&item.encrypted_content==="opaque-encrypted-reasoning"),
+  "A follow-up must replay the exact encrypted reasoning item.");
+ assert.equal(secondInput.at(-1).content,"Cari juga update terbaru di X hari ini");
+ const roundTrip=xaiHistoryAfterResponse(secondInput,{output:[{type:"reasoning",encrypted_content:"second-encrypted"}]});
+ assert.equal(roundTrip.at(-1).encrypted_content,"second-encrypted");
+ const secondGrok=await callExternalChat(env,"xai",secondConversation,{system:"Instruksi terbaru.",maxTokens:700,freeOnly:false,thinking:"high",providerContext:grok.providerContext});
+ assert.equal(secondGrok.provider,"xai");
+ const secondRequest=calls.filter(c=>c.url.includes("api.x.ai/v1/responses")).at(-1);
+ assert.ok(secondRequest.body.input.some(item=>item.type==="reasoning"&&item.encrypted_content==="opaque-encrypted-reasoning"),
+  "The second live request must include the original encrypted reasoning unchanged.");
+ assert.equal(secondRequest.body.input.at(-1).content,"Cari juga update terbaru di X hari ini");
  const paidResponse=await callExternalChat(env,"openrouter",[{role:"user",content:"Halo"}],{
   system:"Jawab pendek",maxTokens:400,freeOnly:false});
  assert.equal(paidResponse.provider,"openrouter");
