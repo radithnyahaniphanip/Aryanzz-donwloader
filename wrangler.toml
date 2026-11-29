@@ -38,14 +38,17 @@ database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
 
 [vars]
-# OpenAI Images are available only to authenticated Owner and only when the
-# existing OPENAI_API_KEY plus ARYANZZ_EXTERNAL_AI_ENABLED are configured.
-# Requests still debit ARYANZZ credits; the OpenAI account is separately billed.
-# Set false to disable upstream image generation immediately.
+# External image/video providers are server-side only, owner/member gated, and credit-metered.
+# Provider API usage may be billed separately by the configured provider.
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "true"
-# Owner opt-in (2026-11-23): premium video requests allowed for eligible members; provider billing still applies.
 ARYANZZ_VIDEO_ENABLED = "true"
-ARYANZZ_LOCAL_VISUAL_ONLY = "true"
+ARYANZZ_LOCAL_VISUAL_ONLY = "false"
+# Enable Grok chat tools, image generation, and video generation when XAI_API_KEY is configured.
+XAI_TOOLS_ENABLED = "true"
+XAI_IMAGE_ENABLED = "true"
+XAI_VIDEO_ENABLED = "true"
+XAI_CHAT_MODEL = "grok-4.7"
+XAI_VIDEO_MODEL = "grok-imagine-video-1.5"
 # Owner opt-in: xAI Grok TTS requests require active membership and credits; failures refund credits.
 ARYANZZ_VOICE_ENABLED = "true"
 # Owner opt-in: original Lyria 3 music requests require active membership and credits.
@@ -81,6 +84,9 @@ binding = "AI"
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "false"
 ARYANZZ_VIDEO_ENABLED = "false"
 ARYANZZ_LOCAL_VISUAL_ONLY = "true"
+XAI_TOOLS_ENABLED = "false"
+XAI_IMAGE_ENABLED = "false"
+XAI_VIDEO_ENABLED = "false"
 ARYANZZ_VOICE_ENABLED = "false"
 ARYANZZ_MUSIC_ENABLED = "false"
 ARYANZZ_EXTERNAL_AI_ENABLED = "false"
