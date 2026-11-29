@@ -7,7 +7,7 @@ assert.ok(priceForAI(profileOf("hxultra49"),effortOf("astra-max"),"chat")>24);
 assert.equal(profileOf("ary22"),null,"No free ARYANZZ 2.2 profile remains.");
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false);
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("medium"),{active:true,period:"weekly",tier:"starter"}),true);
-assert.deepEqual(["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>effortOf(id)?.levelPercent),[60,66,78,80,88,90,100]);
+assert.deepEqual(["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>effortOf(id)?.levelPercent),[80,100,150,200,250,300,400]);
 assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
 assert.ok(server.includes('if(await visibleAiCredits(db,user,membership)>=cost&&cost>0)'));
 assert.ok(server.includes('reserveAiRequest(db,user,membership,cost,"chat"'));
