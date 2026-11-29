@@ -814,6 +814,34 @@ function addToolSuggestions(card,suggestions){
  }
  if(row.querySelector("button"))card.append(row);
 }
+function appendShiroAvatarApplyButton(bubble,src){
+ const source=String(src||"");
+ if(!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(source))return;
+ const button=document.createElement("button");
+ button.type="button";button.className="ary-ai-avatar-apply";
+ button.textContent="Jadikan foto profil Shiro";
+ button.addEventListener("click",async()=>{
+  if(button.disabled)return;
+  button.disabled=true;button.textContent="Memproses foto…";
+  try{
+   const response=await fetch(source);
+   if(!response.ok)throw new Error("Gambar AI tidak dapat dibaca.");
+   const blob=await response.blob();
+   if(!["image/jpeg","image/png","image/webp"].includes(blob.type))throw new Error("Format gambar AI tidak didukung.");
+   const extension=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
+   const file=new File([blob],"shiro-ai-avatar."+extension,{type:blob.type});
+   const encoded=await encodeShiroAvatar(file);
+   localStorage.setItem(SHIRO_AVATAR_STORAGE_KEY,encoded);
+   applyShiroAvatar(encoded);
+   button.textContent="Foto profil Shiro diperbarui";
+   note("Foto AI diterapkan sebagai avatar Shiro. Foto diperkecil dan disimpan hanya di perangkat ini.");
+  }catch(error){
+   button.disabled=false;button.textContent="Jadikan foto profil Shiro";
+   note(error.message||"Foto AI tidak dapat diterapkan.",true);
+  }
+ });
+ bubble.append(button);
+}
 function addImage(src,text){
  const card=addMessage("assistant","");
  const bubble=card.querySelector(".ary-ai-bubble");bubble.replaceChildren();
@@ -821,7 +849,7 @@ function addImage(src,text){
  const cap=document.createElement("p");cap.textContent=text;
  const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
  a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar";
- bubble.append(img,cap,a);followLiveEdge();
+ bubble.append(img,cap,a);appendShiroAvatarApplyButton(bubble,src);followLiveEdge();
 }
 function codeArtifactFrom(answer){
  const raw=String(answer||"").trim();
@@ -980,7 +1008,7 @@ function showMediaOutput(data,kind,description,src,pending,requestedView){
   const img=document.createElement("img");img.src=src;img.alt="Gambar AI "+description.slice(0,90);
   const a=document.createElement("a");a.href=src;a.download="aryanzz-ai-"+Date.now()+(src.startsWith("data:image/png")?".png":src.startsWith("data:image/webp")?".webp":".jpg");
   a.className="ary-ai-download-link";a.textContent="↓ Simpan gambar di HP sekarang";
-  bubble.prepend(img,a);
+  bubble.prepend(img,a);appendShiroAvatarApplyButton(bubble,src);
   img.addEventListener("load",()=>{if(!data.requestedDimensions)return;const {width,height}=data.requestedDimensions;const label=document.createElement("small");label.textContent="Ukuran hasil: "+img.naturalWidth+" × "+img.naturalHeight+" px"+(Math.abs(img.naturalWidth/img.naturalHeight-width/height)>.025?" · Rasio hasil berbeda dari permintaan.":"");bubble.append(label);},{once:true});
  }
 
