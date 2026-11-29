@@ -111,7 +111,7 @@ try {
   assert.equal(first.channel.avatar, "https://yt3.googleusercontent.com/avatar.jpg");
   assert.equal(first.channel.banner, "https://yt3.googleusercontent.com/banner.jpg");
   assert.equal(first.channel.videoCount, "1.200 video");
-  assert.ok(first.channel.tabs.some(tab => /live/i.test(tab.title)), "Every channel profile must expose a Live tab even if YouTube omits it from the current page response");
+  assert.ok(first.tabs.some(tab => /live/i.test(tab.title)), "Every channel profile must expose a Live tab even if YouTube omits it from the current page response");
   assert.equal(first.videos.length, 1);
   assert.equal(first.videos[0].title, "MiawAug channel test video");
   assert.equal(first.videos[0].description, "Public video description for this channel upload");
