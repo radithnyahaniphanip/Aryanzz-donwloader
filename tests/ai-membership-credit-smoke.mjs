@@ -166,7 +166,7 @@ for(const profile of AI_PROFILES){
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.equal(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image"),272);
 
-assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false,
  "No chat effort is available without an active membership.");
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),true);
