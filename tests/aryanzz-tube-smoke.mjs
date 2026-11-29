@@ -136,8 +136,12 @@ assert.ok(!app.includes("loadUrl(\"https://aryanzz-donwloader.aryanz.workers.dev
 assert.ok(app.includes("UPDATE_MANIFEST_URL") && app.includes("checkForUpdates(false)"), "App must automatically check for updates on launch");
 assert.ok(app.includes("private void checkForUpdates(boolean manual)") && app.includes("FileProvider.getUriForFile"), "App must download and hand updates to Android package installer");
 assert.ok(app.includes('!expected.matches("[a-f0-9]{64}")') && app.includes("!expected.equals(sha256(temporary))"), "APK updates must require and verify the full SHA-256 digest before installation");
+assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl", ""))')
+  && app.includes('"/api/tube/apk".equals(updateUri.getPath())')
+  && app.includes("boolean legacyRelease"),
+  "In-app updates must prefer the official ARYANZZ download proxy while retaining a legacy release fallback");
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
-assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.includes("/releases/latest") && worker.includes("/releases.atom") && worker.includes("application/atom+xml"), "Worker must expose the stable APK update manifest with a public Atom fallback");
+assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.includes('url.pathname==="/api/tube/apk"') && worker.includes("downloadUrl:apkProxyUrl") && worker.includes("/releases/latest") && worker.includes("/releases.atom") && worker.includes("application/atom+xml"), "Worker must expose the update manifest and same-origin APK download proxy");
 assert.ok(worker.includes('accept:"text/html"') && worker.includes('releases/download/aryanzz-tube-') && worker.includes('pageResponse.url') && worker.includes('method:"HEAD"') && worker.includes("assetResponse.ok"), "Update manifest must resolve and verify the latest published APK from GitHub release pages when the REST API is rate-limited");
 assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release"'), "A transient GitHub API 404 must not incorrectly tell installed apps that no stable APK exists");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
@@ -260,7 +264,7 @@ assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua sche
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Video panjang, Shorts, channel YouTube, Anime, Donghua, dan asisten Shiro AI dalam satu aplikasi Android"), "App Center must describe the full ARYANZZ Tube experience");
 assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must keep a direct official latest-APK fallback");
-assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('fetch("/api/tube/update"'), "App Center must resolve the current signed APK from the live update endpoint");
+assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('href="/api/tube/apk"') && appCenter.includes('fetch("/api/tube/update"') && !appCenter.includes("github.com"), "App Center must download the signed APK directly through ARYANZZ without sending users to GitHub");
 assert.ok(appCenter.includes(">↓ Unduh APK terbaru</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
 assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "App Center must never send users to the GitHub Actions workflow page");
 assert.ok(appCenter.includes('class="feature"') && appCenter.includes("Anime &amp; Donghua") && appCenter.includes("Koleksi &amp; riwayat") && appCenter.includes("Shiro AI"), "App Center must describe the real app sections including Shiro AI");
