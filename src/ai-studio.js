@@ -3,7 +3,7 @@ import {capabilityCatalog,capabilityTaskGuidance} from "./ai-capability-registry
 import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
 import {providerOf,providerStatus,providerDirectory,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,callExternalChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
-import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
+import {createOpenAIImage,configuredOpenAIImage,createXaiImage,configuredXaiImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout,basicGreeting} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
@@ -385,7 +385,7 @@ export async function handleAIStudio(request,env){
    videoEnabled:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true",
    voiceEnabled:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
    musicEnabled:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true",
-   mediaSetup:{image:aiBindingReady||configuredOpenAIImage(env),
+   mediaSetup:{image:aiBindingReady||configuredOpenAIImage(env)||configuredXaiImage(env),
     video:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"?!!env.SCRAPR_BRIDGE_URL:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true",
     voice:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
     music:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true"},
@@ -490,7 +490,7 @@ export async function handleAIStudio(request,env){
   const allowed=allowedChatProviders(env,user,membership);
   const provider=(preferred==="auto"||allowed.includes(preferred)||(preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
-   gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&configuredOpenAIImage(env)&&isGatewayOwner(user),
+   gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(configuredOpenAIImage(env)||configuredXaiImage(env))&&isGatewayOwner(user),
    membership:membership.tier,featuredModel:featured,requiresMembership:!membership.active,savedModel:saved.saved?saved.model:null,savedEffort:"auto",
    notice:saved.saved&&!selected.ok?"Preferensi lama diselaraskan ke Shiro ARYANZZ.":null});
  }
@@ -1054,7 +1054,7 @@ export async function handleAIStudio(request,env){
  }
  if(path==="/api/ai/image"&&request.method==="POST"){
   const body=await bodyOf(request,{maxBytes:4*1024*1024}),prompt=String(body?.prompt||"").trim();
-  if(!env.AI?.run&&!configuredOpenAIImage(env))
+  if(!env.AI?.run&&!configuredOpenAIImage(env)&&!configuredXaiImage(env))
    return reply({ok:false,code:"AI_IMAGE_PROVIDER_MISSING",error:"Belum ada penyedia gambar yang aktif."},503);
   if(!prompt||prompt.length>1200)return reply({ok:false,error:"Deskripsi gambar harus 1–1.200 karakter."},400);
   const visualRequest=buildVisualRequest(prompt);
@@ -1086,12 +1086,18 @@ export async function handleAIStudio(request,env){
    // Premium profiles use FLUX.2 Klein 9B. A verified fallback to FLUX.1
    // remains available if an individual image engine is unreachable.
    const premium=env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(!!profile.twoPass||["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id));
-   const requestProvider=String(body?.imageProvider||"cloudflare");
-   const ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env);
-   const useExternal=!references.length&&!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&ownerExternal&&["openai","auto"].includes(requestProvider);
+   const requestProvider=String(body?.imageProvider||"auto");
+   const ownerOpenAI=isGatewayOwner(user)&&configuredOpenAIImage(env);
+   const ownerXai=isGatewayOwner(user)&&configuredXaiImage(env);
+   const externalImageProvider=requestProvider==="xai"?(ownerXai?"xai":null):
+    requestProvider==="openai"?(ownerOpenAI?"openai":null):
+    requestProvider==="auto"?(ownerXai?"xai":ownerOpenAI?"openai":null):null;
+   const useExternal=!references.length&&!visualRequest.dimensions&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&!!externalImageProvider;
    let render;
    if(useExternal){
-    try{render=await createOpenAIImage(env,imagePrompt);}
+    try{render=externalImageProvider==="xai"?
+     await createXaiImage(env,imagePrompt,{aspectRatio:visualRequest.aspectRatio}):
+     await createOpenAIImage(env,imagePrompt);}
     catch(error){
      // Only recover temporary/provider-model failures; auth, quota or
      // invalid input must not trigger duplicate paid upstream calls.
@@ -1105,7 +1111,7 @@ export async function handleAIStudio(request,env){
     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
    }
    const history=await savedMediaSafe(db,user,body,"image",prompt);
-   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
+   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,provider:render.provider||"cloudflare",engine:render.engine||null,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
