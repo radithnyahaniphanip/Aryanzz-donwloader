@@ -674,7 +674,8 @@ assert.ok(app.includes("shortResults") && app.includes("if (video != null && vid
   && player.includes('getBooleanExtra("is_shorts"') && player.includes("applyShortsImmersiveMode()")
   && player.includes("setRequestedOrientation(isShorts") && player.includes("SCREEN_ORIENTATION_SENSOR_PORTRAIT")
   && player.includes("SCREEN_ORIENTATION_SENSOR_LANDSCAPE") && player.includes("onConfigurationChanged(Configuration newConfig)")
-  && player.includes("toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE)") && player.includes("scroll.setVisibility(View.GONE)"),
+  && player.includes("toolbar.setVisibility(View.GONE)") && player.includes("root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1))")
+  && player.includes("scroll.setVisibility(View.GONE)"),
   "Shorts must lock to portrait and long videos must rotate to landscape with a 16:9 player");
 assert.ok(app.includes("tubeImageCache") && app.includes("missing.add(video)") && app.includes("addShortsCarousel(shortResults)"), "Thumbnail caching, duration refresh and scoped search must remain active");
 assert.ok(app.includes('"null".equalsIgnoreCase(thumbnail.trim())') && app.includes('"undefined".equalsIgnoreCase(thumbnail.trim())') && app.includes('/hqdefault.jpg'), "Null Shorts thumbnails must fall back to a video-ID thumbnail");
