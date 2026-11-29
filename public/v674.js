@@ -728,7 +728,7 @@ if(kind==="audio"){
 const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
 const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
 if(shouldTryYoutube){
- // Smart Search may add YouTube candidates, but never replaces or removes
+ // The supplemental YouTube lookup may add candidates, but never replaces
  // results already returned by the other selected platforms.
  try{
   const fallbackResponse=await fetch(endpoint,{...options,
