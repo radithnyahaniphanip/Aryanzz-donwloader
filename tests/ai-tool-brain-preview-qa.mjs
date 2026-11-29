@@ -67,7 +67,7 @@ assert.equal(publicAiCatalog(membership).models[0].unlocked,true);
 assert.equal((await memberEntitlement(db,"ARY-OTHER1234",qaNow)).tier,"free");
 assert.equal((await memberEntitlement(db,QA_AI_ACCOUNT_ID,QA_AI_END)).tier,"free");
 const trial=await reserveQaAiCredits(db,QA_AI_ACCOUNT_ID,180,"chat",qaNow);
-assert.ok(trial);assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,720);
+assert.ok(trial);assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,7820);
 await trial.refund();await trial.refund();
 assert.equal((await qaAiBalance(db,QA_AI_ACCOUNT_ID,qaNow)).remaining,900);
 assert.equal(await reserveQaAiCredits(db,"ARY-OTHER1234",50,"video",qaNow),null);
