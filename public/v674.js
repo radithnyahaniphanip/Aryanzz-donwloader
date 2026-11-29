@@ -31,7 +31,7 @@ const platforms={
 const PLATFORM_SESSION_KEY="aryanzz:platform-session:v1";
 let restoredPlatformSession=null;
 try{const raw=sessionStorage.getItem(PLATFORM_SESSION_KEY);if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==="object")restoredPlatformSession=parsed;}}catch{}
-let selected="all",activeMode="link",searchController=null,pageSize=10,currentPage=1,searchRequestId=0;
+let selected="all",activeMode="link",searchController=null,pageSize=10,currentPage=1,searchRequestId=0,youtubeContinuation="",youtubeSearchQuery="",youtubeSearchLoading=false;
 if(typeof restoredPlatformSession?.selected==="string")selected=restoredPlatformSession.selected;
 if(restoredPlatformSession?.activeMode==="title")activeMode="title";
 const restoredPage=Math.max(1,Math.min(50,Number(restoredPlatformSession?.platformPage)||1));
@@ -691,11 +691,13 @@ const loading=document.createElement("div");loading.className="v674-search-loadi
 const btn=$("titleSearchBtn");if(btn){btn.disabled=true;btn.textContent="Mencari…"}
 if(help)help.textContent=selected==="all"?(kind==="image"?"Pencarian judul memeriksa provider gambar yang didukung.":"Pencarian judul mencari hasil pada seluruh domain platform yang terdaftar; YouTube hanya tambahan dalam mode Semua Platform."):kind==="image"?"Mode gambar: hasil gambar publik dari "+target.name+" akan diperiksa sebelum ditampilkan.":kind==="audio"?"Mode audio: hasil audio publik dari "+target.name+" akan diperiksa sebelum dibuat MP3.":"Mode video: hasil judul hanya berasal dari "+target.name+". Tautan diperiksa saat dipilih.";
 try{
-const endpoint=kind==="image"?"/api/image/search":"/api/social/search";
+const endpoint=kind==="image"?"/api/image/search":selected==="youtube"&&kind==="video"?"/api/search":"/api/social/search";
 const options={method:"POST",headers:{"content-type":"application/json"},cache:"no-store"};
 const signal=controller.signal;
 let data,searchFailure=null;
-const response=await fetch(endpoint,{...options,body:JSON.stringify({query:q,platform:selected,mediaType:kind}),signal});
+youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
+const requestBody=selected==="youtube"&&kind==="video"?{query:q}:{query:q,platform:selected,mediaType:kind};
+const response=await fetch(endpoint,{...options,body:JSON.stringify(requestBody),signal});
 data=await response.json().catch(()=>({}));
 if(!response.ok||data.ok===false){
  searchFailure=new Error(response.status===429
@@ -723,18 +725,22 @@ if(kind==="audio"){
    found.add(identity);return true;
  }).slice(0,12);
 }
-const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
-const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
-if(shouldTryYoutube){
- const fallbackResponse=await fetch(endpoint,{...options,body:JSON.stringify({query:q,platform:"youtube",mediaType:kind}),signal});
- const fallbackData=await fallbackResponse.json().catch(()=>({}));
- if(fallbackResponse.ok&&fallbackData.ok!==false){
-  const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[]).filter(item=>searchResultBelongsTo(item,"youtube"));
-  if(fallbackItems.length){
-   mediaItems=[...mediaItems,...fallbackItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
-   data.fallbackUsed=true;unavailable=Number(fallbackData.unavailableCount)||unavailable;
+if(selected==="youtube"&&kind==="video"){
+ youtubeContinuation=String(data.continuation||"").trim();
+}else if(selected==="all"&&kind==="video"){
+ // Add the dedicated YouTube title-search provider to cross-platform results,
+ // even when another platform already returned matches.
+ try{
+  const youtubeResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q}),signal});
+  const youtubeData=await youtubeResponse.json().catch(()=>({}));
+  if(youtubeResponse.ok&&youtubeData.ok!==false){
+   const youtubeItems=(Array.isArray(youtubeData.results)?youtubeData.results:[])
+    .filter(item=>searchResultBelongsTo(item,"youtube"));
+   mediaItems=[...mediaItems,...youtubeItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
+   youtubeContinuation=String(youtubeData.continuation||"").trim();
+   data.fallbackUsed=true;
   }
- }
+ }catch{}
 }
 // YouTube-specific audio searches get a second independent search engine.
 // Discovery is not a claim that a source file can be downloaded.
