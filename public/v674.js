@@ -727,8 +727,27 @@ if(kind==="audio"){
 }
 const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
 const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
-if(shouldTryYoutube&&kind==="video"){
- // Smart Search alone may use the dedicated YouTube title-search fallback.
+if(shouldTryYoutube){
+ // Smart Search may add YouTube candidates, but never replaces or removes
+ // results already returned by the other selected platforms.
+ try{
+  const fallbackResponse=await fetch(endpoint,{...options,
+   body:JSON.stringify({query:q,platform:"youtube",mediaType:kind}),signal});
+  const fallbackData=await fallbackResponse.json().catch(()=>({}));
+  if(fallbackResponse.ok&&fallbackData.ok!==false){
+   const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[])
+    .filter(item=>searchResultBelongsTo(item,"youtube"));
+   if(fallbackItems.length){
+    mediaItems=[...mediaItems,...fallbackItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
+    data.fallbackUsed=true;
+    unavailable=Number(fallbackData.unavailableCount)||unavailable;
+   }
+  }
+ }catch{}
+}
+// For all-platform video discovery, the dedicated YouTube index is a second
+// supplemental source. It is not used when the user explicitly selected YouTube.
+if(selected==="all"&&kind==="video"&&!mediaItems.some(item=>searchResultBelongsTo(item,"youtube"))){
  try{
   const youtubeResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q}),signal});
   const youtubeData=await youtubeResponse.json().catch(()=>({}));
@@ -737,7 +756,7 @@ if(shouldTryYoutube&&kind==="video"){
     .filter(item=>searchResultBelongsTo(item,"youtube"));
    mediaItems=[...mediaItems,...youtubeItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
    youtubeContinuation=String(youtubeData.continuation||"").trim();
-   data.fallbackUsed=true;
+   if(youtubeItems.length)data.fallbackUsed=true;
   }
  }catch{}
 }
