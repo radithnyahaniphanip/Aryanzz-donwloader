@@ -52,11 +52,9 @@ ARYANZZ_VOICE_ENABLED = "true"
 ARYANZZ_MUSIC_ENABLED = "true"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
-# Enable only secret-backed upstream APIs. Public guests may use configured
-# Groq/Gemini/OpenRouter with strict daily ARYANZZ quotas; never OpenAI/Claude.
+# Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
-ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED = "true"
 # Railway Node.js provider bridge is public-read with strict rate limits; no browser API token.
 SCRAPR_BRIDGE_URL = "https://scrapr-node-production.up.railway.app"
 # Isolated real APK compiler; API token is supplied only as a Worker secret.
@@ -86,5 +84,4 @@ ARYANZZ_LOCAL_VISUAL_ONLY = "true"
 ARYANZZ_VOICE_ENABLED = "false"
 ARYANZZ_MUSIC_ENABLED = "false"
 ARYANZZ_EXTERNAL_AI_ENABLED = "false"
-ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED = "false"
 AUTH_LOGIN_CAPTCHA_ENABLED = "false"
