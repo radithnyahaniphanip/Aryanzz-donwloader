@@ -8,7 +8,7 @@ const inactiveUser={id:"ARY-TESTACCOUNT",role:"member"},inactiveTier={active:fal
 const paidUser={id:"ARY-PAIDACCOUNT",role:"member"},paidTier={active:true,tier:"starter",period:"weekly"};
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",
  GROQ_API_KEY:"test-groq",GEMINI_API_KEY:"test-gemini",OPENROUTER_API_KEY:"test-openrouter",
- OPENAI_API_KEY:"test-paid",ANTHROPIC_API_KEY:"test-anthropic",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",XAI_VIDEO_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
+ OPENAI_API_KEY:"test-paid",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",XAI_VIDEO_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
  AI:{run:async()=>{throw Object.assign(new Error("quota"),{status:429,category:"QUOTA"});}}};
 assert.equal(providerStatus({ARYANZZ_EXTERNAL_AI_ENABLED:"true"}).auto,false);
 assert.equal(providerStatus(env).ensemble,true);
@@ -40,7 +40,7 @@ await assert.rejects(callExternalChat(env,"openrouter",[{role:"user",content:"Ha
  }),error=>error.category==="AUTH");
 
 const allowed=allowedChatProviders(env,paidUser,paidTier);
-assert.deepEqual(allowed,["aryanzz","openai","anthropic","groq","gemini","xai","openrouter"]);
+assert.deepEqual(allowed,["aryanzz","openai","groq","gemini","xai","openrouter"]);
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"openai");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:["aryanzz"],allowExternal:false}),"aryanzz");
 const originalFetch=globalThis.fetch;
@@ -125,7 +125,8 @@ try{
  assert.equal(paidResponse.provider,"openrouter");
  assert.equal(calls.at(-1).body.model,"openai/a-paid-model","OpenRouter must use the explicitly configured paid model.");
  assert.match(paidResponse.text,/berbayar/);
- const grokEnsemble=await runFederatedChat(env,"ensemble",[{role:"user",content:"Audit dua alternatif dengan Grok"}],{
+ const ensembleEnv={...env,ANTHROPIC_API_KEY:"test-anthropic"};
+ const grokEnsemble=await runFederatedChat(ensembleEnv,"ensemble",[{role:"user",content:"Audit dua alternatif dengan Grok"}],{
   allowed:["anthropic","xai"],system:"Beri jawaban akhir.",maxTokens:900,freeOnly:false,ensemble:true,
   thinking:"high",providerContext:grok.providerContext
  });
