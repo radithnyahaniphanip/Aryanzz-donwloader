@@ -201,8 +201,7 @@
       button.setAttribute("aria-pressed",String(active));
     }
   }
-  const STORAGE_KEY="aryanzz.ui.language.v3";
-  const previousKey="aryanzz.ui.language.v2";
+  const STORAGE_KEY="aryanzz.ui.language.v4"; // Reset stale pre-repair locale choices to Indonesian once.
   const originals=new WeakMap(),lastOutput=new WeakMap();
   const attrOriginals=new WeakMap();
   const textCache=new Map();
@@ -300,7 +299,7 @@
     }
   };
 
-   const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v4";
+   const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v5"; // Discard stale/mixed translations from earlier releases.
    const LANGUAGE_CACHE_KEY="aryanzz.ui.language-catalog.v1";
    try {
      const rows=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"[]");
@@ -313,7 +312,7 @@
    }
   const excludedSelector=[
     "script","style","noscript","svg","canvas","code","pre","textarea",
-    "[translate='no']",".notranslate","[data-i18n-ignore]",
+    "[data-i18n-ignore]",
     "[contenteditable]","#aryLanguageSelect","#aryLanguageStatus",
     "#aryAiMessages","#aryAiPrompt","#aryAiThreads",
     "#profileAvatar","#profileAccountEmail","#profileRandomId",
@@ -344,6 +343,10 @@
   function excluded(node,includeHidden=false){
     const p=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
     if(!p||p.closest(excludedSelector))return true;
+    // The HTML root deliberately blocks browser auto-translation, but must
+    // not block this site's own language engine. Honor nested opt-out regions.
+    const protectedRegion=p.closest("[translate='no'],.notranslate");
+    if(protectedRegion&&protectedRegion!==document.documentElement&&protectedRegion!==document.body)return true;
     if(includeHidden)return false;
     return !!(p.closest("[hidden],[aria-hidden='true']")||p.getClientRects().length===0);
   }
@@ -470,7 +473,6 @@
       updateQuick("id");
       try{
         localStorage.setItem(STORAGE_KEY,"id");
-        localStorage.setItem(previousKey,"id");
       }catch{}
       precacheSerial++;
       retryVisible(false);
@@ -642,7 +644,7 @@
       if(!availableLanguages.length)throw Error("Daftar bahasa kosong");
       renderOptions();
       lselect.size=1;
-      const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
+      const saved=localStorage.getItem(STORAGE_KEY)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
       updateQuick(lselect.value);
       t(availableLanguages.length+" bahasa tersedia. Terjemahan gratis diproses bertahap untuk menu yang sedang terbuka dan disimpan di perangkat. Jika layanan sedang membatasi akses, terjemahan sebelumnya tetap tampil.");
@@ -659,7 +661,7 @@
         availableLanguages.unshift({code:"id",name:"Indonesian",nativeName:"Bahasa Indonesia",dir:"ltr"});
       renderOptions();
       lselect.size=1;
-      const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
+      const saved=localStorage.getItem(STORAGE_KEY)||"id";
       if(availableLanguages.some(x=>x.code===saved)){
         lselect.value=saved;updateQuick(saved);
         if(saved!=="id")await setLanguage(saved,{save:false});
