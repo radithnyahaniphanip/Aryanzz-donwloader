@@ -35,6 +35,7 @@ assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_pr
 assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
 const context={window:{}};runInNewContext(read("public/ai-chat-intent.js"),context);
 const intent=context.window.ARYANZZChatMediaIntent;
+assert.ok(client.includes('mode.value!=="chat"?mode.value:automatic?.kind'),"A user-selected media mode must take priority over automatic intent detection.");
 for(const [message,kind] of [
  ["Aku mau buat gambar kucing","image"],
  ["Tolong buatkan gambar rumah tanpa manusia","image"],
