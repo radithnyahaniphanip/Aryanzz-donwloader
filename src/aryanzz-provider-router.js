@@ -16,7 +16,7 @@ const PROVIDER_ALIASES=Object.freeze({
  "dola-ai":"dola"
 });
 export const providerOf=value=>{
- const raw=String(value||"aryanzz").trim().toLowerCase().replace(/\\s+/g,"-"),id=PROVIDER_ALIASES[raw]||raw;
+ const raw=String(value||"aryanzz").trim().toLowerCase().replace(/\s+/g,"-"),id=PROVIDER_ALIASES[raw]||raw;
  return PROVIDER_IDS.includes(id)?id:null;
 };
 export function providerStatus(env={}){
