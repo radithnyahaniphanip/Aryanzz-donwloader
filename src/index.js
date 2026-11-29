@@ -4775,7 +4775,7 @@ function youtubeChannelTabs(data,channelUrl){
     const path=renderer.endpoint?.commandMetadata?.webCommandMetadata?.url||endpoint.canonicalBaseUrl||"";
     return {title:String(renderer.title||"").trim(),url:path.startsWith("http")?path:"https://www.youtube.com"+path,selected:renderer.selected===true};
   }).filter(item=>item&&item.title);
-  const base=String(channelUrl||"").replace(/\\/+$/,"");
+  const base=String(channelUrl||"").replace(/\/+$/,"");
   if(!tabs.length)return [
     {title:"Beranda",url:base},
     {title:"Video",url:base+"/videos"},
