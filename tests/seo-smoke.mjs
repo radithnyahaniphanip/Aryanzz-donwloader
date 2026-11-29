@@ -45,6 +45,9 @@ assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homep
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
 assert.ok(home.includes('href="/youtube-app.html"')&&home.includes("Aplikasi Android")&&!home.includes("Dalam tahap perbaikan dan penyempurnaan"), "Homepage should link to the live ARYANZZ Tube app page instead of a maintenance placeholder");
+assert.ok(youtubeApp.includes('<html lang="id" translate="no" class="notranslate">')&&youtubeApp.includes('<meta name="google" content="notranslate">'), "Tube landing page must preserve Indonesian labels from browser auto-translation.");
+assert.ok(youtubeApp.includes('id="releaseVersion"')&&youtubeApp.includes('fetch("/api/tube/update"')&&youtubeApp.includes('id="downloadApk"'), "Tube landing page must display and use the latest official release metadata.");
+assert.ok(youtubeApp.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "Tube landing page must keep a safe official APK fallback URL.");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
