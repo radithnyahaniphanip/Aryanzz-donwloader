@@ -136,12 +136,9 @@ public class PlayerActivity extends Activity {
         toolbar.setPadding(dp(14), dp(8), dp(14), dp(8));
         TextView back = button("‹", this::finish, false);
         toolbar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(40)));
-        TextView brand = text("ARYANZZ  /  NOW PLAYING", 11, Color.rgb(164, 184, 212), true);
-        brand.setPadding(dp(12), 0, 0, 0);
-        toolbar.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
         TextView mini = button("Mini player", this::enterMiniPlayer, true);
         toolbar.addView(mini, new LinearLayout.LayoutParams(-2, dp(40)));
-        toolbar.setVisibility(isShorts ? View.GONE : View.VISIBLE);
+        toolbar.setVisibility(View.GONE);
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(58)));
 
         int width = getResources().getDisplayMetrics().widthPixels;
@@ -191,14 +188,22 @@ public class PlayerActivity extends Activity {
             }
         });
         playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
-        if (isShorts) {
-            TextView more = button("⋮", this::showMoreActions, false);
-            FrameLayout.LayoutParams moreParams = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.RIGHT | Gravity.BOTTOM);
-            moreParams.setMargins(0, 0, dp(14), dp(24));
-            playerFrame.addView(more, moreParams);
-        }
-        root.addView(playerFrame, isShorts ? new LinearLayout.LayoutParams(-1, 0, 1)
-                : new LinearLayout.LayoutParams(-1, videoHeight));
+        TextView more = button("⋮", this::showMoreActions, false);
+        more.setVisibility(View.GONE);
+        more.setAlpha(0.86f);
+        FrameLayout.LayoutParams moreParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
+        moreParams.setMargins(0, dp(12), dp(12), 0);
+        playerFrame.addView(more, moreParams);
+        Runnable hideMore = () -> more.setVisibility(View.GONE);
+        webView.setOnTouchListener((view, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                more.setVisibility(View.VISIBLE);
+                more.removeCallbacks(hideMore);
+                more.postDelayed(hideMore, 2600);
+            }
+            return false;
+        });
+        root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -221,7 +226,9 @@ public class PlayerActivity extends Activity {
             webView.reload();
         }, false);
         playerError.setVisibility(View.GONE);
-        details.addView(playerError, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams errorParams = new FrameLayout.LayoutParams(-1, dp(48), Gravity.CENTER);
+        errorParams.setMargins(dp(20), 0, dp(20), 0);
+        playerFrame.addView(playerError, errorParams);
         addEpisodeNavigation();
 
         actionRow = new LinearLayout(this);
@@ -261,12 +268,9 @@ public class PlayerActivity extends Activity {
         details.addView(actionRow);
 
         scroll.addView(details);
-        root.addView(scroll, isShorts ? new LinearLayout.LayoutParams(-1, dp(110))
-                : new LinearLayout.LayoutParams(-1, 0, 1));
-        if (isShorts) {
-            scroll.setVisibility(View.GONE);
-            applyShortsImmersiveMode();
-        }
+        scroll.setVisibility(View.GONE);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0));
+        applyShortsImmersiveMode();
 
         webView.loadDataWithBaseURL("https://aryanzz-donwloader.aryanz.workers.dev/", playerHtml(), "text/html", "UTF-8", null);
         updatePipParams();
@@ -274,17 +278,15 @@ public class PlayerActivity extends Activity {
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (!isShorts && playerFrame != null) {
-            int width = getResources().getDisplayMetrics().widthPixels;
-            videoHeight = Math.round(width * 9f / 16f);
+        if (playerFrame != null && !isShorts) {
             ViewGroup.LayoutParams params = playerFrame.getLayoutParams();
-            if (params != null) {
-                params.height = videoHeight;
+            if (params instanceof LinearLayout.LayoutParams) {
+                ((LinearLayout.LayoutParams) params).height = 0;
+                ((LinearLayout.LayoutParams) params).weight = 1f;
                 playerFrame.setLayoutParams(params);
             }
-        } else if (isShorts && getWindow().getDecorView().hasWindowFocus()) {
-            applyShortsImmersiveMode();
         }
+        if (getWindow().getDecorView().hasWindowFocus()) applyShortsImmersiveMode();
     }
 
     private void applyShortsImmersiveMode() {
@@ -295,7 +297,7 @@ public class PlayerActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && isShorts && !inFullscreen) applyShortsImmersiveMode();
+        if (hasFocus && !inFullscreen) applyShortsImmersiveMode();
     }
 
     private void addEpisodeNavigation() {
@@ -353,7 +355,7 @@ public class PlayerActivity extends Activity {
                 + "<style>html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style>"
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
-                + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,start:" + resume + ",origin:'" + origin + "'},"
+                + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,fs:1,iv_load_policy:3,start:" + resume + ",origin:'" + origin + "'},"
                 + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}},onError:function(e){try{window.location.href='aryanzzplayer://error?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
     }
@@ -420,11 +422,13 @@ public class PlayerActivity extends Activity {
 
     @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
-        if (toolbar != null) toolbar.setVisibility(isInPictureInPictureMode ? View.GONE : View.VISIBLE);
-        if (details != null) details.setVisibility(isInPictureInPictureMode ? View.GONE : View.VISIBLE);
+        if (toolbar != null) toolbar.setVisibility(View.GONE);
+        if (details != null) details.setVisibility(View.GONE);
         if (playerFrame != null) {
             ViewGroup.LayoutParams params = playerFrame.getLayoutParams();
-            params.height = isInPictureInPictureMode ? -1 : videoHeight;
+            params.height = isInPictureInPictureMode ? -1 : 0;
+            if (params instanceof LinearLayout.LayoutParams)
+                ((LinearLayout.LayoutParams) params).weight = isInPictureInPictureMode ? 0f : 1f;
             playerFrame.setLayoutParams(params);
         }
     }
