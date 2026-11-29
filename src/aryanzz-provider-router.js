@@ -303,10 +303,11 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
      if(typeof validate==="function"&&!validate(final))throw Object.assign(new Error("AI_SYNTHESIS_INCOMPLETE"),{category:"INFERENCE"});
      const sourceRows=[...completed.flatMap(x=>x.sources||[]),...(final.sources||[])];
      return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false,
+      providerContext:completed.find(x=>x.provider==="xai")?.providerContext||null,
       sources:[...new Map(sourceRows.filter(x=>x?.url).map(x=>[x.url,x])).values()].slice(0,16)};
     }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
-    return {...completed[0],contributors:[completed[0].provider],fallback:true,
-      fallbackReason:"SYNTHESIS_UNAVAILABLE"};
+    return {...completed[0],providerContext:completed.find(x=>x.provider==="xai")?.providerContext||completed[0].providerContext||null,
+      contributors:[completed[0].provider],fallback:true,fallbackReason:"SYNTHESIS_UNAVAILABLE"};
    }
    if(completed.length===1)return {...completed[0],contributors:[completed[0].provider],fallback:true,
     fallbackReason:"SECOND_PROVIDER_UNAVAILABLE"};
