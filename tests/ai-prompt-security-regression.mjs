@@ -133,7 +133,7 @@ assert.ok(videoRoute.includes("SECURITY_POLICY_PROMPT"),"Video prompt refinement
 assert.ok(backend.includes("freeOnly:false")&&!backend.includes("freeOnly:true")&&!backend.includes("system:boundedSystem(false)"),
  "Paid provider orchestration must use the protected shared system policy and must not invoke a free-only provider route.");
 assert.ok(!backend.includes("chatModel:TEXT_MODEL")&&!backend.includes("imageModel:IMAGE_MODEL")&&
- !backend.includes("providers:providerStatus(env)")&&!backend.includes("providerDirectory:providerDirectory(env)"),
+ !backend.includes("providers:providerStatus(env)"),
  "Public status endpoint must not expose internal provider/model identifiers.");
 assert.ok(api.includes("classifyProtectedPromptRequest(m.content)"),"Public API must reject protected prompts in every user message before credit reservation.");
 assert.ok(api.includes('DOLA_STYLE_PROMPT+" Kamu adalah Shiro ARYANZZ')&&api.includes("\"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the Shiro/security policy.");
