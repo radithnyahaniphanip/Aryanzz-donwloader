@@ -691,12 +691,12 @@ const loading=document.createElement("div");loading.className="v674-search-loadi
 const btn=$("titleSearchBtn");if(btn){btn.disabled=true;btn.textContent="Mencari…"}
 if(help)help.textContent=selected==="all"?(kind==="image"?"Pencarian judul memeriksa provider gambar yang didukung.":"Pencarian judul mencari hasil pada seluruh domain platform yang terdaftar; YouTube hanya tambahan dalam mode Semua Platform."):kind==="image"?"Mode gambar: hasil gambar publik dari "+target.name+" akan diperiksa sebelum ditampilkan.":kind==="audio"?"Mode audio: hasil audio publik dari "+target.name+" akan diperiksa sebelum dibuat MP3.":"Mode video: hasil judul hanya berasal dari "+target.name+". Tautan diperiksa saat dipilih.";
 try{
-const endpoint=kind==="image"?"/api/image/search":selected==="youtube"&&kind==="video"?"/api/search":"/api/social/search";
+const endpoint=kind==="image"?"/api/image/search":"/api/social/search";
 const options={method:"POST",headers:{"content-type":"application/json"},cache:"no-store"};
 const signal=controller.signal;
 let data,searchFailure=null;
 youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
-const requestBody=selected==="youtube"&&kind==="video"?{query:q}:{query:q,platform:selected,mediaType:kind};
+const requestBody={query:q,platform:selected,mediaType:kind};
 const response=await fetch(endpoint,{...options,body:JSON.stringify(requestBody),signal});
 data=await response.json().catch(()=>({}));
 if(!response.ok||data.ok===false){
