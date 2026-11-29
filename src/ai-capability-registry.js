@@ -301,9 +301,10 @@ const definitions=[
  ]
 ];
 export function capabilityCatalog(env={}){
- const ai=typeof env.AI?.run==="function",external=env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&["OPENAI_API_KEY","ANTHROPIC_API_KEY","GROQ_API_KEY","GEMINI_API_KEY","OPENROUTER_API_KEY"].some(k=>!!String(env[k]||"").trim());
+ const ai=typeof env.AI?.run==="function",external=env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&["OPENAI_API_KEY","ANTHROPIC_API_KEY","GROQ_API_KEY","GEMINI_API_KEY","XAI_API_KEY","OPENROUTER_API_KEY"].some(k=>!!String(env[k]||"").trim());
  const chat=ai||external;
- const web=typeof env.AI?.websearch==="function";
+ const web=typeof env.AI?.websearch==="function"||
+  (env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&env.XAI_TOOLS_ENABLED==="true"&&!!String(env.XAI_API_KEY||"").trim());
  return definitions.map(([id,name,kind,description,prompt])=>{
   let status=kind==="planned"?"planned":kind==="partial"?"partial":kind==="local"?"implemented":
    kind==="chat"?(chat?"configured":"unconfigured"):kind==="web"?(web?"configured":"unconfigured"):
@@ -326,7 +327,29 @@ const matchers={
  data:/\b(dataset|statistik|regresi|korelasi|forecast)\b/i,
  visualization:/\b(grafik|diagram|interaktif|dashboard)\b/i,
  memory:/\b(sebelumnya|tadi|lanjutkan|ingat)\b/i,
- qa:/\b(verifikasi|validasi|periksa|audit)\b/i
+ qa:/\b(verifikasi|validasi|periksa|audit)\b/i,
+ adaptive:/\b(ringkas|detail|langkah demi langkah|pemula|tingkat pemahaman|gaya jawaban)\b/i,
+ knowledge:/\b(sejarah|sains|ekonomi|hukum|kesehatan|teknik|agama|filsafat)\b/i,
+ research:/\b(riset mendalam|deep research|literatur|jurnal|paper akademik|tinjauan pustaka)\b/i,
+ realtime:/\b(hari ini|sekarang|terkini|terbaru|harga live|cuaca|jadwal|ketersediaan)\b/i,
+ codex:/\b(repository|repo|commit|pull request|branch|github|kodebase)\b/i,
+ vision:/\b(foto|gambar|screenshot|image|visual|analisis gambar|lihat foto)\b/i,
+ image:/\b(buat gambar|generate image|edit foto|ubah gambar|image generator|avatar)\b/i,
+ voice:/\b(audio|suara|voice over|tts|transkripsi|dikte|speech)\b/i,
+ video:/\b(video|mp4|animasi|shorts|frame video|video generator)\b/i,
+ files:/\b(file|lampiran|pdf|docx|xlsx|pptx|csv|zip)\b/i,
+ processing:/\b(ekstrak|konversi|kompres|gabung pdf|ocr|parse|convert|pecah file)\b/i,
+ personality:/\b(persona|karakter asisten|gaya bicara|tone|formal|santai)\b/i,
+ work:/\b(proyek|project|rencana kerja|tugas bertahap|multi.?step)\b/i,
+ computer:/\b(buka situs|klik|browser|navigasi situs|desktop|isi formulir)\b/i,
+ automations:/\b(pengingat|jadwalkan|otomatisasi|otomatis setiap|pantau|monitor)\b/i,
+ "always-on":/\b(pantau terus|selalu pantau|berjalan di latar|antara percakapan|always.?on)\b/i,
+ orchestration:/\b(gabungkan ai|multi.?model|ensemble|cross.?review|bandingkan model)\b/i,
+ plugins:/\b(plugin|connector|integrasi akun|hubungkan akun)\b/i,
+ skills:/\b(skill|kemampuan khusus|workflow|prosedur)\b/i,
+ custom:/\b(asisten khusus|custom assistant|buat persona|asisten kustom)\b/i,
+ ux:/\b(tampilan|antarmuka|ui|ux|layout|responsif|mobile)\b/i,
+ safety:/\b(keamanan|privasi|izin|permission|moderasi|risiko keamanan)\b/i
 };
 export function capabilityTaskGuidance(prompt){
  const text=String(prompt||"");
