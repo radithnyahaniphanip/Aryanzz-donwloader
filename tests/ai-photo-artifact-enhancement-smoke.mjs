@@ -45,7 +45,7 @@ const media=load("public/ai-local-media.js");
 assert.equal(media.typeOf({type:"video/mp4",name:"test.mp4"}),"video");
 assert.equal(media.typeOf({type:"audio/mpeg",name:"test.mp3"}),"audio");
 assert.equal(media.typeOf({type:"application/pdf",name:"test.pdf"}),null);
-const date=Date.parse("2026-11-24T08:00:00+07:00");
+const date=Date.parse("2026-11-30T08:00:00+07:00");
 const fakeDb={prepare(){return {bind(){return {first:async()=>({used:2})}}}}};
 const allowance=await qaAiActionAllowance(fakeDb,QA_AI_ACCOUNT_ID,"image",date);
 assert.equal(allowance.max,QA_AI_LIMITS.image);
