@@ -25,7 +25,7 @@ const db={
   catch(error){sqlite.exec("ROLLBACK");throw error;}
  }
 };
-const userId="ARY-SHIRO-TEST",cookieValue="s".repeat(64),now=Date.now();
+const userId="ARY-FREEMODE",cookieValue="s".repeat(64),now=Date.now();
 sqlite.exec("CREATE TABLE auth_users(id TEXT PRIMARY KEY,email TEXT,role TEXT,created_at INTEGER)");
 sqlite.exec("CREATE TABLE auth_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT,expires_at INTEGER)");
 sqlite.exec("CREATE TABLE auth_user_bans(user_id TEXT PRIMARY KEY)");
