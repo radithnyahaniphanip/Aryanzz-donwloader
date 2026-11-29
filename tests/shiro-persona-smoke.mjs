@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const persona=read("src/ai-persona-security.js");
+const studio=read("src/ai-studio.js");
+const gateway=read("src/aryanzz-api-keys.js");
+const html=read("public/index.html");
+const front=read("public/ai-studio.js");
+const css=read("public/ai-studio.css");
+
+assert.ok(persona.includes('export const SHIRO_PERSONA_PROMPT='),"Shiro needs one shared server-side identity prompt.");
+assert.ok(persona.includes("identitas asisten AI utama")&&persona.includes("Shiro ARYANZZ"),"Shiro must be the single assistant identity.");
+assert.ok(persona.includes("Jangan menyebut angka seperti 700%"),"The assistant must not invent a measured 700% capability claim.");
+assert.ok(persona.includes("Avatar/foto profil hanyalah representasi visual"),"The assistant must not claim its avatar is a real human.");
+assert.ok(studio.includes("DOLA_STYLE_PROMPT")&&studio.includes("const sharedSystem=DOLA_STYLE_PROMPT"),"First-party chat must use the shared Shiro persona.");
+assert.ok(gateway.includes("identitas percakapan Shiro ARYANZZ"),"The public API gateway must use the same Shiro identity.");
+assert.ok(html.includes('id="aryAiTitle">Shiro ARYANZZ')&&html.includes('id="aryAiHeaderAvatar"'),"The AI workspace must display Shiro identity and avatar.");
+assert.ok(html.includes('id="aryAiAvatarFile"')&&html.includes('id="aryAiAvatarReset"'),"Users must be able to replace and reset Shiro's avatar.");
+assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perangkat ini"),"Avatar storage scope must be transparent.");
+assert.ok(front.includes('aryanzz-shiro-avatar-v1')&&front.includes("createImageBitmap(file)"),"Shiro avatar upload must be resized before local storage.");
+assert.ok(front.includes('name.textContent=role==="user"?"Kamu":"✦ Shiro ARYANZZ"'),"Assistant messages must carry Shiro's visible identity.");
+assert.ok(css.includes(".ary-ai-mark.has-custom-avatar")&&css.includes(".ary-ai-avatar-settings"),"Avatar preview and controls must have dedicated responsive styling.");
+console.log("PASS Shiro persona, unified chat identity, local avatar upload/reset, and honest capability claims.");
