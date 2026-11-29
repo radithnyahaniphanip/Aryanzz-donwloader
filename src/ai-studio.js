@@ -859,7 +859,6 @@ export async function handleAIStudio(request,env){
     return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,error:detail+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
    };
   try{
-   if(verifiedMath||capabilityAnswer){  try{
    if(verifiedMath||capabilityAnswer){
     const localAnswer=verifiedMath||capabilityAnswer;
     // Account-scoped, exact answer: no paid model inference, web lookup or
@@ -962,7 +961,7 @@ export async function handleAIStudio(request,env){
    const thinking=execution?.thinking||"low";
    const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
    const boundedSystem=recover=>sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":"");
-   const bufferedModel=async(recover=false)=>{   const bufferedModel=async(recover=false)=>{
+   const bufferedModel=async(recover=false)=>{
     try{return await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
     allowed,system:boundedSystem(recover),maxTokens:execution?.maxTokens||tierGenerationBudget(profile,effort,{quickTask,codeTask}),
     freeOnly:false,ensemble:deepReview||provider==="ensemble",thinking,toolUse,
