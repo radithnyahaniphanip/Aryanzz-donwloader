@@ -36,7 +36,7 @@ export const AI_PROVIDER_DIRECTORY=Object.freeze([
  {id:"anthropic",label:"Claude / Anthropic",kind:"api",capabilities:["chat","reasoning","messages-api"]},
  {id:"gemini",label:"Gemini / Google",kind:"api",capabilities:["chat","reasoning","vision","audio-video-analysis","pdf","function-calling"]},
  {id:"groq",label:"GroqCloud",kind:"api",capabilities:["chat"]},
- {id:"xai",label:"Grok / xAI",kind:"api",capabilities:["chat","reasoning","responses-api","image-generation"]},
+ {id:"xai",label:"Grok / xAI",kind:"api",capabilities:["chat","reasoning","responses-api","image-generation","video-generation"]},
  {id:"openrouter",label:"OpenRouter",kind:"api",capabilities:["chat","model-routing"]},
  {id:"dola",label:"Dola AI",kind:"deferred",capabilities:[],note:"Belum ada dokumentasi developer API resmi yang terverifikasi untuk integrasi ini."}
 ]);
@@ -44,7 +44,8 @@ export function providerDirectory(env={}){
  const status=providerStatus(env);
  return AI_PROVIDER_DIRECTORY.map(item=>({...item,configured:status[item.id]===true,
   toolsEnabled:item.id==="xai"&&status.xai&&env.XAI_TOOLS_ENABLED==="true",
-  imageEnabled:item.id==="xai"&&status.xai&&env.XAI_IMAGE_ENABLED==="true"}));
+  imageEnabled:item.id==="xai"&&status.xai&&env.XAI_IMAGE_ENABLED==="true",
+  videoEnabled:item.id==="xai"&&status.xai&&env.XAI_VIDEO_ENABLED==="true"}));
 }
 // Auto selects ONE available provider for the user's actual task. No paid
 // multi-model fan-out and no false claims of a combined model's intelligence.
