@@ -380,6 +380,63 @@ try {
   assert.equal(pipedContinuation.results[0].title, "Dokumenter Indonesia lengkap · Piped continuation");
   assert.equal(maxActivePipedContinuation, 1, "Continuation should not fan out across multiple topic searches simultaneously");
 
+  // Invidious publishes its canonical origin in metadata.uri while the
+  // directory's tuple key is only a hostname. The resolver must retain that
+  // healthy API instance and use it for real long-form Home results.
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false"
+      || address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response(JSON.stringify([["invidious.example.test", {
+        uri: "https://invidious.example.test", api: true, cors: true,
+        monitor: { down: false, last_status: 200 }
+      }]]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://invidious.example.test/api/v1/search?")) {
+      assert.match(options.headers["user-agent"], /Mozilla\\/5\\.0/);
+      const query = new URL(address).searchParams.get("q") || "";
+      return new Response(JSON.stringify([{
+        type: "video", title: query === "dokumenter Indonesia lengkap"
+          ? "Dokumenter Indonesia lengkap · Invidious continuation"
+          : "Podcast Indonesia Full Episode · Invidious fallback",
+        videoId: query === "dokumenter Indonesia lengkap" ? "lmnopqrstuv" : "abcdefghijk",
+        author: "ARYANZZ QA Channel", lengthSeconds: 754,
+        videoThumbnails: [{ quality: "high", url: "https://invidious.example.test/vi/abcdefghijk/hqdefault.jpg" }]
+      }]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (/^https:\\/\\/(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i.test(address)
+      || /^https:\\/\\/(?:inv\\.|invidious\\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response(JSON.stringify({ success: false }), { status: 503 });
+    }
+    throw new Error("Unexpected Invidious fallback request: " + address);
+  };
+  const invidiousResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const invidiousFeed = await invidiousResponse.json();
+  assert.equal(invidiousResponse.status, 200);
+  assert.equal(invidiousFeed.ok, true);
+  assert.equal(invidiousFeed.provider, "Invidious public search");
+  assert.equal(invidiousFeed.results[0].durationSeconds, 754);
+  assert.equal(invidiousFeed.continuation, "aryanzz-home-feed:1:1");
+  const invidiousNextResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A1%3A1"
+  ));
+  const invidiousNext = await invidiousNextResponse.json();
+  assert.equal(invidiousNextResponse.status, 200);
+  assert.equal(invidiousNext.ok, true);
+  assert.equal(invidiousNext.query, "dokumenter Indonesia lengkap");
+  assert.equal(invidiousNext.provider, "Invidious public search");
+  assert.equal(invidiousNext.results[0].durationSeconds, 754);
+
   // Cache a known-good page, force the normal cache to miss and all providers
   // to fail, then verify that the stale page is returned with HTTP 200.
   const cacheEntries = new Map();
