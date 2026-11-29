@@ -13,22 +13,22 @@ export const MEMBERSHIP_AI_CREDITS=Object.freeze({
 export const AI_RANK=Object.freeze({free:0,starter:1,pro:2,ultra:3,max:4});
 export const FREE_WINDOW_MS=5*60*60*1000;
 export const FREE_MESSAGES=10;
-export const QA_AI_ACCOUNT_ID="ARY-CHGMF8JNUF";
-export const QA_AI_START=Date.parse("2026-11-23T00:00:00+07:00");
-export const QA_AI_END=Date.parse("2026-11-25T23:59:00+07:00");
-export const QA_AI_DAILY_CREDITS=900;
+export const QA_AI_ACCOUNT_ID="ARY-QDXFE4EH3Z";
+export const QA_AI_START=Date.parse("2026-11-30T00:00:00+07:00");
+// Exclusive end: the trial remains valid through 4 December WIB.
+export const QA_AI_END=Date.parse("2026-12-05T00:00:00+07:00");
+export const QA_AI_TOTAL_CREDITS=8000;
+export const QA_AI_BUDGET_PERIOD="trial-2026-12-04";
 export const QA_AI_LIMITS=Object.freeze({chat:24,image:12,video:1,voice:2,music:1});
-// Trial credits reset at 00:00 WIB, matching the +07:00 start/end of the owner test period.
-// Indonesian Western Time is a fixed UTC+07:00 offset (no daylight-saving changes).
+// Trial balance is one fixed 8,000-Credit pool. Per-feature safeguards still reset at 00:00 WIB.
 const WIB_OFFSET_MS=7*60*60*1000;
 export const qaAiDayKey=(now=Date.now())=>new Date(now+WIB_OFFSET_MS).toISOString().slice(0,10);
 export const qaAiEligible=(userId,now=Date.now())=>userId===QA_AI_ACCOUNT_ID&&now>=QA_AI_START&&now<QA_AI_END;
-/* Owner-scoped QA entitlement. No AirPay receipt or transferable credit grant. */
+/* Account-scoped, non-transferable trial credits; they never enter the paid wallet. */
 export async function qaAiBalance(db,userId,now=Date.now()){
  if(!qaAiEligible(userId,now))return null;
- const day=qaAiDayKey(now);
- const row=await db.prepare("SELECT used FROM ai_daily_usage WHERE subject=?1 AND day=?2 AND action='qa_budget' LIMIT 1").bind("qa:"+userId,day).first();
- return {remaining:Math.max(0,QA_AI_DAILY_CREDITS-Number(row?.used||0)),max:QA_AI_DAILY_CREDITS,expiresAt:QA_AI_END,testOnly:true};
+ const row=await db.prepare("SELECT used FROM ai_daily_usage WHERE subject=?1 AND day=?2 AND action='qa_budget' LIMIT 1").bind("qa:"+userId,QA_AI_BUDGET_PERIOD).first();
+ return {remaining:Math.max(0,QA_AI_TOTAL_CREDITS-Number(row?.used||0)),max:QA_AI_TOTAL_CREDITS,expiresAt:QA_AI_END,testOnly:true};
 }
 // A trial's total remaining credits and per-feature daily allowance are
 // independent constraints. The UI must not disguise the latter as an empty wallet.
@@ -42,14 +42,14 @@ export async function qaAiActionAllowance(db,userId,action,now=Date.now()){
 }
 export async function reserveQaAiCredits(db,userId,cost,action,now=Date.now()){
  if(!qaAiEligible(userId,now)||!Number.isSafeInteger(cost)||cost<=0||!QA_AI_LIMITS[action])return null;
- const day=qaAiDayKey(now),subject="qa:"+userId;
- const seed=name=>db.prepare("INSERT OR IGNORE INTO ai_daily_usage(subject,day,action,used) VALUES(?1,?2,?3,0)").bind(subject,day,name).run();
- await Promise.all([seed("qa_budget"),seed("qa_"+action)]);
- const budget=await db.prepare("UPDATE ai_daily_usage SET used=used+?1 WHERE subject=?2 AND day=?3 AND action='qa_budget' AND used<=?4").bind(cost,subject,day,QA_AI_DAILY_CREDITS-cost).run();
+ const day=qaAiDayKey(now),subject="qa:"+userId,budgetDay=QA_AI_BUDGET_PERIOD;
+ const seed=(bucketDay,name)=>db.prepare("INSERT OR IGNORE INTO ai_daily_usage(subject,day,action,used) VALUES(?1,?2,?3,0)").bind(subject,bucketDay,name).run();
+ await Promise.all([seed(budgetDay,"qa_budget"),seed(day,"qa_"+action)]);
+ const budget=await db.prepare("UPDATE ai_daily_usage SET used=used+?1 WHERE subject=?2 AND day=?3 AND action='qa_budget' AND used<=?4").bind(cost,subject,budgetDay,QA_AI_TOTAL_CREDITS-cost).run();
  if(Number(budget?.meta?.changes||0)!==1)return null;
  const limited=await db.prepare("UPDATE ai_daily_usage SET used=used+1 WHERE subject=?1 AND day=?2 AND action=?3 AND used<?4").bind(subject,day,"qa_"+action,QA_AI_LIMITS[action]).run();
- const release=(name,n)=>db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(n,subject,day,name).run();
- if(Number(limited?.meta?.changes||0)!==1){await release("qa_budget",cost);return null;}
+ const release=(bucketDay,name,n)=>db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(n,subject,bucketDay,name).run();
+ if(Number(limited?.meta?.changes||0)!==1){await release(budgetDay,"qa_budget",cost);return null;}
  let refunded=false,inFlight=null;
  return {qa:true,refund:async()=>{
   if(refunded)return true;
@@ -59,10 +59,10 @@ export async function reserveQaAiCredits(db,userId,cost,action,now=Date.now()){
    // must both be restored or both remain reserved for a later retry.
    if(typeof db.batch==="function"){
     await db.batch([
-     db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(cost,subject,day,"qa_budget"),
+     db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(cost,subject,budgetDay,"qa_budget"),
      db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-?1) WHERE subject=?2 AND day=?3 AND action=?4").bind(1,subject,day,"qa_"+action)
     ]);
-   }else await Promise.all([release("qa_budget",cost),release("qa_"+action,1)]);
+   }else await Promise.all([release(budgetDay,"qa_budget",cost),release(day,"qa_"+action,1)]);
    refunded=true;return true;
   })().finally(()=>{inFlight=null;});
   return inFlight;
