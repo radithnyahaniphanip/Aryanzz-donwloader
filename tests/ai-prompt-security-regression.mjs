@@ -130,13 +130,13 @@ const videoRoute=backend.slice(backend.indexOf('if(path==="/api/ai/video"'));
 assert.ok(musicRoute.includes("SECURITY_POLICY_PROMPT"),"Music brief refinement must receive the shared security policy.");
 assert.ok(voiceRoute.includes("SECURITY_POLICY_PROMPT"),"Voice-over script generation must receive the shared security policy.");
 assert.ok(videoRoute.includes("SECURITY_POLICY_PROMPT"),"Video prompt refinement must receive the shared security policy.");
-assert.ok(backend.includes("system:boundedSystem(false)"),
- "Free fallback must receive the same protected system policy.");
+assert.ok(backend.includes("freeOnly:false")&&!backend.includes("freeOnly:true")&&!backend.includes("system:boundedSystem(false)"),
+ "Paid provider orchestration must use the protected shared system policy and must not invoke a free-only provider route.");
 assert.ok(!backend.includes("chatModel:TEXT_MODEL")&&!backend.includes("imageModel:IMAGE_MODEL")&&
  !backend.includes("providers:providerStatus(env)"),
  "Public status endpoint must not expose internal provider/model identifiers.");
 assert.ok(api.includes("classifyProtectedPromptRequest(m.content)"),"Public API must reject protected prompts in every user message before credit reservation.");
-assert.ok(api.includes("DOLA_STYLE_PROMPT+\" Kamu ARYANZZ AI")&&api.includes("\"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the DOLA/security policy.");
+assert.ok(api.includes('DOLA_STYLE_PROMPT+" Kamu adalah Shiro ARYANZZ')&&api.includes("\"+SECURITY_POLICY_PROMPT"),"Public API and first-party chat must share the Shiro/security policy.");
 assert.ok(api.includes('model:"aryanzz-ai"')&&!api.includes("requestedProvider:requested")&&!api.includes("engine:answer.model"),
  "Public API responses must not reveal serving provider or model identifiers.");
 const complete=backend.slice(backend.indexOf("const completeChat="),backend.indexOf("// Real model streaming"));
