@@ -2,7 +2,7 @@ import {analysisCSVContext,analysisCSVResult} from "./ai-data-analysis.js";
 import {capabilityCatalog,capabilityTaskGuidance} from "./ai-capability-registry.js";
 import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
-import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,callExternalChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
+import {providerOf,providerStatus,providerDirectory,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,callExternalChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout,basicGreeting} from "./ai-inference.js";
@@ -381,7 +381,7 @@ export async function handleAIStudio(request,env){
  if(!env.AUTH_DB||typeof env.AUTH_DB.prepare!=="function")return reply({ok:false,code:"D1_UNAVAILABLE",error:"Database Cloudflare D1 belum terhubung."},503);
  if(path==="/api/ai/status"&&request.method==="GET"){
   const aiBindingReady=typeof env.AI?.run==="function";
-  return reply({ok:true,ready:providerStatus(env).auto,
+  return reply({ok:true,ready:providerStatus(env).auto,providers:providerStatus(env),providerDirectory:providerDirectory(env),
    videoEnabled:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"&&env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true",
    voiceEnabled:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
    musicEnabled:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true",
@@ -489,7 +489,7 @@ export async function handleAIStudio(request,env){
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
   const allowed=allowedChatProviders(env,user,membership);
   const provider=(preferred==="auto"||allowed.includes(preferred)||(preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
-  return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,effort:"auto",provider,providers,allowedProviders:allowed,
+  return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
    gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&configuredOpenAIImage(env)&&isGatewayOwner(user),
    membership:membership.tier,featuredModel:featured,requiresMembership:!membership.active,savedModel:saved.saved?saved.model:null,savedEffort:"auto",
    notice:saved.saved&&!selected.ok?"Preferensi lama diselaraskan ke Shiro ARYANZZ.":null});
@@ -836,7 +836,7 @@ export async function handleAIStudio(request,env){
    if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider ini belum termasuk akses membership akun."},403);
    const {profile,effort}=selection;
    const effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
-   const externalModels=allowed.filter(p=>["groq","gemini","openrouter","openai","anthropic"].includes(p));
+   const externalModels=allowed.filter(p=>["groq","gemini","xai","openrouter","openai","anthropic"].includes(p));
    const deepReview=!quickTask&&!mergeCode&&!verifiedMath&&effortRank>=2&&externalModels.length>=2;
    const requestedChatCost=priceForAI(profile,effort,"chat");
    const cost=Math.max(1,securityCommand?requestedChatCost:verifiedMath?1:deepReview?24:provider==="ensemble"?24:requestedChatCost||1);
@@ -961,7 +961,10 @@ export async function handleAIStudio(request,env){
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan. "+SECURITY_POLICY_PROMPT;
    const execution=resolveTierExecutionPlan(profile,effort,membership,{quickTask,codeTask,fast:adaptive.id==="fast"});
    const thinking=execution?.thinking||"low";
-   const toolUse=provider==="gemini"&&canUseExternal(user,membership)&&!deepReview&&!file&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text);
+   const toolUse=canUseExternal(user,membership)&&!deepReview&&!file&&(
+    provider==="gemini"&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text)||
+    provider==="xai"&&env.XAI_TOOLS_ENABLED==="true"&&/\b(?:cari|telusuri|riset|research|search|berita|terbaru|hari ini|saat ini|sumber|referensi|x\.com|twitter|tweet|di x|jalankan|eksekusi|execute|run code|simulasikan|simulasi kode|hitung dengan python|analisis csv)\b/i.test(text)
+   );
    const boundedSystem=recover=>sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":"");
    const bufferedModel=async(recover=false)=>{
     try{return await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
@@ -983,6 +986,8 @@ export async function handleAIStudio(request,env){
    });}catch(error){throw error;}};
    const completeChat=async model=>{
    const answer=model.text;
+   const providerSources=Array.isArray(model.sources)?model.sources:[];
+   const finalSources=[...new Map([...sources,...providerSources].filter(x=>x?.url).map(x=>[x.url,x])).values()].slice(0,20);
    if((!model.partial&&isIncompleteAnswer(answer,model.finishReason))||(codeTask&&hasIncompleteCode(answer)))
     throw Object.assign(new Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
    if(answer.length>MAX_AI_OUTPUT)throw Object.assign(new Error("AI_OUTPUT_TOO_LONG"),{category:"INFERENCE"});
@@ -997,7 +1002,7 @@ export async function handleAIStudio(request,env){
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
-    localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources,toolSuggestions:tools.recommendations,webSearched:lookup.searched,webUnavailable:!!lookup.reason,
+    localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});
    };
    // Real model streaming for normal internal conversation. Keep verified math,
