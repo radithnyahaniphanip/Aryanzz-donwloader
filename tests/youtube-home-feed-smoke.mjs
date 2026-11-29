@@ -400,15 +400,13 @@ try {
       }]]), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (address.startsWith("https://invidious.example.test/api/v1/search?")) {
-      assert.match(options.headers["user-agent"], /Mozilla\\/5\\.0/);
+      assert.ok(options.headers["user-agent"].includes("Mozilla/5.0"));
       const query = new URL(address).searchParams.get("q") || "";
+      const videoId = query === "dokumenter Indonesia lengkap" ? "lmnopqrstuv" : "abcdefghijk";
       return new Response(JSON.stringify([{
-        type: "video", title: query === "dokumenter Indonesia lengkap"
-          ? "Dokumenter Indonesia lengkap · Invidious continuation"
-          : "Podcast Indonesia Full Episode · Invidious fallback",
-        videoId: query === "dokumenter Indonesia lengkap" ? "lmnopqrstuv" : "abcdefghijk",
-        author: "ARYANZZ QA Channel", lengthSeconds: 754,
-        videoThumbnails: [{ quality: "high", url: "https://invidious.example.test/vi/abcdefghijk/hqdefault.jpg" }]
+        type: "video", title: "Video panjang QA · Invidious fallback",
+        videoId, author: "ARYANZZ QA Channel", lengthSeconds: 754,
+        videoThumbnails: [{ quality: "high", url: "https://invidious.example.test/vi/" + videoId + "/hqdefault.jpg" }]
       }]), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (/^https:\\/\\/(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i.test(address)
