@@ -286,7 +286,10 @@ assert.ok(donghuaEpisodes.includes("private final ExecutorService imageIo = Exec
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
 assert.ok(worker.includes('/api/youtube/channels/search') && worker.includes("searchYouTubeChannels(request,env)") && worker.includes("youtubeChannelDetail(request,env)"), "Worker must expose public channel search and channel profile metadata");
-assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
+assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class")
+  && channelActivity.includes('private String activeTab = "videos"') && channelActivity.includes('new String[]{"Live", "live"}')
+  && channelActivity.includes('video.optString("description"') && channelActivity.includes("liveHeadingAdded"),
+  "Channel profile must expose videos, live streams, playable cards and each video's description");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard(")
   && donghuaSchedule.includes('putExtra("media_id"') && donghuaSchedule.includes('putExtra("catalog_type"'),
@@ -365,7 +368,10 @@ assert.ok(privacy.includes("4A. Anime & Donghua"), "Privacy policy must disclose
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
 // Public channel search now receives env for the official Data API fallback; see assertion above.
-assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class"), "Channel profile must show channel tabs and playable video cards");
+assert.ok(channelActivity.includes("private void loadChannel(String tab)") && channelActivity.includes("private LinearLayout videoTile(JSONObject video)") && channelActivity.includes("PlayerActivity.class")
+  && channelActivity.includes('private String activeTab = "videos"') && channelActivity.includes('new String[]{"Live", "live"}')
+  && channelActivity.includes('video.optString("description"') && channelActivity.includes("liveHeadingAdded"),
+  "Channel profile must expose videos, live streams, playable cards and each video's description");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard("), "Native schedule screen must render day filters and series cards");
 assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
@@ -748,6 +754,14 @@ assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab)) {'),
 // keep Shorts in a full-width vertical feed, and expose real player actions.
 assert.ok(app.includes("ImageView.ScaleType.FIT_CENTER") && app.includes("private void addShortsGrid(List<Video> list)"),
   "Home and Shorts thumbnails must preserve the complete source frame");
+assert.ok(app.includes("youtubeThumbnailCandidates") && app.includes("maxresdefault") && app.includes("hq720")
+  && app.includes("private void addHomeVideoList(List<Video> list)"),
+  "Home thumbnails must try the highest available YouTube image variants before lower-resolution fallbacks");
+const homeListStart=app.indexOf("private void addHomeVideoList(List<Video> list)");
+const homeListEnd=app.indexOf("private void addVideoGrid(List<Video> list)",homeListStart);
+assert.ok(homeListStart>=0&&homeListEnd>homeListStart
+  && app.slice(homeListStart,homeListEnd).includes("ImageView.ScaleType.FIT_CENTER"),
+  "Every home-feed video card must fit the complete 16:9 thumbnail without center-cropping");
 const shortsGridStart = app.indexOf("private void addShortsGrid(List<Video> list)");
 const shortsGridEnd = app.indexOf("private LinearLayout shortsTile(", shortsGridStart);
 const shortsGrid = app.slice(shortsGridStart, shortsGridEnd);
@@ -762,8 +776,9 @@ assert.ok(app.includes('"avatar_size_dp"') && app.includes("Ukuran foto profil")
   "Personalization Studio must let users size their profile avatar");
 assert.ok(player.includes("showComments()") && player.includes("/api/youtube/comments?videoId=")
   && player.includes("showQualityPicker()") && player.includes("getAvailableQualityLevels")
+  && player.includes("vq:'hd1080'") && player.includes("setPlaybackQuality(q[0])")
   && player.includes("showReportDialog()") && player.includes("showOfflineDownloadInfo()"),
-  "Player must expose comments, available YouTube quality, report and offline guidance actions");
+  "Player must request HD, select the highest available quality, and expose useful video actions");
 const episodeLoaderStart = donghuaEpisodes.indexOf("private void loadEpisodes(boolean append)");
 const episodeLoaderEnd = donghuaEpisodes.indexOf("private void renderSeriesHeader(", episodeLoaderStart);
 const episodeLoader = donghuaEpisodes.slice(episodeLoaderStart, episodeLoaderEnd);
