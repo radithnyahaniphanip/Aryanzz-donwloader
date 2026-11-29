@@ -61,3 +61,10 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 - The latest checked Worker deployment workflow for main (commit `9b46bb2`) passed its validation job but failed before production deployment at the AI layout test. The earlier mobile checks passed; the over-120-second video prompt assertion timed out. Investigate and repair this test/behavior.
 - The latest checked Tube Android workflow on main (27 November 2026) completed successfully. Confirm its artifact/signature and owner OAuth settings before treating it as a public production release.
 - The Shiro name/persona was not present in the checked main-branch source before this branch. This branch introduces the first verifiable shared persona and avatar customization tranche.
+
+## Unified AI provider extension — current tranche
+
+- Add xAI Grok as a separate official Responses API chat provider, with native reasoning levels, optional owner-enabled web search/X search/code interpreter, and returned source citations.
+- Keep the single Shiro identity. The router selects one authorized provider for ordinary work and uses the existing two-provider cross-review only when the task, membership, provider configuration and budget allow it.
+- Dola remains deferred until a verifiable official developer API is available; do not imitate private app endpoints or scrape user sessions.
+- “700%” and “19JT tasks” are development ambitions, not measured performance or a claim that millions of individual tasks have been implemented.
