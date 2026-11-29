@@ -76,7 +76,7 @@ assert.ok(ui.includes("const trialExpiredInView=")&&ui.includes("if(trialExpired
 assert.ok(server.includes("paid+temporary"),"Trial and ordinary credits should both be shown without wallet mutation");
 assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes('code:"ADMIN_ONLY"')&&server.includes('ai_moderation_resets'),
  "Suspension must be appealable by authenticated admin with an audit record");
-assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T04:00:00+07:00")));
+assert.ok(qaAiEligible(QA_AI_ACCOUNT_ID,Date.parse("2026-11-30T04:00:00+07:00")));
 assert.ok(!qaAiEligible("ARY-CHGMF8JNUF",QA_AI_END));
 // The short-term owner trial uses WIB (UTC+7); UTC midnight is 07:00 WIB.
 // The next 900 virtual credits must become available precisely at 00:00 WIB.
