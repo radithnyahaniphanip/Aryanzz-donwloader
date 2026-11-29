@@ -608,11 +608,8 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
+        // Keep the primary app bar intentionally minimal: only Beranda is visible.
         addNavItem("home", "⌂", "Beranda");
-        addNavItem("shorts", "▣", "Shorts");
-        addNavItem("donghua", "◈", "Katalog");
-        addNavItem("library", "▤", "Koleksi");
-        addNavItem("profile", "◉", "Profil");
     }
 
     private void showTopMenu() {
@@ -727,27 +724,14 @@ public class MainActivity extends ComponentActivity {
         hubGradient.setCornerRadius(dp(20));
         hero.setBackground(hubGradient);
         hero.addView(label("ARYANZZ SPACE", 11, accent(), true), lp(-1, 20));
-        hero.addView(label("Jelajahi · Personalisasi · Nobar", 16, primaryText(), true), lp(-1, 32));
+        hero.addView(label("Menu aplikasi dan pengaturan", 16, primaryText(), true), lp(-1, 32));
         body.addView(hero, lp(-1, -2));
-        sectionTitle("Jelajahi", null);
 
         LinearLayout first = row();
-        addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
-        addHubTile(first, "✦", "Shiro AI", () -> startActivity(new Intent(this, ShiroActivity.class)));
-        addHubRow(first, 0);
-
-        sectionTitle("Akun & koleksi", null);
-        LinearLayout second = row();
-        addHubTile(second, "●", "Profil", () -> renderTab("profile"));
-        addHubTile(second, "▣", "Koleksi", () -> renderTab("library"));
-        addHubRow(second, 9);
-
-        sectionTitle("Kontrol aplikasi", null);
-        LinearLayout third = row();
-        addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"));
-        addHubTile(third, "◉", "Nobar", () ->
+        addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"));
+        addHubTile(first, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
-        addHubRow(third, 9);
+        addHubRow(first, 10);
 
         body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
                 lp(-1, 26));
@@ -1749,8 +1733,32 @@ public class MainActivity extends ComponentActivity {
         renderTab("settings");
     }
 
+    private void openDownloadedVideos() {
+        try {
+            startActivity(new Intent("android.intent.action.VIEW_DOWNLOADS"));
+        } catch (Exception error) {
+            toast("Daftar unduhan Android tidak tersedia di perangkat ini.");
+        }
+    }
+
     private void showSettings() {
         sectionTitle("Pengaturan", null);
+        sectionTitle("Navigasi aplikasi", "Menu utama lainnya dipindahkan ke sini.");
+
+        LinearLayout navigationTop = row();
+        addHubTile(navigationTop, "▣", "Shorts", () -> renderTab("shorts"));
+        addHubTile(navigationTop, "◈", "Katalog", () -> renderTab("donghua"));
+        addHubTile(navigationTop, "▤", "Simpan Video", () -> {
+            libraryMode = "saved";
+            renderTab("library");
+        });
+        addHubRow(navigationTop, 0);
+
+        LinearLayout navigationBottom = row();
+        addHubTile(navigationBottom, "⇩", "Video Download", this::openDownloadedVideos);
+        addHubTile(navigationBottom, "◉", "Profil", () -> renderTab("profile"));
+        addHubRow(navigationBottom, 8);
+
         addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> renderTab("profile"));
 
         sectionTitle("Tampilan · Tema", null);
