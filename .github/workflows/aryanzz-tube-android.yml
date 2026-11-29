@@ -222,7 +222,7 @@ jobs:
             --arg versionName "ARYANZZ Tube $VERSION_NAME" \
             --arg apkUrl "$APK_URL" \
             --arg sha256 "$SHA256" \
-            --arg releaseNotes "Version-Code: $VERSION_CODE - Navigasi bawah lima tab: Beranda, Shorts, Katalog Anime & Donghua, Koleksi, dan Profil. Beranda menampilkan video panjang 16:9; Shorts memakai feed vertikal mandiri; katalog Anime/Donghua, pencarian, channel, koleksi, riwayat, metadata, dan animasi diperbarui." \
+            --arg releaseNotes "Version-Code: $VERSION_CODE - Navigasi bawah lima tab: Beranda, Shorts, Katalog Anime & Donghua, Koleksi, dan Profil. Shiro ARYANZZ tersedia langsung dari hub di dalam aplikasi melalui WebView resmi. Beranda menampilkan video panjang 16:9; Shorts memakai feed vertikal mandiri; katalog Anime/Donghua, pencarian, channel, koleksi, riwayat, metadata, dan animasi diperbarui." \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --argjson versionCode "$VERSION_CODE" \
             '{ok:true,available:true,versionCode:$versionCode,versionName:$versionName,apkUrl:$apkUrl,sha256:$sha256,releaseNotes:$releaseNotes,publishedAt:$publishedAt}' \
@@ -231,5 +231,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Navigasi bawah lima tab: Beranda, Shorts, Katalog Anime & Donghua, Koleksi, dan Profil. Beranda menampilkan video panjang 16:9; Shorts memakai feed vertikal mandiri; katalog Anime/Donghua, pencarian, channel, koleksi, riwayat, metadata, dan animasi diperbarui." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Navigasi bawah lima tab: Beranda, Shorts, Katalog Anime & Donghua, Koleksi, dan Profil. Shiro ARYANZZ tersedia langsung dari hub di dalam aplikasi melalui WebView resmi. Beranda menampilkan video panjang 16:9; Shorts memakai feed vertikal mandiri; katalog Anime/Donghua, pencarian, channel, koleksi, riwayat, metadata, dan animasi diperbarui." --repo "$GITHUB_REPOSITORY"
           fi
