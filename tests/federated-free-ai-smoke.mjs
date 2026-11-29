@@ -8,7 +8,7 @@ const inactiveUser={id:"ARY-TESTACCOUNT",role:"member"},inactiveTier={active:fal
 const paidUser={id:"ARY-PAIDACCOUNT",role:"member"},paidTier={active:true,tier:"starter",period:"weekly"};
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",
  GROQ_API_KEY:"test-groq",GEMINI_API_KEY:"test-gemini",OPENROUTER_API_KEY:"test-openrouter",
- OPENAI_API_KEY:"test-paid",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
+ OPENAI_API_KEY:"test-paid",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",XAI_VIDEO_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
  AI:{run:async()=>{throw Object.assign(new Error("quota"),{status:429,category:"QUOTA"});}}};
 assert.equal(providerStatus({ARYANZZ_EXTERNAL_AI_ENABLED:"true"}).auto,false);
 assert.equal(providerStatus(env).ensemble,true);
@@ -19,6 +19,8 @@ assert.equal(providerOf("grok"),"xai");assert.equal(providerOf("grox"),"xai");
 assert.equal(providerDirectory(env).find(x=>x.id==="xai").configured,true);
 assert.equal(providerDirectory(env).find(x=>x.id==="dola").configured,false);
 assert.equal(providerDirectory(env).find(x=>x.id==="xai").toolsEnabled,true);
+assert.equal(providerDirectory(env).find(x=>x.id==="xai").videoEnabled,true);
+assert.equal(capabilityCatalog(env).find(x=>x.id==="video").status,"configured");
 const capabilities=capabilityCatalog(env);
 assert.equal(capabilities.find(x=>x.id==="language").status,"configured","Grok must count as an active external chat engine.");
 assert.equal(capabilities.find(x=>x.id==="search").status,"configured","Owner-enabled Grok web search must be reflected in capability status.");
