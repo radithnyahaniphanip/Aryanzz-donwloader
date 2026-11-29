@@ -247,21 +247,35 @@ function createYoutubeMp4Service(options={}){
         "--socket-timeout","15","--retries","1","--fragment-retries","1",
         "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION];
       const errors=[];
-      for(const [selector,index] of [[strict,0],[compatible,1]]){
+      const attempts=[
+        {selector:strict,conversion:"remux",timeout:85000},
+        {selector:compatible,conversion:"remux",timeout:130000},
+        // If a high-resolution WebM/AV1 + Opus pair cannot be remuxed into
+        // MP4, let FFmpeg transcode the exact requested height instead of
+        // failing every 1440p/2160p/4320p selection.
+        {selector:compatible,conversion:"recode",timeout:210000}
+      ];
+      for(let index=0;index<attempts.length;index++){
+        const attempt=attempts[index];
         if(index>0){
-          try{fs.rmSync(file,{force:true});}catch{}
+          try{
+            for(const name of fs.readdirSync(job.dir))
+              fs.rmSync(path.join(job.dir,name),{force:true,recursive:true});
+          }catch{}
           job.progress=0;
         }
         try{
-          await command([...common,"-f",selector,"--merge-output-format","mp4",
-            ...(index===1&&job.height<=1080?["--recode-video","mp4"]:["--remux-video","mp4"]),
-            "--newline","-o",path.join(job.dir,job.id+".%(ext)s"),url],
-            index===0?85000:130000,value=>{job.progress=value;});
+          const conversion=attempt.conversion==="recode"
+            ?["--recode-video","mp4"]:["--remux-video","mp4"];
+          await command([...common,"-f",attempt.selector,"--merge-output-format","mp4",
+            ...conversion,"--newline","-o",path.join(job.dir,job.id+".%(ext)s"),url],
+            attempt.timeout,value=>{job.progress=value;});
           if(!fs.existsSync(file))throw Error("Penggabungan tidak menghasilkan MP4.");
           break;
         }catch(error){
           errors.push(String(error?.message||error).slice(0,155));
-          if(index===1)throw Error("Tidak ada MP4 "+job.height+"p yang dapat digabung dari video ini. "+errors.join(" | "));
+          if(index===attempts.length-1)
+            throw Error("Tidak ada MP4 "+job.height+"p yang dapat digabung dari video ini. "+errors.join(" | "));
         }
       }
       if(!fs.existsSync(file))throw new Error("Hasil penggabungan MP4 belum tersedia.");
