@@ -321,7 +321,7 @@ async function wallet(force=false){
   const visionQuotaNote=membership.testOnly&&visionQuota?
    " · Analisis foto: "+Number(visionQuota.remaining||0)+"/"+Number(visionQuota.max||0)+" permintaan tersisa hari ini (batas terpisah dari kredit).":"";
   $("aryAiMemberStatus").textContent=membership.testOnly?
-   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(membership.expiresAt).toLocaleString("id-ID")+"."+visionQuotaNote:membership.active?
+   "Starter (Uji Coba · akses MAX) · Total "+credits+" Credits ("+Number(data.trialCredits||0)+" uji sementara + "+Number(data.realCredits||0)+" saldo biasa). Kredit uji otomatis hilang pada "+new Date(Number(membership.expiresAt)-1).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",dateStyle:"long",timeStyle:"short"})+"."+visionQuotaNote:membership.active?
    "Membership "+membership.tier.toUpperCase()+" aktif. Saldo "+credits+" kredit dari pembelian terverifikasi bisa digabung.":
    resetLabel();
  }catch(error){
