@@ -41,6 +41,7 @@ globalThis.fetch=async (url,opt)=>{
   assert.equal(body.model,"grok-4.7");
   assert.equal(body.reasoning.effort,"high");
   assert.deepEqual(body.tools,[{type:"web_search"},{type:"x_search"}]);
+  assert.equal(body.store,false,"Grok chat must not persist user conversations on the provider by default.");
   return Response.json({id:"resp-test",status:"completed",model:"grok-4.7",
    output_text:"Jawaban Grok terbaru [[1]](https://example.com/source)",
    citations:["https://example.com/source"],
