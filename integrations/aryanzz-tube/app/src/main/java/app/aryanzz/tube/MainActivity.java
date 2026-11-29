@@ -596,9 +596,9 @@ public class MainActivity extends ComponentActivity {
         root.addView(homeSwipeRefresh, new LinearLayout.LayoutParams(-1, 0, 1));
 
         nav = row();
-        nav.setPadding(dp(4), dp(4), dp(4), dp(4));
-        nav.setElevation(dp(8));
-        root.addView(nav, lp(-1, 62));
+        nav.setPadding(dp(6), dp(6), dp(6), dp(6));
+        nav.setElevation(dp(12));
+        root.addView(nav, lp(-1, 68));
         buildNav();
     }
 
@@ -607,8 +607,12 @@ public class MainActivity extends ComponentActivity {
         nav.removeAllViews();
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
-        nav.setBackground(shape(surface(), LINE, 0));
+        nav.setBackground(shape(surface(), LINE, 18));
         addNavItem("home", "⌂", "Beranda");
+        addNavItem("shorts", "▣", "Shorts");
+        addNavItem("donghua", "◈", "Katalog");
+        addNavItem("library", "▤", "Koleksi");
+        addNavItem("profile", "◉", "Profil");
     }
 
     private void showTopMenu() {
@@ -652,7 +656,8 @@ public class MainActivity extends ComponentActivity {
             if ("home".equals(tab)) openHome();
             else renderTab(tab);
         });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(132), -1);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
+        params.setMargins(dp(2), 0, dp(2), 0);
         nav.addView(item, params);
     }
 
@@ -695,7 +700,7 @@ public class MainActivity extends ComponentActivity {
             if (!canRefresh) homeSwipeRefresh.setRefreshing(false);
         }
         root.setBackground(pageBackgroundDrawable());
-        nav.setBackground(shape(surface(), LINE, 0));
+        nav.setBackground(shape(surface(), LINE, 18));
         applySystemBars();
         switch (tab) {
             case "hub": showSettingsHub(); break;
@@ -708,6 +713,9 @@ public class MainActivity extends ComponentActivity {
             default: showHome(); break;
         }
         if (!"studio".equals(tab) && body.getChildCount() > 0) applyStudioMotion(body.getChildAt(0));
+        if (!tab.equals(previousTab) && mainScroll != null) {
+            mainScroll.post(() -> mainScroll.scrollTo(0, 0));
+        }
     }
 
     private void showSettingsHub() {
@@ -725,6 +733,7 @@ public class MainActivity extends ComponentActivity {
 
         LinearLayout first = row();
         addHubTile(first, "◈", "Donghua", () -> renderTab("donghua"));
+        addHubTile(first, "✦", "Shiro AI", () -> startActivity(new Intent(this, ShiroActivity.class)));
         addHubRow(first, 0);
 
         sectionTitle("Akun & koleksi", null);
@@ -763,6 +772,10 @@ public class MainActivity extends ComponentActivity {
         TextView name = label(title, 12, primaryText(), true);
         name.setGravity(Gravity.CENTER);
         name.setMaxLines(1);
+        name.setContentDescription(title);
+        name.setClickable(true);
+        name.setFocusable(true);
+        name.setOnClickListener(v -> run.run());
         tile.addView(name, lp(-1, 22));
 
         tile.setClickable(true);
@@ -1098,7 +1111,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void submitDonghuaSearch() {
-        hideKeyboard();
+        hideKeyboard(donghuaSearchInput);
         if (donghuaSearchInput != null) donghuaQuery = donghuaSearchInput.getText().toString().trim();
         if (!donghuaQuery.isEmpty()) donghuaGenre = "";
         loadDonghuaCatalog(false);
@@ -4026,9 +4039,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void hideKeyboard() {
+        hideKeyboard(null);
+    }
+
+    private void hideKeyboard(View preferredInput) {
         try {
             InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            View focused = getCurrentFocus();
+            View focused = preferredInput != null ? preferredInput : getCurrentFocus();
             if (focused == null) focused = searchInput;
             if (manager != null && focused != null) {
                 manager.hideSoftInputFromWindow(focused.getWindowToken(), 0);

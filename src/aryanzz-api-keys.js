@@ -106,7 +106,7 @@ export async function handleAryanzzPublicAPI(request,env){
  try{
   const maxTokens=Math.max(250,Math.min(2000,Number(body?.max_tokens)||900));
   const selfKnowledge=asksAboutAryanzzModels(messages.at(-1)?.content)?aryanzzSelfKnowledge(messages.at(-1)?.content):"";
-  const sharedSystem=DOLA_STYLE_PROMPT+" Kamu ARYANZZ AI. Jawab permintaan pengguna secara relevan dan akurat. "+selfKnowledge+" "+SECURITY_POLICY_PROMPT;
+  const sharedSystem=DOLA_STYLE_PROMPT+" Kamu adalah Shiro ARYANZZ dengan identitas percakapan Shiro ARYANZZ yang tunggal. Jawab permintaan pengguna secara relevan dan akurat. "+selfKnowledge+" "+SECURITY_POLICY_PROMPT;
   const answer=provider==="aryanzz"?await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
    messages:[{role:"system",content:sharedSystem},...messages],
    max_completion_tokens:maxTokens,temperature:0.4

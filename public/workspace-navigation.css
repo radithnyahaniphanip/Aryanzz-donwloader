@@ -7,11 +7,11 @@
   bottom:max(8px,env(safe-area-inset-bottom))!important;
   transform:translateX(-50%)!important;
   display:grid!important;
-  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
   align-items:stretch!important;
-  gap:4px!important;
-  width:min(calc(100% - 24px),540px)!important;
-  max-width:540px!important;
+  gap:2px!important;
+  width:min(calc(100% - 20px),580px)!important;
+  max-width:580px!important;
   padding:6px!important;
   border:1px solid rgba(132,164,207,.22)!important;
   border-radius:18px!important;

@@ -5,6 +5,8 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
+const shiroActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ShiroActivity.java", "utf8");
+const navigation = fs.readFileSync("public/workspace-navigation.js", "utf8");
 const appIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
 const notificationIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_notification.xml", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
@@ -67,6 +69,15 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
   "design_effect", "design_speed_tenths", "design_intensity", "motion_enabled", "design_enabled"]) {
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
+assert.ok(manifest.includes('android:name=".ShiroActivity"') && manifest.includes('android:exported="false"'), "Shiro must be a non-exported internal app screen");
+assert.ok(app.includes('addHubTile(first, "✦", "Shiro AI"') && app.includes("ShiroActivity.class"), "Tube settings hub must provide a direct Shiro AI entry");
+assert.ok(app.includes("hideKeyboard(donghuaSearchInput)") && app.includes("mainScroll.post(() -> mainScroll.scrollTo(0, 0))"), "Donghua search must close its own IME and changed tabs must reset scroll position for reliable Back navigation.");
+assert.ok(emulatorSmoke.includes("deadline = time.time() + 2.5") && emulatorSmoke.includes('repr(visible_texts()[:80])'), "Emulator Back checks must wait for navigation transitions and report the visible screen on failure.");
+assert.ok(shiroActivity.includes('"/?open=shiro"') && shiroActivity.includes("setJavaScriptEnabled(true)") && shiroActivity.includes("setDomStorageEnabled(true)"), "In-app Shiro screen must open the website AI workspace with required web capabilities");
+assert.ok(shiroActivity.includes("MIXED_CONTENT_NEVER_ALLOW") && shiroActivity.includes('HOST.equalsIgnoreCase(uri.getHost())') && shiroActivity.includes("setAcceptThirdPartyCookies(webView, false)"), "Shiro WebView must restrict navigation to the official HTTPS origin and block third-party cookies");
+assert.ok(shiroActivity.includes("onShowFileChooser") && shiroActivity.includes("ACTION_VIEW"), "Shiro WebView must support user-selected attachments and open external links outside the app");
+assert.ok(navigation.includes('get("open")==="shiro"') && navigation.includes('showPanel("aiStudio")'), "Website must open the Shiro AI panel from the app deep link");
+assert.ok(privacy.includes("Shiro AI") && privacy.includes("cookie pihak ketiga tidak diaktifkan") && privacy.includes("Foto profil Shiro"), "Tube privacy policy must disclose Shiro AI and local avatar handling");
 assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES"));
 assert.ok(manifest.includes("androidx.core.content.FileProvider") && manifest.includes("@xml/file_paths"));
 assert.ok(gradle.includes("GITHUB_RUN_NUMBER"), "CI builds must have increasing version codes");
@@ -152,7 +163,7 @@ assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remov
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
-assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")') && !app.includes('addNavItem("donghua"') && !app.includes('addNavItem("profile"') && !app.includes('addNavItem("channels"') && !app.includes('addNavItem("search"') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('nav.setGravity(Gravity.CENTER)') && app.includes('private void showSettingsHub()'), "Bottom navigation must contain only Home; all other sections belong in the central settings hub");
+assert.ok(['addNavItem("home", "⌂", "Beranda")','addNavItem("shorts", "▣", "Shorts")','addNavItem("donghua", "◈", "Katalog")','addNavItem("library", "▤", "Koleksi")','addNavItem("profile", "◉", "Profil")'].every(item=>app.includes(item)) && !app.includes('addNavItem("channels"') && !app.includes('addNavItem("search"') && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('new LinearLayout.LayoutParams(0, -1, 1f)') && app.includes('private void showSettingsHub()'), "Bottom navigation must expose five compact native destinations while keeping extra settings in the hub");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
 assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&
@@ -226,13 +237,13 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Aplikasi video sampai di dalam APK."), "App Center must show the short approved ARYANZZ Tube description");
-assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must link directly to the latest APK asset, not GitHub Actions");
-assert.ok(appCenter.includes(">↓ Unduh APK</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Video panjang, Shorts, channel YouTube, Anime, Donghua, dan asisten Shiro AI dalam satu aplikasi Android"), "App Center must describe the full ARYANZZ Tube experience");
+assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "App Center must keep a direct official latest-APK fallback");
+assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('fetch("/api/tube/update"'), "App Center must resolve the current signed APK from the live update endpoint");
+assert.ok(appCenter.includes(">↓ Unduh APK terbaru</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
 assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "App Center must never send users to the GitHub Actions workflow page");
-assert.ok(!appCenter.includes('class="device"') && !appCenter.includes("Pratinjau antarmuka"), "App Center must not show the oversized fake phone preview");
-assert.ok(!appCenter.includes('class="feature"') && !appCenter.includes("Akun dan privasi."), "App Center must keep the public page minimal");
-assert.ok(!appCenter.includes("LibreTube"), "App Center must no longer advertise a third-party LibreTube APK");
+assert.ok(appCenter.includes('class="feature"') && appCenter.includes("Anime &amp; Donghua") && appCenter.includes("Koleksi &amp; riwayat") && appCenter.includes("Shiro AI"), "App Center must explain the real app sections including Shiro AI instead of a fake phone preview");
+assert.ok(!appCenter.includes("LibreTube"), "App Center must not advertise a third-party APK");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");

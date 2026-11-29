@@ -55,7 +55,7 @@ assert.match(capabilityTaskGuidance("Aku ingin curhat"),/empati/);
 assert.equal(capabilityTaskGuidance("Halo"),"");
 assert.ok(backend.includes("capabilityTaskGuidance(taskText)"));
 assert.ok(hub.includes("serverCapabilities"));
-assert.equal(AI_PROFILES.length,13);assert.equal([BASIC_EFFORT,...AI_EFFORTS].length,8);
+assert.equal(AI_PROFILES.length,12);assert.equal(BASIC_EFFORT,null);assert.equal(AI_EFFORTS.length,7);
 console.log("PASS 37 universal intelligence groups, truthful status and shared task guidance");
 
 const {summarizeAnalysisCSV,analysisCSVContext}=await import("../src/ai-data-analysis.js");
@@ -75,16 +75,17 @@ assert.ok(backend.includes("dataAnalysis:dataAnalysis||undefined"));
 assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,data.dataAnalysis)"));
 
 const {publicAiCatalog,modelCapabilityGuide,tierUpgradeHint,researchPageBudget}=await import("../src/ai-models.js");
-const freeAccount={active:false,tier:"free",period:"free"},maxAccount={active:true,tier:"max",period:"yearly"};
+const freeAccount={active:false,tier:"free",period:null},maxAccount={active:true,tier:"max",period:"yearly"};
 const freeGuides=publicAiCatalog(freeAccount).guides,paidGuides=publicAiCatalog(maxAccount).guides;
-assert.equal(freeGuides.length,104);assert.equal(paidGuides.length,104);
-assert.equal(freeGuides.filter(g=>g.allowed).length,1);
-assert.equal(paidGuides.filter(g=>g.allowed).length,92);
-assert.equal(modelCapabilityGuide(profileOf("ary22"),effortOf("basic"),freeAccount).chatCredits,0);
+assert.equal(freeGuides.length,0,"No reasoning guide is exposed without membership.");
+assert.equal(paidGuides.length,7,"An active member sees the seven Shiro reasoning levels.");
+assert.equal(freeGuides.filter(g=>g.allowed).length,0);
+assert.equal(paidGuides.filter(g=>g.allowed).length,7);
+assert.equal(modelCapabilityGuide(profileOf("topux"),effortOf("low"),freeAccount).chatCredits,1);
 assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
 assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"hourfix",effort:"astra-max"});
-assert.equal(tierUpgradeHint(profileOf("ary22"),effortOf("medium"),freeAccount).period,"weekly");
-assert.equal(tierUpgradeHint(profileOf("hourfix"),effortOf("basic"),maxAccount).kind,"selection");
+assert.equal(tierUpgradeHint(profileOf("topux"),effortOf("medium"),freeAccount).period,"weekly");
+assert.equal(tierUpgradeHint(profileOf("hourfix"),effortOf("low"),maxAccount),null);
 assert.deepEqual([BASIC_EFFORT,...AI_EFFORTS].map(researchPageBudget),[1,1,2,2,3,3,4,4]);
 const {runChatInference}=await import("../src/ai-inference.js");
 let requestTokens=[];
@@ -99,8 +100,11 @@ assert.ok(backend.includes("slice(0,researchPageBudget(effort))"));
 console.log("PASS 120 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
 
 const {requestedVideoSettings}=await import("../src/ai-video-options.js");
-assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basic",aspectRatio:"16:9"}).credits,20);
-assert.ok(backend.includes('effortOf(requestedEffort==="basic"?"low":requestedEffort)'));
+assert.deepEqual(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basic",aspectRatio:"16:9"}),
+ {ok:true,duration:5,ratio:"16:9",credits:20});
+assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"low",aspectRatio:"16:9"}).credits,20);
+assert.equal(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"unknown",aspectRatio:"16:9"}).code,"AI_VIDEO_EFFORT_INVALID");
+assert.match(backend,/requestedEffort==="basic"\s*\?\s*"low"/,"Basic video selection must map to the lowest paid Shiro effort.");
 assert.ok(read("public/ai-studio.js").includes("effort:videoEffortNow(),duration:"));
 console.log("PASS free Basic text selector maps to paid lowest video render, never a free premium render");
 

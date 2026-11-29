@@ -30,8 +30,9 @@ export function requestedVideoSettings(input={}){
   ratio=prompt.match(/(?:format|rasio|ratio|video|portrait|vertikal)[^\n]{0,32}?9\s*:\s*16/i)||/\b9\s*:\s*16\b/.test(prompt)?"9:16":"16:9";
  }
  if(!VIDEO_RATIOS.includes(ratio))return {ok:false,code:"AI_VIDEO_RATIO_INVALID",error:"Rasio video yang tersedia: "+VIDEO_RATIOS.join(", ")+ "."};
- const effort=typeof input.effort==="string"?effortOf(input.effort):input.effort;
- const base=videoCostForEffort(effort?.id==="basic"?"low":effort);
+ const effort=typeof input.effort==="string"?
+  effortOf(input.effort==="basic"?"low":input.effort):input.effort;
+ const base=videoCostForEffort(effort);
  if(base===null)return {ok:false,code:"AI_VIDEO_EFFORT_INVALID",error:"Kemampuan video tidak valid."};
  return {ok:true,duration,ratio,credits:Math.ceil(base*duration/5)};
 }

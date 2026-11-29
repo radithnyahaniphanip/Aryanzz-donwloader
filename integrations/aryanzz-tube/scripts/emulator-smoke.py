@@ -302,9 +302,16 @@ def back_to(value):
         if has_label(value):
             return
         adb("shell", "input", "keyevent", "4")
-        time.sleep(0.7)
+        # Allow the IME to close and native tab transitions to finish before
+        # sending another Back event; rapid repeats can exit the target screen.
+        deadline = time.time() + 2.5
+        while time.time() < deadline:
+            if has_label(value):
+                return
+            time.sleep(0.25)
     if not has_label(value):
-        raise SystemExit("UI smoke failed: did not return to " + value)
+        raise SystemExit("UI smoke failed: did not return to " + value
+                         + " | visible=" + repr(visible_texts()[:80]))
 
 
 def search(desc, query, submit_desc=None, expect=None):
@@ -326,11 +333,33 @@ adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
 assert_text("Pencarian YouTube")
 
-# Home is the only bottom-navigation destination; settings opens the hub.
+# Verify the five native bottom-navigation destinations before opening the full settings hub.
+tap_text("Shorts")
+wait_for_visible_text_containing("Video pendek vertikal", 20)
+assert_visible_text("Shorts")
+adb("shell", "input", "keyevent", "4")
+wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+
+tap_text("Katalog")
+assert_text("Anime & Donghua")
+tap_text("Koleksi")
+assert_text("Koleksi")
+tap_text("Profil")
+assert_text("Profil")
+tap_text("Beranda")
+assert_text("Beranda")
+
+# Additional account, schedule, and app settings remain in the central hub.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
-for item in ["Donghua", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
+for item in ["Donghua", "Shiro AI", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
     assert_text(item)
+
+# Shiro is available inside Tube; its WebView stays on the official ARYANZZ origin.
+tap_text("Shiro AI")
+wait_for_visible_text("Shiro ARYANZZ", 15)
+adb("shell", "input", "keyevent", "4")
+assert_text("Pusat Pengaturan")
 
 tap_desc("Donghua")
 assert_text("Anime & Donghua")

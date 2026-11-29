@@ -38,3 +38,9 @@ Untuk akun dengan akses yang sesuai: soal matematika mengutamakan OpenAI, lalu G
 4. Jika terjadi 401/403/404/429, periksa konfigurasi, akses model, kuota, atau izin billing pada provider; jangan mengklaim pengaturan berhasil hanya karena `status.providers` bernilai true.
 
 Referensi: https://developers.openai.com/api/docs/models ; https://platform.claude.com/docs/en/models/overview ; https://ai.google.dev/gemini-api/docs/models/gemini-3.1-pro-preview
+
+## Integrasi Grok / xAI
+
+Grok menggunakan API resmi xAI Responses API dengan default `grok-4.7`, parameter reasoning native, output citations, dan riwayat teks yang terlihat. Pemilik dapat mengaktifkan `XAI_TOOLS_ENABLED=true` untuk mengizinkan `web_search`, `x_search`, dan `code_interpreter` pada tugas relevan. Fitur tersebut memiliki potensi biaya tambahan dari xAI. Kunci `XAI_API_KEY` hanya boleh berada di Cloudflare Worker Secrets. GroqCloud dan Grok/xAI adalah provider berbeda.
+
+Dola AI tetap berstatus deferred sampai ada dokumentasi developer API resmi yang bisa diverifikasi. `DOLA_STYLE_PROMPT` bukan koneksi ke Dola.

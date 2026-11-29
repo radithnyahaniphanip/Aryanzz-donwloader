@@ -30,11 +30,12 @@ assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path=
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
 assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API must be account-owned");
-assert.ok(aiServer.includes("chooseModel(body,membership)"),"Premium model settings must check active membership");
+assert.ok(aiServer.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:"high"})')&&aiServer.includes("if(!entitlement?.active&&!entitlement?.testOnly)"),"Shiro model settings must require active membership");
 assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_preferences"),"Settings D1 table must be migrated");
 assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
 const context={window:{}};runInNewContext(read("public/ai-chat-intent.js"),context);
 const intent=context.window.ARYANZZChatMediaIntent;
+assert.ok(client.includes('mode.value!=="chat"?mode.value:automatic?.kind'),"A user-selected media mode must take priority over automatic intent detection.");
 for(const [message,kind] of [
  ["Aku mau buat gambar kucing","image"],
  ["Tolong buatkan gambar rumah tanpa manusia","image"],
@@ -58,7 +59,7 @@ for(const text of [
 assert.ok(html.indexOf('/ai-chat-intent.js')<html.indexOf('/ai-studio.js'),
  "Intent detection must load before AI Studio");
 assert.ok(client.includes('window.ARYANZZChatMediaIntent?.detect(text)')&&
- client.includes('const selectedMode=formulaPoster||localMedia||photoAttachment||documentIntent?"chat":automatic?.kind||'),
+ client.includes('const selectedMode=formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||'),
  "Chat mode must dispatch media commands through the existing authorized API routes");
 assert.ok(client.includes('duration:videoRequestedDuration(text)'),
  "Natural-language video duration must reach the actual video endpoint");
@@ -249,7 +250,7 @@ assert.equal(editResult.actualDimensions.width,1024);
 console.log("PASS reference edit intent, bounded reference validation and real multipart payload");
 
 const {withInferenceDeadline,isInferenceTimeout,basicGreeting,runLiveChat}=await import("../src/ai-inference.js");
-assert.equal(basicGreeting("halo ai"),"Halo! Aku ARYANZZ AI. Ada yang bisa kubantu hari ini?");
+assert.equal(basicGreeting("halo ai"),"Halo! Aku Shiro ARYANZZ. Ada yang bisa kubantu hari ini?");
 assert.equal(basicGreeting("halo ai tolong analisis foto"),null);
 await assert.rejects(withInferenceDeadline(()=>new Promise(()=>{}),10),isInferenceTimeout);
 let stalledCalls=0;

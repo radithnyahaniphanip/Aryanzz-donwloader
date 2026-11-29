@@ -10,18 +10,23 @@ for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-r
  "src/ai-enhancements.js","public/ai-studio.js","integrations/scrapr-bridge/ai-video-stitch.cjs",
  "src/ai-video-stitch-proxy.js"])
  execFileSync(process.execPath,["--check",new URL("../"+file,import.meta.url).pathname],{stdio:"pipe"});
-assert.equal(AI_PROFILES.length,13,"13 branded ARYANZZ models including one permanent free text profile");
+assert.equal(AI_PROFILES.length,12,"Twelve internal paid execution profiles power one public Shiro identity.");
 assert.equal(AI_EFFORTS.length,7,"Rendah through Astra Max have seven real configurations");
 assert.deepEqual(AI_PROFILES.map(x=>x.id),[
- "ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
+ "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.deepEqual(AI_EFFORTS.map(x=>x.id),[
  "low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"]);
 assert.equal(profileOf("rollz17"),null,"Retired 1.7 must not be selectable");
 assert.equal(profileOf("early20"),null,"Retired 2.0 must not be selectable");
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
-assert.equal(catalog.models.filter(p=>p.unlocked).length,13);
-assert.equal(catalog.costs.length,92);
+assert.equal(catalog.models.length,1);
+assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
+assert.equal(catalog.models[0].id,"hourfix");
+assert.equal(catalog.models[0].unlocked,true);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.equal(catalog.efforts.length,8);
+assert.equal(catalog.costs.length,7,"The public catalogue exposes costs only for the account’s single featured Shiro profile.");
 let configurations=0,priceReductions=0;
 const mediaModes=["chat","image","video","voice","music"];
 for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_EFFORTS){
@@ -32,8 +37,11 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  const imagePrice=priceForAI(profile,effort,"image");
  const oldChat=profile.chatBase*effort.factor;
  const oldImage=profile.imageBase*effort.factor;
- assert.equal(catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id)?.chat,chatPrice);
- assert.equal(catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id)?.image,imagePrice);
+ const publicCost=catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id);
+ if(profile.id===catalog.access.featuredModelId){
+  assert.equal(publicCost?.chat,chatPrice);
+  assert.equal(publicCost?.image,imagePrice);
+ }else assert.equal(publicCost,undefined,"Non-featured internal profiles must not appear in the public Shiro menu.");
  assert.ok(Number.isInteger(chatPrice)&&chatPrice>=0&&chatPrice<=500);
  assert.ok(Number.isInteger(imagePrice)&&imagePrice>0&&imagePrice<=500);
  assert.ok(chatPrice<=oldChat&&imagePrice<=oldImage,"No price increase is allowed");
@@ -49,10 +57,11 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  assert.equal(resolveTierExecutionPlan(profile,effort,yearly).maxTokens,spec.max_tokens);
  const video=requestedVideoSettings({prompt:"Pemandangan pantai",duration:5,effort:effort.id,aspectRatio:"9:16"});
  assert.equal(video.ok,true);
- assert.equal(video.credits,catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id).video);
+ if(profile.id===catalog.access.featuredModelId)assert.equal(video.credits,publicCost.video);
+ else assert.ok(video.credits>0);
  // Each mode is validated without invoking paid third-party inference.
  for(const mode of mediaModes){
-  if(mode==="chat"&&profile.freeChat)assert.equal(chatPrice,Math.min(8,AI_EFFORTS.indexOf(effort)+1));
+  if(mode==="chat")assert.ok(chatPrice>0,"Every Shiro chat effort requires paid Credits.");
   if(mode==="image")assert.ok(imagePrice>=5);
   if(mode==="video")assert.ok(video.duration>0);
   if(mode==="voice")assert.match(source("src/ai-studio.js"),/xai\/grok-tts/);
@@ -60,7 +69,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
   configurations++;
  }
 }
-assert.equal(configurations,455);
+assert.equal(configurations,420);
 assert.ok(priceReductions>=25,"Low through Ultra should become more affordable");
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.equal(priceForAI(profileOf("ultra44"),effortOf("astra-max"),"chat"),39);
@@ -97,14 +106,14 @@ globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({error:"ra
  status:429,headers:{"content-type":"application/json"}})};
 try{
  const result=await runFederatedChat(env,"groq",[{role:"user",content:"Tes kuota"}],{
-  allowed:["groq","gemini","aryanzz"],freeOnly:true,
+  allowed:["groq","gemini","aryanzz"],freeOnly:false,
   local:async()=>({text:"Jawaban lokal saat Groq/Gemini 429",model:"@cf/zai-org/glm-4.7-flash"})
  });
  assert.equal(result.provider,"aryanzz");
  assert.equal(result.fallback,true);
  assert.equal(calls,2,"Two actual quota failures should fall back to local without a fake answer");
 }finally{globalThis.fetch=before;}
-console.log("PASS: 455 model × effort × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback, truth-based media progress and minimal API key UI");
+console.log("PASS: 420 paid profile × reasoning × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback and truth-based media progress");
 
 const tierIds=["throls37","astrail40","ultra44","hxultra49","astrarail","zouxultra","throxfolr","hourfix"];
 assert.deepEqual(tierIds.map(id=>resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly).maxTokens),[6144,8192,9000,10000,10500,11000,11500,12000]);
@@ -114,8 +123,8 @@ for(const id of tierIds){
  assert.equal(resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly,{quickTask:true}).maxTokens,1150);
 }
 assert.equal(resolveTierExecutionPlan(profileOf("hourfix"),effortOf("astra-max"),{active:true,period:"monthly",tier:"max"}),null);
-assert.equal(resolveTierExecutionPlan(profileOf("ary22"),effortOf("basic"),{active:false}).maxTokens,1000);
-assert.equal(resolveTierExecutionPlan(profileOf("ary22"),effortOf("high"),{active:false}),null);
+assert.equal(profileOf("ary22"),null);
+assert.equal(resolveTierExecutionPlan(profileOf("ary22"),null,{active:false}),null);
 assert.ok(source("src/ai-studio.js").includes("execution?.maxTokens||tierGenerationBudget"));
 assert.ok(source("src/aryanzz-provider-router.js").includes("Math.min(12000,Number(maxTokens)||1300)"));
 console.log("PASS paid tier generation budgets, authorization and actual provider token ceiling");

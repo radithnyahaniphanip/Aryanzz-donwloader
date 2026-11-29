@@ -44,7 +44,10 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('data-aryanzz-tube-maintenance')&&home.includes("26 Januari 2027")&&!home.includes('href="/youtube-app.html"'), "Homepage should open the ARYANZZ Tube maintenance notice instead of navigating to the unfinished app");
+assert.ok(home.includes('href="/youtube-app.html"')&&home.includes("Aplikasi Android")&&!home.includes("Dalam tahap perbaikan dan penyempurnaan"), "Homepage should link to the live ARYANZZ Tube app page instead of a maintenance placeholder");
+assert.ok(youtubeApp.includes('<html lang="id" translate="no" class="notranslate">')&&youtubeApp.includes('<meta name="google" content="notranslate">'), "Tube landing page must preserve Indonesian labels from browser auto-translation.");
+assert.ok(youtubeApp.includes('id="releaseVersion"')&&youtubeApp.includes('fetch("/api/tube/update"')&&youtubeApp.includes('id="downloadApk"'), "Tube landing page must display and use the latest official release metadata.");
+assert.ok(youtubeApp.includes('href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"'), "Tube landing page must keep a safe official APK fallback URL.");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -114,8 +117,9 @@ assert.equal(canonical(youtubeApp), ORIGIN + "/youtube-app.html", "YouTube app p
 assert.match(title(youtubeApp), /ARYANZZ Tube/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "ARYANZZ Tube page must have one primary heading");
 assert.ok(youtubeApp.includes("github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"), "ARYANZZ Tube page must link directly to the latest published APK asset");
-assert.ok(youtubeApp.includes(">↓ Unduh APK</a>") && !youtubeApp.includes("preview"), "ARYANZZ Tube page must label the public build as the final APK");
-assert.ok(!youtubeApp.includes('class="note"') && !youtubeApp.includes("Kebijakan Privasi"), "ARYANZZ Tube landing page must stay minimal without extra information cards");
+assert.ok(youtubeApp.includes(">↓ Unduh APK terbaru</a>") && !youtubeApp.includes("preview"), "ARYANZZ Tube page must label the public build as the final APK");
+assert.ok(youtubeApp.includes('class="feature"') && youtubeApp.includes("Anime &amp; Donghua") && youtubeApp.includes("Koleksi &amp; riwayat") && youtubeApp.includes("Shiro AI"), "ARYANZZ Tube landing page must describe the real app sections including Shiro AI");
+assert.ok(!youtubeApp.includes('class="device"') && !youtubeApp.includes("Kebijakan Privasi"), "ARYANZZ Tube landing page must not show a fake phone preview or duplicate the privacy policy");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");

@@ -8,7 +8,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - Official YouTube IFrame Player playback for eligible videos, with Android Picture-in-Picture where the device and player permit it. Failed or restricted playback stays in an in-app status screen.
 - Local saved videos, private notes, and a persistent 50-item watch history.
 - A redesigned Profile workspace with avatar and account-background controls, Style Shop, watch/save/streak statistics, daily check-in, achievements, library/history shortcuts, app settings, privacy, and update controls.
-- A central navigation hub for Anime & Donghua, Profile, Library, Settings, and Nobar. The bottom navigation intentionally contains only Beranda; there is no separate Studio tab.
+- A compact native five-tab navigation for Beranda, Shorts, Katalog (Anime & Donghua), Koleksi, and Profil. The top-right menu opens the central hub for Shiro AI, Settings, Jadwal, Nobar, and additional account tools; there is no separate Studio tab. Shiro opens in an in-app WebView restricted to the official ARYANZZ HTTPS origin.
 - Separate Anime and Donghua catalogue filters, search, genre browsing, sorting, episode discovery, and schedule cards backed by public AniList metadata and verified distributor sources.
 - Google/YouTube authorization through the official Android authorization flow and the read-only `youtube.readonly` scope. No Google password is collected or stored.
 - Theme and background-texture preferences are integrated into Settings; profile appearance controls remain in Profile.
@@ -30,7 +30,7 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 
 ## Anime & Donghua source portal
 
-- The bottom navigation contains only **Beranda**. Anime, Donghua, Channel, Profil, Koleksi, Pengaturan, Jadwal, and Nobar remain available from the central settings hub.
+- The bottom navigation exposes **Beranda, Shorts, Katalog, Koleksi, and Profil**. The central hub remains available for Pengaturan, Jadwal, Nobar, and additional account tools.
 - Anime and Donghua are separate catalogue filters. Metadata, title search, synopsis, genres, season year, episode counts, and cover artwork are loaded from the public AniList GraphQL API. Anime entries are filtered to Japan (JP); Donghua entries are filtered to China (CN). Catalogue pages refresh through the Worker without a new APK build.
 - Artwork is served from AniList image hosts. Artwork and series characters remain the property of their respective rights holders; ARYANZZ does not remove ownership marks, watermarks, copyright notices, or licensing restrictions.
 - Episode discovery is restricted to verified distributor channels configured in the Worker: Muse Asia, Muse Indonesia, Ani-One Asia, Made By Bilibili, YOUKU Animation, iQIYI Animation, and Tencent Video Animation. The Worker uses the server-side YOUTUBE_API_KEY secret to search these channels, then checks that a video is public, embeddable, and not blocked in Indonesia. Trailers, previews, openings, short clips, and member-only titles are excluded from the episode list.

@@ -4,15 +4,22 @@ import {normalizeToolConfig,handleToolConfig,normalizePersonalSkills,handlePerso
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities} from "../src/ai-self-knowledge.js";
 import {AI_PROFILES,AI_EFFORTS} from "../src/ai-models.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-assert.equal(AI_PROFILES.length,13);
+assert.equal(AI_PROFILES.length,12);
 assert.equal(AI_EFFORTS.length,7);
 const catalogQuestion="Jelaskan fungsi, manfaat, pengertian dan seluruh model ARYANZZ dari awal sampai tertinggi";
 const knowledge=aryanzzSelfKnowledge(catalogQuestion);
-for(const model of AI_PROFILES)assert.ok(knowledge.includes(model.name),"Missing model "+model.id);
-for(const effort of AI_EFFORTS)assert.ok(knowledge.includes(effort.label),"Missing effort "+effort.id);
-assert.equal(asksAboutAryanzzModels("Jelaskan fungsi, manfaat, pengertian dan seluruh model ARYANZZ dari awal sampai tertinggi"),true);
+assert.ok(knowledge.includes("Shiro ARYANZZ")&&knowledge.includes("satu identitas asisten"));
+for(const effort of AI_EFFORTS){
+ assert.ok(knowledge.includes(effort.label),"Missing reasoning level "+effort.id);
+ assert.ok(knowledge.includes(String(effort.levelPercent)+"%"),"Missing reasoning intensity "+effort.id);
+}
+assert.equal(asksAboutAryanzzModels(catalogQuestion),true);
 assert.equal(asksAboutAryanzzModels("Buat kode JavaScript untuk kalkulator"),false);
-assert.equal(publicAryanzzCapabilities({active:false,tier:"free",period:"free"}).modelCount,13);
+const capabilities=publicAryanzzCapabilities({active:false,tier:"free",period:null});
+assert.equal(capabilities.identity,"Shiro ARYANZZ");
+assert.equal(capabilities.modelCount,1,"Only one assistant identity is public.");
+assert.equal(capabilities.executionProfiles,12,"Execution profiles stay behind the unified assistant.");
+assert.equal(capabilities.freeEffortCount,0);
 assert.equal(normalizeToolConfig({id:"custom-test",name:"Tool baru",mode:"chat",prompt:"Jelaskan"}).name,"Tool baru");
 assert.equal(normalizeToolConfig({id:"custom-test",name:"Tool baru",mode:"chat",prompt:"Jelaskan",url:"https://evil.test"}),null);
 assert.equal(normalizeToolConfig({id:"website",name:"New",mode:"shell"}),null);

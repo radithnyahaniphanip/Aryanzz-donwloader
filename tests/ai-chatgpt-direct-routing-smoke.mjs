@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runLiveChat} from "../src/ai-inference.js";
 import {runInNewContext} from "node:vm";
-import {providerStatus,selectChatProvider,canUseExternal,geminiThinkingConfig,executeGeminiFunction,runGeminiChat,streamGeminiChat,analyzeGeminiMedia} from "../src/aryanzz-provider-router.js";
+import {providerStatus,providerOf,selectChatProvider,canUseExternal,geminiThinkingConfig,executeGeminiFunction,runGeminiChat,streamGeminiChat,analyzeGeminiMedia} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const context={window:{}};
 runInNewContext(source("public/ai-chat-intent.js"),context);
@@ -38,6 +38,11 @@ const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"test-secret",AI:{r
 assert.equal(providerStatus(env).openai,true,"OpenAI only when opt-in and key are present");
 assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:true}),"openai");
 assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:false}),"aryanzz");
+const grokEnv={ARYANZZ_EXTERNAL_AI_ENABLED:"true",XAI_API_KEY:"test-xai",AI:{run(){}}};
+assert.equal(providerOf("grok"),"xai");assert.equal(providerOf("grox"),"xai");
+assert.equal(providerStatus(grokEnv).xai,true);
+assert.equal(providerStatus(grokEnv).dola,false);
+assert.equal(selectChatProvider(grokEnv,"auto","Analisis mendalam tentang model AI",{allowExternal:true}),"xai");
 assert.equal(canUseExternal({id:"ARY-TESTOWNER",role:"owner"},{active:false}),true);
 assert.equal(canUseExternal({id:"ARY-TESTGUEST",role:"member"},{active:false}),false);
 const ui=source("public/ai-studio.js"),server=source("src/ai-studio.js");
@@ -51,7 +56,7 @@ assert.ok(ui.includes('imageProvider:localVisualOnly?"cloudflare":providerChoice
 assert.ok(server.includes('codeTask=isCodingTask(text)')&&server.includes('local:()=>runSmartText(env,profile,effort,messages,boundedSystem(recover),{codeTask,quickTask,mergeCode,separateCode})'),"Coding and uploaded code files must invoke executable script generation via chat");
 assert.ok(server.includes('code:"AI_PROVIDER_ACCESS_REQUIRED"'),"Backend explains when OpenAI is configured but restricted");
 assert.ok(server.includes('canUseExternal(user,membership)'),"Backend enforces external API permissions");
-assert.ok(server.includes('ownerExternal=isGatewayOwner(user)&&configuredOpenAIImage(env)'),"Paid OpenAI images remain owner gated");
+assert.ok(server.includes('ownerOpenAI=isGatewayOwner(user)&&configuredOpenAIImage(env)')&&server.includes('ownerXai=isGatewayOwner(user)&&configuredXaiImage(env)'),"Paid OpenAI images remain owner gated");
 console.log("PASS: ChatGPT-first provider gating, truthful status, direct image/video/audio/code request routing");
 
 const encoder=new TextEncoder(),received=[];

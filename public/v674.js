@@ -31,7 +31,7 @@ const platforms={
 const PLATFORM_SESSION_KEY="aryanzz:platform-session:v1";
 let restoredPlatformSession=null;
 try{const raw=sessionStorage.getItem(PLATFORM_SESSION_KEY);if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==="object")restoredPlatformSession=parsed;}}catch{}
-let selected="all",activeMode="link",searchController=null,pageSize=10,currentPage=1,searchRequestId=0;
+let selected="all",activeMode="link",searchController=null,pageSize=10,currentPage=1,searchRequestId=0,youtubeContinuation="",youtubeSearchQuery="",youtubeSearchLoading=false;
 if(typeof restoredPlatformSession?.selected==="string")selected=restoredPlatformSession.selected;
 if(restoredPlatformSession?.activeMode==="title")activeMode="title";
 const restoredPage=Math.max(1,Math.min(50,Number(restoredPlatformSession?.platformPage)||1));
@@ -543,8 +543,8 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   }
  }finally{button.disabled=false;button.textContent=previous;}
 }
-function render(items,target,q,unavailableCount=0,imageItems=[]){
-results.replaceChildren();
+function render(items,target,q,unavailableCount=0,imageItems=[],append=false){
+if(!append)results.replaceChildren();
 const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageItems)?imageItems:[];
 if(!mediaCount&&!images.length)showFallback(target,q,searchType?.value==="audio"?"audio":searchType?.value==="image"?"image":"video");
 (items||[]).forEach(item=>{
@@ -695,7 +695,9 @@ const endpoint=kind==="image"?"/api/image/search":"/api/social/search";
 const options={method:"POST",headers:{"content-type":"application/json"},cache:"no-store"};
 const signal=controller.signal;
 let data,searchFailure=null;
-const response=await fetch(endpoint,{...options,body:JSON.stringify({query:q,platform:selected,mediaType:kind}),signal});
+youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
+const requestBody={query:q,platform:selected,mediaType:kind};
+const response=await fetch(endpoint,{...options,body:JSON.stringify(requestBody),signal});
 data=await response.json().catch(()=>({}));
 if(!response.ok||data.ok===false){
  searchFailure=new Error(response.status===429
@@ -726,15 +728,37 @@ if(kind==="audio"){
 const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
 const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
 if(shouldTryYoutube){
- const fallbackResponse=await fetch(endpoint,{...options,body:JSON.stringify({query:q,platform:"youtube",mediaType:kind}),signal});
- const fallbackData=await fallbackResponse.json().catch(()=>({}));
- if(fallbackResponse.ok&&fallbackData.ok!==false){
-  const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[]).filter(item=>searchResultBelongsTo(item,"youtube"));
-  if(fallbackItems.length){
-   mediaItems=[...mediaItems,...fallbackItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
-   data.fallbackUsed=true;unavailable=Number(fallbackData.unavailableCount)||unavailable;
+ // The supplemental YouTube lookup may add candidates, but never replaces
+ // results already returned by the other selected platforms.
+ try{
+  const fallbackResponse=await fetch(endpoint,{...options,
+   body:JSON.stringify({query:q,platform:"youtube",mediaType:kind}),signal});
+  const fallbackData=await fallbackResponse.json().catch(()=>({}));
+  if(fallbackResponse.ok&&fallbackData.ok!==false){
+   const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[])
+    .filter(item=>searchResultBelongsTo(item,"youtube"));
+   if(fallbackItems.length){
+    mediaItems=[...mediaItems,...fallbackItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
+    data.fallbackUsed=true;
+    unavailable=Number(fallbackData.unavailableCount)||unavailable;
+   }
   }
- }
+ }catch{}
+}
+// For all-platform video discovery, the dedicated YouTube index is a second
+// supplemental source. It is not used when the user explicitly selected YouTube.
+if(selected==="all"&&kind==="video"&&!mediaItems.some(item=>searchResultBelongsTo(item,"youtube"))){
+ try{
+  const youtubeResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q}),signal});
+  const youtubeData=await youtubeResponse.json().catch(()=>({}));
+  if(youtubeResponse.ok&&youtubeData.ok!==false){
+   const youtubeItems=(Array.isArray(youtubeData.results)?youtubeData.results:[])
+    .filter(item=>searchResultBelongsTo(item,"youtube"));
+   mediaItems=[...mediaItems,...youtubeItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
+   youtubeContinuation=String(youtubeData.continuation||"").trim();
+   if(youtubeItems.length)data.fallbackUsed=true;
+  }
+ }catch{}
 }
 // YouTube-specific audio searches get a second independent search engine.
 // Discovery is not a claim that a source file can be downloaded.
@@ -759,15 +783,53 @@ if(!mediaItems.length)throw searchFailure||new Error(
 );
 }
 render(mediaItems,target,q,unavailable,imageItems);
-const resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
+let resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
 const pager=document.createElement("div");pager.className="v674-pagination";
 const size=document.createElement("select");size.className="field";size.setAttribute("aria-label","Jumlah hasil per halaman");
 [10,20,50,100].forEach(n=>{const o=document.createElement("option");o.value=String(n);o.textContent=n+" hasil/halaman";o.selected=n===pageSize;size.append(o)});
 const status=document.createElement("span");status.className="v674-title-help";
 const prev=document.createElement("button");prev.type="button";prev.className="tag";prev.textContent="‹ Sebelumnya";
 const next=document.createElement("button");next.type="button";next.className="primary";next.textContent="Berikutnya ›";
-const updatePage=()=>{const pages=Math.max(1,Math.ceil(resultCards.length/pageSize));currentPage=Math.min(currentPage,pages);resultCards.forEach((card,i)=>{card.hidden=i<(currentPage-1)*pageSize||i>=currentPage*pageSize});status.textContent="Halaman "+currentPage+" dari "+pages+" · "+resultCards.length+" hasil ditemukan";prev.disabled=currentPage<=1;next.disabled=currentPage>=pages};
-size.onchange=()=>{pageSize=Number(size.value);currentPage=1;updatePage()};prev.onclick=()=>{currentPage--;updatePage()};next.onclick=()=>{currentPage++;updatePage()};
+const updatePage=()=>{
+ resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
+ const pages=Math.max(1,Math.ceil(resultCards.length/pageSize));currentPage=Math.min(currentPage,pages);
+ resultCards.forEach((card,i)=>{card.hidden=i<(currentPage-1)*pageSize||i>=currentPage*pageSize});
+ status.textContent="Halaman "+currentPage+" dari "+pages+" · "+resultCards.length+" hasil ditemukan";
+ prev.disabled=currentPage<=1;next.disabled=currentPage>=pages&&!youtubeContinuation;
+ next.textContent=currentPage>=pages&&youtubeContinuation?"Hasil YouTube berikutnya ›":"Berikutnya ›";
+};
+size.onchange=()=>{pageSize=Number(size.value);currentPage=1;updatePage()};
+prev.onclick=()=>{currentPage--;updatePage()};
+next.onclick=async()=>{
+ const pages=Math.max(1,Math.ceil(resultCards.length/pageSize));
+ if(currentPage<pages){currentPage++;updatePage();return;}
+ if(!youtubeContinuation||youtubeSearchQuery!==q||youtubeSearchLoading)return;
+ youtubeSearchLoading=true;next.disabled=true;next.textContent="Memuat…";
+ try{
+  const pageResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q,continuation:youtubeContinuation}),signal});
+  const pageData=await pageResponse.json().catch(()=>({}));
+  if(!pageResponse.ok||pageData.ok===false)throw new Error(pageData.error||"Halaman YouTube berikutnya belum tersedia.");
+  const known=new Set(mediaItems.map(item=>item?.url).filter(Boolean));
+  const fresh=(Array.isArray(pageData.results)?pageData.results:[])
+   .filter(item=>searchResultBelongsTo(item,"youtube")&&item?.url&&!known.has(item.url));
+  youtubeContinuation=String(pageData.continuation||"").trim();
+  if(!fresh.length){
+   status.textContent="Tidak ada hasil YouTube baru pada halaman berikutnya.";
+   updatePage();return;
+  }
+  pager.remove();
+  mediaItems.push(...fresh);
+  render(fresh,target,q,unavailable,[],true);
+  currentPage=pages+1;
+  pager.append(prev,status,size,next);results.append(pager);updatePage();
+ }catch(error){
+  status.textContent=String(error?.message||"Pencarian lanjutan gagal.").slice(0,180);
+ }finally{
+  youtubeSearchLoading=false;
+  next.disabled=currentPage>=Math.max(1,Math.ceil(resultCards.length/pageSize))&&!youtubeContinuation;
+  if(next.textContent==="Memuat…")next.textContent="Berikutnya ›";
+ }
+};
 pager.append(prev,status,size,next);results.append(pager);updatePage();
 }catch(error){
 if(requestId!==searchRequestId)return;

@@ -190,16 +190,18 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
    assert.equal(await page.locator("#aryAiQaToggle").count(),0,"No owner-only testing button in public AI Studio");
 
-   // Mock the public AI wallet as a freshly registered free-tier account with
-   // 1,000 real promo Credits. Verify all 7 video efforts and a no-charge
-   // rejection for a 9-minute clip without making any paid provider request.
+   // Mock a verified Starter member with promo Credits. Verify the seven
+   // paid Shiro reasoning levels and reject a 9-minute clip before any provider
+   // request. The local FFmpeg renderer below remains a separate non-AI tool.
    let generatedVideos=0;
    await page.route("**/api/ai/wallet",async route=>route.fulfill({
     status:200,contentType:"application/json",
-    body:JSON.stringify({ok:true,balance:1000,membership:{tier:"free",active:false,period:null},
-      qaTestAvailable:false,free:{mode:"basic",windowLimit:false,active:true},
-      catalog:{models:[{id:"ary22",name:"ARYANZZ 2.2",minPeriod:"free",freeChat:true,unlocked:true},{id:"topux",name:"ARYANZZ 2.4 Topux",minPeriod:"weekly",unlocked:false}],
-      efforts:["basic","low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>({id,label:id==="basic"?"Dasar (Gratis)":id,unlocked:id==="basic"})),costs:[]}})
+    body:JSON.stringify({ok:true,balance:1000,membership:{tier:"starter",active:true,period:"weekly"},
+      qaTestAvailable:false,
+      catalog:{models:[{id:"topux",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",unlocked:true}],
+      efforts:[{id:"auto",label:"Otomatis",unlocked:true},
+       ...["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>({id,label:id,unlocked:true}))],
+      costs:[],access:{featuredModelId:"topux",requiresMembership:false,identity:"Shiro ARYANZZ"}}})
    }));
    await page.route("**/api/ai/video",async route=>{generatedVideos++;await route.fulfill({
     status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
@@ -221,22 +223,25 @@ async function check(browser,label,width,height,mobile){
    const choices=await efforts.evaluateAll(nodes=>nodes.map(x=>({
     text:x.textContent.trim(),disabled:x.disabled
    })));
-   assert.equal(choices.length,8,"Basic plus seven paid effort levels");
-   assert.equal(choices.filter(x=>!x.disabled).length,1,"Free account may use Basic only, even with bonus credit");
-   assert.match(choices.find(x=>!x.disabled).text,/Dasar/);
-   assert.equal(await page.locator("#aryAiEffort").inputValue(),"basic");
-   assert.equal(await page.locator('#aryAiModel option[value="topux"]').isDisabled(),true);
+   assert.equal(choices.length,8,"Automatic plus seven Shiro reasoning levels");
+   assert.equal(choices.filter(x=>!x.disabled).length,8,"Active Starter membership unlocks the Shiro reasoning controls.");
+   assert.match(choices[0].text,/Otomatis/);
+   assert.equal(await page.locator("#aryAiEffort").inputValue(),"auto");
+   assert.equal(await page.locator('#aryAiModel option[value="topux"]').isDisabled(),false);
    await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiVideoDuration").selectOption("20");
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
+   await page.locator("#aryAiModeTrigger").click();
+   await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
+   assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Explicit video mode must remain selected before duration validation");
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
    await page.locator("#aryAiSend").click();
    await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
-   console.log("PASS registered UI mock: Basic only plus 7 locked efforts, local-only zero-credit cost, 9-minute safe rejection");
+   console.log("PASS paid Starter UI mock: Shiro plus seven reasoning levels, separate local renderer, 9-minute safe rejection");
    // Free visual creation must be routed directly to the zero-credit renderer,
    // never to the paid video provider. Keep all requests mocked in this guest QA.
    let freeJobs=0;

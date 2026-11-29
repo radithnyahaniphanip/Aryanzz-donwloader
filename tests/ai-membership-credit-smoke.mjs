@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {MEMBERSHIP_AI_CREDITS,FREE_MESSAGES,FREE_WINDOW_MS,creditsForPlan,
- grantVerifiedMembershipCredits,freeWindow,reserveFreeMessage,memberEntitlement} from "../src/ai-membership.js";
-import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,featuredAiProfile,canUseProfile,priceForAI,publicAiCatalog,profileOf,effortOf} from "../src/ai-models.js";
+import {MEMBERSHIP_AI_CREDITS,creditsForPlan,grantVerifiedMembershipCredits,memberEntitlement} from "../src/ai-membership.js";
+import {AI_PROFILES,AI_EFFORTS,AI_PLAN_MODELS,featuredAiProfile,canUseProfile,canUseChatEffort,priceForAI,publicAiCatalog,profileOf,effortOf,BASIC_EFFORT} from "../src/ai-models.js";
 import {reserveCredits,creditBalance} from "../src/ai-enhancements.js";
 import {prepareImagePrompt,needsImageReference} from "../src/ai-image-intent.js";
 
@@ -118,26 +117,37 @@ assert.equal(await creditBalance(fake,"account-A"),WELCOME+878,"Failed D1 refund
 assert.equal(await retries.refund(),true,"Retry should confirm the credit restoration");
 assert.equal(await creditBalance(fake,"account-A"),WELCOME+888);
 await retries.refund();assert.equal(await creditBalance(fake,"account-A"),WELCOME+888,"Repeated refund must never double-credit");
-for(const [period,tier,expectedCount] of [
- ["free","free",0],
- ["weekly","starter",1],["weekly","pro",2],["weekly","ultra",3],["weekly","max",4],
- ["monthly","starter",5],["monthly","pro",6],["monthly","ultra",7],["monthly","max",8],
- ["yearly","starter",9],["yearly","pro",10],["yearly","ultra",11],["yearly","max",12]]){
- const entitlement={active:period!=="free",tier,period};
+const inactiveCatalog=publicAiCatalog({active:false,tier:"free",period:null});
+assert.equal(inactiveCatalog.models.length,1);
+assert.equal(inactiveCatalog.models[0].id,"shiro");
+assert.equal(inactiveCatalog.models[0].unlocked,false,"Shiro must be locked without membership.");
+assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===false));
+assert.equal(profileOf("ary22"),null,"The free ARYANZZ 2.2 profile is retired.");
+assert.equal(BASIC_EFFORT,null,"There is no free/basic reasoning mode.");
+assert.equal(featuredAiProfile({active:false,tier:"free",period:null}),null);
+for(const [period,tier] of [
+ ["weekly","starter"],["weekly","pro"],["weekly","ultra"],["weekly","max"],
+ ["monthly","starter"],["monthly","pro"],["monthly","ultra"],["monthly","max"],
+ ["yearly","starter"],["yearly","pro"],["yearly","ultra"],["yearly","max"]]){
+ const entitlement={active:true,tier,period};
  const catalog=publicAiCatalog(entitlement);
- assert.equal(catalog.models.filter(p=>p.unlocked).length,expectedCount+1,
-  period+"/"+tier+" should have exactly "+(expectedCount+1)+" unlocked AI models");
- const featured=period==="free"?"ary22":AI_PLAN_MODELS[period][tier];
- assert.equal(featuredAiProfile(entitlement),featured,"Correct model featured for "+period+"/"+tier);
+ const featured=AI_PLAN_MODELS[period][tier];
+ assert.equal(featuredAiProfile(entitlement),featured,"Correct featured execution profile for "+period+"/"+tier);
  assert.equal(catalog.access.featuredModelId,featured);
- assert.equal(catalog.models.find(p=>p.id===featured).unlocked,true);
+ assert.equal(catalog.models.length,1,"Users see one unified Shiro identity, not a list of branded bots.");
+ assert.equal(catalog.models[0].id,featured);
+ assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
+ assert.equal(catalog.models[0].unlocked,true);
+ assert.deepEqual(catalog.efforts.map(e=>e.id),["auto",...AI_EFFORTS.map(e=>e.id)]);
+ assert.ok(catalog.efforts.every(e=>e.unlocked===true));
+ assert.ok(catalog.guides.every(g=>g.allowed===true));
 }
 assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tier:"starter"}),false);
 assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tier:"max"}),true);
 assert.equal(canUseProfile(profileOf("astrarail"),{active:true,period:"monthly",tier:"max"}),false);
 assert.equal(canUseProfile(profileOf("throls37"),{active:true,period:"weekly",tier:"max"}),false);
 assert.deepEqual(AI_PROFILES.map(p=>p.id),[
- "ary22","topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
+ "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
 assert.equal(profileOf("rollz17"),null,"ARYANZZ 1.7 is retired");
 assert.equal(profileOf("early20"),null,"ARYANZZ 2.0 is retired");
@@ -149,29 +159,27 @@ for(const profile of AI_PROFILES){
  for(const effort of AI_EFFORTS){
   const chat=priceForAI(profile,effort,"chat"),image=priceForAI(profile,effort,"image");
   assert.ok(chat>previousChat&&image>previousImage,
-   "Free chat stays zero credits; higher media/paid efforts still cost more");
+   "Higher Shiro reasoning levels and image tasks must consume increasing paid Credits");
   previousChat=chat;previousImage=image;
  }
 }
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
 assert.equal(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image"),272);
 
-const freeDb=new FakeD1(),who="account-A",now=Date.now();
-for(let i=0;i<FREE_MESSAGES;i++){assert.ok(await reserveFreeMessage(freeDb,who,now+1000));}
-assert.equal((await freeWindow(freeDb,who,now+1000)).remaining,0);
-assert.equal(await reserveFreeMessage(freeDb,who,now+1000),null,"Free tier: exactly ten questions, no eleventh");
-assert.ok(await reserveFreeMessage(freeDb,who,now+FREE_WINDOW_MS+1000),"Free allowance resets after five hours");
-const beforeRefund=await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000);
-assert.equal(beforeRefund.remaining,9);
-const refunded=await reserveFreeMessage(freeDb,who,now+FREE_WINDOW_MS+1000);
-assert.ok(refunded);await refunded.refund();
-assert.equal((await freeWindow(freeDb,who,now+FREE_WINDOW_MS+1000)).remaining,9);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false,
+ "No chat effort is available without an active membership.");
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),true);
+assert.equal(canUseChatEffort(profileOf("arzrall"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),false,
+ "A Starter account cannot access the Pro execution profile.");
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const aiServer=read("src/ai-studio.js"),aiBrowser=read("public/ai-studio.js"),
  membershipBrowser=read("public/membership-ui.js"),membershipStore=read("src/membership-store.js");
-assert.equal(aiServer.split('const selection=chooseModel(body,membership);').length-1,3,
- "Image, voice and music must validate the selected model");
-assert.ok(aiServer.includes("chooseModel(body,membership,{chatAccess:true})"));
+assert.equal(aiServer.split('const selection=chooseModel(body,membership,{autoEffort:"high"});').length-1,3,
+ "Image, voice and music must validate the selected Shiro profile");
+assert.ok(aiServer.includes("chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})"));
+assert.ok(aiServer.includes("if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)"));
+assert.ok(!aiServer.includes("unmeteredChat")&&!aiServer.includes("freeMode"));
 assert.ok(aiServer.includes('const {profile,effort}=selection;'),
  "Media must use an authorized selected ARYANZZ model");
 for(const provider of ['env.AI.run("xai/grok-tts"','env.AI.run("google/lyria-3"','env.AI.run("pruna/p-video"']){

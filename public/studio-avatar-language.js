@@ -160,6 +160,15 @@
     link.href=canvas.toDataURL("image/png");
     document.body.appendChild(link);link.click();link.remove();
   }
+  function applyShiroProfile(){
+    try{
+      const dataUrl=canvas.toDataURL("image/jpeg",.82);
+      window.dispatchEvent(new CustomEvent("aryanzz:shiro-avatar-selected",{detail:{dataUrl}}));
+      if(status)status.textContent="Avatar dibuat dan dikirim ke profil Shiro.";
+    }catch{
+      if(status)status.textContent="Avatar Shiro tidak dapat dibuat pada perangkat ini.";
+    }
+  }
   function applyProfile(){
     const key="aryanzz.profile.design.v25";
     try{
@@ -177,9 +186,44 @@
   $("aryAvatarRandom")?.addEventListener("click",vary);
   $("aryAvatarDownload")?.addEventListener("click",download);
   $("aryAvatarApply")?.addEventListener("click",applyProfile);
+  $("aryAvatarApplyShiro")?.addEventListener("click",applyShiroProfile);
   paint();
   }
   }
+
+  const aiAvatarButton=$("aryAvatarAiCreate");
+  aiAvatarButton?.addEventListener("click",()=>{
+    const modeField=$("aryAiMode"),promptField=$("aryAiPrompt");
+    if(!modeField||!promptField){
+      if(status)status.textContent="Shiro AI belum siap. Buka kembali Avatar Studio setelah halaman selesai dimuat.";
+      return;
+    }
+    if(promptField.value.trim()&&!window.confirm("Ganti pesan yang masih ada di composer Shiro dengan prompt avatar baru?"))return;
+    const visualStyle=$("aryAvatarAiStyle")?.selectedOptions?.[0]?.textContent||"Fotorealistis";
+    const extra=String($("aryAvatarAiPrompt")?.value||"").trim().slice(0,600);
+    const expression=mood?.selectedOptions?.[0]?.textContent||"Ramah";
+    const accessoryText=accessory?.selectedOptions?.[0]?.textContent||"Tanpa aksesori";
+    const accent=tone?.value||"#6d5df5";
+    const imagePrompt=[
+      "Create one original profile portrait for Shiro ARYANZZ, a fictional virtual AI assistant character. The portrait should feel warm, approachable and expressive like a polished human-facing digital companion, while remaining clearly an original fictional character. Compose it for a clean profile crop.",
+      "Visual style: "+visualStyle+".",
+      "Composition: centered head-and-shoulders portrait, one face only, direct gentle eye contact, natural facial detail, balanced framing, clean uncluttered background, premium studio lighting and crisp professional finish.",
+      "Color direction: deep midnight navy with cyan accents and restrained violet highlights; use "+accent+" as a subtle accent color.",
+      "Expression: "+expression+". Accessories: "+accessoryText+".",
+      "Do not depict or imitate a real person. No text, letters, logos, watermark, user interface, border, collage or extra faces.",
+      extra?"Additional direction: "+extra:""
+    ].filter(Boolean).join(" ");
+    modeField.value="image";
+    modeField.dispatchEvent(new Event("change",{bubbles:true}));
+    promptField.value=imagePrompt;
+    promptField.dispatchEvent(new Event("input",{bubbles:true}));
+    window.aryanzzShowPanel?.("aiStudio");
+    requestAnimationFrame(()=>{
+      promptField.focus();
+      promptField.scrollIntoView({block:"nearest"});
+    });
+    if(status)status.textContent="Prompt avatar AI sudah disiapkan di Shiro. Periksa biaya Credits pada composer, lalu tekan Kirim untuk membuat gambar.";
+  });
 
   /* Full-site UI localization. Languages are sourced from the provider's
    * verified list, not a hand-written collection of abbreviated ISO codes.
@@ -201,8 +245,7 @@
       button.setAttribute("aria-pressed",String(active));
     }
   }
-  const STORAGE_KEY="aryanzz.ui.language.v3";
-  const previousKey="aryanzz.ui.language.v2";
+  const STORAGE_KEY="aryanzz.ui.language.v4"; // Reset stale pre-repair locale choices to Indonesian once.
   const originals=new WeakMap(),lastOutput=new WeakMap();
   const attrOriginals=new WeakMap();
   const textCache=new Map();
@@ -300,7 +343,7 @@
     }
   };
 
-   const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v4";
+   const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v5"; // Discard stale/mixed translations from earlier releases.
    const LANGUAGE_CACHE_KEY="aryanzz.ui.language-catalog.v1";
    try {
      const rows=JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY)||"[]");
@@ -313,7 +356,7 @@
    }
   const excludedSelector=[
     "script","style","noscript","svg","canvas","code","pre","textarea",
-    "[translate='no']",".notranslate","[data-i18n-ignore]",
+    "[data-i18n-ignore]",
     "[contenteditable]","#aryLanguageSelect","#aryLanguageStatus",
     "#aryAiMessages","#aryAiPrompt","#aryAiThreads",
     "#profileAvatar","#profileAccountEmail","#profileRandomId",
@@ -344,6 +387,10 @@
   function excluded(node,includeHidden=false){
     const p=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
     if(!p||p.closest(excludedSelector))return true;
+    // The HTML root deliberately blocks browser auto-translation, but must
+    // not block this site's own language engine. Honor nested opt-out regions.
+    const protectedRegion=p.closest("[translate='no'],.notranslate");
+    if(protectedRegion&&protectedRegion!==document.documentElement&&protectedRegion!==document.body)return true;
     if(includeHidden)return false;
     return !!(p.closest("[hidden],[aria-hidden='true']")||p.getClientRects().length===0);
   }
@@ -420,30 +467,19 @@
   }
   async function translatePage(lang,token){
     const refs=collectNodes();
+    const staged=new Map();
     const missing=[];
     for(const original of refs.keys()){
       const cacheKey=lang+"\u0000"+original;
-      // Offline table is exact-match only; never invent translations.
+      // Exact offline translations and previously verified cache entries are
+      // staged, never painted until the complete visible batch is ready.
       const offline=OFFLINE_UI[lang]?.[original.trim()];
       if(offline&&!textCache.has(cacheKey))textCache.set(cacheKey,offline);
-      if(!textCache.has(cacheKey))missing.push(original);
+      const cached=textCache.get(cacheKey);
+      if(cached)staged.set(original,cached);
+      else missing.push(original);
     }
-    // Apply cached translations before the first network request, so users see
-    // the selected language immediately instead of waiting for all batches.
-    const paintCached=()=>{
-      for(const [original,rows] of refs){
-        const translation=textCache.get(lang+"\u0000"+original);
-        if(!translation)continue;
-        for(const ref of rows){
-          const leading=ref.original.match(/^\s*/)?.[0]||"";
-          const trailing=ref.original.match(/\s*$/)?.[0]||"";
-          commit(ref,leading+String(translation).trim()+trailing,availableLanguages.find(x=>x.code===lang)?.dir==="rtl");
-        }
-      }
-    };
-    paintCached();
-    // Translate only visible UI in small batches, then reuse persisted cache.
-    // A network outage must not discard already translated menus.
+
     const BATCH=12;
     let done=0,failed=false;
     for(let pos=0;pos<missing.length;pos+=BATCH){
@@ -453,23 +489,46 @@
       try{
         const result=await translateBatch(lang,slice);
         if(token!==generation)return;
-        result.forEach((v,i)=>{if(String(v||"").trim())textCache.set(lang+"\u0000"+slice[i],v);});
+        if(result.some(value=>!String(value||"").trim()))
+          throw Error("Penerjemah mengembalikan teks kosong.");
+        result.forEach((value,index)=>{
+          const translated=String(value);
+          staged.set(slice[index],translated);
+          textCache.set(lang+"\u0000"+slice[index],translated);
+        });
         done+=slice.length;
-        paintCached(); // Show each completed batch instead of leaving stale Indonesian labels.
+        t("Menyiapkan terjemahan "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
       }catch(error){
         failed=true;
-        t("Penerjemah gratis sedang membatasi permintaan. Mempertahankan "+done+" teks terjemahan dan cache yang tersedia.");
         break;
       }
-      t("Menerjemahkan menu aktif ke "+labelFor(lang)+" — "+done+" dari "+missing.length+" teks…");
-      await sleep(200);
+      await sleep(160);
     }
     if(token!==generation)return;
+
+    if(failed||staged.size!==refs.size){
+      // Never leave the website half Indonesian and half translated when a
+      // public translation provider throttles or returns incomplete data.
+      restore();
+      document.documentElement.lang="id";
+      document.documentElement.dir="ltr";
+      selected="id";
+      lselect.value="id";
+      updateQuick("id");
+      try{
+        localStorage.setItem(STORAGE_KEY,"id");
+      }catch{}
+      precacheSerial++;
+      retryVisible(false);
+      t("Terjemahan belum lengkap. Seluruh halaman dikembalikan ke Bahasa Indonesia agar teks tidak tercampur. Silakan coba lagi saat layanan tersedia.");
+      saveTranslationCache();
+      return;
+    }
+
     saveTranslationCache();
-    let applied=0,total=0;
+    let applied=0;
     for(const [original,rows] of refs){
-      const translation=textCache.get(lang+"\u0000"+original);
-      total++;
+      const translation=staged.get(original);
       if(!translation)continue;
       applied++;
       for(const ref of rows){
@@ -480,12 +539,10 @@
     }
     document.documentElement.lang=lang;
     document.documentElement.dir="ltr"; // Keep the site layout LTR for Arabic and all languages.
-    const partial=failed||applied<total;
-    retryVisible(partial);
-    t(partial
-      ?"Terjemahan "+labelFor(lang)+" belum lengkap ("+applied+"/"+total+" teks terlihat). Tekan Lengkapi terjemahan untuk mencoba lagi."
-      :"Terjemahan "+labelFor(lang)+" aktif. Menu lain ikut diterjemahkan saat dibuka.");
+    retryVisible(false);
+    t("Terjemahan "+labelFor(lang)+" aktif pada seluruh "+applied+" kelompok teks yang terlihat. Menu lain ikut diterjemahkan saat dibuka.");
   }
+
   // Fill translations for unopened static tool pages gradually, without
   // switching the active menu or changing any hidden content.
   async function precacheSite(lang,serial){
@@ -573,7 +630,7 @@
     }finally{
       if(token===generation){
         running=false;apply.disabled=false;
-        if(lang!=="id"&&serviceReady)void precacheSite(lang,backgroundId);
+        if(lang!=="id"&&serviceReady&&selected===lang)void precacheSite(lang,backgroundId);
         if(dirtyWhileRunning){dirtyWhileRunning=false;refreshDynamic();}
       }
     }
@@ -631,7 +688,7 @@
       if(!availableLanguages.length)throw Error("Daftar bahasa kosong");
       renderOptions();
       lselect.size=1;
-      const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
+      const saved=localStorage.getItem(STORAGE_KEY)||"id";
       if(availableLanguages.some(x=>x.code===saved))lselect.value=saved;
       updateQuick(lselect.value);
       t(availableLanguages.length+" bahasa tersedia. Terjemahan gratis diproses bertahap untuk menu yang sedang terbuka dan disimpan di perangkat. Jika layanan sedang membatasi akses, terjemahan sebelumnya tetap tampil.");
@@ -648,7 +705,7 @@
         availableLanguages.unshift({code:"id",name:"Indonesian",nativeName:"Bahasa Indonesia",dir:"ltr"});
       renderOptions();
       lselect.size=1;
-      const saved=localStorage.getItem(STORAGE_KEY)||localStorage.getItem(previousKey)||"id";
+      const saved=localStorage.getItem(STORAGE_KEY)||"id";
       if(availableLanguages.some(x=>x.code===saved)){
         lselect.value=saved;updateQuick(saved);
         if(saved!=="id")await setLanguage(saved,{save:false});

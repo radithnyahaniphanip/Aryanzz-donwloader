@@ -68,3 +68,27 @@ Keamanan: kunci melalui header Bearer; tidak ada query token; tanpa CORS browser
 - `ARYANZZ_PROVIDER_FAILED`: pemanggilan API penyedia gagal; lihat kategori `AUTH`, `MODEL`, `QUOTA`, atau `CAPACITY` tanpa membocorkan kunci.
 
 Jangan mengasumsikan langganan ChatGPT/Claude web sama dengan kredit API developer. API pihak ketiga membutuhkan akun, kredensial, model, kuota dan biaya masing-masing.
+
+## Grok / xAI dan status Dola
+
+Shiro dapat memakai Grok melalui endpoint resmi `POST https://api.x.ai/v1/responses`. Tambahkan Worker Secret `XAI_API_KEY`; opsional atur Worker variable `XAI_CHAT_MODEL=grok-4.7`. Alias API `grok` dan `grox` diarahkan ke provider `xai`. Grok adalah provider berbeda dari GroqCloud.
+
+Built-in tools `web_search`, `x_search`, dan `code_interpreter` hanya digunakan ketika pemilik mengaktifkan Worker variable `XAI_TOOLS_ENABLED=true`, akses akun xAI tersedia, dan tugas memang memerlukan tool tersebut. Tool invocation dapat menambah biaya pada akun xAI di luar Credits ARYANZZ. Atur spending/rate limits pada konsol xAI sebelum mengaktifkannya. Chat Grok memakai `store:false` dan `include:["reasoning.encrypted_content"]`. Untuk menjaga kualitas percakapan multi-giliran, output Responses API—termasuk reasoning ciphertext—disimpan sebagai konteks provider per-thread di D1, tidak pernah dikirim ke browser, dan diputar ulang apa adanya pada giliran berikutnya. Konteks dihapus saat thread/pesan dihapus, diabaikan jika thread berubah, dan ditolak jika API key xAI berubah. Batas penyimpanan 800 KB mencegah konteks yang terlalu besar; jika terlampaui, Shiro melanjutkan dari riwayat teks biasa.
+
+Dola AI belum dihubungkan: situs resmi menjelaskan fitur produk konsumennya, tetapi dokumentasi developer API publik yang dapat diverifikasi untuk Worker ini belum ditemukan. Jangan memakai endpoint privat, cookie, atau scraping sesi aplikasi. Nama `DOLA_STYLE_PROMPT` di kode adalah prompt gaya/persona, bukan koneksi API Dola.
+
+Dokumentasi xAI: https://docs.x.ai/developers/rest-api-reference/inference/responses · https://docs.x.ai/developers/tools/overview · https://docs.x.ai/developers/tools/citations
+
+## Grok image generation
+
+Shiro also supports the official `image_generation` tool in xAI Responses API for text-to-image requests without reference images. Enable it only after the Owner has configured `XAI_API_KEY` and Worker variable `XAI_IMAGE_ENABLED=true`. This route is Owner-only, keeps the existing moderation, membership, Credits and output-delivery checks, and sends `store:false`. Model selection uses `XAI_IMAGE_MODEL`, then `XAI_CHAT_MODEL`, then `grok-4.7`. Image tool usage may add xAI API charges separate from ARYANZZ Credits. Requested ratios are expressed in the prompt; dimensions are not claimed as verified unless the returned file is actually inspected.
+
+xAI stateless multi-turn implementation follows the official guidance: include `reasoning.encrypted_content`, keep every Responses API output item unchanged and in order, use `store:false`, and do not mix the stored reasoning across different xAI API keys. References: https://docs.x.ai/developers/advanced-api-usage/troubleshooting-reasoning and https://docs.x.ai/developers/model-capabilities/text/best-practices.
+
+## Grok video generation
+
+Shiro can use the official xAI asynchronous video API for Owner accounts when `XAI_API_KEY` and `XAI_VIDEO_ENABLED=true` are configured alongside `ARYANZZ_EXTERNAL_AI_ENABLED=true`. The default model is `grok-imagine-video-1.5`; it accepts text-to-video requests up to 15 seconds, with 720p or 1080p and supported aspect ratios. ARYANZZ submits one request, polls the returned request ID, rejects moderation-filtered results, verifies the completed HTTPS MP4, and only then saves the media result. The existing 20-second multi-clip workflow stays on the configured Cloudflare renderer to avoid mixing video engines across a stitched film. xAI usage is billed to the Owner's xAI account separately from ARYANZZ Credits; polling times out without automatic re-submission, but a timed-out upstream job may still incur provider charges.
+
+Official references: https://docs.x.ai/developers/rest-api-reference/inference/videos · https://docs.x.ai/developers/model-capabilities/video/generation · https://docs.x.ai/developers/model-capabilities/video/overview
+
+When xAI is one of the two providers in an ensemble, its encrypted Responses API history is preserved separately from the visible synthesized answer. The next Grok turn resumes its own provider context even if Claude or another provider produced the user-facing synthesis.

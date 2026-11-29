@@ -38,7 +38,8 @@ assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanz
  "Free accounts do not use OpenAI without entitlement");
 const short=aryanzzSelfKnowledge("Jelaskan fungsi dan manfaat model ARYANZZ");
 assert.ok(short.length<1900);
-assert.match(short,/bukan ulangi daftar model/i);
+assert.match(short,/Jika pengguna bertanya tentang kemampuan, jelaskan fitur publik/i);
+assert.match(short,/Identitas publik yang boleh disebut hanyalah Shiro ARYANZZ/i);
 assert.ok(!short.includes("Mesin utama konfigurasi"));
 const full=aryanzzSelfKnowledge("Daftar semua model ARYANZZ");
 assert.ok(full.length>short.length);
