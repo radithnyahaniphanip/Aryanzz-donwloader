@@ -279,7 +279,8 @@ function membershipRequired(){return {ok:false,code:"AI_MEMBERSHIP_REQUIRED",err
 function chooseVideoModel(input,entitlement){
  if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired();
  const requestedEffort=String(input?.effort||"auto");
- const effort=effortOf(requestedEffort==="auto"?autoEffortForTask(input?.prompt||"",{}).id:requestedEffort);
+ const effort=effortOf(requestedEffort==="basic"?"low":
+  requestedEffort==="auto"?autoEffortForTask(input?.prompt||"",{}).id:requestedEffort);
  const profile=profileOf(String(input?.model||featuredAiProfile(entitlement)||""));
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Konfigurasi kemampuan Shiro tidak valid."};
  if(!canUseProfile(profile,entitlement))return {ok:false,code:"AI_MODEL_LOCKED",error:"Membership saat ini belum membuka akses Shiro."};
