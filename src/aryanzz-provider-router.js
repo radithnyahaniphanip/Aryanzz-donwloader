@@ -6,8 +6,12 @@ import {SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 import {schoolSubject} from "./ai-study-verification.js";
 import {solveVerifiedArithmetic,solveVerifiedElementaryMath} from "./ai-math-verified.js";
 import {FIRST_PARTY_TOOL_DIRECTORY} from "./ai-tool-brain.js";
-export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","openrouter","ensemble"]);
-export const providerOf=value=>PROVIDER_IDS.includes(String(value||"aryanzz"))?String(value||"aryanzz"):null;
+export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","xai","openrouter","dola","ensemble"]);
+const PROVIDER_ALIASES=Object.freeze({grok:"xai",grox:"xai"});
+export const providerOf=value=>{
+ const raw=String(value||"aryanzz").trim().toLowerCase(),id=PROVIDER_ALIASES[raw]||raw;
+ return PROVIDER_IDS.includes(id)?id:null;
+};
 export function providerStatus(env={}){
  const enabled=env.ARYANZZ_EXTERNAL_AI_ENABLED==="true";
  const available={
@@ -16,11 +20,30 @@ export function providerStatus(env={}){
   anthropic:enabled&&!!String(env.ANTHROPIC_API_KEY||"").trim(),
   gemini:enabled&&!!String(env.GEMINI_API_KEY||"").trim(),
   groq:enabled&&!!String(env.GROQ_API_KEY||"").trim(),
+  xai:enabled&&!!String(env.XAI_API_KEY||"").trim(),
   openrouter:enabled&&!!String(env.OPENROUTER_API_KEY||"").trim()&&
-   !!String(env.OPENROUTER_CHAT_MODEL||"").trim()&&!/\bfree\b|:free$/i.test(String(env.OPENROUTER_CHAT_MODEL||""))
+   !!String(env.OPENROUTER_CHAT_MODEL||"").trim()&&!/\bfree\b|:free$/i.test(String(env.OPENROUTER_CHAT_MODEL||"")),
+  // Dola is a standalone consumer product; no verified public developer API
+  // is configured here. Never imitate private app endpoints or scrape sessions.
+  dola:false
  };
  const configured=Object.entries(available).filter(([key,value])=>value&&key!=="aryanzz").length;
  return {auto:Object.values(available).some(Boolean),ensemble:configured>=2,...available};
+}
+export const AI_PROVIDER_DIRECTORY=Object.freeze([
+ {id:"aryanzz",label:"Shiro Core",kind:"first-party",capabilities:["chat","reasoning","vision","image","voice","music","tool-routing"]},
+ {id:"openai",label:"ChatGPT / OpenAI",kind:"api",capabilities:["chat","reasoning","responses-api"]},
+ {id:"anthropic",label:"Claude / Anthropic",kind:"api",capabilities:["chat","reasoning","messages-api"]},
+ {id:"gemini",label:"Gemini / Google",kind:"api",capabilities:["chat","reasoning","vision","audio-video-analysis","pdf","function-calling"]},
+ {id:"groq",label:"GroqCloud",kind:"api",capabilities:["chat"]},
+ {id:"xai",label:"Grok / xAI",kind:"api",capabilities:["chat","reasoning","responses-api"]},
+ {id:"openrouter",label:"OpenRouter",kind:"api",capabilities:["chat","model-routing"]},
+ {id:"dola",label:"Dola AI",kind:"deferred",capabilities:[],note:"Belum ada dokumentasi developer API resmi yang terverifikasi untuk integrasi ini."}
+]);
+export function providerDirectory(env={}){
+ const status=providerStatus(env);
+ return AI_PROVIDER_DIRECTORY.map(item=>({...item,configured:status[item.id]===true,
+  toolsEnabled:item.id==="xai"&&status.xai&&env.XAI_TOOLS_ENABLED==="true"}));
 }
 // Auto selects ONE available provider for the user's actual task. No paid
 // multi-model fan-out and no false claims of a combined model's intelligence.
@@ -39,13 +62,13 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
   /\b(jelaskan|fungsi|manfaat|pengertian|arti|makna|kelebihan|kegunaan|bagaimana)\b/i.test(query);
  // Choose among providers authorized by the account's active membership or owner access.
  // No public/free chat route is available.
- const order=coding?["anthropic","openai","groq","gemini","openrouter","aryanzz"]:
-  subject==="matematika"?["openai","gemini","groq","aryanzz","openrouter","anthropic"]:
-  subject==="ipa"?["gemini","openai","groq","aryanzz","openrouter","anthropic"]:
+ const order=coding?["anthropic","openai","xai","groq","gemini","openrouter","aryanzz"]:
+  subject==="matematika"?["openai","gemini","xai","groq","aryanzz","openrouter","anthropic"]:
+  subject==="ipa"?["gemini","openai","xai","groq","aryanzz","openrouter","anthropic"]:
   subject==="pai"||subject==="bahasa"||subject==="ips"||explainProduct?
-   ["gemini","openai","groq","aryanzz","openrouter","anthropic"]:
-  analysis?["gemini","openai","groq","openrouter","anthropic","aryanzz"]:
-  ["aryanzz","groq","gemini","openrouter","openai","anthropic"];
+   ["gemini","openai","xai","groq","aryanzz","openrouter","anthropic"]:
+  analysis?["gemini","openai","xai","groq","openrouter","anthropic","aryanzz"]:
+  ["aryanzz","groq","gemini","xai","openrouter","openai","anthropic"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
 }
 // Every AI provider requires an active membership or verified owner access.
@@ -53,7 +76,7 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
 export function allowedChatProviders(env,user,membership){
  if(!canUseExternal(user,membership))return [];
  const st=providerStatus(env);
- return ["aryanzz","openai","anthropic","groq","gemini","openrouter"].filter(id=>st[id]);
+ return ["aryanzz","openai","anthropic","groq","gemini","xai","openrouter"].filter(id=>st[id]);
 }
 export const externalImageAvailable=env=>env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&
  env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&!!String(env.OPENAI_API_KEY||"").trim();
@@ -87,16 +110,16 @@ function providerProblem(response){
   response.status===503||response.status===502?"CAPACITY":"INFERENCE";
  return error;
 }
-function timeoutSignal(){
- return AbortSignal.timeout(32000);
+function timeoutSignal(ms=32000){
+ return AbortSignal.timeout(ms);
 }
-async function upstreamJson(url,apiKey,headers,body,{bearer=true}={}){
+async function upstreamJson(url,apiKey,headers,body,{bearer=true,timeoutMs=32000}={}){
  let response;
  try{
   response=await fetch(url,{
    method:"POST",
    headers:{...headers,"content-type":"application/json",...(bearer?{"authorization":"Bearer "+apiKey}:{})},
-   body:JSON.stringify(body),cache:"no-store",signal:timeoutSignal()
+   body:JSON.stringify(body),cache:"no-store",signal:timeoutSignal(timeoutMs)
   });
  }catch(error){const e=new Error("AI_UPSTREAM_NETWORK");e.category="CAPACITY";throw e;}
  if(!response.ok)throw providerProblem(response);
@@ -106,10 +129,45 @@ async function upstreamJson(url,apiKey,headers,body,{bearer=true}={}){
  }
  return json;
 }
+export function xaiReasoningEffort(model,level="low"){
+ const requested=["low","medium","high","xhigh"].includes(level)?level:"low";
+ if(/^grok-4\.3(?:[-.]|$)/i.test(model))return requested==="medium"?"medium":"low";
+ if(/^grok-4\.5(?:[-.]|$)/i.test(model)&&requested==="xhigh")return "high";
+ if(!/^grok-4\.(?:5|6|7)(?:[-.]|$)/i.test(model)&&requested==="xhigh")return "high";
+ return requested;
+}
+export function xaiToolsForPrompt(prompt){
+ const text=String(prompt||"");
+ const tools=[];
+ if(/\b(cari|telusuri|riset|research|search|berita|terbaru|hari ini|saat ini|sumber|referensi|cek internet|web)\b/i.test(text))
+  tools.push({type:"web_search"});
+ if(/\b(x\.com|twitter|tweet|di x|postingan x|akun x|timeline x)\b/i.test(text))
+  tools.push({type:"x_search"});
+ if(/\b(jalankan|eksekusi|execute|run code|simulasikan|simulasi kode|hitung dengan python|analisis csv)\b/i.test(text))
+  tools.push({type:"code_interpreter"});
+ return tools;
+}
+export function xaiSources(data){
+ const rows=[];
+ for(const url of Array.isArray(data?.citations)?data.citations:[]){
+  try{const parsed=new URL(String(url));if(["https:","http:"].includes(parsed.protocol)&&!parsed.username&&!parsed.password)
+   rows.push({title:parsed.hostname.replace(/^www\./,""),url:parsed.href,description:"Sumber pencarian Grok / xAI"});}catch{}
+ }
+ for(const item of Array.isArray(data?.output)?data.output:[]){
+  for(const block of Array.isArray(item?.content)?item.content:[]){
+   for(const annotation of Array.isArray(block?.annotations)?block.annotations:[]){
+    if(annotation?.type!=="url_citation")continue;
+    try{const parsed=new URL(String(annotation.url));if(["https:","http:"].includes(parsed.protocol)&&!parsed.username&&!parsed.password)
+     rows.push({title:String(annotation.title||parsed.hostname).slice(0,120),url:parsed.href,description:"Kutipan sumber dari Grok / xAI"});}catch{}
+   }
+  }
+ }
+ return [...new Map(rows.map(row=>[row.url,row])).values()].slice(0,12);
+}
 export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false,thinking="low",toolUse=false}={}){
  if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const available=providerStatus(env);
- if(!["openai","anthropic","gemini","groq","openrouter"].includes(provider)||!available[provider]){
+ if(!["openai","anthropic","gemini","groq","xai","openrouter"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
  }
  const limit=Math.max(250,Math.min(12000,Number(maxTokens)||1300));
@@ -156,6 +214,26 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openrouter",finishReason:data?.choices?.[0]?.finish_reason||null};
  }
+ if(provider==="xai"){
+  // Official xAI Responses API. Visible conversation history is sent on every
+  // turn with store:false; provider-encrypted reasoning is never exposed or
+  // persisted by ARYANZZ.
+  const model=String(env.XAI_CHAT_MODEL||"grok-4.7");
+  if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
+  const prompt=String(conversation?.at(-1)?.content||"");
+  const tools=toolUse&&env.XAI_TOOLS_ENABLED==="true"?xaiToolsForPrompt(prompt):[];
+  const data=await upstreamJson("https://api.x.ai/v1/responses",String(env.XAI_API_KEY),{},
+   {model,input:clean,max_output_tokens:limit,reasoning:{effort:xaiReasoningEffort(model,thinking)},store:false,
+    ...(tools.length?{tools}:{})},{timeoutMs:90000});
+  const output=Array.isArray(data.output)?data.output:[];
+  const text=String(data.output_text||"").trim()||output.filter(x=>x?.type==="message")
+   .flatMap(x=>Array.isArray(x.content)?x.content:[])
+   .filter(x=>x?.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
+  if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
+  return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"xai",
+   sources:xaiSources(data),reasoningEffort:xaiReasoningEffort(model,thinking),
+   finishReason:data.status==="incomplete"?(data.incomplete_details?.reason||"max_output_tokens"):null};
+ }
  if(provider==="gemini")return runGeminiChat(env,conversation,{system,maxTokens:limit,thinking,toolUse});
  const model=String(env.ANTHROPIC_CHAT_MODEL||"claude-sonnet-4-6");
  if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
@@ -177,7 +255,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
  if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
- const fallbackOrder=["groq","gemini","openrouter","aryanzz","openai","anthropic"];
+ const fallbackOrder=["groq","gemini","xai","openrouter","aryanzz","openai","anthropic"];
  const ordered=[preferred,...fallbackOrder,...configured].filter((x,i,a)=>
   configured.includes(x)&&a.indexOf(x)===i);
  const invoke=async id=>{
@@ -193,7 +271,8 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
   // Cross-review two independently authorized providers, then synthesize one
   // user-facing answer. This is orchestration, not merged model weights.
   const targets=configured.includes("openai")&&configured.includes("gemini")?
-   ["openai","gemini"]:ordered.filter(x=>x!=="aryanzz").slice(0,2);
+   ["openai","gemini"]:configured.includes("anthropic")&&configured.includes("xai")?
+   ["anthropic","xai"]:ordered.filter(x=>x!=="aryanzz").slice(0,2);
   if(targets.length===2){
    const rows=await Promise.allSettled(targets.map(invoke));
    completed=rows.flatMap((row,i)=>row.status==="fulfilled"?[{provider:targets[i],...row.value}]:[]);
@@ -209,7 +288,9 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
          "\\n\\nBuat SATU jawaban final yang akurat. Periksa perbedaan, pertahankan fakta yang didukung sumber, dan sebutkan ketidakpastian. Jangan mengklaim semua model sepakat kalau tidak."}
       ],{system,maxTokens:Math.min(5500,maxTokens),freeOnly:false});
      if(typeof validate==="function"&&!validate(final))throw Object.assign(new Error("AI_SYNTHESIS_INCOMPLETE"),{category:"INFERENCE"});
-     return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false};
+     const sourceRows=[...completed.flatMap(x=>x.sources||[]),...(final.sources||[])];
+     return {...final,provider:"ensemble",contributors:completed.map(x=>x.provider),fallback:false,
+      sources:[...new Map(sourceRows.filter(x=>x?.url).map(x=>[x.url,x])).values()].slice(0,16)};
     }catch(error){ /* Return real answer rather than fabricate a synthesis. */ }
     return {...completed[0],contributors:[completed[0].provider],fallback:true,
       fallbackReason:"SYNTHESIS_UNAVAILABLE"};
