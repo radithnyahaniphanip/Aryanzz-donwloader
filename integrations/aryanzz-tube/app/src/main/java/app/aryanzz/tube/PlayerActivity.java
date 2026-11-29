@@ -151,7 +151,7 @@ public class PlayerActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -355,7 +355,7 @@ public class PlayerActivity extends Activity {
                 + "<style>html,body,#player{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style>"
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
-                + videoId + "',playerVars:{autoplay:0,playsinline:1,rel:0,controls:1,enablejsapi:1,fs:1,iv_load_policy:3,start:" + resume + ",origin:'" + origin + "'},"
+                + videoId + "',playerVars:{autoplay:1,playsinline:1,rel:0,controls:1,enablejsapi:1,fs:1,iv_load_policy:3,start:" + resume + ",origin:'" + origin + "'},"
                 + "events:{onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}},onError:function(e){try{window.location.href='aryanzzplayer://error?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
     }
