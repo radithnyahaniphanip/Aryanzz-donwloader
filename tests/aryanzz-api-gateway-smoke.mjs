@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {providerStatus,selectChatProvider,callExternalChat,canUseExternal} from "../src/aryanzz-provider-router.js";
-import {createOpenAIImage,configuredOpenAIImage} from "../src/aryanzz-external-image.js";
+import {createOpenAIImage,configuredOpenAIImage,createXaiImage,configuredXaiImage} from "../src/aryanzz-external-image.js";
 import {conversationContext} from "../src/ai-enhancements.js";
 import {manageAryanzzKeys,handleAryanzzPublicAPI} from "../src/aryanzz-api-keys.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -10,8 +10,8 @@ assert.ok(html.includes('id="aryAiSettingsOpen"')&&html.includes('id="aryAiProvi
 assert.ok(ui.includes('provider:"auto"')&&ui.includes('closeGatewaySettings()'),
  "Unified chat must route through auto provider without exposing individual upstreams");
 assert.ok(server.includes('runFederatedChat(env,deepReview?"ensemble":provider,messages')&&entry.includes('handleAryanzzPublicAPI(request,env)'), 'Chat must use authorized federated router; gateway route remains available');
-assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
- "OpenAI image generation must be optional and owner-restricted, never public by default");
+assert.ok(server.includes("createOpenAIImage(env,imagePrompt)")&&server.includes("createXaiImage(env,imagePrompt)")&&server.includes("isGatewayOwner(user)"),
+ "OpenAI and Grok image generation must be optional and owner-restricted, never public by default");
 assert.ok(ui.includes('imageProvider:localVisualOnly?"cloudflare":providerChoice.value'),"Chat image commands should carry provider intent");
 assert.ok(html.includes('value="auto"')&&!html.includes('value="gemini"')&&!html.includes('value="groq"'),
  "Public settings must show a unified automatic provider; backend keeps Gemini/Groq failover");
@@ -96,7 +96,8 @@ class FakeD1 {
 const db=new FakeD1(),env={AUTH_DB:db,AI:{run:async()=>({response:"Jawaban ARYANZZ"})},
  ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"unit_test_openai_secret",
  ANTHROPIC_API_KEY:"unit_test_anthropic_secret",OPENAI_CHAT_MODEL:"gpt-4.1-mini",
- ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6",GEMINI_API_KEY:"unit_test_gemini_secret",GROQ_API_KEY:"unit_test_groq_secret",ARYANZZ_EXTERNAL_IMAGE_ENABLED:"true"};
+ ANTHROPIC_CHAT_MODEL:"claude-sonnet-4-6",GEMINI_API_KEY:"unit_test_gemini_secret",GROQ_API_KEY:"unit_test_groq_secret",
+ XAI_API_KEY:"unit_test_xai_secret",XAI_CHAT_MODEL:"grok-4.7",XAI_IMAGE_ENABLED:"true",ARYANZZ_EXTERNAL_IMAGE_ENABLED:"true"};
 const req=(method="GET",body={},origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/gateway/keys",{
  method,headers:method==="GET"?{}:{"content-type":"application/json",origin},body:method==="GET"?undefined:JSON.stringify(body)
 });
@@ -118,6 +119,10 @@ let calls=[];
 try{
  globalThis.fetch=async (url,options)=>{
   calls.push({url,options});
+  if(url.includes("api.x.ai/v1/responses"))return new Response(JSON.stringify({
+   model:"grok-4.7",output:[{type:"image_generation_call",status:"completed",
+    prompt:"A white cat in a garden",result:Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(280)]).toString("base64")}]
+  }),{status:200,headers:{"content-type":"application/json"}});
   if(url.includes("/v1/images/generations"))return new Response(JSON.stringify({
    model:"gpt-image-2",data:[{b64_json:Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),Buffer.alloc(280)]).toString("base64")}]
   }),{status:200,headers:{"content-type":"application/json"}});
@@ -165,6 +170,16 @@ try{
  assert.equal(JSON.parse(imageCall.options.body).n,1);
  assert.equal(imageCall.options.headers.authorization,"Bearer unit_test_openai_secret");
  await assert.rejects(createOpenAIImage({...env,ARYANZZ_EXTERNAL_IMAGE_ENABLED:"false"},"Kucing"),
+  error=>error.category==="AUTH");
+ assert.equal(configuredXaiImage(env),true);
+ const grokImage=await createXaiImage(env,"Potret Shiro",{aspectRatio:null});
+ assert.equal(grokImage.provider,"xai");assert.equal(grokImage.engine,"grok-4.7");assert.equal(grokImage.format,"png");
+ const grokImageCall=calls.find(x=>x.url.includes("api.x.ai/v1/responses"));
+ assert.equal(grokImageCall.options.headers.authorization,"Bearer unit_test_xai_secret");
+ const grokImageBody=JSON.parse(grokImageCall.options.body);
+ assert.equal(grokImageBody.model,"grok-4.7");assert.equal(grokImageBody.store,false);
+ assert.deepEqual(grokImageBody.tools,[{type:"image_generation",action:"generate"}]);
+ await assert.rejects(createXaiImage({...env,XAI_IMAGE_ENABLED:"false"},"Kucing"),
   error=>error.category==="AUTH");
 
  const clientRequest=(key,model,items=messages)=>new Request("https://aryanzz.test/api/aryanzz/v1/chat/completions",{
