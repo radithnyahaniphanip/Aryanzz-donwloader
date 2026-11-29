@@ -68,3 +68,13 @@ Keamanan: kunci melalui header Bearer; tidak ada query token; tanpa CORS browser
 - `ARYANZZ_PROVIDER_FAILED`: pemanggilan API penyedia gagal; lihat kategori `AUTH`, `MODEL`, `QUOTA`, atau `CAPACITY` tanpa membocorkan kunci.
 
 Jangan mengasumsikan langganan ChatGPT/Claude web sama dengan kredit API developer. API pihak ketiga membutuhkan akun, kredensial, model, kuota dan biaya masing-masing.
+
+## Grok / xAI dan status Dola
+
+Shiro dapat memakai Grok melalui endpoint resmi `POST https://api.x.ai/v1/responses`. Tambahkan Worker Secret `XAI_API_KEY`; opsional atur Worker variable `XAI_CHAT_MODEL=grok-4.7`. Alias API `grok` dan `grox` diarahkan ke provider `xai`. Grok adalah provider berbeda dari GroqCloud.
+
+Built-in tools `web_search`, `x_search`, dan `code_interpreter` hanya digunakan ketika pemilik mengaktifkan Worker variable `XAI_TOOLS_ENABLED=true`, akses akun xAI tersedia, dan tugas memang memerlukan tool tersebut. Tool invocation dapat menambah biaya pada akun xAI di luar Credits ARYANZZ. Atur spending/rate limits pada konsol xAI sebelum mengaktifkannya. Chat Grok memakai `store:false`; riwayat teks yang terlihat dikirim ulang setiap giliran, sedangkan encrypted reasoning provider tidak disimpan atau ditampilkan oleh ARYANZZ.
+
+Dola AI belum dihubungkan: situs resmi menjelaskan fitur produk konsumennya, tetapi dokumentasi developer API publik yang dapat diverifikasi untuk Worker ini belum ditemukan. Jangan memakai endpoint privat, cookie, atau scraping sesi aplikasi. Nama `DOLA_STYLE_PROMPT` di kode adalah prompt gaya/persona, bukan koneksi API Dola.
+
+Dokumentasi xAI: https://docs.x.ai/developers/rest-api-reference/inference/responses · https://docs.x.ai/developers/tools/overview · https://docs.x.ai/developers/tools/citations
