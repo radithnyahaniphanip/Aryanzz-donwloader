@@ -336,9 +336,8 @@ assert_text("Pencarian YouTube")
 # The main screen keeps only Beranda; all other destinations live in Settings.
 tap_desc("Pusat Pengaturan")
 assert_text("Pusat Pengaturan")
-for item in ["Pengaturan", "Nobar"]:
+for item in ["Pengaturan", "Shiro AI", "Nobar"]:
     assert_text(item)
-assert "Shiro AI" not in visible_texts()
 
 tap_text("Pengaturan")
 assert_text("Navigasi aplikasi")
