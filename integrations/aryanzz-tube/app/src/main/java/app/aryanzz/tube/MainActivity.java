@@ -769,6 +769,10 @@ public class MainActivity extends ComponentActivity {
         TextView name = label(title, 12, primaryText(), true);
         name.setGravity(Gravity.CENTER);
         name.setMaxLines(1);
+        name.setContentDescription(title);
+        name.setClickable(true);
+        name.setFocusable(true);
+        name.setOnClickListener(v -> run.run());
         tile.addView(name, lp(-1, 22));
 
         tile.setClickable(true);
