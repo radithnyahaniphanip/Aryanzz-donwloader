@@ -121,7 +121,7 @@ function openModeChooser(open){
 }
 
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
-let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,openrouter:false,ensemble:false},accountProviders=["aryanzz"],ownerGatewayAccess=false,ownerExternalImages=false;
+let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,xai:false,openrouter:false,dola:false,ensemble:false},accountProviders=["aryanzz"],ownerGatewayAccess=false,ownerExternalImages=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
@@ -1652,7 +1652,8 @@ function refreshProviderOptions(){
  const names={auto:"Shiro ARYANZZ · pilih jalur terbaik",aryanzz:"Shiro ARYANZZ · mesin internal",
   openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",
   gemini:"Gemini · Google API",groq:"GroqCloud · Groq API",
-  openrouter:"OpenRouter · model gratis",ensemble:"Gabungan AI · cek silang 2 model"};
+  xai:"Grok · xAI Responses API",openrouter:"OpenRouter · model terkonfigurasi",
+  dola:"Dola AI · belum ada API resmi terverifikasi",ensemble:"Gabungan AI · cek silang 2 model"};
  const actual=accountProviders.filter(x=>providers[x]===true);
  const ensembleAllowed=actual.filter(x=>x!=="aryanzz").length>=2;
  for(const opt of providerChoice.options){
@@ -1666,15 +1667,15 @@ function refreshProviderOptions(){
    !allowed?restrictedLabel:"");
  }
  if(providerChoice.selectedOptions[0]?.disabled)providerChoice.value=providers.auto?"auto":"aryanzz";
- const external=["openai","anthropic","gemini","groq","openrouter"].filter(p=>providers[p]);
- const providerNames=external.map(p=>({openai:"ChatGPT API",anthropic:"Claude",gemini:"Gemini",groq:"GroqCloud",openrouter:"OpenRouter"}[p]));
+ const external=["openai","anthropic","gemini","groq","xai","openrouter"].filter(p=>providers[p]);
+ const providerNames=external.map(p=>({openai:"ChatGPT API",anthropic:"Claude",gemini:"Gemini",groq:"GroqCloud",xai:"Grok / xAI",openrouter:"OpenRouter"}[p]));
  const availability=$("aryAiProviderAvailability");
  if(availability)availability.textContent=providerNames.length?
   "Penyedia dikonfigurasi: "+providerNames.join(", ")+". Aktif untuk akun ini: "+
    actual.filter(x=>x!=="aryanzz").join(", ")+". Mode gabungan memakai 2 model, bukan menggabungkan jaringan saraf.":
-  "API eksternal belum terhubung. Tambahkan API key server untuk Groq, Gemini atau OpenRouter.";
+  "API eksternal belum terhubung. Tambahkan secret provider resmi di Cloudflare Worker.";
  const noteEl=$("aryAiProviderNote");
- if(noteEl)noteEl.textContent="Groq, Gemini, dan OpenRouter bisa dipakai dari paket API gratis bila kunci server tersedia. ChatGPT membutuhkan OpenAI API dan tagihan terpisah. Mode Gabungan membandingkan jawaban dua penyedia. Pembacaan website hanya untuk halaman publik yang dapat diakses.";
+ if(noteEl)noteEl.textContent="Shiro memakai satu identitas dan memilih provider resmi yang benar-benar tersambung. ChatGPT/OpenAI, Claude, Gemini, GroqCloud, Grok/xAI dan OpenRouter memakai API serta tagihan masing-masing. Grok Web Search, X Search dan Code Interpreter hanya aktif setelah XAI_TOOLS_ENABLED diaktifkan pemilik. Dola belum dihubungkan karena dokumentasi developer API resminya belum terverifikasi.";
  const media=$("aryAiExternalImageStatus");
  if(media)media.textContent=ownerExternalImages?
   "Untuk Owner, gambar dapat memakai OpenAI Images. Video, suara dan musik memakai generator media tersendiri.":
