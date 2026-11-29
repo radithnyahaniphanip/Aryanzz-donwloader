@@ -17,15 +17,12 @@ assert.ok(download.includes('setTimeout(()=>{if(runIsCurrent()&&panel.isConnecte
  "Railway HD quality check should be automatic, not an empty button");
 assert.ok(download.includes('const direct=qualityFormats.filter('),
  "Use actual provider formats, never invented 720p/1080p");
-const freeProfile=profileOf("ary22");
-assert.ok(freeProfile);
+assert.equal(profileOf("ary22"),null,"The retired free AI profile must stay unavailable.");
 assert.equal(profileOf("rollz17"),null,"Retired 1.7 must not be available");
 assert.equal(profileOf("early20"),null,"Retired 2.0 must not be available");
-assert.equal(priceForAI(freeProfile,effortOf("basic"),"chat"),0,"Basic is free without a rolling window");
-assert.equal(priceForAI(freeProfile,effortOf("low"),"chat"),1,"Low requires paid access");
-assert.equal(canUseChatEffort(freeProfile,effortOf("low"),{active:false}),false);
-assert.equal(priceForAI(freeProfile,effortOf("medium"),"chat"),2,"Medium uses paid credits");
-assert.equal(priceForAI(freeProfile,effortOf("high"),"chat"),3,"High uses paid credits");
-assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true})'));
-assert.ok(ui.includes("basicFree")&&ui.includes("Dasar gratis"));
-console.log("PASS pasted link MP4 source choice, actual formats, Basic free and paid reasoning access");
+assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1,"Starter chat uses ARYANZZ Credits.");
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false);
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),true);
+assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
+assert.ok(!backend.includes("unmeteredChat")&&!ui.includes("basicFree")&&!ui.includes("Dasar gratis"));
+console.log("PASS pasted link MP4 source choice, real formats, membership-only Shiro and paid reasoning credits");
