@@ -409,8 +409,9 @@ try {
         videoThumbnails: [{ quality: "high", url: "https://invidious.example.test/vi/" + videoId + "/hqdefault.jpg" }]
       }]), { status: 200, headers: { "content-type": "application/json" } });
     }
-    if (/^https:\\/\\/(?:pipedapi(?:-libre)?|piped-api|api\\.piped)\\./i.test(address)
-      || /^https:\\/\\/(?:inv\\.|invidious\\.)/i.test(address)) {
+    if (address.startsWith("https://pipedapi.") || address.startsWith("https://pipedapi-libre.")
+      || address.startsWith("https://piped-api.") || address.startsWith("https://api.piped.")
+      || address.startsWith("https://inv.") || address.startsWith("https://invidious.")) {
       return new Response("Provider unavailable", { status: 503 });
     }
     if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
