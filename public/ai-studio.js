@@ -1678,7 +1678,7 @@ function refreshProviderOptions(){
  if(noteEl)noteEl.textContent="Shiro memakai satu identitas dan memilih provider resmi yang benar-benar tersambung. ChatGPT/OpenAI, Claude, Gemini, GroqCloud, Grok/xAI dan OpenRouter memakai API serta tagihan masing-masing. Grok Web Search, X Search dan Code Interpreter hanya aktif setelah XAI_TOOLS_ENABLED diaktifkan pemilik. Pembuatan gambar Grok memerlukan XAI_IMAGE_ENABLED dan hanya tersedia untuk Owner. Dola belum dihubungkan karena dokumentasi developer API resminya belum terverifikasi.";
  const media=$("aryAiExternalImageStatus");
  if(media)media.textContent=ownerExternalImages?
-  "Untuk Owner, gambar dapat memakai OpenAI Images. Video, suara dan musik memakai generator media tersendiri.":
+  "Untuk Owner, gambar dapat memakai OpenAI Images atau Grok. Video, suara dan musik memakai generator media tersendiri.":
   "Gambar, video, voice MP3 dan musik memakai generator yang benar-benar aktif; penyedia teks tidak otomatis membuat MP4.";
 }
 const gatewayStatus=(text,error=false)=>{
