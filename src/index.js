@@ -3588,7 +3588,7 @@ async function hybridFetchJson(url,parentSignal){
     const abort=()=>controller.abort();
     if(parentSignal){if(parentSignal.aborted)controller.abort();else parentSignal.addEventListener("abort",abort,{once:true});}
     try{
-      const response=await fetch(url,{headers:{accept:"application/json","user-agent":"ARYANZZ/73.6 (public-instance failover)"},signal:controller.signal,cache:"no-store"});
+      const response=await fetch(url,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},signal:controller.signal,cache:"no-store"});
       if(!response.ok){
         const status=response.status;await response.body?.cancel().catch(()=>{});
         if(attempt===0&&[500,502,503,504].includes(status)){await new Promise(resolve=>setTimeout(resolve,300));continue;}
@@ -3628,8 +3628,9 @@ async function currentHybridInvidiousInstances(){
     if(!response.ok)throw new Error("Invidious directory HTTP "+response.status);
     const rows=await response.json();if(!Array.isArray(rows))throw new Error("Invidious directory response invalid");
     const discovered=rows.map(row=>{
-      const raw=Array.isArray(row)?row[0]:row?.uri,meta=Array.isArray(row)?row[1]:row;
-      try{const u=new URL(raw);const unhealthy=u.hostname.toLowerCase()==="yt.chocolatemoo53.com";return !unhealthy&&u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&meta?.api===true&&meta?.cors===true&&!u.hostname.endsWith(".onion")?u.origin:null;}catch{return null;}
+      const meta=Array.isArray(row)?row[1]:row;
+      const raw=Array.isArray(row)?(meta?.uri||row[0]):row?.uri;
+      try{const normalized=/^https:\/\//i.test(String(raw||""))?String(raw):"https://"+String(raw||"");const u=new URL(normalized);const unhealthy=u.hostname.toLowerCase()==="yt.chocolatemoo53.com";return !unhealthy&&u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&meta?.api===true&&meta?.cors===true&&!u.hostname.endsWith(".onion")?u.origin:null;}catch{return null;}
     }).filter(Boolean);
     hybridInvidiousRegistryCache=[...new Set([...discovered,...fallback])].slice(0,20);
   }catch{hybridInvidiousRegistryCache=fallback;}
@@ -3650,9 +3651,11 @@ async function currentHybridInvidiousSearchInstances(){
     if(!response.ok)throw new Error("Invidious search directory HTTP "+response.status);
     const rows=await response.json();if(!Array.isArray(rows))throw new Error("Invidious search directory response invalid");
     const discovered=rows.map(row=>{
-      const raw=Array.isArray(row)?row[0]:row?.uri,meta=Array.isArray(row)?row[1]:row;
+      const meta=Array.isArray(row)?row[1]:row;
+      const raw=Array.isArray(row)?(meta?.uri||row[0]):row?.uri;
       try{
-        const u=new URL(raw);
+        const normalized=/^https:\/\//i.test(String(raw||""))?String(raw):"https://"+String(raw||"");
+        const u=new URL(normalized);
         const safe=u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&u.pathname==="/"&&!u.search&&!u.hash&&!u.hostname.endsWith(".onion");
         const healthy=meta?.api===true&&meta?.monitor?.down!==true&&(!meta?.monitor?.last_status||Number(meta.monitor.last_status)===200);
         return safe&&healthy?u.origin:null;
@@ -4497,8 +4500,12 @@ async function youtubeHomeFeedUncached(request, env = {}){
       // topic one at a time so public mirrors are not flooded with three
       // simultaneous multi-provider fan-outs.
       for(const candidate of candidates){
-        const fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
-        const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+        let fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
+        let results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+        if(!results.length){
+          fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page);
+          results=normalizeHomeResults(fallback?.results,fallback?.provider||"Invidious public search");
+        }
         if(results.length)return {results,query:candidate.query,index:candidate.index,page:fallback?.page||candidate.page,provider:fallback?.provider||"YouTube public instances"};
         if(requestedPage===1){
           const items=await freeYouTubeSearchItems(candidate.query,null,10000);
@@ -4509,8 +4516,12 @@ async function youtubeHomeFeedUncached(request, env = {}){
       return null;
     }
     const hybridAttempts=candidates.map(async candidate=>{
-      const fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
-      const results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+      let fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
+      let results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+      if(!results.length){
+        fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page);
+        results=normalizeHomeResults(fallback?.results,fallback?.provider||"Invidious public search");
+      }
       if(!results.length)throw new Error("No hybrid recommendations for "+candidate.query);
       return {results,query:candidate.query,index:candidate.index,page:fallback?.page||candidate.page,provider:fallback?.provider||"YouTube public instances"};
     });
@@ -5247,6 +5258,38 @@ async function hybridYouTubeSearch(query,page=1){
    }));
   try{return await Promise.any(attempts);}catch{return null;}
 }
+async function youtubeInvidiousHomeSearch(query,page=1){
+  const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
+  const discovered=await currentHybridInvidiousSearchInstances();
+  const instances=[...new Set([...INVIDIOUS_SEARCH_FALLBACK_INSTANCES,...discovered])].slice(0,8);
+  const attempts=instances.map(async instance=>{
+    const endpoint=new URL("/api/v1/search",instance);
+    endpoint.searchParams.set("q",String(query||"").slice(0,160));
+    endpoint.searchParams.set("type","video");
+    endpoint.searchParams.set("page",String(requestedPage));
+    const data=await hybridFetchJson(endpoint.href);
+    const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
+    const results=items.map(item=>{
+      const id=String(item?.videoId||item?.video_id||item?.id||"").match(/[A-Za-z0-9_-]{11}/)?.[0]||"";
+      const title=String(item?.title||item?.name||"").trim().slice(0,220);
+      const duration=Number(item?.lengthSeconds||item?.durationSeconds||item?.duration||0);
+      const thumbnails=Array.isArray(item?.videoThumbnails)?item.videoThumbnails:Array.isArray(item?.thumbnails)?item.thumbnails:[];
+      const thumbnail=String(item?.thumbnail||item?.thumbnail_url||
+        thumbnails.find(x=>x?.quality==="high")?.url||
+        thumbnails.find(x=>x?.quality==="medium")?.url||
+        thumbnails[0]?.url||"");
+      if(!id||!title||!thumbnail.startsWith("https://")||item?.liveNow===true||item?.isUpcoming===true)return null;
+      return {title,url:"https://www.youtube.com/watch?v="+id,thumbnail,
+        channel:String(item?.author||item?.uploader||item?.channel||"").slice(0,120),
+        duration,durationSeconds:duration,kind:"video",isShort:false,platform:"youtube",mediaMode:"video",
+        verified:false,downloadable:false,searchOnly:true,searchProvider:"Invidious public search"};
+    }).filter(item=>item&&isLongFormHomeItem(item));
+    if(!results.length)throw new Error("Invidious returned no verified long-form videos");
+    return {results:results.slice(0,30),query,page:requestedPage,provider:"Invidious public search"};
+  });
+  try{return await Promise.any(attempts);}catch{return null;}
+}
+
 async function freeYouTubeSearchItems(query,queryVariants=null,timeoutMs=18000){
   const variants=Array.isArray(queryVariants)&&queryVariants.length?queryVariants:[query];
   const responses=await Promise.all(variants.slice(0,5).map(async term=>{
@@ -5885,7 +5928,7 @@ const workerHandler = {async fetch(request,env){
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
-  if(url.pathname==="/api/health"&&request.method==="GET")return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,youtubeDownloader:true,youtubeApiKeyConfigured:false,cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api"});
+  if(url.pathname==="/api/health"&&request.method==="GET")return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api"});
   if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
