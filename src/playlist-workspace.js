@@ -358,8 +358,47 @@ async function spotifyPlaylist(ref,env){
   items,hasMore:Number(data.tracks?.total)>items.length,source:"Spotify metadata API",canDownload:false};
 }
 export async function playlistApi(request,env){
- if(request.method!=="GET")return out({ok:false,error:"Metode tidak diizinkan."},405);
  const u=new URL(request.url);
+ if(u.pathname==="/api/music/search"){
+  if(request.method!=="GET")return out({ok:false,error:"Metode tidak diizinkan."},405);
+  const query=text(u.searchParams.get("query"),140);
+  if(query.length<2)return out({ok:false,error:"Masukkan judul lagu minimal 2 karakter."},400);
+  if(!env?.SPOTIFY_CLIENT_ID||!env?.SPOTIFY_CLIENT_SECRET)
+   return out({ok:false,code:"SPOTIFY_API_NOT_CONFIGURED",
+    error:"Pencarian lagu Spotify memerlukan kredensial API resmi yang aktif. Pemutar tautan Spotify tetap tersedia."},503);
+  try{
+   const basic=btoa(String(env.SPOTIFY_CLIENT_ID)+":"+String(env.SPOTIFY_CLIENT_SECRET));
+   const tokenResponse=await fetch("https://accounts.spotify.com/api/token",{
+    method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",authorization:"Basic "+basic},
+    body:"grant_type=client_credentials",signal:AbortSignal.timeout(9000),cache:"no-store",redirect:"error"});
+   if(!tokenResponse.ok)throw Error("Otorisasi katalog Spotify tidak tersedia.");
+   const auth=await tokenResponse.json();
+   if(!auth?.access_token)throw Error("Spotify tidak mengirim token katalog.");
+   const data=await fetched("https://api.spotify.com/v1/search?type=track&limit=20&market=ID&q="+encodeURIComponent(query),
+    10500,{authorization:"Bearer "+auth.access_token});
+   const items=(data.tracks?.items||[]).map(track=>{
+    const id=/^[A-Za-z0-9]{22}$/.test(String(track?.id||""))?String(track.id):"";
+    if(!id)return null;
+    const artist=text((track.artists||[]).map(item=>item?.name).filter(Boolean).join(", "),120);
+    const external=String(track.external_urls?.spotify||"");
+    const url=/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]{22}(?:\?.*)?$/i.test(external)
+     ?external.split("?")[0]:"https://open.spotify.com/track/"+id;
+    const artwork=String(track.album?.images?.[0]?.url||"");
+    return {id,title:text(track.name,180),artist,channel:artist,url,
+     embedUrl:"https://open.spotify.com/embed/track/"+id,
+     thumbnail:/^https:\/\//i.test(artwork)?artwork.slice(0,550):null,
+     duration:Number.isFinite(Number(track.duration_ms))?Math.round(Number(track.duration_ms)/1000):null,
+     platform:"spotify",mediaMode:"audio",type:"audio",verified:false,downloadable:false,
+     searchOnly:true,canDownload:false};
+   }).filter(item=>item&&item.title);
+   return out({ok:true,query,platform:"spotify",results:items,items,
+    source:"Spotify official Web API",canDownload:false,mp3ExportFromSpotify:false});
+  }catch(error){
+   return out({ok:false,code:"SPOTIFY_SEARCH_UNAVAILABLE",
+    error:"Katalog lagu Spotify sedang tidak dapat diakses. Coba lagi nanti atau tempel tautan Spotify resmi."},502);
+  }
+ }
+ if(request.method!=="GET")return out({ok:false,error:"Metode tidak diizinkan."},405);
  if(u.pathname==="/api/playlist/status"){
   const youtubeApiConfigured=Boolean(env?.YOUTUBE_DATA_API_KEY);
   const spotifyApiConfigured=Boolean(env?.SPOTIFY_CLIENT_ID&&env?.SPOTIFY_CLIENT_SECRET);
