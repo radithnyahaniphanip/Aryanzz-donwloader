@@ -40,12 +40,12 @@ if(process.env.ARYANZZ_LIVE_AUTH_QA==="yes"){
   const password="QA!"+randomBytes(16).toString("hex")+"zZ";
   const claim=await request("/api/auth/guest/claim","POST",{fullName:"ARYANZZ AI QA TEST",password,passwordConfirm:password});
   assert.equal(claim.status,200);assert.equal(claim.data.user.role,"member");assert.equal(claim.data.user.id,guest.data.user.id);claimed=true;
-  for(const profile of AI_PROFILES.filter(p=>p.freeChat)){
-   const result=await request("/api/ai/chat","POST",{message:"Jelaskan manfaat membaca buku dalam dua kalimat.",model:profile.id,effort:"basic",provider:"auto"});
-   const ok=result.status===200&&!!result.data.message?.content&&result.data.spent===0&&!!result.data.threadId;
-   console.log("LIVE BASIC CHAT",profile.id,"HTTP",result.status,ok?"PASS":"FAIL","provider",String(result.data.provider||"none"),"code",String(result.data.code||"none"));
-   if(!ok)failures++;
-  }
+  const gate=await request("/api/ai/chat","POST",{
+   message:"Jelaskan manfaat membaca buku dalam dua kalimat.",model:"topux",effort:"low",provider:"auto"
+  });
+  const gateOk=gate.status===403&&gate.data.code==="AI_MEMBERSHIP_REQUIRED";
+  console.log("LIVE SHIRO MEMBERSHIP GATE","HTTP",gate.status,gateOk?"PASS":"FAIL","code",String(gate.data.code||"none"));
+  if(!gateOk)failures++;
  }catch{console.log("LIVE BASIC CHAT: synthetic signup or chat probe failed.");failures++;}
  finally{
   if(claimed)try{
@@ -56,5 +56,5 @@ if(process.env.ARYANZZ_LIVE_AUTH_QA==="yes"){
    assert.equal(done.status,200);assert.equal(done.data.deleted,true);console.log("LIVE QA synthetic account cleanup PASS");
   }catch{console.log("LIVE QA cleanup not confirmed; owner may need to remove the labeled synthetic account.");failures++;}
  }
-}else console.log("LIVE BASIC CHAT SKIPPED: synthetic account creation not enabled.");
+}else console.log("LIVE SHIRO MEMBERSHIP GATE SKIPPED: synthetic account creation not enabled.");
 if(failures)process.exitCode=1;
