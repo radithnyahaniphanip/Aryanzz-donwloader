@@ -8,6 +8,7 @@ const html=read("public/index.html");
 const front=read("public/ai-studio.js");
 const css=read("public/ai-studio.css");
 const navigation=read("public/workspace-navigation.js");
+const avatarStudio=read("public/studio-avatar-language.js");
 
 assert.ok(persona.includes('export const SHIRO_PERSONA_PROMPT='),"Shiro needs one shared server-side identity prompt.");
 assert.ok(persona.includes("identitas asisten AI utama")&&persona.includes("Shiro ARYANZZ"),"Shiro must be the single assistant identity.");
@@ -24,6 +25,10 @@ assert.ok(html.includes("Rendah · 60%")&&html.includes("Astra Max · 100%"),"In
 assert.ok(html.includes('id="aryAvatarApplyShiro"')&&front.includes('aryanzz:shiro-avatar-selected'),"The local Avatar Studio must be able to create and apply Shiro's avatar.");
 assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perangkat ini"),"Avatar storage scope must be transparent.");
 assert.ok(front.includes('aryanzz-shiro-avatar-v1')&&front.includes("createImageBitmap(file)"),"Shiro avatar upload must be resized before local storage.");
+assert.ok(html.includes('id="aryAvatarAiCreate"')&&html.includes('id="aryAvatarAiStyle"')&&html.includes('id="aryAvatarAiPrompt"'),"Avatar Studio must expose a dedicated AI portrait workflow.");
+assert.ok(avatarStudio.includes('modeField.value="image"')&&avatarStudio.includes('promptField.dispatchEvent(new Event("input"')&&avatarStudio.includes('aryanzzShowPanel?.("aiStudio")'),"Avatar Studio must prepare an image-generation prompt in the existing Shiro composer without bypassing its send and credit flow.");
+assert.ok(front.includes("function appendShiroAvatarApplyButton")&&front.includes("Jadikan foto profil Shiro")&&front.includes("encodeShiroAvatar(file)"),"A generated image must be explicitly resized and applied to Shiro's local profile only after user confirmation.");
+assert.ok(css.includes(".ary-ai-avatar-apply")&&css.includes(".ary-avatar-ai-create"),"AI avatar controls and result action need dedicated responsive styling.");
 assert.ok(front.includes('name.textContent=role==="user"?"Kamu":"✦ Shiro ARYANZZ"'),"Assistant messages must carry Shiro's visible identity.");
 assert.ok(css.includes(".ary-ai-mark.has-custom-avatar")&&css.includes(".ary-ai-avatar-settings"),"Avatar preview and controls must have dedicated responsive styling.");
 console.log("PASS Shiro persona, unified chat identity, local avatar upload/reset, and honest capability claims.");
