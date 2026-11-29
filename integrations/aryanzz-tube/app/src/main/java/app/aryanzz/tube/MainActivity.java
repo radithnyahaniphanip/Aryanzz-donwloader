@@ -162,6 +162,7 @@ public class MainActivity extends ComponentActivity {
     private TextView settingsMenuButton;
     private EditText searchInput;
     private String currentTab = "home";
+    private String shortsReturnTab = "home";
     private String accessToken;
     private Account connectedAccount;
     private String channelTitle = "";
@@ -676,6 +677,9 @@ public class MainActivity extends ComponentActivity {
             studioMotionAnimator = null;
         }
         String previousTab = currentTab;
+        if ("shorts".equals(tab)) {
+            shortsReturnTab = ("settings".equals(previousTab) || "hub".equals(previousTab)) ? "hub" : "home";
+        }
         if ("home".equals(tab) && !"home".equals(previousTab)) {
             activeSearchQuery = "";
             videos.clear();
@@ -4112,7 +4116,8 @@ public class MainActivity extends ComponentActivity {
 
     @Override public void onBackPressed() {
         if ("shorts".equals(currentTab)) {
-            openHome();
+            if ("hub".equals(shortsReturnTab)) renderTab("hub");
+            else openHome();
         } else if ("home".equals(currentTab)) {
             if (!activeSearchQuery.isEmpty()) openHome();
             else super.onBackPressed();
