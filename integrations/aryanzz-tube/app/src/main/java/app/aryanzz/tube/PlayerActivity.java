@@ -486,6 +486,8 @@ public class PlayerActivity extends Activity {
             for (String level : levels) {
                 String label;
                 switch (level) {
+                    case "hd4320": label = "8K · 4320p"; break;
+                    case "hd2880": label = "5K · 2880p"; break;
                     case "hd2160": label = "4K · 2160p"; break;
                     case "hd1440": label = "2K · 1440p"; break;
                     case "hd1080": label = "Full HD · 1080p"; break;
