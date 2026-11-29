@@ -305,10 +305,13 @@ export function capabilityCatalog(env={}){
  const chat=ai||external;
  const web=typeof env.AI?.websearch==="function"||
   (env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&env.XAI_TOOLS_ENABLED==="true"&&!!String(env.XAI_API_KEY||"").trim());
+ const image=ai||
+  (env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&env.XAI_IMAGE_ENABLED==="true"&&!!String(env.XAI_API_KEY||"").trim())||
+  (env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&!!String(env.OPENAI_API_KEY||"").trim());
  return definitions.map(([id,name,kind,description,prompt])=>{
   let status=kind==="planned"?"planned":kind==="partial"?"partial":kind==="local"?"implemented":
    kind==="chat"?(chat?"configured":"unconfigured"):kind==="web"?(web?"configured":"unconfigured"):
-   kind==="vision"||kind==="image"?(ai?"configured":"unconfigured"):"unconfigured";
+   kind==="vision"?(ai?"configured":"unconfigured"):kind==="image"?(image?"configured":"unconfigured"):"unconfigured";
   return {id,name,kind,description,prompt,status,requiresAccess:kind==="chat"||kind==="image"||kind==="vision"||kind==="web",liveVerified:false};
  });
 }
