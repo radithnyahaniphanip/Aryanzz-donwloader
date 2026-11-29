@@ -64,8 +64,8 @@ footer{margin-top:24px;color:#829ab4;font-size:10px;text-align:center}
    <span class="pill">Pemutar dalam aplikasi</span>
   </div>
   <div class="actions">
-   <a class="btn primary" id="downloadApk" href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk" rel="noopener noreferrer">↓ Unduh APK terbaru</a>
-   <a class="btn secondary" href="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases" rel="noopener noreferrer">Riwayat versi</a>
+   <a class="btn primary" id="downloadApk" href="/api/tube/apk">↓ Unduh APK terbaru</a>
+   <a class="btn secondary" href="/">Kembali ke ARYANZZ</a>
   </div>
   <p class="status" id="releaseStatus" role="status" aria-live="polite">Menghubungkan ke informasi rilis resmi.</p>
  </section>
@@ -89,7 +89,7 @@ footer{margin-top:24px;color:#829ab4;font-size:10px;text-align:center}
 </main>
 <script>
 (()=>{"use strict";
- const fallback="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk";
+ const fallback="/api/tube/apk";
  const version=document.getElementById("releaseVersion");
  const status=document.getElementById("releaseStatus");
  const download=document.getElementById("downloadApk");
@@ -97,13 +97,13 @@ footer{margin-top:24px;color:#829ab4;font-size:10px;text-align:center}
   .then(response=>response.ok?response.json():Promise.reject(new Error("release unavailable")))
   .then(data=>{
    if(!data?.ok||!data.available||!Number.isFinite(Number(data.versionCode)))throw new Error("release unavailable");
-   const url=new URL(String(data.apkUrl||fallback),location.href);
-   if(url.protocol!=="https:"||url.hostname!=="github.com"||!url.pathname.includes("/releases/download/"))throw new Error("invalid release URL");
+   const url=new URL(String(data.downloadUrl||fallback),location.href);
+   if(url.origin!==location.origin||url.pathname!=="/api/tube/apk")throw new Error("invalid release URL");
    download.href=url.href;
    version.textContent=String(data.versionName||("ARYANZZ Tube "+data.versionCode));
-   status.textContent="Rilis resmi tersedia"+(data.publishedAt?" · "+new Date(data.publishedAt).toLocaleDateString("id-ID"):"")+". Unduhan diarahkan ke GitHub Releases.";
+   status.textContent="Rilis resmi tersedia"+(data.publishedAt?" · "+new Date(data.publishedAt).toLocaleDateString("id-ID"):"")+". Unduhan disajikan langsung melalui server ARYANZZ.";
   })
-  .catch(()=>{version.textContent="Versi stabil terbaru";status.textContent="Informasi versi dinamis belum tersedia. Tautan unduhan tetap mengarah ke rilis resmi terbaru.";download.href=fallback;});
+  .catch(()=>{version.textContent="Versi stabil terbaru";status.textContent="Informasi versi dinamis belum tersedia. Tautan unduhan langsung ARYANZZ tetap tersedia."download.href=fallback;});
 })();
 </script>
 </body>
