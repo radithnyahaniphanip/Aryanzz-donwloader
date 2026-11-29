@@ -257,8 +257,10 @@ assert.ok(app.includes('addHubTile(first, "⚙", "Pengaturan"')
   && app.includes('tile.setContentDescription(title)'),
   "The central hub must keep Shiro AI accessible without adding clutter to the main navigation");
 assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");')
+  && app.includes('shortsReturnTab = ("settings".equals(previousTab) || "hub".equals(previousTab)) ? "hub" : "home";')
+  && app.includes('if ("hub".equals(shortsReturnTab)) renderTab("hub");')
   && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
-  "Back navigation must return feature pages to the central hub and Home navigation must clear active searches");
+  "Back navigation must return Shorts to the screen that launched it and keep the central hub reachable");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
