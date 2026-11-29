@@ -78,8 +78,7 @@ assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes(
  "Suspension must be appealable by authenticated admin with an audit record");
 assert.ok(qaAiEligible(QA_AI_ACCOUNT_ID,Date.parse("2026-11-30T04:00:00+07:00")));
 assert.ok(!qaAiEligible(QA_AI_ACCOUNT_ID,QA_AI_END));
-// The short-term owner trial uses WIB (UTC+7); UTC midnight is 07:00 WIB.
-// The next 900 virtual credits must become available precisely at 00:00 WIB.
+// The one-time trial balance is fixed for the whole trial; feature quotas reset daily at 00:00 WIB.
 assert.equal(qaAiDayKey(Date.parse("2026-11-23T23:59:59+07:00")),"2026-11-23");
 assert.equal(qaAiDayKey(Date.parse("2026-11-24T00:00:00+07:00")),"2026-11-24");
 assert.equal(qaAiDayKey(Date.parse("2026-11-24T07:00:00+07:00")),"2026-11-24");
