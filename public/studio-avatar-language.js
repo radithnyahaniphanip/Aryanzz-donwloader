@@ -205,7 +205,7 @@
     const accessoryText=accessory?.selectedOptions?.[0]?.textContent||"Tanpa aksesori";
     const accent=tone?.value||"#6d5df5";
     const imagePrompt=[
-      "Create one original square 1:1 profile portrait for Shiro ARYANZZ, a fictional virtual AI assistant character. The portrait should feel warm, approachable and expressive like a polished human-facing digital companion, while remaining clearly an original fictional character.",
+      "Create one original profile portrait for Shiro ARYANZZ, a fictional virtual AI assistant character. The portrait should feel warm, approachable and expressive like a polished human-facing digital companion, while remaining clearly an original fictional character. Compose it for a clean profile crop.",
       "Visual style: "+visualStyle+".",
       "Composition: centered head-and-shoulders portrait, one face only, direct gentle eye contact, natural facial detail, balanced framing, clean uncluttered background, premium studio lighting and crisp professional finish.",
       "Color direction: deep midnight navy with cyan accents and restrained violet highlights; use "+accent+" as a subtle accent color.",
