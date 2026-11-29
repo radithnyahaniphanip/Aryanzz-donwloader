@@ -102,7 +102,7 @@ try{
  assert.equal(secondInput.at(-1).content,"Cari juga update terbaru di X hari ini");
  const roundTrip=xaiHistoryAfterResponse(secondInput,{output:[{type:"reasoning",encrypted_content:"second-encrypted"}]});
  assert.equal(roundTrip.at(-1).encrypted_content,"second-encrypted");
- const secondGrok=await callExternalChat(env,"xai",secondConversation,{system:"Instruksi terbaru.",maxTokens:700,freeOnly:false,thinking:"high",providerContext:grok.providerContext});
+ const secondGrok=await callExternalChat(env,"xai",secondConversation,{system:"Instruksi terbaru.",maxTokens:700,freeOnly:false,thinking:"high",toolUse:true,providerContext:grok.providerContext});
  assert.equal(secondGrok.provider,"xai");
  const secondRequest=calls.filter(c=>c.url.includes("api.x.ai/v1/responses")).at(-1);
  assert.ok(secondRequest.body.input.some(item=>item.type==="reasoning"&&item.encrypted_content==="opaque-encrypted-reasoning"),
