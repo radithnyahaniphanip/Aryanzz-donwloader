@@ -78,3 +78,7 @@ Built-in tools `web_search`, `x_search`, dan `code_interpreter` hanya digunakan 
 Dola AI belum dihubungkan: situs resmi menjelaskan fitur produk konsumennya, tetapi dokumentasi developer API publik yang dapat diverifikasi untuk Worker ini belum ditemukan. Jangan memakai endpoint privat, cookie, atau scraping sesi aplikasi. Nama `DOLA_STYLE_PROMPT` di kode adalah prompt gaya/persona, bukan koneksi API Dola.
 
 Dokumentasi xAI: https://docs.x.ai/developers/rest-api-reference/inference/responses · https://docs.x.ai/developers/tools/overview · https://docs.x.ai/developers/tools/citations
+
+## Grok image generation
+
+Shiro also supports the official `image_generation` tool in xAI Responses API for text-to-image requests without reference images. Enable it only after the Owner has configured `XAI_API_KEY` and Worker variable `XAI_IMAGE_ENABLED=true`. This route is Owner-only, keeps the existing moderation, membership, Credits and output-delivery checks, and sends `store:false`. Model selection uses `XAI_IMAGE_MODEL`, then `XAI_CHAT_MODEL`, then `grok-4.7`. Image tool usage may add xAI API charges separate from ARYANZZ Credits. Requested ratios are expressed in the prompt; dimensions are not claimed as verified unless the returned file is actually inspected.
