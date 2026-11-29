@@ -116,6 +116,9 @@ assert.match(safeKnowledge,/Shiro ARYANZZ/);
 assert.doesNotMatch(safeKnowledge,/OpenAI|Anthropic|Gemini|Claude|Groq|OpenRouter|GPT-[\w.-]+|Cloudflare Workers/i,
  "Chat self-knowledge must not disclose serving provider or engine names.");
 assert.match(directCapabilityAnswer("siapa kamu"),/Shiro ARYANZZ/);
+const capabilityAnswer=directCapabilityAnswer("kamu bisa apa");
+assert.match(capabilityAnswer,/80% sampai 400%/);
+assert.doesNotMatch(capabilityAnswer,/60% sampai 100%/);
 
 const backend=read("src/ai-studio.js");
 const persona=read("src/ai-persona-security.js");
