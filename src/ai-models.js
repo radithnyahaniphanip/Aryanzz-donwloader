@@ -1,12 +1,10 @@
 /*
- * ARYANZZ models are branded product profiles backed by actual Cloudflare models,
- * not separately trained proprietary networks. Availability and billing depend on
- * the owner's Cloudflare account. The model is picked on the SERVER.
- *
- * Model access depends on BOTH billing period and membership tier. Higher
- * paid plans retain access to lower models; free chat uses ARYANZZ 2.2 Basic.
+ * Shiro ARYANZZ is the single public assistant identity. Paid membership plans
+ * select an internal execution profile; users do not select separate branded AIs.
+ * All inference and media access remains subject to configured providers,
+ * verified entitlements, quotas and ARYANZZ Credits.
  */
-export const BASIC_EFFORT=Object.freeze({id:"basic",label:"Dasar (Gratis)",factor:1,output:650,steps:4,detail:"Percakapan dasar, tanpa tingkat penalaran berbayar"});
+export const BASIC_EFFORT=null;
 export const AI_EFFORTS=Object.freeze([
  {id:"low",label:"Rendah",factor:1,output:950,steps:5,detail:"Cepat, ringkas dan hemat"},
  {id:"medium",label:"Medium",factor:2,output:1550,steps:6,detail:"Lebih lengkap dengan contoh"},
@@ -22,71 +20,54 @@ export const AI_PLAN_MODELS=Object.freeze({
  monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
  yearly:Object.freeze({starter:"astrarail",pro:"zouxultra",ultra:"throxfolr",max:"hourfix"})
 });
-const tierForProfile=(id,period)=>{
- if(period==="free")return "free";
- return Object.keys(AI_PLAN_MODELS[period]||{}).find(t=>AI_PLAN_MODELS[period][t]===id)||"max";
-};
+const tierForProfile=(id,period)=>Object.keys(AI_PLAN_MODELS[period]||{}).find(t=>AI_PLAN_MODELS[period][t]===id)||"max";
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
  Object.freeze({id,name,minPeriod,minTier:tierForProfile(id,minPeriod),chatBase,imageBase,engine,description,...opts});
-// Basic chat is free; advanced efforts require active membership and credits.
-export const UNMETERED_CHAT_MODELS=Object.freeze(["ary22"]);
-export const isUnmeteredChatProfile=profile=>UNMETERED_CHAT_MODELS.includes(typeof profile==="string"?profile:profile?.id);
+// Compatibility exports are intentionally empty: there is no public free AI profile.
+export const UNMETERED_CHAT_MODELS=Object.freeze([]);
+export const isUnmeteredChatProfile=()=>false;
 export const AI_PROFILES=Object.freeze([
- create("ary22","ARYANZZ 2.2","free",1,5,"@cf/openai/gpt-oss-20b",
-  "Satu model Dasar gratis untuk chat, curhat, terjemahan, belajar, ide, ringkasan, analisis ringan, kode dan dokumen singkat. Penalaran lanjutan serta media memakai hak akses dan Credits.",{freeChat:true}),
- create("topux","ARYANZZ 2.4 Topux","weekly",1,5,"@cf/zai-org/glm-4.7-flash",
-  "Model cepat dan hemat untuk pertanyaan umum dan percakapan bahasa Indonesia"),
- create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it",
-  "Analisis umum, belajar dan perencanaan"),
- create("ox30","ARYANZZ 3.0 OX","weekly",3,9,"@cf/openai/gpt-oss-20b",
-  "Pemrograman sehari-hari dan penjelasan bertahap"),
- create("tirl36","ARYANZZ 3.6 Tirl","weekly",4,11,"@cf/qwen/qwen3.8-27b",
-  "Pemecahan masalah dan tugas kode yang lebih rumit"),
- create("throls37","ARYANZZ 3.7 Throls Pro","monthly",5,14,"@cf/openai/gpt-oss-120b",
-  "Penalaran panjang, riset dan coding lanjutan",{twoPass:true}),
- create("astrail40","ARYANZZ 4.0 Astrail","monthly",6,17,"@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-  "Perencanaan proyek, analisis data dan penjelasan terstruktur",{twoPass:true}),
- create("ultra44","ARYANZZ 4.4 Ultra","monthly",7,20,"@cf/zai-org/glm-5.3",
-  "Tugas multi-tahap dan pemrograman tingkat lanjut",{twoPass:true}),
- create("hxultra49","ARYANZZ 4.9 HX Ultra","monthly",9,24,"@cf/openai/gpt-oss-120b",
-  "Audit solusi dan pemeriksaan konsistensi",{twoPass:true,review:true}),
- create("astrarail","ARYANZZ Astra Rail","yearly",15,34,"@cf/zai-org/glm-5.3",
-  "Tingkat unggulan untuk sintesis riset, coding dan penalaran",{twoPass:true,review:true,
-   specialty:"Gabungkan analisis teknis, pengujian asumsi, dan rencana aksi yang dapat diperiksa; utamakan akurasi daripada panjang."}),
- create("zouxultra","ARYANZZ Zoux Ultra","yearly",12,30,"@cf/openai/gpt-oss-120b",
-  "Audit dan peningkatan keamanan sistem yang kamu miliki",{twoPass:true,review:true,
-   specialty:"Fokus pertahanan siber berizin: threat modeling, hardening, kontrol akses, audit, logging, secure coding dan mitigasi. Jangan mengklaim sudah menjalankan pemindaian."}),
- create("throxfolr","ARYANZZ Throx Folr","yearly",13,32,"@cf/zai-org/glm-5.3",
-  "Perancangan game, arsitektur dan kode tingkat lanjut",{twoPass:true,review:true,
-   specialty:"Beri rancangan software/game lengkap: arsitektur, file, dependensi, pengujian, performa, aksesibilitas dan langkah build. Jangan mengklaim berkas telah dieksekusi bila belum."}),
- create("hourfix","ARYANZZ Hour Fix","yearly",14,33,"@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-  "Penalaran mendalam dan pemeriksaan alternatif",{twoPass:true,review:true,
-   specialty:"Kerjakan masalah sulit dengan memeriksa bukti, menguji alternatif dan mengungkap ketidakpastian; jangan memberi kesan tahu sesuatu yang belum diverifikasi."})
+ create("topux","ARYANZZ 2.4 Topux","weekly",1,5,"@cf/zai-org/glm-4.7-flash","Internal execution profile for fast everyday tasks"),
+ create("arzrall","ARYANZZ 2.7 Arzrall","weekly",2,7,"@cf/google/gemma-4-26b-a4b-it","Internal execution profile for analysis, learning and planning"),
+ create("ox30","ARYANZZ 3.0 OX","weekly",3,9,"@cf/openai/gpt-oss-20b","Internal execution profile for everyday programming and explanations"),
+ create("tirl36","ARYANZZ 3.6 Tirl","weekly",4,11,"@cf/qwen/qwen3.8-27b","Internal execution profile for harder problem solving and code"),
+ create("throls37","ARYANZZ 3.7 Throls Pro","monthly",5,14,"@cf/openai/gpt-oss-120b","Internal execution profile for long reasoning, research and advanced coding",{twoPass:true}),
+ create("astrail40","ARYANZZ 4.0 Astrail","monthly",6,17,"@cf/deepseek-ai/deepseek-v4.1-flash-1017","Internal execution profile for project planning and data analysis",{twoPass:true}),
+ create("ultra44","ARYANZZ 4.4 Ultra","monthly",7,20,"@cf/zai-org/glm-5.3","Internal execution profile for multi-stage tasks and advanced programming",{twoPass:true}),
+ create("hxultra49","ARYANZZ 4.9 HX Ultra","monthly",9,24,"@cf/openai/gpt-oss-120b","Internal execution profile for audits and consistency checks",{twoPass:true,review:true}),
+ create("astrarail","ARYANZZ Astra Rail","yearly",15,34,"@cf/zai-org/glm-5.3","Internal execution profile for research synthesis and advanced reasoning",{twoPass:true,review:true,specialty:"Gabungkan analisis teknis, pengujian asumsi, dan rencana aksi yang dapat diperiksa; utamakan akurasi daripada panjang."}),
+ create("zouxultra","ARYANZZ Zoux Ultra","yearly",12,30,"@cf/openai/gpt-oss-120b","Internal execution profile for authorized security review",{twoPass:true,review:true,specialty:"Fokus pertahanan siber berizin: threat modeling, hardening, kontrol akses, audit, logging, secure coding dan mitigasi. Jangan mengklaim sudah menjalankan pemindaian."}),
+ create("throxfolr","ARYANZZ Throx Folr","yearly",13,32,"@cf/zai-org/glm-5.3","Internal execution profile for game architecture and advanced code",{twoPass:true,review:true,specialty:"Beri rancangan software/game lengkap: arsitektur, file, dependensi, pengujian, performa, aksesibilitas dan langkah build. Jangan mengklaim berkas telah dieksekusi bila belum."}),
+ create("hourfix","ARYANZZ Hour Fix","yearly",14,33,"@cf/deepseek-ai/deepseek-v4.1-flash-1017","Internal execution profile for deep reasoning and alternative checks",{twoPass:true,review:true,specialty:"Kerjakan masalah sulit dengan memeriksa bukti, menguji alternatif dan mengungkap ketidakpastian; jangan memberi kesan tahu sesuatu yang belum diverifikasi."})
 ]);
 const MODEL_ALIASES=Object.freeze({
  topus:"topux",ox:"ox30",throls:"throls37",astrail:"astrail40","opus-extreme":"astrarail"
 });
-export const rankOf=tier=>({free:0,starter:1,pro:2,ultra:3,max:4})[tier]??0;
-export const periodRankOf=period=>({free:0,weekly:1,monthly:2,yearly:3})[period]??0;
+export const rankOf=tier=>({starter:1,pro:2,ultra:3,max:4})[tier]??0;
+export const periodRankOf=period=>({weekly:1,monthly:2,yearly:3})[period]??0;
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
-export const effortOf=id=>id==="basic"?BASIC_EFFORT:AI_EFFORTS.find(e=>e.id===id)||null;
+export const effortOf=id=>AI_EFFORTS.find(e=>e.id===id)||null;
 export function canUseChatEffort(profile,effort,entitlement={}){
- return canUseProfile(profile,entitlement)&&!!effort&&(effort.id==="basic"?isUnmeteredChatProfile(profile):entitlement.active===true);
+ return canUseProfile(profile,entitlement)&&!!effort&&effort.id!=="basic"&&entitlement.active===true;
 }
 export function canUseProfile(profile,entitlement={}){
- if(!profile)return false;
- if(profile.minPeriod==="free")return true;
- return entitlement?.active===true&&
-  periodRankOf(entitlement.period)>=periodRankOf(profile.minPeriod)&&
+ if(!profile||entitlement?.active!==true)return false;
+ return periodRankOf(entitlement.period)>=periodRankOf(profile.minPeriod)&&
   (periodRankOf(entitlement.period)>periodRankOf(profile.minPeriod)||
    rankOf(entitlement.tier)>=rankOf(profile.minTier));
 }
-// Access is cumulative across periods: yearly includes monthly & weekly, with
-// the member's tier enforced within the current (highest) period only.
 export function featuredAiProfile(entitlement={}){
- const period=entitlement?.active?entitlement.period:null;
- const tier=entitlement?.tier;
- return AI_PLAN_MODELS[period]?.[tier]||"ary22";
+ if(entitlement?.active!==true)return null;
+ return AI_PLAN_MODELS[entitlement.period]?.[entitlement.tier]||null;
+}
+export function autoEffortForTask(text,{hasFile=false,codeTask=false,quickTask=false,deep=false}={}){
+ const q=String(text||"");
+ if(quickTask)return effortOf("low");
+ if(codeTask||hasFile||/\b(?:proyek penuh|full project|arsitektur|refactor total|audit menyeluruh|analisis mendalam|deep research|tesis|disertasi|debugging kompleks|gabungkan seluruh kode)\b/i.test(q))return effortOf("astra-max");
+ if(deep||/\b(?:riset mendalam|research|bandingkan secara mendalam|analisis komprehensif|kajian literatur|evaluasi menyeluruh)\b/i.test(q))return effortOf("ultra-extreme");
+ if(/\b(?:analisis|analisa|perbandingan|debug|pemrograman|coding|hitung bertahap|buktikan|evaluasi|sumber akademik)\b/i.test(q))return effortOf("extreme");
+ if(/\b(?:jelaskan|uraikan|rangkuman|ringkas|belajar|tugas|contoh|terjemahkan)\b/i.test(q))return effortOf("high");
+ return effortOf("medium");
 }
 export const VIDEO_AI_CREDITS=Object.freeze({low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60});
 export const videoCostForEffort=effort=>VIDEO_AI_CREDITS[typeof effort==="string"?effort:effort?.id]??null;
@@ -97,41 +78,42 @@ const BUDGET_EFFORT_FACTORS=Object.freeze({
  "hard-extreme":3.7,"ultra-extreme":4.5,"astra-max":5.5
 });
 export function priceForAI(profile,effort,kind){
- if(!profile||!effort)return null;
- if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return null;
+ if(!profile||!effort||effort.id==="basic"||effort.id==="auto")return null;
  const base=kind==="image"?profile.imageBase:profile.chatBase;
- if(kind==="chat"&&isUnmeteredChatProfile(profile)){
-  // Basic is free; all other effort levels require membership and credits.
-  if(effort.id==="basic")return 0;
-  if(effort.id==="low")return 1;
-  const effortIndex=Math.max(1,AI_EFFORTS.findIndex(e=>e.id===effort.id));
-  return Math.min(8,effortIndex+1);
- }
  const index=AI_PROFILES.findIndex(item=>item.id===profile.id);
  const premiumStart=AI_PROFILES.findIndex(item=>item.id==="hxultra49");
  const affordable=index>=0&&index<premiumStart;
  const factor=affordable?BUDGET_EFFORT_FACTORS[effort.id]:effort.factor;
  const effortIndex=Math.max(0,AI_EFFORTS.findIndex(e=>e.id===effort.id));
- // Even a 1-credit base must rise by at least 1 between effort levels.
  return Math.max(1,Math.ceil(base*(factor??effort.factor)),affordable?base+effortIndex:0);
 }
-export function publicAiCatalog(entitlement={active:false,tier:"free",period:"free"}){
- const state=typeof entitlement==="string"?
-  {tier:entitlement,active:entitlement!=="free",period:entitlement==="free"?"free":"weekly"}:entitlement;
- return {models:AI_PROFILES.map(({engine,twoPass,review,specialty,...p})=>({...p,
-   unlocked:canUseProfile(profileOf(p.id),state)&&(state.active===true||p.freeChat===true),
-   pipeline:review?"Perencanaan + pemeriksaan hasil":twoPass?"Dua tahap":"Satu tahap"})),
-  efforts:[BASIC_EFFORT,...AI_EFFORTS].map(e=>({...e,guide:EFFORT_GUIDE[e.id],unlocked:e.id==="basic"||state.active===true})),guides:AI_PROFILES.flatMap(p=>[BASIC_EFFORT,...AI_EFFORTS].map(e=>modelCapabilityGuide(p,e,state))),costs:AI_PROFILES.flatMap(p=>(p.freeChat?[BASIC_EFFORT,...AI_EFFORTS]:AI_EFFORTS).map(e=>({model:p.id,effort:e.id,
-   chat:priceForAI(p,e,"chat"),image:priceForAI(p,e,"image"),video:videoCostForEffort(e)}))),
-  access:{period:state?.active?state.period:"free",tier:state?.tier||"free",
-   featuredModelId:state.active?featuredAiProfile(state):"ary22",cumulative:true}};
+export function publicAiCatalog(entitlement={active:false,tier:null,period:null}){
+ const state=typeof entitlement==="string"?{tier:null,active:false,period:null}:entitlement;
+ const featured=state?.active?profileOf(featuredAiProfile(state)):null;
+ const publicModel=featured?{
+  id:featured.id,name:"Shiro ARYANZZ",minPeriod:featured.minPeriod,minTier:featured.minTier,
+  description:"Satu asisten AI terpadu. Shiro memilih jalur penalaran dan layanan yang tersedia secara otomatis berdasarkan tugas dan hak akses.",
+  unlocked:true,pipeline:"Orkestrasi otomatis + pemeriksaan silang bila tersedia"
+ }:{
+  id:"shiro",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",
+  description:"Satu asisten AI terpadu yang tersedia dengan membership aktif.",
+  unlocked:false,pipeline:"Membership diperlukan"
+ };
+ return {
+  models:[publicModel],
+  efforts:[{id:"auto",label:"Otomatis",factor:1,output:0,detail:"Shiro menyesuaikan kedalaman penalaran dengan tugas.",unlocked:!!featured}],
+  guides:featured?AI_EFFORTS.map(e=>modelCapabilityGuide(featured,e,state)):[],
+  costs:featured?AI_EFFORTS.map(e=>({model:featured.id,effort:e.id,
+   chat:priceForAI(featured,e,"chat"),image:priceForAI(featured,e,"image"),video:videoCostForEffort(e)})):[],
+  access:{period:state?.active?state.period:null,tier:state?.tier||null,
+   featuredModelId:featured?.id||null,cumulative:true,requiresMembership:!featured,identity:"Shiro ARYANZZ"}
+ };
 }
 // The branded tiers share the real provider models. These budgets are ceilings,
 // not guarantees of output length, upstream quota, or successful verification.
 export const TIER_OUTPUT_CAPS=Object.freeze({throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
 export function tierGenerationBudget(profile,effort,{quickTask=false,codeTask=false}={}){
  if(!profile||!effort)return 0;
- if(effort.id==="basic")return codeTask?1200:1000;
  if(quickTask&&!codeTask)return Math.min(1150,effort.output);
  const cap=TIER_OUTPUT_CAPS[profile.id],rank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
  if(!cap||rank<2)return codeTask?(rank===0?4300:Math.max(5200,effort.output)):Math.min(6200,effort.output);
@@ -150,7 +132,7 @@ export function nativeReasoningOptions(engine,effort,{quickTask=false}={}){
  const id=typeof effort==="string"?effort:effort?.id;
  const rank=AI_EFFORTS.findIndex(e=>e.id===id);
  if(engine==="@cf/deepseek-ai/deepseek-v4.1-flash-1017")
-  return {reasoning_effort:quickTask||id==="basic"?"none":rank<2?"low":rank<5?"high":"max"};
+  return {reasoning_effort:quickTask?"none":rank<2?"low":rank<5?"high":"max"};
  if(engine==="@cf/zai-org/glm-5.3")
   return {reasoning_effort:quickTask||rank<2?"low":rank<5?"high":"max"};
  return {};
@@ -195,7 +177,6 @@ export function classifyReasoningProfile(prompt="",{hasFile=false,codeTask=false
 // Shared plan guidance is descriptive. Never reject an ordinary question by
 // subject or guessed difficulty; enforce only actual entitlement and quotas.
 export const EFFORT_GUIDE=Object.freeze({
- basic:{use:"Chat, curhat, terjemahan, belajar, soal sederhana, ide, ringkasan, kode dan dokumen singkat.",limit:"Keluaran pendek, mesin internal, tanpa peninjauan multi-model berbayar; media tidak otomatis gratis.",next:"low"},
  low:{use:"Tanya jawab praktis, penjelasan ringkas, kode kecil dan perbaikan sederhana.",limit:"Anggaran rendah; tidak cocok untuk laporan panjang atau audit kompleks.",next:"medium"},
  medium:{use:"Materi dengan contoh, tulisan terstruktur, tabel data, kode menengah.",limit:"Penalaran dan pemeriksaan mendalam masih terbatas.",next:"high"},
  high:{use:"Analisis asumsi, soal bertahap, debugging dan perbandingan solusi.",limit:"Audit lintas provider hanya jika profil, izin dan konfigurasi mendukung.",next:"extreme"},
@@ -205,7 +186,7 @@ export const EFFORT_GUIDE=Object.freeze({
  "astra-max":{use:"Anggaran tertinggi profil terpilih untuk sintesis, penalaran dan proyek sulit.",limit:"Bukan akses tanpa batas; alat yang belum terhubung tetap tidak tersedia.",next:null}
 });
 export function researchPageBudget(effort){
- return ({basic:1,low:1,medium:2,high:2,extreme:3,"hard-extreme":3,"ultra-extreme":4,"astra-max":4})[effort?.id]||1;
+ return ({low:1,medium:2,high:2,extreme:3,"hard-extreme":3,"ultra-extreme":4,"astra-max":4})[effort?.id]||1;
 }
 export function modelCapabilityGuide(profile,effort,entitlement={}){
  if(!profile||!effort)return null;
@@ -215,14 +196,13 @@ export function modelCapabilityGuide(profile,effort,entitlement={}){
  return {model:profile.id,effort:effort.id,allowed,use:guide.use,limit:guide.limit,
   nextEffort:guide.next,chatCredits:priceForAI(profile,effort,"chat"),
   outputBudget:requested,codeBudget:tierGenerationBudget(profile,effort,{codeTask:true}),
-  researchPages:researchPageBudget(effort),requiresMembership:effort.id!=="basic"||!isUnmeteredChatProfile(profile),
+  researchPages:researchPageBudget(effort),requiresMembership:true,
   minimumPlan:{period:profile.minPeriod,tier:profile.minTier},
   mediaSeparate:true,providerDependent:true};
 }
 export function tierUpgradeHint(profile,effort,entitlement){
  if(!profile||!effort)return null;
  if(!canUseProfile(profile,entitlement))return {kind:"membership",period:profile.minPeriod,tier:profile.minTier,model:profile.id,effort:effort.id};
- if(effort.id==="basic"&&!isUnmeteredChatProfile(profile))return {kind:"selection",model:profile.id,effort:"low"};
  if(!canUseChatEffort(profile,effort,entitlement))return {kind:"membership",period:"weekly",tier:"starter",model:profile.id,effort:effort.id};
  return null;
 }
