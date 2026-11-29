@@ -28,7 +28,7 @@ assert.ok(broken.errors.some(x=>/belum lengkap|tidak seimbang/i.test(x)),"Trunca
 assert.ok(FIRST_PARTY_TOOL_DIRECTORY.length>=18);
 assert.equal(toolBrainFor("Buat game HTML lalu build APK").recommendations[0].panel,"codeToApk");
 assert.equal(toolBrainFor("Cek EXIF foto").recommendations[0].panel,"v1LightTools");
-const qaNow=Date.parse("2026-11-23T10:00:00+07:00");
+const qaNow=Date.parse("2026-11-30T10:00:00+07:00");
 function makeDb(){
  const rows=new Map(),key=(sub,day,action)=>[sub,day,action].join("|");
  return {prepare(sql){return {async first(){return {n:3}},bind(...params){return {
