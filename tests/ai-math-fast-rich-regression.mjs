@@ -70,7 +70,7 @@ assert.equal(classifyReasoningProfile("Periksa ini",{hasFile:true}).id,"deep");
 assert.equal(classifyReasoningProfile("Periksa dosis obat",{careful:true}).id,"deep");
 assert.equal(classifyReasoningProfile("Perbaiki kode",{codeTask:true}).id,"deep");
 assert.equal(AI_PROFILES.length,12);assert.equal(AI_EFFORTS.length,7);
-assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
 assert.equal(profileOf("ary22"),null);
 assert.equal(profileOf("rollz17"),null);assert.equal(profileOf("early20"),null);
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1);
