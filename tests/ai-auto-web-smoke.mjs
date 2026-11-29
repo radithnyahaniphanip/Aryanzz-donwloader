@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {shouldAutoSearch,autoLookup,contextualSearchQuery} from "../src/ai-auto-web.js";
 import {AI_PROFILES,publicAiCatalog,canUseProfile,profileOf,effortOf,priceForAI} from "../src/ai-models.js";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-assert.equal(AI_PROFILES.length,13,"13 branded ARYANZZ models including one permanently free chat option");
+assert.equal(AI_PROFILES.length,12,"Twelve paid execution profiles are hidden behind one Shiro identity.");
 assert.equal(shouldAutoSearch("Halo apa kabar?"),false);
 assert.equal(shouldAutoSearch("Buat game JavaScript sederhana"),false);
 assert.equal(shouldAutoSearch("Berita terbaru sepakbola hari ini?"),true);
@@ -21,17 +21,21 @@ assert.equal(absent.searched,false);assert.equal(absent.reason,"WEB_UNAVAILABLE"
 const failed=await autoLookup(async()=>{throw Error("provider_unavailable");},{AI:{websearch:()=>{}}},"Cek harga saat ini");
 assert.equal(failed.searched,false);assert.equal(failed.reason,"WEB_UNAVAILABLE");
 const scenario={
- free:{active:false,tier:"free",period:"free",count:0},
- weekly:{active:true,tier:"starter",period:"weekly",count:1},
- monthly:{active:true,tier:"pro",period:"monthly",count:6},
- yearly:{active:true,tier:"max",period:"yearly",count:12}
+ inactive:{active:false,tier:"free",period:null,featured:null},
+ weekly:{active:true,tier:"starter",period:"weekly",featured:"topux"},
+ monthly:{active:true,tier:"pro",period:"monthly",featured:"astrail40"},
+ yearly:{active:true,tier:"max",period:"yearly",featured:"hourfix"}
 };
 for(const [period,s] of Object.entries(scenario)){
  const catalog=publicAiCatalog(s);
- assert.equal(catalog.models.filter(m=>m.unlocked).length,s.count+1,period+" must expose correct entitlement");
- for(const model of AI_PROFILES)assert.equal(canUseProfile(model,s),catalog.models.find(m=>m.id===model.id).unlocked);
+ assert.equal(catalog.models.length,1,period+" must expose one unified Shiro identity.");
+ assert.equal(catalog.models[0].id,s.featured||"shiro");
+ assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
+ assert.equal(catalog.models[0].unlocked,!!s.featured);
+ assert.equal(catalog.access.featuredModelId,s.featured);
 }
-assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,1,"Expiry must lock premium models but retain the ARYANZZ 2.2 free model");
+assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,0,
+ "Expired membership must lock Shiro; there is no free fallback profile.");
 assert.equal(profileOf("topus").id,"topux");
 assert.equal(profileOf("opus-extreme").id,"astrarail");
 assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"image")<=500,"Largest request fits debit cap");
@@ -43,7 +47,7 @@ assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit
 assert.ok(api.includes("researchLookup(searchCurrentWeb,env,text,effort,prior)"),"Web auto lookup must route into chat");
 assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
 assert.ok(!html.includes("pencarian web opsional"),"Web search is automatic, not an optional manual setting");
-assert.ok(html.includes('id="aryAiAdvancedSummary">2.2 · Dasar'),"Initial AI summary must not advertise locked models");
+assert.ok(html.includes('id="aryAiAdvancedSummary">Shiro ARYANZZ · Otomatis'),"Initial AI summary must show the unified Shiro identity and automatic reasoning.");
 assert.ok(client.includes("www.youtube-nocookie.com/embed/"),"Official YouTube playback must be embedded, not extracted");
 assert.ok(client.includes("https://open.spotify.com/embed/"),"Spotify playback uses official embed");
 assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
@@ -55,7 +59,8 @@ for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSI
  assert.ok(read("wrangler.toml").includes(flag+' = "true"'),flag+" owner opt-in must be enabled");
 }
 assert.ok(api.includes("reserveAiRequest(db,user,membership,cost")&&api.includes("refundFailedAi(charged,reserved)"),"Media requests must reserve eligible account credits and refund failed operations");
-assert.ok(!api.includes("AI_IMAGE_MEMBER_ONLY"),"Activated Free users may use earned welcome credits for images");
+assert.ok(api.includes('const selection=chooseModel(body,membership,{autoEffort:"high"});')&&api.includes("reserveAiRequest(db,user,membership,cost"),"Image generation must require an authorized Shiro membership and debit Credits.");
+assert.ok(!api.includes("unmeteredChat")&&!api.includes("freeMode"),"Image generation must not fall back to free AI access.");
 assert.ok(api.includes("const renderSteps=Math.min(8,"),"FLUX image steps must never exceed 8");
 const tools=read("public/ai-tools-catalog.js");
 for(const id of ["voice-over","social","music","downloads","security","game"]){
@@ -72,7 +77,7 @@ assert.equal(contextualSearchQuery("Jelaskan fotosintesis",priorProduct),"Jelask
 console.log("PASS context-aware public research follow-up and explicit offline preference");
 
 const {researchQueries,researchLookup}=await import("../src/ai-auto-web.js");
-assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"basic"}).length,1);
+assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"low"}).length,1);
 assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"high"}).length,2);
 assert.equal(researchQueries("Riset mendalam tentang energi terbarukan",{id:"astra-max"}).length,3);
 assert.deepEqual(researchQueries("Riset mendalam tentang token rahasia",{id:"astra-max"}),[]);
