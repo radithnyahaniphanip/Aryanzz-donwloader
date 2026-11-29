@@ -29,6 +29,10 @@ assert.deepEqual(actualHeights({formats:[
 assert.deepEqual(actualHeights({formats:[
   {ext:"mp4",height:4320,vcodec:"avc1",acodec:"none"}
 ]}),[],"8K without compatible audio must never be falsely advertised");
+assert.deepEqual(actualHeights({formats:[
+  {ext:"webm",height:2160,vcodec:"vp9",acodec:"none"},
+  {ext:"webm",vcodec:"none",acodec:"opus"}
+]}),[2160],"2K WebM video plus a separate Opus audio stream must be advertised for a real MP4 conversion fallback");
 const app=createYoutubeMp4Service();
 const server=http.createServer(async(req,res)=>{
   const result=await app.handle(req,res,new URL(req.url,"http://localhost"));
@@ -110,12 +114,16 @@ const bridge=read("integrations/scrapr-bridge/server.cjs");
 const docker=read("integrations/scrapr-bridge/Dockerfile");
 const worker=read("src/scrapr-integration.js");
 const client=read("public/downloader.js");
+const mp4Service=read("integrations/scrapr-bridge/youtube-mp4.cjs");
 assert.ok(bridge.includes('createYoutubeMp4Service')&&bridge.includes('path.startsWith("/youtube/mp4/")'));
 assert.ok(docker.includes("yt-dlp")&&docker.includes("ffmpeg")&&docker.includes("youtube-mp4.cjs"));
 assert.ok(worker.includes("handleScraprYoutubeMp4")&&worker.includes('stream=matched[2]==="file"'));
 assert.ok(worker.includes("response.body,{status:response.status"),"Cloudflare should stream file responses, not buffer whole HD MP4");
 assert.ok(worker.includes("YOUTUBE_HD_BUCKETS"),"Rate-limit public metadata and job creation");
 assert.ok(client.includes("addRailwayYoutubeMp4Panel"));
+assert.ok(mp4Service.includes('conversion:"remux"') && mp4Service.includes('conversion:"recode"') &&
+  mp4Service.includes('["--recode-video","mp4"]') && mp4Service.includes('timeout:210000'),
+  "MP4 jobs must try exact-height remux first and then FFmpeg MP4 recoding for incompatible high-resolution codecs");
 assert.ok(client.includes("/api/scrapr/youtube/mp4/qualities?id="));
 assert.ok(client.includes("/api/scrapr/youtube/mp4/jobs"));
 assert.ok(client.includes("retryAfterSeconds")&&client.includes("coba lagi setelah sekitar ")&&client.includes("state.errorCode")&&client.includes("state.retryable"),
