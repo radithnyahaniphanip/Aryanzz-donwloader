@@ -67,4 +67,5 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 - Add xAI Grok as a separate official Responses API chat provider, with native reasoning levels, optional owner-enabled web search/X search/code interpreter, and returned source citations.
 - Keep the single Shiro identity. The router selects one authorized provider for ordinary work and uses the existing two-provider cross-review only when the task, membership, provider configuration and budget allow it.
 - Dola remains deferred until a verifiable official developer API is available; do not imitate private app endpoints or scrape user sessions.
-- “700%” and “19JT tasks” are development ambitions, not measured performance or a claim that millions of individual tasks have been implemented.
+- The capability registry contains 37 distinct capability modules with dynamic task matching; “19JT tasks” is a scalability ambition, not 19 million individually hard-coded or completed tasks.
+- “700%” is a development aspiration, not a measured performance claim.
