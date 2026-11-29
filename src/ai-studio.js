@@ -1258,6 +1258,8 @@ export async function handleAIStudio(request,env){
   if(!videoSettings.ok)return reply(videoSettings,400);
   const {duration,ratio,credits:cost}=videoSettings;
   const useXaiVideo=body?.videoProvider!=="cloudflare"&&isGatewayOwner(user)&&configuredXaiVideo(env)&&duration<=15;
+  if(!useXaiVideo&&env.ARYANZZ_VIDEO_ENABLED!=="true")return reply({ok:false,code:"AI_VIDEO_DISABLED",
+   error:"Generator MP4 belum diaktifkan oleh Owner."},503);
   const cloudflareVideoReady=env.ARYANZZ_VIDEO_ENABLED==="true"&&!!env.AI?.run;
   if(!useXaiVideo&&!cloudflareVideoReady)return reply({ok:false,code:"AI_VIDEO_DISABLED",
    error:"Generator MP4 belum diaktifkan untuk akun ini. Video premium memerlukan izin Owner dan konfigurasi penyedia."},503);
