@@ -1797,6 +1797,18 @@ $("aryAiAvatarFile").addEventListener("change",async event=>{
  finally{event.currentTarget.value="";}
 });
 $("aryAiAvatarReset").addEventListener("click",()=>{try{localStorage.removeItem(SHIRO_AVATAR_STORAGE_KEY);applyShiroAvatar("");note("Avatar awal Shiro dipulihkan.");}catch{note("Avatar tidak dapat diubah pada penyimpanan browser ini.",true);}});
+window.addEventListener("aryanzz:shiro-avatar-selected",event=>{
+ const value=String(event.detail?.dataUrl||"");
+ const prefix="data:image/jpeg;base64,";
+ if(!value.startsWith(prefix)||value.length>600000||!/^[A-Za-z0-9+/=]+$/.test(value.slice(prefix.length))){
+  note("Avatar Shiro tidak valid atau terlalu besar.",true);return;
+ }
+ try{
+  localStorage.setItem(SHIRO_AVATAR_STORAGE_KEY,value);
+  applyShiroAvatar(value);
+  note("Avatar Shiro dari Avatar Studio berhasil diterapkan pada perangkat ini.");
+ }catch{note("Penyimpanan avatar Shiro penuh. Hapus foto lama atau gunakan foto lebih kecil.",true);}
+});
 $("aryAiExport").addEventListener("click",exportFile);$("aryAiPrint").addEventListener("click",printPDF);
 $("aryAiSaveCode").addEventListener("click",()=>downloadCode());
 $("aryAiRunCode").addEventListener("click",()=>previewCode());
