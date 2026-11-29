@@ -370,7 +370,7 @@ assert.ok(donghuaEpisodes.includes('new Intent(this, PlayerActivity.class)') && 
   && donghuaEpisodes.includes('putExtra("video_title", title)'),
   "Official YouTube episode cards must launch the in-app player with the correct video ID and title");
 assert.ok(player.includes("autoplay:1") && player.includes("playsinline:1"), "A video selected by the user must start immediately in the immersive player");
-assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(true)") && player.includes("setAllowFileAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep safe playback settings");
+assert.ok(player.includes("setMediaPlaybackRequiresUserGesture(false)") && player.includes("setAllowFileAccess(false)") && player.includes("setAllowContentAccess(false)") && player.includes("setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)"), "Player WebView must keep restricted file/content access and block mixed content while allowing tap-selected playback");
 assert.ok(player.includes("onPictureInPictureModeChanged") &&
   player.includes("private void enterMiniPlayer()") &&
   player.includes("enterPictureInPictureMode(params)") &&
