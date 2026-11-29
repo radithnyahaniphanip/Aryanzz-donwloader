@@ -240,7 +240,7 @@ assert.ok(appCenter.includes('href="https://github.com/radithnyahaniphanip/Aryan
 assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('fetch("/api/tube/update"'), "App Center must resolve the current signed APK from the live update endpoint");
 assert.ok(appCenter.includes(">↓ Unduh APK terbaru</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
 assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "App Center must never send users to the GitHub Actions workflow page");
-assert.ok(appCenter.includes('class="feature"') && appCenter.includes("Anime &amp; Donghua") && appCenter.includes("Koleksi &amp; riwayat"), "App Center must explain the real app sections instead of a fake phone preview");
+assert.ok(appCenter.includes('class="feature"') && appCenter.includes("Anime &amp; Donghua") && appCenter.includes("Koleksi &amp; riwayat") && appCenter.includes("Shiro AI"), "App Center must explain the real app sections including Shiro AI instead of a fake phone preview");
 assert.ok(!appCenter.includes("LibreTube"), "App Center must not advertise a third-party APK");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
