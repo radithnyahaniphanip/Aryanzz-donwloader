@@ -725,11 +725,10 @@ if(kind==="audio"){
    found.add(identity);return true;
  }).slice(0,12);
 }
-if(selected==="youtube"&&kind==="video"){
- youtubeContinuation=String(data.continuation||"").trim();
-}else if(selected==="all"&&kind==="video"){
- // Add the dedicated YouTube title-search provider to cross-platform results,
- // even when another platform already returned matches.
+const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
+const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
+if(shouldTryYoutube&&kind==="video"){
+ // Smart Search alone may use the dedicated YouTube title-search fallback.
  try{
   const youtubeResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q}),signal});
   const youtubeData=await youtubeResponse.json().catch(()=>({}));
