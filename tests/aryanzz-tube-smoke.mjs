@@ -21,6 +21,7 @@ const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const emulatorSmoke = fs.readFileSync(root + "scripts/emulator-smoke.py", "utf8");
+const emulatorSmoke = fs.readFileSync(root + "scripts/emulator-smoke.py", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
 const worker = fs.readFileSync("src/index.js", "utf8");
 
@@ -71,6 +72,8 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
 }
 assert.ok(manifest.includes('android:name=".ShiroActivity"') && manifest.includes('android:exported="false"'), "Shiro must be a non-exported internal app screen");
 assert.ok(app.includes('addHubTile(first, "✦", "Shiro AI"') && app.includes("ShiroActivity.class"), "Tube settings hub must provide a direct Shiro AI entry");
+assert.ok(app.includes("hideKeyboard(donghuaSearchInput)") && app.includes("mainScroll.post(() -> mainScroll.scrollTo(0, 0))"), "Donghua search must close its own IME and changed tabs must reset scroll position for reliable Back navigation.");
+assert.ok(emulatorSmoke.includes("deadline = time.time() + 2.5") && emulatorSmoke.includes('repr(visible_texts()[:80])'), "Emulator Back checks must wait for navigation transitions and report the visible screen on failure.");
 assert.ok(shiroActivity.includes('"/?open=shiro"') && shiroActivity.includes("setJavaScriptEnabled(true)") && shiroActivity.includes("setDomStorageEnabled(true)"), "In-app Shiro screen must open the website AI workspace with required web capabilities");
 assert.ok(shiroActivity.includes("MIXED_CONTENT_NEVER_ALLOW") && shiroActivity.includes('HOST.equalsIgnoreCase(uri.getHost())') && shiroActivity.includes("setAcceptThirdPartyCookies(webView, false)"), "Shiro WebView must restrict navigation to the official HTTPS origin and block third-party cookies");
 assert.ok(shiroActivity.includes("onShowFileChooser") && shiroActivity.includes("ACTION_VIEW"), "Shiro WebView must support user-selected attachments and open external links outside the app");
