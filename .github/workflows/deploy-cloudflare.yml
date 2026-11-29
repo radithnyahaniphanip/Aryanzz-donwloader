@@ -514,6 +514,21 @@ jobs:
               echo "::notice::Worker setting $name is not supplied; any existing Cloudflare value is left unchanged."
             fi
           done
+      - name: Verify optional Grok and Claude provider secrets (names only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          names="$(wrangler secret list --format json)"
+          for name in XAI_API_KEY ANTHROPIC_API_KEY; do
+            if printf '%s' "$names" | jq -e --arg name "$name" 'type == "array" and any(.[]; .name == $name)' >/dev/null; then
+              echo "Optional provider secret is configured: $name"
+            else
+              echo "::notice::Optional provider secret $name is not configured in Cloudflare. That provider remains unavailable until the owner adds it."
+            fi
+          done
+          unset names
       - name: Require YouTube Data API secret for official Anime and Donghua episodes
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
