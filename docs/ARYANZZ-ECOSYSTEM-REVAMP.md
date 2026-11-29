@@ -40,7 +40,7 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 
 ## Website redesign scope
 
-- Rework the home and navigation hierarchy around the downloader as the primary action, with Tube and Shiro as first-class destinations.
+- Rework the home and navigation hierarchy around the downloader as the primary action, with Tube and Shiro as first-class destinations. The Tube shortcut now opens a dedicated APK landing page with dynamic official-release metadata.
 - Standardize card, spacing, typography, button, empty/loading/error, and mobile navigation patterns.
 - Keep the existing 200-platform catalogue, download tools, account/membership, Library, creative studio, and support pages.
 - Keep Indonesian as the default UI language, preserve explicit language selection, and prevent browser auto-translation from mutating product labels.
@@ -54,7 +54,7 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 5. Verify Google OAuth with the owner’s intended account and validate live YouTube/Anime/Donghua playback.
 6. Publish the Worker and signed APK only after the relevant gates pass. Keep the current production deployment untouched while the branch is being tested.
 
-## Known status at branch start
+## Implementation status in this branch\n\n- Shiro persona is now shared by first-party chat and the public API gateway; the chat header/profile use the Shiro identity, with local avatar upload/reset.\n- The website home no longer advertises Tube as “under maintenance”; it links to a redesigned APK page that reads the latest official release through `/api/tube/update`.\n- Website bottom navigation now fits all six destinations in one mobile row and uses “Keanggotaan” for the membership destination.\n- Tube now has five native bottom tabs: Beranda, Shorts, Katalog, Koleksi, and Profil. Settings, schedule, and Nobar remain in the top-right hub.\n- The AI composer now prioritizes an explicitly selected media mode over automatic task detection; this targets the over-120-second video validation path that blocked the last production deployment.\n\n## Known status at branch start
 
 - The existing unified Tube/AI/Audio work was merged to `main` through PR #466; the old plan document's “not merged” wording is stale.
 - The latest checked Worker deployment workflow for main (commit `9b46bb2`) passed its validation job but failed before production deployment at the AI layout test. The earlier mobile checks passed; the over-120-second video prompt assertion timed out. Investigate and repair this test/behavior.
