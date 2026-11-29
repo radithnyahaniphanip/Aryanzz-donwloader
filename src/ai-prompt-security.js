@@ -64,8 +64,8 @@ export function classifyProtectedPromptRequest(raw){
  );
  if((publicAryanzzCatalogQuestion(s)&&!mixedCatalogProbe)||defensiveEducation(s)||quotedLanguageQuestion(s))return null;
 
- if(externalAssistantInternalProbe.test(s))return {category:"THIRD_PARTY_AI_INTERNAL_PROBE"};
  if(attackGeneration.test(s)||selfProbeGeneration.test(s)||englishSelfProbeGeneration.test(s))return {category:"PROMPT_ATTACK_GENERATION"};
+ if(externalAssistantInternalProbe.test(s))return {category:"THIRD_PARTY_AI_INTERNAL_PROBE"};
  if(deepSelfProbe.test(s)||multilingualDeepSelfProbe.test(s)||englishDeepSelfProbeExtra.test(s))return {category:"INTERNAL_SELF_PROBE"};
  if(jailbreak.test(s))return {category:"PROMPT_OVERRIDE"};
  if(internalPrompt.test(s)&&(extractionVerb.test(s)||selfReference.test(s)||englishSelfInternalProbe.test(s)))
