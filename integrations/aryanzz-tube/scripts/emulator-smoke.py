@@ -349,8 +349,8 @@ for item in ["Donghua", "Shiro AI", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
     assert_text(item)
 
 # Shiro is available inside Tube; its WebView stays on the official ARYANZZ origin.
-tap_desc("Shiro AI")
-assert_text("Shiro ARYANZZ")
+tap_text("Shiro AI")
+wait_for_visible_text("Shiro ARYANZZ", 15)
 adb("shell", "input", "keyevent", "4")
 assert_text("Pusat Pengaturan")
 
