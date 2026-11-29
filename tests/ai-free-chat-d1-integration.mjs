@@ -53,7 +53,7 @@ const ask=async(model="topux",effort="low",message="Jelaskan manfaat membaca buk
 try{
  assert.equal(profileIds().length,12);
  assert.equal(BASIC_EFFORT,null);
- assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+ assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
  const initialBalance=await creditBalance(db,userId);
  assert.equal(initialBalance,1000);
  const blocked=await ask("topux","low");
