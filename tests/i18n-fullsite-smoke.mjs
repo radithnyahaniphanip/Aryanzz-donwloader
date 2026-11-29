@@ -21,6 +21,8 @@ assert.ok(home.includes("RUANG MEDIA")&&home.includes("Daftar Putar Media")&&hom
 assert.ok(home.includes("Unduh Video Online")&&home.includes("Unduh Audio MP3")&&home.includes("Unduh Gambar Online"),"Homepage media guide labels must use Indonesian verbs");
 assert.ok(!home.includes("MEDIA WORKSPACE")&&!home.includes(">♫ Playlist</button>")&&!home.includes("Panduan download online"),"Old mixed-language homepage labels must not return");
 assert.ok(ui.includes("document.createTreeWalker"),"Text-node walker must cover entire UI");
+assert.ok(ui.includes('p.closest("[translate=\'no\'],.notranslate")')&&ui.includes("protectedRegion!==document.documentElement"),"The site root may block browser translation but must not block its own UI language engine.");
+assert.ok(ui.includes('const STORAGE_KEY="aryanzz.ui.language.v4"')&&ui.includes('const TRANSLATION_CACHE_KEY="aryanzz.ui.translation-cache.v5"'),"Old broken locale preferences and translation cache must be invalidated.");
 assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must be translated");
 assert.match(readFileSync("public/workspace-navigation.js","utf8"),/aryanzz:panel-opened/);
 assert.match(ui,/aryanzz:panel-opened/);
