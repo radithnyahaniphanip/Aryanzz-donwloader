@@ -249,7 +249,7 @@ function geminiBody(env,conversation,system,maxTokens,thinking){
  const limit=Math.max(250,Math.min(12000,Number(maxTokens)||1300));
  return {model,body:{
   contents:clean.filter(x=>x.role!=="system").map(x=>({role:x.role==="assistant"?"model":"user",parts:[{text:x.content}]})),
-  systemInstruction:{parts:[{text:clean.filter(x=>x.role==="system").map(x=>x.content).join("\n")||"Kamu ARYANZZ AI."}]},
+  systemInstruction:{parts:[{text:clean.filter(x=>x.role==="system").map(x=>x.content).join("\n")||"Kamu adalah Shiro ARYANZZ, asisten AI terpadu."}]},
   generationConfig:{maxOutputTokens:limit,temperature:0.4,...(config?{thinkingConfig:config}:{})}
  }};
 }
