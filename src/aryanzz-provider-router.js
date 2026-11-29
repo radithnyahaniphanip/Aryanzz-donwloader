@@ -165,7 +165,7 @@ export function xaiSources(data){
  }
  return [...new Map(rows.map(row=>[row.url,row])).values()].slice(0,12);
 }
-export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false,thinking="low",toolUse=false}={}){
+export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false,thinking="low",toolUse=false,providerContext=null}={}){
  if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const available=providerStatus(env);
  if(!["openai","anthropic","gemini","groq","xai","openrouter"].includes(provider)||!available[provider]){
@@ -216,15 +216,17 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"openrouter",finishReason:data?.choices?.[0]?.finish_reason||null};
  }
  if(provider==="xai"){
-  // Official xAI Responses API. Visible conversation history is sent on every
-  // turn with store:false; provider-encrypted reasoning is never exposed or
-  // persisted by ARYANZZ.
+  // Official xAI Responses API. The complete provider output (including its
+  // encrypted reasoning items) is retained per thread in D1 and replayed
+  // unchanged with store:false; it is never exposed to the browser.
   const model=String(env.XAI_CHAT_MODEL||"grok-4.7");
   if(!/^[\w.-]{3,80}$/.test(model))throw Error("AI_MODEL_CONFIGURATION_INVALID");
   const prompt=String(conversation?.at(-1)?.content||"");
   const tools=toolUse&&env.XAI_TOOLS_ENABLED==="true"?xaiToolsForPrompt(prompt):[];
+  const input=buildXaiInput(clean,providerContext);
   const data=await upstreamJson("https://api.x.ai/v1/responses",String(env.XAI_API_KEY),{},
-   {model,input:clean,max_output_tokens:limit,reasoning:{effort:xaiReasoningEffort(model,thinking)},store:false,
+   {model,input,max_output_tokens:limit,reasoning:{effort:xaiReasoningEffort(model,thinking)},
+    include:["reasoning.encrypted_content"],store:false,
     ...(tools.length?{tools}:{})},{timeoutMs:90000});
   const output=Array.isArray(data.output)?data.output:[];
   const text=String(data.output_text||"").trim()||output.filter(x=>x?.type==="message")
@@ -232,6 +234,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
    .filter(x=>x?.type==="output_text"&&typeof x.text==="string").map(x=>x.text).join("\n").trim();
   if(!text){const e=new Error("AI_PROVIDER_EMPTY");e.category="INFERENCE";throw e;}
   return {text,model:typeof data.model==="string"?data.model:model,fallback:false,provider:"xai",
+   providerContext:{history:xaiHistoryAfterResponse(input,data)},
    sources:xaiSources(data),reasoningEffort:xaiReasoningEffort(model,thinking),
    finishReason:data.status==="incomplete"?(data.incomplete_details?.reason||"max_output_tokens"):null};
  }
@@ -252,7 +255,7 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
 /** Sequential cross-provider recovery: 429 must try another configured,
  * authorized provider, not hammer the exhausted upstream. */
 export async function runFederatedChat(env,preferred,conversation,{system="",maxTokens=1300,
- allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6,thinking="low",toolUse=false}={}){
+ allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6,thinking="low",toolUse=false,providerContext=null}={}){
  if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
@@ -262,7 +265,7 @@ export async function runFederatedChat(env,preferred,conversation,{system="",max
  const invoke=async id=>{
   const result=id==="aryanzz"?
    (typeof local==="function"?await local():Promise.reject(Object.assign(new Error("WORKERS_AI_MISSING"),{category:"AUTH"}))):
-   await callExternalChat(env,id,conversation,{system,maxTokens,freeOnly,thinking,toolUse:toolUse&&!ensemble});
+   await callExternalChat(env,id,conversation,{system,maxTokens,freeOnly,thinking,toolUse:toolUse&&!ensemble,providerContext:id==="xai"?providerContext:null});
   if(typeof validate==="function"&&!validate(result))
    throw Object.assign(new Error("AI_INCOMPLETE_PROVIDER_REPLY"),{category:"INFERENCE"});
   return result;
@@ -416,4 +419,24 @@ export async function analyzeGeminiMedia(env,parts,prompt){
  if(!text)throw Object.assign(Error("AI_PROVIDER_EMPTY"),{category:"INFERENCE"});
  if(data.candidates?.[0]?.finishReason==="MAX_TOKENS")throw Object.assign(Error("AI_INCOMPLETE_REPLY"),{category:"INFERENCE"});
  return {text,model,provider:"gemini"};
+}
+
+export function buildXaiInput(clean,providerContext=null){
+ const history=Array.isArray(providerContext?.history)?providerContext.history:null;
+ if(!history?.length)return clean;
+ const input=history.slice();
+ const system=clean.find(item=>item?.role==="system");
+ if(system){
+  const index=input.findIndex(item=>item?.role==="system");
+  if(index>=0)input[index]=system;
+  else input.unshift(system);
+ }
+ const currentUser=[...clean].reverse().find(item=>item?.role==="user");
+ if(!currentUser)return clean;
+ input.push(currentUser);
+ return input;
+}
+export function xaiHistoryAfterResponse(input,data){
+ const output=Array.isArray(data?.output)?data.output:[];
+ return [...input,...output];
 }
