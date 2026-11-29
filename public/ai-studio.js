@@ -267,9 +267,10 @@ function buildChoices(){
  const model=models.find(p=>p.id===modelChoice.value);
  for(const effort of catalog.efforts||[]){
   const option=document.createElement("option");option.value=effort.id;
-  membership.active&&effort.unlocked!==false;
+  const allowed=membership.active&&effort.unlocked!==false;
   option.disabled=!allowed;
-  option.textContent=effort.label+(allowed?"":" 🔒 Membership");
+  const strength=Number(effort.levelPercent);
+  option.textContent=effort.label+(Number.isFinite(strength)&&strength>0?" · "+strength+"%":"")+(allowed?"":" 🔒 Membership");
   option.dataset.detail=String(effort.detail||effort.guide?.use||"");
   effortChoice.append(option);
  }
@@ -393,7 +394,7 @@ function renderTierGuide(){
  const rows=(catalog.guides||[]).filter(g=>g.model===modelChoice.value);
  const selected=rows.find(g=>g.effort===effortChoice.value);
  if(!selected||!model){current.textContent="Memuat batas kemampuan…";comparison.replaceChildren();upgrade.hidden=true;return;}
- const label=id=>(catalog.efforts||[]).find(e=>e.id===id)?.label||id;
+ const label=id=>{const e=(catalog.efforts||[]).find(item=>item.id===id);return e?e.label+(e.levelPercent?" · "+e.levelPercent+"%":""):id;};
  current.textContent=model.name+" · "+label(selected.effort)+": "+selected.use+" Batas: "+selected.limit+" Anggaran chat "+selected.outputBudget+" token (kode "+selected.codeBudget+"); maksimum "+selected.researchPages+" halaman sumber otomatis bila tersedia.";
  comparison.replaceChildren();
  for(const item of rows){
@@ -403,7 +404,7 @@ function renderTierGuide(){
   limits.textContent="Anggaran "+item.outputBudget+" token · kode "+item.codeBudget+" · sumber "+item.researchPages+" halaman"+(item.chatCredits===null?"":" · tarif chat dasar "+item.chatCredits+" kredit");
   entry.append(title,body,limits);comparison.append(entry);
  }
- const foot=document.createElement("p");foot.textContent="Anggaran adalah batas permintaan, bukan jaminan panjang jawaban. Fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
+ const foot=document.createElement("p");foot.textContent="Persentase menunjukkan intensitas anggaran dan penalaran yang diminta, bukan jaminan akurasi. Anggaran token bukan jaminan panjang jawaban; fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
  upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
  upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
 }
