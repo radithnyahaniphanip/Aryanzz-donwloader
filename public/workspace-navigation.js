@@ -96,6 +96,7 @@ document.addEventListener("click",event=>{
  if(panelButton)showPanel(panelButton.dataset.panel);
 });
 showPanel("home");
+if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
 
 const clearInputScript=document.createElement("script");clearInputScript.src="/clear-inputs.js?v=1";clearInputScript.defer=true;document.head.appendChild(clearInputScript);
 
