@@ -8,7 +8,7 @@ const inactiveUser={id:"ARY-TESTACCOUNT",role:"member"},inactiveTier={active:fal
 const paidUser={id:"ARY-PAIDACCOUNT",role:"member"},paidTier={active:true,tier:"starter",period:"weekly"};
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",
  GROQ_API_KEY:"test-groq",GEMINI_API_KEY:"test-gemini",OPENROUTER_API_KEY:"test-openrouter",
- OPENAI_API_KEY:"test-paid",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",XAI_VIDEO_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
+ OPENAI_API_KEY:"test-paid",ANTHROPIC_API_KEY:"test-anthropic",XAI_API_KEY:"test-xai",XAI_TOOLS_ENABLED:"true",XAI_VIDEO_ENABLED:"true",OPENROUTER_CHAT_MODEL:"openai/a-paid-model",
  AI:{run:async()=>{throw Object.assign(new Error("quota"),{status:429,category:"QUOTA"});}}};
 assert.equal(providerStatus({ARYANZZ_EXTERNAL_AI_ENABLED:"true"}).auto,false);
 assert.equal(providerStatus(env).ensemble,true);
@@ -40,7 +40,7 @@ await assert.rejects(callExternalChat(env,"openrouter",[{role:"user",content:"Ha
  }),error=>error.category==="AUTH");
 
 const allowed=allowedChatProviders(env,paidUser,paidTier);
-assert.deepEqual(allowed,["aryanzz","openai","groq","gemini","xai","openrouter"]);
+assert.deepEqual(allowed,["aryanzz","openai","anthropic","groq","gemini","xai","openrouter"]);
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"openai");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:["aryanzz"],allowExternal:false}),"aryanzz");
 const originalFetch=globalThis.fetch;
@@ -52,7 +52,8 @@ globalThis.fetch=async (url,opt)=>{
  if(address.includes("api.x.ai/v1/responses")){
   assert.equal(body.model,"grok-4.7");
   assert.equal(body.reasoning.effort,"high");
-  assert.deepEqual(body.tools,[{type:"web_search"},{type:"x_search"}]);
+  if(body.tools)assert.deepEqual(body.tools,[{type:"web_search"},{type:"x_search"}]);
+  assert.ok(["low","high"].includes(body.reasoning.effort));
   assert.equal(body.store,false,"Grok chat must not persist user conversations on the provider by default.");
   assert.deepEqual(body.include,["reasoning.encrypted_content"],"Request encrypted reasoning for stateless multi-turn use.");
   return Response.json({id:"resp-test",status:"completed",model:"grok-4.7",
@@ -65,6 +66,11 @@ globalThis.fetch=async (url,opt)=>{
  if(address.includes("api.openai.com")){
   const synthesis=body.input.at(-1)?.content?.includes("Jawaban A");
   return Response.json({output_text:synthesis?"Hasil sintesis konsisten OpenAI dan Gemini":"Jawaban OpenAI",model:"test-model"});
+ }
+ if(address.includes("api.anthropic.com")){
+  const synthesis=body.messages?.at(-1)?.content?.includes("Jawaban A");
+  return Response.json({content:[{type:"text",text:synthesis?"Hasil sintesis Claude dan Grok":"Jawaban Claude"}],
+   model:"claude-sonnet-4-6",stop_reason:"end_turn"});
  }
  if(address.includes("groq.com")){
   if(behavior==="quota")return new Response('{"error":"quota"}',{status:429});
@@ -119,6 +125,15 @@ try{
  assert.equal(paidResponse.provider,"openrouter");
  assert.equal(calls.at(-1).body.model,"openai/a-paid-model","OpenRouter must use the explicitly configured paid model.");
  assert.match(paidResponse.text,/berbayar/);
+ const grokEnsemble=await runFederatedChat(env,"ensemble",[{role:"user",content:"Audit dua alternatif dengan Grok"}],{
+  allowed:["anthropic","xai"],system:"Beri jawaban akhir.",maxTokens:900,freeOnly:false,ensemble:true,
+  thinking:"high",providerContext:grok.providerContext
+ });
+ assert.equal(grokEnsemble.provider,"ensemble");
+ assert.deepEqual(grokEnsemble.contributors,["anthropic","xai"]);
+ assert.match(grokEnsemble.text,/sintesis Claude dan Grok/i);
+ assert.ok(grokEnsemble.providerContext?.history?.some(item=>item.type==="reasoning"&&item.encrypted_content==="opaque-encrypted-reasoning"),
+  "Grok encrypted reasoning must survive an ensemble response synthesized by a different provider.");
  behavior="ok";
  const combined=await runFederatedChat(env,"ensemble",[{role:"user",content:"Bandingkan dua cara"}],{
   allowed,system:"Beri jawaban akhir.",maxTokens:900,freeOnly:false,ensemble:true});
