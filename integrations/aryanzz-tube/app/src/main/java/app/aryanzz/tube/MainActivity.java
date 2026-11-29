@@ -162,6 +162,7 @@ public class MainActivity extends ComponentActivity {
     private TextView settingsMenuButton;
     private EditText searchInput;
     private String currentTab = "home";
+    private String secondaryReturnTab = "home";
     private String accessToken;
     private Account connectedAccount;
     private String channelTitle = "";
@@ -634,6 +635,13 @@ public class MainActivity extends ComponentActivity {
         renderTab("home");
     }
 
+    private void openSecondaryTab(String tab) {
+        String origin = currentTab;
+        secondaryReturnTab = ("settings".equals(origin) || "home".equals(origin) || "hub".equals(origin))
+                ? origin : "home";
+        renderTab(tab);
+    }
+
     private void addNavItem(String tab, String icon, String title) {
         boolean selected = currentTab.equals(tab);
         LinearLayout item = column();
@@ -789,7 +797,7 @@ public class MainActivity extends ComponentActivity {
             showSearch();
             return;
         }
-        sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.");
+        sectionTitle("Beranda", null);
         addCategoryChips();
 
         if (!homeVideos.isEmpty()) {
@@ -804,7 +812,7 @@ public class MainActivity extends ComponentActivity {
         }
 
         if (homeVideos.size() > 1) {
-            sectionTitle("Untuk kamu", "Rekomendasi video panjang lainnya");
+            sectionTitle("Untuk kamu", null);
             addHomeVideoList(homeVideos.subList(1, homeVideos.size()));
         }
         if (homeMoreLoading) {
@@ -1748,20 +1756,20 @@ public class MainActivity extends ComponentActivity {
         sectionTitle("Navigasi aplikasi", "Menu utama lainnya dipindahkan ke sini.");
 
         LinearLayout navigationTop = row();
-        addHubTile(navigationTop, "▣", "Shorts", () -> renderTab("shorts"));
-        addHubTile(navigationTop, "◈", "Katalog", () -> renderTab("donghua"));
+        addHubTile(navigationTop, "▣", "Shorts", () -> openSecondaryTab("shorts"));
+        addHubTile(navigationTop, "◈", "Katalog", () -> openSecondaryTab("donghua"));
         addHubTile(navigationTop, "▤", "Simpan Video", () -> {
             libraryMode = "saved";
-            renderTab("library");
+            openSecondaryTab("library");
         });
         addHubRow(navigationTop, 0);
 
         LinearLayout navigationBottom = row();
         addHubTile(navigationBottom, "⇩", "Video Download", this::openDownloadedVideos);
-        addHubTile(navigationBottom, "◉", "Profil", () -> renderTab("profile"));
+        addHubTile(navigationBottom, "◉", "Profil", () -> openSecondaryTab("profile"));
         addHubRow(navigationBottom, 8);
 
-        addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> renderTab("profile"));
+        addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> openSecondaryTab("profile"));
 
         sectionTitle("Tampilan · Tema", null);
         LinearLayout themes = row();
@@ -2622,7 +2630,7 @@ public class MainActivity extends ComponentActivity {
         };
         for (String[] category : categories) {
             Runnable click = "Shorts".equals(category[0])
-                    ? () -> renderTab("shorts")
+                    ? () -> openSecondaryTab("shorts")
                     : () -> runSearch(category[1]);
             TextView chip = action(category[0], surface(), secondaryText(), click);
             LinearLayout.LayoutParams p = lp(-2, 36);
@@ -2688,16 +2696,6 @@ public class MainActivity extends ComponentActivity {
             channel.setMaxLines(1);
             channel.setPadding(0, dp(3), 0, 0);
             card.addView(channel, lp(-1, -2));
-            String metaText = video.duration == null || video.duration.isEmpty() ? "" : "Durasi " + video.duration;
-            if (video.views != null && !video.views.trim().isEmpty()) {
-                metaText += (metaText.isEmpty() ? "" : " · ") + video.views;
-                if (!metaText.endsWith("tayangan")) metaText += " tayangan";
-            }
-            if (!metaText.isEmpty()) {
-                TextView meta = label(metaText, 9, secondaryText(), false);
-                meta.setPadding(0, dp(3), 0, dp(12));
-                card.addView(meta, lp(-1, -2));
-            }
             card.setClickable(true);
             card.setOnClickListener(v -> openPlayer(video));
             LinearLayout.LayoutParams cardParams = lp(-1, -2);
@@ -3716,6 +3714,27 @@ public class MainActivity extends ComponentActivity {
         @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
     };
 
+    private List<String> youtubeThumbnailCandidates(String raw) {
+        List<String> candidates = new ArrayList<>();
+        try {
+            Uri uri = Uri.parse(raw);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            List<String> segments = uri.getPathSegments();
+            if ((host.equals("i.ytimg.com") || host.equals("img.youtube.com")) && segments.size() >= 3
+                    && ("vi".equals(segments.get(0)) || "vi_webp".equals(segments.get(0)))) {
+                String videoId = segments.get(1);
+                if (videoId.matches("[A-Za-z0-9_-]{11}")) {
+                    for (String variant : new String[]{"maxresdefault", "hq720", "sddefault", "hqdefault", "mqdefault", "default"}) {
+                        String candidate = "https://" + host + "/vi/" + videoId + "/" + variant + ".jpg";
+                        if (!candidates.contains(candidate)) candidates.add(candidate);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        if (raw != null && !raw.isEmpty() && !candidates.contains(raw)) candidates.add(raw);
+        return candidates;
+    }
+
     private void loadThumbnail(String url, ImageView target) {
         if (url == null || url.trim().isEmpty()) return;
         target.setTag(url);
@@ -3724,9 +3743,14 @@ public class MainActivity extends ComponentActivity {
         thumbnailIo.execute(() -> {
             if (!url.equals(target.getTag())) return;
             Bitmap bitmap = tubeImageCache.get(url);
-            if (bitmap == null) bitmap = fetchThumbnailBitmap(url, url);
-            String proxy = thumbnailProxyUrl(url);
-            if (bitmap == null && !proxy.equals(url)) bitmap = fetchThumbnailBitmap(proxy, url);
+            for (String candidate : youtubeThumbnailCandidates(url)) {
+                if (bitmap != null || !url.equals(target.getTag())) break;
+                bitmap = fetchThumbnailBitmap(candidate, url);
+                if (bitmap == null) {
+                    String proxy = thumbnailProxyUrl(candidate);
+                    if (!proxy.equals(candidate)) bitmap = fetchThumbnailBitmap(proxy, url);
+                }
+            }
             if (bitmap != null) tubeImageCache.put(url, bitmap);
             Bitmap finalBitmap = bitmap;
             if (finalBitmap != null) main.post(() -> {
@@ -3758,8 +3782,8 @@ public class MainActivity extends ComponentActivity {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(requestUrl).openConnection();
-            connection.setConnectTimeout(12000);
-            connection.setReadTimeout(12000);
+            connection.setConnectTimeout(5000);
+            connection.setReadTimeout(7000);
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*");
             connection.setRequestProperty("User-Agent", "ARYANZZ-Tube-Android/1.0");
@@ -4111,8 +4135,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        if ("shorts".equals(currentTab)) {
-            openHome();
+        if ("shorts".equals(currentTab) || "donghua".equals(currentTab)
+                || "library".equals(currentTab) || "profile".equals(currentTab)) {
+            String destination = secondaryReturnTab;
+            secondaryReturnTab = "home";
+            if ("settings".equals(destination)) renderTab("settings");
+            else if ("hub".equals(destination)) renderTab("hub");
+            else openHome();
         } else if ("home".equals(currentTab)) {
             if (!activeSearchQuery.isEmpty()) openHome();
             else super.onBackPressed();
