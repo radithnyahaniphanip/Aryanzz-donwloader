@@ -17,7 +17,7 @@ assert.ok(ui.includes("document.createTreeWalker"),"Text-node walker must cover 
 assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must be translated");
 assert.match(readFileSync("public/workspace-navigation.js","utf8"),/aryanzz:panel-opened/);
 assert.match(ui,/aryanzz:panel-opened/);
-assert.match(ui,/retryVisible\(partial\)/);
+assert.match(ui,/retryVisible\(false\)/);
 assert.match(html,/id="aiStudio"/);
 assert.ok(!html.includes('id="aiBrain"'),"AI Brain now belongs to the existing AI model and effort settings, not its own menu");
 assert.ok(!html.includes('id="languageStudio"'),"Old language tool panel must be removed");
