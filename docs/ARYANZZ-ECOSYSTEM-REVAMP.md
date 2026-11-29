@@ -73,3 +73,5 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 - Add optional owner-only Grok image generation through the official xAI Responses API `image_generation` tool. Existing ARYANZZ moderation, membership, Credits, and output checks remain in front of delivery.
 
 - Preserve xAI Grok encrypted reasoning across stateless multi-turn conversations with per-thread D1 provider context, `store:false`, key-fingerprint isolation, and invalidation when chat history changes or is deleted.
+
+- Add Owner-only Grok Imagine Video generation for single clips up to 15 seconds, with asynchronous request polling, moderation-result checks, HTTPS MP4 verification, and no automatic resubmission after timeout. Keep long stitched sequences on one renderer.
