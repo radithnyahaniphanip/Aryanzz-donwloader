@@ -232,6 +232,9 @@ async function check(browser,label,width,height,mobile){
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
+   await page.locator("#aryAiModeTrigger").click();
+   await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
+   assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Explicit video mode must remain selected before duration validation");
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
    await page.locator("#aryAiSend").click();
    await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
