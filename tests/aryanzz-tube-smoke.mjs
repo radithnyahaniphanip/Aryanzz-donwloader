@@ -523,10 +523,11 @@ assert.ok(profileView.includes("this::showStyleShop") &&
   profileView.includes("this::openPrivacyPage") &&
   profileView.includes("this::disconnectYoutube"),
   "All profile personalization, settings, privacy, and account actions remain accessible");
-assert.ok(app.includes('addHubTile(third, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
+assert.ok(app.includes('addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
+  app.includes('addHubTile(first, "◉", "Nobar"') &&
   app.includes('case "settings": showSettings(); break;') &&
   app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
-  "The top-right settings button must open the redesigned central hub and expose the full settings page");
+  "The top-right menu must open a minimal hub with Settings and Nobar");
 assert.ok(!app.includes('.setTitle("Pengaturan ARYANZZ Tube")') &&
   app.includes('private void showSettings()'),
   "Settings must no longer open as a visually separate native alert dialog");
@@ -590,7 +591,7 @@ assert.ok(appIcon.includes("#45D5E6") && appIcon.includes("#8D75FF"),
   "The adaptive app icon must use the new ARYANZZ play mark and palette");
 
 assert.ok(manifest.includes('android:name=".WatchPartyActivity"'), "Nobar activity must be registered");
-assert.ok(app.includes('addHubTile(third, "◉", "Nobar"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
+assert.ok(app.includes('addHubTile(first, "◉", "Nobar"') && app.includes('new Intent(this, WatchPartyActivity.class)'),
   "The central hub must expose the Nobar room list");
 assert.ok(donghua.includes('new Intent(DonghuaActivity.this, WatchPartyActivity.class)') && donghua.includes('putExtra("episode_url", initialTarget)'),
   "Episode player must open a Nobar room for the current episode");
