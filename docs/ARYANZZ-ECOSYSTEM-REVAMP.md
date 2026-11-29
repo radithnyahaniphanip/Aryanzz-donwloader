@@ -71,3 +71,5 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 - “700%” is a development aspiration, not a measured performance claim.
 
 - Add optional owner-only Grok image generation through the official xAI Responses API `image_generation` tool. Existing ARYANZZ moderation, membership, Credits, and output checks remain in front of delivery.
+
+- Preserve xAI Grok encrypted reasoning across stateless multi-turn conversations with per-thread D1 provider context, `store:false`, key-fingerprint isolation, and invalidation when chat history changes or is deleted.
