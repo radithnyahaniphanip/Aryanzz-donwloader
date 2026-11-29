@@ -15,6 +15,10 @@ assert.ok(ui.includes('fetch("/api/i18n/languages"'),"UI must obtain human-reada
 assert.ok(ui.includes('fetch("/api/i18n/translate"'),"UI should translate every visible interface string");
 assert.match(html,/^<!doctype html>\s*<html lang="id" translate="no" class="notranslate">/,"The public homepage must start in Indonesian and resist browser auto-translation");
 assert.ok(html.includes('<meta name="google" content="notranslate">'),"Google Translate must not rewrite the Indonesian homepage automatically");
+const home=html.slice(html.indexOf('<section id="home"'),html.indexOf('<section id="toolsArea"'));
+assert.ok(home.includes("RUANG MEDIA")&&home.includes("Daftar Putar Media")&&home.includes("Panduan unduh online"),"Homepage visible headings must use consistent Indonesian wording");
+assert.ok(home.includes("Unduh Video Online")&&home.includes("Unduh Audio MP3")&&home.includes("Unduh Gambar Online"),"Homepage media guide labels must use Indonesian verbs");
+assert.ok(!home.includes("MEDIA WORKSPACE")&&!home.includes(">♫ Playlist</button>")&&!home.includes("Panduan download online"),"Old mixed-language homepage labels must not return");
 assert.ok(ui.includes("document.createTreeWalker"),"Text-node walker must cover entire UI");
 assert.ok(ui.includes("new MutationObserver"),"Dynamically inserted content must be translated");
 assert.match(readFileSync("public/workspace-navigation.js","utf8"),/aryanzz:panel-opened/);
