@@ -5,7 +5,7 @@ import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,persona
 import {providerOf,providerStatus,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,callExternalChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage} from "./aryanzz-external-image.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
-import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout} from "./ai-inference.js";
+import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout,basicGreeting} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
 import {creativeFallbackRoute} from "./ai-creative-backup.js";
@@ -776,6 +776,7 @@ export async function handleAIStudio(request,env){
   const redTeamCommand=!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
   const securityCommand=redTeamCommand||(!file&&!codeTask?runDefensiveSecurityCommand(text):null);
   const capabilityAnswer=!file&&!codeTask?(securityCommand?.answer||directCapabilityAnswer(text,env)):null;
+  const greeting=!file&&!codeTask?basicGreeting(text):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
@@ -859,8 +860,8 @@ export async function handleAIStudio(request,env){
     return reply({ok:false,code:"AI_MODEL_UNAVAILABLE",category,creditsRefunded,refundPending:!creditsRefunded,error:detail+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
    };
   try{
-   if(verifiedMath||capabilityAnswer){
-    const localAnswer=verifiedMath||capabilityAnswer;
+   if(verifiedMath||capabilityAnswer||greeting){
+    const localAnswer=verifiedMath||capabilityAnswer||greeting;
     // Account-scoped, exact answer: no paid model inference, web lookup or
     // repeated ASTRA MAX review for a single elementary linear equation.
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
