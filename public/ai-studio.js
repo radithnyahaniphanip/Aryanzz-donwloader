@@ -14,7 +14,8 @@ const SHIRO_AVATAR_STORAGE_KEY="aryanzz-shiro-avatar-v1";
 function readShiroAvatar(){
  try{
   const value=localStorage.getItem(SHIRO_AVATAR_STORAGE_KEY)||"";
-  return /^data:image\\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value)?value:"";
+  const prefix="data:image/jpeg;base64,";
+  return value.startsWith(prefix)&&/^[A-Za-z0-9+/=]+$/.test(value.slice(prefix.length))?value:"";
  }catch{return "";}
 }
 function applyShiroAvatar(value=readShiroAvatar()){
