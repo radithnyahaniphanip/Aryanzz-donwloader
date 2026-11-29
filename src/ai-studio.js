@@ -840,10 +840,11 @@ export async function handleAIStudio(request,env){
    if(!provider||!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Belum ada layanan AI yang aktif untuk Shiro. Periksa konfigurasi provider di Cloudflare."},503);
    if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider ini belum termasuk akses membership akun."},403);
    const {profile,effort}=selection;
-   const xaiProviderContext=provider==="xai"?await loadXaiProviderContext(db,env,user,thread):null;
    const effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
    const externalModels=allowed.filter(p=>["groq","gemini","xai","openrouter","openai","anthropic"].includes(p));
    const deepReview=!quickTask&&!mergeCode&&!verifiedMath&&effortRank>=2&&externalModels.length>=2;
+   const xaiProviderContext=(provider==="xai"||provider==="ensemble"||deepReview)&&allowed.includes("xai")?
+    await loadXaiProviderContext(db,env,user,thread):null;
    const requestedChatCost=priceForAI(profile,effort,"chat");
    const cost=Math.max(1,securityCommand?requestedChatCost:verifiedMath?1:deepReview?24:provider==="ensemble"?24:requestedChatCost||1);
    const creditDowngraded=false,limitedPaid=false;
@@ -1007,7 +1008,7 @@ export async function handleAIStudio(request,env){
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
-   if(model.provider==="xai")await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);
+   if(model.providerContext)await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
     localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});
