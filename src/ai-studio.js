@@ -295,7 +295,7 @@ function chooseModel(input,entitlement,{chatAccess=false,autoEffort="high"}={}){
  if(chatAccess&&!canUseChatEffort(profile,effort,entitlement))return {ok:false,code:"AI_EFFORT_LOCKED",error:"Akses Shiro memerlukan membership aktif."};
  return {ok:true,profile,effort};
 }
-async function runSmartTextasync function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
+async function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
  const faster=quickTask||["low","medium"].includes(effort.id);
  const codeTokens=effort.id==="low"?4300:Math.max(5200,effort.output);
  const options=modelRunOptions(profile,effort,system,messages);
