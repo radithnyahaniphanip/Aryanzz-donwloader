@@ -563,7 +563,7 @@ if(searchType?.value==="audio"){
  }
  const main=document.createElement("div");main.className="v674-audio-inline-main";
  const title=document.createElement("b");title.textContent=String(item.title||"Audio").slice(0,115);
- const meta=document.createElement("small");meta.textContent=platformDisplayName(item.platform)||target.name;
+ const meta=document.createElement("small");meta.textContent=[item.artist||item.channel,platformDisplayName(item.platform)||target.name].filter(Boolean).join(" · ");
  main.append(title,meta);card.append(main);
  const actions=document.createElement("div");actions.className="v674-audio-inline-actions";
  const playHost=document.createElement("div");playHost.className="v674-audio-inline-play-host";
@@ -580,11 +580,12 @@ if(searchType?.value==="audio"){
  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
  const sameSource=window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)!==false;
  const verifiedMp3=item.verified===true&&String(item.extension||"").toLowerCase()==="mp3"&&!!item.downloadUrl&&sameSource;
- const sourceMp3=!item.searchOnly&&window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource;
+ const sourceMp3=window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource&&
+  (!item.searchOnly||targetPlatform==="youtube");
  const downloadAllowed=verifiedMp3||sourceMp3;
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";
- action.textContent=downloadAllowed?"⬇ Download MP3":"MP3 tidak tersedia";
+ action.textContent=downloadAllowed?(targetPlatform==="youtube"?"⬇ Buat MP3":"⬇ Download MP3"):"MP3 tidak tersedia";
  action.disabled=!downloadAllowed;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
@@ -691,13 +692,19 @@ const loading=document.createElement("div");loading.className="v674-search-loadi
 const btn=$("titleSearchBtn");if(btn){btn.disabled=true;btn.textContent="Mencari…"}
 if(help)help.textContent=selected==="all"?(kind==="image"?"Pencarian judul memeriksa provider gambar yang didukung.":"Pencarian judul mencari hasil pada seluruh domain platform yang terdaftar; YouTube hanya tambahan dalam mode Semua Platform."):kind==="image"?"Mode gambar: hasil gambar publik dari "+target.name+" akan diperiksa sebelum ditampilkan.":kind==="audio"?"Mode audio: hasil audio publik dari "+target.name+" akan diperiksa sebelum dibuat MP3.":"Mode video: hasil judul hanya berasal dari "+target.name+". Tautan diperiksa saat dipilih.";
 try{
-const endpoint=kind==="image"?"/api/image/search":"/api/social/search";
+const spotifyAudioSearch=kind==="audio"&&selected==="spotify";
+const directYoutubeVideoSearch=kind==="video"&&selected==="youtube";
+const endpoint=kind==="image"?"/api/image/search":spotifyAudioSearch?"/api/music/search":directYoutubeVideoSearch?"/api/search":"/api/social/search";
 const options={method:"POST",headers:{"content-type":"application/json"},cache:"no-store"};
 const signal=controller.signal;
 let data,searchFailure=null;
 youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
 const requestBody={query:q,platform:selected,mediaType:kind};
-const response=await fetch(endpoint,{...options,body:JSON.stringify(requestBody),signal});
+const requestUrl=spotifyAudioSearch?endpoint+"?query="+encodeURIComponent(q):endpoint;
+const requestOptions=spotifyAudioSearch
+ ?{method:"GET",cache:"no-store",signal}
+ :{...options,body:JSON.stringify(directYoutubeVideoSearch?{query:q}:requestBody),signal};
+const response=await fetch(requestUrl,requestOptions);
 data=await response.json().catch(()=>({}));
 if(!response.ok||data.ok===false){
  searchFailure=new Error(response.status===429
@@ -707,6 +714,7 @@ if(!response.ok||data.ok===false){
  throw searchFailure;
 }
 if(requestId!==searchRequestId)return;
+if(directYoutubeVideoSearch)youtubeContinuation=String(data.continuation||"").trim();
 let mediaItems=[],imageItems=[],unavailable=Number(data.unavailableCount)||0;
 if(kind==="image"){
 imageItems=(data.results||[]).flatMap(group=>(Array.isArray(group?.images)?group.images:[]).map(item=>({...item,platform:item.platform||group.platform,sourceUrl:item.sourceUrl||group.sourceUrl}))).filter(item=>searchResultBelongsTo({url:item.sourceUrl},selected));
@@ -726,7 +734,7 @@ if(kind==="audio"){
  }).slice(0,12);
 }
 const hasYoutubeResult=mediaItems.some(item=>searchResultBelongsTo(item,"youtube"));
-const shouldTryYoutube=kind!=="image"&&selected==="all"&&!hasYoutubeResult;
+const shouldTryYoutube=kind==="audio"&&selected==="all"&&!hasYoutubeResult;
 if(shouldTryYoutube){
  // The supplemental YouTube lookup may add candidates, but never replaces
  // results already returned by the other selected platforms.
@@ -747,7 +755,7 @@ if(shouldTryYoutube){
 }
 // For all-platform video discovery, the dedicated YouTube index is a second
 // supplemental source. It is not used when the user explicitly selected YouTube.
-if(selected==="all"&&kind==="video"&&!mediaItems.some(item=>searchResultBelongsTo(item,"youtube"))){
+if(selected==="all"&&kind==="video"){
  try{
   const youtubeResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q}),signal});
   const youtubeData=await youtubeResponse.json().catch(()=>({}));
