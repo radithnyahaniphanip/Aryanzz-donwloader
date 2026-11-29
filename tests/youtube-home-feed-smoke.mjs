@@ -421,7 +421,7 @@ try {
   };
   const invidiousResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
   const invidiousFeed = await invidiousResponse.json();
-  assert.equal(invidiousResponse.status, 200);
+  assert.equal(invidiousResponse.status, 200, "Invidious fallback payload: " + JSON.stringify(invidiousFeed));
   assert.equal(invidiousFeed.ok, true);
   assert.equal(invidiousFeed.provider, "Invidious public search");
   assert.equal(invidiousFeed.results[0].durationSeconds, 754);
