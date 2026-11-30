@@ -14,8 +14,9 @@ assert.ok(worker.includes('const payload=(await response.text()).slice(0,12000)'
 assert.ok(!worker.includes('error:"Respons MP4 server tidak valid."'));
 assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("/api/scrapr/youtube/mp4/")&&!ui.includes("Railway"),
  "Public downloader UI must not expose a Railway MP4 option");
-assert.ok(ui.includes("downloadYoutubeProgressiveCandidate")&&ui.includes("muxYoutubeMp4")&&ui.includes("actual!==expected"),
- "The browser path validates progressive MP4 or locally muxed tracks before download");
+assert.ok(ui.includes("downloadYoutubeProgressiveCandidate")&&ui.includes("muxYoutubeMp4")&&
+ ui.includes("async function inspectMp4Blob")&&ui.includes("Math.abs(dimensions.height-expectedHeight)>3"),
+ "The browser path validates progressive MP4 or locally muxed tracks and checks final file dimensions before download");
 function spawnMock(successfulFallback=false){
   return (_command,args)=>{
     const child=new EventEmitter();
