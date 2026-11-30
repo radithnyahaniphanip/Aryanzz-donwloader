@@ -265,7 +265,10 @@ assert.ok(player.includes("controls:1") && player.includes("iv_load_policy:3")
   && animePlayer.includes("setControllerShowTimeoutMs(2200)")
   && animePlayer.includes("AspectRatioFrameLayout.RESIZE_MODE_FIT")
   && donghua.includes("toolbar.setVisibility(View.GONE)")
-  && donghua.includes("if (playerDetails != null) playerDetails.setVisibility(View.GONE)"),
+  && donghua.includes("if (playerDetails != null) playerDetails.setVisibility(View.GONE)")
+  && donghua.includes("if (ratioRow != null) ratioRow.setVisibility(View.GONE)")
+  && donghua.includes("webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1))")
+  && donghua.includes("toolbar.setVisibility(View.GONE)"),
   "Playback must use official controls only, center Shorts in a 9:16 viewport, hide custom player overlays and metadata, fit source ratios, and auto-hide native controls quickly");
 assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('secondaryReturnTab = "home";')
   && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
@@ -315,7 +318,12 @@ assert.ok(channelActivity.includes("private void loadChannel(String tab)") && ch
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard(")
   && donghuaSchedule.includes('putExtra("media_id"') && donghuaSchedule.includes('putExtra("catalog_type"'),
   "Schedule cards must open the selected Anime or Donghua detail by AniList ID");
-assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
+const nativeAspectMethod = animePlayer.match(/private void updatePlayerAspectRatio\\(float aspectRatio\\)\\s*\\{([\\s\\S]*?)\\n    \\}/)?.[1] || "";
+assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
+  && animePlayer.includes("updatePlayerAspectRatio(aspect)")
+  && nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, 0, 1)")
+  && !nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, playerHeight)"),
+  "Native Anime/Donghua player must preserve the full-screen container when source aspect metadata arrives");
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
@@ -325,10 +333,14 @@ assert.ok(player.includes('root.addView(playerFrame, new LinearLayout.LayoutPara
 assert.ok(animePlayer.includes("setControllerShowTimeoutMs(2200)")
   && animePlayer.includes("setControllerAutoShow(true)")
   && animePlayer.includes("setControllerHideOnTouch(true)")
+  && animePlayer.includes("setShowSubtitleButton(false)")
+  && animePlayer.includes("PlayerView.SHOW_BUFFERING_WHEN_PLAYING")
+  && animePlayer.includes("hideOptionalControllerButtons()")
+  && animePlayer.includes('"exo_settings"') && animePlayer.includes('"exo_subtitle"')
   && animePlayer.includes("details.setVisibility(View.GONE)")
   && !animePlayer.includes("settingsButton") && !animePlayer.includes("showPlayerActions")
   && !animePlayer.includes("ARYANZZ  /  NOW PLAYING"),
-  "Native Anime/Donghua playback must be fullscreen, hide app menus, and auto-hide controls quickly");
+  "Native Anime/Donghua playback must keep only minimal play/pause and seek controls, hide settings/subtitle menus, and auto-hide controls quickly");
 assert.ok(!app.includes("openExternalVideo") && !app.includes('setPositiveButton("Buka YouTube"'), "Tube must not redirect to the YouTube app/browser when embedded playback is unavailable");
 assert.ok(app.includes("Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.") && app.includes('setPositiveButton("Mengerti", null)'), "Made-for-kids and non-embeddable videos must show an in-app unavailable state");
 assert.ok(player.includes("request.isForMainFrame()") && player.includes("webView.reload()") && !player.includes("Intent.ACTION_VIEW"), "Player must block external top-level navigation and retry in-app");
@@ -399,7 +411,12 @@ assert.ok(channelActivity.includes("private void loadChannel(String tab)") && ch
   "Channel profile must expose videos, live streams, playable cards and each video's description");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard("), "Native schedule screen must render day filters and series cards");
-assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
+const nativeAspectMethod = animePlayer.match(/private void updatePlayerAspectRatio\\(float aspectRatio\\)\\s*\\{([\\s\\S]*?)\\n    \\}/)?.[1] || "";
+assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
+  && animePlayer.includes("updatePlayerAspectRatio(aspect)")
+  && nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, 0, 1)")
+  && !nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, playerHeight)"),
+  "Native Anime/Donghua player must preserve the full-screen container when source aspect metadata arrives");
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native video player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Player must use the official YouTube IFrame Player API");
