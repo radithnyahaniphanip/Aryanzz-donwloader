@@ -36,6 +36,7 @@ const rows=dedicated.map(platform=>({
   aliasOf:platform.aliasOf||null,
   mediaModes:platform.mediaModes||[],
   searchMode:platform.mediaModes?.includes("video")?"video":"audio",
+  query:platform.mediaModes?.includes("video")?"Tabola Bale":"lofi hip hop",
   searchStatus:"not-run",
   searchResults:0,
   sourceUrl:null,
@@ -57,13 +58,15 @@ for(const row of rows){
   const platform=PLATFORM_CATALOG.find(item=>item.id===row.platform);
   try{
     const spotify=row.platform==="spotify";
-    const searchUrl=spotify?base+"/api/music/search?query="+encodeURIComponent("Tabola Bale"):base+"/api/social/search";
+    const query=spotify||row.searchMode==="audio"?"lofi hip hop":"Tabola Bale";
+    row.query=query;
+    const searchUrl=spotify?base+"/api/music/search?query="+encodeURIComponent(query):base+"/api/social/search";
     const search=await fetch(searchUrl,spotify?{
       headers:{"accept":"application/json"},cache:"no-store",signal:AbortSignal.timeout(18000)
     }:{
       method:"POST",
       headers:{"content-type":"application/json","accept":"application/json"},
-      body:JSON.stringify({platform:row.platform,query:"Tabola Bale",mediaType:row.searchMode}),
+      body:JSON.stringify({platform:row.platform,query,mediaType:row.searchMode}),
       cache:"no-store",signal:AbortSignal.timeout(18000)
     });
     const data=await search.json().catch(()=>({}));
@@ -180,7 +183,7 @@ async function globalSearch(kind,query){
     source:data.source||null,providerDiagnostics:data.providerDiagnostics||null,
     error:String(data.error||"").slice(0,180)};
 }
-for(const [kind,query] of [["video","Tabola Bale"],["audio","Tabola Bale"],["image","cat meme"]]){
+for(const [kind,query] of [["video","Tabola Bale"],["audio","lofi hip hop"],["image","cat"]]){
   try{live.globalSearches[kind]=await globalSearch(kind,query)}
   catch(error){live.globalSearches[kind]={error:String(error?.message||error).slice(0,180)}}
   console.log("[GLOBAL-SEARCH] "+JSON.stringify({kind,...live.globalSearches[kind]}));
@@ -214,8 +217,16 @@ async function playlistSearch(platform,query){
   return result;
 }
 for(const platform of ["youtube","spotify"]){
-  try{live.playlists[platform]=await playlistSearch(platform,"Windah Basudara")}
-  catch(error){live.playlists[platform]={error:String(error?.message||error).slice(0,180)}}
+  const queries=platform==="youtube"?["lofi hip hop","Top 50 Indonesia"]:["lofi hip hop"];
+  try{
+    live.playlists[platform]={attempts:[]};
+    for(const query of queries){
+      const result=await playlistSearch(platform,query);
+      live.playlists[platform].attempts.push({query,...result});
+      if(result.results>0||platform==="spotify"||result.http===503)break;
+    }
+    live.playlists[platform].ok=live.playlists[platform].attempts.some(item=>item.results>0);
+  }catch(error){live.playlists[platform]={error:String(error?.message||error).slice(0,180)}}
   console.log("[PLAYLIST-SEARCH] "+JSON.stringify({platform,...live.playlists[platform]}));
 }
 
