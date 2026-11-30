@@ -359,7 +359,8 @@ public class DonghuaActivity extends Activity {
         playerWebView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (episodePage && !playerExtracted) {
+                if (episodePage && playerWebView.getVisibility() == View.VISIBLE
+                        && !currentServerUrl.isEmpty()) {
                     providerInspectionStarted = false;
                     playerProbeCount = 0;
                     playerReady = false;
@@ -379,7 +380,7 @@ public class DonghuaActivity extends Activity {
                 // a full website because only discovered server URLs were probed.
                 // Inspect direct provider pages too: launch permitted direct media
                 // in Media3, or keep the provider's own iframe/player edge-to-edge.
-                if (episodePage && !playerExtracted && !providerInspectionStarted) {
+                if (episodePage && !providerInspectionStarted) {
                     providerInspectionStarted = true;
                     final int token = playerAttemptToken;
                     main.postDelayed(() -> inspectPlayerPage(view, token, 1), 650);
@@ -389,13 +390,19 @@ public class DonghuaActivity extends Activity {
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (response == null || response.getStatusCode() < 400 || !request.isForMainFrame()) return;
-                if (playerStatus != null) playerStatus.setText("Penyedia resmi menolak halaman ini (HTTP " + response.getStatusCode() + "). Coba sumber resmi lain.");
+                if (playerStatus != null) playerStatus.setText("Penyedia resmi menolak halaman ini (HTTP " + response.getStatusCode() + "). Mencoba sumber lain…");
+                if (episodePage && view == playerWebView && playerWebView.getVisibility() == View.VISIBLE) {
+                    handleServerFailure("Provider HTTP " + response.getStatusCode());
+                }
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
                 if (!request.isForMainFrame()) return;
-                if (playerStatus != null) playerStatus.setText("Koneksi ke penyedia resmi gagal. Periksa jaringan lalu coba lagi.");
+                if (playerStatus != null) playerStatus.setText("Koneksi ke penyedia resmi gagal. Mencoba sumber lain…");
+                if (episodePage && view == playerWebView && playerWebView.getVisibility() == View.VISIBLE) {
+                    handleServerFailure("Koneksi provider gagal");
+                }
             }
 
             @Override
@@ -747,6 +754,8 @@ public class DonghuaActivity extends Activity {
         currentServerUrl = source;
         playerExtracted = true;
         playerReady = false;
+        providerInspectionStarted = false;
+        playerProbeCount = 0;
         Log.i("ARYANZZ_DONGHUA_WEB", "player_source_selected=" + kind);
         if (isDirectMediaUrl(source)) {
             launchNativeMediaPlayer(source, initialTarget, nativeMediaMimeType(source));
@@ -760,11 +769,6 @@ public class DonghuaActivity extends Activity {
         java.util.Map<String, String> requestHeaders = new java.util.HashMap<>();
         requestHeaders.put("Referer", initialTarget);
         playerWebView.loadUrl(source, requestHeaders);
-        main.postDelayed(() -> {
-            if (!isFinishing() && token == playerAttemptToken && !playerReady) {
-                inspectPlayerPage(playerWebView, token, 1);
-            }
-        }, 1800);
     }
 
     private String normalizePlayerUrl(String raw) {
@@ -870,8 +874,9 @@ public class DonghuaActivity extends Activity {
                 + "var media=videos.find(function(v){var r=v.getBoundingClientRect();return r.width>120&&r.height>80;})||videos[0]"
                 + "||frames.find(function(f){var src=frameSource(f),r=f.getBoundingClientRect();return !!src&&r.width>160&&r.height>90&&!badFrame.test(src);})"
                 + "||frames.find(function(f){var src=frameSource(f);return !!src&&!badFrame.test(src);})||null;"
-                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player,.video-container,.player-container')||media;"
-                + "if(!root)return false;if(media&&!root.contains(media))root=media;"
+                + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player,.video-container,.player-container');"
+                + "if(!root||(media&&!root.contains(media)))root=media?(media.parentElement||media):null;"
+                + "if(!root)return false;"
                 + "var node=root;"
                 + "while(node&&node!==document.body&&node!==document.documentElement){"
                 + "var parent=node.parentElement;if(!parent)break;"
