@@ -19,7 +19,7 @@ jobs:
   test:
     name: Validate V2 Full Release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -90,8 +90,20 @@ jobs:
         run: npm test
 
 
+      - name: Live production platform, search-engine, image and playlist matrix
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        continue-on-error: true
+        run: node tests/live-platform-matrix.mjs
+      - name: Upload live platform matrix report
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-live-platform-matrix
+          path: platform-matrix.json
+          if-no-files-found: ignore
+
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130')
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -205,7 +217,7 @@ jobs:
           NODE
 
       - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130')
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
