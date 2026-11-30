@@ -5724,13 +5724,14 @@ const workerHandler = {async fetch(request,env){
   if(moderationResponse)return moderationResponse;
   // ARYANZZ Tube is private development software. Do not expose its landing page,
   // signed APK proxy, or update manifest until a deliberate public-release switch.
-  if(url.pathname==="/youtube-app.html"&&request.method==="GET"){
-    return new Response("Not found.",{status:404,headers:{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
+  const isTubeLandingPath=url.pathname==="/youtube-app.html"||url.pathname==="/youtube-app"||url.pathname==="/youtube-app/";
+  if(isTubeLandingPath&&(request.method==="GET"||request.method==="HEAD")){
+    return new Response(request.method==="HEAD"?null:"Not found.",{status:404,headers:{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
   }
-  if(url.pathname==="/api/tube/apk"&&request.method==="GET"){
+  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")){
     return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
   }
-  if(url.pathname==="/api/tube/update"&&request.method==="GET"){
+  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")){
     return json({ok:true,available:false,reason:"private_development"},200);
   }
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
@@ -5746,7 +5747,7 @@ const workerHandler = {async fetch(request,env){
     return new Response(sitemap,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/robots.txt"&&request.method==="GET"){
-    const robots="User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /youtube-app.html\n\nSitemap: "+publicOrigin+"/sitemap.xml\n";
+    const robots="User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /youtube-app\nDisallow: /youtube-app.html\n\nSitemap: "+publicOrigin+"/sitemap.xml\n";
     return new Response(robots,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(request.method==="OPTIONS"&&url.pathname.startsWith("/api/"))return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type"}});
