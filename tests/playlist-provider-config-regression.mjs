@@ -5,6 +5,12 @@ const read=x=>readFileSync(new URL("../"+x,import.meta.url),"utf8");
 const config=read(".github/workflows/deploy-cloudflare.yml");
 const publicHtml=read("public/index.html");
 const playlistUi=read("public/playlist-workspace.js");
+const worker=read("src/index.js");
+assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method==="GET"')
+ && worker.includes("PLAYLIST_PUBLIC_SEARCH_FALLBACK")
+ && worker.includes("searchYouTubePlaylists(fallbackRequest,env)")
+ && worker.includes("fallbackUsed:true"),
+ "YouTube playlist title search must fall back to the independently verified public/Data API search when the primary playlist provider fails.");
 const statusUrl="https://aryanzz.example/api/playlist/status";
 for(const key of ["YOUTUBE_DATA_API_KEY","SPOTIFY_CLIENT_ID","SPOTIFY_CLIENT_SECRET"]){
  const mapped=key==="YOUTUBE_DATA_API_KEY"
