@@ -259,9 +259,14 @@ assert.ok(app.includes("image.setScaleType(ImageView.ScaleType.FIT_CENTER)"),
   "Home thumbnails must preserve the full image without cropping");
 assert.ok(player.includes("controls:1") && player.includes("iv_load_policy:3")
   && player.includes("new FrameLayout.LayoutParams(-1, videoHeight, Gravity.CENTER)")
+  && !player.includes('button("⋮", this::showMoreActions')
+  && !player.includes("private void showMoreActions()")
+  && !player.includes("webView.setOnTouchListener")
   && animePlayer.includes("setControllerShowTimeoutMs(2200)")
-  && animePlayer.includes("AspectRatioFrameLayout.RESIZE_MODE_FIT"),
-  "Playback must use official controls, center Shorts in a true 9:16 viewport, fit source ratios, and auto-hide native controls quickly");
+  && animePlayer.includes("AspectRatioFrameLayout.RESIZE_MODE_FIT")
+  && donghua.includes("toolbar.setVisibility(View.GONE)")
+  && donghua.includes("if (playerDetails != null) playerDetails.setVisibility(View.GONE)"),
+  "Playback must use official controls only, center Shorts in a 9:16 viewport, hide custom player overlays and metadata, fit source ratios, and auto-hide native controls quickly");
 assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('secondaryReturnTab = "home";')
   && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
   "Back navigation must return feature pages to Home and clear active searches");
