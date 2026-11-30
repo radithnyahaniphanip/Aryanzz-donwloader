@@ -708,6 +708,8 @@ const endpoint=kind==="image"?"/api/image/search":spotifyAudioSearch?"/api/music
 const options={method:"POST",headers:{"content-type":"application/json"},cache:"no-store"};
 const signal=controller.signal;
 let data,searchFailure=null;
+let primarySearchFailed=false,primarySearchStatus=0,primarySearchMessage="";
+let primaryNonYoutubeCount=0,supplementalYoutubeResults=0,partialSearchMessage="";
 youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
 const requestBody={query:q,platform:selected,mediaType:kind};
 const requestUrl=spotifyAudioSearch?endpoint+"?query="+encodeURIComponent(q):endpoint;
@@ -716,6 +718,7 @@ const requestOptions=spotifyAudioSearch
  :{...options,body:JSON.stringify(directYoutubeVideoSearch?{query:q}:requestBody),signal};
 const response=await fetch(requestUrl,requestOptions);
 data=await response.json().catch(()=>({}));
+primaryNonYoutubeCount=Array.isArray(data.results)?data.results.filter(item=>!searchResultBelongsTo(item,"youtube")).length:0;
 if(!response.ok||data.ok===false){
  searchFailure=new Error(response.status===429
   ?"Terlalu banyak pencarian ke sumber publik. Tunggu sebentar sebelum mencoba lagi."
@@ -724,6 +727,9 @@ if(!response.ok||data.ok===false){
  // secondary social index is rate-limited; it never treats that as a full
  // cross-platform result or claims that missing sources do not exist.
  if(selected==="all"&&(kind==="video"||kind==="audio")){
+  primarySearchFailed=true;
+  primarySearchStatus=response.status;
+  primarySearchMessage=searchFailure.message;
   data={ok:true,results:[],unavailableCount:0,fallbackUsed:true};
  }else throw searchFailure;
 }
@@ -760,7 +766,9 @@ if(shouldTryYoutube){
    const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[])
     .filter(item=>searchResultBelongsTo(item,"youtube"));
    if(fallbackItems.length){
-    mediaItems=[...mediaItems,...fallbackItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
+    const fresh=fallbackItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url));
+    mediaItems=[...mediaItems,...fresh];
+    supplementalYoutubeResults+=fresh.length;
     data.fallbackUsed=true;
     unavailable=Number(fallbackData.unavailableCount)||unavailable;
    }
@@ -776,9 +784,11 @@ if(selected==="all"&&kind==="video"){
   if(youtubeResponse.ok&&youtubeData.ok!==false){
    const youtubeItems=(Array.isArray(youtubeData.results)?youtubeData.results:[])
     .filter(item=>searchResultBelongsTo(item,"youtube"));
-   mediaItems=[...mediaItems,...youtubeItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url))];
+   const fresh=youtubeItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url));
+   mediaItems=[...mediaItems,...fresh];
+   supplementalYoutubeResults+=fresh.length;
    youtubeContinuation=String(youtubeData.continuation||"").trim();
-   if(youtubeItems.length)data.fallbackUsed=true;
+   if(fresh.length)data.fallbackUsed=true;
   }
  }catch{}
 }
@@ -793,7 +803,9 @@ if(kind==="audio"&&(selected==="youtube"||selected==="all")&&!mediaItems.some(it
    const alternateItems=alternateData.results.filter(item=>window.ARYANZZAudioMP3?.videoId?.(item.url))
     .map(item=>({...item,platform:"youtube",mediaMode:"audio",verified:false,
       downloadable:false,searchOnly:true,channel:item.channel||"YouTube · kandidat audio"}));
-   mediaItems=[...mediaItems,...alternateItems.filter(item=>!mediaItems.some(existing=>existing.url===item.url))];
+   const fresh=alternateItems.filter(item=>!mediaItems.some(existing=>existing.url===item.url));
+   mediaItems=[...mediaItems,...fresh];
+   supplementalYoutubeResults+=fresh.length;
   }
  }catch{}
 }
@@ -804,7 +816,20 @@ if(!mediaItems.length)throw searchFailure||new Error(
  :"Belum ada hasil publik yang cocok dari "+target.name+". Hasil dari platform lain tidak akan ditampilkan."
 );
 }
+if(selected==="all"&&supplementalYoutubeResults>0&&(primarySearchFailed||primaryNonYoutubeCount===0)){
+ partialSearchMessage=primarySearchFailed
+  ?primarySearchMessage+" Menampilkan "+supplementalYoutubeResults+" hasil tambahan dari YouTube saja; pencarian lintas platform belum berhasil."
+  :"Platform lain tidak mengembalikan hasil untuk pencarian ini. Menampilkan "+supplementalYoutubeResults+" hasil tambahan dari YouTube saja.";
+}
 render(mediaItems,target,q,unavailable,imageItems);
+if(partialSearchMessage){
+ const partialNotice=document.createElement("p");
+ partialNotice.className="v674-search-partial-notice";
+ partialNotice.setAttribute("role","status");
+ partialNotice.textContent=partialSearchMessage;
+ results.insertBefore(partialNotice,results.firstChild);
+ if(help)help.textContent=partialSearchMessage;
+}
 let resultCards=[...results.querySelectorAll(".v674-search-result,.v674-audio-inline-result,.aryanzz-inline-image-card")];
 const pager=document.createElement("div");pager.className="v674-pagination";
 const size=document.createElement("select");size.className="field";size.setAttribute("aria-label","Jumlah hasil per halaman");
