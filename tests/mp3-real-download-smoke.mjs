@@ -28,7 +28,10 @@ assert.ok(audioRender.includes("const sourceMp3=!item.searchOnly") &&
 assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resmi di ARYANZZ") && audioRender.includes("tidak menyediakan file MP3 penuh untuk diunduh") && audioRender.includes("embed resmi"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
 assert.ok(!audioRender.includes("target=\"_blank\"")&&!audioRender.includes("Buka sumber resmi"),"Audio title search never opens an external source page");
 assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)'),"Title search respects original platform and bounded audio timeout");
-assert.ok(downloader.includes('audioEngine?.downloadSmart?.(')&&downloader.includes('⬇ Download MP3')&&downloader.includes("ARYANZZAudioMP3?.addFallback"),"Authorized audio results retain the real MP3 controller and fallback");
+assert.ok(downloader.includes('audioEngine?.downloadSmart?.(')&&downloader.includes('⬇ Download MP3')
+  &&downloader.includes("ARYANZZAudioMP3.addFallback(out,url,")
+  &&!downloader.includes('window.ARYANZZAudioMP3?.addFallback?.(box,url.href'),
+  "Authorized MP3 sources retain the real controller/fallback while YouTube never exposes an unverified MP3 fallback");
 const spotifyStart=downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
 const spotifyEnd=downloader.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
 assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart&&!downloader.slice(spotifyStart,spotifyEnd).includes("downloadSmart"),"Spotify is excluded from direct MP3 download actions");
