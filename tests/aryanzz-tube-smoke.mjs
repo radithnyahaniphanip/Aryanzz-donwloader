@@ -327,6 +327,11 @@ assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(player.includes("if (hasFocus) applyShortsImmersiveMode();")
+  && player.includes("View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN")
+  && donghua.includes("if (hasFocus && episodePage)")
+  && donghua.includes("View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION"),
+  "YouTube, Anime and Donghua players must keep Android system bars hidden after fullscreen focus changes and rotation");
 assert.ok(player.includes('root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1)')
   && player.includes('scroll.setVisibility(View.GONE)') && !player.includes("ARYANZZ  /  NOW PLAYING"),
   "Long-form video playback must be immersive and hide app chrome around the official player");
