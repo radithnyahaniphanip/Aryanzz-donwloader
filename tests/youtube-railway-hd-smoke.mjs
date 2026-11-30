@@ -120,14 +120,14 @@ assert.ok(docker.includes("yt-dlp")&&docker.includes("ffmpeg")&&docker.includes(
 assert.ok(worker.includes("handleScraprYoutubeMp4")&&worker.includes('stream=matched[2]==="file"'));
 assert.ok(worker.includes("response.body,{status:response.status"),"Cloudflare should stream file responses, not buffer whole HD MP4");
 assert.ok(worker.includes("YOUTUBE_HD_BUCKETS"),"Rate-limit public metadata and job creation");
-assert.ok(client.includes("addRailwayYoutubeMp4Panel"));
+assert.ok(!client.includes("addRailwayYoutubeMp4Panel")&&!client.includes("/api/scrapr/youtube/mp4/")&&!client.includes("Railway"),
+  "The public downloader must not expose a Railway MP4 route or label");
 assert.ok(mp4Service.includes('conversion:"remux"') && mp4Service.includes('conversion:"recode"') &&
   mp4Service.includes('["--recode-video","mp4"]') && mp4Service.includes('timeout:210000'),
   "MP4 jobs must try exact-height remux first and then FFmpeg MP4 recoding for incompatible high-resolution codecs");
-assert.ok(client.includes("/api/scrapr/youtube/mp4/qualities?id="));
-assert.ok(client.includes("/api/scrapr/youtube/mp4/jobs"));
-assert.ok(client.includes("retryAfterSeconds")&&client.includes("coba lagi setelah sekitar ")&&client.includes("state.errorCode")&&client.includes("state.retryable"),
-  "MP4 UI should show the actual YouTube verification cooldown instead of asking users to retry blindly");
+assert.ok(client.includes("youtubeAdaptiveMp4Safe")&&client.includes("downloadYoutubeProgressiveCandidate")&&client.includes("muxYoutubeMp4"),
+  "The browser uses device-aware local muxing and verified progressive MP4 streams");
 assert.ok(client.includes('height==="no-upscale"')===false);
-assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&client.includes("addRailwayYoutubeMp4Panel(box,url.href"),"Railway MP4 must be visible on pasted YouTube links, even when hybrid provider has no formats");
-console.log("ARYANZZ Railway HD MP4: real heights, server jobs, worker stream, strict input and UI tests passed.");
+assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&client.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
+  "No-stream YouTube links retain an official playback fallback");
+console.log("ARYANZZ YouTube MP4 backend isolation and verified browser fallback tests passed.");
