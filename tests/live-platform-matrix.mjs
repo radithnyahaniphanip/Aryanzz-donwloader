@@ -213,9 +213,18 @@ async function globalSearch(kind,query){
     cache:"no-store",signal:AbortSignal.timeout(22000)
   });
   const data=await response.json().catch(()=>({}));
+  const items=Array.isArray(data.results)?data.results:[];
+  const platformCounts={};
+  for(const item of items){
+    const platform=String(item?.platform||"unknown");
+    platformCounts[platform]=(platformCounts[platform]||0)+1;
+  }
   return {http:response.status,ok:response.ok&&data.ok!==false,
-    results:Array.isArray(data.results)?data.results.length:Number(data.imageCount)||0,
-    source:data.source||null,providerDiagnostics:data.providerDiagnostics||null,
+    results:items.length||Number(data.imageCount)||0,
+    source:data.source||null,searchScope:data.searchScope||null,
+    fallbackUsed:data.fallbackUsed===true,
+    youtubeFallbackCandidateCount:Number(data.youtubeFallbackCandidateCount)||0,
+    platformCounts,providerDiagnostics:data.providerDiagnostics||null,
     error:String(data.error||"").slice(0,180)};
 }
 for(const [kind,query] of [["video","Tabola Bale"],["audio","lofi hip hop"],["image","cat"]]){
