@@ -50,7 +50,9 @@ assert.ok(feedback.includes("fullError.slice(0,1200)"),"Technical error details 
 
 assert.ok(searchUI.includes('const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000):') && searchUI.includes('["tiktok","tiktoklite","all"].includes(selected)?60000:34000'),"Audio has a bounded provider-aware timeout; TikTok video discovery retains sixty seconds");
 assert.ok(searchUI.includes('response.status===429'),"A TikTok rate-limit must be distinguished from an absent video");
-const failSection=searchUI.slice(searchUI.indexOf("const response=await fetch(endpoint"),searchUI.indexOf("let mediaItems=[]"));
+const failStart=searchUI.indexOf("const response=await fetch(requestUrl,requestOptions)");
+const failEnd=searchUI.indexOf("let mediaItems=[]",failStart);
+const failSection=searchUI.slice(failStart,failEnd);
 assert.ok(failSection.includes("throw searchFailure"),"Frontend must surface genuine provider errors instead of hiding them");
 assert.ok(!failSection.includes("data={results:[]}"),"HTTP 429/503 must never be transformed into fabricated empty results");
 assert.ok(searchUI.includes("Video mungkin tetap ada di aplikasi TikTok"),"Explain blocked search does not prove missing video");
