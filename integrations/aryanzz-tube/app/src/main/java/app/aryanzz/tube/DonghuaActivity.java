@@ -805,7 +805,13 @@ public class DonghuaActivity extends Activity {
     private void inspectPlayerPage(WebView view, int token, int probe) {
         if (view == null || isFinishing() || token != playerAttemptToken || currentServerUrl.isEmpty()) return;
         String script = "(function(){var body=(document.body&&document.body.innerText||'').slice(0,1800);"
-                + "var video=document.querySelector('video');var frame=document.querySelector('iframe');"
+                + "var videos=Array.from(document.querySelectorAll('video'));"
+                + "var video=videos.find(function(v){var r=v.getBoundingClientRect();return r.width>120&&r.height>80;})||videos[0]||null;"
+                + "var frames=Array.from(document.querySelectorAll('iframe'));"
+                + "var badFrame=/(doubleclick|googlesyndication|googleadservices|adservice|analytics|tracker|facebook|pixel)/i;"
+                + "function frameSource(f){return f.getAttribute('src')||f.getAttribute('data-src')||f.getAttribute('data-lazy-src')||'';}"
+                + "var frame=frames.find(function(f){var src=frameSource(f),r=f.getBoundingClientRect();return !!src&&r.width>160&&r.height>90&&!badFrame.test(src);})"
+                + "||frames.find(function(f){var src=frameSource(f);return !!src&&!badFrame.test(src);})||null;"
                 + "var source=video?(video.currentSrc||video.src||''):'';"
                 + "if(video&&!source){var sourceNode=video.querySelector('source[src]');if(sourceNode)source=sourceNode.src||sourceNode.getAttribute('src')||'';}"
                 + "var mediaType=video?(video.getAttribute('type')||''):'';"
@@ -857,7 +863,13 @@ public class DonghuaActivity extends Activity {
 
     private String cleanPlayerChromeScript() {
         return "(function(){"
-                + "var media=document.querySelector('video')||document.querySelector('iframe');"
+                + "var videos=Array.from(document.querySelectorAll('video'));"
+                + "var frames=Array.from(document.querySelectorAll('iframe'));"
+                + "var badFrame=/(doubleclick|googlesyndication|googleadservices|adservice|analytics|tracker|facebook|pixel)/i;"
+                + "function frameSource(f){return f.getAttribute('src')||f.getAttribute('data-src')||f.getAttribute('data-lazy-src')||'';}"
+                + "var media=videos.find(function(v){var r=v.getBoundingClientRect();return r.width>120&&r.height>80;})||videos[0]"
+                + "||frames.find(function(f){var src=frameSource(f),r=f.getBoundingClientRect();return !!src&&r.width>160&&r.height>90&&!badFrame.test(src);})"
+                + "||frames.find(function(f){var src=frameSource(f);return !!src&&!badFrame.test(src);})||null;"
                 + "var root=document.querySelector('#pembed,.player-embed,.video-player,.player,.video-container,.player-container')||media;"
                 + "if(!root)return false;if(media&&!root.contains(media))root=media;"
                 + "var node=root;"
