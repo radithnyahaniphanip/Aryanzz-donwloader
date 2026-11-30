@@ -44,7 +44,10 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(!home.includes('href="/youtube-app.html"'), "Homepage must not expose the private Tube app page");
+assert.ok(home.includes('href="/youtube-app.html"')
+  && home.includes("tahap pengembangan dan perbaikan")
+  && youtubeApp.includes("Akses publik dan unduhan APK belum dibuka"),
+  "Homepage may link only to the noindex Tube development notice, never to a public APK");
 assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">')
   && youtubeApp.includes("masih dalam tahap penyempurnaan")
   && !youtubeApp.includes('href="/api/tube/apk"')
