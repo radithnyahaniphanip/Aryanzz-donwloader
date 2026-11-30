@@ -187,7 +187,10 @@ public class PlayerActivity extends Activity {
                 return true;
             }
         });
-        playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams playerVideoParams = isShorts
+                ? new FrameLayout.LayoutParams(-1, videoHeight, Gravity.CENTER)
+                : new FrameLayout.LayoutParams(-1, -1);
+        playerFrame.addView(webView, playerVideoParams);
         TextView more = button("⋮", this::showMoreActions, false);
         more.setVisibility(View.GONE);
         more.setAlpha(0.86f);
