@@ -223,7 +223,31 @@ async function findPlaylists(term){
  reset();const id=++requestId;setStatus("Mencari playlist publik yang sesuai judul…");
  try{
   const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
-  const response=await api("/api/playlist/search?query="+encodeURIComponent(term)+"&platform="+chosen);
+  let response,usedFallback=false;
+  try{
+   response=await api("/api/playlist/search?query="+encodeURIComponent(term)+"&platform="+chosen);
+  }catch(primaryError){
+   if(chosen!=="youtube")throw primaryError;
+   const signal=controller?.signal
+    ?AbortSignal.any([controller.signal,AbortSignal.timeout(16000)])
+    :AbortSignal.timeout(16000);
+   const fallbackResponse=await fetch("/api/media/playlist-search",{
+    method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({query:term}),cache:"no-store",signal
+   });
+   const fallbackData=await fallbackResponse.json().catch(()=>({}));
+   if(!fallbackResponse.ok||fallbackData.ok===false)throw primaryError;
+   const fallbackItems=(Array.isArray(fallbackData.results)?fallbackData.results:[]).filter(item=>{
+    try{
+     const url=new URL(item?.url||"");
+     return url.protocol==="https:"&&url.hostname==="www.youtube.com"&&
+      url.pathname==="/playlist"&&/^[A-Za-z0-9_-]{10,80}$/.test(url.searchParams.get("list")||"");
+    }catch{return false}
+   });
+   if(!fallbackItems.length)throw primaryError;
+   response={items:fallbackItems,source:"YouTube public search fallback"};
+   usedFallback=true;
+  }
   if(id!==requestId||!modeOn)return;
   searchResults.replaceChildren();
   for(const item of response.items||[]){
@@ -233,7 +257,7 @@ async function findPlaylists(term){
    open.addEventListener("click",()=>{query.value=item.url;resolvePlaylist(item.url)});
    card.append(open);searchResults.append(card);
   }
-  setStatus((response.items||[]).length+" playlist dari judul berhasil ditemukan.");
+  setStatus((response.items||[]).length+" playlist dari judul berhasil ditemukan."+(usedFallback?" · memakai sumber cadangan YouTube.":""));
  }catch(error){
   if(id!==requestId||!modeOn)return;
   setStatus("Pencarian otomatis belum tersedia dari penyedia saat ini. Kamu tetap bisa menemukan playlist di sumber resmi, kemudian tempel tautannya di sini.",true);
