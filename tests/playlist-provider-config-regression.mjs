@@ -13,6 +13,12 @@ assert.ok(worker.includes('url.pathname==="/api/music/search"&&request.method===
  && worker.includes('https://open.spotify.com/embed/track/')
  && worker.includes("mp3ExportFromSpotify:false"),
  "Spotify title search must fall back to real public track URLs and official in-app embeds when API credentials are unavailable, without advertising MP3 export.");
+assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"").toLowerCase()==="spotify"')
+ && worker.includes("SPOTIFY_PUBLIC_PLAYLIST_SEARCH_FALLBACK")
+ && worker.includes('searchSocial(fallbackRequest)')
+ && worker.includes('(playlist|album)\\/([A-Za-z0-9]{22})')
+ && worker.includes('url:"https://open.spotify.com/"+type+"/"+id'),
+ "Spotify playlist and album title search must fall back to real public Spotify URLs when official metadata credentials are unavailable.");
 assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method==="GET"')
  && worker.includes("PLAYLIST_PUBLIC_SEARCH_FALLBACK")
  && worker.includes("searchYouTubePlaylists(fallbackRequest,env)")
