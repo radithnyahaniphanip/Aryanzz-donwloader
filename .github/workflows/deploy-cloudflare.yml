@@ -829,6 +829,10 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
+      - name: Verify ARYANZZ Tube remains private after deployment
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-tube-private-smoke.mjs
       - name: Verify live Donghua catalogue, metadata, posters and episode servers
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
