@@ -20,6 +20,7 @@ assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method
  && worker.includes("([A-Za-z0-9]{22})")
  && worker.includes('url:"https://open.spotify.com/"+type+"/"+id'),
  "Spotify playlist and album title search must fall back to real public Spotify URLs when official metadata credentials are unavailable.");
+assert.ok(worker.includes('canonicalPlatform==="spotify"') && worker.includes('["site:open.spotify.com/track","site:open.spotify.com/playlist","site:open.spotify.com/album"]'), "Spotify title search must target real track, playlist and album pages rather than generic artist pages.");
 assert.ok(worker.includes('canonicalPlatform==="spotify"&&desiredMode==="audio"')
  && worker.includes("selectedResultScore=item=>spotifyAudioSearch")
  && worker.includes('publicSearchRelevance(query,(String(item?.title||"")+" "+String(item?.snippet||"")).replace(/\\blo[\\s-]+fi\\b/gi,"lofi"))')
