@@ -708,7 +708,7 @@ const endpoint=kind==="image"?"/api/image/search":spotifyAudioSearch?"/api/music
 const options={method:"POST",headers:{"content-type":"application/json"},cache:"no-store"};
 const signal=controller.signal;
 let data,searchFailure=null;
-let primarySearchFailed=false,primarySearchStatus=0,primarySearchMessage="";
+let primarySearchFailed=false,primarySearchMessage="";
 let primaryNonYoutubeCount=0,supplementalYoutubeResults=0,partialSearchMessage="";
 youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
 const requestBody={query:q,platform:selected,mediaType:kind};
@@ -728,7 +728,6 @@ if(!response.ok||data.ok===false){
  // cross-platform result or claims that missing sources do not exist.
  if(selected==="all"&&(kind==="video"||kind==="audio")){
   primarySearchFailed=true;
-  primarySearchStatus=response.status;
   primarySearchMessage=searchFailure.message;
   data={ok:true,results:[],unavailableCount:0,fallbackUsed:true};
  }else throw searchFailure;
