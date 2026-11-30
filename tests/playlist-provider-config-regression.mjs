@@ -4,6 +4,7 @@ import {playlistApi} from "../src/playlist-workspace.js";
 const read=x=>readFileSync(new URL("../"+x,import.meta.url),"utf8");
 const config=read(".github/workflows/deploy-cloudflare.yml");
 const publicHtml=read("public/index.html");
+const playlistUi=read("public/playlist-workspace.js");
 const statusUrl="https://aryanzz.example/api/playlist/status";
 for(const key of ["YOUTUBE_DATA_API_KEY","SPOTIFY_CLIENT_ID","SPOTIFY_CLIENT_SECRET"]){
  const mapped=key==="YOUTUBE_DATA_API_KEY"
@@ -13,6 +14,12 @@ for(const key of ["YOUTUBE_DATA_API_KEY","SPOTIFY_CLIENT_ID","SPOTIFY_CLIENT_SEC
  assert.ok(config.includes("wrangler secret put"),"Worker secrets must never be exported to frontend");
  assert.ok(!publicHtml.includes(key),"Provider secrets must not be exposed in HTML");
 }
+assert.ok(playlistUi.includes('"/api/media/playlist-search"')&&playlistUi.includes('if(chosen!=="youtube")throw primaryError'),
+ "YouTube title search must retry through the independent public-search route when the primary playlist provider fails.");
+assert.ok(playlistUi.includes('url.hostname==="www.youtube.com"')&&playlistUi.includes('url.pathname==="/playlist"')&&playlistUi.includes('searchParams.get("list")'),
+ "Fallback playlist cards must accept only validated public YouTube playlist URLs.");
+assert.ok(playlistUi.includes('memakai sumber cadangan YouTube'),
+ "The interface must disclose when playlist results come from the fallback provider.");
 const publicStatus=await (await playlistApi(new Request(statusUrl),{})).json();
 assert.equal(publicStatus.ok,true);
 assert.equal(publicStatus.youtube.officialApi,false);
