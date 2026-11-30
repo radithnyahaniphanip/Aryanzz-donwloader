@@ -709,7 +709,7 @@ const options={method:"POST",headers:{"content-type":"application/json"},cache:"
 const signal=controller.signal;
 let data,searchFailure=null;
 let primarySearchFailed=false,primarySearchMessage="";
-let primaryNonYoutubeCount=0,supplementalYoutubeResults=0,partialSearchMessage="";
+let primaryNonYoutubeCount=0,primaryYoutubeFallbackCount=0,primaryYoutubeFallback=false,supplementalYoutubeResults=0,partialSearchMessage="";
 youtubeContinuation="";youtubeSearchQuery=kind==="video"?q:"";
 const requestBody={query:q,platform:selected,mediaType:kind};
 const requestUrl=spotifyAudioSearch?endpoint+"?query="+encodeURIComponent(q):endpoint;
@@ -719,6 +719,8 @@ const requestOptions=spotifyAudioSearch
 const response=await fetch(requestUrl,requestOptions);
 data=await response.json().catch(()=>({}));
 primaryNonYoutubeCount=Array.isArray(data.results)?data.results.filter(item=>!searchResultBelongsTo(item,"youtube")).length:0;
+primaryYoutubeFallbackCount=Array.isArray(data.results)?data.results.filter(item=>searchResultBelongsTo(item,"youtube")).length:0;
+primaryYoutubeFallback=selected==="all"&&(data.searchScope==="selected-platform-with-youtube-fallback"||data.fallbackUsed===true)&&primaryNonYoutubeCount===0&&primaryYoutubeFallbackCount>0;
 if(!response.ok||data.ok===false){
  searchFailure=new Error(response.status===429
   ?"Terlalu banyak pencarian ke sumber publik. Tunggu sebentar sebelum mencoba lagi."
@@ -815,10 +817,11 @@ if(!mediaItems.length)throw searchFailure||new Error(
  :"Belum ada hasil publik yang cocok dari "+target.name+". Hasil dari platform lain tidak akan ditampilkan."
 );
 }
-if(selected==="all"&&supplementalYoutubeResults>0&&(primarySearchFailed||primaryNonYoutubeCount===0)){
+if(selected==="all"&&((primarySearchFailed&&supplementalYoutubeResults>0)||primaryYoutubeFallback||(supplementalYoutubeResults>0&&primaryNonYoutubeCount===0))){
+ const youtubeOnlyCount=primaryYoutubeFallback?primaryYoutubeFallbackCount:supplementalYoutubeResults;
  partialSearchMessage=primarySearchFailed
-  ?primarySearchMessage+" Menampilkan "+supplementalYoutubeResults+" hasil tambahan dari YouTube saja; pencarian lintas platform belum berhasil."
-  :"Platform lain tidak mengembalikan hasil untuk pencarian ini. Menampilkan "+supplementalYoutubeResults+" hasil tambahan dari YouTube saja.";
+  ?primarySearchMessage+" Menampilkan "+youtubeOnlyCount+" hasil tambahan dari YouTube saja; pencarian lintas platform belum berhasil."
+  :"Platform lain tidak mengembalikan hasil untuk pencarian ini. Menampilkan "+youtubeOnlyCount+" hasil tambahan dari YouTube saja.";
 }
 render(mediaItems,target,q,unavailable,imageItems);
 if(partialSearchMessage){
