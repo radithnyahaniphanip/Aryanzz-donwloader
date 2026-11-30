@@ -267,7 +267,7 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("masih dalam tahap pengembangan"),
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("masih dalam tahap penyempurnaan"),
   "Tube App Center must state that the app is still private development");
 assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"')
   && !appCenter.includes('href="/api/tube/apk"') && !appCenter.includes('id="downloadApk"')
