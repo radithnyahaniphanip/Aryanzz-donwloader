@@ -777,7 +777,7 @@ assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab) && !"
 
 
 // User-reported visual and player regressions: never crop source thumbnails,
-// keep Shorts in a full-width vertical feed, and expose real player actions.
+// keep Shorts in a compact two-column portrait catalogue, and expose real player actions.
 assert.ok(app.includes("ImageView.ScaleType.FIT_CENTER") && app.includes("private void addShortsGrid(List<Video> list)"),
   "Home and Shorts thumbnails must preserve the complete source frame");
 assert.ok(app.includes("youtubeThumbnailCandidates") && app.includes("maxresdefault") && app.includes("hq720")
