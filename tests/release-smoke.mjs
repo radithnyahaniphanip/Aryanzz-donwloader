@@ -332,7 +332,7 @@ const checks = [
     downloaderJs.includes("function youtubeRestoredMp4Formats(info)")&&
     downloaderJs.includes("option.disabled=!ready;")&&
     downloaderJs.includes("MP4 gabung audio")&&
-    downloaderJs.includes("addRailwayYoutubeMp4Panel(box,url.href")],
+    !downloaderJs.includes("addRailwayYoutubeMp4Panel")&&!downloaderJs.includes("/api/scrapr/youtube/mp4/")&&!downloaderJs.includes("Railway")],
   ["TikTok Photo Mode routes bypass the video-only metadata filter and inspect hydration JSON", worker.includes("isTikTokPhotoRoute") && worker.includes("__UNIVERSAL_DATA_FOR_REHYDRATION__") && worker.includes("urlList") && worker.includes("images.length>=35")],
   ["Downloader checks photo galleries for image-capable and auto-detect platforms", downloaderJs.includes("shouldTryImageExtraction") && downloaderJs.includes("imageGallery") && downloaderJs.includes("isTikTokPhotoPost")],
   ["Photo extraction has bounded timeouts, skips ordinary dedicated video routes, keeps Quick Check under ten seconds, and allows longer complete-check retries", downloaderJs.includes("isPhotoRoute") && downloaderJs.includes("isExplicitVideoRoute") && downloaderJs.includes("const imageCheckTimeout=fast?9000") && downloaderJs.includes("isThreadsPlatform?16000") && downloaderJs.includes("slowSocialSource?20000") && downloaderJs.includes("requestImage(imageCheckTimeout)") && downloaderJs.includes("requestImage(22000)") && downloaderJs.includes("!fast&&error?.name===\"TimeoutError\"")],
