@@ -87,8 +87,10 @@ assert.ok(!workflow.includes("ANDROID_I_WANT_MY_TCG") && workflow.includes("disa
 assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI must publish a signed build with an explicit QA warning if the hosted emulator is unavailable");
 assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.indexOf("Publish signed APK for in-app updates"), "A production APK must pass emulator launch QA before it is published");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
-assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "APK artifact must upload before emulator QA");
-assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed main builds must publish releases for the updater");
+assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "Private-repository APK artifacts are staged before emulator QA");
+assert.ok(workflow.includes("if: github.event.repository.private == true"), "APK artifacts must not be uploaded from a public repository");
+assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed APK publishing remains available only behind explicit release gates");
+assert.ok(workflow.includes("confirm_public_release") && workflow.includes("inputs.confirm_public_release == true"), "Public APK release requires an explicit manual confirmation");
 assert.ok(workflow.includes("pull_request:") && workflow.includes("branches: [main]"), "Tube Android checks must run for pull requests to main");
 assert.ok(workflow.includes("Require stable signing for main branch"), "Main-branch production builds must refuse ephemeral debug signing");
 assert.ok(workflow.includes("steps.emulator_qa.outcome == 'success'"), "Production APK publication must wait for successful emulator QA");
