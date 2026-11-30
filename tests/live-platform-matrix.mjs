@@ -6,6 +6,8 @@ const dedicated=PLATFORM_CATALOG.filter(platform=>platform.providerKey!=="aio");
 const imagePlatforms=dedicated.filter(platform=>!platform.aliasOf&&platform.mediaModes?.includes("image"));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const sampleLinks={tiktok:"https://vt.tiktok.com/ZSPNASKHN/",instagram:"https://www.instagram.com/p/Dek72MYE141/",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
+const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"travel Bali",instagramlite:"travel Bali",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"video lucu Indonesia",facebooklite:"video lucu Indonesia",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"lofi hip hop",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
+const imageSearchQueries={tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"kucing lucu",instagramlite:"kucing lucu",capcut:"wallpaper aesthetic",pinterest:"aesthetic wallpaper",facebook:"kucing lucu",facebooklite:"kucing lucu",x:"wallpaper",threads:"aesthetic"};
 
 async function probeImage(rawUrl){
   const url=new URL(rawUrl,base);
@@ -35,8 +37,8 @@ const rows=dedicated.map(platform=>({
   providerKey:platform.providerKey,
   aliasOf:platform.aliasOf||null,
   mediaModes:platform.mediaModes||[],
-  searchMode:platform.mediaModes?.includes("video")?"video":"audio",
-  query:platform.mediaModes?.includes("video")?"Tabola Bale":"lofi hip hop",
+  searchMode:platform.id==="pinterest"?"image":platform.mediaModes?.includes("video")?"video":"audio",
+  query:titleSearchQueries[platform.id]||(platform.mediaModes?.includes("video")?"Tabola Bale":"lofi hip hop"),
   searchStatus:"not-run",
   searchResults:0,
   sourceUrl:null,
@@ -59,7 +61,7 @@ for(const row of rows){
   const platform=PLATFORM_CATALOG.find(item=>item.id===row.platform);
   try{
     const spotify=row.platform==="spotify";
-    const query=spotify||row.searchMode==="audio"?"lofi hip hop":"Tabola Bale";
+    const query=titleSearchQueries[row.platform]||(spotify||row.searchMode==="audio"?"lofi hip hop":"Tabola Bale");
     row.query=query;
     const searchUrl=spotify?base+"/api/music/search?query="+encodeURIComponent(query):base+"/api/social/search";
     const search=await fetch(searchUrl,spotify?{
@@ -141,7 +143,7 @@ for(const row of rows.filter(item=>imagePlatforms.some(platform=>platform.id===i
     const response=await fetch(base+"/api/image/search",{
       method:"POST",
       headers:{"content-type":"application/json","accept":"application/json"},
-      body:JSON.stringify({platform:row.platform,query:"cat meme"}),
+      body:JSON.stringify({platform:row.platform,query:imageSearchQueries[row.platform]||"cat meme"}),
       cache:"no-store",
       signal:AbortSignal.timeout(25000)
     });
