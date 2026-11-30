@@ -14,6 +14,11 @@ assert.ok(worker.includes('url.pathname==="/api/music/search"&&request.method===
  && worker.includes("mp3ExportFromSpotify:false"),
  "Spotify title search must fall back to real public track URLs and official in-app embeds when API credentials are unavailable, without advertising MP3 export.");
 assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"").toLowerCase()==="spotify"')
+assert.ok(worker.includes('canonicalPlatform==="spotify"&&desiredMode==="audio"')
+ && worker.includes("selectedResultScore=item=>spotifyAudioSearch")
+ && worker.includes("publicSearchRelevance(query,String(item?.title||\"\")+ \" \"+String(item?.snippet||\"\"))")
+ && worker.includes("selectedResultThreshold=spotifyAudioSearch?0.42:0.7"),
+ "Spotify audio title search must match the complete public result, including artist/album snippets, rather than requiring genre words in the track title.");
  && worker.includes("SPOTIFY_PUBLIC_PLAYLIST_SEARCH_FALLBACK")
  && worker.includes('searchSocial(fallbackRequest)')
  && worker.includes('(playlist|album)\\/([A-Za-z0-9]{22})')
