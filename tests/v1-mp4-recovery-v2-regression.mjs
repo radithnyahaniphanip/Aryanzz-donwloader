@@ -26,7 +26,7 @@ const mkMux=()=>new Function(
   "navigator","youtubeMuxMemoryBudget","downloadResumePrefix","probeYoutubeTrack","fetchYoutubeTrack",
   "loadBrowserFfmpeg","formatDownloadSize","formatDownloadRate","inspectMp4Blob","saveBrowserBlob",
   "safeFilename","remember","clearDownloadChunks","activeDownloadController",
-  "return ("+body+");"
+  body+"\nreturn muxYoutubeMp4;"
 )(
   {deviceMemory:4},()=>({maxTrack:100*1024*1024,maxCombined:180*1024*1024}),
   ()=> "resume",async()=>({totalBytes:2048}),
