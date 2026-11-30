@@ -149,6 +149,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='app.aryanzz.tube'"
           cat "$RUNNER_TEMP/aryanzz-tube/signing-certificate.txt" | grep -E "SHA1:|SHA256:"
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private == true
         with:
           name: aryanzz-tube-apk
           path: build-artifacts/aryanzz-tube.apk
