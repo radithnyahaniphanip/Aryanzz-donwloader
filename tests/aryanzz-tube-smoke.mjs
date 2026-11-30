@@ -792,9 +792,10 @@ const shortsGridStart = app.indexOf("private void addShortsGrid(List<Video> list
 const shortsGridEnd = app.indexOf("private LinearLayout shortsTile(", shortsGridStart);
 const shortsGrid = app.slice(shortsGridStart, shortsGridEnd);
 assert.ok(shortsGridStart >= 0 && shortsGridEnd > shortsGridStart
-  && shortsGrid.includes("for (int i = 0; i < list.size(); i++)")
-  && !shortsGrid.includes("i += 2"),
-  "Shorts must render as a one-column vertical feed, not a two-column gallery");
+  && shortsGrid.includes("for (int i = 0; i < list.size(); i += 2)")
+  && shortsGrid.includes("(contentWidth - gap) / 2")
+  && shortsGrid.includes("tileWidth * 16f / 9f"),
+  "Shorts must render as compact two-column portrait cards with a preserved 9:16 ratio");
 assert.ok(channelActivity.includes("if (shorts)") && channelActivity.includes("ImageView.ScaleType.FIT_CENTER")
   && channelActivity.includes("shortTile ? availableWidth : availableWidth / 2"),
   "Channel Shorts must use full-width vertical cards and preserve thumbnails");
