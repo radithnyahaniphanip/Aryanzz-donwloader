@@ -847,10 +847,10 @@ public class DonghuaActivity extends Activity {
                     return;
                 }
             } catch (Exception ignored) {}
-            if (probe < 3) {
+            if (probe < 10) {
                 main.postDelayed(() -> inspectPlayerPage(view, token, probe + 1), 1300);
             } else {
-                handleServerFailure("Halaman server terbuka, tetapi elemen video tidak ditemukan.");
+                handleServerFailure("Halaman provider terbuka, tetapi pemutar video belum tersedia.");
             }
         });
     }
