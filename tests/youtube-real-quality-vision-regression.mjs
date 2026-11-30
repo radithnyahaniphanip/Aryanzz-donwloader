@@ -30,9 +30,13 @@ assert.ok(server.includes("const compatible=")&&server.includes("bv"+'"+quality+
 assert.ok(server.includes('startProcess("ffprobe"')&&server.includes("!audio"),
  "Verifies actual output resolution and audio track, not merely an MP4 filename");
 const source=file("public/downloader.js");
-assert.ok(source.includes("actual!==expected")&&source.includes("final.actualWidth"),
- "Browser must refuse falsely labelled MP4 and show actual dimensions");
-assert.ok(source.includes("data.reason||")&&source.includes("Video YouTube dikenali")&&source.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
+assert.ok(source.includes("async function inspectMp4Blob")&&
+ source.includes("Math.abs(dimensions.height-expectedHeight)>3")&&
+ source.includes('dimensions.width+"×"+dimensions.height'),
+ "Browser must verify the actual MP4 dimensions and refuse falsely labelled quality");
+assert.ok(source.includes('verificationText=String(info.error||info.providerMessage||"")')&&
+ source.includes("Video YouTube dikenali")&&
+ source.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
  "Browser must distinguish metadata detection from verified file availability and keep official playback available");
 const code=file("public/link-media-kinds.js");
 const sandbox={module:{exports:{}}};
