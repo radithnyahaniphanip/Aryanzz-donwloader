@@ -5984,6 +5984,41 @@ const workerHandler = {async fetch(request,env){
     }
     return primary;
   }
+  if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"").toLowerCase()==="spotify"){
+    const primary=await playlistApi(request,env);
+    const primaryData=await primary.clone().json().catch(()=>({}));
+    const primaryItems=Array.isArray(primaryData.items)?primaryData.items:[];
+    if(primary.status<500&&primaryItems.length)return primary;
+    if(primary.status<500&&primary.status!==200)return primary;
+    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,140);
+    try{
+      const fallbackRequest=new Request("https://aryanzz.internal/api/social/search",{
+        method:"POST",headers:{"content-type":"application/json","accept":"application/json",
+          ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
+        body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
+      });
+      const fallback=await searchSocial(fallbackRequest);
+      const data=await fallback.json().catch(()=>({}));
+      const playlists=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
+        let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
+        if(parsed.protocol!=="https:"||parsed.hostname!=="open.spotify.com")return [];
+        const match=parsed.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\/([A-Za-z0-9]{22})(?:\/|$)/i);
+        if(!match)return [];
+        const type=match[1].toLowerCase(),id=match[2];
+        return [{platform:"spotify",id,type,title:String(item.title||"Playlist Spotify").slice(0,180),
+          description:String(item.snippet||"").slice(0,220),
+          url:"https://open.spotify.com/"+type+"/"+id,source:"Spotify public search"}];
+      });
+      const unique=playlists.filter((item,index,array)=>array.findIndex(other=>other.id===item.id)===index).slice(0,20);
+      if(fallback.ok&&unique.length){
+        return json({ok:true,query,platform:"spotify",items:unique,source:"Spotify public search",
+          fallbackUsed:true,canDownload:false,note:"Playlist dibuka melalui pemutar resmi Spotify. Daftar lagu lengkap mengikuti izin metadata dan akses Spotify."});
+      }
+    }catch(error){
+      console.warn("[SPOTIFY_PUBLIC_PLAYLIST_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
+    }
+    return primary;
+  }
   if(url.pathname.startsWith("/api/playlist/")||url.pathname==="/api/music/search")return playlistApi(request,env);
   if(url.pathname.startsWith("/api/apk-builder/"))return handleApkBuilderRequest(request,env);
   if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);
