@@ -2574,7 +2574,7 @@ function socialNetworkPlan(selected=0){
               const preview=make("div","youtube-embed-wrap");preview.append(frame);box.append(preview);
             }
           }
-          window.ARYANZZAudioMP3?.addFallback?.(box,url.href,"⬇ Unduh MP3 · server audio");
+          // No MP3 download button is shown without a verified audio stream.
           return;
         }
         box.replaceChildren(make("b","youtube-title",requestedMediaMode==="audio"?"Audio belum tersedia dari penyedia":"Media belum dapat diambil"),make("p","warning",info.error||"Penyedia tidak mengembalikan URL file audio/video yang dapat diunduh."));
