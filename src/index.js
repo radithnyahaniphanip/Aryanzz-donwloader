@@ -1650,9 +1650,9 @@ async function searchSocial(request){
   // token to appear in the track title itself.
   const spotifyAudioSearch=canonicalPlatform==="spotify"&&desiredMode==="audio";
   const selectedResultScore=item=>spotifyAudioSearch
-    ?publicSearchRelevance(query,String(item?.title||"")+" "+String(item?.snippet||""))
+    ?publicSearchRelevance(query,(String(item?.title||"")+" "+String(item?.snippet||"")).replace(/\blo[\s-]+fi\b/gi,"lofi"))
     :strictTitleIntentScore(query,item?.title||"",item?.snippet||"");
-  const selectedResultThreshold=spotifyAudioSearch?0.42:0.7;
+  const selectedResultThreshold=spotifyAudioSearch?0.72:0.7;
   if(!domains.length)return json({ok:false,error:"Platform pencarian belum didukung."},400);
   if(platform!=="all"&&!platformSupportsSearchMode(canonicalPlatform,desiredMode)){
     const name=PLATFORM_CATALOG_BY_ID.get(canonicalPlatform)?.name||platform;
