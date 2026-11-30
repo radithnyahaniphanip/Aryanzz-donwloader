@@ -32,6 +32,12 @@ on:
       - "src/index.js"
       - ".github/workflows/aryanzz-tube-android.yml"
   workflow_dispatch:
+    inputs:
+      confirm_public_release:
+        description: "Confirm that this APK is approved for public release"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -199,13 +205,13 @@ jobs:
           echo "The APK passed source/privacy checks, signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
           echo "Production release publication was withheld because emulator QA did not pass." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify live Tube Home feed before publishing an in-app update
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && steps.emulator_qa.outcome == 'success'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true && steps.emulator_qa.outcome == 'success'
         id: live_tube_release
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-youtube-home-feed-smoke.mjs
       - name: Publish signed APK for in-app updates
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && steps.emulator_qa.outcome == 'success' && steps.live_tube_release.outcome == 'success'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true && steps.emulator_qa.outcome == 'success' && steps.live_tube_release.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
