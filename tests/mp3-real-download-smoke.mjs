@@ -25,7 +25,7 @@ assert.ok(audioRender.includes("const sourceMp3=!item.searchOnly") &&
  audioRender.includes('needsSourceCheck?"Periksa sumber"') &&
  audioRender.includes("else if(needsSourceCheck)action.addEventListener"),
  "Search-only audio candidates must play in-app and route to source verification; direct MP3 is enabled only for verified or eligible sources");
-assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resminya di ARYANZZ") && audioRender.includes("unduhan MP3 langsung tidak tersedia"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
+assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resmi di ARYANZZ") && audioRender.includes("tidak menyediakan file MP3 penuh untuk diunduh") && audioRender.includes("embed resmi"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
 assert.ok(!audioRender.includes("target=\"_blank\"")&&!audioRender.includes("Buka sumber resmi"),"Audio title search never opens an external source page");
 assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)'),"Title search respects original platform and bounded audio timeout");
 assert.ok(downloader.includes('audioEngine?.downloadSmart?.(')&&downloader.includes('⬇ Download MP3')&&downloader.includes("ARYANZZAudioMP3?.addFallback"),"Authorized audio results retain the real MP3 controller and fallback");
