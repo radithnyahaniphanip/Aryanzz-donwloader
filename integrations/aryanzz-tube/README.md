@@ -50,7 +50,7 @@ ARYANZZ Tube is an independent application and is not an official YouTube or Goo
 - The public Tube landing page, APK download proxy, and update manifest are intentionally disabled during private development. Re-enable them only after a deliberate public-beta approval.
 - A user can also check manually from the profile screen. The app downloads the APK privately, verifies the SHA-256 digest when GitHub publishes one, and opens Android's package installer.
 - Android still requires the user to allow installation from ARYANZZ Tube and confirm the update. Silent installation is not available to ordinary sideloaded apps.
-- Automatic release publishing runs only on `main` and only when all four stable signing secrets are configured. The same private signing key must be used for every release so Android can update the installed app without uninstalling it.
+- Public release publishing is disabled by default. It requires a manual `workflow_dispatch` on `main`, the repository variable `ARYANZZ_TUBE_PUBLIC_RELEASE=true`, successful emulator QA, live feed verification, and all four stable signing secrets. The same private signing key must be used for every release.
 - Builds made with the temporary CI debug key are preview-only; they are not published to the in-app update feed. Configure the four signing secrets before installing the production build if you want future in-place updates.
 
 
