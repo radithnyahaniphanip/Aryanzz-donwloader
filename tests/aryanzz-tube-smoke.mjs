@@ -411,7 +411,7 @@ assert.ok(channelActivity.includes("private void loadChannel(String tab)") && ch
   "Channel profile must expose videos, live streams, playable cards and each video's description");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard("), "Native schedule screen must render day filters and series cards");
-const nativeAspectMethod = animePlayer.match(/private void updatePlayerAspectRatio\(float aspectRatio\)\s*\{([\s\S]*?)\n    \}/)?.[1] || "";
+
 assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
   && animePlayer.includes("updatePlayerAspectRatio(aspect)")
   && nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, 0, 1)")
