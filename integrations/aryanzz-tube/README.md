@@ -54,7 +54,7 @@ ARYANZZ Tube is an independent application and is not an official YouTube or Goo
 - Builds made with the temporary CI debug key are preview-only; they are not published to the in-app update feed. Configure the four signing secrets before installing the production build if you want future in-place updates.
 
 
-The public App Center page is intentionally minimal: the Aryanzz Tube title, one short description, and the APK download link. The app is built separately from the production downloader website.
+The Tube App Center is not publicly distributed during development. Its landing page, APK download proxy, and update manifest are disabled; CI artifacts are for controlled testing only.
 
 
 ## ARYANZZ Tube release safety and Google authorization
