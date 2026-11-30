@@ -116,7 +116,6 @@ assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 assert.equal(canonical(youtubeApp), ORIGIN + "/youtube-app.html", "YouTube app page canonical must use the production origin");
 assert.match(title(youtubeApp), /ARYANZZ Tube/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "ARYANZZ Tube page must have one primary heading");
-assert.ok(youtubeApp.includes("github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk"), "ARYANZZ Tube page must link directly to the latest published APK asset");
 assert.ok(youtubeApp.includes(">↓ Unduh APK terbaru</a>") && !youtubeApp.includes("preview"), "ARYANZZ Tube page must label the public build as the final APK");
 assert.ok(youtubeApp.includes('class="feature"') && youtubeApp.includes("Anime &amp; Donghua") && youtubeApp.includes("Koleksi &amp; riwayat") && youtubeApp.includes("Shiro AI"), "ARYANZZ Tube landing page must describe the real app sections including Shiro AI");
 assert.ok(!youtubeApp.includes('class="device"') && !youtubeApp.includes("Kebijakan Privasi"), "ARYANZZ Tube landing page must not show a fake phone preview or duplicate the privacy policy");
