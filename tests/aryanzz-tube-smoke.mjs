@@ -260,9 +260,9 @@ assert.ok(player.includes("controls:1") && player.includes("iv_load_policy:3")
   && animePlayer.includes("setControllerShowTimeoutMs(2200)")
   && animePlayer.includes("AspectRatioFrameLayout.RESIZE_MODE_FIT"),
   "Playback must use official source controls, fit video ratios, and auto-hide native controls quickly");
-assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");')
+assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('secondaryReturnTab = "home";')
   && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
-  "Back navigation must return feature pages to the central hub and Home navigation must clear active searches");
+  "Back navigation must return feature pages to Home and clear active searches");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
