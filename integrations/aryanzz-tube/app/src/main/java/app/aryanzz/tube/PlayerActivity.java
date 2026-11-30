@@ -280,12 +280,15 @@ public class PlayerActivity extends Activity {
     private void applyShortsImmersiveMode() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && !inFullscreen) applyShortsImmersiveMode();
+        if (hasFocus) applyShortsImmersiveMode();
     }
 
     private void addEpisodeNavigation() {
@@ -360,9 +363,7 @@ public class PlayerActivity extends Activity {
             root.setVisibility(View.GONE);
             addContentView(view, new ViewGroup.LayoutParams(-1, -1));
             inFullscreen = true;
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            applyShortsImmersiveMode();
         }
 
         @Override public void onHideCustomView() {
