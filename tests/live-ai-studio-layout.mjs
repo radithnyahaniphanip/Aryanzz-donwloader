@@ -236,6 +236,10 @@ async function check(browser,label,width,height,mobile){
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
+   // The preceding file-upload test deliberately keeps its attachment available
+   // for follow-up turns. Remove it explicitly before testing a separate video job.
+   await page.evaluate(()=>window.ARYANZZFileWorkspace?.clear());
+   assert.equal(await page.evaluate(()=>window.ARYANZZFileWorkspace?.current()||null),null,"Video mode test must not inherit the previous file attachment.");
    await page.locator("#aryAiModeTrigger").click();
    await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
    assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Explicit video mode must remain selected before duration validation");
