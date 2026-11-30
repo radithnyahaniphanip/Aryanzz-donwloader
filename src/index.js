@@ -5920,6 +5920,31 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
+  if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
+    const primary=await playlistApi(request,env);
+    if(primary.status<500)return primary;
+    // The newer playlist workspace and the established AI playlist search use
+    // independent YouTube discovery paths. Keep the richer route first, then
+    // reuse the already-tested public/Data API fallback instead of returning
+    // an empty playlist panel when only one provider is having trouble.
+    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,150);
+    try{
+      const fallbackRequest=new Request("https://aryanzz.internal/api/media/playlist-search",{
+        method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+        body:JSON.stringify({query})
+      });
+      const fallback=await searchYouTubePlaylists(fallbackRequest,env);
+      const data=await fallback.json().catch(()=>({}));
+      if(fallback.ok&&data.ok===true&&Array.isArray(data.results)&&data.results.length){
+        return json({ok:true,query,platform:"youtube",items:data.results.slice(0,25),
+          source:data.provider||"YouTube public playlist search",fallbackUsed:true,
+          note:"Hasil ditemukan melalui jalur pencarian playlist cadangan yang terverifikasi."});
+      }
+    }catch(error){
+      console.warn("[PLAYLIST_PUBLIC_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
+    }
+    return primary;
+  }
   if(url.pathname.startsWith("/api/playlist/")||url.pathname==="/api/music/search")return playlistApi(request,env);
   if(url.pathname.startsWith("/api/apk-builder/"))return handleApkBuilderRequest(request,env);
   if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);
