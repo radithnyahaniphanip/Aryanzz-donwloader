@@ -13,9 +13,11 @@ const titleSearch=read("public/v674.js");
 const musicFinder=read("public/music-finder-players.js");
 const audioCss=read("public/audio-result-clean.css");
 
-assert.ok(home.includes('href="/youtube-app.html"'),"Home ARYANZZ Tube shortcut opens the official app landing page");
-assert.ok(catalog.includes('id:"aryanzz-tube"')&&catalog.includes('open:"/youtube-app.html"'),"AI tools catalog links directly to the official Tube app page");
-assert.ok(aiHub.includes('"/youtube-app.html"].includes(item.open)'),"AI tools click handler opens the Tube app page");
+assert.ok(!home.includes('href="/youtube-app.html"')
+ && !catalog.includes('id:"aryanzz-tube"')
+ && !catalog.includes('open:"/youtube-app.html"')
+ && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
+ "Private Tube must be absent from homepage and AI tool navigation");
 assert.ok(!catalog.includes("showTubeMaintenance")&&!catalog.includes("26 Januari 2027"),"The obsolete Tube maintenance placeholder is removed");
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
