@@ -537,7 +537,7 @@ public class MainActivity extends ComponentActivity {
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
 
         settingsMenuButton = action("⚙", surface(), accent(), this::showTopMenu);
-        settingsMenuButton.setContentDescription("Pusat Pengaturan");
+        settingsMenuButton.setContentDescription("Pengaturan");
         brandRow.addView(settingsMenuButton, lp(42, 40));
         header.addView(brandRow);
 
@@ -609,16 +609,17 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
-        // Keep the primary app bar intentionally minimal: only Beranda is visible.
+        // Give every primary destination its own stable navigation entry.
         addNavItem("home", "⌂", "Beranda");
+        addNavItem("shorts", "▣", "Shorts");
+        addNavItem("donghua", "◈", "Katalog");
+        addNavItem("library", "▤", "Simpan");
+        addNavItem("downloads", "⇩", "Unduh");
+        addNavItem("profile", "◉", "Profil");
     }
 
     private void showTopMenu() {
-        if ("hub".equals(currentTab)) {
-            openHome();
-        } else {
-            renderTab("hub");
-        }
+        renderTab("settings");
     }
 
     private void openHome() {
@@ -648,9 +649,9 @@ public class MainActivity extends ComponentActivity {
         item.setGravity(Gravity.CENTER);
         item.setPadding(0, dp(3), 0, dp(2));
         item.setBackground(selected ? shape(CARD_ALT, 0, 12) : new ColorDrawable(Color.TRANSPARENT));
-        TextView i = label(icon, 19, selected ? accent() : secondaryText(), true);
+        TextView i = label(icon, 17, selected ? accent() : secondaryText(), true);
         i.setGravity(Gravity.CENTER);
-        TextView t = label(title, 10, selected ? accent() : secondaryText(), true);
+        TextView t = label(title, 9, selected ? accent() : secondaryText(), true);
         t.setGravity(Gravity.CENTER);
         item.addView(i);
         item.addView(t);
@@ -659,7 +660,12 @@ public class MainActivity extends ComponentActivity {
         item.setContentDescription(title);
         item.setOnClickListener(v -> {
             if ("home".equals(tab)) openHome();
-            else renderTab(tab);
+            else if ("library".equals(tab)) {
+                libraryMode = "saved";
+                renderTab("library");
+            } else {
+                renderTab(tab);
+            }
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
         params.setMargins(dp(2), 0, dp(2), 0);
@@ -714,6 +720,7 @@ public class MainActivity extends ComponentActivity {
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
             case "settings": showSettings(); break;
+            case "downloads": showDownloads(); break;
             case "shorts": showShorts(); break;
             default: showHome(); break;
         }
@@ -724,27 +731,12 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showSettingsHub() {
-        sectionTitle("Pusat Pengaturan", null);
-        LinearLayout hero = column();
-        hero.setPadding(dp(16), dp(14), dp(16), dp(14));
-        GradientDrawable hubGradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(pageBackground(), accent(), 0.33f), surface()});
-        hubGradient.setCornerRadius(dp(20));
-        hero.setBackground(hubGradient);
-        hero.addView(label("ARYANZZ SPACE", 11, accent(), true), lp(-1, 20));
-        hero.addView(label("Menu aplikasi dan pengaturan", 16, primaryText(), true), lp(-1, 32));
-        body.addView(hero, lp(-1, -2));
-
+        sectionTitle("Menu", null);
         LinearLayout first = row();
         addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"));
-        addHubTile(first, "✦", "Shiro AI", () ->
-                startActivity(new Intent(this, ShiroActivity.class)));
         addHubTile(first, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
         addHubRow(first, 10);
-
-        body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
-                lp(-1, 26));
     }
 
     private void addHubRow(LinearLayout row, int topMargin) {
@@ -1751,26 +1743,17 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    private void showDownloads() {
+        sectionTitle("Video Download", "Daftar file yang disimpan oleh Android pada perangkat ini.");
+        body.addView(action("Buka pengelola unduhan", surface(), accent(), this::openDownloadedVideos),
+                lp(-1, 46));
+        TextView note = label("Status dan lokasi file mengikuti pengelola unduhan perangkat. Aryanzz tidak menampilkan unduhan yang belum selesai sebagai file berhasil.", 11, secondaryText(), false);
+        note.setPadding(0, dp(10), 0, 0);
+        body.addView(note, lp(-1, -2));
+    }
+
     private void showSettings() {
         sectionTitle("Pengaturan", null);
-        sectionTitle("Navigasi aplikasi", "Menu utama lainnya dipindahkan ke sini.");
-
-        LinearLayout navigationTop = row();
-        addHubTile(navigationTop, "▣", "Shorts", () -> openSecondaryTab("shorts"));
-        addHubTile(navigationTop, "◈", "Katalog", () -> openSecondaryTab("donghua"));
-        addHubTile(navigationTop, "▤", "Simpan Video", () -> {
-            libraryMode = "saved";
-            openSecondaryTab("library");
-        });
-        addHubRow(navigationTop, 0);
-
-        LinearLayout navigationBottom = row();
-        addHubTile(navigationBottom, "⇩", "Video Download", this::openDownloadedVideos);
-        addHubTile(navigationBottom, "◉", "Profil", () -> openSecondaryTab("profile"));
-        addHubRow(navigationBottom, 8);
-
-        addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> openSecondaryTab("profile"));
-
         sectionTitle("Tampilan · Tema", null);
         LinearLayout themes = row();
         String currentTheme = prefs.getString("theme", "dark");
@@ -3242,17 +3225,25 @@ public class MainActivity extends ComponentActivity {
 
     private void addShortsGrid(List<Video> list) {
         if (list == null || list.isEmpty()) return;
-        // Shorts are a vertical feed, not a two-column landscape gallery.
-        // One full-width 9:16 poster per row mirrors the expected swipe-feed shape.
+        // Compact two-column portrait cards keep Shorts thumbnails from
+        // dominating the entire page while preserving the original 9:16 ratio.
         LinearLayout grid = column();
-        int tileWidth = Math.max(dp(180), getResources().getDisplayMetrics().widthPixels - dp(30));
-        int mediaHeight = Math.max(dp(320), Math.round(tileWidth * 16f / 9f));
-        for (int i = 0; i < list.size(); i++) {
-            LinearLayout tile = shortsTile(list.get(i), mediaHeight);
-            animateEntrance(tile, i);
-            LinearLayout.LayoutParams tileLp = lp(-1, -2);
-            tileLp.bottomMargin = dp(16);
-            grid.addView(tile, tileLp);
+        int contentWidth = getResources().getDisplayMetrics().widthPixels - dp(36);
+        int gap = dp(10);
+        int tileWidth = Math.max(dp(120), (contentWidth - gap) / 2);
+        int mediaHeight = Math.round(tileWidth * 16f / 9f);
+        for (int i = 0; i < list.size(); i += 2) {
+            LinearLayout pair = row();
+            for (int j = i; j < Math.min(i + 2, list.size()); j++) {
+                LinearLayout tile = shortsTile(list.get(j), mediaHeight);
+                animateEntrance(tile, j);
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (j > i) tileLp.leftMargin = gap;
+                pair.addView(tile, tileLp);
+            }
+            LinearLayout.LayoutParams pairLp = lp(-1, -2);
+            pairLp.bottomMargin = dp(12);
+            grid.addView(pair, pairLp);
         }
         body.addView(grid);
     }
@@ -4146,21 +4137,13 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        if ("shorts".equals(currentTab) || "donghua".equals(currentTab)
-                || "library".equals(currentTab) || "profile".equals(currentTab)) {
-            String destination = secondaryReturnTab;
-            secondaryReturnTab = "home";
-            if ("settings".equals(destination)) renderTab("settings");
-            else if ("hub".equals(destination)) renderTab("hub");
-            else openHome();
-        } else if ("home".equals(currentTab)) {
+        if ("home".equals(currentTab)) {
             if (!activeSearchQuery.isEmpty()) openHome();
             else super.onBackPressed();
-        } else if ("hub".equals(currentTab)) {
-            openHome();
-        } else {
-            renderTab("hub");
+            return;
         }
+        secondaryReturnTab = "home";
+        openHome();
     }
 
     @Override protected void onDestroy() {
