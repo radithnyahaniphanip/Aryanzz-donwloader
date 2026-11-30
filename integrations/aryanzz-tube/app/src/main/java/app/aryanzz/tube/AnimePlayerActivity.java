@@ -35,6 +35,10 @@ import java.util.Locale;
 import java.util.Map;
 
 @UnstableApi
+/**
+ * Full-screen ARYANZZ Media Engine for authorized direct MP4, HLS and DASH streams.
+ * YouTube continues to use its official IFrame player and attribution.
+ */
 public class AnimePlayerActivity extends Activity {
     private static final int BG = Color.rgb(8, 11, 18);
     private static final int PANEL = Color.rgb(17, 28, 46);
@@ -138,9 +142,12 @@ public class AnimePlayerActivity extends Activity {
         playerFrame.setBackgroundColor(Color.BLACK);
         playerView = new PlayerView(this);
         playerView.setUseController(true);
-        playerView.setControllerAutoShow(true);
+        // Keep the media itself unobstructed. Controls appear only after a tap
+        // and disappear automatically; no provider or ARYANZZ chrome is added.
+        playerView.setControllerAutoShow(false);
         playerView.setControllerHideOnTouch(true);
-        playerView.setControllerShowTimeoutMs(2200);
+        playerView.setControllerShowTimeoutMs(1800);
+        playerView.setUseArtwork(false);
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
         playerView.setShowSubtitleButton(false);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
@@ -315,6 +322,7 @@ public class AnimePlayerActivity extends Activity {
                     .setMediaSourceFactory(mediaSources)
                     .build();
             playerView.setPlayer(player);
+            playerView.hideController();
             hideOptionalControllerButtons();
 
             player.addListener(new Player.Listener() {
@@ -325,12 +333,16 @@ public class AnimePlayerActivity extends Activity {
                     else if (playbackState == Player.STATE_READY) {
                         status.setText("Siap diputar");
                         if (retryOverlay != null) retryOverlay.setVisibility(View.GONE);
+                        if (playerView != null && player != null && player.isPlaying()) playerView.hideController();
                     } else if (playbackState == Player.STATE_ENDED) status.setText("Episode selesai");
                 }
 
                 @Override
                 public void onIsPlayingChanged(boolean isPlaying) {
-                    if (isPlaying) status.setText("Sedang diputar");
+                    if (isPlaying) {
+                        status.setText("Sedang diputar");
+                        if (playerView != null) playerView.hideController();
+                    }
                     getWindow().getDecorView().setKeepScreenOn(isPlaying);
                 }
 
