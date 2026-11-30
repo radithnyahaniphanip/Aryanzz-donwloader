@@ -29,7 +29,7 @@ const publicProvider={providerName:"Public API",formats:[
 {mode:"video",height:1080,ext:"mp4",videoOnly:true,downloadUrl:"https://cdn.example/v1080.mp4"}
 ]};
 assert.deepEqual(youtubeInstantMp4Heights(publicProvider),[720],"Public provider needs actual ready downloadUrl, not video-only DASH");
-const safeStart=script.indexOf("  function youtubeAdaptiveMp4Safe(");
+const safeStart=script.indexOf("  function youtubeRequiresLocalMux(");
 const safeEnd=script.indexOf("  function youtubeQualityEstimate(",safeStart);
 assert.ok(safeStart>=0&&safeEnd>safeStart,"Device-aware adaptive MP4 guard must exist");
 const safeBlock=script.slice(safeStart,safeEnd);
@@ -44,7 +44,9 @@ assert.equal(safeMux({...adaptive,sizeBytes:300},[],60,4),false,"An oversized ad
 assert.equal(safeMux({...adaptive,sizeBytes:0},[],60,4),false,"Unknown adaptive sizes are hidden on devices with 4 GB RAM or less");
 assert.equal(safeMux({...adaptive,sizeBytes:0},[],60,8),true,"Higher-memory devices may try adaptive sources whose provider omits size metadata");
 assert.equal(safeMux({videoOnly:true,sizeBytes:10,audioItem:null},[],60,8),false,"A video-only stream without a matched audio track is never selectable");
-assert.equal(safeMux({videoOnly:false},[],60,2),true,"A complete progressive file does not need an adaptive mux budget");
+assert.equal(safeMux({...adaptive,videoOnly:false,ext:"webm",sizeBytes:300},[],60,4),false,"WebM requiring MP4 conversion is also gated by the device mux budget");
+assert.equal(safeMux({...adaptive,videoOnly:false,ext:"mp4",sizeBytes:300},[],60,4),true,"A complete progressive MP4 bypasses the mux budget");
+assert.equal(safeMux({videoOnly:false,ext:"mp4"},[],60,2),true,"A complete progressive file does not need an adaptive mux budget");
 const start=script.indexOf("  async function downloadYouTube(");
 const end=script.indexOf("  async function downloadFile(",start);
 assert.ok(start>=0&&end>start);
