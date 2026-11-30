@@ -5722,20 +5722,28 @@ const workerHandler = {async fetch(request,env){
     }
   }
   if(moderationResponse)return moderationResponse;
+  // ARYANZZ Tube is private development software. Do not expose its landing page,
+  // signed APK proxy, or update manifest until a deliberate public-release switch.
+  if(url.pathname==="/youtube-app.html"&&request.method==="GET"){
+    return new Response("Not found.",{status:404,headers:{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
+  }
+  if((url.pathname==="/api/tube/apk"||url.pathname==="/api/tube/update")&&request.method==="GET"){
+    return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
+  }
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
     const lastmod=new Date().toISOString().slice(0,10);
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar","/youtube-app.html"];
+    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar"];
     const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+sitemapPaths.map(path=>'  <url>\n    <loc>'+publicOrigin+path+'</loc>\n    <lastmod>'+lastmod+'</lastmod>\n  </url>').join('\n')+'\n</urlset>\n';
     return new Response(xml,{status:200,headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/sitemap.txt"&&request.method==="GET"){
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar","/youtube-app.html"];
+    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar"];
     const sitemap=sitemapPaths.map(path=>publicOrigin+path).join("\n")+"\n";
     return new Response(sitemap,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/robots.txt"&&request.method==="GET"){
-    const robots="User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: "+publicOrigin+"/sitemap.xml\n";
+    const robots="User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /youtube-app.html\n\nSitemap: "+publicOrigin+"/sitemap.xml\n";
     return new Response(robots,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(request.method==="OPTIONS"&&url.pathname.startsWith("/api/"))return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type"}});
@@ -6107,7 +6115,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
   const assetResponse=await env.ASSETS.fetch(request);
-  const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar","/youtube-app.html"]);
+  const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
   if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
     const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
