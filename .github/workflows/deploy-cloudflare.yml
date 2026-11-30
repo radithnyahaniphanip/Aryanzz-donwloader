@@ -81,6 +81,13 @@ jobs:
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
+      - name: Run Shiro identity and prompt-security regressions
+        if: always()
+        run: |
+          node tests/shiro-persona-smoke.mjs
+          node tests/ai-prompt-security-regression.mjs
+          node tests/ai-defensive-security-smoke.mjs
+          node tests/ai-redteam-active-smoke.mjs
       - name: Run auth, payment, and release regression tests
         run: |
           node tests/auth-login-turnstile-smoke.mjs
