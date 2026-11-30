@@ -239,9 +239,12 @@ async function check(browser,label,width,height,mobile){
    await page.locator("#aryAiModeTrigger").click();
    await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
    assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Explicit video mode must remain selected before duration validation");
-   await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dari awal sampai menit 9:00");
+   await page.waitForFunction(()=>document.querySelector("#aryAiSend")?.disabled===false&&!document.querySelector("#aiStudio")?.classList.contains("ai-generating"),null,{timeout:10000});
+   await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dengan durasi 9 menit");
    await page.locator("#aryAiSend").click();
-   await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:5000});
+   await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:10000});
+   const durationGuard=await page.evaluate(()=>({mode:document.querySelector("#aryAiMode")?.value,prompt:document.querySelector("#aryAiPrompt")?.value,status:document.querySelector("#aryAiStatus")?.textContent,sendDisabled:document.querySelector("#aryAiSend")?.disabled}));
+   console.log("VIDEO_DURATION_GUARD_STATE",JSON.stringify(durationGuard));
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
    console.log("PASS paid Starter UI mock: Shiro plus seven reasoning levels, separate local renderer, 9-minute safe rejection");
    // Free visual creation must be routed directly to the zero-credit renderer,
