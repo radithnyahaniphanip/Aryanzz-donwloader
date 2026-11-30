@@ -247,6 +247,18 @@ try{
   const response=await fetch(base+"/api/playlist/status",{cache:"no-store",signal:AbortSignal.timeout(15000)});
   live.playlists.status={http:response.status,...await response.json().catch(()=>({}))};
 }catch(error){live.playlists.status={error:String(error?.message||error).slice(0,180)}}
+async function legacyYoutubePlaylistSearch(query){
+  const response=await fetch(base+"/api/media/playlist-search",{
+    method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({query}),cache:"no-store",signal:AbortSignal.timeout(18000)
+  });
+  const data=await response.json().catch(()=>({}));
+  const items=Array.isArray(data.results)?data.results:[];
+  return {http:response.status,ok:response.ok&&data.ok===true,
+    provider:data.provider||null,results:items.length,
+    first:items[0]?{title:items[0].title||null,url:items[0].url||null}:null,
+    error:String(data.error||"").slice(0,180)};
+}
 async function playlistSearch(platform,query){
   const url=new URL("/api/playlist/search",base);
   url.searchParams.set("platform",platform);url.searchParams.set("query",query);
@@ -280,6 +292,12 @@ for(const platform of ["youtube","spotify"]){
       if(result.results>0||platform==="spotify"||result.http===503)break;
     }
     live.playlists[platform].ok=live.playlists[platform].attempts.some(item=>item.results>0);
+    if(platform==="youtube"&&!live.playlists[platform].ok){
+      try{
+        live.playlists[platform].legacyFallback=await legacyYoutubePlaylistSearch("lofi hip hop");
+        if(live.playlists[platform].legacyFallback.results>0)live.playlists[platform].ok=true;
+      }catch(error){live.playlists[platform].legacyFallback={error:String(error?.message||error).slice(0,180)}}
+    }
   }catch(error){live.playlists[platform]={error:String(error?.message||error).slice(0,180)}}
   console.log("[PLAYLIST-SEARCH] "+JSON.stringify({platform,...live.playlists[platform]}));
 }
