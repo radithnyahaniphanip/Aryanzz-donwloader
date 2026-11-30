@@ -22,8 +22,8 @@ assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method
  "Spotify playlist and album title search must fall back to real public Spotify URLs when official metadata credentials are unavailable.");
 assert.ok(worker.includes('canonicalPlatform==="spotify"&&desiredMode==="audio"')
  && worker.includes("selectedResultScore=item=>spotifyAudioSearch")
- && worker.includes('publicSearchRelevance(query,String(item?.title||"")+" "+String(item?.snippet||""))')
- && worker.includes("selectedResultThreshold=spotifyAudioSearch?0.42:0.7"),
+ && worker.includes('publicSearchRelevance(query,(String(item?.title||"")+" "+String(item?.snippet||"")).replace(/\\blo[\\s-]+fi\\b/gi,"lofi"))')
+ && worker.includes("selectedResultThreshold=spotifyAudioSearch?0.72:0.7"),
  "Spotify audio title search must match the complete public result, including artist/album snippets, rather than requiring genre words in the track title.");
 assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method==="GET"')
  && worker.includes("PLAYLIST_PUBLIC_SEARCH_FALLBACK")
