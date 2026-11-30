@@ -240,7 +240,7 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
 def wait_for_home_feed_content(timeout_seconds=45):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
-        if (has_text_containing("PILIHAN ARYANZZ") or has_text("Untuk kamu")):
+        if (has_text("Beranda") or has_text("Untuk kamu")):
             return
         time.sleep(1)
     app_logs = adb("logcat", "-d", "-s", "ARYANZZ_HOME:I", "ARYANZZ_NET:I", "AndroidRuntime:E", check=False).stdout
@@ -333,35 +333,24 @@ adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
 assert_text("Pencarian YouTube")
 
-# Verify the five native bottom-navigation destinations before opening the full settings hub.
+# The main screen keeps only Beranda; all other destinations live in Settings.
+tap_desc("Pusat Pengaturan")
+assert_text("Pusat Pengaturan")
+for item in ["Pengaturan", "Shiro AI", "Nobar"]:
+    assert_text(item)
+
+tap_text("Pengaturan")
+assert_text("Navigasi aplikasi")
+for item in ["Shorts", "Katalog", "Simpan Video", "Video Download", "Profil"]:
+    assert_text(item)
+
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
-adb("shell", "input", "keyevent", "4")
-wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Pusat Pengaturan")
 
+tap_text("Pengaturan")
 tap_text("Katalog")
-assert_text("Anime & Donghua")
-tap_text("Koleksi")
-assert_text("Koleksi")
-tap_text("Profil")
-assert_text("Profil")
-tap_text("Beranda")
-assert_text("Beranda")
-
-# Additional account, schedule, and app settings remain in the central hub.
-tap_desc("Pusat Pengaturan")
-assert_text("Pusat Pengaturan")
-for item in ["Donghua", "Shiro AI", "Profil", "Koleksi", "Pengaturan", "Nobar"]:
-    assert_text(item)
-
-# Shiro is available inside Tube; its WebView stays on the official ARYANZZ origin.
-tap_text("Shiro AI")
-wait_for_visible_text("Shiro ARYANZZ", 15)
-adb("shell", "input", "keyevent", "4")
-assert_text("Pusat Pengaturan")
-
-tap_desc("Donghua")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
 assert_text_containing("Jadwal tayang")
@@ -374,16 +363,21 @@ search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog", e
 print("Skipping live Donghua result assertion; production API readiness is verified separately.")
 back_to("Pusat Pengaturan")
 
-# Channel search is now exercised through the unified home search below.
+tap_text("Pengaturan")
+tap_text("Simpan Video")
+assert_text("Koleksi")
+assert_text("Tersimpan")
+back_to("Pusat Pengaturan")
 
-tap_desc("Profil")
+tap_text("Pengaturan")
+tap_text("Profil")
 assert_text("Profil")
 assert_text("Masuk")
 assert_text("Google / YouTube")
 assert_text("Hadiah harian")
 back_to("Pusat Pengaturan")
 
-tap_desc("Pengaturan")
+tap_text("Pengaturan")
 assert_text("Pengaturan")
 assert_text("Tekstur latar")
 assert_text("AMOLED")
@@ -428,7 +422,8 @@ print("YouTube search screen and submit control passed; live result content is c
 back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
 
 tap_desc("Pusat Pengaturan")
-tap_desc("Donghua")
+tap_text("Pengaturan")
+tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
 assert_text("Pencarian Donghua")

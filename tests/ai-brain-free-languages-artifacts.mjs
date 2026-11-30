@@ -16,7 +16,7 @@ assert.equal(paidCatalog.models[0].id,"topux");
 assert.equal(paidCatalog.models[0].name,"Shiro ARYANZZ");
 assert.equal(paidCatalog.models[0].unlocked,true);
 assert.deepEqual(paidCatalog.efforts.map(e=>e.id),["auto",...AI_EFFORTS.map(e=>e.id)]);
-assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
 assert.ok(paidCatalog.efforts.slice(1).every(e=>e.unlocked===true));
 assert.equal(AI_PROFILES.length,12);
 assert.equal(profileOf("rollz17"),null);

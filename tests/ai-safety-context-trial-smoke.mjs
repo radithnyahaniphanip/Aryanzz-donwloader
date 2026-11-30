@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {conversationContext} from "../src/ai-enhancements.js";
 import {classifyAiInput,verifyAiInput,aiModerationState,AI_COOLDOWNS} from "../src/ai-content-moderation.js";
-import {qaAiEligible,qaAiDayKey,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END} from "../src/ai-membership.js";
+import {qaAiEligible,qaAiDayKey,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END,QA_AI_BUDGET_PERIOD} from "../src/ai-membership.js";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const latestFirst=[
  {role:"user",content:"Berapa ibu kota Jepang?"},
@@ -76,10 +76,9 @@ assert.ok(ui.includes("const trialExpiredInView=")&&ui.includes("if(trialExpired
 assert.ok(server.includes("paid+temporary"),"Trial and ordinary credits should both be shown without wallet mutation");
 assert.ok(server.includes('path==="/api/ai/moderation/reset"')&&server.includes('code:"ADMIN_ONLY"')&&server.includes('ai_moderation_resets'),
  "Suspension must be appealable by authenticated admin with an audit record");
-assert.ok(qaAiEligible("ARY-CHGMF8JNUF",Date.parse("2026-11-23T04:00:00+07:00")));
-assert.ok(!qaAiEligible("ARY-CHGMF8JNUF",QA_AI_END));
-// The short-term owner trial uses WIB (UTC+7); UTC midnight is 07:00 WIB.
-// The next 900 virtual credits must become available precisely at 00:00 WIB.
+assert.ok(qaAiEligible(QA_AI_ACCOUNT_ID,Date.parse("2026-11-30T04:00:00+07:00")));
+assert.ok(!qaAiEligible(QA_AI_ACCOUNT_ID,QA_AI_END));
+// The one-time trial balance is fixed for the whole trial; feature quotas reset daily at 00:00 WIB.
 assert.equal(qaAiDayKey(Date.parse("2026-11-23T23:59:59+07:00")),"2026-11-23");
 assert.equal(qaAiDayKey(Date.parse("2026-11-24T00:00:00+07:00")),"2026-11-24");
 assert.equal(qaAiDayKey(Date.parse("2026-11-24T07:00:00+07:00")),"2026-11-24");
@@ -89,12 +88,15 @@ const qaDb={prepare(sql){return {
  async first(){return {used:20};},
  async run(){return {meta:{changes:1}};}
 };}};
-const qaTime=Date.parse("2026-11-24T00:02:00+07:00");
-assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,880);
+const qaTime=Date.parse("2026-11-30T00:02:00+07:00");
+assert.equal((await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,qaTime)).remaining,7980);
 assert.ok(await reserveQaAiCredits(qaDb,QA_AI_ACCOUNT_ID,8,"chat",qaTime));
 for(const {sql,args} of qaStatements){
- const day=sql.startsWith("UPDATE ai_daily_usage SET used=used+?1")?args[2]:args[1];
- assert.equal(day,"2026-11-24","Both balance and debit must use the WIB calendar day");
+ if(sql.startsWith("UPDATE ai_daily_usage SET used=used+?1")){
+  assert.equal(args[2],QA_AI_BUDGET_PERIOD,"The 8,000-credit budget must use one fixed trial bucket, not reset daily");
+ }else if(sql.startsWith("UPDATE ai_daily_usage SET used=used+1")){
+  assert.equal(args[1],"2026-11-30","Per-feature safeguards must use the current WIB calendar day");
+ }
 }
 assert.equal(await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,QA_AI_END),null,
  "Temporary credit must disappear immediately when the owner trial expires");

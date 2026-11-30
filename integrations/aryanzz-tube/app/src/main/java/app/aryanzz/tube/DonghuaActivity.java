@@ -468,11 +468,23 @@ public class DonghuaActivity extends Activity {
             statusLp.topMargin = dp(10);
             playerDetails.addView(playerStatus, statusLp);
             page.addView(playerDetails, new LinearLayout.LayoutParams(-1, -2));
+            // Episode playback is video-first: hide ARYANZZ chrome and let the
+            // official provider player occupy the entire screen.
+            toolbar.setVisibility(View.GONE);
+            progress.setVisibility(View.GONE);
+            if (ratioRow != null) ratioRow.setVisibility(View.GONE);
+            if (playerDetails != null) playerDetails.setVisibility(View.GONE);
+            webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
         } else {
             page.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
         }
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        if (episodePage) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
     }
 
     private static final String SERVER_SELECTOR =
@@ -1225,11 +1237,23 @@ public class DonghuaActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && episodePage && !ratioFullscreen && fullscreenView == null) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (episodePage && !ratioFullscreen && fullscreenView == null && webContainer != null) {
-            updateNormalVideoHeight();
-            webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, normalVideoHeight));
+            webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
     }
 

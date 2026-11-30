@@ -24,7 +24,7 @@ assert.equal(catalog.models.length,1);
 assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
 assert.equal(catalog.models[0].id,"hourfix");
 assert.equal(catalog.models[0].unlocked,true);
-assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[60,66,78,80,88,90,100]);
+assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
 assert.equal(catalog.efforts.length,8);
 assert.equal(catalog.costs.length,7,"The public catalogue exposes costs only for the account’s single featured Shiro profile.");
 let configurations=0,priceReductions=0;

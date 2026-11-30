@@ -24,9 +24,9 @@ const req = () => new Request("https://aryanzz.test/api/membership/me", {
   headers: { cookie: "aryanzz_device_lock=" + token }
 });
 
-// Temporary owner-requested QA access expired on 25 Nov 2026 WIB.
-// Former QA IDs must now receive normal Free access unless they have a
-// separately stored, genuinely paid membership.
+// The Shiro trial is an AI-only temporary Credit allowance, not a paid
+// MembershipStore plan. These IDs must still show Free here unless a
+// separately stored, genuinely paid membership exists.
 for (const id of QA_IDS) {
   const { store, storage } = makeStore(id);
   const response = await store.fetch(req());

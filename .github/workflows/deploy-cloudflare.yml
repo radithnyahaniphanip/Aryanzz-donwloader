@@ -19,7 +19,7 @@ jobs:
   test:
     name: Validate V2 Full Release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -81,17 +81,78 @@ jobs:
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
+      - name: Run Shiro identity and prompt-security regressions
+        if: always()
+        run: |
+          node tests/shiro-persona-smoke.mjs
+          node tests/ai-prompt-security-regression.mjs
+          node tests/ai-defensive-security-smoke.mjs
+          node tests/ai-redteam-active-smoke.mjs
+      - name: Probe PR preview search, playlist and Spotify routes
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        env:
+          WORKER_URL: https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const base=process.env.WORKER_URL;
+          const signal=timeout=>AbortSignal.timeout(timeout);
+          async function get(path){
+            const response=await fetch(base+path,{cache:'no-store',signal:signal(35000)});
+            const data=await response.json().catch(()=>({}));
+            const items=Array.isArray(data.results)?data.results:Array.isArray(data.items)?data.items:[];
+            return {http:response.status,ok:response.ok&&data.ok!==false,count:items.length,code:data.code||null,error:String(data.error||'').slice(0,160),data};
+          }
+          async function post(path,body){
+            const response=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:signal(22000)});
+            const data=await response.json().catch(()=>({}));
+            const items=Array.isArray(data.results)?data.results:Array.isArray(data.items)?data.items:[];
+            return {http:response.status,ok:response.ok&&data.ok!==false,count:items.length,code:data.code||null,error:String(data.error||'').slice(0,160)};
+          }
+          const health=await get('/api/health');
+          const platforms=await get('/api/platform/status');
+          const playlistStatus=await get('/api/playlist/status');
+          const title=await post('/api/social/search',{platform:'youtube',query:'Tabola Bale',mediaType:'video'});
+          const image=await post('/api/image/search',{platform:'all',query:'cat'});
+          const youtubePlaylist=await get('/api/playlist/search?platform=youtube&query=lofi%20hip%20hop');
+          const youtubePlaylistRequired=playlistStatus.data.youtube?.officialApi===true;
+          const spotifyPlaylist=await get('/api/playlist/search?platform=spotify&query=lofi%20hip%20hop%20playlist');
+          const spotifyMusic=await get('/api/music/search?query=lofi%20hip%20hop');
+          const spotifyEmbed=await get('/api/playlist/resolve?url='+encodeURIComponent('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'));
+          const spotifySearchRequired=playlistStatus.data.spotify?.officialMetadataApi===true&&playlistStatus.data.spotify?.titleSearch!=='unavailable';
+          const spotifyUnavailableIsHonest=spotifySearchRequired||(spotifyMusic.code==='SPOTIFY_API_NOT_CONFIGURED'&&spotifyEmbed.data?.canDownload===false);
+          console.log('PR_PREVIEW_QA',JSON.stringify({
+            preview:base,health:{http:health.http,ok:health.ok,version:health.data.version||null},
+            platformStatus:{http:platforms.http,ok:platforms.ok,count:platforms.data.platformCount||null,dedicated:platforms.data.dedicatedCount||null},
+            playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},youtubePlaylistRequired,spotifySearchRequired,
+            titleSearch:title,imageSearch:image,youtubePlaylist,spotifyPlaylist,spotifyMusic,spotifyEmbed
+          }));
+          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
+          NODE
       - name: Run auth, payment, and release regression tests
+        if: always()
         run: |
           node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
       - name: Run full regression suite
+        if: always()
         run: npm test
 
 
+      - name: Live production platform, search-engine, image and playlist matrix
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        continue-on-error: true
+        run: node tests/live-platform-matrix.mjs
+      - name: Upload live platform matrix report
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-live-platform-matrix
+          path: platform-matrix.json
+          if-no-files-found: ignore
+
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130')
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -205,7 +266,7 @@ jobs:
           NODE
 
       - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127'
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130')
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'

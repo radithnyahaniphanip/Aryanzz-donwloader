@@ -18,10 +18,13 @@ assert.ok(studio.includes("DOLA_STYLE_PROMPT")&&studio.includes("const sharedSys
 assert.ok(gateway.includes("identitas percakapan Shiro ARYANZZ"),"The public API gateway must use the same Shiro identity.");
 assert.ok(navigation.includes('get("open")==="shiro"')&&navigation.includes('showPanel("aiStudio")'),"The website must support a Shiro deep link from the Tube app.");
 assert.ok(html.includes('id="aryAiTitle">Shiro ARYANZZ')&&html.includes('id="aryAiHeaderAvatar"'),"The AI workspace must display Shiro identity and avatar.");
-assert.ok(html.includes('data-panel="aiStudio" aria-label="Buka Shiro ARYANZZ"')&&html.includes("<b>Shiro ARYANZZ</b>"),"The website home must offer Shiro as a first-class destination.");
+assert.ok(!html.includes('data-panel="aiStudio" aria-label="Buka Shiro ARYANZZ"')
+ && html.includes('data-panel="aiStudio" data-category="creative"')
+ && html.includes("<b>Shiro ARYANZZ</b>"),"Shiro must remain in Tools but not as a homepage shortcut.");
 assert.ok(html.includes('id="aryAiAvatarFile"')&&html.includes('id="aryAiAvatarReset"'),"Users must be able to replace and reset Shiro's avatar.");
 assert.ok(html.includes("Shiro ARYANZZ · Membership diperlukan")&&html.includes('option value="shiro" selected')&&!html.includes("ARYANZZ 2.2")&&!html.includes("Dasar (Gratis)"),"Initial AI Studio must show one Shiro identity and no retired free model.");
-assert.ok(html.includes("Rendah · 60%")&&html.includes("Astra Max · 100%"),"Initial Shiro reasoning levels must match the seven paid levels.");
+assert.ok(html.includes("Rendah · 80%")&&html.includes("Astra Max · 400%"),"Initial Shiro reasoning levels must match the seven paid levels.");
+assert.ok(html.includes("intensitas kerja relatif")&&html.includes("bukan peningkatan akurasi atau jaminan hasil"),"Reasoning percentages must not be presented as guaranteed accuracy improvements.");
 assert.ok(html.includes('id="aryAvatarApplyShiro"')&&front.includes('aryanzz:shiro-avatar-selected'),"The local Avatar Studio must be able to create and apply Shiro's avatar.");
 assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perangkat ini"),"Avatar storage scope must be transparent.");
 assert.ok(front.includes('aryanzz-shiro-avatar-v1')&&front.includes("createImageBitmap(file)"),"Shiro avatar upload must be resized before local storage.");

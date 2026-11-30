@@ -1644,6 +1644,15 @@ async function searchSocial(request){
       :supportedModes.includes("audio")?"audio"
         :supportedModes.includes("image")?"image":"video";
   const domains=socialSearchDomains(platform);
+  // Spotify catalog pages often title a track with the song name while the
+  // artist/album/genre appears in the public search snippet. For Spotify audio
+  // only, score the complete public result instead of requiring every query
+  // token to appear in the track title itself.
+  const spotifyAudioSearch=canonicalPlatform==="spotify"&&desiredMode==="audio";
+  const selectedResultScore=item=>spotifyAudioSearch
+    ?publicSearchRelevance(query,(String(item?.title||"")+" "+String(item?.snippet||"")).replace(/\blo[\s-]+fi\b/gi,"lofi"))
+    :strictTitleIntentScore(query,item?.title||"",item?.snippet||"");
+  const selectedResultThreshold=spotifyAudioSearch?(/(?:playlist|album)/i.test(query)?0.6:0.72):0.7;
   if(!domains.length)return json({ok:false,error:"Platform pencarian belum didukung."},400);
   if(platform!=="all"&&!platformSupportsSearchMode(canonicalPlatform,desiredMode)){
     const name=PLATFORM_CATALOG_BY_ID.get(canonicalPlatform)?.name||platform;
@@ -1660,7 +1669,9 @@ async function searchSocial(request){
   // catalogue is not fanned out wholesale, and AIO-only entries are excluded.
   const searchSites=platform==="all"
     ?searchTargets.map(item=>"site:"+item.domains[0])
-    :domains.map(domain=>"site:"+domain);
+    :canonicalPlatform==="spotify"
+      ?["site:open.spotify.com/track","site:open.spotify.com/playlist","site:open.spotify.com/album"]
+      :domains.map(domain=>"site:"+domain);
   async function boundedLookup(inputs,task,parallel=6){
     const out=new Array(inputs.length);let cursor=0;
     await Promise.all(Array.from({length:Math.min(parallel,inputs.length)},async()=>{
@@ -1761,24 +1772,35 @@ async function searchSocial(request){
     // Independent Bing RSS index when visual search engines return no strong
     // results. Extend to other dedicated social platforms rather than silently
     // reporting no content. Every result is scoped to the requested domain.
-    let rssCandidateCount=0,rssRequested=false;
-    const rssEligible=platform!=="all"&&desiredMode==="video"&&
-      ["tiktok","tiktoklite","instagram","instagramlite","facebook","facebooklite","x","threads","snackvideo","capcut","pinterest"].includes(platform);
-    if(rssEligible&&!candidates.some(item=>
-      canonicalPlatformId(platformIdForUrl(item.url)||"")===canonicalPlatform&&
-      strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6)){
+    let rssCandidateCount=0,rssRequested=false,rssPages=0,rssNonEmpty=0,rssQueryCount=0;
+    const rssEligible=desiredMode==="video"||desiredMode==="audio";
+    const selectedPlatformHasRelevantCandidate=platform==="all"
+      ?candidates.length>=8&&new Set(candidates.map(item=>canonicalPlatformId(platformIdForUrl(item.url)||""))).size>=2
+      :candidates.some(item=>
+        canonicalPlatformId(platformIdForUrl(item.url)||"")===canonicalPlatform&&
+        selectedResultScore(item)>=(spotifyAudioSearch?0.42:0.6));
+    if(rssEligible&&!selectedPlatformHasRelevantCandidate){
       rssRequested=true;
-      const rssSite="site:"+searchTargets[0].domains[0];
       const trimmed=query.replace(/^(?:dj|remix|official|video|lagu|musik)\s+/i,"").trim();
-      const rssTerms=[query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"];
-      const rssPages=await boundedLookup([...new Set(rssTerms)],async term=>{
+      const rssTerms=[...new Set([query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"])];
+      const rssTargets=platform==="all"
+        ?searchTargets.filter(item=>Array.isArray(item.domains)&&item.domains[0]&&
+          !candidates.some(candidate=>canonicalPlatformId(platformIdForUrl(candidate.url)||"")===item.id)).slice(0,1)
+        :searchTargets.filter(item=>Array.isArray(item.domains)&&item.domains[0]).slice(0,1);
+      const rssInputs=platform==="all"
+        ?rssTargets.map(item=>({site:"site:"+item.domains[0],term:query}))
+        :rssTerms.map(term=>({site:"site:"+rssTargets[0]?.domains[0],term})).filter(item=>item.site!=="site:undefined");
+      rssQueryCount=rssInputs.length;
+      const rssResults=await boundedLookup(rssInputs,async ({site,term})=>{
         const url=new URL("https://www.bing.com/search");
-        url.searchParams.set("q",rssSite+" "+term);
+        url.searchParams.set("q",site+" "+term);
         url.searchParams.set("format","rss");
         const response=await fetch(url.href,{headers:{accept:"application/rss+xml,application/xml,text/xml","user-agent":"Mozilla/5.0 (compatible; ARYANZZ/2.0; media title indexing)"},signal:AbortSignal.timeout(5500),cache:"no-store"});
         return response.ok?await response.text():"";
-      },2);
-      for(const xml of rssPages){
+      },4);
+      rssPages=rssResults.length;
+      rssNonEmpty=rssResults.filter(Boolean).length;
+      for(const xml of rssResults){
         const indexed=parseBingRssSocialResults(xml,platform,query,seen,desiredMode);
         rssCandidateCount+=indexed.length;candidates.push(...indexed);
       }
@@ -1811,7 +1833,7 @@ async function searchSocial(request){
       ?hasRelevantYoutubeCandidate
       :candidates.some(item=>{
         const itemPlatform=platformIdForUrl(item.url);
-        return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7;
+        return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&selectedResultScore(item)>=selectedResultThreshold;
       });
     const shouldRunYoutubeFallback=(platform==="all"||platform==="youtube")&&desiredMode!=="image"&&!hasRelevantSelectedCandidate;
     let youtubeFallbackAttempted=false,youtubeFallbackCandidateCount=0,youtubeFallbackCandidates=[];
@@ -1846,8 +1868,8 @@ async function searchSocial(request){
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode);
       });
     const relevantCandidates=platformScopedCandidates.filter(item=>{
-      const score=strictTitleIntentScore(query,item.title,item.snippet||"");
-      return score>=0.7;
+      const score=selectedResultScore(item);
+      return score>=selectedResultThreshold;
     });
     const orderedCandidates=platform==="all"?(()=>{const buckets=new Map();for(const item of relevantCandidates){const key=canonicalPlatformId(platformIdForUrl(item.url)||"other");if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(item)}const out=[];for(let round=0;round<12;round++)for(const list of buckets.values())if(list[round])out.push(list[round]);return out})():relevantCandidates;
     // Keep title discovery bounded: do not fan out one extraction request per candidate.
@@ -1879,7 +1901,7 @@ async function searchSocial(request){
     const verifiedCount=resultsWithThumbnails.filter(item=>item.verified===true&&item.downloadable===true).length;
     const verificationFailedCount=Math.max(0,checked.length-verifiedResults.length);
     const unsupportedCandidateCount=Math.max(0,candidates.length-platformScopedCandidates.length);
-    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
+    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssQueryCount,rssPages,rssNonEmpty,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
 }
 
 function imageSafeFilename(title,index,ext){
@@ -4775,14 +4797,18 @@ function youtubeChannelTabs(data,channelUrl){
     const path=renderer.endpoint?.commandMetadata?.webCommandMetadata?.url||endpoint.canonicalBaseUrl||"";
     return {title:String(renderer.title||"").trim(),url:path.startsWith("http")?path:"https://www.youtube.com"+path,selected:renderer.selected===true};
   }).filter(item=>item&&item.title);
-  return tabs.length?tabs:[
-    {title:"Beranda",url:channelUrl},
-    {title:"Video",url:channelUrl+"/videos"},
-    {title:"Shorts",url:channelUrl+"/shorts"},
-    {title:"Live",url:channelUrl+"/streams"},
-    {title:"Playlist",url:channelUrl+"/playlists"},
-    {title:"Postingan",url:channelUrl+"/community"}
+  const base=String(channelUrl||"").replace(/\/+$/,"");
+  if(!tabs.length)return [
+    {title:"Beranda",url:base},
+    {title:"Video",url:base+"/videos"},
+    {title:"Shorts",url:base+"/shorts"},
+    {title:"Live",url:base+"/streams"},
+    {title:"Playlist",url:base+"/playlists"},
+    {title:"Postingan",url:base+"/community"}
   ];
+  if(!tabs.some(item=>youtubeChannelTabKey(item.title)==="videos"))tabs.push({title:"Video",url:base+"/videos",selected:false});
+  if(!tabs.some(item=>youtubeChannelTabKey(item.title)==="live"))tabs.push({title:"Live",url:base+"/streams",selected:false});
+  return tabs;
 }
 
 function youtubeChannelTabEndpoint(data,tab){
@@ -4812,8 +4838,12 @@ function collectYouTubeChannelContent(value,out={videos:[],playlists:[],posts:[]
     const thumbnail=highestYouTubeThumbnail(thumbs);
     const channel=youtubeSearchText(renderer.ownerText||renderer.shortBylineText||renderer.longBylineText);
     const duration=youtubeSearchDuration(renderer.lengthText||renderer.thumbnailOverlays?.[0]?.thumbnailOverlayTimeStatusRenderer?.text);
+    const description=youtubeSearchText(renderer.descriptionSnippet||renderer.description||renderer.detailedMetadataSnippets?.[0]?.snippetText||"");
+    const liveSource=JSON.stringify([renderer.badges||[],renderer.thumbnailOverlays||[]]);
+    const liveStatus=/live now|sedang live|siaran langsung/i.test(liveSource)?"Sedang live":"";
+    const resolvedKind=kind==="video"&&liveStatus?"live":kind;
     const snippet=[channel,youtubeSearchText(renderer.viewCountText),youtubeSearchText(renderer.publishedTimeText)].filter(Boolean).join(" · ");
-    out.videos.push({id,title,url:"https://www.youtube.com/watch?v="+id,thumbnail,channel,duration,snippet,kind,contentType:"video"});
+    out.videos.push({id,title,url:"https://www.youtube.com/watch?v="+id,thumbnail,channel,duration,description,liveStatus,snippet,kind:resolvedKind,contentType:"video"});
   };
   const videoRenderer=value.videoRenderer||value.gridVideoRenderer;
   if(videoRenderer)addVideo(videoRenderer,"video");
@@ -4971,7 +5001,8 @@ async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
         if(pageToken) { data=candidate; selectedEvent=eventType; break; }
       }
       if(!data)data={items:[]};
-      content.videos=(data.items||[]).filter(v=>v.id?.videoId).map(v=>({id:v.id.videoId,title:v.snippet?.title||"",url:"https://www.youtube.com/watch?v="+v.id.videoId,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:null,kind:"live",contentType:"video"}));
+      const liveStatus=selectedEvent==="live"?"Sedang live":selectedEvent==="upcoming"?"Akan dimulai":"Siaran selesai";
+      content.videos=(data.items||[]).filter(v=>v.id?.videoId).map(v=>({id:v.id.videoId,title:v.snippet?.title||"",description:v.snippet?.description||"",url:"https://www.youtube.com/watch?v="+v.id.videoId,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:null,kind:"live",liveStatus,contentType:"video"}));
       token=data.nextPageToken?selectedEvent+"|"+data.nextPageToken:"";
     }else if(tab==="shorts"){
       const data=await api("search",{part:"snippet",channelId:id,type:"video",q:"shorts",order:"date",maxResults:50,pageToken});
@@ -4980,7 +5011,7 @@ async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
         const detail=await api("videos",{part:"snippet,contentDetails,status",id:ids.join(",")});
         const byId=new Map((detail.items||[]).map(v=>[v.id,v]));
         content.videos=ids.map(v=>byId.get(v)).filter(v=>v&&v.status?.privacyStatus==="public")
-          .map(v=>({id:v.id,title:v.snippet?.title||"",url:"https://www.youtube.com/shorts/"+v.id,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:youtubeIsoDurationSeconds(v.contentDetails?.duration),kind:"shorts",contentType:"video"}))
+          .map(v=>({id:v.id,title:v.snippet?.title||"",description:v.snippet?.description||"",url:"https://www.youtube.com/shorts/"+v.id,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:youtubeIsoDurationSeconds(v.contentDetails?.duration),kind:"shorts",contentType:"video"}))
           .filter(v=>v.title&&v.duration>0&&v.duration<=180);
       }
       token=data.nextPageToken||"";
@@ -4993,7 +5024,7 @@ async function youtubeChannelApiPage(env,channelId,tab,pageToken="",handle=""){
         const detail=await api("videos",{part:"snippet,contentDetails,status",id:ids.join(",")});
         const byId=new Map((detail.items||[]).map(v=>[v.id,v]));
         content.videos=ids.map(v=>byId.get(v)).filter(v=>v&&v.status?.privacyStatus==="public")
-          .map(v=>({id:v.id,title:v.snippet?.title||"",url:"https://www.youtube.com/watch?v="+v.id,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:youtubeIsoDurationSeconds(v.contentDetails?.duration),kind:"video",contentType:"video"}))
+          .map(v=>({id:v.id,title:v.snippet?.title||"",description:v.snippet?.description||"",url:"https://www.youtube.com/watch?v="+v.id,thumbnail:thumbnailOf(v.snippet?.thumbnails),channel:sn.title,duration:youtubeIsoDurationSeconds(v.contentDetails?.duration),kind:"video",contentType:"video"}))
           .filter(v=>v.title&&v.duration>180);
       }
       token=data.nextPageToken||"";
@@ -5075,6 +5106,7 @@ export async function youtubeChannelDetail(request,env={}){
     try{
       const data=await youtubeChannelBrowse("","",continuation);
       const content=collectYouTubeChannelContent(data);
+      if(tab==="live")content.videos=content.videos.map(video=>({...video,kind:"live",liveStatus:video.liveStatus||"Siaran / arsip"}));
       const tokens=collectYouTubeContinuationTokens(data);
       const next=tokens.find(t=>t!==continuation)||"";
       return json({ok:true,channel:null,tabs:[],...content,tab,continuation:next||null,hasMore:Boolean(next),append:true,updatedAt:new Date().toISOString()});
@@ -5133,6 +5165,7 @@ export async function youtubeChannelDetail(request,env={}){
   const hasBrowseContent=browseContent.videos.length||browseContent.playlists.length||browseContent.posts.length;
   const data=hasBrowseContent?browseData:(htmlData||browseData);
   const content=hasBrowseContent?browseContent:htmlContent;
+  if(tab==="live")content.videos=content.videos.map(video=>({...video,kind:"live",liveStatus:video.liveStatus||"Siaran / arsip"}));
   if(!content.videos.length&&!content.playlists.length&&!content.posts.length){
     const fallback=await youtubeChannelApiPage(env,channelId||pathChannelId,tab,"",handle);
     if(fallback)return json({ok:true,...fallback,tabs:youtubeChannelTabs(null,fallback.channel.url),tab,updatedAt:new Date().toISOString()});
@@ -5721,8 +5754,45 @@ const workerHandler = {async fetch(request,env){
     if(body.byteLength>2097152)return json({ok:false,error:"Ukuran tes upload terlalu besar."},413);
     return json({ok:true,received:body.byteLength});
   }
+  if(url.pathname==="/api/tube/apk"&&request.method==="GET"){
+    try{
+      const upstreamUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk";
+      const upstream=await fetch(upstreamUrl,{
+        headers:{accept:"application/octet-stream","user-agent":"ARYANZZ-Tube-Download"},
+        redirect:"follow"
+      });
+      if(!upstream.ok||!upstream.body)return json({ok:false,error:"APK terbaru belum tersedia."},502);
+      const finalUrl=new URL(String(upstream.url||upstreamUrl));
+      const finalHost=finalUrl.hostname.toLowerCase();
+      const trustedHost=finalUrl.protocol==="https:"&&(
+        finalHost==="release-assets.githubusercontent.com"||finalHost==="objects.githubusercontent.com"||
+        finalHost.endsWith(".githubusercontent.com")||
+        (finalHost==="github.com"&&finalUrl.pathname.includes("/releases/download/aryanzz-tube-"))
+      );
+      const contentType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+      const validType=["application/octet-stream","application/vnd.android.package-archive","application/x-android-package-archive"].includes(contentType);
+      const length=Number(upstream.headers.get("content-length")||0);
+      if(!trustedHost||!validType||(length>0&&(length<1000000||length>150*1024*1024))){
+        return json({ok:false,error:"Sumber APK tidak lolos pemeriksaan keamanan."},502);
+      }
+      const headers=new Headers({
+        "content-type":"application/vnd.android.package-archive",
+        "content-disposition":"attachment; filename=\"aryanzz-tube.apk\"",
+        "cache-control":"public, max-age=300, s-maxage=3600",
+        "x-content-type-options":"nosniff"
+      });
+      if(length>0)headers.set("content-length",String(length));
+      const etag=upstream.headers.get("etag");
+      if(etag)headers.set("etag",etag);
+      return new Response(upstream.body,{status:200,headers});
+    }catch(error){
+      console.error("[ARYANZZ_TUBE_APK] proxy_failed",error instanceof Error?error.name:"unknown");
+      return json({ok:false,error:"Unduhan APK belum dapat diproses."},502);
+    }
+  }
   if(url.pathname==="/api/tube/update"&&request.method==="GET"){
     try{
+      const apkProxyUrl=new URL("/api/tube/apk",url.origin).toString();
       let release=null;
       try{
         const releaseResponse=await fetch("https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/latest",{
@@ -5739,7 +5809,7 @@ const workerHandler = {async fetch(request,env){
         if(match&&apk&&apk.browser_download_url){
           const versionCode=Number(match[1]);
           const digest=String(apk.digest||"").replace(/^sha256:/i,"").toLowerCase();
-          return json({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
+          return json({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
         }
       }
 
@@ -5776,7 +5846,7 @@ const workerHandler = {async fetch(request,env){
                   return json({
                     ok:true,available:true,versionCode,
                     versionName:String(metadata.versionName || ("ARYANZZ Tube 1.0." + versionCode)),
-                    apkUrl:expectedApkUrl,sha256:digest,
+                    apkUrl:expectedApkUrl,downloadUrl:apkProxyUrl,sha256:digest,
                     releaseNotes:String(metadata.releaseNotes || "").slice(0,1200),
                     publishedAt:metadata.publishedAt || null
                   });
@@ -5803,7 +5873,7 @@ const workerHandler = {async fetch(request,env){
                   return json({
                     ok:true,available:true,versionCode,
                     versionName:String(taggedRelease.name || ("ARYANZZ Tube 1.0." + versionCode)),
-                    apkUrl:taggedAsset.browser_download_url,
+                    apkUrl:taggedAsset.browser_download_url,downloadUrl:apkProxyUrl,
                     sha256:/^[a-f0-9]{64}$/.test(digest) ? digest : "",
                     releaseNotes:String(taggedRelease.body || "").slice(0,1200),
                     publishedAt:taggedRelease.published_at || null
@@ -5823,7 +5893,7 @@ const workerHandler = {async fetch(request,env){
               return json({
                 ok:true,available:true,versionCode,
                 versionName:"ARYANZZ Tube 1.0." + versionCode,
-                apkUrl:assetUrl,sha256:"",releaseNotes:"",publishedAt:null
+                apkUrl:assetUrl,downloadUrl:apkProxyUrl,sha256:"",releaseNotes:"",publishedAt:null
               });
             }
           }
@@ -5850,7 +5920,7 @@ const workerHandler = {async fetch(request,env){
       return json({
         ok:true,available:true,versionCode,versionName,
         apkUrl:"https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-"+versionCode+"/aryanzz-tube.apk",
-        sha256:"",releaseNotes:"",publishedAt:publishedMatch?.[1]||null
+        downloadUrl:apkProxyUrl,sha256:"",releaseNotes:"",publishedAt:publishedMatch?.[1]||null
       });
     }catch(error){
       console.error("[ARYANZZ_TUBE_UPDATE] manifest_unavailable",error instanceof Error?error.name:"unknown");
@@ -5861,7 +5931,106 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
-  if(url.pathname.startsWith("/api/playlist/"))return playlistApi(request,env);
+  if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
+    const primary=await playlistApi(request,env);
+    if(primary.status<500)return primary;
+    // The newer playlist workspace and the established AI playlist search use
+    // independent YouTube discovery paths. Keep the richer route first, then
+    // reuse the already-tested public/Data API fallback instead of returning
+    // an empty playlist panel when only one provider is having trouble.
+    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,150);
+    try{
+      const fallbackRequest=new Request("https://aryanzz.internal/api/media/playlist-search",{
+        method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+        body:JSON.stringify({query})
+      });
+      const fallback=await searchYouTubePlaylists(fallbackRequest,env);
+      const data=await fallback.json().catch(()=>({}));
+      if(fallback.ok&&data.ok===true&&Array.isArray(data.results)&&data.results.length){
+        return json({ok:true,query,platform:"youtube",items:data.results.slice(0,25),
+          source:data.provider||"YouTube public playlist search",fallbackUsed:true,
+          note:"Hasil ditemukan melalui jalur pencarian playlist cadangan yang terverifikasi."});
+      }
+    }catch(error){
+      console.warn("[PLAYLIST_PUBLIC_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
+    }
+    return primary;
+  }
+  if(url.pathname==="/api/music/search"&&request.method==="GET"){
+    const primary=await playlistApi(request,env);
+    const primaryData=await primary.clone().json().catch(()=>({}));
+    const primaryItems=Array.isArray(primaryData.results)?primaryData.results:[];
+    if(primary.status<500&&primaryItems.length)return primary;
+    if(primary.status<500&&primary.status!==200)return primary;
+    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,140);
+    try{
+      const fallbackRequest=new Request("https://aryanzz.internal/api/social/search",{
+        method:"POST",headers:{"content-type":"application/json","accept":"application/json",
+          ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
+        body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
+      });
+      const fallback=await searchSocial(fallbackRequest);
+      const data=await fallback.json().catch(()=>({}));
+      const tracks=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
+        let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
+        if(parsed.protocol!=="https:"||parsed.hostname!=="open.spotify.com")return [];
+        const match=parsed.pathname.match(/^\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})(?:\/|$)/i);
+        if(!match)return [];
+        const id=match[1],trackUrl="https://open.spotify.com/track/"+id;
+        return [{id,title:String(item.title||"Track Spotify").slice(0,180),
+          artist:"",channel:"Spotify",url:trackUrl,
+          embedUrl:"https://open.spotify.com/embed/track/"+id,
+          thumbnail:/^https:\/\//i.test(String(item.thumbnail||""))?String(item.thumbnail).slice(0,550):null,
+          duration:null,platform:"spotify",mediaMode:"audio",type:"audio",
+          verified:false,downloadable:false,searchOnly:true,canDownload:false}];
+      });
+      const unique=tracks.filter((item,index,array)=>array.findIndex(other=>other.id===item.id)===index).slice(0,20);
+      if(fallback.ok&&unique.length){
+        return json({ok:true,query,platform:"spotify",results:unique,items:unique,
+          source:"Spotify public track search",fallbackUsed:true,canDownload:false,mp3ExportFromSpotify:false,
+          note:"Hasil publik diputar melalui embed resmi Spotify. Login atau akses wilayah mungkin diperlukan; MP3 penuh tidak disediakan oleh embed."});
+      }
+    }catch(error){
+      console.warn("[SPOTIFY_PUBLIC_TRACK_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
+    }
+    return primary;
+  }
+  if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"").toLowerCase()==="spotify"){
+    const primary=await playlistApi(request,env);
+    const primaryData=await primary.clone().json().catch(()=>({}));
+    const primaryItems=Array.isArray(primaryData.items)?primaryData.items:[];
+    if(primary.status<500&&primaryItems.length)return primary;
+    if(primary.status<500&&primary.status!==200)return primary;
+    const query=String(url.searchParams.get("query")||"").replace(/\s+/g," ").trim().slice(0,140);
+    try{
+      const fallbackRequest=new Request("https://aryanzz.internal/api/social/search",{
+        method:"POST",headers:{"content-type":"application/json","accept":"application/json",
+          ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
+        body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
+      });
+      const fallback=await searchSocial(fallbackRequest);
+      const data=await fallback.json().catch(()=>({}));
+      const playlists=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
+        let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
+        if(parsed.protocol!=="https:"||parsed.hostname!=="open.spotify.com")return [];
+        const match=parsed.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\/([A-Za-z0-9]{22})(?:\/|$)/i);
+        if(!match)return [];
+        const type=match[1].toLowerCase(),id=match[2];
+        return [{platform:"spotify",id,type,title:String(item.title||"Playlist Spotify").slice(0,180),
+          description:String(item.snippet||"").slice(0,220),
+          url:"https://open.spotify.com/"+type+"/"+id,source:"Spotify public search"}];
+      });
+      const unique=playlists.filter((item,index,array)=>array.findIndex(other=>other.id===item.id)===index).slice(0,20);
+      if(fallback.ok&&unique.length){
+        return json({ok:true,query,platform:"spotify",items:unique,source:"Spotify public search",
+          fallbackUsed:true,canDownload:false,note:"Playlist dibuka melalui pemutar resmi Spotify. Daftar lagu lengkap mengikuti izin metadata dan akses Spotify."});
+      }
+    }catch(error){
+      console.warn("[SPOTIFY_PUBLIC_PLAYLIST_SEARCH_FALLBACK]",error instanceof Error?error.name:"unknown");
+    }
+    return primary;
+  }
+  if(url.pathname.startsWith("/api/playlist/")||url.pathname==="/api/music/search")return playlistApi(request,env);
   if(url.pathname.startsWith("/api/apk-builder/"))return handleApkBuilderRequest(request,env);
   if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);
   if(url.pathname==="/api/link-bypass"&&request.method==="GET")return bypassSflLink(request);

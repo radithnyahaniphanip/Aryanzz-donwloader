@@ -1,7 +1,22 @@
 {
   "release": "V2",
-  "date": "2026-11-22",
+  "date": "2026-11-30",
   "notes": [
+    {
+      "id": "v2-20261130-tube-clean-fullscreen-player",
+      "type": "update",
+      "title": "ARYANZZ Tube: pemutar video bersih dan layar penuh",
+      "body": "Beranda video kini memakai thumbnail 16:9 yang lebih bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan tampilan layar penuh dengan kontrol yang muncul saat dibutuhkan.",
+      "date": "2026-11-30",
+      "details": [
+        "Navigasi utama menampilkan Beranda; Shorts, Katalog, Simpan Video, Video Download, dan Profil tersedia dari Pengaturan.",
+        "Shiro AI dan Nobar tetap dapat dibuka dari menu pusat tanpa memenuhi layar utama.",
+        "Kartu beranda memakai thumbnail lebar 16:9 dengan judul dan channel di bawah gambar, tanpa tombol simpan atau label branding menutupi gambar.",
+        "Pemutar YouTube menggunakan YouTube IFrame Player resmi. Kontrol dan atribusi wajib dari YouTube tetap dipertahankan.",
+        "Pemutar native Media3 untuk sumber HLS, DASH, MP4, dan format yang diizinkan memakai kontrol yang menghilang otomatis.",
+        "Halaman penyedia Anime/Donghua hanya menyembunyikan chrome ARYANZZ; kontrol, iklan, DRM, atribusi, dan batas akses milik penyedia tetap mengikuti kebijakan sumber."
+      ]
+    },
     {
       "id": "v2-20261122-audio-same-platform-native-player-10sec",
       "type": "fix",

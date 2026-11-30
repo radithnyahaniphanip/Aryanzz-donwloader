@@ -8,7 +8,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - Official YouTube IFrame Player playback for eligible videos, with Android Picture-in-Picture where the device and player permit it. Failed or restricted playback stays in an in-app status screen.
 - Local saved videos, private notes, and a persistent 50-item watch history.
 - A redesigned Profile workspace with avatar and account-background controls, Style Shop, watch/save/streak statistics, daily check-in, achievements, library/history shortcuts, app settings, privacy, and update controls.
-- A compact native five-tab navigation for Beranda, Shorts, Katalog (Anime & Donghua), Koleksi, and Profil. The top-right menu opens the central hub for Shiro AI, Settings, Jadwal, Nobar, and additional account tools; there is no separate Studio tab. Shiro opens in an in-app WebView restricted to the official ARYANZZ HTTPS origin.
+- A minimal native navigation with only Beranda on the main screen. Shorts, Katalog (Anime & Donghua), Simpan Video, Video Download, and Profil are available from Pengaturan. The top-right menu opens a compact hub for Pengaturan, Shiro AI, and Nobar. Shiro opens the official ARYANZZ AI workspace in a restricted in-app WebView.
 - Separate Anime and Donghua catalogue filters, search, genre browsing, sorting, episode discovery, and schedule cards backed by public AniList metadata and verified distributor sources.
 - Google/YouTube authorization through the official Android authorization flow and the read-only `youtube.readonly` scope. No Google password is collected or stored.
 - Theme and background-texture preferences are integrated into Settings; profile appearance controls remain in Profile.

@@ -154,3 +154,7 @@ body[data-theme="light"] .v674-search-result h3{color:#1b2440}
 .v736-favicon-logo img{width:27px;height:27px;object-fit:contain;border-radius:7px;display:block}
 .v736-platform-tier{font-size:8px;line-height:1;color:#fbbf24;font-weight:800;letter-spacing:.1px}
 @media(max-width:420px){.v736-platform-pager{grid-template-columns:1fr auto 1fr;gap:5px}.v736-platform-pager button{padding:7px 6px;font-size:9px}#platformPageLabel{font-size:9px}}
+
+/* V94.26 — explicit partial-result notice for all-platform fallback */
+.v674-search-partial-notice{margin:12px 0;padding:12px 14px;border:1px solid rgba(245,176,65,.38);border-radius:13px;background:rgba(245,176,65,.09);color:#f4d79c;font-size:11px;line-height:1.65}
+body[data-theme="light"] .v674-search-partial-notice{border-color:#e6bd73;background:#fff8e9;color:#72521a}
