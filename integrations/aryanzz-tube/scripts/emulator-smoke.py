@@ -333,23 +333,16 @@ adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
 assert_text("Pencarian YouTube")
 
-# The main screen keeps only Beranda; all other destinations live in Settings.
-tap_desc("Pusat Pengaturan")
-assert_text("Pusat Pengaturan")
-for item in ["Pengaturan", "Shiro AI", "Nobar"]:
-    assert_text(item)
-
-tap_text("Pengaturan")
-assert_text("Navigasi aplikasi")
-for item in ["Shorts", "Katalog", "Simpan Video", "Video Download", "Profil"]:
+# Every primary destination is independently reachable from the bottom navigation.
+for item in ["Beranda", "Shorts", "Katalog", "Simpan", "Unduh", "Profil"]:
     assert_text(item)
 
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
-back_to("Pusat Pengaturan")
+back_to("Beranda")
 
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
 tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
@@ -361,23 +354,28 @@ assert_text_containing("Jadwal tayang")
 # the emulator while two independent workflows deploy in parallel.
 search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog", expect="Anime & Donghua")
 print("Skipping live Donghua result assertion; production API readiness is verified separately.")
-back_to("Pusat Pengaturan")
+back_to("Beranda")
 
-tap_text("Pengaturan")
-tap_text("Simpan Video")
+tap_desc("Pengaturan")
+tap_text("Simpan")
 assert_text("Koleksi")
 assert_text("Tersimpan")
-back_to("Pusat Pengaturan")
+back_to("Beranda")
 
-tap_text("Pengaturan")
+tap_text("Unduh")
+assert_text("Video Download")
+assert_text("Buka pengelola unduhan")
+back_to("Beranda")
+
+tap_desc("Pengaturan")
 tap_text("Profil")
 assert_text("Profil")
 assert_text("Masuk")
 assert_text("Google / YouTube")
 assert_text("Hadiah harian")
-back_to("Pusat Pengaturan")
+back_to("Beranda")
 
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
 assert_text("Pengaturan")
 assert_text("Tekstur latar")
 assert_text("AMOLED")
@@ -394,7 +392,7 @@ tap_text("Preview baterai")
 wait_for_visible_text("Pratinjau Hemat baterai")
 assert_visible_text("Tanpa autoplay")
 tap_text("Tutup")
-back_to("Pusat Pengaturan")
+back_to("Beranda")
 
 adb("shell", "input", "keyevent", "4")
 time.sleep(1)
@@ -421,8 +419,8 @@ assert_text("Hasil pencarian")
 print("YouTube search screen and submit control passed; live result content is checked by the production API smoke.")
 back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
 
-tap_desc("Pusat Pengaturan")
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
+tap_desc("Pengaturan")
 tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
