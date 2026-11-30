@@ -90,7 +90,6 @@ jobs:
           node tests/ai-redteam-active-smoke.mjs
       - name: Probe PR preview search, playlist and Spotify routes
         if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
-        continue-on-error: true
         env:
           WORKER_URL: https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev
         run: |
@@ -115,7 +114,7 @@ jobs:
           const title=await post('/api/social/search',{platform:'youtube',query:'Tabola Bale',mediaType:'video'});
           const image=await post('/api/image/search',{platform:'all',query:'cat'});
           const youtubePlaylist=await get('/api/playlist/search?platform=youtube&query=lofi%20hip%20hop');
-          const spotifyPlaylist=await get('/api/playlist/search?platform=spotify&query=lofi%20hip%20hop');
+          const spotifyPlaylist=await get('/api/playlist/search?platform=spotify&query=lofi%20hip%20hop%20playlist');
           const spotifyMusic=await get('/api/music/search?query=lofi%20hip%20hop');
           const spotifyEmbed=await get('/api/playlist/resolve?url='+encodeURIComponent('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'));
           console.log('PR_PREVIEW_QA',JSON.stringify({
@@ -124,7 +123,7 @@ jobs:
             playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},
             titleSearch:title,imageSearch:image,youtubePlaylist,spotifyPlaylist,spotifyMusic,spotifyEmbed
           }));
-          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200)process.exitCode=1;
+          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||!youtubePlaylist.ok||!youtubePlaylist.count||!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count||!spotifyEmbed.ok)process.exitCode=1;
           NODE
       - name: Run auth, payment, and release regression tests
         run: |
