@@ -1669,7 +1669,9 @@ async function searchSocial(request){
   // catalogue is not fanned out wholesale, and AIO-only entries are excluded.
   const searchSites=platform==="all"
     ?searchTargets.map(item=>"site:"+item.domains[0])
-    :domains.map(domain=>"site:"+domain);
+    :canonicalPlatform==="spotify"
+      ?["site:open.spotify.com/track","site:open.spotify.com/playlist","site:open.spotify.com/album"]
+      :domains.map(domain=>"site:"+domain);
   async function boundedLookup(inputs,task,parallel=6){
     const out=new Array(inputs.length);let cursor=0;
     await Promise.all(Array.from({length:Math.min(parallel,inputs.length)},async()=>{
