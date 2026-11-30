@@ -327,6 +327,10 @@ assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(player.includes("CookieManager.getInstance()")
+  && player.includes("cookies.setAcceptThirdPartyCookies(webView, true)")
+  && player.includes("origin:'" + origin + "'"),
+  "Official YouTube playback must use its own IFrame origin and support required WebView cookies");
 assert.ok(player.includes("if (hasFocus) applyShortsImmersiveMode();")
   && player.includes("View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN")
   && donghua.includes("if (hasFocus && episodePage)")
