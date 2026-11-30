@@ -5722,11 +5722,11 @@ const workerHandler = {async fetch(request,env){
     }
   }
   if(moderationResponse)return moderationResponse;
-  // ARYANZZ Tube is private development software. Do not expose its landing page,
-  // signed APK proxy, or update manifest until a deliberate public-release switch.
-  const isTubeLandingPath=url.pathname==="/youtube-app.html"||url.pathname==="/youtube-app"||url.pathname==="/youtube-app/";
-  if(isTubeLandingPath&&(request.method==="GET"||request.method==="HEAD")){
-    return new Response(request.method==="HEAD"?null:"Not found.",{status:404,headers:{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
+  // Tube remains private: show its maintenance notice, but never serve an APK.
+  // Keep the old short aliases working by sending visitors to the same notice page.
+  const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/";
+  if(isTubeLandingAlias&&(request.method==="GET"||request.method==="HEAD")){
+    return Response.redirect(new URL("/youtube-app.html",url),302);
   }
   if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")){
     return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
