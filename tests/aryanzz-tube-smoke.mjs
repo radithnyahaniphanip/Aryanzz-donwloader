@@ -126,7 +126,10 @@ assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl
   && app.includes("boolean legacyRelease"),
   "In-app updates must prefer the official ARYANZZ download proxy while retaining a legacy release fallback");
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
-assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.includes('url.pathname==="/api/tube/apk"') && worker.includes("downloadUrl:apkProxyUrl") && worker.includes("/releases/latest") && worker.includes("/releases.atom") && worker.includes("application/atom+xml"), "Worker must expose the update manifest and same-origin APK download proxy");
+assert.ok(worker.includes('if((url.pathname==="/api/tube/apk"||url.pathname==="/api/tube/update")')
+  && worker.includes('reason:"private_development"')
+  && worker.includes('url.pathname==="/youtube-app.html"'),
+  "Worker must block the Tube landing page, APK download, and update manifest during private development");
 assert.ok(worker.includes('accept:"text/html"') && worker.includes('releases/download/aryanzz-tube-') && worker.includes('pageResponse.url') && worker.includes('method:"HEAD"') && worker.includes("assetResponse.ok"), "Update manifest must resolve and verify the latest published APK from GitHub release pages when the REST API is rate-limited");
 assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release"'), "A transient GitHub API 404 must not incorrectly tell installed apps that no stable APK exists");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
@@ -171,15 +174,14 @@ assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
 assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
-  && !app.includes('addNavItem("shorts"') && !app.includes('addNavItem("donghua"')
-  && !app.includes('addNavItem("library"') && !app.includes('addNavItem("profile"')
-  && app.includes('addHubTile(navigationTop, "▣", "Shorts"')
-  && app.includes('addHubTile(navigationTop, "◈", "Katalog"')
-  && app.includes('addHubTile(navigationTop, "▤", "Simpan Video"')
-  && app.includes('addHubTile(navigationBottom, "⇩", "Video Download"')
-  && app.includes('addHubTile(navigationBottom, "◉", "Profil"')
-  && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('private void showSettingsHub()'),
-  "Only Beranda may remain in bottom navigation; five destinations must live inside Settings");
+  && app.includes('addNavItem("shorts", "▣", "Shorts")')
+  && app.includes('addNavItem("donghua", "◈", "Katalog")')
+  && app.includes('addNavItem("library", "▤", "Simpan")')
+  && app.includes('addNavItem("downloads", "⇩", "Unduh")')
+  && app.includes('addNavItem("profile", "◉", "Profil")')
+  && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
+  && app.includes('private void showDownloads()'),
+  "All six primary destinations must be separate bottom-navigation entries");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
 assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&
