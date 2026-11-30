@@ -821,7 +821,7 @@ if(!mediaItems.length)throw searchFailure||new Error(
 if(selected==="all"&&((primarySearchFailed&&supplementalYoutubeResults>0)||primaryYoutubeFallback||primaryYoutubeOnly||(supplementalYoutubeResults>0&&primaryNonYoutubeCount===0))){
  const youtubeOnlyCount=primaryYoutubeFallback||primaryYoutubeOnly?primaryYoutubeFallbackCount:supplementalYoutubeResults;
  partialSearchMessage=primarySearchFailed
-  ?primarySearchMessage+" Menampilkan "+youtubeOnlyCount+" hasil tambahan dari YouTube saja; pencarian lintas platform belum berhasil."
+  ?primarySearchMessage+" Menampilkan "+youtubeOnlyCount+" hasil tambahan dari YouTube saja; Pencarian lintas platform belum berhasil."
   :primaryYoutubeFallback&&primaryNonYoutubeCount>0
    ?"Pencarian lintas platform menyertakan "+primaryYoutubeFallbackCount+" hasil cadangan dari YouTube. Hasil dari platform lain yang tidak muncul belum tentu tidak tersedia."
    :primaryYoutubeOnly
