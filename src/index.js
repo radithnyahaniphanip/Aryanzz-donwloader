@@ -1774,7 +1774,7 @@ async function searchSocial(request){
       const rssTerms=[...new Set([query,trimmed!==query&&trimmed.length>=3?trimmed:query+" video"])];
       const rssTargets=platform==="all"
         ?searchTargets.filter(item=>Array.isArray(item.domains)&&item.domains[0]&&
-          !candidates.some(candidate=>canonicalPlatformId(platformIdForUrl(candidate.url)||"")===item.id)).slice(0,6)
+          !candidates.some(candidate=>canonicalPlatformId(platformIdForUrl(candidate.url)||"")===item.id)).slice(0,1)
         :searchTargets.filter(item=>Array.isArray(item.domains)&&item.domains[0]).slice(0,1);
       const rssInputs=platform==="all"
         ?rssTargets.map(item=>({site:"site:"+item.domains[0],term:query}))
