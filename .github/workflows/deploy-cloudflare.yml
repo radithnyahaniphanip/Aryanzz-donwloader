@@ -126,11 +126,13 @@ jobs:
           if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||!youtubePlaylist.ok||!youtubePlaylist.count||!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count||!spotifyEmbed.ok)process.exitCode=1;
           NODE
       - name: Run auth, payment, and release regression tests
+        if: always()
         run: |
           node tests/auth-login-turnstile-smoke.mjs
           node tests/kaskuy-qris-fallback-smoke.mjs
           npm run test:release
       - name: Run full regression suite
+        if: always()
         run: npm test
 
 
