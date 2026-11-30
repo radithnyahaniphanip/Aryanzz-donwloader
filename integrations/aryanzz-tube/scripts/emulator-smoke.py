@@ -408,9 +408,7 @@ assert_visible_text("Tanpa autoplay")
 tap_text("Tutup")
 back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
 
-adb("shell", "input", "keyevent", "4")
-time.sleep(1)
-assert_text("Pencarian YouTube")
+wait_for_visible_text("Pencarian YouTube")
 print("Skipping live Home network assertion in emulator QA; the release workflow verifies feed, metadata, thumbnails and pagination after deployment.")
 
 # Shorts has its own page and Back returns to the long-form Home feed.
