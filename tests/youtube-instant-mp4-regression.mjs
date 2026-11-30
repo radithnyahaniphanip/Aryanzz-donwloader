@@ -29,6 +29,22 @@ const publicProvider={providerName:"Public API",formats:[
 {mode:"video",height:1080,ext:"mp4",videoOnly:true,downloadUrl:"https://cdn.example/v1080.mp4"}
 ]};
 assert.deepEqual(youtubeInstantMp4Heights(publicProvider),[720],"Public provider needs actual ready downloadUrl, not video-only DASH");
+const safeStart=script.indexOf("  function youtubeAdaptiveMp4Safe(");
+const safeEnd=script.indexOf("  function youtubeQualityEstimate(",safeStart);
+assert.ok(safeStart>=0&&safeEnd>safeStart,"Device-aware adaptive MP4 guard must exist");
+const safeBlock=script.slice(safeStart,safeEnd);
+const safeMux=new Function("youtubeAudioForVideo","estimateFormatBytes","youtubeMuxMemoryBudget",safeBlock+";return youtubeAdaptiveMp4Safe;")(
+ (video)=>video.audioItem||null,
+ item=>({bytes:Number(item.sizeBytes)||0}),
+ memory=>memory<=2?{maxTrack:40,maxCombined:64}:memory<=4?{maxTrack:280,maxCombined:440}:{maxTrack:340,maxCombined:540}
+);
+const adaptive={videoOnly:true,sizeBytes:100,audioItem:{sizeBytes:10}};
+assert.equal(safeMux(adaptive,[],60,4),true,"Known adaptive tracks within the 4-GB mux budget remain selectable");
+assert.equal(safeMux({...adaptive,sizeBytes:300},[],60,4),false,"An oversized adaptive track is hidden instead of offering a likely failing download");
+assert.equal(safeMux({...adaptive,sizeBytes:0},[],60,4),false,"Unknown adaptive sizes are hidden on devices with 4 GB RAM or less");
+assert.equal(safeMux({...adaptive,sizeBytes:0},[],60,8),true,"Higher-memory devices may try adaptive sources whose provider omits size metadata");
+assert.equal(safeMux({videoOnly:true,sizeBytes:10,audioItem:null},[],60,8),false,"A video-only stream without a matched audio track is never selectable");
+assert.equal(safeMux({videoOnly:false},[],60,2),true,"A complete progressive file does not need an adaptive mux budget");
 const start=script.indexOf("  async function downloadYouTube(");
 const end=script.indexOf("  async function downloadFile(",start);
 assert.ok(start>=0&&end>start);
@@ -44,7 +60,11 @@ const progressive=script.slice(script.indexOf("  async function downloadYoutubeP
 assert.ok(progressive.includes('mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4"&&probeResult?.signatureValid'),"Native Chrome handoff must only follow positive MP4 signature preflight");
 assert.ok(progressive.includes("handoffDownloadToChrome(progressText.parentElement,transferTarget,filename"),"Send ready MP4 to Chrome instead of buffering in JS");
 assert.ok(script.includes('option.disabled=!ready;'),"Disable adaptive-only quality options");
-assert.ok(script.includes('addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId)'),"Fallback must appear for pasted normal YouTube videos");
-assert.ok(script.includes('⬇ Unduh MP4 via server'),"Railway MP4 must be selectable from the same quality menu");
+assert.ok(!script.includes("addRailwayYoutubeMp4Panel")&&!script.includes("/api/scrapr/youtube/mp4/")&&!script.includes("Railway"),
+ "YouTube MP4 UI must not expose a separate server-side extraction route");
+assert.ok(script.includes("youtubeAdaptiveMp4Safe")&&script.includes("MP4 belum tersedia pada perangkat ini"),
+ "Adaptive qualities are shown only when device memory and source sizes permit a safe local merge");
+assert.ok(script.includes("Pilih kualitas MP4 lain yang tersedia"),
+ "A failed adaptive merge must offer an explicit quality or official-playback fallback");
 assert.ok(script.includes('ary-inline-mp3-download'),"Paste-link must retain inline MP3 progress");
-console.log("ARYANZZ MP4 restored: progressive MP4, adaptive+audio, Railway fallback and inline MP3 passed.");
+console.log("ARYANZZ MP4: verified progressive files, device-safe adaptive mux, official fallback and inline MP3 passed.");
