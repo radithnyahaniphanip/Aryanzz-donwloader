@@ -32,8 +32,8 @@ assert.ok(server.includes('startProcess("ffprobe"')&&server.includes("!audio"),
 const source=file("public/downloader.js");
 assert.ok(source.includes("actual!==expected")&&source.includes("final.actualWidth"),
  "Browser must refuse falsely labelled MP4 and show actual dimensions");
-assert.ok(source.includes("data.reason||")&&source.includes("Mencari kualitas MP4 lewat server"),
- "Browser should explain Railway investigation instead of prematurely saying unavailable");
+assert.ok(source.includes("data.reason||")&&source.includes("Video YouTube dikenali")&&source.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
+ "Browser must distinguish metadata detection from verified file availability and keep official playback available");
 const code=file("public/link-media-kinds.js");
 const sandbox={module:{exports:{}}};
 vm.runInNewContext(code,sandbox,{timeout:1000});
