@@ -830,6 +830,7 @@ jobs:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
       - name: Verify ARYANZZ Tube remains private after deployment
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-tube-private-smoke.mjs
