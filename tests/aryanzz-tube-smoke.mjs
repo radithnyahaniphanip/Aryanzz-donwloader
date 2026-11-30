@@ -330,6 +330,13 @@ assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includ
 assert.ok(player.includes('root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1)')
   && player.includes('scroll.setVisibility(View.GONE)') && !player.includes("ARYANZZ  /  NOW PLAYING"),
   "Long-form video playback must be immersive and hide app chrome around the official player");
+assert.ok(donghua.includes("if (episodePage && !providerInspectionStarted)")
+  && donghua.includes("providerInspectionStarted = false;")
+  && donghua.includes("media.parentElement||media")
+  && donghua.includes("if (probe < 10)")
+  && donghua.includes("handleServerFailure(\"Koneksi provider gagal\")"),
+  "Anime/Donghua provider pages must be inspected after loading, keep player controls inside the media container, retry delayed embeds, and fail over when a source is unavailable");
+
 assert.ok(animePlayer.includes("setControllerShowTimeoutMs(2200)")
   && animePlayer.includes("setControllerAutoShow(true)")
   && animePlayer.includes("setControllerHideOnTouch(true)")
