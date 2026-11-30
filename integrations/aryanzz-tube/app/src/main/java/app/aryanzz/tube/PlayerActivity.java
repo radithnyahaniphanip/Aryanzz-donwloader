@@ -356,7 +356,7 @@ public class PlayerActivity extends Activity {
                 + "</head><body><div id='player'></div><script>"
                 + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{height:'100%',width:'100%',videoId:'"
                 + videoId + "',playerVars:{autoplay:1,playsinline:1,rel:0,controls:1,enablejsapi:1,fs:1,iv_load_policy:3,vq:'hd1080',start:" + resume + ",origin:'" + origin + "'},"
-                + "events:{onReady:function(e){try{var q=e.target.getAvailableQualityLevels();if(q&&q.length&&e.target.setPlaybackQuality)e.target.setPlaybackQuality(q[0])}catch(x){}},onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}},onError:function(e){try{window.location.href='aryanzzplayer://error?value='+e.data}catch(x){}}}})}
+                + "events:{onReady:function(e){try{var q=e.target.getAvailableQualityLevels();if(q&&q.length&&e.target.setPlaybackQuality)e.target.setPlaybackQuality(q[0])}catch(x){}},onStateChange:function(e){try{window.location.href='aryanzzplayer://state?value='+e.data}catch(x){}},onError:function(e){try{window.location.href='aryanzzplayer://error?value='+e.data}catch(x){}}}})}"
                 + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
     }
 
