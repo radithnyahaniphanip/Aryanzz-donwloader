@@ -126,7 +126,8 @@ assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl
   && app.includes("boolean legacyRelease"),
   "In-app updates must prefer the official ARYANZZ download proxy while retaining a legacy release fallback");
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
-assert.ok(worker.includes('if((url.pathname==="/api/tube/apk"||url.pathname==="/api/tube/update")')
+assert.ok(worker.includes('if(url.pathname==="/api/tube/apk"&&request.method==="GET")')
+  && worker.includes('if(url.pathname==="/api/tube/update"&&request.method==="GET")')
   && worker.includes('reason:"private_development"')
   && worker.includes('url.pathname==="/youtube-app.html"'),
   "Worker must block the Tube landing page, APK download, and update manifest during private development");
