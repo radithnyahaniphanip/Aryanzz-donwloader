@@ -5727,8 +5727,11 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/youtube-app.html"&&request.method==="GET"){
     return new Response("Not found.",{status:404,headers:{"cache-control":"no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"}});
   }
-  if((url.pathname==="/api/tube/apk"||url.pathname==="/api/tube/update")&&request.method==="GET"){
+  if(url.pathname==="/api/tube/apk"&&request.method==="GET"){
     return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
+  }
+  if(url.pathname==="/api/tube/update"&&request.method==="GET"){
+    return json({ok:true,available:false,reason:"private_development"},200);
   }
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
