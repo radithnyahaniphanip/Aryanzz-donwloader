@@ -191,21 +191,6 @@ public class PlayerActivity extends Activity {
                 ? new FrameLayout.LayoutParams(-1, videoHeight, Gravity.CENTER)
                 : new FrameLayout.LayoutParams(-1, -1);
         playerFrame.addView(webView, playerVideoParams);
-        TextView more = button("⋮", this::showMoreActions, false);
-        more.setVisibility(View.GONE);
-        more.setAlpha(0.86f);
-        FrameLayout.LayoutParams moreParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
-        moreParams.setMargins(0, dp(12), dp(12), 0);
-        playerFrame.addView(more, moreParams);
-        Runnable hideMore = () -> more.setVisibility(View.GONE);
-        webView.setOnTouchListener((view, event) -> {
-            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                more.setVisibility(View.VISIBLE);
-                more.removeCallbacks(hideMore);
-                more.postDelayed(hideMore, 2600);
-            }
-            return false;
-        });
         root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1));
 
         ScrollView scroll = new ScrollView(this);
@@ -446,27 +431,6 @@ public class PlayerActivity extends Activity {
                 .putBoolean("tube_local_like_" + videoId, liked).apply();
         if (likeButton != null) likeButton.setText(liked ? "♥  Suka lokal" : "♡  Suka lokal");
         toast(liked ? "Suka lokal disimpan di perangkat ini; belum mengubah like YouTube." : "Suka lokal dibatalkan.");
-    }
-
-    private void showMoreActions() {
-        String[] actions = new String[]{
-                isLikedLocally() ? "Batal suka lokal" : "Suka lokal",
-                "Komentar",
-                "Kualitas video",
-                isSaved() ? "Hapus dari koleksi" : "Simpan ke koleksi",
-                "Unduh offline",
-                "Laporkan"
-        };
-        new AlertDialog.Builder(this).setTitle("Aksi video").setItems(actions, (dialog, which) -> {
-            switch (which) {
-                case 0: toggleLocalLike(); break;
-                case 1: showComments(); break;
-                case 2: showQualityPicker(); break;
-                case 3: toggleSaved(); break;
-                case 4: showOfflineDownloadInfo(); break;
-                case 5: showReportDialog(); break;
-            }
-        }).show();
     }
 
     private void showQualityPicker() {
