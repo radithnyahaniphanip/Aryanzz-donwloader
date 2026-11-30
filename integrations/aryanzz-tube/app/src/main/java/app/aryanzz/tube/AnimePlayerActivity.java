@@ -50,7 +50,6 @@ public class AnimePlayerActivity extends Activity {
     private FrameLayout playerFrame;
     private TextView status;
     private TextView fullscreenButton;
-    private TextView settingsButton;
     private TextView speedControl;
     private TextView qualityControl;
     private TextView subtitleControl;
@@ -142,21 +141,13 @@ public class AnimePlayerActivity extends Activity {
         playerView.setUseController(true);
         playerView.setControllerAutoShow(true);
         playerView.setControllerHideOnTouch(true);
-        playerView.setControllerShowTimeoutMs(3500);
+        playerView.setControllerShowTimeoutMs(2200);
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
         playerView.setShowSubtitleButton(true);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         playerView.setKeepContentOnPlayerReset(true);
         playerView.setBackgroundColor(Color.BLACK);
         playerFrame.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
-        settingsButton = toolbarButton("⋮", this::showPlayerActions);
-        settingsButton.setVisibility(View.GONE);
-        FrameLayout.LayoutParams settingsParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
-        settingsParams.setMargins(0, dp(12), dp(12), 0);
-        playerFrame.addView(settingsButton, settingsParams);
-        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
-            if (settingsButton != null) settingsButton.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE);
-        });
         playerHeight = Math.min(dp(260), Math.round(getResources().getDisplayMetrics().widthPixels * 9f / 16f));
         root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -214,18 +205,6 @@ public class AnimePlayerActivity extends Activity {
         details.setTag(retry);
         details.setVisibility(View.GONE);
         root.addView(details, new LinearLayout.LayoutParams(-1, 0));
-    }
-
-    private void showPlayerActions() {
-        String[] actions = new String[]{"Kecepatan", "Kualitas video", "Subtitle"};
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Kontrol pemutaran")
-                .setItems(actions, (dialog, which) -> {
-                    if (which == 0 && speedControl != null) speedControl.performClick();
-                    else if (which == 1 && qualityControl != null) qualityControl.performClick();
-                    else if (which == 2 && subtitleControl != null) subtitleControl.performClick();
-                })
-                .show();
     }
 
     private void showVideoQuality(TextView button) {
