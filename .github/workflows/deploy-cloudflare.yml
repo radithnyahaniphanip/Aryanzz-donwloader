@@ -88,6 +88,44 @@ jobs:
           node tests/ai-prompt-security-regression.mjs
           node tests/ai-defensive-security-smoke.mjs
           node tests/ai-redteam-active-smoke.mjs
+      - name: Probe PR preview search, playlist and Spotify routes
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        continue-on-error: true
+        env:
+          WORKER_URL: https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const base=process.env.WORKER_URL;
+          const signal=timeout=>AbortSignal.timeout(timeout);
+          async function get(path){
+            const response=await fetch(base+path,{cache:'no-store',signal:signal(20000)});
+            const data=await response.json().catch(()=>({}));
+            const items=Array.isArray(data.results)?data.results:Array.isArray(data.items)?data.items:[];
+            return {http:response.status,ok:response.ok&&data.ok!==false,count:items.length,code:data.code||null,error:String(data.error||'').slice(0,160),data};
+          }
+          async function post(path,body){
+            const response=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:signal(22000)});
+            const data=await response.json().catch(()=>({}));
+            const items=Array.isArray(data.results)?data.results:Array.isArray(data.items)?data.items:[];
+            return {http:response.status,ok:response.ok&&data.ok!==false,count:items.length,code:data.code||null,error:String(data.error||'').slice(0,160)};
+          }
+          const health=await get('/api/health');
+          const platforms=await get('/api/platform/status');
+          const playlistStatus=await get('/api/playlist/status');
+          const title=await post('/api/social/search',{platform:'youtube',query:'Tabola Bale',mediaType:'video'});
+          const image=await post('/api/image/search',{platform:'all',query:'cat'});
+          const youtubePlaylist=await get('/api/playlist/search?platform=youtube&query=lofi%20hip%20hop');
+          const spotifyPlaylist=await get('/api/playlist/search?platform=spotify&query=lofi%20hip%20hop');
+          const spotifyMusic=await get('/api/music/search?query=lofi%20hip%20hop');
+          const spotifyEmbed=await get('/api/playlist/resolve?url='+encodeURIComponent('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'));
+          console.log('PR_PREVIEW_QA',JSON.stringify({
+            preview:base,health:{http:health.http,ok:health.ok,version:health.data.version||null},
+            platformStatus:{http:platforms.http,ok:platforms.ok,count:platforms.data.platformCount||null,dedicated:platforms.data.dedicatedCount||null},
+            playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},
+            titleSearch:title,imageSearch:image,youtubePlaylist,spotifyPlaylist,spotifyMusic,spotifyEmbed
+          }));
+          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200)process.exitCode=1;
+          NODE
       - name: Run auth, payment, and release regression tests
         run: |
           node tests/auth-login-turnstile-smoke.mjs
