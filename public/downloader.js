@@ -2550,7 +2550,7 @@ function socialNetworkPlan(selected=0){
             info.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"||
             info.errorCode==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"||
             /YOUTUBE_SERVER_VERIFICATION_REQUIRED/i.test(verificationText)||
-            /server Railway|verifikasi keamanan/i.test(verificationText)||
+            /verifikasi keamanan/i.test(verificationText)||
             diagnostics.some(item=>{
               const message=String(item?.error||item?.message||"");
               return (/LOGIN_REQUIRED/i.test(message)&&/not a bot|automated|bot check/i.test(message))||
