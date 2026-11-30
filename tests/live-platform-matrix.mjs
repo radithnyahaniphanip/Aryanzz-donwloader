@@ -46,6 +46,7 @@ const rows=dedicated.map(platform=>({
   extractor:null,
   providerDiagnostics:null,
   embedAvailable:false,
+  mediaProbe:null,
   imageSearchStatus:"not-run",
   imageResults:0,
   imagePreview:null,
@@ -101,6 +102,21 @@ for(const row of rows){
         row.extractFormats=Array.isArray(info.formats)?info.formats.length:0;
         row.extractDuration=Number(info.duration)||null;
         row.extractor=info.extractor||info.providerName||null;
+        const probeCandidate=(info.formats||[]).find(item=>{
+          if(!item?.downloadUrl||item.mode!==row.searchMode)return false;
+          try{const candidateUrl=new URL(item.downloadUrl,base);return candidateUrl.origin===new URL(base).origin&&candidateUrl.pathname==="/api/social-file"}catch{return false}
+        });
+        if(probeCandidate){
+          try{
+            const probeUrl=new URL(probeCandidate.downloadUrl,base);probeUrl.searchParams.set("probe","1");
+            const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(18000)});
+            const probeData=await probeResponse.json().catch(()=>({}));
+            row.mediaProbe={http:probeResponse.status,valid:probeResponse.ok&&probeData.valid===true,
+              mimeType:probeData.mimeType||null,extension:probeData.extension||null,
+              bytes:probeData.bytes||probeData.contentLength||null,
+              error:String(probeData.error||"").slice(0,180)};
+          }catch(error){row.mediaProbe={error:String(error?.message||error).slice(0,180)}}
+        }
         if(row.platform==="spotify"&&row.embedAvailable)row.detail=(row.detail?row.detail+" | ":"")+"Official Spotify embed only; direct MP3 export is not available.";
         else if(!response.ok||info.ok===false)row.detail=(row.detail?row.detail+" | ":"")+String(info.error||"Link extraction did not return media").slice(0,180);
       }catch(error){
@@ -238,6 +254,7 @@ const summary={
   titleSearchOk:rows.filter(row=>row.searchStatus==="ok").length,
   titleSearchWithResults:rows.filter(row=>row.searchResults>0).length,
   mediaExtractionOk:rows.filter(row=>row.extractStatus==="ok").length,
+  verifiedMediaFiles:rows.filter(row=>row.mediaProbe?.valid===true).length,
   imageSearchOk:rows.filter(row=>row.imageSearchStatus==="ok").length,
   imageSearchWithResults:rows.filter(row=>row.imageResults>0).length,
   imageDownloadReady:rows.filter(row=>row.imageDownloadReady).length,
@@ -253,6 +270,7 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   titleSearchOk:summary.titleSearchOk,
   titleSearchWithResults:summary.titleSearchWithResults,
   mediaExtractionOk:summary.mediaExtractionOk,
+  verifiedMediaFiles:summary.verifiedMediaFiles,
   imageSearchOk:summary.imageSearchOk,
   imageSearchWithResults:summary.imageSearchWithResults,
   imageDownloadReady:summary.imageDownloadReady,
