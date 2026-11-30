@@ -663,6 +663,8 @@ public class MainActivity extends ComponentActivity {
             else if ("library".equals(tab)) {
                 libraryMode = "saved";
                 renderTab("library");
+            } else if ("shorts".equals(tab) || "donghua".equals(tab)) {
+                openSecondaryTab(tab);
             } else {
                 renderTab(tab);
             }
@@ -4137,13 +4139,19 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        if ("home".equals(currentTab)) {
+        if ("shorts".equals(currentTab) || "donghua".equals(currentTab)) {
+            String destination = secondaryReturnTab;
+            secondaryReturnTab = "home";
+            if ("settings".equals(destination)) renderTab("settings");
+            else if ("hub".equals(destination)) renderTab("hub");
+            else openHome();
+        } else if ("home".equals(currentTab)) {
             if (!activeSearchQuery.isEmpty()) openHome();
             else super.onBackPressed();
-            return;
+        } else {
+            secondaryReturnTab = "home";
+            openHome();
         }
-        secondaryReturnTab = "home";
-        openHome();
     }
 
     @Override protected void onDestroy() {
