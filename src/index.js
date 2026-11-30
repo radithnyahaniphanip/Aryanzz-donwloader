@@ -1644,6 +1644,15 @@ async function searchSocial(request){
       :supportedModes.includes("audio")?"audio"
         :supportedModes.includes("image")?"image":"video";
   const domains=socialSearchDomains(platform);
+  // Spotify catalog pages often title a track with the song name while the
+  // artist/album/genre appears in the public search snippet. For Spotify audio
+  // only, score the complete public result instead of requiring every query
+  // token to appear in the track title itself.
+  const spotifyAudioSearch=canonicalPlatform==="spotify"&&desiredMode==="audio";
+  const selectedResultScore=item=>spotifyAudioSearch
+    ?publicSearchRelevance(query,String(item?.title||"")+" "+String(item?.snippet||""))
+    :strictTitleIntentScore(query,item?.title||"",item?.snippet||"");
+  const selectedResultThreshold=spotifyAudioSearch?0.42:0.7;
   if(!domains.length)return json({ok:false,error:"Platform pencarian belum didukung."},400);
   if(platform!=="all"&&!platformSupportsSearchMode(canonicalPlatform,desiredMode)){
     const name=PLATFORM_CATALOG_BY_ID.get(canonicalPlatform)?.name||platform;
@@ -1767,7 +1776,7 @@ async function searchSocial(request){
       ?candidates.length>=8&&new Set(candidates.map(item=>canonicalPlatformId(platformIdForUrl(item.url)||""))).size>=2
       :candidates.some(item=>
         canonicalPlatformId(platformIdForUrl(item.url)||"")===canonicalPlatform&&
-        strictTitleIntentScore(query,item.title,item.snippet||"")>=0.6);
+        selectedResultScore(item)>=(spotifyAudioSearch?0.42:0.6));
     if(rssEligible&&!selectedPlatformHasRelevantCandidate){
       rssRequested=true;
       const trimmed=query.replace(/^(?:dj|remix|official|video|lagu|musik)\s+/i,"").trim();
@@ -1822,7 +1831,7 @@ async function searchSocial(request){
       ?hasRelevantYoutubeCandidate
       :candidates.some(item=>{
         const itemPlatform=platformIdForUrl(item.url);
-        return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7;
+        return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode)&&selectedResultScore(item)>=selectedResultThreshold;
       });
     const shouldRunYoutubeFallback=(platform==="all"||platform==="youtube")&&desiredMode!=="image"&&!hasRelevantSelectedCandidate;
     let youtubeFallbackAttempted=false,youtubeFallbackCandidateCount=0,youtubeFallbackCandidates=[];
@@ -1857,8 +1866,8 @@ async function searchSocial(request){
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode);
       });
     const relevantCandidates=platformScopedCandidates.filter(item=>{
-      const score=strictTitleIntentScore(query,item.title,item.snippet||"");
-      return score>=0.7;
+      const score=selectedResultScore(item);
+      return score>=selectedResultThreshold;
     });
     const orderedCandidates=platform==="all"?(()=>{const buckets=new Map();for(const item of relevantCandidates){const key=canonicalPlatformId(platformIdForUrl(item.url)||"other");if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(item)}const out=[];for(let round=0;round<12;round++)for(const list of buckets.values())if(list[round])out.push(list[round]);return out})():relevantCandidates;
     // Keep title discovery bounded: do not fan out one extraction request per candidate.
