@@ -118,13 +118,15 @@ jobs:
           const spotifyPlaylist=await get('/api/playlist/search?platform=spotify&query=lofi%20hip%20hop%20playlist');
           const spotifyMusic=await get('/api/music/search?query=lofi%20hip%20hop');
           const spotifyEmbed=await get('/api/playlist/resolve?url='+encodeURIComponent('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'));
+          const spotifySearchRequired=playlistStatus.data.spotify?.officialMetadataApi===true&&playlistStatus.data.spotify?.titleSearch!=='unavailable';
+          const spotifyUnavailableIsHonest=spotifySearchRequired||(spotifyMusic.code==='SPOTIFY_API_NOT_CONFIGURED'&&spotifyEmbed.data?.canDownload===false);
           console.log('PR_PREVIEW_QA',JSON.stringify({
             preview:base,health:{http:health.http,ok:health.ok,version:health.data.version||null},
             platformStatus:{http:platforms.http,ok:platforms.ok,count:platforms.data.platformCount||null,dedicated:platforms.data.dedicatedCount||null},
-            playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},youtubePlaylistRequired,
+            playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},youtubePlaylistRequired,spotifySearchRequired,
             titleSearch:title,imageSearch:image,youtubePlaylist,spotifyPlaylist,spotifyMusic,spotifyEmbed
           }));
-          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count||!spotifyEmbed.ok)process.exitCode=1;
+          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
           NODE
       - name: Run auth, payment, and release regression tests
         if: always()
