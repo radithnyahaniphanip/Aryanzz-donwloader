@@ -84,6 +84,7 @@ public class DonghuaActivity extends Activity {
     private boolean playerReady = false;
     private boolean episodePage = false;
     private boolean playerExtracted = false;
+    private boolean providerInspectionStarted = false;
     private String initialTarget = "";
     private String requestedTitle = "Anime & Donghua";
     private String currentServerUrl = "";
@@ -194,6 +195,7 @@ public class DonghuaActivity extends Activity {
                 failedServerIndices.clear();
                 currentServerUrl = "";
                 playerExtracted = false;
+                providerInspectionStarted = false;
                 playerReady = false;
                 playerProbeCount = 0;
                 selectedServer = -1;
@@ -357,6 +359,11 @@ public class DonghuaActivity extends Activity {
         playerWebView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (episodePage && !playerExtracted) {
+                    providerInspectionStarted = false;
+                    playerProbeCount = 0;
+                    playerReady = false;
+                }
                 if (playerStatus != null && !currentServerUrl.isEmpty()) {
                     playerStatus.setText("Menghubungkan ke pemutar…");
                 }
@@ -364,9 +371,18 @@ public class DonghuaActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (!currentServerUrl.isEmpty() && playerWebView.getVisibility() == View.VISIBLE
-                        && playerStatus != null) {
-                    playerStatus.setText("Halaman pemutar resmi dimuat. Tekan Play jika video belum berjalan.");
+                if (currentServerUrl.isEmpty() || playerWebView.getVisibility() != View.VISIBLE) return;
+                if (playerStatus != null) {
+                    playerStatus.setText("Halaman pemutar resmi dimuat. Menyiapkan tampilan video…");
+                }
+                // A directly selected Anime/Donghua provider page used to stay as
+                // a full website because only discovered server URLs were probed.
+                // Inspect direct provider pages too: launch permitted direct media
+                // in Media3, or keep the provider's own iframe/player edge-to-edge.
+                if (episodePage && !playerExtracted && !providerInspectionStarted) {
+                    providerInspectionStarted = true;
+                    final int token = playerAttemptToken;
+                    main.postDelayed(() -> inspectPlayerPage(view, token, 1), 650);
                 }
             }
 
