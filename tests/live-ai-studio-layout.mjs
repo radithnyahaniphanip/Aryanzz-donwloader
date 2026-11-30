@@ -241,10 +241,12 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Explicit video mode must remain selected before duration validation");
    await page.waitForFunction(()=>document.querySelector("#aryAiSend")?.disabled===false&&!document.querySelector("#aiStudio")?.classList.contains("ai-generating"),null,{timeout:10000});
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dengan durasi 9 menit");
+   const priorStatus=await page.locator("#aryAiStatus").textContent();
    await page.locator("#aryAiSend").click();
-   await page.waitForFunction(()=>/120 detik|maksimum/i.test(document.querySelector("#aryAiStatus")?.textContent||""),null,{timeout:10000});
-   const durationGuard=await page.evaluate(()=>({mode:document.querySelector("#aryAiMode")?.value,prompt:document.querySelector("#aryAiPrompt")?.value,status:document.querySelector("#aryAiStatus")?.textContent,sendDisabled:document.querySelector("#aryAiSend")?.disabled}));
+   await page.waitForFunction(previous=>document.querySelector("#aryAiStatus")?.textContent!==previous,priorStatus,{timeout:5000}).catch(()=>{});
+   const durationGuard=await page.evaluate(()=>({mode:document.querySelector("#aryAiMode")?.value,prompt:document.querySelector("#aryAiPrompt")?.value,status:document.querySelector("#aryAiStatus")?.textContent,sendDisabled:document.querySelector("#aryAiSend")?.disabled,videoDuration:document.querySelector("#aryAiVideoDuration")?.value,cost:document.querySelector("#aryAiCost")?.textContent,bodyClass:document.querySelector("#aiStudio")?.className}));
    console.log("VIDEO_DURATION_GUARD_STATE",JSON.stringify(durationGuard));
+   assert.match(durationGuard.status,/120 detik|maksimum/i,"Long-video request must be rejected before provider or credit request: "+JSON.stringify(durationGuard));
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
    console.log("PASS paid Starter UI mock: Shiro plus seven reasoning levels, separate local renderer, 9-minute safe rejection");
    // Free visual creation must be routed directly to the zero-credit renderer,
