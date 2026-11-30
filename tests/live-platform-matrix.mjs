@@ -72,10 +72,11 @@ for(const row of rows){
     });
     const data=await search.json().catch(()=>({}));
     const searchItems=Array.isArray(data.results)?data.results:Array.isArray(data.items)?data.items:[];
-    row.searchStatus=search.ok&&data.ok!==false?"ok":"http-"+search.status;
+    row.searchStatus=spotify&&search.status===404?"production-route-not-deployed":search.ok&&data.ok!==false?"ok":"http-"+search.status;
     row.searchResults=searchItems.length;
     row.providerDiagnostics=data.providerDiagnostics||null;
-    if(!search.ok||data.ok===false)row.detail=String(data.error||"Title search failed").slice(0,180);
+    if(spotify&&search.status===404)row.detail="The current production Worker does not expose /api/music/search yet; the branch adds this route, but it is not deployed.";
+    else if(!search.ok||data.ok===false)row.detail=String(data.error||"Title search failed").slice(0,180);
     const candidate=searchItems.find(item=>item?.url&&(item.platform||spotify))||(sampleLinks[row.platform]?{url:sampleLinks[row.platform],platform:row.platform}:null);
     if(candidate){
       row.sourceUrl=candidate.url;
@@ -167,7 +168,7 @@ for(const row of rows.filter(item=>imagePlatforms.some(platform=>platform.id===i
   await wait(800);
 }
 
-const live={platformStatus:null,globalSearches:{},playlists:{}};
+const live={platformStatus:null,searchEngineDiagnostics:null,globalSearches:{},playlists:{}};
 try{
   const response=await fetch(base+"/api/platform/status",{cache:"no-store",signal:AbortSignal.timeout(18000)});
   const data=await response.json().catch(()=>({}));
@@ -185,6 +186,24 @@ try{
     message:String(data.message||"").slice(0,400)
   };
 }catch(error){live.platformStatus={error:String(error?.message||error).slice(0,180)}}
+
+async function searchEngineProbe(url){
+  try{
+    const response=await fetch(url,{headers:{accept:"text/html,application/xhtml+xml","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"},cache:"no-store",signal:AbortSignal.timeout(10000)});
+    const html=(await response.text()).slice(0,800000);
+    const title=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,140)||"";
+    const resultBlocks=(html.match(/b_algo|result__a|iusc/gi)||[]).length;
+    const hosts=[...new Set([...html.matchAll(/<a\b[^>]*href=["']([^"']+)["']/gi)].slice(0,80).map(match=>{try{return new URL(match[1],url).hostname}catch{return ""}}).filter(Boolean))].slice(0,12);
+    return {http:response.status,bytes:html.length,title,resultBlocks,hosts,
+      challenge:/captcha|verify you are human|unusual traffic|access denied/i.test(title+" "+html.slice(0,12000))};
+  }catch(error){return {error:String(error?.message||error).slice(0,160)}}
+}
+live.searchEngineDiagnostics={
+  bing:await searchEngineProbe("https://www.bing.com/search?q="+encodeURIComponent('site:soundcloud.com "lofi hip hop"')),
+  duckduckgo:await searchEngineProbe("https://html.duckduckgo.com/html/?q="+encodeURIComponent('site:soundcloud.com "lofi hip hop"')),
+  google:await searchEngineProbe("https://www.google.com/search?q="+encodeURIComponent('site:soundcloud.com "lofi hip hop"'))
+};
+console.log("[SEARCH-ENGINE-DIAGNOSTICS] "+JSON.stringify(live.searchEngineDiagnostics));
 
 async function globalSearch(kind,query){
   const endpoint=kind==="image"?"/api/image/search":"/api/social/search";
