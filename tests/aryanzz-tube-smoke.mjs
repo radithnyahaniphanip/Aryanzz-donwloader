@@ -519,10 +519,17 @@ assert.ok(donghua.includes('blockedNotice') &&
 assert.ok(donghua.includes("blockedNotice") && donghua.includes("playerWebView.loadUrl(target)")
   && interceptBlock.includes("return null;") && !interceptBlock.includes("launchNativeMediaPlayer"),
   "Official provider pages must keep their own branding/player and ARYANZZ must not extract their media stream");
-assert.ok(donghua.includes('cleanPlayerChromeScript()') &&
-  donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')') &&
-  donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')'),
-  "Donghua player must hide surrounding provider page chrome while preserving the actual player and its controls");
+const donghuaChromeStart = donghua.indexOf("private String cleanPlayerChromeScript()");
+const donghuaChromeEnd = donghua.indexOf("private void handleServerFailure", donghuaChromeStart);
+const donghuaChromeScript = donghua.slice(donghuaChromeStart, donghuaChromeEnd);
+assert.ok(donghua.includes('providerInspectionStarted')
+  && donghua.includes('inspectPlayerPage(view, token, 1)')
+  && donghua.includes('cleanPlayerChromeScript()')
+  && donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')')
+  && donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')')
+  && donghuaChromeScript.includes("Keep embedded ownership notices and video pixels intact")
+  && !/\\.logo|\\.watermark|\\.ytp/.test(donghuaChromeScript),
+  "Direct Anime/Donghua provider pages must be inspected and shown edge-to-edge while preserving provider player controls, logos and watermarks");
 assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
