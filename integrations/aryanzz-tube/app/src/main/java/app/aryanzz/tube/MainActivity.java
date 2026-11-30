@@ -2696,6 +2696,17 @@ public class MainActivity extends ComponentActivity {
             channel.setMaxLines(1);
             channel.setPadding(0, dp(3), 0, 0);
             card.addView(channel, lp(-1, -2));
+            String metaText = video.duration == null || video.duration.isEmpty() ? "" : "Durasi " + video.duration;
+            if (video.views != null && !video.views.trim().isEmpty()) {
+                metaText += (metaText.isEmpty() ? "" : " · ") + video.views;
+                if (!metaText.endsWith("tayangan")) metaText += " tayangan";
+            }
+            if (!metaText.isEmpty()) {
+                TextView meta = label(metaText, 9, secondaryText(), false);
+                meta.setMaxLines(1);
+                meta.setPadding(0, dp(3), 0, dp(12));
+                card.addView(meta, lp(-1, -2));
+            }
             card.setClickable(true);
             card.setOnClickListener(v -> openPlayer(video));
             LinearLayout.LayoutParams cardParams = lp(-1, -2);
