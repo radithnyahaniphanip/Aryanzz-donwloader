@@ -13,12 +13,18 @@ const titleSearch=read("public/v674.js");
 const musicFinder=read("public/music-finder-players.js");
 const audioCss=read("public/audio-result-clean.css");
 
-assert.ok(!home.includes('href="/youtube-app.html"')
+const tubeLanding=read("public/youtube-app.html");
+assert.ok(home.includes('href="/youtube-app.html"')
+ && home.includes("ARYANZZ Tube")
+ && home.includes("tahap pengembangan dan perbaikan")
  && !catalog.includes('id:"aryanzz-tube"')
- && !catalog.includes('open:"/youtube-app.html"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
- "Private Tube must be absent from homepage and AI tool navigation");
-assert.ok(!catalog.includes("showTubeMaintenance")&&!catalog.includes("26 Januari 2027"),"The obsolete Tube maintenance placeholder is removed");
+ "Homepage may show a Tube shortcut to the maintenance notice, but AI tool navigation must not expose the private app");
+assert.ok(tubeLanding.includes("tahap pengembangan dan perbaikan")
+ && tubeLanding.includes("Akses publik dan unduhan APK belum dibuka")
+ && !tubeLanding.includes('href="/api/tube/apk"')
+ && !tubeLanding.includes('id="downloadApk"'),
+ "Tube shortcut must open a private-development notice without an APK download");
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
 assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Updates are installed only after the notification action");
