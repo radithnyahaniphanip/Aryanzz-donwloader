@@ -224,6 +224,25 @@ for(const [kind,query] of [["video","Tabola Bale"],["audio","lofi hip hop"],["im
   console.log("[GLOBAL-SEARCH] "+JSON.stringify({kind,...live.globalSearches[kind]}));
 }
 
+live.imageLink=null;
+if(sampleLinks.instagram){
+  try{
+    const url=new URL("/api/image/extract",base);url.searchParams.set("url",sampleLinks.instagram);
+    const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(22000),headers:{accept:"application/json"}});
+    const data=await response.json().catch(()=>({}));
+    const images=Array.isArray(data.images)?data.images:[];
+    const candidate=images.find(item=>item.previewUrl&&item.downloadUrl);
+    const probes=candidate?await Promise.all([
+      probeImage(candidate.previewUrl).catch(error=>({error:String(error?.message||error).slice(0,160)})),
+      probeImage(candidate.downloadUrl).catch(error=>({error:String(error?.message||error).slice(0,160)}))
+    ]):[];
+    live.imageLink={http:response.status,ok:response.ok&&data.ok!==false,
+      title:data.title||null,imageCount:images.length,
+      preview:probes[0]||null,download:probes[1]||null,
+      error:String(data.error||"").slice(0,180)};
+  }catch(error){live.imageLink={error:String(error?.message||error).slice(0,180)}}
+  console.log("[IMAGE-LINK] "+JSON.stringify(live.imageLink));
+}
 try{
   const response=await fetch(base+"/api/playlist/status",{cache:"no-store",signal:AbortSignal.timeout(15000)});
   live.playlists.status={http:response.status,...await response.json().catch(()=>({}))};
@@ -277,6 +296,7 @@ const summary={
   imageSearchOk:rows.filter(row=>row.imageSearchStatus==="ok").length,
   imageSearchWithResults:rows.filter(row=>row.imageResults>0).length,
   imageDownloadReady:rows.filter(row=>row.imageDownloadReady).length,
+  imageLink:live.imageLink,
   spotifyEmbedAvailable:rows.some(row=>row.platform==="spotify"&&row.embedAvailable),
   live,
   rows
@@ -293,6 +313,7 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   imageSearchOk:summary.imageSearchOk,
   imageSearchWithResults:summary.imageSearchWithResults,
   imageDownloadReady:summary.imageDownloadReady,
+  imageLink:summary.imageLink,
   spotifyEmbedAvailable:summary.spotifyEmbedAvailable,
   platformStatus:summary.live.platformStatus,
   globalSearches:summary.live.globalSearches,
