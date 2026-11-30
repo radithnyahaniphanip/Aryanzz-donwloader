@@ -528,7 +528,7 @@ assert.ok(donghua.includes('providerInspectionStarted')
   && donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')')
   && donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')')
   && donghuaChromeScript.includes("Keep embedded ownership notices and video pixels intact")
-  && !/\\.logo|\\.watermark|\\.ytp/.test(donghuaChromeScript),
+  && !/\.logo|\.watermark|\.ytp/.test(donghuaChromeScript),
   "Direct Anime/Donghua provider pages must be inspected and shown edge-to-edge while preserving provider player controls, logos and watermarks");
 assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
