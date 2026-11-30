@@ -184,7 +184,9 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator("#aryAiPlugins").isVisible(),false);
    const providers=await page.locator("#aryAiProvider option").allTextContents();
    assert.equal(providers.length,1,"AI provider selection must be unified to one automatic option");
-   assert.match(providers[0],/otomatis/i);
+   assert.equal(await page.locator("#aryAiProvider").inputValue(),"auto","Shiro must route through the single automatic provider option.");
+   assert.match(providers[0],/Shiro ARYANZZ\s*[·-]\s*pilih jalur terbaik/i,"The unified provider must use the current Shiro-first automatic-routing label.");
+   assert.doesNotMatch(providers[0],/\b(?:OpenAI|Claude|Gemini|GroqCloud|Grok|OpenRouter)\b/i,"The public selector must not reveal underlying provider brands.");
    console.log("PASS "+label+" +file automatic review and reply attachment, unified model and native Game HTML5 plugin");
 
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
