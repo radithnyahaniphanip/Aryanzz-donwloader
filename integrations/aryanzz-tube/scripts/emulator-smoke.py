@@ -395,7 +395,8 @@ def run_official_youtube_player_smoke():
     time.sleep(7)
     assert_player_chrome_hidden([
         "Mini player", "Catatan pribadi", "Kualitas", "Unduh offline",
-        "Video belum dapat diputar · coba lagi", "ARYANZZ  /  NOW PLAYING"
+        "Video belum dapat diputar · coba lagi", "Official player QA",
+        "ARYANZZ  /  NOW PLAYING"
     ])
     adb("shell", "input", "keyevent", "4")
     wait_for_visible_text("Pencarian YouTube", 15)
