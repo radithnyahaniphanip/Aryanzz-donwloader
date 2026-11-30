@@ -168,6 +168,12 @@ assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir unt
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("private void addHomeVideoList(List<Video> list)")
   && app.includes("private void addFeaturedVideo(Video video)") && !app.includes("PILIHAN ARYANZZ")
   && !app.includes("durationBadge"), "Home videos must use clean full-width thumbnails without ARYANZZ badges or overlay clutter");
+const homeListStart = app.indexOf("private void addHomeVideoList(List<Video> list)");
+const homeListEnd = app.indexOf("private void addVideoGrid(List<Video> list)", homeListStart);
+assert.ok(homeListStart >= 0 && homeListEnd > homeListStart
+  && app.slice(homeListStart, homeListEnd).includes("String metaText = video.duration")
+  && app.slice(homeListStart, homeListEnd).includes("if (!metaText.endsWith(\"tayangan\")) metaText += \" tayangan\";"),
+  "Home cards must show verified duration and view metadata when available.");
 assert.ok(app.includes("history_videos") && app.includes("private void rememberHistory(Video video)") && app.includes("libraryMode"), "Local watch history must persist and appear in the library");
 assert.ok(app.includes('private void showProfile()') && app.includes("TONTONAN") && app.includes("TERSIMPAN") && app.includes('label("Hadiah harian"') && app.includes("private void claimDailyCheckin()"), "Profile must use the premium account workspace, activity stats and working daily reward");
 assert.ok(!app.includes('addHubTile(third, "✦", "Studio"')
