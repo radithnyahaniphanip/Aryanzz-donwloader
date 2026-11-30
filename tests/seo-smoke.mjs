@@ -116,7 +116,7 @@ assert.ok(robots.includes("Disallow: /api/"));
 assert.ok(robots.includes("Disallow: /youtube-app.html"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 
-assert.equal(canonical(youtubeApp), null, "Private Tube notice must not advertise a public canonical URL");
+assert.equal(canonical(youtubeApp), "", "Private Tube notice must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Tube/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Tube notice must have one primary heading");
 assert.ok(!youtubeApp.includes("Unduh APK") && !youtubeApp.includes("Shiro AI")
