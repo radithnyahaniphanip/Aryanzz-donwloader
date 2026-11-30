@@ -157,7 +157,7 @@ assert.equal(ctrl.mountInlinePlayer({children:[],append(){}}, "javascript:alert(
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title-search audio results mount the in-page player");
 assert.ok(titleSearch.includes('if(kind==="audio"){') && titleSearch.includes("Tidak ada pengalihan ke situs lain"),
  "Audio title-search empty states must stay inside ARYANZZ");
-assert.ok(titleSearch.includes("action.disabled=!downloadAllowed") && titleSearch.includes("Spotify menyediakan pemutar resminya"),
+assert.ok(titleSearch.includes("action.disabled=!downloadAllowed") && titleSearch.includes("Spotify menyediakan pemutar resmi di ARYANZZ"),
  "Spotify title-search results must use the official player and must not offer unsupported MP3 downloads");
 assert.ok(!titleSearch.includes('fallback.textContent="▶ Buka sumber resmi"') && !script.includes('link.textContent=" Buka sumber resmi ↗"'),
  "Unsupported audio playback must not redirect outside ARYANZZ");
