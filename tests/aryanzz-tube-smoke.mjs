@@ -570,8 +570,8 @@ assert.ok(profileView.includes("this::showStyleShop") &&
 assert.ok(app.includes('addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('addHubTile(first, "◉", "Nobar"') &&
   app.includes('case "settings": showSettings(); break;') &&
-  app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
-  "The top-right menu must open a minimal hub with Settings and Nobar");
+  app.includes('private void showTopMenu()') && app.includes('renderTab("settings")'),
+  "The top-right gear must open Settings directly while the secondary hub remains minimal");
 assert.ok(!app.includes('.setTitle("Pengaturan ARYANZZ Tube")') &&
   app.includes('private void showSettings()'),
   "Settings must no longer open as a visually separate native alert dialog");
