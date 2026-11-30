@@ -143,7 +143,7 @@ public class PlayerActivity extends Activity {
 
         int width = getResources().getDisplayMetrics().widthPixels;
         videoHeight = isShorts ? Math.min(Math.round(width * 16f / 9f),
-                getResources().getDisplayMetrics().heightPixels - dp(145)) : Math.round(width * 9f / 16f);
+                getResources().getDisplayMetrics().heightPixels - dp(32)) : Math.round(width * 9f / 16f);
         playerFrame = new FrameLayout(this);
         playerFrame.setBackgroundColor(Color.BLACK);
         webView = new WebView(this);
