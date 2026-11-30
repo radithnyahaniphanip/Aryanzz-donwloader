@@ -313,9 +313,13 @@ assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includ
 assert.ok(player.includes('root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1)')
   && player.includes('scroll.setVisibility(View.GONE)') && !player.includes("ARYANZZ  /  NOW PLAYING"),
   "Long-form video playback must be immersive and hide app chrome around the official player");
-assert.ok(animePlayer.includes("setControllerVisibilityListener") && animePlayer.includes("details.setVisibility(View.GONE)")
+assert.ok(animePlayer.includes("setControllerShowTimeoutMs(2200)")
+  && animePlayer.includes("setControllerAutoShow(true)")
+  && animePlayer.includes("setControllerHideOnTouch(true)")
+  && animePlayer.includes("details.setVisibility(View.GONE)")
+  && !animePlayer.includes("settingsButton") && !animePlayer.includes("showPlayerActions")
   && !animePlayer.includes("ARYANZZ  /  NOW PLAYING"),
-  "Native Anime/Donghua playback must be fullscreen by default with transient controls only");
+  "Native Anime/Donghua playback must be fullscreen, hide app menus, and auto-hide controls quickly");
 assert.ok(!app.includes("openExternalVideo") && !app.includes('setPositiveButton("Buka YouTube"'), "Tube must not redirect to the YouTube app/browser when embedded playback is unavailable");
 assert.ok(app.includes("Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.") && app.includes('setPositiveButton("Mengerti", null)'), "Made-for-kids and non-embeddable videos must show an in-app unavailable state");
 assert.ok(player.includes("request.isForMainFrame()") && player.includes("webView.reload()") && !player.includes("Intent.ACTION_VIEW"), "Player must block external top-level navigation and retry in-app");
