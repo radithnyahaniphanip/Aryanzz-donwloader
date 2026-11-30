@@ -2544,14 +2544,32 @@ function socialNetworkPlan(selected=0){
         }
         if(isYouTube){
           const audioRequested=requestedMediaMode==="audio";
+          const diagnostics=Array.isArray(info.diagnostics)?info.diagnostics:[];
+          const verificationText=String(info.error||info.providerMessage||"");
+          const youtubeServerVerificationRequired=
+            info.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"||
+            info.errorCode==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"||
+            /YOUTUBE_SERVER_VERIFICATION_REQUIRED/i.test(verificationText)||
+            /server Railway|verifikasi keamanan/i.test(verificationText)||
+            diagnostics.some(item=>{
+              const message=String(item?.error||item?.message||"");
+              return (/LOGIN_REQUIRED/i.test(message)&&/not a bot|automated|bot check/i.test(message))||
+                /sign in to confirm.{0,40}not a bot/i.test(message);
+            });
+          const warningMessage=youtubeServerVerificationRequired
+            ?"Server YouTube meminta verifikasi keamanan. Ini bukan berarti video privat; file MP4/MP3 belum dapat diverifikasi dari koneksi server."
+            :audioRequested
+              ?"Pemeriksa belum menerima URL file audio yang diizinkan untuk video ini. Ini bukan kegagalan MP4, dan metadata playlist saja tidak menyediakan MP3."
+              :"Tautan YouTube dikenali, tetapi sumber belum menyediakan file MP4 yang dapat diverifikasi.";
+          const detailMessage=youtubeServerVerificationRequired
+            ?"Video tetap dapat diputar melalui pemutar YouTube resmi. Unduhan hanya dapat dicoba lagi ketika penyedia mengizinkan akses."
+            :audioRequested
+              ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
+              :"Pemutaran tetap tersedia melalui pemutar YouTube resmi. Pilihan unduhan hanya muncul jika sumber menyediakan format yang benar-benar dapat diakses.";
           box.replaceChildren(
             make("b","youtube-title",info.title&&info.title!=="Video YouTube"?info.title:(audioRequested?"Audio masih diperiksa":"Video YouTube dikenali")),
-            make("p","warning",audioRequested
-              ?"Pemeriksa belum menerima URL file audio yang diizinkan untuk video ini. Ini bukan kegagalan MP4, dan metadata playlist saja tidak menyediakan MP3."
-              :"Tautan YouTube dikenali, tetapi sumber belum menyediakan file MP4 yang dapat diverifikasi."),
-            make("p","muted",audioRequested
-              ?"Jika kamu pemilik file audio, gunakan tautan unduhan langsung atau unggah berkas di Audio Studio. Tidak ada konversi audio otomatis dari halaman YouTube yang dibatasi."
-              :"Pemutaran tetap tersedia melalui pemutar YouTube resmi. Pilihan unduhan hanya muncul jika sumber menyediakan format yang benar-benar dapat diakses.")
+            make("p","warning",warningMessage),
+            make("p","muted",detailMessage)
           );
           if(audioRequested){
             const playerHost=make("div","ary-youtube-audio-player");
