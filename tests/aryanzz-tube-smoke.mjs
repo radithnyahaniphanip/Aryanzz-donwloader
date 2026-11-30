@@ -278,7 +278,7 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("masih dalam tahap penyempurnaan"),
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("tahap pengembangan dan perbaikan") && appCenter.includes("masih dalam tahap penyempurnaan"),
   "Tube App Center must state that the app is still private development");
 assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"')
   && !appCenter.includes('href="/api/tube/apk"') && !appCenter.includes('id="downloadApk"')
@@ -286,15 +286,13 @@ assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"')
   "Tube App Center must not expose a public APK or update download path");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
   "Tube App Center must not advertise removed integrations or third-party APKs");
-assert.ok(worker.includes('url.pathname==="/youtube-app.html"')
-  && worker.includes('url.pathname==="/youtube-app"')
-  && worker.includes('url.pathname==="/youtube-app/"')
-  && worker.includes('request.method==="HEAD"')
+assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
+  && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
   && worker.includes('url.pathname==="/api/tube/apk"')
   && worker.includes('url.pathname==="/api/tube/update"')
   && worker.includes('reason:"private_development"')
   && worker.includes('Disallow: /youtube-app\\n'),
-  "Worker must block all public Tube landing aliases, APK and update endpoints during private development");
+  "Worker must serve the Tube maintenance page and redirect aliases while keeping APK and update endpoints private");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
@@ -348,8 +346,10 @@ assert.ok(donghua.includes("if (episodePage && !providerInspectionStarted)")
   && donghua.includes("handleServerFailure(\"Koneksi provider gagal\")"),
   "Anime/Donghua provider pages must be inspected after loading, keep player controls inside the media container, retry delayed embeds, and fail over when a source is unavailable");
 
-assert.ok(animePlayer.includes("setControllerShowTimeoutMs(2200)")
-  && animePlayer.includes("setControllerAutoShow(true)")
+assert.ok(animePlayer.includes("setControllerShowTimeoutMs(1800)")
+  && animePlayer.includes("setControllerAutoShow(false)")
+  && animePlayer.includes("setUseArtwork(false)")
+  && animePlayer.includes("playerView.hideController()")
   && animePlayer.includes("setControllerHideOnTouch(true)")
   && animePlayer.includes("setShowSubtitleButton(false)")
   && animePlayer.includes("PlayerView.SHOW_BUFFERING_WHEN_PLAYING")
