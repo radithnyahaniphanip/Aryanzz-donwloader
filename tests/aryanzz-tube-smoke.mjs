@@ -276,9 +276,11 @@ assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"')
   "Tube App Center must not expose a public APK or update download path");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
   "Tube App Center must not advertise removed integrations or third-party APKs");
-assert.ok(worker.includes('url.pathname==="/youtube-app.html"')
-  && worker.includes('url.pathname==="/api/tube/apk"||url.pathname==="/api/tube/update"'),
-  "Worker must block public Tube landing-page and APK/update access while the app is in development");
+assert.ok(worker.includes('if(url.pathname==="/youtube-app.html"&&request.method==="GET")')
+  && worker.includes('if(url.pathname==="/api/tube/apk"&&request.method==="GET")')
+  && worker.includes('if(url.pathname==="/api/tube/update"&&request.method==="GET")')
+  && worker.includes('reason:"private_development"'),
+  "Worker must block the public Tube page and APK while returning no public update during private development");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
