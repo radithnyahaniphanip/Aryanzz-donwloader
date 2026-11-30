@@ -5,7 +5,7 @@ const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.d
 const dedicated=PLATFORM_CATALOG.filter(platform=>platform.providerKey!=="aio");
 const imagePlatforms=dedicated.filter(platform=>!platform.aliasOf&&platform.mediaModes?.includes("image"));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const sampleLinks={tiktok:"https://vt.tiktok.com/ZSgEFBrCq/",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
+const sampleLinks={tiktok:"https://vt.tiktok.com/ZSPNASKHN/",instagram:"https://www.instagram.com/p/Dek72MYE141/",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
 
 async function probeImage(rawUrl){
   const url=new URL(rawUrl,base);
