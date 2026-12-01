@@ -71,7 +71,10 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
 assert.ok(!manifest.includes(".ShiroActivity") && !app.includes("ShiroActivity") && !app.includes("Shiro AI"),
   "ARYANZZ Tube must contain no Shiro AI screen, menu, or integration");
 assert.ok(app.includes("hideKeyboard(donghuaSearchInput)") && app.includes("mainScroll.post(() -> mainScroll.scrollTo(0, 0))"), "Donghua search must close its own IME and changed tabs must reset scroll position for reliable Back navigation.");
-assert.ok(emulatorSmoke.includes("deadline = time.time() + 2.5") && emulatorSmoke.includes('repr(visible_texts()[:80])'), "Emulator Back checks must wait for navigation transitions and report the visible screen on failure.");
+assert.ok(emulatorSmoke.includes('if has_visible_text(value) or home_screen_ready():')
+  && emulatorSmoke.includes('if value == "Daftar Putar" and has_visible_text("Beranda"):')
+  && emulatorSmoke.includes("deadline = time.time() + 15")
+  && emulatorSmoke.includes('repr(visible_texts()[:80])'), "Emulator Back checks must verify visible content and use the Home control before returning from secondary tabs.");
 assert.ok(!privacy.includes("Shiro AI") && privacy.includes("Ketentuan Layanan YouTube"),
   "Tube privacy policy must not describe a removed Shiro integration and must retain official YouTube terms.");
 assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES"));
