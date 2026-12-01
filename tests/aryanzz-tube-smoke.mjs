@@ -264,6 +264,14 @@ assert.ok(homePlayer.includes('id="ytUrlInput"') && homePlayer.includes('id="pla
 assert.ok(homePlayer.includes('title.textContent = String(video.title || "Video")')
   && !homePlayer.includes("item.innerHTML"),
   "Playlist titles must be inserted as text to prevent stored-title HTML injection");
+assert.ok(app.includes('item.put("channel", video.channel') && app.includes('item.put("duration", parseDurationSeconds(video.duration)'),
+  "The native Home bridge must forward real channel and duration metadata");
+assert.ok(homePlayer.includes("normalizeVideo(video, customIds.has(video.id))")
+  && homePlayer.includes("if (!appVideos.length)") && homePlayer.includes("playingVideo ? [playingVideo] : []")
+  && homePlayer.includes("meta.textContent = metadata") && !homePlayer.includes("playerWrapper.innerHTML"),
+  "Home feed refresh must preserve cached recommendations, active playback, custom video identity, and safe metadata");
+assert.ok(emulatorSmoke.includes('wait_for_visible_text("Menu aplikasi", 15)'),
+  "Back from Settings-launched Shorts must verify the originating menu before returning Home");
 assert.ok(!homePlayer.includes("player-clean-mask") && !homePlayer.includes("removeBranding")
   && !homePlayer.includes("controls=0"),
   "The fallback must preserve official YouTube player controls and branding");

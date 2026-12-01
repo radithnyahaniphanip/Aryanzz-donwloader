@@ -811,6 +811,8 @@ public class MainActivity extends ComponentActivity {
             try {
                 item.put("id", video.id);
                 item.put("title", video.title == null ? "Video YouTube" : video.title);
+                item.put("channel", video.channel == null ? "" : video.channel);
+                item.put("duration", parseDurationSeconds(video.duration) > 0 ? video.duration : "");
                 items.put(item);
             } catch (Exception ignored) {}
         }

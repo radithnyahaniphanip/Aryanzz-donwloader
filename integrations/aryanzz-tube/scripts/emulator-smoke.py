@@ -471,12 +471,14 @@ back_to("Daftar Putar")
 wait_for_visible_text("Daftar Putar")
 print("Skipping live Home network assertion in emulator QA; the release workflow verifies feed, metadata, thumbnails and pagination after deployment.")
 
-# Shorts has its own page and Back returns to the long-form Home feed.
+# Shorts opened from Settings must return to Settings first; Home is explicit.
 tap_desc("Pengaturan")
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
 adb("shell", "input", "keyevent", "4")
+wait_for_visible_text("Menu aplikasi", 15)
+back_to("Daftar Putar")
 wait_for_visible_text("Daftar Putar")
 
 tap_desc("Cari judul YouTube")
