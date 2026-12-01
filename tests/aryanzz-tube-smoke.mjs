@@ -848,12 +848,14 @@ assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("p
   && app.includes('searchPublicVideosPage("#shorts Indonesia", "")')
   && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
   "Shorts must have a dedicated page with independent first-page and continuation loading");
-assert.ok(app.includes('else if ("shorts".equals(tab) || "donghua".equals(tab)) {')
-  && app.includes("openSecondaryTab(tab);")
+assert.ok(app.includes("private void openSecondaryTab(String tab)")
+  && app.includes('secondaryReturnTab = ("settings".equals(origin) || "home".equals(origin) || "hub".equals(origin)) ? origin : "home";')
   && app.includes('if ("shorts".equals(currentTab) || "donghua".equals(currentTab)')
   && app.includes("String destination = secondaryReturnTab;")
   && app.includes('if ("settings".equals(destination)) renderTab("settings");')
-  && app.includes("else openHome();"),
+  && app.includes("else openHome();")
+  && tubeSettingsMenuCode.includes('openSecondaryTab("shorts")')
+  && tubeSettingsMenuCode.includes('openSecondaryTab("donghua")'),
   "Back from Shorts and Donghua must return to the originating Home or Settings screen");
 assert.ok(emulatorSmoke.includes('wait_for_visible_text_containing("Video pendek vertikal", 20)')
   && emulatorSmoke.includes('wait_for_visible_text("Daftar Putar")')
