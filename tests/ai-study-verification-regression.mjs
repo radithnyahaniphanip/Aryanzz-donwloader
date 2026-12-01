@@ -96,3 +96,26 @@ console.log("PASS current task inheritance and explicit topic change isolation")
 for(const [q,level] of [["Matematika kelas 4 SD","primary"],["IPA SMP kelas 8","lower-secondary"],["Fisika kelas 12 SMA","upper-secondary"],["Teknik mesin SMK","vocational"],["Jurusan D3 teknik elektro","vocational"],["S1 teknik informatika","undergraduate"],["Tesis S2 farmasi","graduate"],["Disertasi S3","doctoral"],["SOP operator industri","professional"]]){assert.equal(learningLevel(q),level);assert.ok(learningDepthGuidance(q).length>100);}
 assert.equal(learningLevel("Vitamin D3"),"adaptive");
 console.log("PASS adaptive learning depth across academic and vocational levels");
+
+
+import {scanTajwidText,tajwidContext} from "../src/ai-tajwid-text.js";
+for(const [question,subject] of [
+ ["Jelaskan tajdwid nun sukun","tajwid"],["Agama Kristen tentang Alkitab","kristen"],
+ ["Agama Katolik tentang sakramen","katolik"],["Agama Hindu tentang Veda","hindu"],
+ ["Agama Buddha tentang Tripitaka","buddha"],["Agama Khonghucu tentang Sishu","khonghucu"],
+ ["Perbandingan agama","agama"],["Teknik sipil semester 2","teknik"],
+ ["Manajemen pemasaran","bisnis"],["Farmakokinetika S2","kesehatan"],
+ ["Metodologi penelitian disertasi S3","riset"],["Agronomi dan pertanian","agro"],
+ ["Asesmen pembelajaran","pendidikan"],["Bahasa Jepang kelas 10","bahasa"]
+]){assert.equal(schoolSubject(question),subject,question);assert.ok(educationalGuidance(question).length>100,question);}
+for(const [sample,rule] of [
+ ["مِنْ هَادٍ","Izhar halqi"],["مِنْ بَعْدِ","Iqlab"],["مِنْ شَرِّ","Ikhfa haqiqi"],
+ ["مِنْ يَقُولُ","Idgham bighunnah"],["مِنْ رَبِّ","Idgham bilaghunnah"],
+ ["هُمْ بِهِ","Ikhfa syafawi"],["هُمْ مَعَ","Idgham mimi"],["هُمْ فِيهَا","Izhar syafawi"],
+ ["إِنَّ","Ghunnah musyaddadah"]
+]){assert.ok(scanTajwidText(sample).findings.some(x=>x.rule===rule),rule);}
+assert.equal(scanTajwidText("من بعد").findings.length,0);
+assert.equal(scanTajwidText("مِنْ، بَعْدِ").findings.length,0);
+assert.match(tajwidContext("Cek tajwid مِنْ بَعْدِ"),/Iqlab/);
+assert.match(tajwidContext("Cek tajwid مِنْ بَعْدِ"),/bukan penilaian bacaan lengkap/);
+console.log("PASS expanded school and university subjects, religious routing and explicit Arabic tajwid patterns");
