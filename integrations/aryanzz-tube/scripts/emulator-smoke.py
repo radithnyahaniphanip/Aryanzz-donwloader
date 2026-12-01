@@ -240,11 +240,11 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
 def wait_for_home_feed_content(timeout_seconds=45):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
-        if (has_text("Beranda") or has_text("Untuk kamu")):
+        if has_text("Daftar Putar") and has_text("Putar"):
             return
         time.sleep(1)
     app_logs = adb("logcat", "-d", "-s", "ARYANZZ_HOME:I", "ARYANZZ_NET:I", "AndroidRuntime:E", check=False).stdout
-    raise SystemExit("UI smoke failed: Home showed no long-form video content"
+    raise SystemExit("UI smoke failed: temporary Home player and playlist did not appear"
                      + " | visible=" + repr(visible_texts()[:80])
                      + " | app_logcat=" + repr(app_logs[-9000:]))
 
@@ -298,10 +298,9 @@ def tap_text(value):
 
 
 def home_screen_ready():
-    # The home feed heading can be absent while its first network request is
-    # loading. The dedicated YouTube search field plus the primary Home tab
-    # identify the native Home screen without relying on remote feed content.
-    return has_text("Pencarian YouTube") and has_text("Beranda") and not has_text("Hasil pencarian")
+    # The temporary player-first Home uses the embedded playlist and Putar
+    # action; title search is opened on demand from its magnifier control.
+    return has_text("Daftar Putar") and has_text("Putar") and has_text("Beranda") and not has_text("Hasil pencarian")
 
 
 def back_to(value):
@@ -383,7 +382,7 @@ def run_native_anime_donghua_player_smoke():
         "Subtitle", "Coba lagi", "ARYANZZ PLAYER"
     ])
     adb("shell", "input", "keyevent", "4")
-    wait_for_visible_text("Pencarian YouTube", 15)
+    wait_for_visible_text("Daftar Putar", 15)
 
 
 def run_official_youtube_player_smoke():
@@ -399,12 +398,13 @@ def run_official_youtube_player_smoke():
         "ARYANZZ  /  NOW PLAYING"
     ])
     adb("shell", "input", "keyevent", "4")
-    wait_for_visible_text("Pencarian YouTube", 15)
+    wait_for_visible_text("Daftar Putar", 15)
 
 
 adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
-assert_text("Pencarian YouTube")
+wait_for_visible_text("Daftar Putar", 15)
+assert_text("Putar")
 
 # Every primary destination is independently reachable from the bottom navigation.
 for item in ["Beranda", "Shorts", "Katalog", "Simpan", "Unduh", "Profil"]:
@@ -413,7 +413,7 @@ for item in ["Beranda", "Shorts", "Katalog", "Simpan", "Unduh", "Profil"]:
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
 tap_text("Katalog")
 assert_text("Anime & Donghua")
@@ -426,24 +426,24 @@ assert_text_containing("Jadwal tayang")
 # the emulator while two independent workflows deploy in parallel.
 search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog", expect="Anime & Donghua")
 print("Skipping live Donghua result assertion; production API readiness is verified separately.")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
 tap_text("Simpan")
 assert_text("Koleksi")
 assert_text("Tersimpan")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
 tap_text("Unduh")
 assert_text("Video Download")
 assert_text("Buka pengelola unduhan")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
 tap_text("Profil")
 assert_text("Profil")
 assert_text("Masuk")
 assert_text("Google / YouTube")
 assert_text("Hadiah harian")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
 tap_desc("Pengaturan")
 assert_text("Pengaturan")
@@ -462,9 +462,9 @@ tap_text("Preview baterai")
 wait_for_visible_text("Pratinjau Hemat baterai")
 assert_visible_text("Tanpa autoplay")
 tap_text("Tutup")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
-wait_for_visible_text("Pencarian YouTube")
+wait_for_visible_text("Daftar Putar")
 print("Skipping live Home network assertion in emulator QA; the release workflow verifies feed, metadata, thumbnails and pagination after deployment.")
 
 # Shorts has its own page and Back returns to the long-form Home feed.
@@ -482,10 +482,11 @@ assert_visible_text("Shorts")
 adb("shell", "input", "keyevent", "4")
 wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
 
+tap_desc("Cari judul YouTube")
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 print("YouTube search screen and submit control passed; live result content is checked by the production API smoke.")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
 tap_desc("Pengaturan")
 tap_text("Katalog")
@@ -493,7 +494,7 @@ assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
 assert_text("Pencarian Donghua")
 tap_desc("Beranda")
-wait_for_visible_text("Pencarian YouTube", 15)
+wait_for_visible_text("Daftar Putar", 15)
 
 run_native_anime_donghua_player_smoke()
 run_official_youtube_player_smoke()
