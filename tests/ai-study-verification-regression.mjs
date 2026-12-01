@@ -119,3 +119,11 @@ assert.equal(scanTajwidText("مِنْ، بَعْدِ").findings.length,0);
 assert.match(tajwidContext("Cek tajwid مِنْ بَعْدِ"),/Iqlab/);
 assert.match(tajwidContext("Cek tajwid مِنْ بَعْدِ"),/bukan penilaian bacaan lengkap/);
 console.log("PASS expanded school and university subjects, religious routing and explicit Arabic tajwid patterns");
+
+
+for(const [q,s] of [["Perbandingan agama Islam dan Kristen","agama"],["Astronomi dasar","ipa"],["Hukum internasional","hukum"],["Hubungan internasional","ips"],["Machine learning","informatika"],["Ilmu tafsir","pai"]]) {
+ assert.equal(schoolSubject(q),s,q);
+ assert.ok(educationalGuidance(q).length>100,q);
+}
+for(const q of ["Farmakokinetika S2","Teknik sipil","Hukum internasional","Desain penelitian"])assert.equal(requiresCarefulReview(q),true,q);
+console.log("PASS additional science, law, international studies, computer science and comparative religion review routing");
