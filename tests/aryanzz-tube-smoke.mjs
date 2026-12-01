@@ -188,6 +188,7 @@ assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
   && !app.includes('addNavItem("downloads", "⇩", "Unduh")')
   && !app.includes('addNavItem("profile", "◉", "Profil")')
   && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
+  && app.includes("t.setOnClickListener(v -> item.performClick());")
   && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
   && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')
   && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "▤", "Koleksi"')
@@ -857,6 +858,8 @@ assert.ok(app.includes('else if ("shorts".equals(tab) || "donghua".equals(tab)) 
   "Back from Shorts and Donghua must return to the originating Home or Settings screen");
 assert.ok(emulatorSmoke.includes('wait_for_visible_text_containing("Video pendek vertikal", 20)')
   && emulatorSmoke.includes('wait_for_visible_text("Daftar Putar")')
+  && emulatorSmoke.includes('if value == "Daftar Putar" and has_visible_text("Beranda"):')
+  && emulatorSmoke.includes('tap_text("Beranda")')
   && !emulatorSmoke.includes("Tarik ke bawah untuk memperbarui"),
   "Emulator smoke must test the separate Shorts page and the current Home label");
 assert.ok(app.includes('String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi"')

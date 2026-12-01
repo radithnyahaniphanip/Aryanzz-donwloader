@@ -654,6 +654,9 @@ public class MainActivity extends ComponentActivity {
         t.setGravity(Gravity.CENTER);
         item.addView(i);
         item.addView(t);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(v -> item.performClick());
         item.setClickable(true);
         item.setFocusable(true);
         item.setContentDescription(title);

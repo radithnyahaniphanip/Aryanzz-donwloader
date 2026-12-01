@@ -298,36 +298,34 @@ def tap_text(value):
 
 
 def home_screen_ready():
-    # The temporary player-first Home uses the embedded playlist and Putar
-    # action; title search is opened on demand from its magnifier control.
-    return has_text("Daftar Putar") and has_text("Putar") and has_text("Beranda") and not has_text("Hasil pencarian")
+    # Only count the playlist and player when they are actually on screen;
+    # hidden WebView accessibility nodes can otherwise look like a false Home return.
+    return has_visible_text("Daftar Putar") and has_visible_text("Putar") and has_visible_text("Beranda") and not has_visible_text("Hasil pencarian")
 
 
 def back_to(value):
-    for _ in range(2):
-        if has_label(value) or home_screen_ready():
-            return
-        adb("shell", "input", "keyevent", "4")
-        # Allow the IME to close and native tab transitions to finish before
-        # sending another Back event; never send repeated Back presses at root.
-        deadline = time.time() + 2.5
+    if has_visible_text(value) or home_screen_ready():
+        return
+    # The app intentionally has only one primary destination. Use its visible
+    # Beranda control before sending Back from a secondary Settings destination.
+    if value == "Daftar Putar" and has_visible_text("Beranda"):
+        tap_text("Beranda")
+        deadline = time.time() + 15
         while time.time() < deadline:
-            if has_label(value) or home_screen_ready():
+            if has_visible_text(value) or home_screen_ready():
                 return
             time.sleep(0.25)
-    if not (has_label(value) or home_screen_ready()):
-        # MainActivity exposes a stable Home navigation entry. Prefer that
-        # explicit route to sending a third Back event that could exit the app.
-        if has_text("Beranda"):
-            tap_desc("Beranda")
-            deadline = time.time() + 15
-            while time.time() < deadline:
-                if has_label(value) or home_screen_ready():
-                    return
-                time.sleep(0.25)
-    if not (has_label(value) or home_screen_ready()):
-        raise SystemExit("UI smoke failed: did not return to " + value
-                         + " | visible=" + repr(visible_texts()[:80]))
+    # Player activities and other fullscreen surfaces may not show native Home.
+    adb("shell", "input", "keyevent", "4")
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        if has_visible_text(value) or home_screen_ready():
+            return
+        if value == "Daftar Putar" and has_visible_text("Beranda"):
+            tap_text("Beranda")
+        time.sleep(0.25)
+    raise SystemExit("UI smoke failed: did not return to " + value
+                     + " | visible=" + repr(visible_texts()[:80]))
 
 
 def search(desc, query, submit_desc=None, expect=None):
@@ -492,7 +490,7 @@ tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
 assert_text("Pencarian Donghua")
-tap_desc("Beranda")
+tap_text("Beranda")
 wait_for_visible_text("Daftar Putar", 15)
 
 run_native_anime_donghua_player_smoke()
