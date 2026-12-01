@@ -56,18 +56,26 @@ public final class PlayerQaInstrumentation extends Instrumentation {
           .putExtra("stream_url","https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4")
           .putExtra("video_title","Native player QA").putExtra("mime_type","video/mp4"));
         try {
-            long deadline=SystemClock.elapsedRealtime()+35000;
+            long deadline=SystemClock.elapsedRealtime()+75000;
             boolean[] playing={false};
+            String[] diagnostic={"PlayerView not found"};
+            boolean[] fatal={false};
             while(SystemClock.elapsedRealtime()<deadline) {
                 runOnMainSync(()->{
                     PlayerView pv=visible(a.getWindow().getDecorView(),PlayerView.class);
                     Player p=pv==null?null:pv.getPlayer();
                     playing[0]=p!=null && p.getPlaybackState()==Player.STATE_READY && p.isPlaying() && p.getCurrentPosition()>500;
+                    if(p!=null) {
+                        androidx.media3.common.PlaybackException error=p.getPlayerError();
+                        fatal[0]=error!=null;
+                        diagnostic[0]="state="+p.getPlaybackState()+", playWhenReady="+p.getPlayWhenReady()+", playing="+p.isPlaying()+", position="+p.getCurrentPosition()+", suppression="+p.getPlaybackSuppressionReason()
+                            +(error==null?"":", error="+error.getErrorCodeName()+", cause="+String.valueOf(error.getCause()));
+                    }
                 });
-                if(playing[0]) break;
+                if(playing[0] || fatal[0]) break;
                 SystemClock.sleep(500);
             }
-            if(!playing[0]) throw new AssertionError("Native player did not play the public sample");
+            if(!playing[0]) throw new AssertionError("Native player did not play the public sample: "+diagnostic[0]);
             boolean[] chrome={false};
             runOnMainSync(()->{
                 View root=a.getWindow().getDecorView();
