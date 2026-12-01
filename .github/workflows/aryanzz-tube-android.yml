@@ -204,6 +204,14 @@ jobs:
           echo "The hosted Android emulator booted and installed the APK, but its UI smoke check did not pass. Review the workflow log before publishing." >> "$GITHUB_STEP_SUMMARY"
           echo "The APK passed source/privacy checks, signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
           echo "Production release publication was withheld because emulator QA did not pass." >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify private preview YouTube Home feed, search and release privacy
+        if: github.event_name == 'pull_request' && steps.emulator_qa.outcome == 'success'
+        env:
+          WORKER_URL: https://fix-aryanzz-tube-private-clean-player-202611-aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          # Validate the PR preview only. This never deploys to production or publishes an APK.
+          node tests/live-youtube-home-feed-smoke.mjs
+          node tests/live-tube-private-smoke.mjs
       - name: Verify live Tube Home feed before publishing an in-app update
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true && steps.emulator_qa.outcome == 'success'
         id: live_tube_release
