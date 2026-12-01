@@ -5,7 +5,7 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
-const homeFallback = fs.readFileSync(root + "app/src/main/assets/tube-home-fallback.html", "utf8");
+const homePlayer = fs.readFileSync(root + "app/src/main/assets/tube-home-player.html", "utf8");
 const appIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
 const notificationIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_notification.xml", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
@@ -213,21 +213,27 @@ assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaIt
 assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
 assert.ok(homeCode.includes("addHomeFallbackWebView()") && homeCode.includes("Pemutar tautan cadangan"),
   "The pasted-link player must appear only as a Home fallback when the public long-form feed is empty");
-assert.ok(app.includes("private void addHomeFallbackWebView()") && app.includes("readHomeFallbackAsset()")
-  && app.includes("loadDataWithBaseURL(") && app.includes("clearHomeFallbackWebView()"),
-  "The fallback HTML must be loaded as a local app asset with a stable first-party YouTube embed origin and cleaned up when leaving Home");
+assert.ok(app.includes("private void addHomeFallbackWebView()") && app.includes("readHomePlayerAsset()")
+  && app.includes("loadDataWithBaseURL(") && app.includes("clearHomeFallbackWebView()")
+  && app.includes("homeFallbackVideosJson()") && app.includes("view.evaluateJavascript(script, null)"),
+  "The fallback HTML must load as a local app asset, receive native video data, and be cleaned up when leaving Home");
+assert.ok(app.includes('"aryanzztube".equalsIgnoreCase(uri.getScheme())')
+  && app.includes('"refresh".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::refreshHomeFeed"),
+  "The player refresh control must safely route back to the native Home feed");
 assert.ok(app.includes('settings.setAllowFileAccess(false)') && app.includes('settings.setAllowContentAccess(false)')
   && app.includes('settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)')
   && app.includes('"aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost())'),
   "The fallback WebView must block local-file access, mixed content and untrusted top-level navigation");
-assert.ok(homeFallback.includes('id="ytUrlInput"') && homeFallback.includes('id="playUrlBtn"')
-  && homeFallback.includes('id="playerWrapper"') && homeFallback.includes('id="videoList"')
-  && homeFallback.includes("https://www.youtube.com/embed/") && homeFallback.includes("localStorage"),
-  "The private Home fallback must provide a working pasted-link player and locally persisted playlist");
-assert.ok(homeFallback.includes("textContent=video.title") && !homeFallback.includes("item.innerHTML"),
+assert.ok(homePlayer.includes('id="ytUrlInput"') && homePlayer.includes('id="playUrlBtn"')
+  && homePlayer.includes('id="playerWrapper"') && homePlayer.includes('id="videoList"')
+  && homePlayer.includes('id="refreshBtn"') && homePlayer.includes("https://www.youtube.com/embed/")
+  && homePlayer.includes("localStorage") && homePlayer.includes("window.setVideos = function (items)"),
+  "The private Home fallback must provide pasted-link playback, native-feed handoff, refresh and a persistent playlist");
+assert.ok(homePlayer.includes('title.textContent = String(video.title || "Video")')
+  && !homePlayer.includes("item.innerHTML"),
   "Playlist titles must be inserted as text to prevent stored-title HTML injection");
-assert.ok(!homeFallback.includes("player-clean-mask") && !homeFallback.includes("removeBranding")
-  && !homeFallback.includes("controls=0"),
+assert.ok(!homePlayer.includes("player-clean-mask") && !homePlayer.includes("removeBranding")
+  && !homePlayer.includes("controls=0"),
   "The fallback must preserve official YouTube player controls and branding");
 const categoryStart = app.indexOf("private void addCategoryChips()");
 const categoryEnd = app.indexOf("\\n    private ", categoryStart);
