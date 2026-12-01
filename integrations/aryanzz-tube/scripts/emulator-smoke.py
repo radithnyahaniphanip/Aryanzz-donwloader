@@ -480,7 +480,7 @@ tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
 adb("shell", "input", "keyevent", "4")
-wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+wait_for_visible_text("Daftar Putar")
 
 tap_desc("Cari judul YouTube")
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
