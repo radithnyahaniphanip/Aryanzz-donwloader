@@ -613,8 +613,12 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
+        nav.setClickable(true);
+        nav.setFocusable(true);
+        nav.setContentDescription("Beranda");
+        nav.setOnClickListener(v -> openHome());
         // Keep only Beranda in primary navigation; secondary destinations live in Settings.
-        TextView homeButton = action("⌂  Beranda", CARD_ALT, accent(), this::openHome);
+        TextView homeButton = action("⌂  Beranda", CARD_ALT, accent(), () -> nav.performClick());
         homeButton.setContentDescription("Beranda");
         nav.addView(homeButton, new LinearLayout.LayoutParams(dp(150), -1));
     }

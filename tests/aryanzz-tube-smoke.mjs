@@ -187,7 +187,9 @@ const tubePrimaryNavCode = app.slice(tubePrimaryNavStart, tubePrimaryNavEnd);
 const tubeSettingsMenuStart = app.indexOf("private void showSettings()");
 const tubeSettingsMenuEnd = app.indexOf("private void showModePreview", tubeSettingsMenuStart);
 const tubeSettingsMenuCode = app.slice(tubeSettingsMenuStart, tubeSettingsMenuEnd);
-assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), this::openHome)')
+assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), () -> nav.performClick())')
+  && tubePrimaryNavCode.includes('nav.setContentDescription("Beranda")')
+  && tubePrimaryNavCode.includes('nav.setOnClickListener(v -> openHome())')
   && tubePrimaryNavCode.includes('homeButton.setContentDescription("Beranda")')
   && !tubePrimaryNavCode.includes("addNavItem(")
   && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
