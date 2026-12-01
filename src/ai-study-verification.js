@@ -2,11 +2,21 @@
  * recognized class of SPLDV, not a claim to verify arbitrary model output. */
 export function schoolSubject(input){
  const text=String(input||"").toLowerCase();
+ if(/\b(tajwid|tajdwid|tajweed|tahsin|makhraj|makhorij|ghunnah|gunnah|ikhfa|iqlab|idgham|idgam|izhar|idzhar|qalqalah|qolqolah|mad thabi|waqaf|nun (?:sukun|mati)|mim (?:sukun|mati)|tanwin)\b/i.test(text))return "tajwid";
+ if(/\b(agama katolik|katolik|katekismus|sakramen|eukaristi)\b/i.test(text))return "katolik";
+ if(/\b(agama kristen|kristen|protestan|alkitab|injil|perjanjian lama|perjanjian baru|bible|yesus|teologi kristen)\b/i.test(text))return "kristen";
+ if(/\b(agama hindu|hindu|veda|weda|bhagavad gita|upanishad|upanisad)\b/i.test(text))return "hindu";
+ if(/\b(agama buddha|buddha|budha|tripitaka|tipitaka|dhammapada|dharma buddha)\b/i.test(text))return "buddha";
+ if(/\b(khonghucu|konghucu|konfusianisme|confucianism|sishu|wujing)\b/i.test(text))return "khonghucu";
+ if(/\b(agama yahudi|yudaisme|judaism|tanakh|taurat|sikhisme|sikhism|agama lainnya|perbandingan agama|kepercayaan tradisional)\b/i.test(text))return "agama";
  if(/\b(mtk|matematika|aljabar|persamaan|pertidaksamaan|aritmetika|geometri|trigonometri|kalkulus|splt?v|spldv|logaritma|perkalian|pembagian|peluang|statistika|rumus matematika)\b/i.test(text))return "matematika";
  if(/\b(pai|agama islam|fiqih|fikih|akidah|aqidah|akhlak|hadis|hadits|al.qur.an|alquran|quran|zakat|shalat|salat|puasa|tauhid|sirah)\b/i.test(text))return "pai";
  if(/\b(ipa|fisika|kimia|biologi|sains|gaya|hukum newton|energi|kalor|suhu|ekosistem|sel tubuh|fotosintesis|reaksi kimia|periodik|asam basa|gerak lurus)\b/i.test(text))return "ipa";
  if(/\b(bahasa indonesia|bahasa inggris|grammar|gramatika|teks eksposisi|kebahasaan|maj\s*as|tata bahasa)\b/i.test(text))return "bahasa";
- if(/\b(ips|sejarah|geografi|ekonomi|sosiologi|kewarganegaraan|pancasila)\b/i.test(text))return "ips";
+ if(/\b(ips|sejarah|geografi|ekonomi|sosiologi|kewarganegaraan|pancasila|ppkn|antropologi)\b/i.test(text))return "ips";
+ if(/\b(informatika|tik|ilmu komputer|algoritma|struktur data)\b/i.test(text))return "informatika";
+ if(/\b(pjok|pendidikan jasmani|olahraga sekolah)\b/i.test(text))return "pjok";
+ if(/\b(seni budaya|seni rupa|seni musik|seni tari|prakarya)\b/i.test(text))return "seni";
  return null;
 }
 export function educationalGuidance(question){
@@ -14,10 +24,20 @@ export function educationalGuidance(question){
  const explanation=/\b(jelaskan|penjelasan|pengertian|fungsi|manfaat|makna|arti|contoh|konsep|teori|cara pakai|cara penggunaan|kegunaan|perbedaan)\b/i.test(String(question||""));
  const shared=" Jika memberikan jawaban soal, bedakan DATA DIKETAHUI, APA YANG DITANYA, DASAR TEORI/RUMUS, LANGKAH, PEMERIKSAAN, dan JAWABAN AKHIR bila sesuai. Jangan mengarang kutipan, data atau referensi. Periksa ketepatan sebelum menyimpulkan. Gunakan notasi matematika sederhana yang terbaca di Android; jangan kirim \\begin{cases}, \\\\ atau markup LaTeX mentah. ";
  const guides={
+  tajwid:"TAJWID: Gunakan kaidah bacaan Hafs 'an 'Asim sebagai dasar umum kecuali pengguna meminta riwayat lain. Tunjukkan potongan huruf Arab persis dari teks, hukum, alasan, cara baca, serta pengaruh wasal/waqaf. Bahas nun sukun/tanwin, mim sukun, ghunnah, mad, qalqalah, lam/ra, makhraj dan sifat huruf sesuai soal. Jangan menganggap semua tulisan tanpa harakat dapat dianalisis pasti. Pemeriksa teks lokal hanya mencakup pola eksplisit yang terbatas; hasil kosong bukan berarti bebas kesalahan. Jangan menilai pelafalan, makhraj atau durasi dengung dari teks/foto/transkripsi saja. Untuk penilaian suara yang akurat diperlukan audio asli, analisis fonetik teruji dan koreksi guru tahsin. Kutipan Al-Qur'an dan nomor ayat harus bersumber, jangan merekonstruksi ayat yang tidak terbaca.",
+  kristen:"PENDIDIKAN AGAMA KRISTEN: Bedakan teks Alkitab, konteks kitab, tafsir, tradisi denominasi dan penerapan. Sebut kitab, pasal, ayat dan terjemahan hanya jika dapat dipastikan; jangan membuat kutipan. Jelaskan perbedaan Protestan, Katolik dan Ortodoks dengan hormat bila relevan.",
+  katolik:"PENDIDIKAN AGAMA KATOLIK: Bedakan Alkitab, Katekismus, tradisi, ajaran magisterium dan praktik. Gunakan rujukan resmi Gereja jika diperlukan, jangan mengarang nomor paragraf atau doktrin.",
+  hindu:"PENDIDIKAN AGAMA HINDU: Bedakan kitab, aliran, tradisi lokal, filsafat dan praktik. Perhatikan konteks Hindu Indonesia; jangan mengarang sloka atau menyamaratakan aliran.",
+  buddha:"PENDIDIKAN AGAMA BUDDHA: Bedakan teks kanonik, tradisi Theravada, Mahayana, Vajrayana dan praktik. Gunakan konteks dan terjemahan yang jelas, jangan membuat kutipan sutta.",
+  khonghucu:"PENDIDIKAN AGAMA KHONGHUCU: Bedakan kitab, ajaran etika, penafsiran dan tradisi, termasuk konteks Indonesia. Jangan mengarang kutipan atau nomor bab.",
+  agama:"STUDI AGAMA DAN KEPERCAYAAN: Sajikan ajaran menurut sumber dan tradisi masing-masing dengan hormat. Bedakan klaim iman, sejarah, interpretasi dan bukti; jangan mengasumsikan agama pengguna atau merendahkan keyakinan lain.",
   matematika:"MATEMATIKA: Buat soal yang memiliki solusi; periksa dengan substitusi atau operasi balik. Untuk SPLDV, substitusikan pasangan (x,y) ke KEDUA persamaan. Untuk pecahan tuliskan bentuk jelas. Jika langkah belum bisa diverifikasi, jangan mengklaim jawabannya pasti benar.",
   ipa:"IPA/FISIKA/KIMIA/BIOLOGI: Bedakan definisi, konsep ilmiah, hukum dan penerapan. Rumus harus menyebut besaran, satuan SI, substitusi dan pengecekan dimensi bila diperlukan. Jangan mengklaim percobaan sudah dilakukan.",
   pai:"PAI: Bedakan ajaran, sumber dalil, penjelasan dan perbedaan pendapat. Sebut nama surah dan nomor ayat atau hadis hanya jika benar-benar yakin atau ada sumber yang diverifikasi; jangan mengarang kutipan ayat/hadis atau menyatakan satu pendapat sebagai satu-satunya ajaran jika ada ikhtilaf.",
   bahasa:"BAHASA: Berikan aturan tata bahasa, contoh kalimat, perbaikan dan alasan; jaga konteks Indonesia dan perbedaan ragam formal/informal.",
+  informatika:"INFORMATIKA: Jelaskan algoritma, input/output, contoh, kompleksitas jika relevan, dan cara menguji; jangan mengklaim kode sudah dijalankan.",
+  pjok:"PJOK: Jelaskan teknik, aturan, keselamatan, pemanasan dan adaptasi kemampuan; jangan memberi kepastian medis.",
+  seni:"SENI/PRAKARYA: Jelaskan unsur, teknik, konteks budaya, alat dan bahan, proses serta kriteria penilaian.",
   ips:"IPS/SEJARAH: Pisahkan fakta, sebab-akibat, kronologi, sudut pandang dan interpretasi; saat menyebut tanggal atau hukum mutakhir gunakan sumber jika tersedia."
  };
  return (domain?shared+guides[domain]:"")+
@@ -64,7 +84,7 @@ const DOMAINS=[
 ];
 export function requiresCarefulReview(question){
  const text=String(question||"");
- return DOMAINS.some(([id,re])=>["health","finance","law","research","technology"].includes(id)&&re.test(text))||
+ return ["tajwid","pai","kristen","katolik","hindu","buddha","khonghucu","agama"].includes(schoolSubject(text))||DOMAINS.some(([id,re])=>["health","finance","law","research","technology"].includes(id)&&re.test(text))||
  /\b(verifikasi|audit|bukti|sumber|mendalam|analisis kompleks|langkah demi langkah)\b/i.test(text);
 }
 export function domainTaskGuidance(question){

@@ -5,6 +5,7 @@
 const explicitNoWeb=text=>/\b(?:jangan|tanpa|tidak perlu|nggak usah|gak usah|ga usah)\s+(?:(?:pakai|gunakan|akses|cari|buka|melalui)\s+)?(?:internet|web|google|online|browsing)\b|\b(?:do not|don't|no)\s+(?:browse|search the web|web search|internet)\b/i.test(text);
 const privateLooking=text=>/https?:\/\/|@|\b(?:password|kata sandi|api.?key|secret|token|otp|nik|nomor rekening|alamat rumah|nomor hp)\b|\b\d{9,}\b/i.test(text);
 const dependent=text=>text.length<=160&&(/\b(?:itu|tadi|tersebut|yang sebelumnya|yang satunya|keduanya|them|that one|previous)\b/i.test(text)||/^(?:terus|lalu|kalau|bagaimana dengan|gimana dengan|bandingkan|cek harga|cek lagi|berapa harganya|apakah masih|what about|compare)\b/i.test(text));
+const scholarlyCitation=text=>/\b(?:dalil|takhrij|sanad|sahih|shahih|ayat|surah|surat al|hadis|hadits|hadith|alkitab|bible|katekismus|sutta|sloka|kitab suci|kurikulum|capaian pembelajaran|jurnal ilmiah|doi|fatwa)\b/i.test(text)&&/\b(?:apa|mana|berapa|jelaskan|sebutkan|kutip|cek|periksa|verifikasi|cari|sumber|rujukan|referensi|benar|menurut|terbaru|hukum|arti|tafsir|isi|bunyi|nomor|pasal)\b/i.test(text);
 const publicTopic=text=>/\b(?:berita|harga|jadwal|cuaca|produk|spesifikasi|kurs|aturan|peraturan|rilis|sumber|cari|search|news|price|latest|update)\b/i.test(text)&&!privateLooking(text)&&!explicitNoWeb(text);
 export function contextualSearchQuery(message,prior=[]){
  const input=String(message||"").trim();
@@ -20,7 +21,7 @@ export function shouldAutoSearch(message,prior=[]){
  if(!input||input.length<4||explicitNoWeb(input)||privateLooking(input))return false;
  const latest=String(prior.find?.(r=>r.role==="user")?.content||"");
  if(/https?:\/\/[^\s]+/i.test(input))return false; // direct website reader handles explicit URLs
- return /\b(terbaru|hari ini|sekarang|minggu ini|bulan ini|tahun ini|berita|update|terkini|harga saat ini|jadwal|cuaca|hasil pertandingan|online|internet|cari di web|cek web|cek sumber|sumber terkini|realtime|real-time|search|news|latest|today|current|recent|browse|look up|google|youtube|spotify|tiktok|instagram|facebook|soundcloud|lagu apa|putar musik|cari lagu|video musik)\b/i.test(input)||
+ return scholarlyCitation(input)||/\b(terbaru|hari ini|sekarang|minggu ini|bulan ini|tahun ini|berita|update|terkini|harga saat ini|jadwal|cuaca|hasil pertandingan|online|internet|cari di web|cek web|cek sumber|sumber terkini|realtime|real-time|search|news|latest|today|current|recent|browse|look up|google|youtube|spotify|tiktok|instagram|facebook|soundcloud|lagu apa|putar musik|cari lagu|video musik)\b/i.test(input)||
   (dependent(input)&&publicTopic(latest)&&/\b(bandingkan|cek|harga|berapa|masih|terbaru|jadwal|sumber|compare|price)\b/i.test(input));
 }
 export async function autoLookup(searchFn,env,message,prior=[]){
