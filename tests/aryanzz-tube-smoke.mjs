@@ -193,6 +193,9 @@ assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable su
   (app.match(/bindSearchInput\(/g) || []).length >= 3,
   "Home and Donghua search fields must support both IME Search and Enter key submission");
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
+assert.ok(app.includes('searchRow.getVisibility() == View.VISIBLE') && app.includes('hideSoftInputFromWindow(searchInput.getWindowToken(), 0)')
+  && app.includes('searchRow.setVisibility(View.GONE)'),
+  "Back must close the optional Home title-search field and keyboard before exiting the app");
 assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
 assert.ok(app.includes('private String donghuaSort = "POPULARITY_DESC"')
