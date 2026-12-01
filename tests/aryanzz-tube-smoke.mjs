@@ -849,7 +849,8 @@ assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("p
   && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
   "Shorts must have a dedicated page with independent first-page and continuation loading");
 assert.ok(app.includes("private void openSecondaryTab(String tab)")
-  && app.includes('secondaryReturnTab = ("settings".equals(origin) || "home".equals(origin) || "hub".equals(origin)) ? origin : "home";')
+  && app.includes('secondaryReturnTab = ("settings".equals(origin) || "home".equals(origin) || "hub".equals(origin))')
+  && app.includes('? origin : "home";')
   && app.includes('if ("shorts".equals(currentTab) || "donghua".equals(currentTab)')
   && app.includes("String destination = secondaryReturnTab;")
   && app.includes('if ("settings".equals(destination)) renderTab("settings");')
