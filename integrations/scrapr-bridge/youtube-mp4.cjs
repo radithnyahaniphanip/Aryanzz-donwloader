@@ -355,6 +355,8 @@ function createYoutubeMp4Service(options={}){
       try{
         const info=await infoFor(body.videoId);
         const height=Number(body.height);
+        // Other requests may have reserved the only slot while metadata was in flight.
+        if(active>=1)return fail(res,429,"Server sedang memproses video lain. Coba kembali sesudahnya.","ENGINE_BUSY");
         if(!info.heights.includes(height))return fail(res,422,"Resolusi "+height+"p tidak tersedia sebagai MP4 asli pada sumber ini.","QUALITY_UNAVAILABLE");
         sweep();
         const job={id:randomUUID(),videoId:body.videoId,height,title:info.title,status:"processing",

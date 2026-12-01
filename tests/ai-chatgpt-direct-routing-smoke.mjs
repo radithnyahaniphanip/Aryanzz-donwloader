@@ -75,6 +75,17 @@ assert.deepEqual(received,["Halo ","dunia"]);
 assert.equal(live.text,"Halo dunia");
 assert.equal(live.finishReason,"stop");
 assert.ok(!live.text.includes("private"));
+const streamFrom=events=>({AI:{run:async()=>new ReadableStream({start(c){for(const event of events)c.enqueue(encoder.encode("data: "+JSON.stringify(event)+"\n\n"));c.close();}})}});
+const safeDeltas=[];
+const safeLive=await runLiveChat(streamFrom([
+ {choices:[{delta:{reasoning_content:"hidden"}}],response:"not a public delta"},
+ {choices:[{delta:{content:[{type:"text",text:"Jawaban "},{type:"reasoning",text:"hidden"}]}}]},
+ {response:"selesai",finish_reason:"stop"}
+]),"test-engine",{},part=>safeDeltas.push(part));
+assert.deepEqual(safeDeltas,["Jawaban ","selesai"]);assert.equal(safeLive.text,"Jawaban selesai");
+await assert.rejects(runLiveChat(streamFrom([{error:{code:429,message:"Quota exhausted"}}]),"test-engine",{},()=>{}),e=>e.code===429);
+await assert.rejects(runLiveChat(streamFrom([{choices:[{delta:{content:"partial"}}]},{choices:[{finish_reason:"content_filter"}]}]),"test-engine",{},()=>{}),/AI_STREAM_NON_ANSWER/);
+await assert.rejects(runLiveChat(streamFrom([{choices:[{delta:{content:"partial"}}]}]),"test-engine",{},()=>{}),/AI_STREAM_INCOMPLETE/);
 assert.ok(server.includes("completeChat(model)")&&server.includes("failChat(error)")&&server.includes("application/x-ndjson"));
 assert.ok(ui.includes("postLiveChat")&&ui.includes("liveDelivered")&&ui.includes("followLiveEdge()"));
 console.log("PASS true streamed deltas, fragmented SSE, hidden reasoning exclusion, final persistence and browser live rendering");

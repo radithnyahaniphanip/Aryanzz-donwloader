@@ -15,6 +15,14 @@ let called=0;
 const AI={run:async(model,input)=>{called++;return model.includes("glm")?{choices:[{message:{content:null}}]}:{choices:[{message:{content:"2 + 3 = 5"}}]};}};
 const result=await runChatInference({AI},"@cf/zai-org/glm-4.7-flash",{messages:[{role:"user",content:"2+3?"}],max_tokens:500});
 assert.equal(result.text,"2 + 3 = 5");assert.equal(result.fallback,true);assert.equal(called,2);
+assert.equal(aiResponseText({success:false,response:"Must not publish"}),"");
+assert.equal(aiErrorCategory({statusCode:429,message:"Too many requests"}),"QUOTA");
+let quotaCalls=0;
+await assert.rejects(runChatInference({AI:{run:async()=>{quotaCalls++;return {success:false,errors:[{code:429,message:"Quota exhausted"}]};}}},"test-model",{}),e=>e.category==="QUOTA");
+assert.equal(quotaCalls,1,"A structured provider quota error must not invoke a second model");
+let suppliedBudget;
+await runChatInference({AI:{run:async(_m,input)=>{suppliedBudget=input.max_completion_tokens;return {response:"OK"};}}},"test-model",{max_tokens:"invalid"});
+assert.ok(Number.isFinite(suppliedBudget),"Malformed budgets must not be forwarded as NaN");
 assert.ok(validatePublicUrl("https://aryanzz-donwloader.aryanz.workers.dev/"));
 for(const unsafe of ["http://127.0.0.1/","http://localhost/admin","file:///etc/passwd","http://192.168.1.1/","http://169.254.169.254/latest/meta-data","https://abc.local/","https://user:pass@example.com","http://[::1]/","https://example.com:8443/private"]){
  assert.equal(validatePublicUrl(unsafe),null,"Unsafe target should be blocked: "+unsafe);
