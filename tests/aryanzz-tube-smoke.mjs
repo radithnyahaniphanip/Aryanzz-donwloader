@@ -840,7 +840,7 @@ assert.ok(app.includes('else if ("shorts".equals(tab) || "donghua".equals(tab)) 
   && app.includes("else openHome();"),
   "Back from Shorts and Donghua must return to the originating Home or Settings screen");
 assert.ok(emulatorSmoke.includes('wait_for_visible_text_containing("Video pendek vertikal", 20)')
-  && emulatorSmoke.includes('wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
+  && emulatorSmoke.includes('wait_for_visible_text("Daftar Putar")')
   && !emulatorSmoke.includes("Tarik ke bawah untuk memperbarui"),
   "Emulator smoke must test the separate Shorts page and the current Home label");
 assert.ok(app.includes('String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi"')
