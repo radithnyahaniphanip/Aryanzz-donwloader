@@ -110,6 +110,34 @@ try{
   cooldown.close();
   await new Promise(resolve=>cooldownServer.close(resolve));
 }
+// A stream access refusal after successful metadata must not trigger codec retries.
+let streamCalls=0;
+const deniedSpawn=(program,args)=>{
+  assert.equal(program,"yt-dlp");
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  setImmediate(()=>{
+    if(args.includes("-o")){
+      streamCalls++;
+      child.stderr.write("ERROR: HTTP Error 403: Forbidden");child.emit("close",1);
+    }else{
+      child.stdout.write(JSON.stringify({id:new URL(args.at(-1)).searchParams.get("v"),title:"Test",duration:60,formats:[
+        {format_id:"18",ext:"mp4",height:360,vcodec:"avc1",acodec:"mp4a"}
+      ]}));child.emit("close",0);
+    }
+  });return child;
+};
+const denied=createYoutubeMp4Service({spawn:deniedSpawn});
+const deniedServer=http.createServer(async(req,res)=>{if(await denied.handle(req,res,new URL(req.url,"http://localhost"))===false){res.writeHead(404);res.end();}});
+await new Promise(resolve=>deniedServer.listen(0,"127.0.0.1",resolve));
+try{
+  const origin="http://127.0.0.1:"+deniedServer.address().port;
+  const started=await fetch(origin+"/youtube/mp4/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"abcdefghijk",height:360})});
+  assert.equal(started.status,202);
+  const job=await started.json();let state;
+  for(let i=0;i<40;i++){state=await(await fetch(origin+"/youtube/mp4/jobs/"+job.id)).json();if(state.status==="failed")break;await new Promise(resolve=>setTimeout(resolve,10));}
+  assert.equal(state.status,"failed");assert.equal(state.errorCode,"YOUTUBE_STREAM_ACCESS_DENIED");
+  assert.equal(streamCalls,1,"A source refusal must not be retried through another codec");
+}finally{denied.close();await new Promise(resolve=>deniedServer.close(resolve));}
 const bridge=read("integrations/scrapr-bridge/server.cjs");
 const docker=read("integrations/scrapr-bridge/Dockerfile");
 const worker=read("src/scrapr-integration.js");

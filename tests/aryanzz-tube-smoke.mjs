@@ -463,7 +463,7 @@ assert.ok(donghuaEpisodes.includes("episodeFallbackBackground(number, title)") &
   "Episode cards must use their own official thumbnail or a distinct fallback, never a cloned poster or Anichin asset");
 
 assert.ok(app.includes('action("Anime"') && app.includes('action("Donghua"') && app.includes('private String donghuaType = "donghua";')
-  && app.includes("private void switchDonghuaType(String type)") && app.includes('"?type=" + URLEncoder.encode(donghuaType'),
+  && app.includes("private void switchDonghuaType(String type)") && app.includes('"?type=" + URLEncoder.encode(requestedType'),
   "Native catalogue must have separate Anime and Donghua filters backed by the matching country catalogue");
 assert.ok(app.includes("private void openDonghuaEpisodes(String mediaId, String title, String catalogType)")
   && app.includes('putExtra("media_id", mediaId)') && app.includes('putExtra("catalog_type", catalogType)'),

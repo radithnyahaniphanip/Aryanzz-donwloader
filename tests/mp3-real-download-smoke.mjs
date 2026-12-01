@@ -64,6 +64,8 @@ try{
  assert.equal(health.mode,"audio-only");
  const invalid=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"https://example.com/",bitrate:192})});
  assert.equal(invalid.status,400);
+ const nullBody=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:"null"});
+ assert.equal(nullBody.status,400);
  const started=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})});
  assert.equal(started.status,202);
  const job=await started.json();assert.match(job.id,/^[a-f0-9-]{36}$/);
@@ -142,4 +144,25 @@ try{
  cooldownInstance.close();
  await new Promise(resolve=>cooldownServer.close(resolve));
 }
+// Simulate a second job queued while the first job awaits its source response.
+let releaseFirst,queuedCalls=0;
+const queuedSpawn=()=>{
+  queuedCalls++;
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  releaseFirst=()=>{child.stderr.write("ERROR: Sign in to confirm you are not a bot");child.emit("close",1);};
+  return child;
+};
+const queuedService=createYoutubeAudioService({spawn:queuedSpawn});
+const queuedServer=http.createServer((req,res)=>{Promise.resolve(queuedService.handle(req,res,new URL(req.url,"http://test.local"))).catch(()=>{res.writeHead(500);res.end();});});
+await new Promise(resolve=>queuedServer.listen(0,"127.0.0.1",resolve));
+try{
+  const base="http://127.0.0.1:"+queuedServer.address().port;
+  const start=id=>fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:id,bitrate:128})});
+  const first=await start("abcdefghijk");assert.equal(first.status,202);
+  const second=await start("dQw4w9WgXcQ");assert.equal(second.status,202);
+  const job=await second.json();assert.equal(job.status,"queued");
+  releaseFirst();let state;
+  for(let i=0;i<40;i++){state=await(await fetch(base+"/youtube/audio/jobs/"+job.id)).json();if(state.status==="failed")break;await new Promise(resolve=>setTimeout(resolve,5));}
+  assert.equal(state.status,"failed");assert.equal(state.code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");assert.equal(queuedCalls,1);
+}finally{queuedService.close();await new Promise(resolve=>queuedServer.close(resolve));}
 console.log("ARYANZZ MP3-only server, UI, Cloudflare proxy and valid audio file smoke passed.");

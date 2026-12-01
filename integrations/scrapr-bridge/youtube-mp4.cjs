@@ -273,6 +273,9 @@ function createYoutubeMp4Service(options={}){
           if(!fs.existsSync(file))throw Error("Penggabungan tidak menghasilkan MP4.");
           break;
         }catch(error){
+          // Access refusals are not codec failures. Do not try another selector.
+          const issue=downloadAccessIssue(error);
+          if(["YOUTUBE_SOURCE_RESTRICTED","YOUTUBE_SERVER_VERIFICATION_REQUIRED","YOUTUBE_STREAM_RATE_LIMITED","YOUTUBE_STREAM_ACCESS_DENIED"].includes(issue.code))throw error;
           errors.push(String(error?.message||error).slice(0,155));
           if(index===attempts.length-1)
             throw Error("Tidak ada MP4 "+job.height+"p yang dapat digabung dari video ini. "+errors.join(" | "));
