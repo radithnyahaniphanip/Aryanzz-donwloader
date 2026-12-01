@@ -44,15 +44,8 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"')
-  && home.includes("tahap pengembangan dan perbaikan")
-  && youtubeApp.includes("Akses publik dan unduhan APK belum dibuka"),
-  "Homepage may link only to the noindex Tube development notice, never to a public APK");
-assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">')
-  && youtubeApp.includes("masih dalam tahap penyempurnaan")
-  && !youtubeApp.includes('href="/api/tube/apk"')
-  && !youtubeApp.includes('fetch("/api/tube/update"'),
-  "Tube page must be a noindex private-development notice with no public APK or update link");
+assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("Rilis APK baru belum tersedia"),"Homepage links to release availability");
+assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"APK link is conditional on verified release");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -122,9 +115,7 @@ assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 assert.equal(canonical(youtubeApp), "", "Private Tube notice must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Tube/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Tube notice must have one primary heading");
-assert.ok(!youtubeApp.includes("Unduh APK") && !youtubeApp.includes("Shiro AI")
-  && !youtubeApp.includes("/api/tube/") && !youtubeApp.includes("github.com"),
-  "Private Tube notice must not expose distribution links or removed integrations");
+assert.ok(youtubeApp.includes("Unduh APK resmi") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose verified same-origin distribution");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");

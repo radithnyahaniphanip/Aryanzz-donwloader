@@ -136,8 +136,8 @@ assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
 assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
   && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
-  && worker.includes('if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD"))')
-  && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD"))')
+  && worker.includes('if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic)')
+  && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic)')
   && worker.includes('reason:"private_development"'),
   "Worker must serve the maintenance page and keep APK/update endpoints private");
 assert.ok(worker.includes('accept:"text/html"') && worker.includes('releases/download/aryanzz-tube-') && worker.includes('pageResponse.url') && worker.includes('method:"HEAD"') && worker.includes("assetResponse.ok"), "Update manifest must resolve and verify the latest published APK from GitHub release pages when the REST API is rate-limited");
@@ -363,12 +363,8 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("tahap pengembangan dan perbaikan") && appCenter.includes("masih dalam tahap penyempurnaan"),
-  "Tube App Center must state that the app is still private development");
-assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"')
-  && !appCenter.includes('href="/api/tube/apk"') && !appCenter.includes('id="downloadApk"')
-  && !appCenter.includes('fetch("/api/tube/update"'),
-  "Tube App Center must not expose a public APK or update download path");
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Rilis APK baru belum tersedia"),"Tube page shows actual release availability");
+assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"') && !appCenter.includes('href="/api/tube/apk"') && appCenter.includes('id="downloadApk" hidden') && appCenter.includes('fetch("/api/tube/update"'),"Only show a verified released APK");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
   "Tube App Center must not advertise removed integrations or third-party APKs");
 assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
@@ -959,3 +955,7 @@ assert.ok(app.includes('homeSearchButton.setContentDescription("Cari judul YouTu
 assert.ok(emulatorSmoke.includes('wait_for_visible_text("Cari judul YouTube", 15)') && emulatorSmoke.includes('wait_for_visible_text("Pencarian YouTube", 15)'), "Emulator must exercise the accessible search entry and verify the native input appears");
 assert.ok(worker.includes('const noticeUrl=new URL("/youtube-app",url)') && worker.includes('env.ASSETS.fetch(new Request(noticeUrl') && worker.includes('headers.set("x-robots-tag","noindex, nofollow")'), "Tube notice must serve the canonical asset through the binding rather than loop through public aliases");
 assert.ok(fs.readFileSync("wrangler.toml","utf8").includes('"/youtube-app", "/youtube-app/", "/youtube-app.html"'), "Tube aliases and notice must reach the Worker before static asset redirects");
+
+assert.ok(workflow.includes("assembleReleaseAndroidTest") && workflow.includes("am instrument -w") && workflow.includes("ARYANZZ_PLAYER_QA_PASS"),"Internal player QA uses a separate signed instrumentation APK");
+assert.ok(!emulatorSmoke.includes("app.aryanzz.tube/.AnimePlayerActivity") && !emulatorSmoke.includes("app.aryanzz.tube/.PlayerActivity"),"Do not launch non-exported players externally");
+assert.ok(workflow.includes("[TUBE-PUBLIC-RELEASE]") && worker.includes("verifiedTubeRelease") && worker.includes("versionCode<tubeMinVersion"),"Owner-approved main releases require a new tag and digest proof");

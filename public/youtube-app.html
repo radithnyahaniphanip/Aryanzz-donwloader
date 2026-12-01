@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#080d17">
-<title>ARYANZZ Tube — Pengembangan Privat</title>
+<title>ARYANZZ Tube — Unduhan Android</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#080d17;color:#eef5ff}
 *{box-sizing:border-box}
@@ -14,15 +14,32 @@ main{width:min(100%,560px);padding:28px;border:1px solid #2c4968;border-radius:2
 small{color:#66d8d2;font-weight:800;letter-spacing:.18em}
 h1{margin:14px 0 10px;font-size:clamp(32px,8vw,52px);letter-spacing:-.05em}
 p{color:#b8c8dd;line-height:1.7}
-a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
+a[hidden]{display:none}a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
 </style>
 </head>
 <body>
 <main>
- <small>PRIVATE DEVELOPMENT</small>
+ <small>ANDROID</small>
  <h1>ARYANZZ Tube</h1>
- <p>ARYANZZ Tube masih dalam tahap penyempurnaan. Saat ini aplikasi masih dalam tahap pengembangan dan perbaikan, termasuk pemutar YouTube, Anime, dan Donghua serta pengujian pada perangkat Android.</p>
- <p>Akses publik dan unduhan APK belum dibuka. Versi pengembangan hanya digunakan untuk pengujian internal sampai seluruh fitur dinyatakan stabil.</p>
+ <p>Pemutar YouTube, Anime dan Donghua dalam satu aplikasi Android.</p>
+ <p id="releaseStatus" aria-live="polite">Memeriksa rilis APK resmi…</p>
+ <a id="downloadApk" hidden>Unduh APK resmi</a>
+ <script>
+ (async()=>{
+  const status=document.getElementById("releaseStatus"),link=document.getElementById("downloadApk");
+  try{
+   const response=await fetch("/api/tube/update",{cache:"no-store",signal:AbortSignal.timeout(15000)});
+   const data=await response.json();
+   const version=Number(data.versionCode),download=new URL(data.downloadUrl||"/",location.origin);
+   if(!response.ok||data.available!==true||!Number.isSafeInteger(version)||!/^[a-f0-9]{64}$/.test(data.sha256||"")||download.origin!==location.origin||download.pathname!=="/api/tube/apk"||download.searchParams.get("version")!==String(version)){
+    status.textContent="Rilis APK baru belum tersedia. Tautan akan muncul setelah APK bertanda tangan digital resmi diterbitkan.";
+    return;
+   }
+   status.textContent="Versi resmi "+String(data.versionName||version);
+   link.href=download.href;link.hidden=false;
+  }catch{status.textContent="Pemeriksaan rilis belum tersedia. Muat ulang halaman untuk mencoba kembali.";}
+ })();
+ </script>
  <a href="/">Kembali ke ARYANZZ</a>
 </main>
 </body>

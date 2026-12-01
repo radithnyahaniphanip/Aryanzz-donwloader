@@ -5722,7 +5722,17 @@ const workerHandler = {async fetch(request,env){
     }
   }
   if(moderationResponse)return moderationResponse;
-  // Tube remains private: show its maintenance notice, but never serve an APK.
+  // Public distribution is explicit in production configuration.
+  const tubePublic=String(env.ARYANZZ_TUBE_PUBLIC_RELEASE||"").toLowerCase()==="true";
+  const tubeMinVersion=Number(env.ARYANZZ_TUBE_MIN_PUBLIC_VERSION)||1103;
+  const pendingTubeRelease=()=>json({ok:true,available:false,reason:"no_stable_release"},200);
+  const verifiedTubeRelease=(data)=>{
+    const versionCode=Number(data.versionCode);
+    const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-"+versionCode+"/aryanzz-tube.apk";
+    if(!Number.isSafeInteger(versionCode)||versionCode<tubeMinVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease();
+    const pinned=new URL("/api/tube/apk",url.origin);pinned.searchParams.set("version",String(versionCode));
+    return json({...data,downloadUrl:pinned.href});
+  };
   // Keep the old short aliases working by sending visitors to the same notice page.
   const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/";
   if(isTubeLandingAlias&&(request.method==="GET"||request.method==="HEAD")){
@@ -5741,10 +5751,10 @@ const workerHandler = {async fetch(request,env){
     headers.set("cache-control","no-store, max-age=0, must-revalidate");
     return new Response(request.method==="HEAD"?null:notice.body,{status:200,headers});
   }
-  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")){
+  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic){
     return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
   }
-  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")){
+  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic){
     return json({ok:true,available:false,reason:"private_development"},200);
   }
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
@@ -5779,14 +5789,18 @@ const workerHandler = {async fetch(request,env){
     if(body.byteLength>2097152)return json({ok:false,error:"Ukuran tes upload terlalu besar."},413);
     return json({ok:true,received:body.byteLength});
   }
-  if(url.pathname==="/api/tube/apk"&&request.method==="GET"){
+  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")){
     try{
-      const upstreamUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest/download/aryanzz-tube.apk";
+      const manifest=await workerHandler.fetch(new Request(new URL("/api/tube/update",url)),env);
+      const release=await manifest.json();
+      if(!manifest.ok||release.available!==true)return json({ok:false,available:false,reason:"no_stable_release",error:"APK rilis baru belum diterbitkan."},404);
+      if(url.searchParams.has("version")&&url.searchParams.get("version")!==String(release.versionCode))return json({ok:false,error:"Versi telah berubah. Muat ulang halaman unduhan."},409);
+      const upstreamUrl=release.apkUrl;
       const upstream=await fetch(upstreamUrl,{
-        headers:{accept:"application/octet-stream","user-agent":"ARYANZZ-Tube-Download"},
+        method:request.method,headers:{accept:"application/octet-stream","user-agent":"ARYANZZ-Tube-Download"},
         redirect:"follow"
       });
-      if(!upstream.ok||!upstream.body)return json({ok:false,error:"APK terbaru belum tersedia."},502);
+      if(!upstream.ok||(request.method==="GET"&&!upstream.body))return json({ok:false,error:"APK terbaru belum tersedia."},502);
       const finalUrl=new URL(String(upstream.url||upstreamUrl));
       const finalHost=finalUrl.hostname.toLowerCase();
       const trustedHost=finalUrl.protocol==="https:"&&(
@@ -5809,7 +5823,7 @@ const workerHandler = {async fetch(request,env){
       if(length>0)headers.set("content-length",String(length));
       const etag=upstream.headers.get("etag");
       if(etag)headers.set("etag",etag);
-      return new Response(upstream.body,{status:200,headers});
+      return new Response(request.method==="HEAD"?null:upstream.body,{status:200,headers});
     }catch(error){
       console.error("[ARYANZZ_TUBE_APK] proxy_failed",error instanceof Error?error.name:"unknown");
       return json({ok:false,error:"Unduhan APK belum dapat diproses."},502);
@@ -5828,13 +5842,13 @@ const workerHandler = {async fetch(request,env){
       }catch(error){
         console.warn("[ARYANZZ_TUBE_UPDATE] github_api_fetch_failed",error instanceof Error?error.name:"unknown");
       }
-      if(release){
+      if(release&&!release.draft&&!release.prerelease){
         const match=String(release.tag_name||"").match(/^aryanzz-tube-(\d+)$/);
         const apk=(Array.isArray(release.assets)?release.assets:[]).find(asset=>asset.name==="aryanzz-tube.apk");
         if(match&&apk&&apk.browser_download_url){
           const versionCode=Number(match[1]);
           const digest=String(apk.digest||"").replace(/^sha256:/i,"").toLowerCase();
-          return json({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
+          if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
         }
       }
 
@@ -5868,7 +5882,7 @@ const workerHandler = {async fetch(request,env){
                 const digest = String(metadata.sha256 || "").trim().toLowerCase();
                 if (metadata.ok === true && Number(metadata.versionCode) === versionCode
                     && metadata.apkUrl === expectedApkUrl && /^[a-f0-9]{64}$/.test(digest)) {
-                  return json({
+                  return verifiedTubeRelease({
                     ok:true,available:true,versionCode,
                     versionName:String(metadata.versionName || ("ARYANZZ Tube 1.0." + versionCode)),
                     apkUrl:expectedApkUrl,downloadUrl:apkProxyUrl,sha256:digest,
@@ -5893,9 +5907,9 @@ const workerHandler = {async fetch(request,env){
                 const taggedRelease = await taggedResponse.json();
                 const taggedAsset = (Array.isArray(taggedRelease.assets) ? taggedRelease.assets : [])
                   .find(asset => asset.name === "aryanzz-tube.apk");
-                if (taggedRelease.tag_name === tag && taggedAsset?.browser_download_url) {
+                if (!taggedRelease.draft && !taggedRelease.prerelease && taggedRelease.tag_name === tag && taggedAsset?.browser_download_url) {
                   const digest = String(taggedAsset.digest || "").replace(/^sha256:/i, "").toLowerCase();
-                  return json({
+                  if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({
                     ok:true,available:true,versionCode,
                     versionName:String(taggedRelease.name || ("ARYANZZ Tube 1.0." + versionCode)),
                     apkUrl:taggedAsset.browser_download_url,downloadUrl:apkProxyUrl,
@@ -5915,7 +5929,7 @@ const workerHandler = {async fetch(request,env){
               headers:{"user-agent":"ARYANZZ-Tube-Update-Check"}
             });
             if (assetResponse.ok) {
-              return json({
+              return verifiedTubeRelease({
                 ok:true,available:true,versionCode,
                 versionName:"ARYANZZ Tube 1.0." + versionCode,
                 apkUrl:assetUrl,downloadUrl:apkProxyUrl,sha256:"",releaseNotes:"",publishedAt:null
@@ -5942,7 +5956,7 @@ const workerHandler = {async fetch(request,env){
       const titleMatch=entry.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       const publishedMatch=entry.match(/<published>([^<]+)<\/published>/i);
       const versionName=String(titleMatch?.[1]||("ARYANZZ Tube "+versionCode)).replace(/&amp;/g,"&").trim();
-      return json({
+      return verifiedTubeRelease({
         ok:true,available:true,versionCode,versionName,
         apkUrl:"https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-"+versionCode+"/aryanzz-tube.apk",
         downloadUrl:apkProxyUrl,sha256:"",releaseNotes:"",publishedAt:publishedMatch?.[1]||null

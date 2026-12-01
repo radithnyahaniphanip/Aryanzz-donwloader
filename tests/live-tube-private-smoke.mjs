@@ -10,9 +10,9 @@ assert.equal(landing.status, 200, "The homepage Tube shortcut must open its main
 assert.match(landing.headers.get("content-type") || "", /text\/html/i);
 assert.match(landing.headers.get("x-robots-tag") || "", /noindex/i);
 const html = await landing.text();
-assert.match(html, /tahap pengembangan dan perbaikan/i);
-assert.match(html, /Akses publik dan unduhan APK belum dibuka/i);
-assert.doesNotMatch(html, /api\/tube\/apk|downloadApk|github\.com\/.*releases\/download/i);
+assert.match(html, /Rilis APK baru belum tersedia/i);
+assert.match(html, /id="downloadApk" hidden/);
+assert.doesNotMatch(html, /href="\/api\/tube\/apk|github\.com\/.*releases\/download/i);
 
 for (const path of ["/youtube-app", "/youtube-app/"]) {
   const response = await request(path);
@@ -26,18 +26,21 @@ for (const path of ["/youtube-app", "/youtube-app/"]) {
 const noticeHead = await request("/youtube-app.html", "HEAD");
 assert.equal(noticeHead.status, 200);
 assert.match(noticeHead.headers.get("x-robots-tag") || "", /noindex/i);
-const apk = await request("/api/tube/apk");
-assert.equal(apk.status, 404, "The public APK endpoint must remain disabled");
-const apkBody = await apk.json();
-assert.equal(apkBody.available, false);
-assert.equal(apkBody.reason, "private_development");
-
-const update = await request("/api/tube/update");
-assert.equal(update.status, 200, "The update manifest should respond without exposing a download");
-const updateBody = await update.json();
-assert.equal(updateBody.available, false);
-assert.equal(updateBody.reason, "private_development");
-
-const apkHead = await request("/api/tube/apk", "HEAD");
-assert.equal(apkHead.status, 404, "HEAD must not reveal a public APK");
-console.log("ARYANZZ Tube maintenance landing, alias redirects, and private APK/update endpoints PASS");
+const publicMode=process.env.TUBE_EXPECT_PUBLIC==="true";
+const update=await request("/api/tube/update");
+assert.equal(update.status,200);
+const body=await update.json();
+if(!publicMode){
+ assert.equal(body.available,false);assert.equal(body.reason,"private_development");
+ const apk=await request("/api/tube/apk");assert.equal(apk.status,404);assert.equal((await apk.json()).reason,"private_development");
+ assert.equal((await request("/api/tube/apk","HEAD")).status,404);
+}else if(body.available===true){
+ assert.ok(Number.isSafeInteger(body.versionCode)&&body.versionCode>=1103);
+ assert.match(body.sha256,/^[a-f0-9]{64}$/);
+ const link=new URL(body.downloadUrl);
+ assert.equal(link.origin,new URL(base).origin);assert.equal(link.pathname,"/api/tube/apk");assert.equal(link.searchParams.get("version"),String(body.versionCode));
+ const apk=await request(link.pathname+link.search,"HEAD");assert.equal(apk.status,200);assert.match(apk.headers.get("content-type")||"",/android.package-archive/);
+}else{
+ assert.equal(body.reason,"no_stable_release");assert.equal((await request("/api/tube/apk","HEAD")).status,404);
+}
+console.log("ARYANZZ Tube release page and verified distribution PASS",publicMode?"production":"preview");
