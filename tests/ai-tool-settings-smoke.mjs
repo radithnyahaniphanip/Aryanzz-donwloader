@@ -84,7 +84,7 @@ assert.equal(personalSkillContext({...clean,activeSkills:[],customSkills:[{...cl
 assert.equal((await handlePersonalSkills(skillReq("POST",state,"https://other.test"),skillsEnv,guest)).status,403);
 assert.equal((await handlePersonalSkills(skillReq("GET"),skillsEnv,{id:"guest",role:"guest"})).status,401);
 assert.equal((await handlePersonalSkills(skillReq("POST",{...state,customSkills:[{...state.customSkills[0],instruction:"x".repeat(17000)}]}),skillsEnv,guest)).status,413);
-assert.ok(server.includes("readPersonalSkills(db,user.id)")&&server.includes("content:skillPreferences+text+context+fileContext"));
+assert.ok(server.includes("readPersonalSkills(db,user.id)")&&server.includes("content:skillPreferences+text+context+localTajwid+fileContext"));
 assert.ok(html.includes('id="aryAiPluginTabs"'));
 console.log("PASS personal skills: authenticated isolation, bounded input, no fake connector authorization, active preferences in chat");
 

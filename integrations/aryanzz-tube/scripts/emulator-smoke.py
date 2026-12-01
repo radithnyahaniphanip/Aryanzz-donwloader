@@ -345,62 +345,6 @@ def search(desc, query, submit_desc=None, expect=None):
     adb("shell", "pidof", "app.aryanzz.tube")
 
 
-def wait_for_activity(activity_name, timeout=15):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        state = adb("shell", "dumpsys", "activity", "activities").stdout
-        if activity_name in state:
-            return
-        time.sleep(0.5)
-    raise SystemExit("UI smoke failed: activity did not remain foreground: " + activity_name)
-
-
-def assert_player_chrome_hidden(forbidden):
-    visible = [normalize_text(value) for value in visible_texts()]
-    found = [value for value in forbidden if normalize_text(value) in visible]
-    if found:
-        raise SystemExit("UI smoke failed: app chrome leaked into player: "
-                         + repr(found) + " | visible=" + repr(visible[:80]))
-
-
-def run_native_anime_donghua_player_smoke():
-    adb("shell", "am", "start", "-W", "-n", "app.aryanzz.tube/.AnimePlayerActivity",
-        "--es", "stream_url",
-        "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-        "--es", "video_title", "Native player QA",
-        "--es", "mime_type", "video/mp4")
-    wait_for_activity("AnimePlayerActivity")
-    time.sleep(6)
-    assert_player_chrome_hidden([
-        "Anime & Donghua", "Native player QA", "Kecepatan", "Kualitas",
-        "Subtitle", "Coba lagi", "ARYANZZ PLAYER"
-    ])
-    # Media3 controls should disappear after the configured 2.2-second timeout.
-    time.sleep(2.5)
-    assert_player_chrome_hidden([
-        "Anime & Donghua", "Native player QA", "Kecepatan", "Kualitas",
-        "Subtitle", "Coba lagi", "ARYANZZ PLAYER"
-    ])
-    adb("shell", "input", "keyevent", "4")
-    wait_for_visible_text("Daftar Putar", 15)
-
-
-def run_official_youtube_player_smoke():
-    adb("shell", "am", "start", "-W", "-n", "app.aryanzz.tube/.PlayerActivity",
-        "--es", "video_id", "M7lc1UVf-VE",
-        "--es", "video_title", "Official player QA",
-        "--es", "video_channel", "YouTube")
-    wait_for_activity("PlayerActivity")
-    time.sleep(7)
-    assert_player_chrome_hidden([
-        "Mini player", "Catatan pribadi", "Kualitas", "Unduh offline",
-        "Video belum dapat diputar · coba lagi", "Official player QA",
-        "ARYANZZ  /  NOW PLAYING"
-    ])
-    adb("shell", "input", "keyevent", "4")
-    wait_for_visible_text("Daftar Putar", 15)
-
-
 adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
 wait_for_visible_text("Daftar Putar", 15)
@@ -499,7 +443,4 @@ assert_text("Pencarian Donghua")
 tap_text("Beranda")
 wait_for_visible_text("Daftar Putar", 15)
 
-run_native_anime_donghua_player_smoke()
-run_official_youtube_player_smoke()
-
-print("ARYANZZ Tube UI navigation, native Anime/Donghua player, official YouTube player and search smoke passed.")
+print("ARYANZZ Tube UI navigation and search smoke passed. Internal players are tested by same-signature instrumentation.")

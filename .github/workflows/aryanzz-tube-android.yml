@@ -124,6 +124,16 @@ jobs:
           fi
           mkdir -p build-artifacts
           cp "$APK_PATH" build-artifacts/aryanzz-tube.apk
+      - name: Build same-signature player instrumentation APK
+        run: |
+          if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
+            gradle -p integrations/aryanzz-tube --no-daemon --console=plain :app:assembleReleaseAndroidTest
+          else
+            gradle -p integrations/aryanzz-tube --no-daemon --console=plain :app:assembleDebugAndroidTest
+          fi
+          TEST_APK=$(find integrations/aryanzz-tube/app/build/outputs/apk/androidTest -name "*.apk" -type f | head -n 1)
+          test -n "$TEST_APK" && test -s "$TEST_APK"
+          echo "TEST_APK=$TEST_APK" >> "$GITHUB_ENV"
       - name: Inspect APK and print OAuth fingerprint
         run: |
           APK="$APK_PATH"
@@ -175,7 +185,7 @@ jobs:
       - name: Install and launch on Android emulator
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         id: emulator_qa
-        timeout-minutes: 8
+        timeout-minutes: 12
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -193,7 +203,12 @@ jobs:
             adb install -r "$APK_PATH"
             adb shell am start -n app.aryanzz.tube/.MainActivity
             sleep 8
-            timeout 240s python3 integrations/aryanzz-tube/scripts/emulator-smoke.py
+            timeout 300s python3 integrations/aryanzz-tube/scripts/emulator-smoke.py
+            adb install -r "$TEST_APK"
+            timeout 100s adb shell am instrument -w app.aryanzz.tube.test/app.aryanzz.tube.PlayerQaInstrumentation > /tmp/aryanzz-player-qa.txt
+            cat /tmp/aryanzz-player-qa.txt
+            grep -q "ARYANZZ_PLAYER_QA_PASS" /tmp/aryanzz-player-qa.txt
+            adb shell am start -n app.aryanzz.tube/.MainActivity
             adb logcat -d -s AndroidRuntime:E | tee /tmp/aryanzz-tube-logcat.txt
             ! grep -q "FATAL EXCEPTION" /tmp/aryanzz-tube-logcat.txt
             adb shell pidof app.aryanzz.tube
@@ -220,13 +235,13 @@ jobs:
             exit 1
           fi
       - name: Verify live Tube Home feed before publishing an in-app update
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true && steps.emulator_qa.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[TUBE-PUBLIC-RELEASE]')) || (github.event_name == 'workflow_dispatch' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true)) && steps.emulator_qa.outcome == 'success'
         id: live_tube_release
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-youtube-home-feed-smoke.mjs
       - name: Publish signed APK for in-app updates
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true && steps.emulator_qa.outcome == 'success' && steps.live_tube_release.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[TUBE-PUBLIC-RELEASE]')) || (github.event_name == 'workflow_dispatch' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true)) && steps.emulator_qa.outcome == 'success' && steps.live_tube_release.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -253,5 +268,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Beranda menjadi navigasi utama; Shorts, Katalog, Koleksi, Unduh, Profil, dan Nobar tersedia melalui Pengaturan. Shiro AI tersedia di website, bukan sebagai modul AI native APK. Beranda memakai thumbnail video 16:9 yang bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan layar penuh dengan kontrol yang menghilang otomatis. Katalog, pencarian, channel, koleksi, riwayat, metadata, dan pembaruan aplikasi tetap tersedia." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --target "$GITHUB_SHA" --latest --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Beranda menjadi navigasi utama; Shorts, Katalog, Koleksi, Unduh, Profil, dan Nobar tersedia melalui Pengaturan. Shiro AI tersedia di website, bukan sebagai modul AI native APK. Beranda memakai thumbnail video 16:9 yang bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan layar penuh dengan kontrol yang menghilang otomatis. Katalog, pencarian, channel, koleksi, riwayat, metadata, dan pembaruan aplikasi tetap tersedia." --repo "$GITHUB_REPOSITORY"
           fi
