@@ -559,8 +559,14 @@ public class AnimePlayerActivity extends Activity {
         super.onBackPressed();
     }
 
+    private boolean resumePlaybackOnStart;
+
     @Override protected void onStart() {
         super.onStart();
+        if (resumePlaybackOnStart && player != null) {
+            resumePlaybackOnStart = false;
+            player.play();
+        }
         progressHandler.removeCallbacks(progressTask);
         progressHandler.postDelayed(progressTask, 5000);
     }
@@ -569,8 +575,11 @@ public class AnimePlayerActivity extends Activity {
     protected void onStop() {
         progressHandler.removeCallbacks(progressTask);
         savePosition();
+        if (player != null) {
+            resumePlaybackOnStart = player.getPlayWhenReady();
+            player.pause();
+        }
         super.onStop();
-        if (player != null) player.pause();
     }
 
     @Override
