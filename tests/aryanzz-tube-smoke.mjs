@@ -331,7 +331,7 @@ assert.ok(player.includes("controls:1") && player.includes("iv_load_policy:3")
   && donghua.includes("toolbar.setVisibility(View.GONE)"),
   "Playback must use official controls only, center Shorts in a 9:16 viewport, hide custom player overlays and metadata, fit source ratios, and auto-hide native controls quickly");
 assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('secondaryReturnTab = "home";')
-  && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
+  && app.includes('private void openHome()') && tubePrimaryNavCode.includes('this::openHome'),
   "Back navigation must return feature pages to Home and clear active searches");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
