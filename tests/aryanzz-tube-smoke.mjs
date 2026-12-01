@@ -145,6 +145,19 @@ assert.ok(app.includes('PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.w
 assert.ok(app.includes("private JSONObject postJson(") && app.includes("private List<Video> parsePublicSearchVideos("), "Native Tube must POST to the public search API and parse its results");
 assert.ok(app.includes('searchPublicVideosPage(query, "")') && app.includes("parsedVideos = parsePublicSearchVideos(response);"), "Unified search must query paginated public YouTube results without requiring a Google login or embedded API key");
 assert.ok(app.includes('searchPublicVideos("video populer Indonesia")'), "Home must load public video recommendations without requiring login");
+assert.ok(app.includes("final int requestToken = ++searchRequestToken;")
+  && (app.match(/requestToken != searchRequestToken \|\| !query.equals\(activeSearchQuery\)/g) || []).length === 2
+  && app.includes("else if (!searchPaginationFailed) loadMoreSearchResults();")
+  && app.includes("Coba muat hasil lagi"), "Search requests must reject stale generations and stop automatic retries after pagination errors");
+assert.ok(app.includes("final int requestToken = ++shortsRequestToken;")
+  && app.includes("if (requestToken != shortsRequestToken) return;")
+  && app.includes("if (requestToken != shortsRequestToken || !pageToken.equals(shortsContinuation)) return;"),
+  "Shorts refresh and performance settings must invalidate old first-page and continuation responses");
+assert.ok(app.includes("final String requestedType = donghuaType;")
+  && app.includes("final String requestedSort = donghuaSort;")
+  && app.includes("for (DonghuaItem item : parsed) if (seen.add(item.id)) donghuaItems.add(item);")
+  && app.includes("donghuaError.isEmpty() ? \"Muat lainnya\" : \"Coba muat lagi\""),
+  "Catalogue requests must snapshot filters, deduplicate items and expose retry after page errors");
 const nativeSearchStart = app.indexOf("private void runSearch(String query)");
 const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchStart);
 assert.ok(nativeSearchStart >= 0 && nativeSearchEnd > nativeSearchStart, "Native search flow must exist");
@@ -216,7 +229,7 @@ assert.ok(app.includes('private String donghuaSort = "POPULARITY_DESC"')
   && app.includes('{"Trending", "TRENDING_DESC"}')
   && app.includes('{"Terbaru", "START_DATE_DESC"}')
   && app.includes('{"Update", "UPDATED_AT_DESC"}')
-  && app.includes('endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8")'),
+  && app.includes('endpoint += "&sort=" + URLEncoder.encode(requestedSort, "UTF-8")'),
   "Anime and Donghua catalogs must expose source-backed popularity, trending, newest and update sorting");
 
 const homeStart = app.indexOf("private void showHome()");

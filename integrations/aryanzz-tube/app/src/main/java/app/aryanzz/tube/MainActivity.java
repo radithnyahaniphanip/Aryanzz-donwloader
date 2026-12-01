@@ -118,6 +118,8 @@ public class MainActivity extends ComponentActivity {
     private String videoSearchContinuation = "";
     private String channelSearchContinuation = "";
     private boolean searchMoreLoading = false;
+    private int searchRequestToken = 0;
+    private boolean searchPaginationFailed = false;
     private final List<Video> homeVideos = new ArrayList<>();
     private final List<Video> shortsVideos = new ArrayList<>();
     private final Set<String> homeVideoIds = new HashSet<>();
@@ -130,6 +132,7 @@ public class MainActivity extends ComponentActivity {
     private boolean shortsLoading = false;
     private boolean shortsMoreLoading = false;
     private boolean shortsLoaded = false;
+    private int shortsRequestToken = 0;
     private static final String[] HOME_FALLBACK_QUERIES = new String[]{
             "podcast Indonesia full episode", "dokumenter Indonesia lengkap",
             "gameplay Indonesia full episode", "review gadget Indonesia lengkap",
@@ -588,7 +591,7 @@ public class MainActivity extends ComponentActivity {
             if (scrollY + view.getHeight() >= body.getHeight() - dp(520)) {
                 if ("home".equals(currentTab)) {
                     if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
-                    else loadMoreSearchResults();
+                    else if (!searchPaginationFailed) loadMoreSearchResults();
                 } else if ("shorts".equals(currentTab)) {
                     loadMoreShortsFeed();
                 }
@@ -629,6 +632,8 @@ public class MainActivity extends ComponentActivity {
 
     private void openHome() {
         if ("home".equals(currentTab) && !activeSearchQuery.isEmpty()) {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -667,6 +672,8 @@ public class MainActivity extends ComponentActivity {
         }
         String previousTab = currentTab;
         if ("home".equals(tab) && !"home".equals(previousTab)) {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -1022,7 +1029,11 @@ public class MainActivity extends ComponentActivity {
         } else if (!videoSearchContinuation.isEmpty() || !channelSearchContinuation.isEmpty()) {
             LinearLayout.LayoutParams moreLp = lp(-1, 42);
             moreLp.topMargin = dp(8);
-            body.addView(action("Muat hasil berikutnya", surface(), accent(), this::loadMoreSearchResults), moreLp);
+            String moreLabel = searchPaginationFailed ? "Coba muat hasil lagi" : "Muat hasil berikutnya";
+            body.addView(action(moreLabel, surface(), accent(), this::loadMoreSearchResults), moreLp);
+        }
+        if (searchPaginationFailed && !statusMessage.isEmpty()) {
+            notice("Halaman berikutnya belum tersedia", statusMessage);
         }
         if (channelResults.isEmpty() && videos.isEmpty()) {
             notice("Belum ada hasil", statusMessage.isEmpty()
@@ -1033,6 +1044,8 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams clearParams = lp(-1, 42);
         clearParams.topMargin = dp(8);
         body.addView(action("Hapus pencarian", surface(), accent(), () -> {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -1177,7 +1190,8 @@ public class MainActivity extends ComponentActivity {
         if (donghuaLoading && !donghuaItems.isEmpty()) {
             body.addView(label("Memuat judul berikutnya…", 11, secondaryText(), false), lp(-1, 34));
         } else if (donghuaHasMore && !donghuaItems.isEmpty()) {
-            body.addView(action("Muat lainnya", surface(), accent(),
+            if (!donghuaError.isEmpty()) notice("Halaman katalog belum tersedia", donghuaError);
+            body.addView(action(donghuaError.isEmpty() ? "Muat lainnya" : "Coba muat lagi", surface(), accent(),
                     () -> loadDonghuaCatalog(true)), lp(-1, 40));
         }
         if (!donghuaLoaded && !donghuaLoading) loadDonghuaCatalog(false);
@@ -1246,6 +1260,8 @@ public class MainActivity extends ComponentActivity {
         final int requestedPage = append ? donghuaPage + 1 : 1;
         final String query = donghuaQuery;
         final String genre = donghuaGenre;
+        final String requestedType = donghuaType;
+        final String requestedSort = donghuaSort;
         donghuaLoading = true;
         donghuaError = "";
         if (!append) {
@@ -1260,8 +1276,8 @@ public class MainActivity extends ComponentActivity {
             boolean hasMore = false;
             String error = "";
             try {
-                String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(donghuaType, "UTF-8") + "&page=" + requestedPage;
-                endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8");
+                String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(requestedType, "UTF-8") + "&page=" + requestedPage;
+                endpoint += "&sort=" + URLEncoder.encode(requestedSort, "UTF-8");
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
                 else if (!genre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(genre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
@@ -1281,14 +1297,18 @@ public class MainActivity extends ComponentActivity {
             final String finalError = error;
             main.post(() -> {
                 if (requestToken != donghuaRequestToken) return;
-                if (append) donghuaItems.addAll(parsed);
-                else {
-                    donghuaItems.clear();
-                    donghuaItems.addAll(parsed);
+                if (!finalError.isEmpty() && parsed.isEmpty()) {
+                    // Keep the page cursor on failure so the same page can be retried.
+                    donghuaError = finalError;
+                } else {
+                    if (!append) donghuaItems.clear();
+                    Set<String> seen = new HashSet<>();
+                    for (DonghuaItem item : donghuaItems) seen.add(item.id);
+                    for (DonghuaItem item : parsed) if (seen.add(item.id)) donghuaItems.add(item);
+                    donghuaPage = requestedPage;
+                    donghuaHasMore = nextHasMore;
+                    donghuaError = "";
                 }
-                if (!parsed.isEmpty()) donghuaPage = requestedPage;
-                donghuaHasMore = nextHasMore;
-                donghuaError = parsed.isEmpty() ? finalError : "";
                 donghuaLoading = false;
                 donghuaLoaded = true;
                 if ("donghua".equals(currentTab)) renderTab("donghua");
@@ -2046,7 +2066,12 @@ public class MainActivity extends ComponentActivity {
             studioMotionAnimator = null;
         }
         if (reduced) {
+            shortsRequestToken++;
             shortsVideos.clear();
+            shortsContinuation = "";
+            shortsLoading = false;
+            shortsMoreLoading = false;
+            shortsError = "Shorts dijeda dalam mode hemat data atau hemat baterai.";
             shortsLoaded = true;
         } else {
             shortsLoaded = false;
@@ -2939,6 +2964,8 @@ public class MainActivity extends ComponentActivity {
     private void submitSearch() {
         String query = searchInput == null ? "" : searchInput.getText().toString().trim();
         if (query.isEmpty()) {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -2955,6 +2982,8 @@ public class MainActivity extends ComponentActivity {
 
     private void runSearch(String query) {
         hideKeyboard();
+        final int requestToken = ++searchRequestToken;
+        searchPaginationFailed = false;
         activeSearchQuery = query;
         if (searchInput != null && !query.equals(searchInput.getText().toString())) searchInput.setText(query);
         videos.clear();
@@ -3014,7 +3043,7 @@ public class MainActivity extends ComponentActivity {
             final String finalVideoContinuation = nextVideo;
             final String finalChannelContinuation = nextChannel;
             main.post(() -> {
-                if (!query.equals(activeSearchQuery)) return;
+                if (requestToken != searchRequestToken || !query.equals(activeSearchQuery)) return;
                 videos.clear();
                 videos.addAll(videoResults);
                 channelResults.clear();
@@ -3037,6 +3066,8 @@ public class MainActivity extends ComponentActivity {
         if (searchMoreLoading || searchLoading) return;
         final String query = activeSearchQuery;
         if (query.isEmpty()) return;
+        final int requestToken = searchRequestToken;
+        searchPaginationFailed = false;
         final String videoToken = videoSearchContinuation;
         final String channelToken = channelSearchContinuation;
         if (videoToken.isEmpty() && channelToken.isEmpty()) return;
@@ -3082,7 +3113,7 @@ public class MainActivity extends ComponentActivity {
             final String finalVideoError = videoError;
             final String finalChannelError = channelError;
             main.post(() -> {
-                if (!query.equals(activeSearchQuery)) return;
+                if (requestToken != searchRequestToken || !query.equals(activeSearchQuery)) return;
                 for (Video item : videoPage) {
                     boolean exists = false;
                     for (Video current : videos) if (current.id.equals(item.id)) { exists = true; break; }
@@ -3096,9 +3127,9 @@ public class MainActivity extends ComponentActivity {
                 videoSearchContinuation = finalVideoToken;
                 channelSearchContinuation = finalChannelToken;
                 searchMoreLoading = false;
-                if (!finalVideoError.isEmpty() || !finalChannelError.isEmpty()) {
-                    statusMessage = !finalChannelError.isEmpty() ? finalChannelError : finalVideoError;
-                }
+                searchPaginationFailed = !finalVideoError.isEmpty() || !finalChannelError.isEmpty();
+                statusMessage = searchPaginationFailed
+                        ? (!finalChannelError.isEmpty() ? finalChannelError : finalVideoError) : "";
                 if (targetTab.equals(currentTab) && "home".equals(currentTab)) {
                     renderTab("home");
                     if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
@@ -3119,6 +3150,8 @@ public class MainActivity extends ComponentActivity {
         }
         homeContinuation = "";
         homeFallbackQueryIndex = 0;
+        shortsRequestToken++;
+        shortsLoading = false;
         shortsVideos.clear();
         shortsContinuation = "";
         shortsError = "";
@@ -3287,6 +3320,7 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         if (shortsLoading || shortsLoaded) return;
+        final int requestToken = ++shortsRequestToken;
         shortsLoading = true;
         shortsError = "";
         io.execute(() -> {
@@ -3314,9 +3348,12 @@ public class MainActivity extends ComponentActivity {
             android.util.Log.i("ARYANZZ_HOME", "Shorts results after duration filter=" + results.size()
                     + " candidates=" + parsed.size());
             main.post(() -> {
-                shortsVideos.clear();
-                shortsVideos.addAll(results);
-                shortsContinuation = finalContinuation;
+                if (requestToken != shortsRequestToken) return;
+                if (finalError.isEmpty() || !results.isEmpty()) {
+                    shortsVideos.clear();
+                    shortsVideos.addAll(results);
+                }
+                if (finalError.isEmpty() || !results.isEmpty()) shortsContinuation = finalContinuation;
                 shortsError = finalError;
                 shortsLoading = false;
                 shortsLoaded = true;
@@ -3326,7 +3363,8 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void loadMoreShortsFeed() {
-        if (shortsMoreLoading || shortsContinuation.isEmpty()) return;
+        if (shortsLoading || shortsMoreLoading || shortsContinuation.isEmpty()) return;
+        final int requestToken = shortsRequestToken;
         final String pageToken = shortsContinuation;
         final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
         shortsMoreLoading = true;
@@ -3352,10 +3390,7 @@ public class MainActivity extends ComponentActivity {
             final String finalContinuation = nextContinuation;
             final String finalError = errorMessage;
             main.post(() -> {
-                if (!pageToken.equals(shortsContinuation)) {
-                    shortsMoreLoading = false;
-                    return;
-                }
+                if (requestToken != shortsRequestToken || !pageToken.equals(shortsContinuation)) return;
                 Set<String> seen = new HashSet<>();
                 for (Video current : shortsVideos) if (current != null && current.id != null) seen.add(current.id);
                 for (Video video : results) {
