@@ -202,16 +202,23 @@ jobs:
         run: |
           echo "## Emulator QA warning" >> "$GITHUB_STEP_SUMMARY"
           echo "The hosted Android emulator booted and installed the APK, but its UI smoke check did not pass. Review the workflow log before publishing." >> "$GITHUB_STEP_SUMMARY"
-          echo "The APK passed source/privacy checks, signing verification, package inspection, and artifact upload; a physical-device launch check is still recommended." >> "$GITHUB_STEP_SUMMARY"
+          echo "The APK passed source/privacy checks, signing verification and package inspection. Artifacts are retained only for private repositories. Physical-device QA remains recommended." >> "$GITHUB_STEP_SUMMARY"
           echo "Production release publication was withheld because emulator QA did not pass." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify private preview YouTube Home feed, search and release privacy
-        if: github.event_name == 'pull_request' && steps.emulator_qa.outcome == 'success'
+        if: github.event_name == 'pull_request' && !cancelled()
         env:
           WORKER_URL: https://fix-aryanzz-tube-private-clean-player-202611-aryanzz-donwloader.aryanz.workers.dev
         run: |
           # Validate the PR preview only. This never deploys to production or publishes an APK.
           node tests/live-youtube-home-feed-smoke.mjs
           node tests/live-tube-private-smoke.mjs
+      - name: Require successful emulator QA before approval
+        if: "!cancelled() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')"
+        run: |
+          if [ "${{ steps.emulator_qa.outcome }}" != "success" ]; then
+            echo "::error::Android emulator QA did not pass; APK is not release-ready."
+            exit 1
+          fi
       - name: Verify live Tube Home feed before publishing an in-app update
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ARYANZZ_TUBE_PUBLIC_RELEASE == 'true' && inputs.confirm_public_release == true && steps.emulator_qa.outcome == 'success'
         id: live_tube_release
@@ -237,7 +244,7 @@ jobs:
             --arg versionName "ARYANZZ Tube $VERSION_NAME" \
             --arg apkUrl "$APK_URL" \
             --arg sha256 "$SHA256" \
-            --arg releaseNotes "Version-Code: $VERSION_CODE - Navigasi utama menyediakan Beranda, Shorts, Katalog, Simpan Video, Video Download, dan Profil secara terpisah; Pengaturan berada di ikon gear. Shiro AI tidak termasuk dalam aplikasi. Beranda memakai thumbnail video 16:9 yang bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan layar penuh dengan kontrol yang menghilang otomatis. Katalog, pencarian, channel, koleksi, riwayat, metadata, dan pembaruan aplikasi tetap tersedia." \
+            --arg releaseNotes "Version-Code: $VERSION_CODE - Beranda menjadi navigasi utama; Shorts, Katalog, Koleksi, Unduh, Profil, dan Nobar tersedia melalui Pengaturan. Shiro AI tersedia di website, bukan sebagai modul AI native APK. Beranda memakai thumbnail video 16:9 yang bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan layar penuh dengan kontrol yang menghilang otomatis. Katalog, pencarian, channel, koleksi, riwayat, metadata, dan pembaruan aplikasi tetap tersedia." \
             --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --argjson versionCode "$VERSION_CODE" \
             '{ok:true,available:true,versionCode:$versionCode,versionName:$versionName,apkUrl:$apkUrl,sha256:$sha256,releaseNotes:$releaseNotes,publishedAt:$publishedAt}' \
@@ -246,5 +253,5 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Navigasi utama menyediakan Beranda, Shorts, Katalog, Simpan Video, Video Download, dan Profil secara terpisah; Pengaturan berada di ikon gear. Shiro AI tidak termasuk dalam aplikasi. Beranda memakai thumbnail video 16:9 yang bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan layar penuh dengan kontrol yang menghilang otomatis. Katalog, pencarian, channel, koleksi, riwayat, metadata, dan pembaruan aplikasi tetap tersedia." --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "$APK_PATH" build-artifacts/aryanzz-tube-update.json --title "ARYANZZ Tube $VERSION_NAME" --notes "Version-Code: $VERSION_CODE - Beranda menjadi navigasi utama; Shorts, Katalog, Koleksi, Unduh, Profil, dan Nobar tersedia melalui Pengaturan. Shiro AI tersedia di website, bukan sebagai modul AI native APK. Beranda memakai thumbnail video 16:9 yang bersih tanpa badge atau overlay ARYANZZ. Pemutar video panjang, Shorts, Anime, dan Donghua mengutamakan layar penuh dengan kontrol yang menghilang otomatis. Katalog, pencarian, channel, koleksi, riwayat, metadata, dan pembaruan aplikasi tetap tersedia." --repo "$GITHUB_REPOSITORY"
           fi

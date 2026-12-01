@@ -88,7 +88,9 @@ assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(gradle.includes('storeType "JKS"'), "Release signing must explicitly use the JKS upload keystore format");
 assert.ok(!workflow.includes("ANDROID_I_WANT_MY_TCG") && workflow.includes("disable-linux-hw-accel: false") && workflow.includes("emulator-boot-timeout: 360"), "CI emulator must use host hardware acceleration and a longer boot window");
-assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI must publish a signed build with an explicit QA warning if the hosted emulator is unavailable");
+assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI records emulator diagnostics without claiming a public release");
+assert.ok(workflow.includes("Require successful emulator QA before approval") && workflow.includes("APK is not release-ready."), "Emulator failures must cause the final approval gate to fail");
+assert.ok(workflow.includes("if: github.event_name == 'pull_request' && !cancelled()"), "Preview checks must not be skipped solely because emulator QA failed");
 assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.indexOf("Publish signed APK for in-app updates"), "A production APK must pass emulator launch QA before it is published");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
 assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "Private-repository APK artifacts are staged before emulator QA");
