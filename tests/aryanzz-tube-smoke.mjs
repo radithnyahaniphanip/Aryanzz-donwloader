@@ -210,16 +210,26 @@ const searchStart = app.indexOf("private void runSearch(String query)");
 const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
-assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
-assert.ok(homeCode.includes("addHomeFallbackWebView()") && homeCode.includes("Pemutar tautan cadangan"),
-  "The pasted-link player must appear only as a Home fallback when the public long-form feed is empty");
+assert.ok(homeCode.includes("addHomeFallbackWebView()") && !homeCode.includes("addFeaturedVideo(")
+  && !homeCode.includes("addHomeVideoList(") && !homeCode.includes("shortsVideos")
+  && !homeCode.includes("addShortsCarousel"),
+  "During the update, Home must use the simple inline player and playlist as its primary surface");
 assert.ok(app.includes("private void addHomeFallbackWebView()") && app.includes("readHomePlayerAsset()")
   && app.includes("loadDataWithBaseURL(") && app.includes("clearHomeFallbackWebView()")
-  && app.includes("homeFallbackVideosJson()") && app.includes("view.evaluateJavascript(script, null)"),
-  "The fallback HTML must load as a local app asset, receive native video data, and be cleaned up when leaving Home");
+  && app.includes("homeFallbackVideosJson()") && app.includes("private void syncHomeFallbackVideos()")
+  && app.includes("homeFallbackWebView.evaluateJavascript(script, null)")
+  && app.includes("syncHomeFallbackVideos();"),
+  "The fallback HTML must load as a local app asset, receive native feed updates without rebuilding the playing WebView, and be cleaned up when leaving Home");
 assert.ok(app.includes('"aryanzztube".equalsIgnoreCase(uri.getScheme())')
   && app.includes('"refresh".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::refreshHomeFeed"),
   "The player refresh control must safely route back to the native Home feed");
+assert.ok(app.includes("showHomeFallbackFullscreen") && app.includes("hideHomeFallbackFullscreen")
+  && app.includes("onShowCustomView(View view, CustomViewCallback callback)")
+  && app.includes("if (homeFallbackFullscreenView != null)"),
+  "The temporary YouTube player must support the official fullscreen callback and Android Back exit");
+assert.ok(app.includes("boolean temporaryPlayerHome = \"home\".equals(tab) && activeSearchQuery.isEmpty()")
+  && app.includes("searchRow.setVisibility(View.GONE)") && app.includes("headerDivider.setVisibility(View.GONE)"),
+  "The temporary player home must hide the duplicate title-search row while retaining native app navigation");
 assert.ok(app.includes('settings.setAllowFileAccess(false)') && app.includes('settings.setAllowContentAccess(false)')
   && app.includes('settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)')
   && app.includes('"aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost())'),
