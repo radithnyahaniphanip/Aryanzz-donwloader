@@ -178,15 +178,23 @@ assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remov
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
+const tubeSettingsMenuStart = app.indexOf("private void showSettings()");
+const tubeSettingsMenuEnd = app.indexOf("private void showModePreview", tubeSettingsMenuStart);
+const tubeSettingsMenuCode = app.slice(tubeSettingsMenuStart, tubeSettingsMenuEnd);
 assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
-  && app.includes('addNavItem("shorts", "▣", "Shorts")')
-  && app.includes('addNavItem("donghua", "◈", "Katalog")')
-  && app.includes('addNavItem("library", "▤", "Simpan")')
-  && app.includes('addNavItem("downloads", "⇩", "Unduh")')
-  && app.includes('addNavItem("profile", "◉", "Profil")')
+  && !app.includes('addNavItem("shorts", "▣", "Shorts")')
+  && !app.includes('addNavItem("donghua", "◈", "Katalog")')
+  && !app.includes('addNavItem("library", "▤", "Simpan")')
+  && !app.includes('addNavItem("downloads", "⇩", "Unduh")')
+  && !app.includes('addNavItem("profile", "◉", "Profil")')
   && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
-  && app.includes('private void showDownloads()'),
-  "All six primary destinations must be separate bottom-navigation entries");
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "▤", "Koleksi"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "⇩", "Unduh"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowThree, "◉", "Profil"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowThree, "◌", "Nobar"'),
+  "Only Beranda must remain in primary navigation; secondary destinations must be reachable from Settings");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
 assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&

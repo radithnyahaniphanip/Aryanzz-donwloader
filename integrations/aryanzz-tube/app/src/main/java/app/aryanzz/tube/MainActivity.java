@@ -613,13 +613,8 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
-        // Give every primary destination its own stable navigation entry.
+        // Keep only Beranda in primary navigation; secondary destinations live in Settings.
         addNavItem("home", "⌂", "Beranda");
-        addNavItem("shorts", "▣", "Shorts");
-        addNavItem("donghua", "◈", "Katalog");
-        addNavItem("library", "▤", "Simpan");
-        addNavItem("downloads", "⇩", "Unduh");
-        addNavItem("profile", "◉", "Profil");
     }
 
     private void showTopMenu() {
@@ -673,7 +668,7 @@ public class MainActivity extends ComponentActivity {
                 renderTab(tab);
             }
         });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(124), -1);
         params.setMargins(dp(2), 0, dp(2), 0);
         nav.addView(item, params);
     }
@@ -1917,6 +1912,25 @@ public class MainActivity extends ComponentActivity {
 
     private void showSettings() {
         sectionTitle("Pengaturan", null);
+        sectionTitle("Menu aplikasi", null);
+        LinearLayout menuRowOne = row();
+        addHubTile(menuRowOne, "▣", "Shorts", () -> openSecondaryTab("shorts"));
+        addHubTile(menuRowOne, "◈", "Katalog", () -> openSecondaryTab("donghua"));
+        addHubRow(menuRowOne, 10);
+
+        LinearLayout menuRowTwo = row();
+        addHubTile(menuRowTwo, "▤", "Koleksi", () -> {
+            libraryMode = "saved";
+            openSecondaryTab("library");
+        });
+        addHubTile(menuRowTwo, "⇩", "Unduh", () -> openSecondaryTab("downloads"));
+        addHubRow(menuRowTwo, 10);
+
+        LinearLayout menuRowThree = row();
+        addHubTile(menuRowThree, "◉", "Profil", () -> openSecondaryTab("profile"));
+        addHubTile(menuRowThree, "◌", "Nobar", () ->
+                startActivity(new Intent(this, WatchPartyActivity.class)));
+        addHubRow(menuRowThree, 16);
         sectionTitle("Tampilan · Tema", null);
         LinearLayout themes = row();
         String currentTheme = prefs.getString("theme", "dark");

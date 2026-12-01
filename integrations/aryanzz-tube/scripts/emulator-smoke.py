@@ -406,8 +406,10 @@ assert_text("Beranda")
 wait_for_visible_text("Daftar Putar", 15)
 assert_text("Putar")
 
-# Every primary destination is independently reachable from the bottom navigation.
-for item in ["Beranda", "Shorts", "Katalog", "Simpan", "Unduh", "Profil"]:
+# Only Beranda stays in primary navigation; secondary destinations are in Settings.
+tap_desc("Pengaturan")
+assert_text("Pengaturan")
+for item in ["Shorts", "Katalog", "Koleksi", "Unduh", "Profil", "Nobar"]:
     assert_text(item)
 
 tap_text("Shorts")
@@ -415,6 +417,7 @@ wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
 back_to("Daftar Putar")
 
+tap_desc("Pengaturan")
 tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
@@ -428,16 +431,19 @@ search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog", e
 print("Skipping live Donghua result assertion; production API readiness is verified separately.")
 back_to("Daftar Putar")
 
-tap_text("Simpan")
+tap_desc("Pengaturan")
+tap_text("Koleksi")
 assert_text("Koleksi")
 assert_text("Tersimpan")
 back_to("Daftar Putar")
 
+tap_desc("Pengaturan")
 tap_text("Unduh")
 assert_text("Video Download")
 assert_text("Buka pengelola unduhan")
 back_to("Daftar Putar")
 
+tap_desc("Pengaturan")
 tap_text("Profil")
 assert_text("Profil")
 assert_text("Masuk")
@@ -468,14 +474,7 @@ wait_for_visible_text("Daftar Putar")
 print("Skipping live Home network assertion in emulator QA; the release workflow verifies feed, metadata, thumbnails and pagination after deployment.")
 
 # Shorts has its own page and Back returns to the long-form Home feed.
-width, height = display_size()
-for _ in range(4):
-    if has_visible_text("Shorts"):
-        break
-    chip_y = int(height * 0.26)
-    adb("shell", "input", "swipe", str(int(width * 0.88)), str(chip_y),
-        str(int(width * 0.18)), str(chip_y), "350")
-    time.sleep(0.6)
+tap_desc("Pengaturan")
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
