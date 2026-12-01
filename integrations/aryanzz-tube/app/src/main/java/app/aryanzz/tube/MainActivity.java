@@ -940,6 +940,18 @@ public class MainActivity extends ComponentActivity {
                         main.post(MainActivity.this::requestHomeFallbackMore);
                         return true;
                     }
+                    if ("search".equalsIgnoreCase(uri.getHost())) {
+                        main.post(() -> {
+                            if (searchRow != null) searchRow.setVisibility(View.VISIBLE);
+                            if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
+                            if (searchInput != null) {
+                                searchInput.requestFocus();
+                                InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                                if (manager != null) manager.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
+                            }
+                        });
+                        return true;
+                    }
                 }
                 return !("https".equalsIgnoreCase(uri.getScheme())
                         && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost()));
