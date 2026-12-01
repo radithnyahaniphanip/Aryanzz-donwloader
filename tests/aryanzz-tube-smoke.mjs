@@ -152,12 +152,12 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
-  && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
+assert.ok(app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
   && app.includes("SwipeRefreshLayout") && app.includes("refreshHomeFeed()")
   && app.includes("homeRequestToken") && app.includes("scrollY + view.getHeight()")
+  && app.includes("loadHomeFeedPage(true)") && app.includes("homeFallbackVideosJson()")
   && !app.includes('action("Muat ulang beranda"'),
-  "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
+  "Home must retain its long-form feed and refresh/pagination pipeline while displaying the temporary player-first layout");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("private void addHomeVideoList(List<Video> list)")
   && app.includes("private void addFeaturedVideo(Video video)") && !app.includes("PILIHAN ARYANZZ")
   && !app.includes("durationBadge"), "Home videos must use clean full-width thumbnails without ARYANZZ badges or overlay clutter");
