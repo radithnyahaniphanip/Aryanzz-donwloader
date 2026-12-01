@@ -304,7 +304,9 @@ assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
-assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), this::openHome)')
+assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), () -> nav.performClick())')
+  && tubePrimaryNavCode.includes('nav.setContentDescription("Beranda")')
+  && tubePrimaryNavCode.includes('nav.setOnClickListener(v -> openHome())')
   && tubePrimaryNavCode.includes('homeButton.setContentDescription("Beranda")')
   && !tubePrimaryNavCode.includes("addNavItem(")
   && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
