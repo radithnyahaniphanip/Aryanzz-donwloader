@@ -12,8 +12,10 @@ assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("/api/scrapr/y
  "The public downloader must not expose a separate Railway MP4 server panel");
 assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])'));
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
-assert.ok(ui.includes("Video YouTube dikenali")&&ui.includes("actual!==expected")&&ui.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
- "No-stream fallback stays honest and MP4 output is validated before download");
+assert.ok(ui.includes("Video YouTube dikenali")&&ui.includes("async function inspectMp4Blob")&&
+ ui.includes("Math.abs(dimensions.height-expectedHeight)>3")&&
+ ui.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
+ "No-stream fallback stays honest and MP4 output is validated against the actual file dimensions");
 assert.ok(!html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'),"Apify API integration remains available without a tool-grid card");
 assert.ok(html.includes('/apify-catalog.js?v=__ARYANZZ_VERSION__'));
 assert.ok(apify.includes('method:"HEAD"')===false,"Apify catalog does not require expensive media probes");
