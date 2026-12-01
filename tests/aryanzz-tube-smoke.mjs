@@ -181,18 +181,16 @@ assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remov
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
+const tubePrimaryNavStart = app.indexOf("private void buildNav()");
+const tubePrimaryNavEnd = app.indexOf("private void showTopMenu()", tubePrimaryNavStart);
+const tubePrimaryNavCode = app.slice(tubePrimaryNavStart, tubePrimaryNavEnd);
 const tubeSettingsMenuStart = app.indexOf("private void showSettings()");
 const tubeSettingsMenuEnd = app.indexOf("private void showModePreview", tubeSettingsMenuStart);
 const tubeSettingsMenuCode = app.slice(tubeSettingsMenuStart, tubeSettingsMenuEnd);
-assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
-  && !app.includes('addNavItem("shorts", "▣", "Shorts")')
-  && !app.includes('addNavItem("donghua", "◈", "Katalog")')
-  && !app.includes('addNavItem("library", "▤", "Simpan")')
-  && !app.includes('addNavItem("downloads", "⇩", "Unduh")')
-  && !app.includes('addNavItem("profile", "◉", "Profil")')
+assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), this::openHome)')
+  && tubePrimaryNavCode.includes('homeButton.setContentDescription("Beranda")')
+  && !tubePrimaryNavCode.includes("addNavItem(")
   && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
-  && app.includes('if ("home".equals(tab)) openHome();')
-  && app.includes("t.setOnClickListener(v -> {")
   && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
   && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')
   && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "▤", "Koleksi"')
@@ -304,12 +302,9 @@ assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
-assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
-  && !app.includes('addNavItem("shorts", "▣", "Shorts")')
-  && !app.includes('addNavItem("donghua", "◈", "Katalog")')
-  && !app.includes('addNavItem("library", "▤", "Simpan")')
-  && !app.includes('addNavItem("downloads", "⇩", "Unduh")')
-  && !app.includes('addNavItem("profile", "◉", "Profil")')
+assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), this::openHome)')
+  && tubePrimaryNavCode.includes('homeButton.setContentDescription("Beranda")')
+  && !tubePrimaryNavCode.includes("addNavItem(")
   && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
   && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
   && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')

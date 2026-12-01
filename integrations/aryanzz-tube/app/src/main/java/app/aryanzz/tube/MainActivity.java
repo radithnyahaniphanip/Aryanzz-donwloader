@@ -614,7 +614,9 @@ public class MainActivity extends ComponentActivity {
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
         // Keep only Beranda in primary navigation; secondary destinations live in Settings.
-        addNavItem("home", "⌂", "Beranda");
+        TextView homeButton = action("⌂  Beranda", CARD_ALT, accent(), this::openHome);
+        homeButton.setContentDescription("Beranda");
+        nav.addView(homeButton, new LinearLayout.LayoutParams(dp(150), -1));
     }
 
     private void showTopMenu() {
@@ -640,43 +642,6 @@ public class MainActivity extends ComponentActivity {
         secondaryReturnTab = ("settings".equals(origin) || "home".equals(origin) || "hub".equals(origin))
                 ? origin : "home";
         renderTab(tab);
-    }
-
-    private void addNavItem(String tab, String icon, String title) {
-        boolean selected = currentTab.equals(tab);
-        LinearLayout item = column();
-        item.setGravity(Gravity.CENTER);
-        item.setPadding(0, dp(3), 0, dp(2));
-        item.setBackground(selected ? shape(CARD_ALT, 0, 12) : new ColorDrawable(Color.TRANSPARENT));
-        TextView i = label(icon, 17, selected ? accent() : secondaryText(), true);
-        i.setGravity(Gravity.CENTER);
-        TextView t = label(title, 9, selected ? accent() : secondaryText(), true);
-        t.setGravity(Gravity.CENTER);
-        item.addView(i);
-        item.addView(t);
-        t.setClickable(true);
-        t.setFocusable(true);
-        t.setOnClickListener(v -> {
-            if ("home".equals(tab)) openHome();
-            else item.performClick();
-        });
-        item.setClickable(true);
-        item.setFocusable(true);
-        item.setContentDescription(title);
-        item.setOnClickListener(v -> {
-            if ("home".equals(tab)) openHome();
-            else if ("library".equals(tab)) {
-                libraryMode = "saved";
-                renderTab("library");
-            } else if ("shorts".equals(tab) || "donghua".equals(tab)) {
-                openSecondaryTab(tab);
-            } else {
-                renderTab(tab);
-            }
-        });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(124), -1);
-        params.setMargins(dp(2), 0, dp(2), 0);
-        nav.addView(item, params);
     }
 
     private void updateHeaderForTab(String tab) {
