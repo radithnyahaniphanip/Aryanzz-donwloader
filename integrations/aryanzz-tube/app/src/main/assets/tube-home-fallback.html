@@ -90,7 +90,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-s
       const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null");
       if(Array.isArray(saved)){
         const clean=saved.filter(v=>v&&validId(v.id)).map(v=>({id:String(v.id),title:String(v.title||("Video ("+v.id+")")).slice(0,180)}));
-        return clean.length?clean:defaultVideos.slice();
+        return clean;
       }
     }catch(_){}
     return defaultVideos.slice();
@@ -111,7 +111,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-s
     if(validId(trimmed))return trimmed;
     try{
       const parsed=new URL(trimmed);
-      const host=parsed.hostname.toLowerCase().replace(/^www\\./,"");
+      const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
       let id="";
       if(host==="youtu.be")id=parsed.pathname.split("/").filter(Boolean)[0]||"";
       else if(host==="youtube.com"||host.endsWith(".youtube.com")){
