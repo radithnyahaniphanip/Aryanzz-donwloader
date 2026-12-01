@@ -154,6 +154,7 @@ public class MainActivity extends ComponentActivity {
     private String donghuaError = "";
     private EditText donghuaSearchInput;
     private ScrollView mainScroll;
+    private WebView homeFallbackWebView;
     private final List<Video> historyVideos = new ArrayList<>();
     private String libraryMode = "saved";
 
@@ -704,6 +705,7 @@ public class MainActivity extends ComponentActivity {
         }
         currentTab = tab;
         if (body == null) return;
+        clearHomeFallbackWebView();
         body.removeAllViews();
         buildNav();
         updateHeaderForTab(tab);
@@ -803,6 +805,8 @@ public class MainActivity extends ComponentActivity {
                     ? "Periksa koneksi atau muat ulang beranda."
                     : statusMessage);
             body.addView(label("Tarik ke bawah untuk memuat ulang.", 11, secondaryText(), false), lp(-1, 30));
+            sectionTitle("Pemutar tautan cadangan", "Tempel tautan YouTube jika rekomendasi beranda belum tersedia.");
+            addHomeFallbackWebView();
         }
 
         if (homeVideos.size() > 1) {
@@ -811,6 +815,81 @@ public class MainActivity extends ComponentActivity {
         }
         if (homeMoreLoading) {
             body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+        }
+    }
+
+    private void clearHomeFallbackWebView() {
+        WebView old = homeFallbackWebView;
+        homeFallbackWebView = null;
+        if (old == null) return;
+        try {
+            old.stopLoading();
+            old.loadUrl("about:blank");
+            old.setWebChromeClient(null);
+            old.setWebViewClient(null);
+            old.removeAllViews();
+            old.destroy();
+        } catch (Exception ignored) {}
+    }
+
+    private String readHomeFallbackAsset() {
+        StringBuilder html = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                getAssets().open("tube-home-fallback.html"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) html.append(line).append('\n');
+        } catch (Exception error) {
+            throw new IllegalStateException("Pemutar tautan cadangan tidak dapat dibaca.", error);
+        }
+        return html.toString();
+    }
+
+    private void addHomeFallbackWebView() {
+        WebView fallback = new WebView(this);
+        homeFallbackWebView = fallback;
+        fallback.setBackgroundColor(Color.rgb(5, 5, 7));
+        fallback.setVerticalScrollBarEnabled(false);
+        fallback.setHorizontalScrollBarEnabled(false);
+        fallback.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        WebSettings settings = fallback.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.setSafeBrowsingEnabled(true);
+
+        android.webkit.CookieManager cookies = android.webkit.CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(fallback, true);
+        fallback.setWebChromeClient(new WebChromeClient());
+        fallback.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                if (!request.isForMainFrame()) return false;
+                Uri uri = request.getUrl();
+                if ("about".equalsIgnoreCase(uri.getScheme())) return false;
+                return !("https".equalsIgnoreCase(uri.getScheme())
+                        && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost()));
+            }
+        });
+
+        body.addView(fallback, lp(-1, dp(650)));
+        try {
+            String html = readHomeFallbackAsset();
+            fallback.loadDataWithBaseURL(
+                    "https://aryanzz-donwloader.aryanz.workers.dev/tube-home-fallback/",
+                    html, "text/html", "UTF-8", null);
+        } catch (Exception error) {
+            clearHomeFallbackWebView();
+            notice("Pemutar cadangan belum tersedia", safeMessage(error));
         }
     }
 
@@ -4155,6 +4234,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        clearHomeFallbackWebView();
         super.onDestroy();
         if (studioMotionAnimator != null) studioMotionAnimator.cancel();
         io.shutdownNow();
