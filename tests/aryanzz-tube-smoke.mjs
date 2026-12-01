@@ -300,13 +300,18 @@ assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
 assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
-  && app.includes('addNavItem("shorts", "▣", "Shorts")')
-  && app.includes('addNavItem("donghua", "◈", "Katalog")')
-  && app.includes('addNavItem("library", "▤", "Simpan")')
-  && app.includes('addNavItem("downloads", "⇩", "Unduh")')
-  && app.includes('addNavItem("profile", "◉", "Profil")')
-  && app.includes('settingsMenuButton.setContentDescription("Pengaturan")'),
-  "Primary destinations must have separate bottom-navigation entries, with settings kept separate");
+  && !app.includes('addNavItem("shorts", "▣", "Shorts")')
+  && !app.includes('addNavItem("donghua", "◈", "Katalog")')
+  && !app.includes('addNavItem("library", "▤", "Simpan")')
+  && !app.includes('addNavItem("downloads", "⇩", "Unduh")')
+  && !app.includes('addNavItem("profile", "◉", "Profil")')
+  && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "▤", "Koleksi"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "⇩", "Unduh"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowThree, "◉", "Profil"'),
+  "Only Beranda stays in the primary bottom navigation; secondary destinations live in Settings");
 assert.ok(app.includes("int tileWidth = Math.max(dp(120), (contentWidth - gap) / 2)")
   && app.includes("tileWidth * 16f / 9f") && app.includes("i += 2"),
   "Shorts catalogue must use compact two-column 9:16 cards instead of full-width oversized posters");
@@ -471,7 +476,7 @@ assert.ok(donghua.includes('getBooleanExtra("official_provider_page", false)') &
 assert.ok(donghua.includes("private void syncRoomTick()") && donghua.includes("readVideoStateScript") && donghua.includes("applyVideoStateScript"),
   "Nobar may synchronize only the HTML5 player state exposed by the official provider page");
 
-assert.ok(app.includes('addNavItem("donghua", "◈", "Katalog")') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from the direct Katalog navigation item");
+assert.ok(tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from the Katalog tile in Settings");
 assert.ok(privacy.includes("4A. Anime & Donghua"), "Privacy policy must disclose the native Anime and Donghua catalogue");
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
@@ -518,11 +523,11 @@ assert.ok(player.includes("onPictureInPictureModeChanged") &&
   "Player must keep manual Mini player support without automatically entering PiP when leaving the app or clearing Recents");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('addNavItem("donghua", "◈", "Katalog")') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must be accessible from direct bottom navigation");
+assert.ok(tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must be accessible from the Settings menu");
 assert.ok(app.includes("private void addHubTile(LinearLayout row, String glyph, String title, Runnable run)")
   && app.includes("private void addHubRow(LinearLayout row, int topMargin)")
   && !app.includes("Anime & episode") && !app.includes("Tersimpan & riwayat"),
-  "Compact icon-tile helpers must remain available for secondary actions without hiding primary navigation");
+  "Compact icon-tile helpers must keep secondary destinations available from Settings");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"')
   && app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)")
   && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("),
