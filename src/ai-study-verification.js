@@ -2,6 +2,7 @@
  * recognized class of SPLDV, not a claim to verify arbitrary model output. */
 export function schoolSubject(input){
  const text=String(input||"").toLowerCase();
+ if(/\b(perbandingan agama|studi lintas agama|dialog antaragama|comparative religion|interfaith)\b/i.test(text))return "agama";
  if(/\b(tajwid|tajdwid|tajweed|tahsin|makhraj|makhorij|ghunnah|gunnah|ikhfa|iqlab|idgham|idgam|izhar|idzhar|qalqalah|qolqolah|mad thabi|waqaf|nun (?:sukun|mati)|mim (?:sukun|mati)|tanwin)\b/i.test(text))return "tajwid";
  if(/\b(agama katolik|katolik|katekismus|sakramen|eukaristi)\b/i.test(text))return "katolik";
  if(/\b(agama kristen|kristen|protestan|alkitab|injil|perjanjian lama|perjanjian baru|bible|yesus|teologi kristen)\b/i.test(text))return "kristen";
@@ -24,6 +25,11 @@ export function schoolSubject(input){
  if(/\b(pertanian|agronomi|peternakan|agroteknologi|perikanan|kehutanan)\b/i.test(text))return "agro";
  if(/\b(bimbingan konseling|psikologi|pedagogi|didaktik|asesmen pembelajaran|kurikulum|ilmu pendidikan)\b/i.test(text))return "pendidikan";
  if(/\b(bahasa (?:arab|jepang|mandarin|korea|jerman|prancis|perancis|spanyol|italia)|nahwu|sharaf|sorof|linguistik|fonologi|morfologi bahasa)\b/i.test(text))return "bahasa";
+ if(/\b(astronomi|astrofisika|geologi|geofisika|meteorologi|oseanografi|ilmu bumi|ilmu lingkungan|klimatologi)\b/i.test(text))return "ipa";
+ if(/\b(hukum pidana|hukum perdata|hukum internasional|ilmu hukum|hukum tata negara|legal studies|kriminologi)\b/i.test(text))return "hukum";
+ if(/\b(hubungan internasional|ilmu politik|administrasi publik|kebijakan publik|diplomasi|ilmu komunikasi|jurnalistik|filsafat|arkeologi)\b/i.test(text))return "ips";
+ if(/\b(keamanan siber|kecerdasan buatan|machine learning|data science|basis data|pemrograman|robotika|jaringan komputer)\b/i.test(text))return "informatika";
+ if(/\b(akidah akhlak|quran hadis|al-quran hadis|sejarah kebudayaan islam|ushul fikih|ilmu tafsir|ilmu hadis|ilmu hadits)\b/i.test(text))return "pai";
  return null;
 }
 export function educationalGuidance(question){
@@ -51,6 +57,7 @@ export function educationalGuidance(question){
   riset:"METODOLOGI: Identifikasi pertanyaan, desain, sampel, variabel, analisis, bias, validitas, etika, dan batas inferensi. Jangan mengarang hasil atau referensi.",
   agro:"PERTANIAN/PERIKANAN: Jelaskan kondisi lingkungan, spesies, satuan, metode, risiko ekologis, keselamatan, dan batas penerapan lokal.",
   pendidikan:"PENDIDIKAN: Sesuaikan tujuan, materi, metode, aktivitas, asesmen dan diferensiasi dengan jenjang. Bedakan teori pembelajaran dari bukti empiris.",
+  hukum:"ILMU HUKUM: Identifikasi yurisdiksi, hierarki aturan, tanggal berlakunya, fakta dan unsur hukum. Gunakan sumber resmi; bedakan pembelajaran dari nasihat hukum individual.",
   ips:"IPS/SEJARAH: Pisahkan fakta, sebab-akibat, kronologi, sudut pandang dan interpretasi; saat menyebut tanggal atau hukum mutakhir gunakan sumber jika tersedia."
  };
  return (domain?shared+guides[domain]:"")+
@@ -97,7 +104,7 @@ const DOMAINS=[
 ];
 export function requiresCarefulReview(question){
  const text=String(question||"");
- return ["tajwid","pai","kristen","katolik","hindu","buddha","khonghucu","agama"].includes(schoolSubject(text))||DOMAINS.some(([id,re])=>["health","finance","law","research","technology"].includes(id)&&re.test(text))||
+ return ["tajwid","pai","kristen","katolik","hindu","buddha","khonghucu","agama","kesehatan","hukum","teknik","riset"].includes(schoolSubject(text))||DOMAINS.some(([id,re])=>["health","finance","law","research","technology"].includes(id)&&re.test(text))||
  /\b(verifikasi|audit|bukti|sumber|mendalam|analisis kompleks|langkah demi langkah)\b/i.test(text);
 }
 export function domainTaskGuidance(question){
