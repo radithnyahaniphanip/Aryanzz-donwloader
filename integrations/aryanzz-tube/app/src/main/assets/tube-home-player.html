@@ -171,6 +171,7 @@
 
     let videos = readStoredVideos();
     let currentVideoId = null;
+    let requestingMoreVideos = false;
     const videoListEl = document.getElementById("videoList");
     const videoCountEl = document.getElementById("videoCount");
     const playerWrapper = document.getElementById("playerWrapper");
@@ -233,6 +234,12 @@
       renderList();
     }
 
+    function requestMoreVideos() {
+      if (requestingMoreVideos) return;
+      requestingMoreVideos = true;
+      window.location.href = "aryanzztube://load-more";
+    }
+
     function renderList() {
       videoCountEl.textContent = videos.length + " video";
       videoListEl.replaceChildren();
@@ -266,7 +273,18 @@
       });
     }
 
+    videoListEl.addEventListener("scroll", () => {
+      if (videoListEl.scrollTop + videoListEl.clientHeight >= videoListEl.scrollHeight - 96) {
+        requestMoreVideos();
+      }
+    });
+
+    window.setMoreLoading = function (loading) {
+      requestingMoreVideos = Boolean(loading);
+    };
+
     window.setVideos = function (items) {
+      const previousScrollTop = videoListEl.scrollTop;
       const appVideos = Array.isArray(items) ? items.filter((video) => video && isValidVideoId(video.id)).map((video) => ({
         id: video.id,
         title: String(video.title || "Video"),
@@ -281,6 +299,8 @@
       videos = merged.length ? merged : (customVideos.length ? customVideos : defaultVideos.slice());
       persistVideos();
       renderList();
+      videoListEl.scrollTop = previousScrollTop;
+      requestingMoreVideos = false;
       if (currentVideoId && !videos.some((video) => video.id === currentVideoId)) {
         currentVideoId = null;
         playerWrapper.innerHTML = '<div class="player-placeholder"><span>Pilih video atau tempel link YouTube</span></div>';
