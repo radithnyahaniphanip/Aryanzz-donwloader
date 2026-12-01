@@ -357,6 +357,14 @@ public class AnimePlayerActivity extends Activity {
                 @Override
                 public void onPlayerError(PlaybackException error) {
                     String detail = safeMessage(error);
+                    Throwable cause = error.getCause();
+                    while (cause != null && !(cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)) cause = cause.getCause();
+                    if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                        int code = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                        if (code == 401 || code == 403) detail = "Akses ditolak oleh sumber (HTTP " + code + "). Gunakan sumber resmi yang mengizinkan pemutaran.";
+                        else if (code == 404 || code == 410) detail = "Video tidak tersedia pada sumber (HTTP " + code + ").";
+                        else if (code == 429) detail = "Sumber membatasi permintaan. Coba lagi nanti.";
+                    }
                     status.setText("Gagal memutar: " + detail);
                     if (retryOverlay != null) retryOverlay.setVisibility(View.VISIBLE);
                     Toast.makeText(AnimePlayerActivity.this,

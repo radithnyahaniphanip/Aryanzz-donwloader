@@ -53,7 +53,7 @@ public final class PlayerQaInstrumentation extends Instrumentation {
     }
     private void nativePlayer() {
         Activity a=launch(new Intent(getTargetContext(),AnimePlayerActivity.class)
-          .putExtra("stream_url","https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4")
+          .putExtra("stream_url","https://raw.githubusercontent.com/radithnyahaniphanip/Aryanzz-donwloader/941e2972919d0a6c82ad93891f8d56c7bbfb1169/tests/fixtures/native-player-sample.mp4")
           .putExtra("video_title","Native player QA").putExtra("mime_type","video/mp4"));
         try {
             long deadline=SystemClock.elapsedRealtime()+75000;
@@ -64,7 +64,7 @@ public final class PlayerQaInstrumentation extends Instrumentation {
                 runOnMainSync(()->{
                     PlayerView pv=visible(a.getWindow().getDecorView(),PlayerView.class);
                     Player p=pv==null?null:pv.getPlayer();
-                    playing[0]=p!=null && p.getPlaybackState()==Player.STATE_READY && p.isPlaying() && p.getCurrentPosition()>500;
+                    playing[0]=p!=null && p.getPlaybackState()==Player.STATE_READY && p.isPlaying() && p.getCurrentPosition()>500 && p.getVideoSize().width>0 && p.getVideoSize().height>0;
                     if(p!=null) {
                         androidx.media3.common.PlaybackException error=p.getPlayerError();
                         fatal[0]=error!=null;
