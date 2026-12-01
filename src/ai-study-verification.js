@@ -17,6 +17,13 @@ export function schoolSubject(input){
  if(/\b(informatika|tik|ilmu komputer|algoritma|struktur data)\b/i.test(text))return "informatika";
  if(/\b(pjok|pendidikan jasmani|olahraga sekolah)\b/i.test(text))return "pjok";
  if(/\b(seni budaya|seni rupa|seni musik|seni tari|prakarya)\b/i.test(text))return "seni";
+ if(/\b(teknik sipil|teknik mesin|teknik elektro|teknik kimia|teknik industri|mekanika teknik|termodinamika|rangkaian listrik|rekayasa|arsitektur|teknik material)\b/i.test(text))return "teknik";
+ if(/\b(akuntansi|manajemen|kewirausahaan|pemasaran|administrasi bisnis|perbankan|ekonometrika)\b/i.test(text))return "bisnis";
+ if(/\b(farmasi|farmakologi|farmakokinetika|anatomi|fisiologi|patofisiologi|keperawatan|kedokteran|biokimia klinis)\b/i.test(text))return "kesehatan";
+ if(/\b(metodologi penelitian|metode penelitian|tinjauan sistematis|analisis kualitatif|analisis kuantitatif|desain penelitian|disertasi|epistemologi)\b/i.test(text))return "riset";
+ if(/\b(pertanian|agronomi|peternakan|agroteknologi|perikanan|kehutanan)\b/i.test(text))return "agro";
+ if(/\b(bimbingan konseling|psikologi|pedagogi|didaktik|asesmen pembelajaran|kurikulum|ilmu pendidikan)\b/i.test(text))return "pendidikan";
+ if(/\b(bahasa (?:arab|jepang|mandarin|korea|jerman|prancis|perancis|spanyol|italia)|nahwu|sharaf|sorof|linguistik|fonologi|morfologi bahasa)\b/i.test(text))return "bahasa";
  return null;
 }
 export function educationalGuidance(question){
@@ -38,6 +45,12 @@ export function educationalGuidance(question){
   informatika:"INFORMATIKA: Jelaskan algoritma, input/output, contoh, kompleksitas jika relevan, dan cara menguji; jangan mengklaim kode sudah dijalankan.",
   pjok:"PJOK: Jelaskan teknik, aturan, keselamatan, pemanasan dan adaptasi kemampuan; jangan memberi kepastian medis.",
   seni:"SENI/PRAKARYA: Jelaskan unsur, teknik, konteks budaya, alat dan bahan, proses serta kriteria penilaian.",
+  teknik:"TEKNIK: Nyatakan asumsi, diagram atau model, persamaan, satuan, kondisi batas, toleransi, faktor keselamatan dan metode validasi; jangan mengarang standar atau menyatakan desain aman tanpa pemeriksaan.",
+  bisnis:"BISNIS/AKUNTANSI: Tentukan periode, mata uang, dasar pencatatan, rumus, asumsi, dan rekonsiliasi. Bedakan contoh pembelajaran dari keputusan investasi atau pajak aktual.",
+  kesehatan:"ILMU KESEHATAN/FARMASI: Jelaskan mekanisme, parameter, kualitas bukti dan keterbatasan; bedakan edukasi dari saran klinis. Gunakan sumber primer atau pedoman resmi untuk klaim penting; jangan mengarang dosis.",
+  riset:"METODOLOGI: Identifikasi pertanyaan, desain, sampel, variabel, analisis, bias, validitas, etika, dan batas inferensi. Jangan mengarang hasil atau referensi.",
+  agro:"PERTANIAN/PERIKANAN: Jelaskan kondisi lingkungan, spesies, satuan, metode, risiko ekologis, keselamatan, dan batas penerapan lokal.",
+  pendidikan:"PENDIDIKAN: Sesuaikan tujuan, materi, metode, aktivitas, asesmen dan diferensiasi dengan jenjang. Bedakan teori pembelajaran dari bukti empiris.",
   ips:"IPS/SEJARAH: Pisahkan fakta, sebab-akibat, kronologi, sudut pandang dan interpretasi; saat menyebut tanggal atau hukum mutakhir gunakan sumber jika tersedia."
  };
  return (domain?shared+guides[domain]:"")+
