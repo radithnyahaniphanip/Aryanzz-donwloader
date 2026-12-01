@@ -155,6 +155,9 @@ public class MainActivity extends ComponentActivity {
     private EditText donghuaSearchInput;
     private ScrollView mainScroll;
     private WebView homeFallbackWebView;
+    private View homeFallbackFullscreenView;
+    private WebChromeClient.CustomViewCallback homeFallbackFullscreenCallback;
+    private int homeFallbackPreviousUiVisibility = 0;
     private final List<Video> historyVideos = new ArrayList<>();
     private String libraryMode = "saved";
 
@@ -709,6 +712,11 @@ public class MainActivity extends ComponentActivity {
         body.removeAllViews();
         buildNav();
         updateHeaderForTab(tab);
+        boolean temporaryPlayerHome = "home".equals(tab) && activeSearchQuery.isEmpty();
+        if (temporaryPlayerHome) {
+            if (searchRow != null) searchRow.setVisibility(View.GONE);
+            if (headerDivider != null) headerDivider.setVisibility(View.GONE);
+        }
         if (homeSwipeRefresh != null) {
             boolean canRefresh = "home".equals(tab) && activeSearchQuery.isEmpty();
             homeSwipeRefresh.setEnabled(canRefresh);
@@ -793,32 +801,13 @@ public class MainActivity extends ComponentActivity {
             showSearch();
             return;
         }
-        sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.");
-        addCategoryChips();
-
-        if (!homeVideos.isEmpty()) {
-            addFeaturedVideo(homeVideos.get(0));
-        } else if (homeLoading) {
-            notice("Menyiapkan beranda", "Sedang mengambil rekomendasi video panjang dari YouTube.");
-        } else {
-            notice("Video belum tersedia", statusMessage.isEmpty()
-                    ? "Periksa koneksi atau muat ulang beranda."
-                    : statusMessage);
-            body.addView(label("Tarik ke bawah untuk memuat ulang.", 11, secondaryText(), false), lp(-1, 30));
-            sectionTitle("Pemutar tautan cadangan", "Tempel tautan YouTube jika rekomendasi beranda belum tersedia.");
-            addHomeFallbackWebView();
-        }
-
-        if (homeVideos.size() > 1) {
-            sectionTitle("Untuk kamu", null);
-            addHomeVideoList(homeVideos.subList(1, homeVideos.size()));
-        }
-        if (homeMoreLoading) {
-            body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
-        }
+        // Temporary home experience during the current player/feed update.
+        // The real long-form feed is synced into the playlist inside this WebView.
+        addHomeFallbackWebView();
     }
 
     private void clearHomeFallbackWebView() {
+        if (homeFallbackFullscreenView != null) hideHomeFallbackFullscreen();
         WebView old = homeFallbackWebView;
         homeFallbackWebView = null;
         if (old == null) return;
@@ -858,6 +847,40 @@ public class MainActivity extends ComponentActivity {
         return items.toString();
     }
 
+    private void syncHomeFallbackVideos() {
+        if (homeFallbackWebView == null) return;
+        String script = "(function(){if(window.setVideos)window.setVideos("
+                + homeFallbackVideosJson() + ");if(window.AryanzzTubeReady)window.AryanzzTubeReady();})();";
+        homeFallbackWebView.evaluateJavascript(script, null);
+    }
+
+    private void showHomeFallbackFullscreen(View view, WebChromeClient.CustomViewCallback callback) {
+        if (homeFallbackFullscreenView != null) {
+            callback.onCustomViewHidden();
+            return;
+        }
+        homeFallbackFullscreenView = view;
+        homeFallbackFullscreenCallback = callback;
+        homeFallbackPreviousUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+        root.setVisibility(View.GONE);
+        addContentView(view, new android.view.ViewGroup.LayoutParams(-1, -1));
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    private void hideHomeFallbackFullscreen() {
+        if (homeFallbackFullscreenView == null) return;
+        android.view.ViewGroup parent = (android.view.ViewGroup) homeFallbackFullscreenView.getParent();
+        if (parent != null) parent.removeView(homeFallbackFullscreenView);
+        homeFallbackFullscreenView = null;
+        WebChromeClient.CustomViewCallback callback = homeFallbackFullscreenCallback;
+        homeFallbackFullscreenCallback = null;
+        root.setVisibility(View.VISIBLE);
+        getWindow().getDecorView().setSystemUiVisibility(homeFallbackPreviousUiVisibility);
+        if (callback != null) callback.onCustomViewHidden();
+    }
+
     private void addHomeFallbackWebView() {
         WebView fallback = new WebView(this);
         homeFallbackWebView = fallback;
@@ -884,7 +907,15 @@ public class MainActivity extends ComponentActivity {
         android.webkit.CookieManager cookies = android.webkit.CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.setAcceptThirdPartyCookies(fallback, true);
-        fallback.setWebChromeClient(new WebChromeClient());
+        fallback.setWebChromeClient(new WebChromeClient() {
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                showHomeFallbackFullscreen(view, callback);
+            }
+
+            @Override public void onHideCustomView() {
+                hideHomeFallbackFullscreen();
+            }
+        });
         fallback.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
@@ -900,10 +931,7 @@ public class MainActivity extends ComponentActivity {
 
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                String videosJson = homeFallbackVideosJson();
-                String script = "(function(){if(window.setVideos)window.setVideos(" + videosJson
-                        + ");if(window.AryanzzTubeReady)window.AryanzzTubeReady();})();";
-                view.evaluateJavascript(script, null);
+                syncHomeFallbackVideos();
             }
         });
 
@@ -3104,8 +3132,6 @@ public class MainActivity extends ComponentActivity {
             homeFallbackQueryIndex = 0;
             statusMessage = "";
         }
-        if (body != null && "home".equals(currentTab)) renderTab("home");
-
         io.execute(() -> {
             List<Video> parsed = new ArrayList<>();
             String nextContinuation = "";
@@ -3210,8 +3236,7 @@ public class MainActivity extends ComponentActivity {
                 if (added == 0 && !finalError.isEmpty()) statusMessage = finalError;
                 else if (added > 0) statusMessage = "";
                 if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
-                    renderTab("home");
-                    if (append && mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+                    syncHomeFallbackVideos();
                 }
                 if (!append && !prefs.getBoolean("tube_lite_mode", false)
                         && !prefs.getBoolean("tube_battery_saver", false)) loadShortsFeed();
@@ -4244,6 +4269,10 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
+        if (homeFallbackFullscreenView != null) {
+            hideHomeFallbackFullscreen();
+            return;
+        }
         if ("shorts".equals(currentTab) || "donghua".equals(currentTab)) {
             String destination = secondaryReturnTab;
             secondaryReturnTab = "home";
