@@ -854,6 +854,16 @@ public class MainActivity extends ComponentActivity {
         homeFallbackWebView.evaluateJavascript(script, null);
     }
 
+    private void requestHomeFallbackMore() {
+        if (homeLoading || homeMoreLoading) {
+            if (homeFallbackWebView != null) {
+                homeFallbackWebView.evaluateJavascript("if(window.setMoreLoading)window.setMoreLoading(false)", null);
+            }
+            return;
+        }
+        loadHomeFeedPage(true);
+    }
+
     private void showHomeFallbackFullscreen(View view, WebChromeClient.CustomViewCallback callback) {
         if (homeFallbackFullscreenView != null) {
             callback.onCustomViewHidden();
@@ -921,9 +931,15 @@ public class MainActivity extends ComponentActivity {
                 if (!request.isForMainFrame()) return false;
                 Uri uri = request.getUrl();
                 if ("about".equalsIgnoreCase(uri.getScheme())) return false;
-                if ("aryanzztube".equalsIgnoreCase(uri.getScheme()) && "refresh".equalsIgnoreCase(uri.getHost())) {
-                    main.post(MainActivity.this::refreshHomeFeed);
-                    return true;
+                if ("aryanzztube".equalsIgnoreCase(uri.getScheme())) {
+                    if ("refresh".equalsIgnoreCase(uri.getHost())) {
+                        main.post(MainActivity.this::refreshHomeFeed);
+                        return true;
+                    }
+                    if ("load-more".equalsIgnoreCase(uri.getHost())) {
+                        main.post(MainActivity.this::requestHomeFallbackMore);
+                        return true;
+                    }
                 }
                 return !("https".equalsIgnoreCase(uri.getScheme())
                         && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost()));
