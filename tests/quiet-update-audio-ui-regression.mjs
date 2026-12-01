@@ -16,15 +16,37 @@ const audioCss=read("public/audio-result-clean.css");
 const tubeLanding=read("public/youtube-app.html");
 assert.ok(home.includes('href="/youtube-app.html"')
  && home.includes("ARYANZZ Tube")
- && home.includes("tahap pengembangan dan perbaikan")
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
- "Homepage may show a Tube shortcut to the maintenance notice, but AI tool navigation must not expose the private app");
-assert.ok(tubeLanding.includes("tahap pengembangan dan perbaikan")
- && tubeLanding.includes("Akses publik dan unduhan APK belum dibuka")
- && !tubeLanding.includes('href="/api/tube/apk"')
- && !tubeLanding.includes('id="downloadApk"'),
- "Tube shortcut must open a private-development notice without an APK download");
+ "Homepage may link to official Tube release status, but AI tool navigation must not expose the app");
+
+const landingScript=tubeLanding.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+assert.ok(landingScript,"Tube landing contains release status logic");
+assert.ok(/<a\s+id="downloadApk"\s+hidden>/.test(tubeLanding),"APK download starts hidden");
+const {runInNewContext}=await import("node:vm");
+const origin="https://aryanz.workers.dev";
+const valid={available:true,versionCode:982,versionName:"1.0.982",sha256:"a".repeat(64),downloadUrl:"/api/tube/apk?version=982"};
+async function checkLanding(data,ok,expectedVisible){
+ const status={textContent:""},link={hidden:true,href:""};
+ await runInNewContext(landingScript,{document:{getElementById:id=>id==="releaseStatus"?status:link},location:{origin},URL,AbortSignal,fetch:async(url,options)=>{
+  assert.equal(url,"/api/tube/update");
+  assert.equal(options.cache,"no-store");
+  return {ok,json:async()=>data};
+ }});
+ assert.equal(link.hidden,!expectedVisible,"Only an available, correctly versioned official release may expose an APK link");
+ if(expectedVisible)assert.equal(link.href,origin+valid.downloadUrl);
+ else assert.equal(link.href,"");
+}
+await checkLanding(valid,true,true);
+for(const data of [
+ {...valid,available:false},
+ {...valid,sha256:"invalid"},
+ {...valid,versionCode:982.5},
+ {...valid,downloadUrl:"https://other.example/api/tube/apk?version=982"},
+ {...valid,downloadUrl:"/api/tube/apk?version=981"},
+ {...valid,downloadUrl:"/other?version=982"},
+])await checkLanding(data,true,false);
+await checkLanding(valid,false,false);
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
 assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Updates are installed only after the notification action");
