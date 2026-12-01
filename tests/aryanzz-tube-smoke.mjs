@@ -954,3 +954,8 @@ assert.ok(donghuaApi.includes("function completeEpisodeCatalog") &&
   donghuaApi.includes("Sumber resmi belum ditemukan") &&
   donghuaApi.includes('availability: "source_not_found"'),
   "Anime and Donghua detail must retain the declared episode count and mark missing official sources honestly");
+
+assert.ok(app.includes('homeSearchButton.setContentDescription("Cari judul YouTube")') && app.includes('this::showHomeSearch') && app.includes('main.post(MainActivity.this::showHomeSearch)'), "Native header search must remain accessible independently of WebView scrolling or network content");
+assert.ok(emulatorSmoke.includes('wait_for_visible_text("Cari judul YouTube", 15)') && emulatorSmoke.includes('wait_for_visible_text("Pencarian YouTube", 15)'), "Emulator must exercise the accessible search entry and verify the native input appears");
+assert.ok(worker.includes('const noticeUrl=new URL("/youtube-app",url)') && worker.includes('env.ASSETS.fetch(new Request(noticeUrl') && worker.includes('headers.set("x-robots-tag","noindex, nofollow")'), "Tube notice must serve the canonical asset through the binding rather than loop through public aliases");
+assert.ok(fs.readFileSync("wrangler.toml","utf8").includes('"/youtube-app", "/youtube-app/", "/youtube-app.html"'), "Tube aliases and notice must reach the Worker before static asset redirects");

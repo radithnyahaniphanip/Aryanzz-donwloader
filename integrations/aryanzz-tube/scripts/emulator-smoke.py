@@ -262,8 +262,9 @@ def wait_for_channel_search_response(timeout_seconds=30):
 def tap_desc(value):
     needle = normalize_text(value)
     for _ in range(8):
+        width, height = display_size()
         for node in nodes():
-            if normalize_text(node.get("content-desc")) == needle:
+            if normalize_text(node.get("content-desc")) == needle and is_fully_visible(node, width, height):
                 bounds = node.get("bounds", "")
                 coords = [int(item) for item in re.findall(r"-?\d+", bounds)]
                 if len(coords) == 4:
@@ -273,7 +274,8 @@ def tap_desc(value):
                     time.sleep(1.1)
                     return
         time.sleep(0.5)
-    raise SystemExit("UI smoke failed: no accessible control " + value)
+    raise SystemExit("UI smoke failed: no accessible control " + value
+                     + " | visible=" + repr(visible_texts()[:80]))
 
 
 def tap_text(value):
@@ -481,7 +483,9 @@ wait_for_visible_text("Menu aplikasi", 15)
 back_to("Daftar Putar")
 wait_for_visible_text("Daftar Putar")
 
+wait_for_visible_text("Cari judul YouTube", 15)
 tap_desc("Cari judul YouTube")
+wait_for_visible_text("Pencarian YouTube", 15)
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 print("YouTube search screen and submit control passed; live result content is checked by the production API smoke.")

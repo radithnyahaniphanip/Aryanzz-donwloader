@@ -5728,6 +5728,19 @@ const workerHandler = {async fetch(request,env){
   if(isTubeLandingAlias&&(request.method==="GET"||request.method==="HEAD")){
     return Response.redirect(new URL("/youtube-app.html",url),302);
   }
+  if(url.pathname==="/youtube-app.html"&&(request.method==="GET"||request.method==="HEAD")){
+    // Cloudflare's asset HTML handling canonicalizes .html to the extensionless
+    // URL. Fetch that asset directly through the binding, not the public alias.
+    const noticeUrl=new URL("/youtube-app",url);
+    const notice=await env.ASSETS.fetch(new Request(noticeUrl,{method:request.method,redirect:"manual"}));
+    if(!notice.ok||!(notice.headers.get("content-type")||"").includes("text/html")){
+      return new Response("Halaman ARYANZZ Tube sementara tidak tersedia.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
+    }
+    const headers=new Headers(notice.headers);
+    headers.set("x-robots-tag","noindex, nofollow");
+    headers.set("cache-control","no-store, max-age=0, must-revalidate");
+    return new Response(request.method==="HEAD"?null:notice.body,{status:200,headers});
+  }
   if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")){
     return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
   }

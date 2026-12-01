@@ -166,7 +166,7 @@ public class MainActivity extends ComponentActivity {
 
     private LinearLayout root, body, nav, header, searchRow;
     private View headerDivider;
-    private TextView settingsMenuButton;
+    private TextView settingsMenuButton, homeSearchButton;
     private EditText searchInput;
     private String currentTab = "home";
     private String secondaryReturnTab = "home";
@@ -543,6 +543,10 @@ public class MainActivity extends ComponentActivity {
         brandText.addView(label("TUBE", 21, primaryText(), true));
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
 
+        homeSearchButton = action("⌕", surface(), accent(), this::showHomeSearch);
+        homeSearchButton.setContentDescription("Cari judul YouTube");
+        homeSearchButton.setFocusable(true);
+        brandRow.addView(homeSearchButton, lp(44, 44));
         settingsMenuButton = action("⚙", surface(), accent(), this::showTopMenu);
         settingsMenuButton.setContentDescription("Pengaturan");
         brandRow.addView(settingsMenuButton, lp(42, 40));
@@ -653,8 +657,23 @@ public class MainActivity extends ComponentActivity {
         renderTab(tab);
     }
 
+    private void showHomeSearch() {
+        if (!"home".equals(currentTab)) return;
+        if (searchRow != null) searchRow.setVisibility(View.VISIBLE);
+        if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
+        if (searchInput != null) {
+            searchInput.requestFocus();
+            searchInput.post(() -> {
+                if (!"home".equals(currentTab) || !searchInput.hasFocus()) return;
+                InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (manager != null) manager.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+    }
+
     private void updateHeaderForTab(String tab) {
         boolean showSearch = "home".equals(tab);
+        if (homeSearchButton != null) homeSearchButton.setVisibility(showSearch ? View.VISIBLE : View.GONE);
         if (searchRow != null) searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE);
         if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
         if (searchInput != null) {
@@ -920,15 +939,7 @@ public class MainActivity extends ComponentActivity {
                         return true;
                     }
                     if ("search".equalsIgnoreCase(uri.getHost())) {
-                        main.post(() -> {
-                            if (searchRow != null) searchRow.setVisibility(View.VISIBLE);
-                            if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
-                            if (searchInput != null) {
-                                searchInput.requestFocus();
-                                InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                                if (manager != null) manager.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
-                            }
-                        });
+                        main.post(MainActivity.this::showHomeSearch);
                         return true;
                     }
                 }

@@ -18,8 +18,14 @@ for (const path of ["/youtube-app", "/youtube-app/"]) {
   const response = await request(path);
   assert.equal(response.status, 302, path + " must redirect to the maintenance notice");
   assert.equal(new URL(response.headers.get("location"), base).pathname, "/youtube-app.html");
+  const target = await request(new URL(response.headers.get("location"), base).pathname);
+  assert.equal(target.status, 200, "Tube alias must resolve in exactly one redirect, not a loop");
+  assert.match(target.headers.get("x-robots-tag") || "", /noindex/i);
 }
 
+const noticeHead = await request("/youtube-app.html", "HEAD");
+assert.equal(noticeHead.status, 200);
+assert.match(noticeHead.headers.get("x-robots-tag") || "", /noindex/i);
 const apk = await request("/api/tube/apk");
 assert.equal(apk.status, 404, "The public APK endpoint must remain disabled");
 const apkBody = await apk.json();
