@@ -656,7 +656,10 @@ public class MainActivity extends ComponentActivity {
         item.addView(t);
         t.setClickable(true);
         t.setFocusable(true);
-        t.setOnClickListener(v -> item.performClick());
+        t.setOnClickListener(v -> {
+            if ("home".equals(tab)) openHome();
+            else item.performClick();
+        });
         item.setClickable(true);
         item.setFocusable(true);
         item.setContentDescription(title);
