@@ -832,16 +832,30 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception ignored) {}
     }
 
-    private String readHomeFallbackAsset() {
+    private String readHomePlayerAsset() {
         StringBuilder html = new StringBuilder();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                getAssets().open("tube-home-fallback.html"), StandardCharsets.UTF_8))) {
+                getAssets().open("tube-home-player.html"), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) html.append(line).append('\n');
         } catch (Exception error) {
             throw new IllegalStateException("Pemutar tautan cadangan tidak dapat dibaca.", error);
         }
         return html.toString();
+    }
+
+    private String homeFallbackVideosJson() {
+        JSONArray items = new JSONArray();
+        for (Video video : homeVideos) {
+            if (video == null || video.id == null || !video.id.matches("[A-Za-z0-9_-]{11}")) continue;
+            JSONObject item = new JSONObject();
+            try {
+                item.put("id", video.id);
+                item.put("title", video.title == null ? "Video YouTube" : video.title);
+                items.put(item);
+            } catch (Exception ignored) {}
+        }
+        return items.toString();
     }
 
     private void addHomeFallbackWebView() {
@@ -876,16 +890,28 @@ public class MainActivity extends ComponentActivity {
                 if (!request.isForMainFrame()) return false;
                 Uri uri = request.getUrl();
                 if ("about".equalsIgnoreCase(uri.getScheme())) return false;
+                if ("aryanzztube".equalsIgnoreCase(uri.getScheme()) && "refresh".equalsIgnoreCase(uri.getHost())) {
+                    main.post(MainActivity.this::refreshHomeFeed);
+                    return true;
+                }
                 return !("https".equalsIgnoreCase(uri.getScheme())
                         && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost()));
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                String videosJson = homeFallbackVideosJson();
+                String script = "(function(){if(window.setVideos)window.setVideos(" + videosJson
+                        + ");if(window.AryanzzTubeReady)window.AryanzzTubeReady();})();";
+                view.evaluateJavascript(script, null);
             }
         });
 
         body.addView(fallback, lp(-1, dp(650)));
         try {
-            String html = readHomeFallbackAsset();
+            String html = readHomePlayerAsset();
             fallback.loadDataWithBaseURL(
-                    "https://aryanzz-donwloader.aryanz.workers.dev/tube-home-fallback/",
+                    "https://aryanzz-donwloader.aryanz.workers.dev/tube-home-player/",
                     html, "text/html", "UTF-8", null);
         } catch (Exception error) {
             clearHomeFallbackWebView();
