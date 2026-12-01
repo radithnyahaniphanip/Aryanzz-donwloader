@@ -221,8 +221,9 @@ assert.ok(app.includes("private void addHomeFallbackWebView()") && app.includes(
   && app.includes("syncHomeFallbackVideos();"),
   "The fallback HTML must load as a local app asset, receive native feed updates without rebuilding the playing WebView, and be cleaned up when leaving Home");
 assert.ok(app.includes('"aryanzztube".equalsIgnoreCase(uri.getScheme())')
-  && app.includes('"refresh".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::refreshHomeFeed"),
-  "The player refresh control must safely route back to the native Home feed");
+  && app.includes('"refresh".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::refreshHomeFeed")
+  && app.includes('"load-more".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::requestHomeFallbackMore"),
+  "The player refresh and infinite-scroll controls must safely route back to the native Home feed");
 assert.ok(app.includes("showHomeFallbackFullscreen") && app.includes("hideHomeFallbackFullscreen")
   && app.includes("onShowCustomView(View view, CustomViewCallback callback)")
   && app.includes("if (homeFallbackFullscreenView != null)"),
@@ -237,7 +238,9 @@ assert.ok(app.includes('settings.setAllowFileAccess(false)') && app.includes('se
 assert.ok(homePlayer.includes('id="ytUrlInput"') && homePlayer.includes('id="playUrlBtn"')
   && homePlayer.includes('id="playerWrapper"') && homePlayer.includes('id="videoList"')
   && homePlayer.includes('id="refreshBtn"') && homePlayer.includes("https://www.youtube.com/embed/")
-  && homePlayer.includes("localStorage") && homePlayer.includes("window.setVideos = function (items)"),
+  && homePlayer.includes("localStorage") && homePlayer.includes("window.setVideos = function (items)")
+  && homePlayer.includes("window.setMoreLoading = function (loading)")
+  && homePlayer.includes("aryanzztube://load-more") && homePlayer.includes("requestMoreVideos()"),
   "The private Home fallback must provide pasted-link playback, native-feed handoff, refresh and a persistent playlist");
 assert.ok(homePlayer.includes('title.textContent = String(video.title || "Video")')
   && !homePlayer.includes("item.innerHTML"),
