@@ -4308,8 +4308,19 @@ public class MainActivity extends ComponentActivity {
             else if ("hub".equals(destination)) renderTab("hub");
             else openHome();
         } else if ("home".equals(currentTab)) {
-            if (!activeSearchQuery.isEmpty()) openHome();
-            else super.onBackPressed();
+            if (!activeSearchQuery.isEmpty()) {
+                openHome();
+            } else if (searchRow != null && searchRow.getVisibility() == View.VISIBLE) {
+                searchRow.setVisibility(View.GONE);
+                if (headerDivider != null) headerDivider.setVisibility(View.GONE);
+                if (searchInput != null) {
+                    InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (manager != null) manager.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+                    searchInput.clearFocus();
+                }
+            } else {
+                super.onBackPressed();
+            }
         } else {
             secondaryReturnTab = "home";
             openHome();
