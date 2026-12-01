@@ -388,10 +388,11 @@ function createYoutubeMp4Service(options={}){
         let start=0,end=size-1,status=200;
         const rawRange=String(req.headers.range||"");
         if(rawRange){
-          const match=/^bytes=(\d+)-(\d*)$/.exec(rawRange);
-          if(!match)return fail(res,416,"Rentang unduhan tidak valid.");
-          start=Number(match[1]);end=match[2]?Number(match[2]):end;
-          if(start<0||start>=size||end<start||end>=size)return fail(res,416,"Rentang melebihi ukuran MP4.");
+          const match=/^bytes=(\d*)-(\d*)$/.exec(rawRange);
+          if(!match||(!match[1]&&!match[2]))return send(res,416,{ok:false,error:"Rentang unduhan tidak valid."},{"content-range":"bytes */"+size});
+          if(!match[1]){const suffix=Number(match[2]);if(!Number.isSafeInteger(suffix)||suffix<=0)return send(res,416,{ok:false,error:"Rentang tidak valid."},{"content-range":"bytes */"+size});start=Math.max(0,size-suffix);}
+          else{start=Number(match[1]);end=match[2]?Math.min(Number(match[2]),size-1):end;}
+          if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return send(res,416,{ok:false,error:"Rentang melebihi ukuran MP4."},{"content-range":"bytes */"+size});
           status=206;
         }
         const filename=encodeURIComponent(sanitizedTitle(job.title)+"-"+job.height+"p.mp4");

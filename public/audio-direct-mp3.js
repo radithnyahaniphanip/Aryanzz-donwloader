@@ -31,9 +31,9 @@ function videoId(raw){
   return /^[A-Za-z0-9_-]{11}$/.test(id)?id:null;
 }
 async function jsonRequest(path,options={}){
-  const response=await fetch(path,{cache:"no-store",...options});
+  const response=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});
   const data=await response.json().catch(()=>({ok:false,error:"Server mengembalikan data tidak valid."}));
-  if(!response.ok||data.ok===false)throw Error(String(data.error||"Server MP3 HTTP "+response.status).slice(0,240));
+  if(!response.ok||data.ok===false)throw Object.assign(Error(String(data.error||"Server MP3 HTTP "+response.status).slice(0,240)),{code:data.code,status:response.status,retryAfterSeconds:Number(data.retryAfterSeconds||response.headers.get("retry-after"))||0});
   return data;
 }
 function requireOnline(status,retry){
@@ -122,7 +122,7 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
   const endpoint=id?API:"/api/scrapr/public/audio";
   const label=button?.textContent||"⬇ Unduh MP3";
   if(button){button.disabled=true;button.textContent="Menyiapkan MP3…"}
-  if(status){status.classList?.remove?.("is-ready");status.textContent="Menyiapkan MP3… 0%";}
+  if(status){status.classList?.remove?.("is-ready","warning");status.textContent="Menyiapkan MP3… 0%";}
   if(typeof onProgress==="function")onProgress({percent:0,stage:"queued"});
   try{
     const job=await jsonRequest(endpoint+"/jobs",{method:"POST",
@@ -134,7 +134,7 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
     for(let n=0;n<75;n++){
       await sleep(2000);
       const state=await jsonRequest(endpoint+"/jobs/"+job.id);
-      if(state.status==="failed")throw Error(state.error||"Sumber audio tidak bisa diambil.");
+      if(state.status==="failed")throw Object.assign(Error(state.error||"Sumber audio tidak bisa diambil."),{code:state.code,retryAfterSeconds:state.retryAfterSeconds});
       if(state.status==="ready"&&state.fileReady===true){complete=state;break}
       const percent=Math.max(0,Math.min(99,Math.round(Number(state.progress)||0)));
       if(typeof onProgress==="function")onProgress({percent,stage:String(state.status||"processing")});
@@ -173,7 +173,9 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
       const blocked=/client challenge|impersonat|captcha|bot protection|cloudflare challenge/i.test(detail);
       const privateSource=/sign in|login required|private|subscription|access denied/i.test(detail);
       const busy=/antrean|busy|terlalu banyak|429/i.test(detail);
-      status.textContent=blocked
+      status.textContent=error?.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
+        ?"YouTube belum mengizinkan akses file dari server. Gunakan pemutar resmi atau unduhan yang diizinkan. Coba lagi setelah "+(Number(error.retryAfterSeconds)||90)+" detik bila akses sudah tersedia."
+        :blocked
         ?"Sumber membatasi akses otomatis. Gunakan pemutar resmi di ARYANZZ atau sumber publik lain."
         :privateSource
           ?"Chrome belum menerima file MP3 karena sumber ini meminta login atau membatasi akses privat. Putar melalui pemutar resmi di ARYANZZ atau gunakan sumber publik yang dapat diunduh."

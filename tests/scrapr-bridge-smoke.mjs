@@ -115,6 +115,10 @@ try{
      ok:false,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,retryAfterSeconds:90,
      error:"YouTube verification required"
    },{status:503,headers:{"retry-after":"90"}});
+   if(String(url).includes("/jobs/00000000-0000-4000-8000-000000000000/file")){
+     if(options.headers.range==="bytes=-8")return new Response(new Uint8Array(8),{status:206,headers:{"content-type":String(url).includes("/mp4/")?"video/mp4":"audio/mpeg","content-range":"bytes 92-99/100"}});
+     return new Response("<html>temporary error</html>",{status:200,headers:{"content-type":"text/html"}});
+   }
    return Response.json({ok:true,downloads:[]});
  };
  const env={SCRAPR_BRIDGE_URL:"https://scrapr-host.example",SCRAPR_BRIDGE_TOKEN:token};
@@ -141,6 +145,16 @@ try{
  assert.equal(mp3Cooldown.status,503);
  assert.equal(mp3Cooldown.headers.get("retry-after"),"90","Worker must preserve Railway MP3 Retry-After");
  assert.equal((await mp3Cooldown.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ for(const route of ["mp4","audio"]){
+  const root="https://aryanzz.local/api/scrapr/youtube/"+route;
+  const bad=await handleScraprApi(new Request(root+"/jobs",{method:"POST",headers:{"content-type":"application/json"},body:"null"}),env);
+  assert.equal(bad.status,400);
+  const file=root+"/jobs/00000000-0000-4000-8000-000000000000/file";
+  const fake=await handleScraprApi(new Request(file),env);
+  assert.equal(fake.status,502,"An upstream HTML page must never be disguised as a media file");
+  const partial=await handleScraprApi(new Request(file,{headers:{range:"bytes=-8"}}),env);
+  assert.equal(partial.status,206);assert.equal(partial.headers.get("content-range"),"bytes 92-99/100");assert.equal((await partial.arrayBuffer()).byteLength,8);
+ }
 }finally{globalThis.fetch=oldFetch}
 // Main downloader fallback: one method may fail, but another real provider can
 // return genuine links. A successful HTTP response with zero media is NOT success.

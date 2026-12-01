@@ -109,6 +109,7 @@ async function handleScraprYoutubeMp4(request,config){
       if(raw.length>512)return respond({ok:false,error:"Permintaan terlalu besar."},413);
       data=JSON.parse(raw);
     }catch{return respond({ok:false,error:"JSON tidak valid."},400)}
+    if(!data||typeof data!=="object"||Array.isArray(data))return respond({ok:false,error:"JSON tidak valid."},400);
     if(!/^[A-Za-z0-9_-]{11}$/.test(String(data.videoId||""))||
        ![360,480,720,1080,1440,2160,4320].includes(Number(data.height)))
       return respond({ok:false,error:"ID video atau kualitas tidak valid."},400);
@@ -134,10 +135,19 @@ async function handleScraprYoutubeMp4(request,config){
       ...(config.token?{"authorization":"Bearer "+config.token}:{}),
       ...(body?{"content-type":"application/json"}:{})};
     const range=request.headers.get("range");
-    if(stream&&range&&/^bytes=\d+-\d*$/.test(range))headers.range=range;
+    if(stream&&range){
+      if(!/^bytes=(?:\d+-\d*|-\d+)$/.test(range))return respond({ok:false,error:"Rentang file tidak valid."},416);
+      headers.range=range;
+    }
     const response=await fetch(config.url+endpoint,{method,headers,body:body||undefined,
       cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(timeout)});
     if(stream&&response.ok&&response.body){
+      const upstreamType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+      if(upstreamType!=="video/mp4"||![200,206].includes(response.status)||
+        (response.status===206&&!/^bytes \d+-\d+\/\d+$/.test(response.headers.get("content-range")||""))){
+        await response.body.cancel().catch(()=>{});
+        return respond({ok:false,code:"MP4_INVALID_FILE_RESPONSE",error:"Server belum mengirim file MP4 yang valid."},502);
+      }
       const h=new Headers({"content-type":"video/mp4","cache-control":"private, no-store",
         "x-content-type-options":"nosniff","accept-ranges":"bytes"});
       for(const name of ["content-disposition","content-length","content-range"]){
@@ -162,7 +172,7 @@ async function handleScraprYoutubeMp4(request,config){
           :"Railway mengirim halaman error, bukan data kualitas video (HTTP "+response.status+"). Layanan sedang bermasalah atau sumber video ditolak."
       };
     }
-    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502,
+    return respond(data,[200,202,400,401,403,404,405,409,410,416,422,429,502,503,504].includes(response.status)?response.status:502,
       response.headers.get("retry-after")?{"retry-after":response.headers.get("retry-after")}:{});
   }catch(error){
     return respond({ok:false,code:"HD_BACKEND_UNAVAILABLE",
@@ -183,6 +193,7 @@ async function handleScraprYoutubeAudio(request,config){
   else if(suffix==="jobs"&&method==="POST"){
     let data;try{const raw=await request.text();if(raw.length>1500)return respond({ok:false,error:"Permintaan MP3 terlalu besar."},413);data=JSON.parse(raw)}
     catch{return respond({ok:false,error:"Permintaan MP3 tidak valid."},400)}
+    if(!data||typeof data!=="object"||Array.isArray(data))return respond({ok:false,error:"Data MP3 tidak valid."},400);
     const permitted=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org","audiomack.com","mixcloud.com",
       "spreaker.com","podbean.com","buzzsprout.com","acast.com","simplecast.com","transistor.fm","captivate.fm","substack.com",
        "tiktok.com","instagram.com","vimeo.com","dailymotion.com","dai.ly"];
@@ -222,10 +233,19 @@ async function handleScraprYoutubeAudio(request,config){
       ...(config.token?{"authorization":"Bearer "+config.token,"x-aryanzz-ip":ip}:{}),
       ...(body?{"content-type":"application/json"}:{})};
     const range=request.headers.get("range");
-    if(stream&&range&&/^bytes=\d+-\d*$/.test(range))headers.range=range;
+    if(stream&&range){
+      if(!/^bytes=(?:\d+-\d*|-\d+)$/.test(range))return respond({ok:false,error:"Rentang file tidak valid."},416);
+      headers.range=range;
+    }
     const response=await fetch(config.url+endpoint,{method,headers,body:body||undefined,
       redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(timeout)});
     if(stream&&response.ok&&response.body){
+      const upstreamType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+      if(upstreamType!=="audio/mpeg"||![200,206].includes(response.status)||
+        (response.status===206&&!/^bytes \d+-\d+\/\d+$/.test(response.headers.get("content-range")||""))){
+        await response.body.cancel().catch(()=>{});
+        return respond({ok:false,code:"MP3_INVALID_FILE_RESPONSE",error:"Server belum mengirim file MP3 yang valid."},502);
+      }
       const h=new Headers({"content-type":"audio/mpeg","cache-control":"private, no-store",
         "x-content-type-options":"nosniff","accept-ranges":"bytes"});
       for(const name of ["content-disposition","content-length","content-range"]){
@@ -239,7 +259,7 @@ async function handleScraprYoutubeAudio(request,config){
       data={ok:false,code:"MP3_UPSTREAM_NON_JSON",upstreamStatus:response.status,
         error:"Server MP3 gagal mengirim data (HTTP "+response.status+")."};
     }
-    return respond(data,[200,202,400,401,403,404,405,409,416,422,429,502,503,504].includes(response.status)?response.status:502,
+    return respond(data,[200,202,400,401,403,404,405,409,410,416,422,429,502,503,504].includes(response.status)?response.status:502,
       response.headers.get("retry-after")?{"retry-after":response.headers.get("retry-after")}:{});
   }catch(error){
     return respond({ok:false,code:"MP3_BACKEND_UNAVAILABLE",

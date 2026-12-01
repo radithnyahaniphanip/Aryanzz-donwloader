@@ -169,10 +169,11 @@ function createYoutubeAudioService(options={}){
       let start=0,end=size-1,status=200;
       const range=String(req.headers.range||"");
       if(range){
-        const m=/^bytes=(\d+)-(\d*)$/.exec(range);
-        if(!m)return fail(res,416,"Rentang data tidak valid.");
-        start=Number(m[1]);end=m[2]?Number(m[2]):end;
-        if(start<0||end<start||end>=size)return fail(res,416,"Rentang data di luar file.");
+        const m=/^bytes=(\d*)-(\d*)$/.exec(range);
+        if(!m||(!m[1]&&!m[2]))return send(res,416,{ok:false,error:"Rentang data tidak valid."},{"content-range":"bytes */"+size});
+        if(!m[1]){const suffix=Number(m[2]);if(!Number.isSafeInteger(suffix)||suffix<=0)return send(res,416,{ok:false,error:"Rentang tidak valid."},{"content-range":"bytes */"+size});start=Math.max(0,size-suffix);}
+        else{start=Number(m[1]);end=m[2]?Math.min(Number(m[2]),size-1):end;}
+        if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return send(res,416,{ok:false,error:"Rentang data di luar file."},{"content-range":"bytes */"+size});
         status=206;
       }
       const headers={"content-type":"audio/mpeg","content-disposition":(url.searchParams.get("inline")==="1"?"inline":"attachment")+"; filename*=UTF-8''"+encodeURIComponent(titleSafe(job.title)+".mp3"),

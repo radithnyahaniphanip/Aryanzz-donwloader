@@ -80,6 +80,12 @@ try{
  assert.equal(audio.status,200);
  assert.match(audio.headers.get("content-type"),/audio\/mpeg/);
  assert.equal(mp3HeaderValid(new Uint8Array(await audio.arrayBuffer())),true);
+ const tail=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file",{headers:{range:"bytes=-8"}});
+ assert.equal(tail.status,206);assert.equal((await tail.arrayBuffer()).byteLength,8);
+ const clipped=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file",{headers:{range:"bytes=0-999999"}});
+ assert.equal(clipped.status,206);assert.equal((await clipped.arrayBuffer()).byteLength,result.bytes);
+ const outside=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file",{headers:{range:"bytes=999999-"}});
+ assert.equal(outside.status,416);assert.equal(outside.headers.get("content-range"),"bytes */"+result.bytes);
 }finally{instance.close();await new Promise(resolve=>server.close(resolve))}
 // YouTube's server-verification barrier should pause only YouTube MP3 jobs.
 let clock=2_000_000,attempts=0;
