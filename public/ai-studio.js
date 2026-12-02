@@ -419,8 +419,8 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
- const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:buat|bikin|generate|hasilkan|rancang|pasang|jadikan|terapkan|ganti|upgrade|perbarui)\b.{0,70}\b(?:foto\s+profil|avatar)\b.{0,50}\bshiro\b)|(?:\bshiro\b.{0,70}\b(?:foto\s+profil|avatar)\b)/i.test(text);
- const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:langsung\s+)?(?:pasang|terapkan|jadikan|ganti)/i.test(text);
+ const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|ai)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar)\b)|(?:\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar)\b.{0,70}\b(?:shiro|ai)\b)|(?:\b(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|jadikan|terapkan)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar)\b)/i.test(text);
+ const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:langsung\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
  const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
  const selectedMode=shiroAvatarIntent?"image":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
  const referenceEdit=!enhanceLocal&&!localMedia&&!window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:photoAttachment?.kind==="images",previous:!!lastImage})===true;
