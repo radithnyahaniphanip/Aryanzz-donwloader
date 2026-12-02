@@ -209,10 +209,12 @@ public final class ArchiveSource {
 
     private static boolean isOpenLicense(String value) {
         String normalized = value == null ? "" : value.toLowerCase(Locale.ROOT);
-        return normalized.startsWith("https://creativecommons.org/licenses/")
-                || normalized.startsWith("https://creativecommons.org/publicdomain/")
-                || normalized.startsWith("http://creativecommons.org/licenses/")
+        boolean creativeCommons = normalized.startsWith("https://creativecommons.org/licenses/")
+                || normalized.startsWith("http://creativecommons.org/licenses/");
+        boolean publicDomain = normalized.startsWith("https://creativecommons.org/publicdomain/")
                 || normalized.startsWith("http://creativecommons.org/publicdomain/");
+        return (creativeCommons && !normalized.contains("/by-nc"))
+                || publicDomain;
     }
 
     private static String formatLicense(String url) {
