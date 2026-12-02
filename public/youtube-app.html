@@ -31,7 +31,7 @@ a[hidden]{display:none}a{display:inline-flex;margin-top:12px;padding:11px 16px;b
    const response=await fetch("/api/tube/update",{cache:"no-store",signal:AbortSignal.timeout(15000)});
    const data=await response.json();
    const version=Number(data.versionCode),download=new URL(data.downloadUrl||"/",location.origin);
-   if(!response.ok||data.available!==true||!Number.isSafeInteger(version)||!/^[a-f0-9]{64}$/.test(data.sha256||"")||download.origin!==location.origin||download.pathname!=="/api/tube/apk"||download.searchParams.get("version")!==String(version)){
+   if(!response.ok||data.available!==true||data.product!=="music"||!Number.isSafeInteger(version)||!/^[a-f0-9]{64}$/.test(data.sha256||"")||download.origin!==location.origin||download.pathname!=="/api/tube/apk"||download.searchParams.get("version")!==String(version)){
     status.textContent="ARYANZZ Music masih dalam tahap pengembangan. Versi publik belum tersedia; tautan unduhan akan muncul setelah rilis resmi siap.";
     return;
    }
