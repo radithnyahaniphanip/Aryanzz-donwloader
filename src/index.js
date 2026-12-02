@@ -5828,7 +5828,7 @@ const workerHandler = {async fetch(request,env){
       }
       const headers=new Headers({
         "content-type":"application/vnd.android.package-archive",
-        "content-disposition":"attachment; filename=\"aryanzz-tube.apk\"",
+        "content-disposition":"attachment; filename=\""+(release.product==="music"?"aryanzz-music.apk":"aryanzz-tube.apk")+"\"",
         "cache-control":"public, max-age=300, s-maxage=3600",
         "x-content-type-options":"nosniff"
       });
