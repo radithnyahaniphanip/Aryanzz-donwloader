@@ -127,8 +127,8 @@ assert.equal(BASIC_EFFORT,null,"There is no free/basic reasoning mode.");
 assert.equal(featuredAiProfile({active:false,tier:"free",period:null}),null);
 for(const [period,tier] of [
  ["weekly","starter"],["weekly","pro"],["weekly","ultra"],["weekly","max"],
- ["monthly","pro"],["monthly","ultra"],["monthly","max"],
- ["yearly","pro"],["yearly","ultra"],["yearly","max"]]){
+ ["monthly","starter"],["monthly","pro"],["monthly","ultra"],["monthly","max"],
+ ["yearly","starter"],["yearly","pro"],["yearly","ultra"],["yearly","max"]]){
  const entitlement={active:true,tier,period};
  const catalog=publicAiCatalog(entitlement);
  const featured=AI_PLAN_MODELS[period][tier];
@@ -144,14 +144,12 @@ for(const [period,tier] of [
 }
 for(const period of ["monthly","yearly"]){
  const starter={active:true,tier:"starter",period};
- const locked=publicAiCatalog(starter);
- assert.equal(featuredAiProfile(starter),null,period+" Starter must not include Shiro AI.");
- assert.equal(locked.models[0].unlocked,false,period+" Starter must show Shiro as locked.");
- assert.equal(locked.models[0].minPeriod,period);
- assert.equal(locked.models[0].minTier,"pro");
+ const unlocked=publicAiCatalog(starter);
+ assert.ok(featuredAiProfile(starter),period+" Starter keeps its existing Shiro AI entitlement.");
+ assert.equal(unlocked.models[0].unlocked,true,period+" Starter Shiro access remains active.");
 }
-assert.deepEqual(Object.keys(AI_PLAN_MODELS.monthly),["pro","ultra","max"]);
-assert.deepEqual(Object.keys(AI_PLAN_MODELS.yearly),["pro","ultra","max"]);
+assert.deepEqual(Object.keys(AI_PLAN_MODELS.monthly),["starter","pro","ultra","max"]);
+assert.deepEqual(Object.keys(AI_PLAN_MODELS.yearly),["starter","pro","ultra","max"]);
 const publicMaxCatalog=publicAiCatalog({active:true,tier:"max",period:"yearly"});
 assert.ok(!JSON.stringify(publicMaxCatalog).includes("hourfix"));
 assert.ok(!JSON.stringify(publicMaxCatalog).includes("astrarail"));
@@ -214,8 +212,8 @@ assert.ok(membershipBrowser.includes('plan.aiCredits?.[state.period]')&&membersh
  "Every membership card must show Shiro access and the included credit amount.");
 assert.ok(!membershipBrowser.includes("MODEL AI UNGGULAN")&&!membershipBrowser.includes("Topux 2.4")&&!membershipBrowser.includes("Hour Fix"),
  "Internal execution profile names must not appear in membership cards.");
-assert.equal(MEMBERSHIP_AI_CREDITS.starter.monthly,0);
-assert.equal(MEMBERSHIP_AI_CREDITS.starter.yearly,0);
+assert.equal(MEMBERSHIP_AI_CREDITS.starter.monthly,598);
+assert.equal(MEMBERSHIP_AI_CREDITS.starter.yearly,3600);
 assert.ok(membershipBrowser.includes('aiCreditCount.toLocaleString("id-ID")'),
  "Credit number should use Indonesian thousands separators");
 for(const redundant of ["Akses model AI:", "7 tingkat kemampuan AI:", "model lain yang lebih rendah tetap tersedia"]){
