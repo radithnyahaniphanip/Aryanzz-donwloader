@@ -46,6 +46,8 @@ assert.ok(main.includes("https://api.audius.co/v1"));
 assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("ArchiveSource.search"));
+assert.ok(main.includes("findSameTitleArchiveTrack"));
+assert.ok(main.includes("ArchiveSource.search(failedTrack.title"));
 assert.ok(main.includes('"internet_archive"'));
 assert.ok(main.includes("completedSources.incrementAndGet() >= 4"));
 assert.ok(main.includes("completedSources[0] >= 5"));
