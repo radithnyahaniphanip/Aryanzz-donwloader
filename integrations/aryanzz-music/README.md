@@ -13,12 +13,13 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 - Search Openverse's openly licensed music index, which aggregates Jamendo, Freesound, and Wikimedia audio entries; filter by provider or search all indexed sources together, and stream direct media URLs when available.
 - Search Internet Archive audio items that declare a Creative Commons license compatible with reuse or a Public Domain license, inspect the item file list, and stream a public MP3/M4A/OGG/Opus/FLAC/WAV file while retaining the item page and license attribution.
 - Search Wikimedia Commons audio files through its public MediaWiki API, filter for CC BY, CC BY-SA, CC0/Public Domain metadata, and retain the original file page, creator and license attribution.
+- Open official search pages across YouTube, YouTube Music, TikTok, Spotify, Apple Music, SoundCloud, Deezer, Bandcamp, Audiomack, Mixcloud, Audius, JOOX, Genius, Last.fm, Amazon Music, TIDAL, Shazam, Internet Archive, Jamendo, Pixabay Music, Free Music Archive, Wikimedia Commons and Openverse. These are search links, not claims of direct streaming access.
 - Preserve creator attribution, provider, license name, license URL, and original landing-page link for Openverse results; show the license details before opening the original source.
 - Import personal audio with Android's system document picker; no broad storage permission is requested.
 - Save tracks to a local library, create private playlists, mark favorites, and review listening history.
 - Background playback through Android MediaSessionService, including system media controls and lock-screen/notification integration.
 - Android system equalizer controls where supported by the device.
-- Lyrics lookup through LRCLIB; lyrics are fetched by title/artist and the audio file is never uploaded.
+- Exact-match lyrics lookup through LRCLIB using title, artist, album and duration when available; synchronized LRC lines highlight and scroll with playback, with plain-lyrics fallback. Audio files are never uploaded.
 - Add a direct HTTPS audio stream URL that the user is authorized to play.
 - Offline playback for audio files selected from the device. YouTube Music streams are not downloaded or cached as files.
 
@@ -49,7 +50,7 @@ The workflow uploads an APK artifact but does not publish a public GitHub Releas
 
 ### Playback availability
 
-YouTube Music catalogue search and collection browsing are verified separately from direct playback. The live QA runner currently receives Google's "Sign in to confirm you're not a bot" response from all tested unauthenticated playback clients. The app therefore does not claim that every YouTube Music result can be streamed directly. If a YouTube Music item fails to play, ARYANZZ Music searches Audius first, then Openverse and Internet Archive, and switches only when a matching title-and-artist stream is found. Internet Archive fallback results must also have a declared Creative Commons or Public Domain license and a public audio file. Otherwise the app leaves the item unchanged and asks the listener to choose another available source. Local audio and Audius streams remain supported.
+YouTube Music catalogue search and collection browsing are verified separately from direct playback. The live QA runner currently receives Google's "Sign in to confirm you're not a bot" response from all tested unauthenticated playback clients. The app therefore does not claim that every YouTube Music result can be streamed directly. If a YouTube Music item fails to play, ARYANZZ Music searches Audius first, then Openverse, Internet Archive and Wikimedia Commons, and switches only when a matching title-and-artist stream is found. Internet Archive fallback results must also have a declared Creative Commons or Public Domain license and a public audio file. Otherwise the app leaves the item unchanged and asks the listener to choose another available source. Local audio and Audius streams remain supported.
 
 
 ### Production signing
