@@ -56,3 +56,10 @@ YouTube Music catalogue search and collection browsing are verified separately f
 ### Production signing
 
 The CI workflow produces a debug-signed preview when no release keystore is configured. A production release requires these GitHub Actions secrets: `ARYANZZ_ANDROID_KEYSTORE_BASE64`, `ARYANZZ_ANDROID_KEYSTORE_PASSWORD`, `ARYANZZ_ANDROID_KEY_ALIAS`, and `ARYANZZ_ANDROID_KEY_PASSWORD`. Configure them in the repository's Settings → Secrets and variables → Actions; never commit the keystore or paste its passwords into source code. To replace the existing `app.aryanzz.tube` installation without uninstalling it, the production keystore must match the signing certificate of the installed app. If that original key cannot be recovered, publish ARYANZZ Music with a new application ID instead of attempting an in-place replacement.
+
+## Final QA procedure
+
+The workflow is available from GitHub Actions as **ARYANZZ Music Android QA**. For a manual validation of a feature branch, open the workflow, select **Run workflow**, choose the branch under test (currently `feature/aryanzz-music-archive-final-qa`), and start the run. The workflow checks source/privacy assertions, live catalogue probes, APK build and signing identity, upgrade installation over Tube versionCode 1109, app launch, MediaSession, and Android 13 launch compatibility.
+
+A green catalogue probe verifies discovery or media endpoint availability only; it does not mean every result can be played. In particular, YouTube Music's unauthenticated direct-playback probe may be skipped when Google returns an anti-bot challenge. Do not mark the product release-ready until the full Android emulator and Android 13 jobs have completed successfully and the resulting APK has been reviewed.
+
