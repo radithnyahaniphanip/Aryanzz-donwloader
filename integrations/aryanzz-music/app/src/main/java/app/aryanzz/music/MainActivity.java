@@ -1384,6 +1384,7 @@ public final class MainActivity extends ComponentActivity {
         if (failedTrack == null || !"youtube_music".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
+        Log.w(TAG, "YouTube Music playback failed; searching public alternatives: " + error.getErrorCodeName(), error);
         toast("Streaming YouTube Music dibatasi. Mencari versi cocok di katalog lain…");
         io.execute(() -> {
             MusicTrack match = null;
@@ -1427,7 +1428,8 @@ public final class MainActivity extends ComponentActivity {
                 if (controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                 if (fallback == null) {
-                    toast("Versi cocok belum tersedia. Pilih hasil dari sumber lain.");
+                    toast("Versi yang bisa diputar belum tersedia. Membuka sumber resmi…");
+                    openTrackSource(failedTrack);
                     return;
                 }
                 trackIndex.put(fallback.key(), fallback);
