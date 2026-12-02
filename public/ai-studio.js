@@ -1461,7 +1461,8 @@ async function send(){
    const sources=referenceEdit?(vision?attachment.photos.map(x=>x.dataUrl):upgradeShiroAvatar?(currentShiroAvatar?[currentShiroAvatar]:lastImage?[lastImage]:[]):[lastImage]):[];
    if(sources.length>4)throw Error("Maksimal 4 foto referensi dalam satu permintaan.");
    const referenceImages=await Promise.all(sources.map(prepareImageReference));
-   const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:localVisualOnly?"cloudflare":providerChoice.value,referenceImages});
+   const imagePrompt=upgradeShiroAvatar?text+"\nGunakan avatar atau logo Shiro yang terlampir sebagai referensi utama. Pertahankan identitas visual dan ciri logo ARYANZZ; tingkatkan resolusi, ketajaman, pencahayaan dan detail tanpa mengubah identitas. Hasil harus aman untuk semua umur dan tanpa unsur seksual.":text;
+   const data=await post("image",{prompt:imagePrompt,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:localVisualOnly?"cloudflare":providerChoice.value,referenceImages});
    if(requestedView===viewVersion){lastImage=data.image;if(referenceEdit&&vision)window.ARYANZZComposerAttachment?.clear();}
    showMediaOutput(data,"image",text,data.image,pending,requestedView,autoApplyShiroAvatar);
    updateCredits(data.credits);
