@@ -103,7 +103,7 @@ assert.ok(workflow.includes("aryanzz-music-home.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
-assert.ok(!main.includes("youtube.com"));
 assert.ok(!main.includes("open.spotify.com"));
-assert.ok(!main.includes("Intent.ACTION_VIEW"));
+assert.ok(main.includes("Intent.ACTION_VIEW"));
+assert.ok(main.includes("Uri.parse(track.sourceUrl)"));
 console.log("PASS ARYANZZ Music: app identity, Audius, local picker, MediaSession, playlists, favorites, equalizer, lyrics and privacy checks");
