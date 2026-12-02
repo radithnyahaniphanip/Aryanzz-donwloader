@@ -36,6 +36,9 @@ import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -183,6 +186,12 @@ public final class MainActivity extends ComponentActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
         setContentView(root);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+            Insets systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPadding(0, systemBars.top, 0, systemBars.bottom);
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(root);
 
         LinearLayout header = row();
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -1317,7 +1326,7 @@ public final class MainActivity extends ComponentActivity {
                 if (controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                 if (fallback == null) {
-                    toast("Versi yang cocok belum tersedia. Coba lagu lain dari Audius.");
+                    toast("Versi cocok belum tersedia. Pilih hasil dari sumber lain.");
                     return;
                 }
                 trackIndex.put(fallback.key(), fallback);
