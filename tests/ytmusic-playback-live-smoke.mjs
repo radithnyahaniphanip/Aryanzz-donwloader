@@ -4,6 +4,11 @@ const userAgentWeb =
 const date = new Date().toISOString().slice(0, 10).replaceAll("-", "");
 const webVersion = "1." + date + ".01.00";
 
+function isBotChallenge(value) {
+  return /sign in to confirm.{0,80}not a bot|not a bot|unusual traffic|automated queries/i
+    .test(String(value || ""));
+}
+
 async function postJson(url, body, userAgent, clientId, clientVersion, visitorData) {
   const headers = {
     "content-type": "application/json",
@@ -61,14 +66,23 @@ const searchBody = {
   },
   query: "Daft Punk"
 };
-const search = await postJson(
-  origin + "/youtubei/v1/search?alt=json",
-  searchBody,
-  userAgentWeb,
-  "67",
-  webVersion,
-  null
-);
+let search;
+try {
+  search = await postJson(
+    origin + "/youtubei/v1/search?alt=json",
+    searchBody,
+    userAgentWeb,
+    "67",
+    webVersion,
+    null
+  );
+} catch (error) {
+  if (isBotChallenge(error.message)) {
+    console.warn("SKIP YouTube Music direct playback probe: Google applied an upstream anti-bot challenge to the unauthenticated test client.");
+    process.exit(0);
+  }
+  throw error;
+}
 const song = findSong(search);
 if (!song) throw new Error("Search did not return a playable song item");
 
@@ -106,6 +120,7 @@ const profiles = [
 ];
 
 const failures = [];
+const botChallenges = [];
 for (const profile of profiles) {
   try {
     const client = {
@@ -133,7 +148,9 @@ for (const profile of profiles) {
     );
     const status = player.playabilityStatus?.status || "UNKNOWN";
     if (status !== "OK") {
-      failures.push(profile.name + ": " + (player.playabilityStatus?.reason || status));
+      const reason = player.playabilityStatus?.reason || status;
+      if (isBotChallenge(reason)) botChallenges.push(profile.name + ": " + reason);
+      else failures.push(profile.name + ": " + reason);
       continue;
     }
     const formats = [
@@ -175,9 +192,17 @@ for (const profile of profiles) {
     }
     failures.push(profile.name + ": no directly playable audio URL");
   } catch (error) {
-    failures.push(profile.name + ": " + error.message);
+    if (isBotChallenge(error.message)) botChallenges.push(profile.name + ": " + error.message);
+    else failures.push(profile.name + ": " + error.message);
   }
 }
-console.warn("WARN YouTube Music search works, but direct audio stream validation did not pass.");
-for (const failure of failures) console.warn("-", failure);
-process.exitCode = 1;
+if (botChallenges.length === profiles.length && failures.length === 0) {
+  console.warn("SKIP YouTube Music direct playback probe: all tested unauthenticated clients were blocked by Google's upstream anti-bot challenge.");
+  for (const reason of botChallenges) console.warn("-", reason);
+  process.exitCode = 0;
+} else if (failures.length > 0 || botChallenges.length > 0) {
+  console.warn("WARN YouTube Music search works, but direct audio stream validation did not pass.");
+  for (const failure of failures) console.warn("-", failure);
+  for (const reason of botChallenges) console.warn("-", reason);
+  process.exitCode = 1;
+}
