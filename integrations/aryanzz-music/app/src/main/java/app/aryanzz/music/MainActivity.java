@@ -37,6 +37,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
@@ -90,6 +91,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> history = new ArrayList<>();
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
+    private final Set<String> playbackFallbackAttempted = new HashSet<>();
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
     private LinearLayout root, pageHost, miniPlayer, bottomNav;
@@ -139,6 +141,11 @@ public final class MainActivity extends ComponentActivity {
         public void onPlaybackStateChanged(int playbackState) {
             updateMiniPlayer();
             updateNowPlayingProgress();
+        }
+
+        @Override
+        public void onPlayerError(PlaybackException error) {
+            handleYouTubePlaybackFallback(error);
         }
     };
 
@@ -1058,6 +1065,74 @@ public final class MainActivity extends ComponentActivity {
         controller.play();
         addHistory(track);
         showPage("now");
+    }
+
+    private void handleYouTubePlaybackFallback(PlaybackException error) {
+        if (controller == null || controller.getCurrentMediaItem() == null) return;
+        String failedMediaId = controller.getCurrentMediaItem().mediaId;
+        MusicTrack failedTrack = trackIndex.get(failedMediaId);
+        if (failedTrack == null || !"youtube_music".equals(failedTrack.source)) return;
+        if (!playbackFallbackAttempted.add(failedTrack.key())) return;
+
+        toast("Streaming YouTube Music tidak tersedia. Mencari versi yang cocok di Audius…");
+        io.execute(() -> {
+            MusicTrack match = null;
+            try {
+                String query = failedTrack.title + " " + failedTrack.artist;
+                String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
+                List<MusicTrack> candidates = fetchAudius(
+                        "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
+                match = findSameTitleAudiusTrack(failedTrack, candidates);
+            } catch (Exception searchError) {
+                Log.w(TAG, "Audius fallback search failed for " + failedTrack.title, searchError);
+            }
+
+            MusicTrack fallback = match;
+            main.post(() -> {
+                if (controller == null || controller.getCurrentMediaItem() == null
+                        || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
+                if (fallback == null) {
+                    toast("Versi yang cocok belum tersedia. Coba lagu lain dari Audius.");
+                    return;
+                }
+                trackIndex.put(fallback.key(), fallback);
+                currentTrack = fallback;
+                controller.setMediaItem(fallback.toMediaItem());
+                controller.prepare();
+                controller.play();
+                addHistory(fallback);
+                toast("Memutar versi yang cocok dari Audius.");
+            });
+        });
+    }
+
+    private MusicTrack findSameTitleAudiusTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wanted = normalizeTrackTitle(original.title);
+        if (wanted.isEmpty()) return null;
+        MusicTrack titleOnlyMatch = null;
+        String wantedArtist = normalizeTrackTitle(original.artist);
+
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"audius".equals(candidate.source)) continue;
+            if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+            if (titleOnlyMatch == null) titleOnlyMatch = candidate;
+        }
+        return titleOnlyMatch;
+    }
+
+    private String normalizeTrackTitle(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
     }
 
     private void togglePlayback() {
