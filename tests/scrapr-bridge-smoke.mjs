@@ -23,13 +23,17 @@ const mock={
  tiktok:{snaptik:async input=>({status:true,result:{title:"Public TikTok",type:"video",
   downloads:[{url:"https://cdn.example.com/video.mp4",type:"video",quality:"720p"},
     {url:"javascript:alert(1)",type:"video",quality:"Untrusted"}]}}),
+  tiktokio:async()=>({status:false,message:"Provider temporarily unavailable"}),
   tikdownloader:async()=>({status:false,message:"Provider rate limited"}),
+  savetik:async()=>({status:false,message:"Provider rate limited"}),
   ssstik:async()=>({status:false,message:"Provider rate limited"})},
  youtube:{ytmp3:async(input,format)=>({status:true,result:{title:"Video",type:format==="mp3"?"audio":"video",downloads:[{url:"https://cdn.example.com/v.mp4",type:"video"}]}})},
  comic:{komiku:{search:async query=>({status:true,result:[{title:"Komik "+query,url:"https://komiku.org/manga/example"}]})}}
 };
 const methods=catalogue(mock);
 assert.ok(methods.some(x=>x.method==="tiktok.snaptik"));
+assert.ok(methods.some(x=>x.method==="tiktok.tiktokio"));
+assert.ok(methods.some(x=>x.method==="tiktok.savetik"));
 assert.ok(methods.some(x=>x.method==="tiktok.tikdownloader"));
 assert.ok(methods.some(x=>x.method==="comic.komiku.search"&&x.inputType==="query"));
 assert.ok(methods.some(x=>x.method==="youtube.ytmp3"));
@@ -62,7 +66,7 @@ const address="http://127.0.0.1:"+server.address().port;
 try{
  const health=await (await fetch(address+"/health")).json();
  assert.equal(health.ok,true);
- assert.equal(health.methodCount,4);
+ assert.equal(health.methodCount,7);
  const noToken=await fetch(address+"/catalog");
  assert.equal(noToken.status,401,"Do not expose registered methods without the bridge token");
  const authorized={authorization:"Bearer "+token};
@@ -126,7 +130,7 @@ try{
  const env={SCRAPR_BRIDGE_URL:"https://scrapr-host.example",SCRAPR_BRIDGE_TOKEN:token};
  const catalogResponse=await (await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/catalog"),env)).json();
  assert.equal(catalogResponse.connected,true);
- assert.equal(catalogResponse.methodCount,4);
+ assert.equal(catalogResponse.methodCount,7);
  const creativeResponse=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/creative/health"),env);
  const creativeHealth=await creativeResponse.json();
  assert.equal(creativeResponse.status,200);
