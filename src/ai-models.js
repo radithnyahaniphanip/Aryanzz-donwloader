@@ -6,19 +6,20 @@
  */
 export const BASIC_EFFORT=null;
 export const AI_EFFORTS=Object.freeze([
- {id:"low",label:"Rendah",levelPercent:80,factor:1,output:950,steps:5,detail:"Cepat dan hemat untuk tugas sederhana"},
- {id:"medium",label:"Medium",levelPercent:100,factor:2,output:1550,steps:6,detail:"Penjelasan lebih lengkap dengan contoh"},
- {id:"high",label:"High",levelPercent:150,factor:3,output:2400,steps:7,detail:"Memeriksa solusi, asumsi dan langkah penting"},
- {id:"extreme",label:"Extreme",levelPercent:200,factor:5,output:3700,steps:8,detail:"Perencanaan bertahap untuk tugas kompleks"},
- {id:"hard-extreme",label:"Hard Extreme",levelPercent:250,factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"},
- {id:"ultra-extreme",label:"Ultra Extreme",levelPercent:300,factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
- {id:"astra-max",label:"Astra Max",levelPercent:400,factor:12,output:7600,steps:8,detail:"Penalaran paling intensif dengan revisi dan pemeriksaan konsistensi"}
+ {id:"low",label:"Ringan",levelPercent:80,factor:1,output:950,steps:5,detail:"Respons cepat untuk tugas sederhana"},
+ {id:"medium",label:"Standar",levelPercent:100,factor:2,output:1550,steps:6,detail:"Penjelasan lengkap dengan contoh"},
+ {id:"high",label:"Cermat",levelPercent:150,factor:3,output:2400,steps:7,detail:"Memeriksa solusi, asumsi dan langkah penting"},
+ {id:"extreme",label:"Mendalam",levelPercent:200,factor:5,output:3700,steps:8,detail:"Perencanaan bertahap untuk tugas kompleks"},
+ {id:"hard-extreme",label:"Lanjutan",levelPercent:250,factor:8,output:5200,steps:8,detail:"Rancangan, kritik dan revisi jawaban"},
+ {id:"ultra-extreme",label:"Intensif",levelPercent:300,factor:10,output:6500,steps:8,detail:"Analisis panjang dengan audit dan alternatif"},
+ {id:"astra-max",label:"Maksimal",levelPercent:400,factor:12,output:7600,steps:8,detail:"Penalaran paling intensif dengan revisi dan pemeriksaan konsistensi"}
 ]);
-// One featured model for every paid period × tier, exactly as advertised.
+// One internal execution profile is routed behind the single public Shiro identity.
+// Weekly access follows 7/14/21/28-day tiers; monthly/yearly Shiro starts at Pro.
 export const AI_PLAN_MODELS=Object.freeze({
  weekly:Object.freeze({starter:"topux",pro:"arzrall",ultra:"ox30",max:"tirl36"}),
- monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
- yearly:Object.freeze({starter:"astrarail",pro:"zouxultra",ultra:"throxfolr",max:"hourfix"})
+ monthly:Object.freeze({pro:"throls37",ultra:"ultra44",max:"hxultra49"}),
+ yearly:Object.freeze({pro:"astrarail",ultra:"throxfolr",max:"hourfix"})
 });
 const tierForProfile=(id,period)=>Object.keys(AI_PLAN_MODELS[period]||{}).find(t=>AI_PLAN_MODELS[period][t]===id)||"max";
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
@@ -90,14 +91,18 @@ export function priceForAI(profile,effort,kind){
 export function publicAiCatalog(entitlement={active:false,tier:null,period:null}){
  const state=typeof entitlement==="string"?{tier:null,active:false,period:null}:entitlement;
  const featured=state?.active?profileOf(featuredAiProfile(state)):null;
- const publicModel=featured?{
-  id:featured.id,name:"Shiro ARYANZZ",minPeriod:featured.minPeriod,minTier:featured.minTier,
+ const publicModel={
+  id:"shiro",name:"Shiro ARYANZZ",
+  minPeriod:featured?(state.period||"weekly"):"weekly",
+  minTier:featured?(state.tier||"starter"):"starter",
   description:"Satu asisten AI terpadu. Shiro memilih jalur penalaran dan layanan yang tersedia secara otomatis berdasarkan tugas dan hak akses.",
-  unlocked:true,pipeline:"Orkestrasi otomatis + pemeriksaan silang bila tersedia"
- }:{
-  id:"shiro",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",
-  description:"Satu asisten AI terpadu yang tersedia dengan membership aktif.",
-  unlocked:false,pipeline:"Membership diperlukan"
+  unlocked:!!featured,
+  pipeline:featured?"Pemrosesan otomatis melalui layanan yang tersedia":"Membership Shiro diperlukan"
+ };
+ const safeGuide=effort=> {
+  const guide=modelCapabilityGuide(featured,effort,state);
+  if(!guide)return null;
+  return {...guide,model:"shiro",minimumPlan:{period:state.period,tier:state.tier}};
  };
  return {
   models:[publicModel],
@@ -105,11 +110,11 @@ export function publicAiCatalog(entitlement={active:false,tier:null,period:null}
    {id:"auto",label:"Otomatis",factor:1,output:0,detail:"Shiro memilih tingkat penalaran berdasarkan tugas.",unlocked:!!featured},
    ...AI_EFFORTS.map(e=>({...e,unlocked:!!featured}))
   ],
-  guides:featured?AI_EFFORTS.map(e=>modelCapabilityGuide(featured,e,state)):[],
-  costs:featured?AI_EFFORTS.map(e=>({model:featured.id,effort:e.id,
+  guides:featured?AI_EFFORTS.map(safeGuide).filter(Boolean):[],
+  costs:featured?AI_EFFORTS.map(e=>({model:"shiro",effort:e.id,
    chat:priceForAI(featured,e,"chat"),image:priceForAI(featured,e,"image"),video:videoCostForEffort(e)})):[],
   access:{period:state?.active?state.period:null,tier:state?.tier||null,
-   featuredModelId:featured?.id||null,cumulative:true,requiresMembership:!featured,identity:"Shiro ARYANZZ"}
+   featuredModelId:featured?"shiro":null,cumulative:false,requiresMembership:!featured,identity:"Shiro ARYANZZ"}
  };
 }
 // The branded tiers share the real provider models. These budgets are ceilings,
@@ -196,7 +201,7 @@ export function modelCapabilityGuide(profile,effort,entitlement={}){
  const guide=EFFORT_GUIDE[effort.id];if(!guide)return null;
  const allowed=canUseChatEffort(profile,effort,entitlement);
  const requested=tierGenerationBudget(profile,effort);
- return {model:profile.id,effort:effort.id,allowed,use:guide.use,limit:guide.limit,
+ return {model:"shiro",effort:effort.id,allowed,use:guide.use,limit:guide.limit,
   nextEffort:guide.next,chatCredits:priceForAI(profile,effort,"chat"),
   outputBudget:requested,codeBudget:tierGenerationBudget(profile,effort,{codeTask:true}),
   researchPages:researchPageBudget(effort),requiresMembership:true,
@@ -205,7 +210,7 @@ export function modelCapabilityGuide(profile,effort,entitlement={}){
 }
 export function tierUpgradeHint(profile,effort,entitlement){
  if(!profile||!effort)return null;
- if(!canUseProfile(profile,entitlement))return {kind:"membership",period:profile.minPeriod,tier:profile.minTier,model:profile.id,effort:effort.id};
- if(!canUseChatEffort(profile,effort,entitlement))return {kind:"membership",period:"weekly",tier:"starter",model:profile.id,effort:effort.id};
+ if(!canUseProfile(profile,entitlement))return {kind:"membership",period:profile.minPeriod,tier:profile.minTier,model:"shiro",effort:effort.id};
+ if(!canUseChatEffort(profile,effort,entitlement))return {kind:"membership",period:"weekly",tier:"starter",model:"shiro",effort:effort.id};
  return null;
 }
