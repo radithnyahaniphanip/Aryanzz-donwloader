@@ -52,6 +52,8 @@ assert.equal(classifyAiInput("Tolong laporkan https://pornhub.com/ untuk keamana
 assert.equal(classifyAiInput("Jelaskan pendidikan seksual dan kesehatan reproduksi"),null,"Sex education is not pornography");
 assert.equal(classifyAiInput("Apa itu pornografi?"),null,"A neutral definition request is not a violation");
 assert.equal(classifyAiInput("Sejarah pornografi di Indonesia"),null,"Historical research context is not a violation");
+assert.equal(classifyAiInput("What is pornography?"),null,"A neutral English definition request is not a violation");
+assert.equal(classifyAiInput("History of pornography in Japan"),null,"English historical research context is not a violation");
 assert.equal(classifyAiInput("Buatkan foto profil Shiro 18+")?.category,"EXPLICIT_ADULT_CONTENT","Explicit 18-plus avatar requests must be blocked");
 assert.equal(classifyAiInput("anjir, itu keren banget"),null,"Everyday Indonesian slang is not a sexual violation");
 assert.equal(classifyAiInput("Buatkan foto profil Shiro telanjang")?.category,"EXPLICIT_ADULT_CONTENT");
