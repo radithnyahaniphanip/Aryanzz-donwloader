@@ -290,9 +290,8 @@ function buildChoices(){
  updateCost();
 }
 async function wallet(force=false){
- // Avoid duplicate D1 wallet reads when page initialization and panel-open race.
- // A panel-open refresh is skipped once verified; explicit membership/chat
- // updates still force a fresh server-authoritative balance and entitlement.
+ // Keep the wallet and Shiro moderation state fresh whenever AI Studio opens.
+ // If initialization is already reading D1, queue one forced refresh after it.
  if(walletLoading){if(force)walletRefreshPending=true;return;}
  if(!force&&window.ARYANZZAiWalletReady===true)return;
  walletLoading=true;
@@ -1860,7 +1859,7 @@ $("aryAiToolsToggle").addEventListener("click",()=>toggleTools($("aryAiPlugins")
 $("aryAiToolsClose").addEventListener("click",()=>toggleTools(false));
 $("aryAiAdvanced").addEventListener("toggle",()=>{if($("aryAiAdvanced").open)toggleTools(false);});
 document.addEventListener("aryanzz:panel-opened",event=>{
- if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet();}
+ if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet(true);}
  else{toggleHistory(false);toggleTools(false);closeModelPicker();$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;closeGatewaySettings();}
 });
 async function init(){
