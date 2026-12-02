@@ -346,7 +346,7 @@ public final class MainActivity extends ComponentActivity {
         if (trending.isEmpty()) {
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Rekomendasi belum tersedia. Buka Cari untuk menjelajahi katalog musik."
-                    : "Memuat rekomendasi dari YouTube Music dan Audius…"));
+                    : "Memuat rekomendasi dari YouTube Music, Audius, dan Openverse…"));
         } else {
             HorizontalScrollView trendingScroll = new HorizontalScrollView(this);
             trendingScroll.setHorizontalScrollBarEnabled(false);
@@ -392,7 +392,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Jelajahi YouTube Music dan Audius. Jika streaming dibatasi, kami akan mencari versi cocok atau membuka sumber resminya.", 12, MUTED, false));
+        view.addView(text("Cari dari YouTube Music, Audius, dan Openverse. Katalog terbuka menampilkan sumber serta lisensinya.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -590,7 +590,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
         addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("ARYANZZ Music menggabungkan katalog YouTube Music, Audius, dan audio lokal. Pemutaran YouTube Music memakai antarmuka internal yang tidak resmi dan dapat berubah sewaktu-waktu.")
+                        .setMessage("ARYANZZ Music menggabungkan katalog YouTube Music, Audius, Openverse, dan audio lokal. Openverse menampilkan musik berlisensi terbuka beserta atribusi dan tautan lisensinya. Pemutaran YouTube Music memakai antarmuka internal yang tidak resmi dan dapat berubah sewaktu-waktu.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -629,6 +629,13 @@ public final class MainActivity extends ComponentActivity {
         TextView artist = text(currentTrack.artist, 13, MUTED, false);
         artist.setGravity(Gravity.CENTER);
         view.addView(artist);
+        if (!currentTrack.license.isEmpty()) {
+            String provider = currentTrack.provider.isEmpty() ? "Openverse" : currentTrack.provider;
+            TextView rights = text(provider + " · " + currentTrack.license, 10, MUTED, false);
+            rights.setGravity(Gravity.CENTER);
+            rights.setPadding(0, dp(3), 0, 0);
+            view.addView(rights);
+        }
 
         nowSeek = new SeekBar(this);
         nowSeek.setMax(1000);
@@ -789,6 +796,12 @@ public final class MainActivity extends ComponentActivity {
             artist.setMaxLines(1);
             meta.addView(title);
             meta.addView(artist);
+            if (!track.license.isEmpty()) {
+                String provider = track.provider.isEmpty() ? "Openverse" : track.provider;
+                TextView license = text(provider + " · " + track.license, 9, MUTED, false);
+                license.setMaxLines(1);
+                meta.addView(license);
+            }
             item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
             TextView more = text("⋮", 22, MUTED, true);
             more.setGravity(Gravity.CENTER);
@@ -880,6 +893,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishTrending(result, completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try {
+                result.addAll(OpenverseSource.search("instrumental music", 12));
+            } catch (Exception error) {
+                Log.w(TAG, "Openverse music discovery unavailable.", error);
+            }
+            publishTrending(result, completedSources);
+        });
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
@@ -894,7 +917,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(track.key(), track);
                 }
             }
-            if (completedSources.incrementAndGet() >= 2) trendingLoadComplete = true;
+            if (completedSources.incrementAndGet() >= 3) trendingLoadComplete = true;
             if ("home".equals(page)) showPage("home");
         });
     }
@@ -908,7 +931,7 @@ public final class MainActivity extends ComponentActivity {
         final int requestId = ++searchGeneration;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari lagu, album, artis, dan playlist…");
+        toast("Mencari di beberapa katalog musik…");
 
         io.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -931,6 +954,16 @@ public final class MainActivity extends ComponentActivity {
                 tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
             } catch (Exception error) {
                 Log.w(TAG, "Audius search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        });
+
+        io.execute(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                tracks.addAll(OpenverseSource.search(query.trim(), 20));
+            } catch (Exception error) {
+                Log.w(TAG, "Openverse audio search failed.", error);
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
@@ -961,7 +994,7 @@ public final class MainActivity extends ComponentActivity {
             }
             completedSources[0]++;
             if ("search".equals(page)) showPage("search");
-            if (completedSources[0] >= 2 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+            if (completedSources[0] >= 3 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
@@ -1078,7 +1111,7 @@ public final class MainActivity extends ComponentActivity {
         if (failedTrack == null || !"youtube_music".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
-        toast("Streaming YouTube Music tidak tersedia. Mencari versi yang cocok di Audius…");
+        toast("Streaming YouTube Music dibatasi. Mencari versi cocok di katalog lain…");
         io.execute(() -> {
             MusicTrack match = null;
             try {
@@ -1089,6 +1122,15 @@ public final class MainActivity extends ComponentActivity {
                 match = findSameTitleAudiusTrack(failedTrack, candidates);
             } catch (Exception searchError) {
                 Log.w(TAG, "Audius fallback search failed for " + failedTrack.title, searchError);
+            }
+            if (match == null) {
+                try {
+                    List<MusicTrack> openverseMatches = OpenverseSource.search(
+                            failedTrack.title + " " + failedTrack.artist, 20);
+                    match = findSameTitleOpenverseTrack(failedTrack, openverseMatches);
+                } catch (Exception searchError) {
+                    Log.w(TAG, "Openverse fallback search failed for " + failedTrack.title, searchError);
+                }
             }
 
             MusicTrack fallback = match;
@@ -1119,6 +1161,26 @@ public final class MainActivity extends ComponentActivity {
 
         for (MusicTrack candidate : candidates) {
             if (candidate == null || !"audius".equals(candidate.source)) continue;
+            if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+            if (titleOnlyMatch == null) titleOnlyMatch = candidate;
+        }
+        return titleOnlyMatch;
+    }
+
+    private MusicTrack findSameTitleOpenverseTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wanted = normalizeTrackTitle(original.title);
+        if (wanted.isEmpty()) return null;
+        MusicTrack titleOnlyMatch = null;
+        String wantedArtist = normalizeTrackTitle(original.artist);
+
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"openverse".equals(candidate.source)) continue;
             if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
@@ -1302,7 +1364,9 @@ public final class MainActivity extends ComponentActivity {
         options.add(favorites.contains(track.key()) ? "Hapus dari favorit" : "Tambah ke favorit");
         options.add("Tambah ke playlist");
         boolean hasSource = track.sourceUrl != null && track.sourceUrl.startsWith("https://");
+        boolean hasLicense = track.license != null && !track.license.isEmpty();
         if (hasSource) options.add("Buka sumber resmi");
+        if (hasLicense) options.add("Info lisensi & atribusi");
 
         new AlertDialog.Builder(this).setTitle(track.title)
                 .setItems(options.toArray(new String[0]), (dialog, which) -> {
@@ -1315,18 +1379,51 @@ public final class MainActivity extends ComponentActivity {
                         if ("library".equals(page)) showPage("library");
                     } else if (which == 2) {
                         showAddToPlaylistDialog(track);
-                    } else if (which == 3 && hasSource) {
+                    } else if (hasSource && which == 3) {
                         openTrackSource(track);
+                    } else if (hasLicense && which == (hasSource ? 4 : 3)) {
+                        showLicenseInfo(track);
                     }
                 }).show();
     }
 
-    private void openTrackSource(MusicTrack track) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(track.sourceUrl)));
-        } catch (Exception error) {
-            toast("Sumber resmi belum dapat dibuka di perangkat ini.");
+    private void showLicenseInfo(MusicTrack track) {
+        StringBuilder details = new StringBuilder();
+        details.append("Pencipta: ").append(track.artist);
+        if (!track.provider.isEmpty()) details.append("\nSumber katalog: ").append(track.provider);
+        details.append("\nLisensi: ").append(track.license);
+        if (!track.attribution.isEmpty()) {
+            details.append("\n\nAtribusi:\n").append(track.attribution);
         }
+        new AlertDialog.Builder(this)
+                .setTitle("Lisensi & atribusi")
+                .setMessage(details.toString())
+                .setPositiveButton("Buka lisensi", (dialog, which) -> {
+                    if (track.licenseUrl != null && track.licenseUrl.startsWith("https://")) {
+                        openExternalUrl(track.licenseUrl);
+                    } else {
+                        toast("Tautan lisensi tidak tersedia.");
+                    }
+                })
+                .setNegativeButton("Buka sumber", (dialog, which) -> openTrackSource(track))
+                .setNeutralButton("Tutup", null)
+                .show();
+    }
+
+    private void openExternalUrl(String address) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+        } catch (Exception error) {
+            toast("Tautan tidak dapat dibuka di perangkat ini.");
+        }
+    }
+
+    private void openTrackSource(MusicTrack track) {
+        if (track == null || track.sourceUrl == null || !track.sourceUrl.startsWith("https://")) {
+            toast("Tautan sumber tidak tersedia.");
+            return;
+        }
+        openExternalUrl(track.sourceUrl);
     }
 
     private void toggleFavorite(MusicTrack track) {
@@ -1663,6 +1760,7 @@ public final class MainActivity extends ComponentActivity {
     private String sourceLabel(String source) {
         if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
+        if ("openverse".equals(source)) return "Openverse";
         if ("local".equals(source)) return "Perangkat";
         return "URL";
     }
