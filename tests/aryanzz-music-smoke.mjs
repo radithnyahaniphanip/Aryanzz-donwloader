@@ -26,6 +26,7 @@ assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
 assert.ok(gradle.includes('applicationId "app.aryanzz.tube"'));
 assert.ok(gradle.includes("media3-session"));
 assert.ok(gradle.includes("ARYANZZ_ANDROID_KEYSTORE_PATH"));
+assert.ok(gradle.includes("200000 + ciRunNumber"));
 assert.ok(gradle.includes('signingConfig signingConfigs.release'));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes("MODIFY_AUDIO_SETTINGS"));
@@ -52,6 +53,8 @@ assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes('CRASH_LOG="$(grep -E'));
 assert.ok(workflow.includes("build-artifacts/logcat.txt"));
 assert.ok(workflow.includes("app.aryanzz.music.MainActivity"));
+assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube | grep -Eq"));
+assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
