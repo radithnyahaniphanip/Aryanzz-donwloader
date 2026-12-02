@@ -15,7 +15,7 @@ export const AI_EFFORTS=Object.freeze([
  {id:"astra-max",label:"Maksimal",levelPercent:400,factor:12,output:7600,steps:8,detail:"Penalaran paling intensif dengan revisi dan pemeriksaan konsistensi"}
 ]);
 // One internal execution profile is routed behind the single public Shiro identity.
-// Weekly access follows 7/14/21/28-day tiers; monthly/yearly Shiro starts at Pro.
+// The active weekly, monthly or yearly membership tier selects the internal execution profile.
 export const AI_PLAN_MODELS=Object.freeze({
  weekly:Object.freeze({starter:"topux",pro:"arzrall",ultra:"ox30",max:"tirl36"}),
  monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
