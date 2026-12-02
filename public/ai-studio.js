@@ -842,7 +842,7 @@ function appendShiroAvatarApplyButton(bubble,src,autoApply=false){
    note("Foto AI diterapkan sebagai avatar Shiro. Foto diperkecil dan disimpan hanya di perangkat ini.");
   }catch(error){
    button.disabled=false;button.textContent="Jadikan foto profil Shiro";
-   note(error.message||"Foto AI tidak dapat diterapkan.",true);
+   note(error.message||"Foto AI tidak dapat diterapkan.",true);void wallet(true);
   }
  });
  bubble.append(button);
@@ -1640,7 +1640,8 @@ async function showProfile(){
   $("aryAiProfileNickname").value=data.persona?.displayName||"";
   $("aryAiProfileStyle").value="adaptive";
   applyShiroAvatar();
-  membership=data.membership||membership;updateCredits(data.balance);
+  membership=data.membership||membership;profileModeration=data.profileModeration||profileModeration;updateCredits(data.balance);
+  $("aryAiSend").disabled=busy||!!moderation.blocked||!!profileModeration.blocked;
  }catch(e){note(e.message,true);}
  $("aryAiProfileDialog").hidden=false;toggleHistory(false);
 }
@@ -1829,11 +1830,11 @@ $("aryAiProfileSave").addEventListener("click",()=>void saveProfile());
 $("aryAiAvatarFile").addEventListener("change",async event=>{
  const file=event.currentTarget.files?.[0];if(!file)return;
  try{const encoded=await encodeShiroAvatar(file);await post("profile/avatar-check",{image:encoded});localStorage.setItem(SHIRO_AVATAR_STORAGE_KEY,encoded);applyShiroAvatar(encoded);note("Foto profil Shiro lolos pemeriksaan dan disimpan di perangkat ini.");}
- catch(error){note(error.message||"Foto Shiro tidak dapat diperbarui.",true);}
+ catch(error){note(error.message||"Foto Shiro tidak dapat diperbarui.",true);void wallet(true);}
  finally{event.currentTarget.value="";}
 });
 $("aryAiAvatarReset").addEventListener("click",()=>{try{localStorage.removeItem(SHIRO_AVATAR_STORAGE_KEY);applyShiroAvatar("");note("Avatar awal Shiro dipulihkan.");}catch{note("Avatar tidak dapat diubah pada penyimpanan browser ini.",true);}});
-window.addEventListener("aryanzz:shiro-avatar-selected",event=>{
+window.addEventListener("aryanzz:shiro-avatar-selected",async event=>{
  const value=String(event.detail?.dataUrl||"");
  const prefix="data:image/jpeg;base64,";
  if(!value.startsWith(prefix)||value.length>600000||!/^[A-Za-z0-9+/=]+$/.test(value.slice(prefix.length))){
@@ -1844,7 +1845,7 @@ window.addEventListener("aryanzz:shiro-avatar-selected",event=>{
   localStorage.setItem(SHIRO_AVATAR_STORAGE_KEY,value);
   applyShiroAvatar(value);
   note("Avatar Shiro lolos pemeriksaan dan diterapkan pada perangkat ini.");
- }catch{note("Penyimpanan avatar Shiro penuh. Hapus foto lama atau gunakan foto lebih kecil.",true);}
+ }catch{note("Avatar Shiro gagal melewati pemeriksaan atau penyimpanan penuh; foto tidak diterapkan.",true);void wallet(true);}
 });
 $("aryAiExport").addEventListener("click",exportFile);$("aryAiPrint").addEventListener("click",printPDF);
 $("aryAiSaveCode").addEventListener("click",()=>downloadCode());
