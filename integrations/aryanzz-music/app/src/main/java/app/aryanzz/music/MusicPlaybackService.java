@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -28,7 +29,11 @@ public final class MusicPlaybackService extends MediaSessionService {
     public void onCreate() {
         super.onCreate();
 
-        DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this);
+        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
+                .setUserAgent("ARYANZZMusic/1.0 (Android music player)")
+                .setConnectTimeoutMs(12000)
+                .setReadTimeoutMs(20000);
+        DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
         ResolvingDataSource.Resolver resolver = new ResolvingDataSource.Resolver() {
             @Override
             public DataSpec resolveDataSpec(DataSpec dataSpec) throws IOException {
