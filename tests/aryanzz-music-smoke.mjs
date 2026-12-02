@@ -47,6 +47,8 @@ assert.ok(main.includes("createPlaylist"));
 assert.ok(main.includes("favorites"));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
 assert.ok(workflow.includes("assembleDebug"));
+assert.ok(workflow.includes("aryanzz-music-live-smoke.mjs"));
+assert.ok(workflow.includes('test "$VERSION_CODE" -gt 1109'));
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64"));
 assert.ok(workflow.includes("ARYANZZ_BUILD_VARIANT"));
 assert.ok(workflow.includes("android-emulator-runner"));
