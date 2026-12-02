@@ -341,8 +341,8 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz music") && appCenter.includes("masih dalam tahap pengembangan"),"Music page shows honest release availability without advertising an unreleased APK");
-assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"') && !appCenter.includes('href="/api/tube/apk"') && appCenter.includes('id="downloadApk" hidden') && appCenter.includes('fetch("/api/tube/update"'),"Only show a verified released APK");
+assert.ok(appCenter.toLowerCase().includes("aryanzz music") && appCenter.includes("Lagi dalam tahap perbaikan dan penyempurnaan."),"Music page shows the requested maintenance notice.");
+assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"') && !appCenter.includes("downloadApk") && !appCenter.includes("/api/tube/apk") && !appCenter.includes("github.com"),"The maintenance page must not expose an APK download.");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
   "Music App Center must not advertise removed integrations or third-party APKs");
 assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
