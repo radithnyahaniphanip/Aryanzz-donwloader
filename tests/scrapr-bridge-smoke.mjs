@@ -179,7 +179,19 @@ try{
   assert.equal(live.method,"tiktok.tikdownloader");
   assert.equal(live.downloads.length,1,"Reject unsafe download schemes from third-party provider");
   assert.equal(live.downloads[0].quality,"720p");
-  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader","tiktok.savetik","tiktok.ssstik"].sort(),"Only real TikTok Scrapr catalogue methods should run in parallel");
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader"].sort(),
+    "The first TikTok fallback batch must use only three live catalogue methods");
+  requested.length=0;
+  globalThis.fetch=async (url,options)=>{
+    const body=JSON.parse(options.body);requested.push(body.method);
+    if(body.method==="tiktok.ssstik")return Response.json({ok:true,title:"TikTok second-batch publish",
+      downloads:[{url:"https://media.example/cdn/second-batch.mp4",type:"video",quality:"1080p"}]});
+    return Response.json({ok:false,message:"Provider unavailable"},{status:422});
+  };
+  const later=await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/1234567890123456789",
+    {SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok",5000);
+  assert.equal(later.method,"tiktok.ssstik","A failed first batch must continue to the remaining catalogue methods");
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader","tiktok.savetik","tiktok.ssstik"].sort());
   assert.equal(await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/123",{},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://localhost:9000/admin",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://www.youtube.com/watch?v=abc",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"youtube"),null,
