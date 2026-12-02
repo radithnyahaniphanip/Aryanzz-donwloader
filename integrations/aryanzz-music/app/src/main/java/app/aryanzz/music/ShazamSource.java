@@ -1,0 +1,107 @@
+package app.aryanzz.music;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class ShazamSource {
+    private ShazamSource() {}
+
+    public static List<MusicTrack> topIndonesia(int limit) throws Exception {
+        try {
+            List<MusicTrack> local = fetchChart(
+                    "https://www.shazam.com/services/charts/csv/top-200/indonesia/",
+                    "Shazam Charts Indonesia", limit);
+            if (!local.isEmpty()) return local;
+        } catch (Exception ignored) {
+            // The country slug is an undocumented upstream detail; use the world chart as fallback.
+        }
+        return fetchChart("https://www.shazam.com/services/charts/csv/top-200/world/",
+                "Shazam Global Top 200", limit);
+    }
+
+    private static List<MusicTrack> fetchChart(String address, String provider, int limit)
+            throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "text/csv,text/plain,*/*");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new IllegalStateException("Shazam chart returned HTTP " + status);
+            }
+            StringBuilder body = new StringBuilder();
+            try (InputStream input = connection.getInputStream();
+                 BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line).append('\n');
+            }
+
+            List<String[]> rows = parseCsv(body.toString());
+            List<MusicTrack> tracks = new ArrayList<>();
+            int max = Math.max(1, Math.min(limit, 200));
+            for (String[] row : rows) {
+                if (row.length != 3) continue;
+                String rank = row[0].trim();
+                String artist = row[1].trim();
+                String title = row[2].trim();
+                if (!rank.matches("[0-9]+") || artist.isEmpty() || title.isEmpty()) continue;
+                String id = rank + "-" + artist + "-" + title;
+                tracks.add(new MusicTrack(id, title, artist, "", "", "",
+                        "shazam_chart", "", 0L, false, provider, "", "", ""));
+                if (tracks.size() >= max) break;
+            }
+            return tracks;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static List<String[]> parseCsv(String csv) {
+        List<String[]> rows = new ArrayList<>();
+        List<String> fields = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < csv.length(); i++) {
+            char ch = csv.charAt(i);
+            if (quoted) {
+                if (ch == '"' && i + 1 < csv.length() && csv.charAt(i + 1) == '"') {
+                    field.append('"');
+                    i++;
+                } else if (ch == '"') {
+                    quoted = false;
+                } else {
+                    field.append(ch);
+                }
+            } else if (ch == '"' && field.length() == 0) {
+                quoted = true;
+            } else if (ch == ',') {
+                fields.add(field.toString());
+                field.setLength(0);
+            } else if (ch == '\n' || ch == '\r') {
+                if (ch == '\r' && i + 1 < csv.length() && csv.charAt(i + 1) == '\n') i++;
+                fields.add(field.toString());
+                field.setLength(0);
+                if (!fields.isEmpty()) rows.add(fields.toArray(new String[0]));
+                fields.clear();
+            } else {
+                field.append(ch);
+            }
+        }
+        if (field.length() > 0 || !fields.isEmpty()) {
+            fields.add(field.toString());
+            rows.add(fields.toArray(new String[0]));
+        }
+        return rows;
+    }
+}
