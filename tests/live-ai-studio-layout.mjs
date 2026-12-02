@@ -200,10 +200,10 @@ async function check(browser,label,width,height,mobile){
     status:200,contentType:"application/json",
     body:JSON.stringify({ok:true,balance:1000,membership:{tier:"starter",active:true,period:"weekly"},
       qaTestAvailable:false,
-      catalog:{models:[{id:"topux",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",unlocked:true}],
+      catalog:{models:[{id:"shiro",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",unlocked:true}],
       efforts:[{id:"auto",label:"Otomatis",unlocked:true},
        ...["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>({id,label:id,unlocked:true}))],
-      costs:[],access:{featuredModelId:"topux",requiresMembership:false,identity:"Shiro ARYANZZ"}}})
+      costs:[],access:{featuredModelId:"shiro",requiresMembership:false,identity:"Shiro ARYANZZ"}}})
    }));
    await page.route("**/api/ai/video",async route=>{generatedVideos++;await route.fulfill({
     status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
