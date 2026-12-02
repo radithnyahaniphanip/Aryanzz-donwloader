@@ -82,6 +82,8 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> library = new ArrayList<>();
     private final List<MusicTrack> trending = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
+    private final List<MusicTrack> collectionTracks = new ArrayList<>();
+    private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
@@ -94,6 +96,7 @@ public final class MainActivity extends ComponentActivity {
     private String miniArtworkKey = "";
     private String page = "home";
     private String searchQuery = "";
+    private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
@@ -384,18 +387,44 @@ public final class MainActivity extends ComponentActivity {
             return false;
         });
 
+        if (!selectedCollectionTitle.isEmpty()) {
+            TextView back = pill("← Kembali ke hasil pencarian", PANEL, TEXT);
+            back.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(-1, dp(43));
+            backParams.setMargins(0, dp(10), 0, dp(12));
+            view.addView(back, backParams);
+            back.setOnClickListener(v -> {
+                selectedCollectionTitle = "";
+                collectionTracks.clear();
+                showPage("search");
+            });
+            view.addView(serifText(selectedCollectionTitle, 24, TEXT, false));
+            if (collectionTracks.isEmpty()) view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
+            else addTrackRows(view, collectionTracks, collectionTracks.size());
+            return view;
+        }
+
         view.addView(serifText("Koleksi di perangkat", 21, TEXT, false));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
         if (localMatches.isEmpty()) view.addView(emptyCard("Belum ada lagu lokal yang cocok."));
         else addTrackRows(view, localMatches, localMatches.size());
 
-        TextView onlineHeading = serifText("Hasil online", 21, TEXT, false);
+        TextView onlineHeading = serifText("Lagu dan video", 21, TEXT, false);
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
         if (searchResults.isEmpty()) {
-            view.addView(emptyCard("Cari judul atau artis untuk menemukan musik online."));
+            view.addView(emptyCard("Cari judul lagu, artis, album, atau playlist."));
         } else {
             addTrackRows(view, searchResults, searchResults.size());
+        }
+
+        TextView collectionHeading = serifText("Album, artis, dan playlist", 21, TEXT, false);
+        collectionHeading.setPadding(0, dp(20), 0, dp(2));
+        view.addView(collectionHeading);
+        if (collectionResults.isEmpty()) {
+            view.addView(emptyCard("Hasil album, artis, dan playlist akan muncul di sini."));
+        } else {
+            addCollectionRows(view, collectionResults, collectionResults.size());
         }
         return view;
     }
@@ -670,6 +699,37 @@ public final class MainActivity extends ComponentActivity {
         return card;
     }
 
+    private void addCollectionRows(LinearLayout target, List<MusicCollection> collections, int limit) {
+        for (int i = 0; i < Math.min(limit, collections.size()); i++) {
+            MusicCollection collection = collections.get(i);
+            LinearLayout item = row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(9), dp(8), dp(10), dp(8));
+            item.setBackground(outlined(PANEL, LINE, 15));
+            ImageView art = coverView(54);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            item.addView(art);
+            loadArtwork(art, collection.artworkUrl);
+            LinearLayout meta = column();
+            meta.setPadding(dp(11), 0, dp(5), 0);
+            TextView title = text(collection.title, 13, TEXT, true);
+            title.setMaxLines(1);
+            String typeLabel = "album".equals(collection.type) ? "Album"
+                    : "artist".equals(collection.type) ? "Artis" : "Playlist";
+            TextView subtitle = text(typeLabel + (collection.subtitle.isEmpty()
+                    ? "" : " · " + collection.subtitle), 10, MUTED, false);
+            subtitle.setMaxLines(2);
+            meta.addView(title);
+            meta.addView(subtitle);
+            item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+            item.addView(text("›", 23, ACCENT, true));
+            item.setOnClickListener(v -> openCollection(collection));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(0, dp(5), 0, 0);
+            target.addView(item, params);
+        }
+    }
+
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit) {
         List<MusicTrack> queue = new ArrayList<>(tracks);
         for (int i = 0; i < Math.min(limit, tracks.size()); i++) {
@@ -769,22 +829,59 @@ public final class MainActivity extends ComponentActivity {
 
     private void searchAllSources(String query) {
         if (query == null || query.trim().isEmpty()) return;
-        toast("Mencari di YouTube Music dan Audius…");
+        selectedCollectionTitle = "";
+        collectionTracks.clear();
+        toast("Mencari lagu, album, artis, dan playlist…");
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try { result.addAll(YouTubeMusicSource.searchSongs(query.trim(), 30)); }
-            catch (Exception ignored) {}
+            List<MusicCollection> collections = new ArrayList<>();
+            try {
+                YouTubeMusicSource.CatalogResults catalogue =
+                        YouTubeMusicSource.searchCatalog(query.trim(), 40);
+                result.addAll(catalogue.tracks);
+                collections.addAll(catalogue.collections);
+            } catch (Exception ignored) {}
             try {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
                 result.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
             } catch (Exception ignored) {}
             List<MusicTrack> finalResult = result;
+            List<MusicCollection> finalCollections = collections;
             main.post(() -> {
                 searchResults.clear();
                 searchResults.addAll(finalResult);
+                collectionResults.clear();
+                collectionResults.addAll(finalCollections);
                 for (MusicTrack t : searchResults) trackIndex.put(t.key(), t);
                 if ("search".equals(page)) showPage("search");
-                if (searchResults.isEmpty()) toast("Tidak ada hasil online. Coba kata kunci lain.");
+                if (searchResults.isEmpty() && collectionResults.isEmpty()) {
+                    toast("Tidak ada hasil online. Coba kata kunci lain.");
+                }
+            });
+        });
+    }
+
+    private void openCollection(MusicCollection collection) {
+        if (collection == null) return;
+        toast("Memuat " + collection.title + "…");
+        io.execute(() -> {
+            List<MusicTrack> tracks;
+            try {
+                tracks = YouTubeMusicSource.getCollectionTracks(collection, 80);
+            } catch (Exception ignored) {
+                tracks = new ArrayList<>();
+            }
+            List<MusicTrack> finalTracks = tracks;
+            main.post(() -> {
+                if (finalTracks.isEmpty()) {
+                    toast("Lagu dalam koleksi ini belum dapat dimuat.");
+                    return;
+                }
+                collectionTracks.clear();
+                collectionTracks.addAll(finalTracks);
+                for (MusicTrack track : collectionTracks) trackIndex.put(track.key(), track);
+                selectedCollectionTitle = collection.title;
+                showPage("search");
             });
         });
     }
@@ -1396,7 +1493,11 @@ public final class MainActivity extends ComponentActivity {
     @Override
     public void onBackPressed() {
         if ("now".equals(page)) showPage("home");
-        else if ("playlists".equals(page) && selectedPlaylist != null) {
+        else if ("search".equals(page) && !selectedCollectionTitle.isEmpty()) {
+            selectedCollectionTitle = "";
+            collectionTracks.clear();
+            showPage("search");
+        } else if ("playlists".equals(page) && selectedPlaylist != null) {
             selectedPlaylist = null;
             showPage("playlists");
         } else if (!"home".equals(page)) showPage("home");
