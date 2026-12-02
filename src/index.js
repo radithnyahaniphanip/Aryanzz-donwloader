@@ -5722,16 +5722,28 @@ const workerHandler = {async fetch(request,env){
     }
   }
   if(moderationResponse)return moderationResponse;
-  // Public distribution is explicit in production configuration.
+  // The legacy /api/tube routes remain as stable aliases while the app product is ARYANZZ Music.
   const tubePublic=String(env.ARYANZZ_TUBE_PUBLIC_RELEASE||"").toLowerCase()==="true";
   const tubeMinVersion=Number(env.ARYANZZ_TUBE_MIN_PUBLIC_VERSION)||1103;
+  const musicPublic=String(env.ARYANZZ_MUSIC_PUBLIC_RELEASE??env.ARYANZZ_TUBE_PUBLIC_RELEASE??"").toLowerCase()==="true";
+  const musicMinVersion=Number(env.ARYANZZ_MUSIC_MIN_PUBLIC_VERSION)||200000;
   const pendingTubeRelease=()=>json({ok:true,available:false,reason:"no_stable_release"},200);
+  const releaseProductConfig=(product,versionCode)=>{
+    const isMusic=product==="music";
+    const tag="aryanzz-"+(isMusic?"music":"tube")+"-"+versionCode;
+    const apkName=isMusic?"aryanzz-music.apk":"aryanzz-tube.apk";
+    const metadataName=isMusic?"aryanzz-music-update.json":"aryanzz-tube-update.json";
+    const versionName=isMusic?"ARYANZZ Music 2.0."+(versionCode-200000):"ARYANZZ Tube 1.0."+versionCode;
+    return {tag,apkName,metadataName,versionName,publicAllowed:isMusic?musicPublic:tubePublic,minVersion:isMusic?musicMinVersion:tubeMinVersion};
+  };
   const verifiedTubeRelease=(data)=>{
     const versionCode=Number(data.versionCode);
-    const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-"+versionCode+"/aryanzz-tube.apk";
-    if(!Number.isSafeInteger(versionCode)||versionCode<tubeMinVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease();
+    const product=String(data.product||"tube").toLowerCase()==="music"?"music":"tube";
+    const config=releaseProductConfig(product,versionCode);
+    const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/"+config.tag+"/"+config.apkName;
+    if(!config.publicAllowed||!Number.isSafeInteger(versionCode)||versionCode<config.minVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease();
     const pinned=new URL("/api/tube/apk",url.origin);pinned.searchParams.set("version",String(versionCode));
-    return json({...data,downloadUrl:pinned.href});
+    return json({...data,product,downloadUrl:pinned.href});
   };
   // Keep the old short aliases working by sending visitors to the same notice page.
   const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/";
@@ -5751,11 +5763,11 @@ const workerHandler = {async fetch(request,env){
     headers.set("cache-control","no-store, max-age=0, must-revalidate");
     return new Response(request.method==="HEAD"?null:notice.body,{status:200,headers});
   }
-  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic){
-    return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
+  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic){
+    return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Music masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
   }
-  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic){
-    return json({ok:true,available:false,reason:"private_development"},200);
+  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic){
+    return json({ok:true,available:false,reason:"private_development",product:"music"},200);
   }
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
@@ -5806,7 +5818,7 @@ const workerHandler = {async fetch(request,env){
       const trustedHost=finalUrl.protocol==="https:"&&(
         finalHost==="release-assets.githubusercontent.com"||finalHost==="objects.githubusercontent.com"||
         finalHost.endsWith(".githubusercontent.com")||
-        (finalHost==="github.com"&&finalUrl.pathname.includes("/releases/download/aryanzz-tube-"))
+        (finalHost==="github.com"&&/^\\/radithnyahaniphanip\\/Aryanzz-donwloader\\/releases\\/download\\/aryanzz-(?:music|tube)-\\d+\\/aryanzz-(?:music|tube)\\.apk$/i.test(finalUrl.pathname))
       );
       const contentType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
       const validType=["application/octet-stream","application/vnd.android.package-archive","application/x-android-package-archive"].includes(contentType);
