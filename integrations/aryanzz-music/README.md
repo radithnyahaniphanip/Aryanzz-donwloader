@@ -39,3 +39,8 @@ Local preview build:
 The GitHub Actions QA workflow builds a release APK when the existing ARYANZZ Android keystore secrets are available; otherwise it builds a debug preview. It verifies the package, signing certificate, versionCode, Audius live catalogue/stream, emulator launch, MediaSession, and an in-place upgrade from the last Tube APK (versionCode 1109). The Music versionCode starts above that release to prevent Android downgrade rejection.
 
 The workflow uploads an APK artifact but does not publish a public GitHub Release automatically. The application ID remains `app.aryanzz.tube` so the signed Music APK replaces the existing Tube installation instead of creating a second app.
+
+
+### Playback availability
+
+YouTube Music catalogue search and collection browsing are verified separately from direct playback. The live QA runner currently receives Google's "Sign in to confirm you're not a bot" response from all tested unauthenticated playback clients. The app therefore does not claim that every YouTube Music result can be streamed directly. If a YouTube Music item fails to play, ARYANZZ Music searches Audius for an exact-title match and switches only when a matching streamable track is found. Otherwise it leaves the item unchanged and asks the listener to choose another available source. Local audio and Audius streams remain supported.
