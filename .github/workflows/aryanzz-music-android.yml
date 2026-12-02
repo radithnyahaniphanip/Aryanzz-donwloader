@@ -1,8 +1,11 @@
 name: ARYANZZ Music Android QA
 
 on:
+  # Production builds run on main. Feature branches are validated once by the PR
+  # event below; running both push and pull_request jobs caused one to cancel
+  # the other under the shared concurrency group.
   push:
-    branches: [main, feature/aryanzz-music-native, feature/aryanzz-music-native-qa, feature/aryanzz-music-final-qa, feature/aryanzz-music-release-check, feature/aryanzz-music-youtube-source, feature/aryanzz-music-archive-library, feature/aryanzz-music-archive-final-qa]
+    branches: [main]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
@@ -37,7 +40,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aryanzz-music-${{ github.ref_name }}
+  group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
