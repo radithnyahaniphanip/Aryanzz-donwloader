@@ -1,0 +1,65 @@
+plugins {
+    id "com.android.application" version "8.9.1"
+}
+
+def signingStorePath = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
+def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
+def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
+def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
+def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
+        .every { it != null && !it.isEmpty() }
+def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def ciVersionCode = 200000 + ciRunNumber
+
+android {
+    namespace "app.aryanzz.music"
+
+    compileSdk 35
+
+    defaultConfig {
+        // Keep the established Tube package so a same-key Music release can replace it in place.
+        applicationId "app.aryanzz.tube"
+        minSdk 24
+        targetSdk 35
+        versionCode ciVersionCode
+        versionName "2.0.${ciRunNumber}"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeType "JKS"
+                storeFile file(signingStorePath)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+
+    buildFeatures { buildConfig true }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.activity:activity:1.10.1"
+    implementation "androidx.core:core:1.15.0"
+    implementation "androidx.media3:media3-common:1.5.1"
+    implementation "androidx.media3:media3-exoplayer:1.5.1"
+    implementation "androidx.media3:media3-session:1.5.1"
+    implementation "com.google.guava:guava:33.3.1-android"
+}

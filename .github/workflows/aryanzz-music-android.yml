@@ -1,0 +1,173 @@
+name: ARYANZZ Music Android QA
+
+on:
+  push:
+    branches: [main, feature/aryanzz-music-native, feature/aryanzz-music-native-qa, feature/aryanzz-music-final-qa, feature/aryanzz-music-release-check]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - "tests/aryanzz-music-smoke.mjs"
+      - "tests/aryanzz-music-live-smoke.mjs"
+      - ".github/workflows/aryanzz-music-android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - "tests/aryanzz-music-smoke.mjs"
+      - ".github/workflows/aryanzz-music-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aryanzz-music-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-emulator-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Install Android SDK
+        run: |
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Source and privacy regression
+        run: node tests/aryanzz-music-smoke.mjs
+      - name: Probe Audius live catalogue and stream
+        run: node tests/aryanzz-music-live-smoke.mjs
+      - name: Prepare stable release or fallback debug signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ARYANZZ_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ARYANZZ_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/aryanzz-release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            test -s "$KEYSTORE_PATH"
+            {
+              echo "ARYANZZ_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+              echo "ARYANZZ_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ARYANZZ_ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "ARYANZZ_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+              echo "ARYANZZ_BUILD_VARIANT=release"
+            } >> "$GITHUB_ENV"
+          else
+            mkdir -p "$HOME/.android"
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" \\
+                -storepass android -keypass android -alias androiddebugkey -keyalg RSA \\
+                -keysize 2048 -validity 10000 -dname "CN=ARYANZZ Music Debug,O=ARYANZZ,C=ID"
+            fi
+            echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
+          fi
+      - name: Require stable signing for main branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ "$ARYANZZ_BUILD_VARIANT" != "release" ]; then
+            echo "::error::Main branch production builds require the stable Android signing key."
+            exit 1
+          fi
+      - name: Build installable APK
+        run: |
+          if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
+            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleRelease
+            APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/release/app-release.apk"
+          else
+            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleDebug
+            APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          test -s "$APK_PATH"
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
+          mkdir -p build-artifacts
+          cp "$APK_PATH" build-artifacts/aryanzz-music.apk
+      - name: Inspect APK and signing identity
+        run: |
+          APK="$APK_PATH"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/music-permissions.txt"
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/music-permissions.txt"
+          if grep -E "android.permission.(READ_MEDIA_AUDIO|READ_MEDIA_VIDEO|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA|RECORD_AUDIO|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|POST_NOTIFICATIONS)" "$RUNNER_TEMP/music-permissions.txt"; then
+            echo "Unexpected broad, sensitive or notification permission found in ARYANZZ Music APK."
+            exit 1
+          fi
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -q "package: name='app.aryanzz.tube'"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p")"
+          test -n "$VERSION_CODE"
+          test "$VERSION_CODE" -gt 1109
+          echo "- Android version code: $VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
+            keytool -list -v -keystore "$ARYANZZ_ANDROID_KEYSTORE_PATH" -storepass "$ARYANZZ_ANDROID_KEYSTORE_PASSWORD" -alias "$ARYANZZ_ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/music-signing.txt"
+          else
+            keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > "$RUNNER_TEMP/music-signing.txt"
+          fi
+          SHA1="$(grep -m1 "SHA1:" "$RUNNER_TEMP/music-signing.txt" | sed 's/.*SHA1: //')"
+          echo "## ARYANZZ Music APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Build variant: $ARYANZZ_BUILD_VARIANT" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Package: app.aryanzz.tube (matches the existing Tube app ID)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- APK size: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Signing certificate SHA-1: $SHA1" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ARYANZZ_BUILD_VARIANT" = "debug" ]; then
+            echo "- Release status: preview only; stable signing secrets are not configured in this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          cat "$RUNNER_TEMP/music-signing.txt" | grep -E "SHA1:|SHA256:"
+      - name: Enable KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::Android emulator QA requires /dev/kvm."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: Install and launch on Android emulator
+        timeout-minutes: 10
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -eu
+            adb logcat -c
+            curl -fL --retry 3 --connect-timeout 10 --max-time 90 -o /tmp/aryanzz-tube-1109.apk "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-1109/aryanzz-tube.apk"
+            test -s /tmp/aryanzz-tube-1109.apk
+            adb install -r /tmp/aryanzz-tube-1109.apk
+            adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
+            adb install -r "$APK_PATH"
+            adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
+            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1 || true
+            sleep 8
+            adb logcat -d -v time > build-artifacts/logcat.txt
+            adb shell dumpsys activity activities > build-artifacts/activity-state.txt
+            adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'
+            adb shell screencap -p /sdcard/aryanzz-music-home.png
+            adb pull /sdcard/aryanzz-music-home.png build-artifacts/aryanzz-music-home.png
+            test -s build-artifacts/aryanzz-music-home.png
+            adb shell dumpsys media_session > build-artifacts/media-session.txt
+            grep -q "app.aryanzz.tube" build-artifacts/media-session.txt
+            ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aryanzz-music-debug-apk
+          path: build-artifacts/*
+          if-no-files-found: ignore
+          retention-days: 14
