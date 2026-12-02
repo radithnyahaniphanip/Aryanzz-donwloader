@@ -419,11 +419,12 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
- const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|ai)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar)\b)|(?:\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar)\b.{0,70}\b(?:shiro|ai)\b)|(?:\b(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|jadikan|terapkan)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar)\b)/i.test(text);
+ const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|ai)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)|(?:\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b.{0,70}\b(?:shiro|ai)\b)|(?:\b(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|jadikan|terapkan)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)/i.test(text);
  const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:langsung\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
  const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
+ const upgradeShiroAvatar=shiroAvatarIntent&&/(?:upgrade|perbarui|tingkatkan|perjelas|tajamkan|enhance)/i.test(text);
  const selectedMode=shiroAvatarIntent?"image":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
- const referenceEdit=!enhanceLocal&&!localMedia&&!window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:photoAttachment?.kind==="images",previous:!!lastImage})===true;
+ const referenceEdit=upgradeShiroAvatar||!enhanceLocal&&!localMedia&&!window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:photoAttachment?.kind==="images",previous:!!lastImage})===true;
  const image=referenceEdit||selectedMode==="image",video=!referenceEdit&&selectedMode==="video",voice=!referenceEdit&&selectedMode==="voice",music=!referenceEdit&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
@@ -1456,7 +1457,8 @@ async function send(){
    }
    await listThreads();
   }else if(image){
-   const sources=referenceEdit?(vision?attachment.photos.map(x=>x.dataUrl):[lastImage]):[];
+   const currentShiroAvatar=upgradeShiroAvatar?localStorage.getItem(SHIRO_AVATAR_STORAGE_KEY):"";
+   const sources=referenceEdit?(vision?attachment.photos.map(x=>x.dataUrl):upgradeShiroAvatar?(currentShiroAvatar?[currentShiroAvatar]:lastImage?[lastImage]:[]):[lastImage]):[];
    if(sources.length>4)throw Error("Maksimal 4 foto referensi dalam satu permintaan.");
    const referenceImages=await Promise.all(sources.map(prepareImageReference));
    const data=await post("image",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:effortChoice.value,imageProvider:localVisualOnly?"cloudflare":providerChoice.value,referenceImages});
