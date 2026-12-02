@@ -1369,7 +1369,7 @@ async function send(){
  const automatic=!formulaPoster&&!vision&&!localMedia&&!file?window.ARYANZZChatMediaIntent?.detect(text):null;
  const avatarCommand=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|aryanzz|profilmu|avatarmu)\b.{0,70}\b(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|upgrade|perbarui|ganti|pasang|ubah)\b.{0,70}\b(?:foto\s*profil(?:mu)?|photo\s*profile|profile\s*photo|profile\s*picture|avatar|logo)\b|\b(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|upgrade|perbarui|ganti|pasang|ubah)\b.{0,75}\b(?:foto\s*profil(?:mu)?|photo\s*profile|profile\s*photo|profile\s*picture|avatar|logo)\b.{0,60}\b(?:shiro|aryanzz|ai)\b)/i.test(text);
   const selectedMode=avatarCommand?"image":formulaPoster||vision||localMedia||file||outputFormat?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
- const referenceEdit=!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
+ const referenceEdit=!avatarCommand&&!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
  const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
