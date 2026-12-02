@@ -12,7 +12,7 @@ assert.equal(inactiveCatalog.models.length,1);
 assert.equal(inactiveCatalog.models[0].id,"shiro");
 assert.equal(inactiveCatalog.models[0].unlocked,false,"Shiro is locked without active membership.");
 assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===false));
-assert.equal(paidCatalog.models[0].id,"topux");
+assert.equal(paidCatalog.models[0].id,"shiro");
 assert.equal(paidCatalog.models[0].name,"Shiro ARYANZZ");
 assert.equal(paidCatalog.models[0].unlocked,true);
 assert.deepEqual(paidCatalog.efforts.map(e=>e.id),["auto",...AI_EFFORTS.map(e=>e.id)]);
