@@ -16,10 +16,23 @@ public final class MusicTrack {
     public final String sourceUrl;
     public final long durationMs;
     public final boolean downloadable;
+    public final String provider;
+    public final String license;
+    public final String licenseUrl;
+    public final String attribution;
 
     public MusicTrack(String id, String title, String artist, String album,
                       String artworkUrl, String streamUrl, String source,
                       String sourceUrl, long durationMs, boolean downloadable) {
+        this(id, title, artist, album, artworkUrl, streamUrl, source, sourceUrl,
+                durationMs, downloadable, "", "", "", "");
+    }
+
+    public MusicTrack(String id, String title, String artist, String album,
+                      String artworkUrl, String streamUrl, String source,
+                      String sourceUrl, long durationMs, boolean downloadable,
+                      String provider, String license, String licenseUrl,
+                      String attribution) {
         this.id = clean(id, "unknown");
         this.title = clean(title, "Untitled");
         this.artist = clean(artist, "Unknown artist");
@@ -30,6 +43,10 @@ public final class MusicTrack {
         this.sourceUrl = clean(sourceUrl, "");
         this.durationMs = Math.max(0L, durationMs);
         this.downloadable = downloadable;
+        this.provider = clean(provider, "");
+        this.license = clean(license, "");
+        this.licenseUrl = clean(licenseUrl, "");
+        this.attribution = clean(attribution, "");
     }
 
     private static String clean(String value, String fallback) {
@@ -70,6 +87,8 @@ public final class MusicTrack {
             o.put("streamUrl", streamUrl); o.put("source", source);
             o.put("sourceUrl", sourceUrl); o.put("durationMs", durationMs);
             o.put("downloadable", downloadable);
+            o.put("provider", provider); o.put("license", license);
+            o.put("licenseUrl", licenseUrl); o.put("attribution", attribution);
         } catch (Exception ignored) {}
         return o;
     }
@@ -80,6 +99,8 @@ public final class MusicTrack {
                 o.optString("artist"), o.optString("album"), o.optString("artworkUrl"),
                 o.optString("streamUrl"), o.optString("source", "local"),
                 o.optString("sourceUrl"), o.optLong("durationMs", 0L),
-                o.optBoolean("downloadable", false));
+                o.optBoolean("downloadable", false), o.optString("provider"),
+                o.optString("license"), o.optString("licenseUrl"),
+                o.optString("attribution"));
     }
 }
