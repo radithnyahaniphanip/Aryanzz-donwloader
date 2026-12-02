@@ -12,6 +12,16 @@ import java.util.List;
 public final class ShazamSource {
     private ShazamSource() {}
 
+    public static List<MusicTrack> discoverCharts(int limit) throws Exception {
+        try {
+            List<MusicTrack> shazam = topIndonesia(limit);
+            if (!shazam.isEmpty()) return shazam;
+        } catch (Exception ignored) {
+            // Shazam's public chart endpoint is undocumented and may be blocked by some networks.
+        }
+        return AppleMusicSource.topCharts(limit);
+    }
+
     public static List<MusicTrack> topIndonesia(int limit) throws Exception {
         try {
             List<MusicTrack> local = fetchChart(
@@ -32,8 +42,12 @@ public final class ShazamSource {
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
         connection.setInstanceFollowRedirects(true);
-        connection.setRequestProperty("Accept", "text/csv,text/plain,*/*");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        connection.setRequestProperty("Accept", "*/*");
+        connection.setRequestProperty("Accept-Language", "en-US");
+        connection.setRequestProperty("X-Shazam-Platform", "IPHONE");
+        connection.setRequestProperty("X-Shazam-AppVersion", "14.1.0");
+        connection.setRequestProperty("User-Agent",
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
         try {
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) {
