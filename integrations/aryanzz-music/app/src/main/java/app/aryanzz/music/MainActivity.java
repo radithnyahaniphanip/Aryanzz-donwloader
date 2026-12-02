@@ -776,6 +776,12 @@ public final class MainActivity extends ComponentActivity {
         TextView artist = text(track.artist, 10, MUTED, false);
         artist.setMaxLines(1);
         card.addView(artist);
+        if (!track.license.isEmpty()) {
+            String provider = track.provider.isEmpty() ? "Openverse" : track.provider;
+            TextView rights = text(provider + " · " + track.license, 9, MUTED, false);
+            rights.setMaxLines(1);
+            card.addView(rights);
+        }
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(145), -2);
         cp.setMargins(0, 0, dp(9), 0);
         card.setOnClickListener(v -> playTrack(track, queue));
