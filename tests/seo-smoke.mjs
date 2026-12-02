@@ -47,9 +47,9 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(!home.includes('href="/youtube-app.html"') && !home.includes("ARYANZZ Tube"),"Homepage must not expose the unreleased ARYANZZ Music app");
-assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes("<title>ARYANZZ Music — Dalam Pengembangan</title>") && youtubeApp.includes("<h1>ARYANZZ Music</h1>") && youtubeApp.includes("Versi publik belum tersedia") && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"Music landing remains unlisted until a verified public release");
-assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"') && youtubeApp.includes('data.product!=="music"'),"Music APK link is conditional on a verified Music release, not a legacy Tube release");
+assert.ok(!home.includes('href="/youtube-app.html"') && home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>"), "Homepage must expose the Music maintenance shortcut without linking to a direct APK landing/download route.");
+assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes("<title>ARYANZZ Music — Dalam Perbaikan</title>") && youtubeApp.includes("<h1>ARYANZZ Music</h1>") && youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.") && !youtubeApp.includes("downloadApk") && !youtubeApp.includes("/api/tube/apk") && !youtubeApp.includes("github.com"), "Music landing remains unlisted and maintenance-only without exposing an APK download.");
+
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -119,7 +119,7 @@ assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 assert.equal(canonical(youtubeApp), "", "Private Music landing page must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Music/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Music landing page must have one primary heading");
-assert.ok(youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.") && !youtubeApp.includes("downloadApk") && !youtubeApp.includes("/api/tube/apk") && !youtubeApp.includes("github.com"), "Private Music landing page must show maintenance status without exposing an APK download.");
+
 assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>") && home.includes('aria-haspopup="dialog"'), "Homepage must expose an accessible ARYANZZ Music shortcut.");
 assert.ok(home.includes('<dialog id="aryanzzMusicDialog"') && home.includes('aria-modal="true"') && home.includes("Lagi dalam tahap perbaikan dan penyempurnaan."), "Music shortcut must have a semantic maintenance dialog with the requested message.");
 assert.ok(home.includes('/aryanzz-music-maintenance.js?v=__ARYANZZ_VERSION__') && home.includes('/aryanzz-music-maintenance.css?v=__ARYANZZ_VERSION__'), "Music dialog behavior and styling must be loaded as versioned assets.");
