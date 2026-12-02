@@ -28,7 +28,7 @@ assert.ok(html.includes("Shiro ARYANZZ · Membership diperlukan")&&html.includes
 assert.ok(html.includes("Ringan · 80%")&&html.includes("Maksimal · 400%"),"Initial Shiro reasoning levels must match the seven paid levels.");
 assert.ok(html.includes("intensitas kerja relatif")&&html.includes("bukan peningkatan akurasi atau jaminan hasil"),"Reasoning percentages must not be presented as guaranteed accuracy improvements.");
 assert.ok(html.includes('id="aryAvatarApplyShiro"')&&front.includes('aryanzz:shiro-avatar-selected'),"The local Avatar Studio must be able to create and apply Shiro's avatar.");
-assert.ok(html.includes("Foto diperiksa otomatis untuk konten terlarang sebelum disimpan pada perangkat ini"),"Avatar images must be screened before local storage.");
+assert.ok(html.includes("Foto dikirim untuk pemeriksaan keamanan otomatis, lalu disimpan pada perangkat ini"),"Avatar images must be screened before local storage with clear disclosure.");
 assert.ok(front.includes('aryanzz-shiro-avatar-v1')&&front.includes("createImageBitmap(file)"),"Shiro avatar upload must be resized before local storage.");
 assert.ok(html.includes('id="aryAvatarAiCreate"')&&html.includes('id="aryAvatarAiStyle"')&&html.includes('id="aryAvatarAiPrompt"'),"Avatar Studio must expose a dedicated AI portrait workflow.");
 assert.ok(avatarStudio.includes('modeField.value="image"')&&avatarStudio.includes('promptField.dispatchEvent(new Event("input"')&&avatarStudio.includes('aryanzzShowPanel?.("aiStudio")'),"Avatar Studio must prepare an image-generation prompt in the existing Shiro composer without bypassing its send and credit flow.");
