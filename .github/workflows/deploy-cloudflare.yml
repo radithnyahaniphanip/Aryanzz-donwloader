@@ -93,10 +93,13 @@ jobs:
         run: |
           node --check src/ai-models.js
           node --check src/ai-studio.js
+          node --check src/ai-content-moderation.js
+          node --check src/ai-world-chat.js
           node --check src/ai-persona-security.js
           node --check src/ai-membership.js
           node --check src/membership-store.js
           node --check public/ai-studio.js
+          node --check public/world-chat.js
           node --check public/membership-ui.js
           node tests/ai-membership-credit-smoke.mjs
           node tests/ai-auto-web-smoke.mjs
