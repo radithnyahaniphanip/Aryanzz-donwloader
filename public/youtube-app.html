@@ -5,41 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#080d17">
-<title>ARYANZZ Music — Dalam Pengembangan</title>
+<title>ARYANZZ Music — Dalam Perbaikan</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#080d17;color:#eef5ff}
 *{box-sizing:border-box}
 body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(600px 400px at 80% 0%,#17465a55,transparent 70%),#080d17}
-main{width:min(100%,560px);padding:28px;border:1px solid #2c4968;border-radius:24px;background:#101d31}
-small{color:#66d8d2;font-weight:800;letter-spacing:.18em}
-h1{margin:14px 0 10px;font-size:clamp(32px,8vw,52px);letter-spacing:-.05em}
-p{color:#b8c8dd;line-height:1.7}
-a[hidden]{display:none}a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
+main{width:min(100%,560px);padding:30px;border:1px solid #2c4968;border-radius:24px;background:linear-gradient(145deg,#14243a,#0b1423);box-shadow:0 24px 70px #0007;text-align:center}
+.music-icon{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:18px;background:linear-gradient(135deg,#367cff,#29c9d9);font-size:28px}
+small{color:#7ddbe7;font-weight:800;letter-spacing:.18em}
+h1{margin:14px 0 10px;font-size:clamp(32px,8vw,48px);letter-spacing:-.05em}
+p{color:#c1cee0;line-height:1.7}
+a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
 </style>
 </head>
 <body>
 <main>
+ <div class="music-icon" aria-hidden="true">♫</div>
  <small>MUSIC · ANDROID</small>
  <h1>ARYANZZ Music</h1>
- <p>Ruang musik pribadi untuk mencari, memutar, dan mengelola musik favoritmu.</p>
- <p id="releaseStatus" aria-live="polite">Memeriksa status versi publik…</p>
- <a id="downloadApk" hidden>Unduh ARYANZZ Music</a>
- <script>
- (async()=>{
-  const status=document.getElementById("releaseStatus"),link=document.getElementById("downloadApk");
-  try{
-   const response=await fetch("/api/tube/update",{cache:"no-store",signal:AbortSignal.timeout(15000)});
-   const data=await response.json();
-   const version=Number(data.versionCode),download=new URL(data.downloadUrl||"/",location.origin);
-   if(!response.ok||data.available!==true||data.product!=="music"||!Number.isSafeInteger(version)||!/^[a-f0-9]{64}$/.test(data.sha256||"")||download.origin!==location.origin||download.pathname!=="/api/tube/apk"||download.searchParams.get("version")!==String(version)){
-    status.textContent="ARYANZZ Music masih dalam tahap pengembangan. Versi publik belum tersedia; tautan unduhan akan muncul setelah rilis resmi siap.";
-    return;
-   }
-   status.textContent="Rilis resmi tersedia: "+String(data.versionName||version);
-   link.href=download.href;link.hidden=false;
-  }catch{status.textContent="Status rilis ARYANZZ Music belum dapat diperiksa. Coba lagi nanti."; }
- })();
- </script>
+ <p>Lagi dalam tahap perbaikan dan penyempurnaan.</p>
  <a href="/">Kembali ke ARYANZZ</a>
  <p><a href="/aryanzz-music-privacy.html">Kebijakan Privasi</a></p>
 </main>
