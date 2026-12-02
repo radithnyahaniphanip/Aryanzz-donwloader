@@ -75,10 +75,10 @@ try{
  assert.equal(Object.hasOwn(starter.body,"engine"),false);
  assert.equal(await creditBalance(db,userId),initialBalance-starter.body.spent);
  const callsAfterPaid=aiCalls.length;
- const lockedProfile=await ask("arzrall","low");
- assert.equal(lockedProfile.status,403);
- assert.equal(lockedProfile.body.code,"AI_MODEL_LOCKED");
- assert.equal(aiCalls.length,callsAfterPaid,"Higher-tier profiles must not call inference.");
+ const hiddenProfileAlias=await ask("arzrall","low");
+ assert.equal(hiddenProfileAlias.status,403);
+ assert.equal(hiddenProfileAlias.body.code,"AI_MODEL_INVALID","Internal execution profiles must not be exposed as separate public models.");
+ assert.equal(aiCalls.length,callsAfterPaid,"Internal profile aliases must not call inference.");
  assert.equal(await creditBalance(db,userId),initialBalance-starter.body.spent);
 
  const retired=await ask("ary22","low");
