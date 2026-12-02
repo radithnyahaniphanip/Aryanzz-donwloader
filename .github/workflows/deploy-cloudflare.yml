@@ -12,8 +12,8 @@ permissions:
   checks: read
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('aryanzz-pr-{0}', github.event.pull_request.number) || format('aryanzz-{0}-{1}', github.ref_name, github.event_name) }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('aryanzz-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'aryanzz-cloudflare-production' || format('aryanzz-{0}-{1}', github.ref_name, github.event_name)) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
