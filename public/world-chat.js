@@ -111,7 +111,9 @@ async function sendMessage(event){
   await refreshModerationOnly();
  }catch(error){
   const data=error.data||{};
-  if(data.warnings||data.mutedUntil){
+  if(data.code==="AI_PERMANENT_BAN"){
+   updateModeration({permanentBanned:true,warnings:6});
+  }else if(data.warnings||data.mutedUntil){
    moderationBox.textContent=data.error||("Peringatan "+Number(data.warnings||0)+"/6.");
    moderationBox.dataset.level="warning";
    await refreshModerationOnly();
