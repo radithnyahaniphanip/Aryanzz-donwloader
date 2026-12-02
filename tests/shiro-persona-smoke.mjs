@@ -14,6 +14,7 @@ assert.ok(persona.includes('export const SHIRO_PERSONA_PROMPT='),"Shiro needs on
 assert.ok(persona.includes("identitas asisten AI utama")&&persona.includes("Shiro ARYANZZ"),"Shiro must be the single assistant identity.");
 assert.ok(persona.includes("Jangan menyebut angka seperti 700%"),"The assistant must not invent a measured 700% capability claim.");
 assert.ok(persona.includes("Avatar/foto profil hanyalah representasi visual"),"The assistant must not claim its avatar is a real human.");
+assert.ok(persona.includes("utamakan menjalankan tindakan melalui fitur dan alat yang benar-benar tersedia")&&persona.includes("Jangan hanya memberi tutorial jika pengguna meminta eksekusi"),"Shiro must execute available actions and verify outcomes instead of only giving instructions.");
 assert.ok(persona.includes("singkatan chat dan bahasa gaul anak muda")&&persona.includes("udh/udah")&&persona.includes("gk/gak/ga")&&persona.includes("klo/kalo")&&persona.includes("gpp/gapapa")&&persona.includes("mksd/mksdnya"),"Shiro must understand common Indonesian chat shorthand.");
 assert.ok(studio.includes("wantsCasual=text=>")&&studio.includes("kmu|aku|udh|udah")&&studio.includes("klo|kalo")&&studio.includes("trs|trus")&&studio.includes("bkn|gpp")&&studio.includes("Tangkap maksud dari konteks"),"Shiro must adapt to informal Indonesian and shorthand without overdoing slang.");
 assert.ok(studio.includes("DOLA_STYLE_PROMPT")&&studio.includes("const sharedSystem=DOLA_STYLE_PROMPT"),"First-party chat must use the shared Shiro persona.");
