@@ -89,6 +89,7 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout root, pageHost, miniPlayer, bottomNav;
     private ScrollView scroll;
     private TextView miniTitle, miniArtist, miniPlay;
+    private ImageView miniArtView;
     private String page = "home";
     private String searchQuery = "";
     private String libraryFilter = "all";
@@ -193,8 +194,8 @@ public final class MainActivity extends ComponentActivity {
         miniPlayer.setPadding(dp(11), dp(8), dp(10), dp(8));
         miniPlayer.setBackground(rounded(PANEL_ALT, 18));
         miniPlayer.setOnClickListener(v -> showPage("now"));
-        ImageView miniArt = coverView(48);
-        miniPlayer.addView(miniArt);
+        miniArtView = coverView(48);
+        miniPlayer.addView(miniArtView);
         LinearLayout miniMeta = column();
         miniTitle = text("Belum ada lagu diputar", 13, TEXT, true);
         miniArtist = text("Temukan musik favoritmu", 10, MUTED, false);
@@ -821,6 +822,7 @@ public final class MainActivity extends ComponentActivity {
             miniTitle.setText(currentTrack.title);
             miniArtist.setText(currentTrack.artist);
             miniPlay.setText(controller != null && controller.isPlaying() ? "Ⅱ" : "▶");
+            if (miniArtView != null) loadArtwork(miniArtView, currentTrack.artworkUrl);
         }
     }
 
@@ -1016,12 +1018,19 @@ public final class MainActivity extends ComponentActivity {
 
     private void showAddToPlaylistDialog(MusicTrack track) {
         if (playlists.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Belum ada playlist")
-                    .setMessage("Buat playlist baru untuk menyimpan lagu ini.")
+            EditText name = field("Nama playlist");
+            new AlertDialog.Builder(this).setTitle("Buat playlist untuk lagu ini").setView(name)
                     .setNegativeButton("Batal", null)
-                    .setPositiveButton("Buat playlist", (d, w) -> {
-                        createPlaylist();
-                        pendingTrack = track;
+                    .setPositiveButton("Buat", (d, w) -> {
+                        String value = name.getText().toString().trim();
+                        if (value.isEmpty()) { toast("Nama playlist belum diisi."); return; }
+                        ArrayList<String> ids = new ArrayList<>();
+                        ids.add(track.key());
+                        playlists.put(value, ids);
+                        saveTrack(track);
+                        selectedPlaylist = value;
+                        persistStore();
+                        showPage("playlists");
                     }).show();
             return;
         }
