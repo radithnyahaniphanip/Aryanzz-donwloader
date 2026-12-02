@@ -63,3 +63,8 @@ The workflow is available from GitHub Actions as **ARYANZZ Music Android QA**. F
 
 A green catalogue probe verifies discovery or media endpoint availability only; it does not mean every result can be played. In particular, YouTube Music's unauthenticated direct-playback probe may be skipped when Google returns an anti-bot challenge. Do not mark the product release-ready until the full Android emulator and Android 13 jobs have completed successfully and the resulting APK has been reviewed.
 
+## Release gate
+
+The Android release workflow is the source of truth for public APK distribution. A preview/feature-branch build is never published. The main-branch release must pass stable signing verification, in-place upgrade over the previous `app.aryanzz.tube` installation, real Audius playback with advancing position, and Android 13 launch/MediaSession checks before the immutable GitHub release tag and SHA-256 metadata are published.
+
+The website's `/api/tube/update` endpoint accepts only a published `aryanzz-music-{versionCode}` release with the expected APK asset and GitHub SHA-256 digest. A green source-validation run or an APK build artifact alone does not mean the public release is available.
