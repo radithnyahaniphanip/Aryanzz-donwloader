@@ -5818,7 +5818,7 @@ const workerHandler = {async fetch(request,env){
       const trustedHost=finalUrl.protocol==="https:"&&(
         finalHost==="release-assets.githubusercontent.com"||finalHost==="objects.githubusercontent.com"||
         finalHost.endsWith(".githubusercontent.com")||
-        (finalHost==="github.com"&&/^\\/radithnyahaniphanip\\/Aryanzz-donwloader\\/releases\\/download\\/aryanzz-(?:music|tube)-\\d+\\/aryanzz-(?:music|tube)\\.apk$/i.test(finalUrl.pathname))
+        (finalHost==="github.com"&&/^\/radithnyahaniphanip\/Aryanzz-donwloader\/releases\/download\/aryanzz-(?:music|tube)-\d+\/aryanzz-(?:music|tube)\.apk$/i.test(finalUrl.pathname))
       );
       const contentType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
       const validType=["application/octet-stream","application/vnd.android.package-archive","application/x-android-package-archive"].includes(contentType);
