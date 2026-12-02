@@ -102,6 +102,7 @@ public final class MainActivity extends ComponentActivity {
     private String miniArtworkKey = "";
     private String page = "home";
     private String searchQuery = "";
+    private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
@@ -440,6 +441,8 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
+        addOpenverseSourceFilters(view);
+
         view.addView(serifText("Koleksi di perangkat", 21, TEXT, false));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
         if (localMatches.isEmpty()) view.addView(emptyCard("Belum ada lagu lokal yang cocok."));
@@ -463,6 +466,41 @@ public final class MainActivity extends ComponentActivity {
             addCollectionRows(view, collectionResults, collectionResults.size());
         }
         return view;
+    }
+
+    private void addOpenverseSourceFilters(LinearLayout target) {
+        TextView label = text("FILTER KATALOG TERBUKA", 10, MUTED, true);
+        label.setLetterSpacing(0.12f);
+        label.setPadding(0, dp(15), 0, dp(7));
+        target.addView(label);
+
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        String[][] filters = {
+                {"Semua sumber", ""},
+                {"Jamendo", "jamendo"},
+                {"Freesound", "freesound"},
+                {"Wikimedia", "wikimedia_audio"}
+        };
+        for (String[] filter : filters) {
+            boolean selected = openverseSourceFilter.equals(filter[1]);
+            TextView chip = pill(filter[0], selected ? ACCENT : PANEL,
+                    selected ? Color.rgb(22, 15, 12) : TEXT);
+            chip.setBackground(rounded(selected ? ACCENT : PANEL, 16));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
+            params.setMargins(0, 0, dp(7), 0);
+            chips.addView(chip, params);
+            chip.setOnClickListener(v -> {
+                openverseSourceFilter = filter[1];
+                if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
+                else showPage("search");
+            });
+        }
+        horizontal.addView(chips);
+        LinearLayout.LayoutParams horizontalParams = new LinearLayout.LayoutParams(-1, -2);
+        horizontalParams.setMargins(0, 0, 0, dp(5));
+        target.addView(horizontal, horizontalParams);
     }
 
     private LinearLayout buildLibraryPage() {
@@ -961,7 +999,7 @@ public final class MainActivity extends ComponentActivity {
         io.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
-                tracks.addAll(OpenverseSource.search(query.trim(), 20));
+                tracks.addAll(OpenverseSource.search(query.trim(), 20, openverseSourceFilter));
             } catch (Exception error) {
                 Log.w(TAG, "Openverse audio search failed.", error);
             }
