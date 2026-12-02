@@ -210,4 +210,7 @@ assert.ok(youtubePlayback.includes("SKIP YouTube Music direct playback probe"));
 assert.ok(youtubePlayback.includes("all tested unauthenticated clients"));
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
+assert.ok(workflow.includes("push:\n    branches: [main]"), "Production Music builds should run on main pushes; feature branches should use pull_request only.");
+assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"), "Push and pull_request jobs must not cancel each other through a shared concurrency key.");
+assert.ok(workflow.includes("pull_request:") && workflow.includes("branches: [main]"), "Feature-branch Music QA must run when its PR is updated.");
 console.log("PASS ARYANZZ Music: app identity, YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, Apple Music catalogue, Shazam charts, exact synchronized lyrics, license attribution, local picker, MediaSession, playlists, favorites, equalizer and privacy checks");
