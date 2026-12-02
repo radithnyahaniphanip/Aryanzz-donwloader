@@ -36,6 +36,7 @@ export function muteLabelForWarning(warning){
  return ["6 jam","10 jam","24 jam","8 hari","300 tahun","permanen"][Math.max(1,Math.min(6,Number(warning)||1))-1];
 }
 export async function ensureAiModeration(db){
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_content_warnings (user_id TEXT PRIMARY KEY,warning_count INTEGER NOT NULL DEFAULT 0 CHECK(warning_count BETWEEN 0 AND 4),suspension_count INTEGER NOT NULL DEFAULT 0,disabled_until INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
  await db.prepare(
   "CREATE TABLE IF NOT EXISTS ai_content_moderation_v2 (user_id TEXT PRIMARY KEY,warning_count INTEGER NOT NULL DEFAULT 0 CHECK(warning_count BETWEEN 0 AND 6),muted_until INTEGER NOT NULL DEFAULT 0,permanent_banned INTEGER NOT NULL DEFAULT 0 CHECK(permanent_banned IN (0,1)),last_category TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)"
  ).run();
