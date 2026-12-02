@@ -32,8 +32,8 @@ assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perang
 assert.ok(front.includes('aryanzz-shiro-avatar-v1')&&front.includes("createImageBitmap(file)"),"Shiro avatar upload must be resized before local storage.");
 assert.ok(html.includes('id="aryAvatarAiCreate"')&&html.includes('id="aryAvatarAiStyle"')&&html.includes('id="aryAvatarAiPrompt"'),"Avatar Studio must expose a dedicated AI portrait workflow.");
 assert.ok(avatarStudio.includes('modeField.value="image"')&&avatarStudio.includes('promptField.dispatchEvent(new Event("input"')&&avatarStudio.includes('aryanzzShowPanel?.("aiStudio")'),"Avatar Studio must prepare an image-generation prompt in the existing Shiro composer without bypassing its send and credit flow.");
-assert.ok(front.includes("function appendShiroAvatarApplyButton")&&front.includes("Jadikan foto profil Shiro")&&front.includes("encodeShiroAvatar(file)"),"A generated image must be explicitly resized and applied to Shiro's local profile only after user confirmation.");
+assert.ok(front.includes("function appendShiroAvatarApplyButton")&&front.includes("autoApply=false")&&front.includes("if(autoApply)void apply()")&&front.includes("encodeShiroAvatar(file)"),"A generated image can be resized and automatically applied to Shiro's local profile.");
 assert.ok(css.includes(".ary-ai-avatar-apply")&&css.includes(".ary-avatar-ai-create"),"AI avatar controls and result action need dedicated responsive styling.");
-assert.ok(front.includes('name.textContent=role==="user"?"Kamu":"✦ Shiro ARYANZZ"'),"Assistant messages must carry Shiro's visible identity.");
+assert.ok(front.includes('mark.className="ary-ai-message-mark"')&&front.includes('name.append(mark,document.createTextNode("Shiro ARYANZZ"))'),"Assistant messages must carry Shiro's visible identity and avatar mark.");
 assert.ok(css.includes(".ary-ai-mark.has-custom-avatar")&&css.includes(".ary-ai-avatar-settings"),"Avatar preview and controls must have dedicated responsive styling.");
 console.log("PASS Shiro persona, unified chat identity, local avatar upload/reset, and honest capability claims.");

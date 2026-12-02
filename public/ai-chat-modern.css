@@ -146,3 +146,37 @@
  #aiStudio .ary-ai-rich-heading{font-size:14px}
  #aiStudio .ary-ai-formula-image img{max-height:430px}
 }
+
+
+/* More breathing room for Shiro's live status card: each stage is a separate row. */
+#aiStudio .ary-ai-thinking{gap:8px;max-width:min(92%,390px)}
+#aiStudio .ary-ai-thinking>small{margin:0 2px 1px;line-height:1.45}
+#aiStudio .ary-ai-thinking .ary-ai-bubble{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto auto;
+ align-items:center;gap:9px 13px;min-width:min(300px,82vw);padding:14px 15px 13px 34px;
+ line-height:1.5;border-radius:15px;
+}
+#aiStudio .ary-ai-thinking .ary-ai-bubble::before{left:13px;top:20px;transform:none}
+#aiStudio .ary-ai-thinking .ary-ai-bubble>span:first-child{grid-column:1;grid-row:1;font-size:13px;font-weight:800;line-height:1.45}
+#aiStudio .ary-ai-thinking-dots{grid-column:2;grid-row:1;justify-self:end;gap:5px}
+#aiStudio .ary-ai-thinking-clock{grid-column:2;grid-row:2;justify-self:end;color:#94b7d7;font-size:9px;font-variant-numeric:tabular-nums}
+#aiStudio .ary-ai-thinking-stage{grid-column:1/-1;grid-row:3;margin-top:2px;padding-top:8px;border-top:1px solid rgba(155,204,232,.18);font-size:11px;line-height:1.55}
+#aiStudio .ary-ai-thinking-progress{grid-column:1/-1;grid-row:4;margin:1px 0 0;height:6px}
+#aiStudio .ary-ai-thinking-count{grid-column:1/-1;grid-row:5;text-align:right;margin-top:-3px;font-size:9px;line-height:1.4}
+#aiStudio .ary-ai-mark.has-custom-avatar{position:relative;isolation:isolate}
+#aiStudio .ary-ai-mark.has-custom-avatar::after{
+ content:"✦";position:absolute;right:-3px;bottom:-3px;z-index:2;display:grid;place-items:center;
+ width:15px;height:15px;border:1px solid #b5e6ff;border-radius:50%;
+ background:linear-gradient(135deg,#7656d7,#1884a8);color:#fff;font-size:9px;line-height:1;
+ box-shadow:0 2px 7px #0008;
+}
+@media(max-width:620px){
+ #aiStudio .ary-ai-thinking{max-width:96%}
+ #aiStudio .ary-ai-thinking .ary-ai-bubble{min-width:min(270px,82vw);gap:8px 10px;padding:13px 12px 12px 31px}
+ #aiStudio .ary-ai-thinking .ary-ai-bubble::before{left:11px;top:18px}
+}
+
+#aiStudio .ary-ai-message-name{display:flex;align-items:center;gap:7px;min-height:22px;line-height:1.3}
+#aiStudio .ary-ai-message-mark{position:relative;display:grid;place-items:center;width:21px;height:21px;flex:0 0 21px;border-radius:7px;background:linear-gradient(135deg,#805ade,#2297bb);color:#fff;font-size:13px;overflow:hidden}
+#aiStudio .ary-ai-message-mark img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#aiStudio .ary-ai-message-mark.has-custom-avatar::after{content:"✦";position:absolute;right:0;bottom:0;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:#1884a8;border:1px solid #c6efff;color:#fff;font-size:6px;line-height:1}
