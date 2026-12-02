@@ -1,9 +1,9 @@
 const HOUR=60*60*1000;
 const DAY=24*HOUR;
 export const SHIRO_PROFILE_MUTES=Object.freeze([6*HOUR,10*HOUR,24*HOUR,8*DAY,300*365*DAY]);
-const PROFILE_INTENT=/(?:\b(?:profil|foto\s+profil|avatar|gambar\s+profil)\b.{0,70}\b(?:shiro|ai|pasang|buat|bikin|ganti|upgrade|perbarui|terapkan|jadikan)\b)|(?:\b(?:shiro|ai)\b.{0,70}\b(?:profil|foto|avatar|gambar)\b)/i;
+const PROFILE_INTENT=/(?:\b(?:profil|foto\s+profil|photo\s+(?:profil|profile)|avatar|gambar\s+profil)\b.{0,70}\b(?:shiro|ai|pasang|buat|bikin|ganti|upgrade|perbarui|terapkan|jadikan)\b)|(?:\b(?:shiro|ai)\b.{0,70}\b(?:profil|foto|photo|avatar|gambar)\b)/i;
 const EXPLICIT_PROFILE_CONTENT=/(?:\b(?:porn(?:o|ografi)?|xxx|nsfw|seks(?:ual)?\s+eksplisit|telanjang|bugil|nude|naked|masturb\w*|fetish|alat\s+kelamin|genital|cabul|mesum|jorok|vulgar|erotis\s+eksplisit)\b|18\s*\+)/i;
-const PROTECTIVE_CONTEXT=/(?:jangan|tidak|bukan|hindari|tolak|blokir|filter|cegah|mencegah|moderasi|keamanan|lapor|report|tanpa)\s+(?:ada\s+)?(?:membuat|buat|memasang|pasang|menampilkan|tampilkan|menggunakan|gunakan|konten|foto|gambar|profil|avatar)?[^.!?]{0,55}(?:\b(?:porn(?:o|ografi)?|xxx|nsfw|seks(?:ual)?|telanjang|bugil|nude|naked|cabul|mesum|jorok|vulgar)\b|18\s*\+)/i;
+const PROTECTIVE_CONTEXT=/(?:jangan|tidak|bukan)\s+(?:buat|membuat|pasang|memasang|tampilkan|menampilkan|gunakan|menggunakan|hasilkan|menghasilkan|ada|memuat|mengandung)\b.{0,55}(?:\b(?:porn(?:o|ografi)?|xxx|nsfw|seks(?:ual)?|telanjang|bugil|nude|naked|cabul|mesum|jorok|vulgar)\b|18\s*\+)|(?:hindari|tolak|blokir|filter|cegah|mencegah|moderasi|keamanan|lapor|report|tanpa|tidak\s+boleh)\b.{0,45}(?:\b(?:porn(?:o|ografi)?|xxx|nsfw|seks(?:ual)?|telanjang|bugil|nude|naked|cabul|mesum|jorok|vulgar)\b|18\s*\+)/i;
 export function isShiroProfileAction(raw){
  return PROFILE_INTENT.test(String(raw||"").slice(0,4500));
 }
