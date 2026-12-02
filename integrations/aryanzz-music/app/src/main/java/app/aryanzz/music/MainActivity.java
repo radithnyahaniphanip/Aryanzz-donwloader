@@ -693,20 +693,23 @@ public final class MainActivity extends ComponentActivity {
         TextView lyrics = pill("♫  Lirik", PANEL, TEXT);
         TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥ Disukai" : "♡ Favorit", PANEL, TEXT);
         TextView add = pill("＋ Playlist", PANEL, TEXT);
-        for (TextView action : new TextView[]{lyrics, favorite, add}) {
+        TextView source = pill("↗ Sumber", PANEL, TEXT);
+        boolean hasSource = currentTrack.sourceUrl != null && currentTrack.sourceUrl.startsWith("https://");
+        for (TextView action : new TextView[]{lyrics, favorite, add, source}) {
             action.setBackground(outlined(PANEL, LINE, 15));
         }
         more.addView(lyrics, new LinearLayout.LayoutParams(0, dp(43), 1));
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, dp(43), 1);
-        mp.setMargins(dp(6), 0, 0, 0);
-        more.addView(favorite, mp);
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(43), 1);
-        ap.setMargins(dp(6), 0, 0, 0);
-        more.addView(add, ap);
+        for (TextView action : new TextView[]{favorite, add, source}) {
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(43), 1);
+            actionParams.setMargins(dp(6), 0, 0, 0);
+            more.addView(action, actionParams);
+        }
+        source.setVisibility(hasSource ? View.VISIBLE : View.GONE);
         view.addView(more);
         lyrics.setOnClickListener(v -> showLyrics());
         favorite.setOnClickListener(v -> { toggleFavorite(currentTrack); showPage("now"); });
         add.setOnClickListener(v -> showAddToPlaylistDialog(currentTrack));
+        source.setOnClickListener(v -> openTrackSource(currentTrack));
         updateNowPlayButton();
         updateNowPlayingProgress();
         return view;
