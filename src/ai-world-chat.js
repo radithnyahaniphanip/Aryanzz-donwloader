@@ -32,17 +32,17 @@ async function releaseRate(db,userId,reservation){
  await db.prepare("UPDATE ai_world_chat_rate_limits SET used=MAX(0,used-1) WHERE user_id=?1 AND window_started_at=?2")
   .bind(userId,reservation.windowStartedAt).run();
 }
-async function recentMessages(db,after,afterId,userId){
+async function recentMessages(db,after,userId){
  if(after>0){
   const rows=await db.prepare(
-   "SELECT id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
-   "WHERE created_at>=?1 ORDER BY created_at ASC,id ASC LIMIT 50"
+   "SELECT rowid AS seq,id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
+   "WHERE rowid>?1 ORDER BY rowid ASC LIMIT 50"
   ).bind(after).all();
   return (rows.results||[]).map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
  }
  const rows=await db.prepare(
-  "SELECT id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
-  "ORDER BY created_at DESC,id DESC LIMIT 60"
+  "SELECT rowid AS seq,id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
+  "ORDER BY rowid DESC LIMIT 60"
  ).all();
  return (rows.results||[]).reverse().map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
 }
@@ -57,8 +57,7 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
  if(state?.permanentBanned)return json({ok:false,code:"AI_PERMANENT_BAN",warnings:6,maxWarnings:6,error:"Akses Shiro dan Obrolan Dunia diblokir permanen. Hubungi admin untuk peninjauan."},403);
  if(request.method==="GET"){
   const after=Math.max(0,Number(url.searchParams.get("after")||0));
-  const afterId=String(url.searchParams.get("afterId")||"").slice(0,80);
-  const [messages,credits]=await Promise.all([recentMessages(db,after,afterId,user.id),creditBalance(db,user.id).catch(()=>null)]);
+  const [messages,credits]=await Promise.all([recentMessages(db,after,user.id),creditBalance(db,user.id).catch(()=>null)]);
   const last=messages[messages.length-1];
   return json({ok:true,messages,cost:MESSAGE_COST,credits,rateLimit:{max:MAX_PER_MINUTE,windowSeconds:60},
    moderation:state||null,cursor:last?{createdAt:Number(last.createdAt),id:last.id}:null});
@@ -84,8 +83,9 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
   const id=crypto.randomUUID();
   await db.prepare("INSERT INTO ai_world_chat_messages(id,user_id,display_name,content,created_at) VALUES(?1,?2,?3,?4,?5)")
    .bind(id,user.id,displayName,content,now).run();
+  const saved=await db.prepare("SELECT rowid AS seq FROM ai_world_chat_messages WHERE id=?1").bind(id).first();
   let credits=null;try{credits=await creditBalance(db,user.id);}catch{}
-  return json({ok:true,message:{id,displayName,content,createdAt:now,isMine:true},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
+  return json({ok:true,message:{id,seq:Number(saved?.seq||0),displayName,content,createdAt:now,isMine:true},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
  }catch(error){
   let creditsRefunded=true;
   if(reservation){try{await reservation.refund();}catch{creditsRefunded=false;}}
