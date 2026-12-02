@@ -2,7 +2,7 @@ name: ARYANZZ — Validate and deploy V2 Full Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/aryanzz-music-*']
   pull_request:
     branches: [main]
   workflow_dispatch:
