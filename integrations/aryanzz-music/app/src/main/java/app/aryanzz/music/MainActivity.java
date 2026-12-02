@@ -317,7 +317,7 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(libraryEyebrow);
         pageView.addView(serifText("Baru ditambahkan", 25, TEXT, false));
         if (library.isEmpty()) {
-            pageView.addView(emptyCard("Belum ada lagu. Tambahkan MP3 atau streaming URL untuk memulai."));
+            pageView.addView(emptyCard("Belum ada lagu. Impor MP3 atau temukan musik online untuk memulai."));
         } else {
             addTrackRows(pageView, library, Math.min(4, library.size()));
         }
@@ -353,7 +353,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari judul lagu atau artis di koleksimu dan katalog online.", 12, MUTED, false));
+        view.addView(text("Cari lagu, album, dan artis dari YouTube Music, Audius, serta perangkatmu.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -372,7 +372,7 @@ public final class MainActivity extends ComponentActivity {
 
         Runnable runSearch = () -> {
             searchQuery = query.getText().toString().trim();
-            if (!searchQuery.isEmpty()) searchAudius(searchQuery);
+            if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
             else {
                 searchResults.clear();
                 showPage("search");
@@ -525,7 +525,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
         addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("Aplikasi musik original ARYANZZ. Katalog online pertama menggunakan Audius; audio lokal tetap berada di perangkat.")
+                        .setMessage("ARYANZZ Music menggabungkan katalog YouTube Music, Audius, dan audio lokal. Pemutaran YouTube Music memakai antarmuka internal yang tidak resmi dan dapat berubah sewaktu-waktu.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -752,9 +752,11 @@ public final class MainActivity extends ComponentActivity {
 
     private void loadTrending() {
         io.execute(() -> {
-            List<MusicTrack> result;
-            try { result = fetchAudius("/tracks/trending?limit=18"); }
-            catch (Exception e) { result = new ArrayList<>(); }
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(YouTubeMusicSource.trending()); }
+            catch (Exception ignored) {}
+            try { result.addAll(fetchAudius("/tracks/trending?limit=18")); }
+            catch (Exception ignored) {}
             List<MusicTrack> finalResult = result;
             main.post(() -> {
                 trending.clear();
@@ -765,24 +767,24 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
-    private void searchAudius(String query) {
+    private void searchAllSources(String query) {
         if (query == null || query.trim().isEmpty()) return;
-        toast("Mencari musik online…");
+        toast("Mencari di YouTube Music dan Audius…");
         io.execute(() -> {
-            List<MusicTrack> result;
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(YouTubeMusicSource.searchSongs(query.trim(), 30)); }
+            catch (Exception ignored) {}
             try {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                result = fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
-            } catch (Exception e) {
-                result = new ArrayList<>();
-            }
+                result.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
+            } catch (Exception ignored) {}
             List<MusicTrack> finalResult = result;
             main.post(() -> {
                 searchResults.clear();
                 searchResults.addAll(finalResult);
                 for (MusicTrack t : searchResults) trackIndex.put(t.key(), t);
                 if ("search".equals(page)) showPage("search");
-                if (searchResults.isEmpty()) toast("Belum ada hasil online. Coba kata kunci lain.");
+                if (searchResults.isEmpty()) toast("Tidak ada hasil online. Coba kata kunci lain.");
             });
         });
     }
@@ -1375,6 +1377,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private String sourceLabel(String source) {
+        if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
         if ("local".equals(source)) return "Perangkat";
         return "URL";
