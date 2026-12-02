@@ -27,8 +27,12 @@ The Audius read API documents that most read-only endpoints work without credent
 - No camera, microphone, contacts, location, or broad media-storage permission is requested.
 - The app requests no runtime permission for notifications; Android may still show its system media/foreground-service notification while playback is active.
 
-## Build
+## Build and release status
+
+Local preview build:
 
     gradle -p integrations/aryanzz-music --no-daemon :app:assembleDebug
 
-The ARYANZZ Music Android QA workflow builds a debug APK, checks the manifest/package, installs it on an Android emulator, and uploads the APK as a workflow artifact. It does not publish a public release automatically. The application ID remains app.aryanzz.tube so a release signed with the existing app signing key can replace the old Tube installation in place.
+The GitHub Actions QA workflow builds a release APK when the existing ARYANZZ Android keystore secrets are available; otherwise it builds a debug preview. It verifies the package, signing certificate, versionCode, Audius live catalogue/stream, emulator launch, MediaSession, and an in-place upgrade from the last Tube APK (versionCode 1109). The Music versionCode starts above that release to prevent Android downgrade rejection.
+
+The workflow uploads an APK artifact but does not publish a public GitHub Release automatically. The application ID remains `app.aryanzz.tube` so the signed Music APK replaces the existing Tube installation instead of creating a second app.
