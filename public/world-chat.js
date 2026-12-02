@@ -40,7 +40,7 @@ function updateModeration(state){
  }
 }
 function appendMessage(row){
- if(!row?.id||feed.querySelector('[data-message-id="'+CSS.escape(String(row.id))+'"]'))return;
+ if(!row?.id||[...feed.querySelectorAll(".ary-world-chat-message")].some(node=>node.dataset.messageId===String(row.id)))return;
  feed.querySelector(".ary-world-chat-empty")?.remove();
  const nearBottom=feed.scrollHeight-feed.clientHeight-feed.scrollTop<100;
  const card=document.createElement("article");
