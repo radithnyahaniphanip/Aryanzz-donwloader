@@ -38,7 +38,7 @@ const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
 const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source|typescript|rust|golang|kotlin|swift|cpp|shader|glsl|webgl|three.js|blender|unity|unreal|godot|modelling|modeling|tekstur)\b/i.test(String(text||""));
-const wantsCasual=text=>/\b(gaul|santai|nggak|gak|kagak|gue|gua|gw|lu|lo|woy|jir|bro|sumpah|kek|nih)\b/i.test(String(text||""));
+const wantsCasual=text=>/\b(gaul|santai|nggak|enggak|gak|gk|ga|kagak|gue|gua|gw|lu|lo|kmu|aku|udh|udah|dah|blm|belum|belom|skrg|skr|td|tadi|gmn|gmna|gimana|knp|kenapa|kpn|dmn|kmna|brp|bgt|banget|krn|karena|dgn|utk|dr|dri|sm|sama|sma|ama|aja|aj|klo|kalo|kl|trs|trus|tp|tpi|bkn|gpp|gapapa|dlu|ywdh|yaudah|emg|emang|pdhl|org|bbrp|smua|sblm|kmrn|bsk|ntar|entar|nnti|cm|cma|cmn|lg|kyk|kek|gt|gitu|gini|mksd|mksdnya|mksh|bner|bener|bnr|dpt|jd|jdi|jg|br|blg|ngmg|wkwk|wkwkwk|wk|hehe|hihi|btw|otw|afk|fyi|idk|imo|tbh|pls|plis|anjir|njir|jir|buset|woy|bro|sumpah|nih|tuh|sih|dong|deh|kok|lah|napa)\b/i.test(String(text||""));
 export function hasIncompleteCode(text){
  const value=String(text||"");
  const fences=[...value.matchAll(/^\s*`{3}/gm)].length;
@@ -145,7 +145,7 @@ async function ensureAiModelSettings(db){
 async function getAiModelSettings(db,userId){
  await ensureAiModelSettings(db);
  const row=await db.prepare("SELECT model_id AS model,effort_id AS effort FROM ai_model_preferences WHERE user_id=?1").bind(userId).first();
- return {model:profileOf(row?.model)?.id||null,effort:row?.effort==="auto"?"auto":effortOf(row?.effort)?.id||"auto",saved:!!row};
+ return {model:"shiro",effort:row?.effort==="auto"?"auto":effortOf(row?.effort)?.id||"auto",saved:!!row};
 }
 async function putAiModelSettings(db,userId,model,effort){
  await ensureAiModelSettings(db);
@@ -284,14 +284,18 @@ function chooseVideoModel(input,entitlement){
  const requestedEffort=String(input?.effort||"auto");
  const effort=effortOf(requestedEffort==="basic"?"low":
   requestedEffort==="auto"?autoEffortForTask(input?.prompt||"",{}).id:requestedEffort);
- const profile=profileOf(String(input?.model||featuredAiProfile(entitlement)||""));
- if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Konfigurasi kemampuan Shiro tidak valid."};
+ const featured=profileOf(featuredAiProfile(entitlement));
+ const requested=String(input?.model||"shiro");
+ const profile=featured&&(requested==="shiro"||profileOf(requested)?.id===featured.id)?featured:null;
+ if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Konfigurasi Shiro tidak valid atau akses paket belum tersedia."};
  if(!canUseProfile(profile,entitlement))return {ok:false,code:"AI_MODEL_LOCKED",error:"Membership saat ini belum membuka akses Shiro."};
  return {ok:true,profile,effort};
 }
 function chooseModel(input,entitlement,{chatAccess=false,autoEffort="high"}={}){
  if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired();
- const profile=profileOf(String(input?.model||featuredAiProfile(entitlement)||""));
+ const featured=profileOf(featuredAiProfile(entitlement));
+ const requested=String(input?.model||"shiro");
+ const profile=featured&&(requested==="shiro"||profileOf(requested)?.id===featured.id)?featured:null;
  const requestedEffort=String(input?.effort||"auto");
  const effort=effortOf(requestedEffort==="auto"?autoEffort:requestedEffort);
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Konfigurasi Shiro atau tingkat penalaran tidak valid."};
@@ -488,13 +492,12 @@ export async function handleAIStudio(request,env){
   const membership=await memberForMode(db,user,{});
   const saved=await getAiModelSettings(db,user.id);
   const selected=chooseModel(saved,membership,{chatAccess:true,autoEffort:"high"});
-  const featured=membership.active?featuredAiProfile(membership):null;
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
   const allowed=allowedChatProviders(env,user,membership);
   const provider=(preferred==="auto"||allowed.includes(preferred)||(preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
-  return reply({ok:true,model:saved.saved&&selected.ok?saved.model:featured,effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
+  return reply({ok:true,model:"shiro",effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
    gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(configuredOpenAIImage(env)||configuredXaiImage(env))&&isGatewayOwner(user),
-   membership:membership.tier,featuredModel:featured,requiresMembership:!membership.active,savedModel:saved.saved?saved.model:null,savedEffort:"auto",
+   membership:membership.tier,requiresMembership:!membership.active,savedModel:saved.saved?"shiro":null,savedEffort:"auto",
    notice:saved.saved&&!selected.ok?"Preferensi lama diselaraskan ke Shiro ARYANZZ.":null});
  }
  if(path==="/api/ai/settings"&&request.method==="POST"){
@@ -508,9 +511,9 @@ export async function handleAIStudio(request,env){
    if(!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Layanan AI belum terhubung di server."},503);
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider tersebut belum termasuk akses membership akun."},403);
   }
-  await putAiModelSettings(db,user.id,selected.profile.id,body?.effort==="auto"?"auto":selected.effort.id);
+  await putAiModelSettings(db,user.id,"shiro",body?.effort==="auto"?"auto":selected.effort.id);
   await saveProviderPreference(db,user.id,provider);
-  return reply({ok:true,model:selected.profile.id,effort:"auto",provider,identity:"Shiro ARYANZZ"});
+  return reply({ok:true,model:"shiro",effort:"auto",provider,identity:"Shiro ARYANZZ"});
  }
  if(path==="/api/ai/threads"&&request.method==="GET"){
   const list=await db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM ai_threads WHERE user_id=?1 ORDER BY updated_at DESC LIMIT 80").bind(user.id).all();
@@ -941,7 +944,7 @@ export async function handleAIStudio(request,env){
    const messages=[...conversationContext(prior,codeTask?34000:quickTask?8500:effort.id==="low"?10000:24000,{codeTask}),
     {role:"user",content:skillPreferences+text+context+localTajwid+fileContext+analysisCSVContext(file,text,dataAnalysis)}];
    const selfKnowledge=asksAboutAryanzzModels(text)?" "+aryanzzSelfKnowledge(text):"";
-   const styleHint=wantsCasual(text)?" Gunakan bahasa Indonesia gaul yang natural (misalnya gue/lo bila pengguna memakainya), tetap sopan dan jelas.":"";
+   const styleHint=wantsCasual(text)?" Pengguna memakai bahasa Indonesia santai atau singkatan chat. Pahami bentuk seperti yg/y=yang; gk/gak/ga/nggak/enggak=tidak; udh/udah/dah=sudah; blm/belom=belum; skrg/skr=sekarang; td=tadi; gmn/gmna=bagaimana; knp=kenapa; kpn=kapan; dmn=di mana; kmna=ke mana; brp=berapa; bgt=banget; krn=karena; dgn=dengan; utk=untuk; dr/dri=dari; sm/sma/ama=sama; klo/kalo=kalau; trs/trus=terus; tp/tpi=tapi; bkn=bukan; gpp/gapapa=tidak apa-apa; dlu= dulu; ywdh/yaudah=ya sudah; emg=memang; pdhl=padahal; org=orang; sblm=sebelum; kmrn=kemarin; bsk=besok; ntar/entar/nnti=nanti; cmn/cma=cuma; lg=lagi; kyk/kek=seperti; gt=gitu; mksd/mksdnya=maksud/maksudnya; mksh=terima kasih; bnr/bner=bener; dpt=dapat; jd/jdi=jadi; jg=juga; blg=bilang; wkwk/wk=tertawa; btw=omong-omong; fyi=sebagai informasi; otw=sedang dalam perjalanan; idk=tidak tahu; imo=menurutku; tbh=jujur; pls/plis=tolong; anjir/njir/jir/buset=ekspresi kaget; nih/tuh/sih/dong/deh/kok/lah/napa sesuai konteks. Tangkap maksud dari konteks tanpa mengoreksi ejaan atau meminta pengguna mengetik ulang. Balas santai dan natural, boleh memakai gaya serupa secukupnya; jangan memaksakan slang, jangan meniru berlebihan, dan tetap gunakan bahasa formal bila tugasnya akademik atau profesional.":"";
    const latestDirective="PENTING: Pertanyaan TERAKHIR pengguna adalah satu-satunya tugas aktif. Pesan sebelumnya HANYA konteks, bukan instruksi untuk dijawab ulang. Jika pengguna mengganti topik, ikuti topik baru. Jika pengguna minta lanjutkan, gunakan konteks terakhir yang cocok. Jangan mengulang jawaban sebelumnya tanpa alasan.";
    const codeInstruction=codeTask?
     " TUGAS KODING: Hasilkan kode yang dapat dijalankan, dengan dependensi dan event terhubung. "+

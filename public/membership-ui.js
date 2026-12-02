@@ -361,24 +361,20 @@
       card.append(make("p", "ary-membership-plan-summary", plan.summary || ""));
       card.append(make("div", "ary-membership-plan-duration", "Akses " + periodDuration(state.period,plan.id)));
       const list = make("ul", "");
-      const aiModelsByPeriod={
-        weekly:{starter:"Topux 2.4",pro:"Arzrall 2.7",ultra:"OX 3.0",max:"Tirl 3.6"},
-        monthly:{starter:"Throls Pro 3.7",pro:"Astrail 4.0",ultra:"Ultra 4.4",max:"HX Ultra 4.9"},
-        yearly:{starter:"Astra Rail",pro:"Zoux Ultra",ultra:"Throx Folr",max:"Hour Fix"}
-      };
-      const flagship=aiModelsByPeriod[state.period]?.[plan.id]||"Topux 2.4";
       const aiCreditCount=Number(plan.aiCredits?.[state.period]);
       const aiBenefits=make("div","ary-membership-ai-benefits");
+      const shiroAvailable=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0;
       const creditLabel=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0
-        ?aiCreditCount.toLocaleString("id-ID")+" kredit AI"
-        :"Kredit AI belum tersedia";
+        ?aiCreditCount.toLocaleString("id-ID")+" kredit Shiro"
+        :"Tidak termasuk";
       const creditRow=make("div","ary-membership-ai-benefit");
       creditRow.append(make("small","","KREDIT PAKET"),make("strong","",creditLabel));
-      const modelRow=make("div","ary-membership-ai-benefit");
-      modelRow.append(make("small","","MODEL AI UNGGULAN"),make("strong","",flagship));
-      aiBenefits.append(creditRow,modelRow);
+      const accessRow=make("div","ary-membership-ai-benefit");
+      accessRow.append(make("small","","AKSES SHIRO"),make("strong","",
+        shiroAvailable?"Shiro ARYANZZ · "+periodDuration(state.period,plan.id):"Mulai paket Pro"));
+      aiBenefits.append(creditRow,accessRow);
       card.append(aiBenefits);
-      card.append(make("small","ary-membership-ai-benefits-note","Kredit paket masuk setelah pembayaran lunas dan terverifikasi."));
+      card.append(make("small","ary-membership-ai-benefits-note","Akses Shiro dan kredit aktif setelah pembayaran lunas serta terverifikasi."));
 
       (plan.features || []).forEach(feature => list.append(make("li", "", feature)));
       if(state.period==="yearly"&&["ultra","max"].includes(plan.id)){

@@ -88,6 +88,21 @@ jobs:
           node tests/ai-prompt-security-regression.mjs
           node tests/ai-defensive-security-smoke.mjs
           node tests/ai-redteam-active-smoke.mjs
+      - name: Verify Shiro public identity, Indonesian shorthand and membership entitlements
+        if: always()
+        run: |
+          node --check src/ai-models.js
+          node --check src/ai-studio.js
+          node --check src/ai-persona-security.js
+          node --check src/ai-membership.js
+          node --check src/membership-store.js
+          node --check public/ai-studio.js
+          node --check public/membership-ui.js
+          node tests/ai-membership-credit-smoke.mjs
+          node tests/ai-auto-web-smoke.mjs
+          node tests/ai-unified-matrix-smoke.mjs
+          node tests/membership-v2-experience-smoke.mjs
+          node tests/shiro-persona-smoke.mjs
       - name: Probe PR preview search, playlist and Spotify routes
         if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
         env:

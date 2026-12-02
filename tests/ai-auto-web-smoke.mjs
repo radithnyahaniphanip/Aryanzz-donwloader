@@ -29,10 +29,10 @@ const scenario={
 for(const [period,s] of Object.entries(scenario)){
  const catalog=publicAiCatalog(s);
  assert.equal(catalog.models.length,1,period+" must expose one unified Shiro identity.");
- assert.equal(catalog.models[0].id,s.featured||"shiro");
+ assert.equal(catalog.models[0].id,"shiro");
  assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
  assert.equal(catalog.models[0].unlocked,!!s.featured);
- assert.equal(catalog.access.featuredModelId,s.featured);
+ assert.equal(catalog.access.featuredModelId,s.featured?"shiro":null);
 }
 assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,0,
  "Expired membership must lock Shiro; there is no free fallback profile.");

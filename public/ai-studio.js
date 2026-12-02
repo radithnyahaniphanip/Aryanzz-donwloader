@@ -61,7 +61,7 @@ function renderModelPicker(){
  const selected=models.find(item=>item.id===modelChoice.value)||models.find(item=>item.id==="shiro")||models[0];
  const selectedText=selected?selected.name:"Memeriksa akses Shiro…";
  if(modelLabel)modelLabel.textContent=selectedText;
- modelTrigger.setAttribute("aria-label","Pilih model ARYANZZ. Saat ini "+selectedText);
+ modelTrigger.setAttribute("aria-label","Asisten utama ARYANZZ. Saat ini "+selectedText);
  modelMenu.replaceChildren();
  const lockedModels=[];
  for(const [period,headingText] of Object.entries(MODEL_PERIOD_LABELS)){
@@ -97,7 +97,7 @@ function renderModelPicker(){
  }
  if(lockedModels.length){
   const footer=document.createElement("div");footer.className="ary-ai-model-upgrade";
-  const hint=document.createElement("small");hint.textContent="Model terkunci tetap terlihat agar kamu dapat membandingkan tingkat akses. Pemilihan model tidak akan melewati Membership.";
+  const hint=document.createElement("small");hint.textContent="Shiro adalah satu asisten utama. Tingkat akses dan fitur mengikuti paket Membership yang aktif.";
   const upgrade=document.createElement("button");upgrade.type="button";upgrade.textContent="Lihat paket membership";
   upgrade.addEventListener("click",()=>{closeModelPicker();window.aryanzzShowPanel?.("membership");});
   footer.append(hint,upgrade);modelMenu.append(footer);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
-import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,priceForAI,profileOf,effortOf,
+import {AI_PROFILES,AI_EFFORTS,publicAiCatalog,priceForAI,profileOf,effortOf,featuredAiProfile,
   canUseProfile,modelRunOptions,tierGenerationBudget,resolveTierExecutionPlan,TIER_OUTPUT_CAPS} from "../src/ai-models.js";
 import {requestedVideoSettings} from "../src/ai-video-options.js";
 import {selectChatProvider,runFederatedChat,providerStatus} from "../src/aryanzz-provider-router.js";
@@ -11,7 +11,7 @@ for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-r
  "src/ai-video-stitch-proxy.js"])
  execFileSync(process.execPath,["--check",new URL("../"+file,import.meta.url).pathname],{stdio:"pipe"});
 assert.equal(AI_PROFILES.length,12,"Twelve internal paid execution profiles power one public Shiro identity.");
-assert.equal(AI_EFFORTS.length,7,"Rendah through Astra Max have seven real configurations");
+assert.equal(AI_EFFORTS.length,7,"Ringan through Maksimal have seven real configurations");
 assert.deepEqual(AI_PROFILES.map(x=>x.id),[
  "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
@@ -22,7 +22,10 @@ assert.equal(profileOf("early20"),null,"Retired 2.0 must not be selectable");
 const yearly={active:true,period:"yearly",tier:"max"},catalog=publicAiCatalog(yearly);
 assert.equal(catalog.models.length,1);
 assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
-assert.equal(catalog.models[0].id,"hourfix");
+assert.equal(catalog.models[0].id,"shiro");
+const selectedProfile=profileOf(featuredAiProfile(yearly));
+assert.equal(selectedProfile.id,"hourfix");
+assert.equal(catalog.access.featuredModelId,"shiro");
 assert.equal(catalog.models[0].unlocked,true);
 assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
 assert.equal(catalog.efforts.length,8);
@@ -37,11 +40,13 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  const imagePrice=priceForAI(profile,effort,"image");
  const oldChat=profile.chatBase*effort.factor;
  const oldImage=profile.imageBase*effort.factor;
- const publicCost=catalog.costs.find(x=>x.model===profile.id&&x.effort===effort.id);
- if(profile.id===catalog.access.featuredModelId){
+ const publicCost=catalog.costs.find(x=>x.model==="shiro"&&x.effort===effort.id);
+ assert.ok(publicCost,"The public catalogue must expose Shiro pricing without an internal profile id.");
+ assert.ok(catalog.costs.every(row=>row.model==="shiro"),"No internal execution profile ids may leak in the public cost catalogue.");
+ if(profile.id===selectedProfile.id){
   assert.equal(publicCost?.chat,chatPrice);
   assert.equal(publicCost?.image,imagePrice);
- }else assert.equal(publicCost,undefined,"Non-featured internal profiles must not appear in the public Shiro menu.");
+ }
  assert.ok(Number.isInteger(chatPrice)&&chatPrice>=0&&chatPrice<=500);
  assert.ok(Number.isInteger(imagePrice)&&imagePrice>0&&imagePrice<=500);
  assert.ok(chatPrice<=oldChat&&imagePrice<=oldImage,"No price increase is allowed");
@@ -57,7 +62,7 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  assert.equal(resolveTierExecutionPlan(profile,effort,yearly).maxTokens,spec.max_tokens);
  const video=requestedVideoSettings({prompt:"Pemandangan pantai",duration:5,effort:effort.id,aspectRatio:"9:16"});
  assert.equal(video.ok,true);
- if(profile.id===catalog.access.featuredModelId)assert.equal(video.credits,publicCost.video);
+ if(profile.id===selectedProfile.id)assert.equal(video.credits,publicCost.video);
  else assert.ok(video.credits>0);
  // Each mode is validated without invoking paid third-party inference.
  for(const mode of mediaModes){
