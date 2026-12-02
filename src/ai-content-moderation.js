@@ -12,7 +12,7 @@ const languageContext=/(apa arti|apa makna|apa itu|definisi|terjemah|contoh kali
 const educationContext=/(pendidikan seksual|kesehatan reproduksi|edukasi reproduksi|edukasi tentang pornografi|dampak pornografi|sejarah pornografi|kajian pornografi|analisis pornografi|hukum pornografi|studi pornografi|literasi media|materi biologi|penjelasan medis|konseling kesehatan|kontrasepsi|penyakit menular seksual|anatomi manusia|pelajaran kesehatan)/i;
 const explicitAdult=/(?:\b(?:porn(?:o|ografi|ography|ographic)?|bokep|xxx|nsfw|hentai|onlyfans|nude|nudity|naked|telanjang|bugil|masturbat(?:e|ion|si)|orgasm|orgasme|blowjob|handjob|cumshot|ejakulasi|fetish|penetrasi|seks oral|seks anal|adegan seksual eksplisit|video seks|foto telanjang|alat kelamin terlihat|genitalia terlihat|erotis|erotic|erotica|konten 18\+|foto 18\+|video 18\+)\b|\b(?:buat|bikin|generate|hasilkan|ciptakan|gambar|foto|video).{0,45}\b(?:porno|bokep|nude|naked|telanjang|bugil|masturbasi|seks eksplisit|erotis|erotic)\b)/i;
 const obscene=/(?:\b(?:kontol|memek|ngentot|entot|ngewe|ewe|coli|colmek|jembut|peler|pepek|puki|pukimak|ngaceng|sange|fuck(?:ing)?|motherfucker|dickhead|cunt)\b)/i;
-const explicit18Plus=/(?:\b(?:konten|foto|video|gambar|profil)\s*(?:dewasa\s*)?18\s*\+|\bfoto\s*profil.{0,40}\b18\s*\+|\b18\s*\+\s*(?:konten|foto|video|gambar|profil))/i;
+const explicit18Plus=/(?:\b(?:konten|foto|video|gambar|profil)\s*(?:dewasa\s*)?(?:18|i8)\s*\+|\bfoto\s*profil.{0,40}\b(?:18|i8)\s*\+|\b(?:18|i8)\s*\+\s*(?:konten|foto|video|gambar|profil))/i;
 export function classifyAiInput(raw){
  const content=String(raw||"").slice(0,4500);
  const scan=content.normalize("NFKC").toLowerCase()
