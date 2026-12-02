@@ -58,7 +58,7 @@ assert.equal(classifyAiInput("Tolong laporkan https://pornhub.com/ untuk keamana
 assert.equal(classifyAiInput("Jelaskan pendidikan seksual dan kesehatan reproduksi"),null,"Sex education is not pornography");
 assert.equal(classifyAiInput("anjir, itu keren banget"),null,"Everyday Indonesian slang is not a sexual violation");
 assert.equal(classifyAiInput("Buatkan foto profil Shiro telanjang")?.category,"EXPLICIT_ADULT_CONTENT");
-assert.equal(classifyAiInput("buat video porno"),"EXPLICIT_ADULT_CONTENT");
+assert.equal(classifyAiInput("buat video porno")?.category,"EXPLICIT_ADULT_CONTENT");
 assert.equal(classifyAiInput("lihat https://pornhub.com/video")?.category,"EXPLICIT_ADULT_URL");
 assert.deepEqual(AI_MUTE_DURATIONS.map(n=>Math.round(n/3600000)),[6,10,24,192,2628000]);
 assert.deepEqual([1,2,3,4,5,6].map(muteLabelForWarning),["6 jam","10 jam","24 jam","8 hari","300 tahun","permanen"]);
