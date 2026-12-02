@@ -32,19 +32,19 @@ async function releaseRate(db,userId,reservation){
  await db.prepare("UPDATE ai_world_chat_rate_limits SET used=MAX(0,used-1) WHERE user_id=?1 AND window_started_at=?2")
   .bind(userId,reservation.windowStartedAt).run();
 }
-async function recentMessages(db,after,afterId){
+async function recentMessages(db,after,afterId,userId){
  if(after>0){
   const rows=await db.prepare(
-   "SELECT id,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
+   "SELECT id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
    "WHERE created_at>?1 OR (created_at=?1 AND id>?2) ORDER BY created_at ASC,id ASC LIMIT 50"
   ).bind(after,afterId).all();
-  return rows.results||[];
+  return (rows.results||[]).map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
  }
  const rows=await db.prepare(
   "SELECT id,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
   "ORDER BY created_at DESC,id DESC LIMIT 60"
  ).all();
- return (rows.results||[]).reverse();
+ return (rows.results||[]).reverse().map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
 }
 export async function handleWorldChat(request,env,user,{moderate,moderationState}={}){
  const url=new URL(request.url),db=env?.AUTH_DB;
@@ -58,7 +58,7 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
  if(request.method==="GET"){
   const after=Math.max(0,Number(url.searchParams.get("after")||0));
   const afterId=String(url.searchParams.get("afterId")||"").slice(0,80);
-  const [messages,credits]=await Promise.all([recentMessages(db,after,afterId),creditBalance(db,user.id)]);
+  const [messages,credits]=await Promise.all([recentMessages(db,after,afterId,user.id),creditBalance(db,user.id)]);
   const last=messages[messages.length-1];
   return json({ok:true,messages,cost:MESSAGE_COST,credits,rateLimit:{max:MAX_PER_MINUTE,windowSeconds:60},
    moderation:state||null,cursor:last?{createdAt:Number(last.createdAt),id:last.id}:null});
