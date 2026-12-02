@@ -20,6 +20,7 @@ import {generateImageWithFallback,FAST_IMAGE_MODEL,parseImageReferences} from ".
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
+import {handleWorldChat} from "./ai-world-chat.js";
 import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js";
 import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 import {researchLookup} from "./ai-auto-web.js";
@@ -415,7 +416,7 @@ export async function handleAIStudio(request,env){
    return reply({ok:false,code:"AI_SECURITY_BLOCKED",error:AI_SECURITY_BLOCK_MESSAGE},403);
   }
   const assessment=await verifyAiInput(db,user.id,value);
-  return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
+  return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_MUTED"||assessment.code==="AI_PERMANENT_BAN"||assessment.muted?423:403);
  };
  if(path.startsWith("/api/ai/creative/"))
   return creativeFallbackRoute(request,env,{
@@ -445,6 +446,11 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id)),capabilities:capabilityCatalog(env)});
  if(path==="/api/ai/moderation"&&request.method==="GET")
   return reply({ok:true,...await aiModerationState(db,user.id)});
+ if(path==="/api/ai/world-chat")
+  return handleWorldChat(request,env,user,{
+   moderate:value=>verifyAiInput(db,user.id,value,{allowWhileMuted:true}),
+   moderationState:()=>aiModerationState(db,user.id)
+  });
  if(path==="/api/ai/moderation/reset"&&request.method==="POST"){
   const origin=request.headers.get("origin");
   if(origin&&origin!==url.origin)return reply({ok:false,error:"Permintaan lintas situs ditolak."},403);
@@ -456,6 +462,7 @@ export async function handleAIStudio(request,env){
   await ensureAiModeration(db);
   await db.prepare("CREATE TABLE IF NOT EXISTS ai_moderation_resets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,actor_id TEXT NOT NULL,previous_warnings INTEGER NOT NULL,previous_strikes INTEGER NOT NULL,previous_disabled_until INTEGER NOT NULL,created_at INTEGER NOT NULL)").run();
   await db.batch([
+   db.prepare("DELETE FROM ai_content_moderation_v2 WHERE user_id=?1").bind(target),
    db.prepare("DELETE FROM ai_content_warnings WHERE user_id=?1").bind(target),
    db.prepare("INSERT INTO ai_moderation_resets(id,user_id,actor_id,previous_warnings,previous_strikes,previous_disabled_until,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)")
     .bind(crypto.randomUUID(),target,user.id,before.warnings,before.strikes,before.disabledUntil,Date.now())
