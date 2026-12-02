@@ -22,9 +22,15 @@ public final class AppleMusicSource {
         if (clean.isEmpty()) return new ArrayList<>();
 
         int safeLimit = Math.max(1, Math.min(limit, 50));
+        List<MusicTrack> indonesia = searchCountry(clean, safeLimit, "id");
+        return indonesia.isEmpty() ? searchCountry(clean, safeLimit, "us") : indonesia;
+    }
+
+    private static List<MusicTrack> searchCountry(String query, int limit, String country)
+            throws Exception {
         String address = "https://itunes.apple.com/search?term="
-                + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
-                + "&entity=song&country=id&limit=" + safeLimit;
+                + URLEncoder.encode(query, StandardCharsets.UTF_8.name())
+                + "&entity=song&country=" + country + "&limit=" + limit;
 
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
