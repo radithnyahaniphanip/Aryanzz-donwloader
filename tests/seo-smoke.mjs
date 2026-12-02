@@ -124,7 +124,7 @@ assert.ok(youtubePrivacy.includes("Iklan YouTube dapat ditampilkan oleh pemutar 
 assert.ok(youtubePrivacy.includes('href="/">'), "ARYANZZ Tube privacy policy must return to the main ARYANZZ site, not a public app page");
 assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Music page must not advertise a third-party APK");
 assert.match(title(musicPrivacy), /Kebijakan Privasi · ARYANZZ Music/i);
-assert.equal((musicPrivacy.match(/<h1\\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
+assert.equal((musicPrivacy.match(/<h1\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
 assert.ok(musicPrivacy.includes("LRCLIB") && musicPrivacy.includes("Audius") && musicPrivacy.includes("Openverse"));
 assert.ok(musicPrivacy.includes("tidak meminta izin kamera, mikrofon, kontak, lokasi"));
 assert.ok(musicPrivacy.includes("tidak mengunggah file audio lokal"));
