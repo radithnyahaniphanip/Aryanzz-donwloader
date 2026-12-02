@@ -142,6 +142,21 @@ for(const [period,tier] of [
  assert.ok(catalog.efforts.every(e=>e.unlocked===true));
  assert.ok(catalog.guides.every(g=>g.allowed===true));
 }
+for(const period of ["monthly","yearly"]){
+ const starter={active:true,tier:"starter",period};
+ const locked=publicAiCatalog(starter);
+ assert.equal(featuredAiProfile(starter),null,period+" Starter must not include Shiro AI.");
+ assert.equal(locked.models[0].unlocked,false,period+" Starter must show Shiro as locked.");
+ assert.equal(locked.models[0].minPeriod,period);
+ assert.equal(locked.models[0].minTier,"pro");
+}
+assert.deepEqual(Object.keys(AI_PLAN_MODELS.monthly),["pro","ultra","max"]);
+assert.deepEqual(Object.keys(AI_PLAN_MODELS.yearly),["pro","ultra","max"]);
+const publicMaxCatalog=publicAiCatalog({active:true,tier:"max",period:"yearly"});
+assert.ok(!JSON.stringify(publicMaxCatalog).includes("hourfix"));
+assert.ok(!JSON.stringify(publicMaxCatalog).includes("astrarail"));
+assert.ok(publicMaxCatalog.guides.every(guide=>guide.model==="shiro"));
+assert.ok(publicMaxCatalog.costs.every(cost=>cost.model==="shiro"));
 assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tier:"starter"}),false);
 assert.equal(canUseProfile(profileOf("hourfix"),{active:true,period:"yearly",tier:"max"}),true);
 assert.equal(canUseProfile(profileOf("astrarail"),{active:true,period:"monthly",tier:"max"}),false);
