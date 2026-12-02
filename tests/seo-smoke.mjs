@@ -44,7 +44,7 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("Rilis APK baru belum tersedia"),"Homepage links to release availability");
+assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("masih dalam tahap pengembangan"),"Homepage links to release availability");
 assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"APK link is conditional on verified release");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
@@ -112,10 +112,10 @@ assert.ok(robots.includes("Disallow: /api/"));
 assert.ok(robots.includes("Disallow: /youtube-app.html"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 
-assert.equal(canonical(youtubeApp), "", "Private Tube notice must not advertise a public canonical URL");
-assert.match(title(youtubeApp), /ARYANZZ Tube/i);
-assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Tube notice must have one primary heading");
-assert.ok(youtubeApp.includes("Unduh APK resmi") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose verified same-origin distribution");
+assert.equal(canonical(youtubeApp), "", "Private Music landing page must not advertise a public canonical URL");
+assert.match(title(youtubeApp), /ARYANZZ Music/i);
+assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Music landing page must have one primary heading");
+assert.ok(youtubeApp.includes("Unduh ARYANZZ Music") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose verified same-origin distribution");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
@@ -147,4 +147,4 @@ for (const [name, content] of [["homepage",home],["guide",guide],["video page",v
   assert.ok(!content.includes(OLD_ORIGIN), name + " must not advertise the retired production origin");
 }
 
-console.log("SEO smoke test passed: public homepage and media pages, private Tube notice, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");
+console.log("SEO smoke test passed: public homepage and media pages, private Music landing page, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");
