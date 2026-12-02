@@ -83,7 +83,7 @@ assert.equal(freeGuides.filter(g=>g.allowed).length,0);
 assert.equal(paidGuides.filter(g=>g.allowed).length,7);
 assert.equal(modelCapabilityGuide(profileOf("topux"),effortOf("low"),freeAccount).chatCredits,1);
 assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
-assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"hourfix",effort:"astra-max"});
+assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"shiro",effort:"astra-max"});
 assert.equal(tierUpgradeHint(profileOf("topux"),effortOf("medium"),freeAccount).period,"weekly");
 assert.equal(tierUpgradeHint(profileOf("hourfix"),effortOf("low"),maxAccount),null);
 assert.deepEqual([BASIC_EFFORT,...AI_EFFORTS].map(researchPageBudget),[1,1,2,2,3,3,4,4]);
