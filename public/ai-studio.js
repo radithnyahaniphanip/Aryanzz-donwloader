@@ -420,7 +420,7 @@ function updateCost(){
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
  const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|ai)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)|(?:\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b.{0,70}\b(?:shiro|ai)\b)|(?:\b(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|jadikan|terapkan)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)/i.test(text);
- const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:langsung\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
+ const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:(?:langsung|usah|perlu)\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
  const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
  const upgradeShiroAvatar=shiroAvatarIntent&&/(?:upgrade|perbarui|tingkatkan|perjelas|tajamkan|enhance)/i.test(text);
  const selectedMode=shiroAvatarIntent?"image":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
@@ -1457,7 +1457,7 @@ async function send(){
    }
    await listThreads();
   }else if(image){
-   const currentShiroAvatar=upgradeShiroAvatar?localStorage.getItem(SHIRO_AVATAR_STORAGE_KEY):"";
+   let currentShiroAvatar="";if(upgradeShiroAvatar){try{currentShiroAvatar=localStorage.getItem(SHIRO_AVATAR_STORAGE_KEY)||"";}catch{}}
    const sources=referenceEdit?(vision?attachment.photos.map(x=>x.dataUrl):upgradeShiroAvatar?(currentShiroAvatar?[currentShiroAvatar]:lastImage?[lastImage]:[]):[lastImage]):[];
    if(sources.length>4)throw Error("Maksimal 4 foto referensi dalam satu permintaan.");
    const referenceImages=await Promise.all(sources.map(prepareImageReference));
