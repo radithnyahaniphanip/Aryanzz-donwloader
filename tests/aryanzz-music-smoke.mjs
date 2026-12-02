@@ -16,6 +16,7 @@ const archive = read("app/src/main/java/app/aryanzz/music/ArchiveSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const strings = read("app/src/main/res/values/strings.xml");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
+const youtubePlayback = readFileSync(new URL("../tests/ytmusic-playback-live-smoke.mjs", import.meta.url), "utf8");
 
 assert.ok(strings.includes("ARYANZZ Music"));
 assert.ok(main.includes("Color.rgb(20, 19, 18)"));
@@ -170,4 +171,9 @@ assert.ok(!main.includes("open.spotify.com"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(main.includes("Uri.parse(address)"));
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
+assert.ok(youtubePlayback.includes("function isBotChallenge"));
+assert.ok(youtubePlayback.includes("SKIP YouTube Music direct playback probe"));
+assert.ok(youtubePlayback.includes("all tested unauthenticated clients"));
+assert.ok(workflow.includes("adb reconnect device"));
+assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
 console.log("PASS ARYANZZ Music: app identity, YouTube Music, Audius, Openverse, Internet Archive, Apple Music catalogue, Shazam charts, license attribution, local picker, MediaSession, playlists, favorites, equalizer, lyrics and privacy checks");
