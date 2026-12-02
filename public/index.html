@@ -499,6 +499,7 @@ body #home>.v674-top .v674-brand>span:last-child small{text-transform:uppercase!
 <link rel="stylesheet" href="/notifications-readable.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-file-workspace.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/ai-chat-modern.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/world-chat.css?v=__ARYANZZ_VERSION__">
 
 
 <style id="aryanzz-photo-mark">
@@ -627,6 +628,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <button class="tool ary-guide-hub-card" type="button" data-guide-open="all" data-category="guide"><div class="ico">✦</div><b>Pusat Panduan Interaktif</b><small>Pelajari 21 fitur, cari tutorial, dan tandai progres belajarmu.</small><span class="v674-tool-category">PANDUAN · 21 FITUR</span></button>
 <button class="tool" data-panel="avatarStudio" data-category="creative"><div class="ico">◕</div><b>Avatar Studio</b><small>Buat avatar anime, voxel, pixel, komik, robot, dan lainnya. Ekspor PNG lokal.</small><span class="v674-tool-category">KREATIF · GRATIS</span></button>
 <button class="tool" type="button" data-panel="aiStudio" data-category="creative"><div class="ico">✦</div><b>Shiro ARYANZZ</b><small>AI utama terpadu untuk percakapan, analisis, gambar, file, coding, website, dan APK.</small><span class="v674-tool-category">AI · CHAT · GAMBAR · FILE</span></button>
+<button class="tool" type="button" data-panel="worldChat" data-category="personal"><div class="ico">◎</div><b>Obrolan Dunia</b><small>Ruang obrolan bersama pengguna ARYANZZ. Setiap pesan memerlukan 5 Credits.</small><span class="v674-tool-category">KOMUNITAS · 5 CREDITS / PESAN</span></button>
 
 <button class="tool" type="button" data-panel="privacy" data-category="personal"><div class="ico">♧</div><b>Privasi & Notifikasi</b><small>Matikan seluruh notifikasi, periksa keamanan, dan kelola data lokal.</small><span class="v674-tool-category">PRIVASI · PENGATURAN</span></button>
 <button class="tool" data-panel="speed" data-category="utility"><div class="ico">ϟ</div><b>Internet Speed Test</b><small>Ukur kecepatan jaringan dan latensi.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -939,6 +941,15 @@ body #home>.v89-welcome .v89-welcome-mark img{
   </div>
   <p class="editor-disclaimer">Editor mendukung multi-clip berurutan, trim, split, susun ulang, musik latar, volume, teks, filter, transisi fade-to-black, undo/redo, dan ekspor lokal. Proyek menyimpan susunan dan pengaturan, bukan file video sumber. Format ekspor bergantung pada dukungan browser; file tidak diunggah ke server.</p>
 </div>
+<section class="panel card ary-world-chat-panel" id="worldChat" aria-labelledby="worldChatTitle" hidden>
+ <header class="ary-world-chat-head"><div><span class="section-kicker">ARYANZZ · COMMUNITY</span><h2 id="worldChatTitle">◎ Obrolan Dunia</h2><p>Ngobrol bersama pengguna ARYANZZ. Pesan yang kamu kirim dapat dibaca dan dibalas pengguna lain.</p></div><div class="ary-world-chat-credit"><span>BIAYA PESAN</span><strong>5 ✦</strong></div></header>
+ <div id="worldChatModeration" class="ary-world-chat-moderation" role="status" aria-live="polite">Memeriksa status akun…</div>
+ <div class="ary-world-chat-toolbar"><span id="worldChatConnection">Menghubungkan ruang obrolan…</span><button id="worldChatRefresh" type="button">↻ Perbarui</button></div>
+ <div id="worldChatMessages" class="ary-world-chat-messages" role="log" aria-live="polite" aria-relevant="additions text"><div class="ary-world-chat-empty">Belum ada pesan. Mulai percakapan pertama!</div></div>
+ <form id="worldChatForm" class="ary-world-chat-form"><label class="sr-only" for="worldChatInput">Pesan untuk Obrolan Dunia</label><textarea id="worldChatInput" rows="2" maxlength="500" placeholder="Tulis pesan untuk semua pengguna…" required></textarea><button id="worldChatSend" type="submit">Kirim · 5 Credits</button></form>
+ <div class="ary-world-chat-foot"><span id="worldChatBalance">Saldo: — Credits</span><span>Maks. 500 karakter · 8 pesan/menit</span></div>
+ <button class="back-home" type="button" data-panel="">← Kembali ke Alat</button>
+</section>
 <section class="panel card ary-ai-studio-panel" id="aiStudio" aria-labelledby="aryAiTitle" hidden>
 <div class="ary-ai-app">
  <header class="ary-ai-topbar">
@@ -1943,6 +1954,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <script src="/ai-photo-enhance.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-local-media.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/world-chat.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-media-chat.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-composer-plus.js?v=__ARYANZZ_VERSION__" defer></script>
