@@ -141,13 +141,11 @@ public final class YouTubeMusicSource {
             throws Exception {
         if (collection == null || collection.browseId.isEmpty()) return new ArrayList<>();
         int safeLimit = Math.max(1, Math.min(limit, 100));
-        if ("artist".equals(collection.type)) {
-            return searchSongs(collection.title, safeLimit);
-        }
         JSONObject body = new JSONObject();
         body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
         String browseId = collection.browseId;
         if ("playlist".equals(collection.type) && browseId.startsWith("PL")) browseId = "VL" + browseId;
+        if ("artist".equals(collection.type) && browseId.startsWith("MPLA")) browseId = browseId.substring(4);
         body.put("browseId", browseId);
         JSONObject response = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
         List<MusicTrack> tracks = parseTracks(response, safeLimit);
@@ -155,6 +153,9 @@ public final class YouTubeMusicSource {
             body.put("browseId", browseId.substring(2));
             response = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
             tracks = parseTracks(response, safeLimit);
+        }
+        if (tracks.isEmpty() && "artist".equals(collection.type)) {
+            tracks = searchSongs(collection.title, safeLimit);
         }
         return tracks;
     }
