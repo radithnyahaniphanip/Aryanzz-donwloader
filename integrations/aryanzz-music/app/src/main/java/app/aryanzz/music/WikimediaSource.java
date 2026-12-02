@@ -116,7 +116,7 @@ public final class WikimediaSource {
         return value.replaceAll("<[^>]*>", " ")
                 .replace("&amp;", "&")
                 .replace("&#39;", "'")
-                .replace("&quot;", "\\\"")
+                .replace("&quot;", "\\"")
                 .replace("&lt;", "<")
                 .replace("&gt;", ">")
                 .replaceAll("\\s+", " ").trim();
