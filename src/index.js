@@ -14,6 +14,8 @@ import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
+const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
+const MUSIC_RELEASE_MANIFEST_CACHE_TTL = 60;
 const DEFAULT_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev";
 function getPublicOrigin(env) {
   const configured = String(env?.ARYANZZ_PUBLIC_ORIGIN || DEFAULT_PUBLIC_ORIGIN).trim();
@@ -5843,6 +5845,16 @@ const workerHandler = {async fetch(request,env){
   }
   if(url.pathname==="/api/tube/update"&&request.method==="GET"){
     try{
+      const manifestCache=typeof caches!=="undefined"?caches.default:null;
+      const manifestCacheKey=new Request(new URL(MUSIC_RELEASE_MANIFEST_CACHE_PATH,url.origin),{method:"GET"});
+      if(manifestCache){
+        try{
+          const cached=await manifestCache.match(manifestCacheKey);
+          if(cached)return cached;
+        }catch(error){
+          console.warn("[ARYANZZ_MUSIC_UPDATE] manifest_cache_read_failed",error instanceof Error?error.name:"unknown");
+        }
+      }
       const apkProxyUrl=new URL("/api/tube/apk",url.origin).toString();
       const parseReleaseTag=(value)=>{
         const match=String(value||"").match(/^aryanzz-(music|tube)-(\d+)$/i);
@@ -5851,17 +5863,32 @@ const workerHandler = {async fetch(request,env){
         const versionCode=Number(match[2]);
         return {...releaseProductConfig(product,versionCode),product,versionCode};
       };
-      const buildManifest=(info,release,asset,digest,metadata={})=>{
+      const buildManifest=async(info,release,asset,digest,metadata={})=>{
         const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/"+info.tag+"/"+info.apkName;
         const cleanDigest=String(digest||"").replace(/^sha256:/i,"").trim().toLowerCase();
         if(!info||!asset||asset.browser_download_url!==expectedApkUrl||! /^[a-f0-9]{64}$/.test(cleanDigest))return pendingTubeRelease();
-        return verifiedTubeRelease({
+        const response=verifiedTubeRelease({
           ok:true,available:true,product:info.product,versionCode:info.versionCode,
           versionName:String(metadata.versionName||release?.name||info.versionName),
           apkUrl:expectedApkUrl,downloadUrl:apkProxyUrl,sha256:cleanDigest,
           releaseNotes:String(metadata.releaseNotes||release?.body||"").slice(0,1200),
           publishedAt:metadata.publishedAt||release?.published_at||null
         });
+        // The APK proxy calls this same manifest route internally. Cache only
+        // a verified release for 60 seconds so the proxy does not spend a
+        // second GitHub API request (and hit the unauthenticated rate limit).
+        if(manifestCache&&response instanceof Response&&response.status===200){
+          try{
+            const payload=await response.clone().json();
+            if(payload?.available===true){
+              response.headers.set("cache-control","public, max-age:"+MUSIC_RELEASE_MANIFEST_CACHE_TTL+", s-maxage:"+MUSIC_RELEASE_MANIFEST_CACHE_TTL);
+              await manifestCache.put(manifestCacheKey,response.clone());
+            }
+          }catch(error){
+            console.warn("[ARYANZZ_MUSIC_UPDATE] manifest_cache_write_failed",error instanceof Error?error.name:"unknown");
+          }
+        }
+        return response;
       };
 
       // Prefer the latest published Music release. The same endpoint remains
