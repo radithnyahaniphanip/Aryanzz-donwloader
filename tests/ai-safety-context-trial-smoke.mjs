@@ -86,6 +86,7 @@ assert.equal((await aiModerationState(db,"ARY-TESTUSER",afterExpiry+8)).permanen
 const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html"),world=file("src/ai-world-chat.js"),worldUi=file("public/world-chat.js");
 assert.equal(server.split("const denied=await enforceContent(").length-1,4,"Moderation before every media type");
 assert.ok(server.includes("const moderationError=await enforceContent(text)"),"Chat messages moderated before model spend");
+assert.ok(server.includes('verifyAiInput(db,user.id,body?.displayName||"")'),"Shiro profile names are moderated before they are saved");
 assert.ok(server.includes('path==="/api/ai/world-chat"')&&server.includes("handleWorldChat")&&server.includes("allowWhileMuted:true"),"World Chat remains available during Shiro mutes and uses shared moderation");
 assert.ok(world.includes("MESSAGE_COST=5")&&world.includes("reserveCredits")&&world.includes("MAX_PER_MINUTE=8"),"World Chat charges 5 credits and rate-limits public posting");
 assert.ok(worldUi.includes("setInterval(()=>void refresh(false),5000)")&&worldUi.includes('textContent=String(row.content||"")'),"World Chat refreshes shared messages and renders user text safely");
