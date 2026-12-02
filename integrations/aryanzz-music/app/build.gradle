@@ -2,7 +2,7 @@ plugins {
     id "com.android.application" version "8.9.1"
 }
 
-def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger() + 10000
 
 android {
     namespace "app.aryanzz.music"
