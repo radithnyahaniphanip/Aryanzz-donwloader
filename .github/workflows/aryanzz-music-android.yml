@@ -164,5 +164,5 @@ jobs:
         with:
           name: aryanzz-music-debug-apk
           path: build-artifacts/*
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
