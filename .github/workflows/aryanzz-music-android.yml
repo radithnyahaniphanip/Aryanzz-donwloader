@@ -1,0 +1,96 @@
+name: ARYANZZ Music Android QA
+
+on:
+  push:
+    branches: [main, feature/aryanzz-music-native]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - "tests/aryanzz-music-smoke.mjs"
+      - ".github/workflows/aryanzz-music-android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - "tests/aryanzz-music-smoke.mjs"
+      - ".github/workflows/aryanzz-music-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aryanzz-music-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-emulator-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Install Android SDK
+        run: |
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Source and privacy regression
+        run: node tests/aryanzz-music-smoke.mjs
+      - name: Build debug APK
+        run: gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleDebug
+      - name: Inspect APK
+        run: |
+          APK="integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/music-permissions.txt"
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/music-permissions.txt"
+          if grep -E "android.permission.(READ_MEDIA_AUDIO|READ_MEDIA_VIDEO|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA|RECORD_AUDIO|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)" "$RUNNER_TEMP/music-permissions.txt"; then
+            echo "Unexpected broad or sensitive permission found in ARYANZZ Music APK."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='app.aryanzz.tube'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p build-artifacts
+          cp "$APK" build-artifacts/aryanzz-music-debug.apk
+          echo "APK size: $(du -h "$APK" | cut -f1)"
+      - name: Enable KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::Android emulator QA requires /dev/kvm."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb install -r integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            adb shell monkey -p app.aryanzz.tube 1
+            sleep 12
+            adb shell pidof app.aryanzz.tube
+            if adb logcat -d | grep -E "FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube"; then
+              echo "ARYANZZ Music crashed during launch."
+              exit 1
+            fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aryanzz-music-debug-apk
+          path: build-artifacts/aryanzz-music-debug.apk
+          if-no-files-found: ignore
+          retention-days: 14

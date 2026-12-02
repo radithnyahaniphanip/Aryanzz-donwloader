@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const base = new URL("../integrations/aryanzz-music/", import.meta.url);
+const read = path => readFileSync(new URL(path, base), "utf8");
+const gradle = read("app/build.gradle");
+const manifest = read("app/src/main/AndroidManifest.xml");
+const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
+const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
+const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
+const strings = read("app/src/main/res/values/strings.xml");
+const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
+
+assert.match(strings, /ARYANZZ Music/);
+assert.match(gradle, /namespace "app\.aryanzz\.music"/);
+assert.match(gradle, /applicationId "app\.aryanzz\.tube"/);
+assert.match(gradle, /media3-session/);
+assert.match(manifest, /FOREGROUND_SERVICE_MEDIA_PLAYBACK/);
+assert.match(manifest, /\.MusicPlaybackService/);
+assert.match(service, /extends MediaSessionService/);
+assert.match(service, /new MediaSession\.Builder/);
+assert.match(main, /ACTION_OPEN_DOCUMENT/);
+assert.match(main, /takePersistableUriPermission/);
+assert.match(main, /api\.audius\.co\/v1\/tracks\/trending/);
+assert.match(main, /api\.audius\.co\/v1\/tracks\/search/);
+assert.match(main, /lrclib\.net\/api\/search/);
+assert.match(main, /new Equalizer/);
+assert.match(main, /setShuffleModeEnabled/);
+assert.match(main, /REPEAT_MODE_ALL/);
+assert.match(main, /createPlaylist/);
+assert.match(main, /favorites/);
+assert.match(track, /tracks\/.*\/stream\?app_name=ARYANZZMusic/);
+assert.match(workflow, /assembleDebug/);
+assert.match(workflow, /android-emulator-runner/);
+assert.doesNotMatch(manifest, /READ_MEDIA_AUDIO|READ_MEDIA_VIDEO|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA|RECORD_AUDIO|READ_CONTACTS|ACCESS_FINE_LOCATION/);
+assert.doesNotMatch(main, /youtube\.com|open\.spotify\.com|Intent\.ACTION_VIEW/);
+console.log("PASS ARYANZZ Music: original app identity, local picker, Audius streaming, background MediaSession, playlists, favorites, equalizer, lyrics and privacy checks");
