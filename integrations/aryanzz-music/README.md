@@ -44,3 +44,8 @@ The workflow uploads an APK artifact but does not publish a public GitHub Releas
 ### Playback availability
 
 YouTube Music catalogue search and collection browsing are verified separately from direct playback. The live QA runner currently receives Google's "Sign in to confirm you're not a bot" response from all tested unauthenticated playback clients. The app therefore does not claim that every YouTube Music result can be streamed directly. If a YouTube Music item fails to play, ARYANZZ Music searches Audius for an exact-title match and switches only when a matching streamable track is found. Otherwise it leaves the item unchanged and asks the listener to choose another available source. Local audio and Audius streams remain supported.
+
+
+### Production signing
+
+The CI workflow produces a debug-signed preview when no release keystore is configured. A production release requires these GitHub Actions secrets: `ARYANZZ_ANDROID_KEYSTORE_BASE64`, `ARYANZZ_ANDROID_KEYSTORE_PASSWORD`, `ARYANZZ_ANDROID_KEY_ALIAS`, and `ARYANZZ_ANDROID_KEY_PASSWORD`. Configure them in the repository's Settings → Secrets and variables → Actions; never commit the keystore or paste its passwords into source code. To replace the existing `app.aryanzz.tube` installation without uninstalling it, the production keystore must match the signing certificate of the installed app. If that original key cannot be recovered, publish ARYANZZ Music with a new application ID instead of attempting an in-place replacement.
