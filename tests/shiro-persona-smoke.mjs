@@ -15,7 +15,7 @@ assert.ok(persona.includes("identitas asisten AI utama")&&persona.includes("Shir
 assert.ok(persona.includes("Jangan menyebut angka seperti 700%"),"The assistant must not invent a measured 700% capability claim.");
 assert.ok(persona.includes("Avatar/foto profil hanyalah representasi visual"),"The assistant must not claim its avatar is a real human.");
 assert.ok(persona.includes("singkatan chat dan bahasa gaul anak muda")&&persona.includes("udh/udah")&&persona.includes("gk/gak/ga")&&persona.includes("klo/kalo")&&persona.includes("gpp/gapapa")&&persona.includes("mksd/mksdnya"),"Shiro must understand common Indonesian chat shorthand.");
-assert.ok(studio.includes("wantsCasual=text=>")&&studio.includes("kmu|aku|udh|udah")&&studio.includes("klo|kalo|kl|trs|trus|bkn")&&studio.includes("Tangkap maksud dari konteks"),"Shiro must adapt to informal Indonesian and shorthand without overdoing slang.");
+assert.ok(studio.includes("wantsCasual=text=>")&&studio.includes("kmu|aku|udh|udah")&&studio.includes("klo|kalo")&&studio.includes("trs|trus")&&studio.includes("bkn|gpp")&&studio.includes("Tangkap maksud dari konteks"),"Shiro must adapt to informal Indonesian and shorthand without overdoing slang.");
 assert.ok(studio.includes("DOLA_STYLE_PROMPT")&&studio.includes("const sharedSystem=DOLA_STYLE_PROMPT"),"First-party chat must use the shared Shiro persona.");
 assert.ok(gateway.includes("identitas percakapan Shiro ARYANZZ"),"The public API gateway must use the same Shiro identity.");
 assert.ok(navigation.includes('get("open")==="shiro"')&&navigation.includes('showPanel("aiStudio")'),"The website must support a Shiro deep link from the Tube app.");
