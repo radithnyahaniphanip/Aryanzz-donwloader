@@ -118,6 +118,7 @@ public final class MainActivity extends ComponentActivity {
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton;
     private boolean updatingSeek = false;
+    private volatile boolean activityDestroyed = false;
 
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
@@ -277,6 +278,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showPage(String target) {
+        if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
         page = target;
         pageHost.removeAllViews();
         main.removeCallbacks(progressTick);
@@ -1785,8 +1787,10 @@ public final class MainActivity extends ComponentActivity {
     private void loadArtwork(ImageView target, String address) {
         target.setBackground(gradient(Color.rgb(133, 81, 60), Color.rgb(41, 35, 33), 16));
         target.setImageDrawable(null);
-        if (address == null || address.isEmpty()) return;
-        io.execute(() -> {
+        if (address == null || address.isEmpty() || activityDestroyed || io.isShutdown()) return;
+        try {
+            io.execute(() -> {
+            if (activityDestroyed || isFinishing()) return;
             Bitmap bitmap = null;
             try {
                 Uri uri = Uri.parse(address);
@@ -1807,8 +1811,15 @@ public final class MainActivity extends ComponentActivity {
                 }
             } catch (Exception ignored) {}
             Bitmap result = bitmap;
-            if (result != null) main.post(() -> target.setImageBitmap(result));
-        });
+            if (result != null && !activityDestroyed) {
+                main.post(() -> {
+                    if (!activityDestroyed && !isFinishing()) target.setImageBitmap(result);
+                });
+            }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // The activity may be shutting down while an old render callback arrives.
+        }
     }
 
     private ImageView coverView(int sizeDp) {
@@ -1942,6 +1953,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onDestroy() {
+        activityDestroyed = true;
         main.removeCallbacks(progressTick);
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
