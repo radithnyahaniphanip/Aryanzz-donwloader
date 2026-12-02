@@ -14,43 +14,31 @@ const musicFinder=read("public/music-finder-players.js");
 const audioCss=read("public/audio-result-clean.css");
 
 const tubeLanding=read("public/youtube-app.html");
+const musicMaintenanceJs=read("public/aryanzz-music-maintenance.js");
+const musicMaintenanceCss=read("public/aryanzz-music-maintenance.css");
 assert.ok(!home.includes('href="/youtube-app.html"')
- && !home.includes("ARYANZZ Tube")
- && tubeLanding.includes("<title>ARYANZZ Music — Dalam Pengembangan</title>")
- && tubeLanding.includes("<h1>ARYANZZ Music</h1>")
+ && home.includes('id="aryanzzMusicShortcut"')
+ && home.includes("<b>ARYANZZ Music</b>")
+ && home.includes('<dialog id="aryanzzMusicDialog"')
+ && home.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
- "The homepage must hide the unreleased app and its private landing page must use ARYANZZ Music branding");
+ "The homepage must show the ARYANZZ Music maintenance shortcut and dialog without exposing a direct app landing link");
+assert.ok(tubeLanding.includes('<meta name="robots" content="noindex,nofollow">')
+ && tubeLanding.includes("<title>ARYANZZ Music — Dalam Perbaikan</title>")
+ && tubeLanding.includes("<h1>ARYANZZ Music</h1>")
+ && tubeLanding.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+ && !tubeLanding.includes("downloadApk")
+ && !tubeLanding.includes("/api/tube/apk")
+ && !tubeLanding.includes("github.com"),
+ "The private Music landing page must remain noindex and maintenance-only without an APK download");
+assert.ok(musicMaintenanceJs.includes("dialog.showModal()")
+ && musicMaintenanceJs.includes("dialog.close()")
+ && musicMaintenanceJs.includes('trigger.focus({ preventScroll: true })'),
+ "The Music maintenance dialog must open, close and restore keyboard focus");
+assert.ok(musicMaintenanceCss.includes(".aryanzz-music-dialog::backdrop"),
+ "The Music maintenance dialog must retain its branded responsive styling");
 
-const landingScript=tubeLanding.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-assert.ok(landingScript,"Music landing contains release status logic");
-assert.ok(/<a\s+id="downloadApk"\s+hidden>/.test(tubeLanding),"APK download starts hidden");
-const {runInNewContext}=await import("node:vm");
-const origin="https://aryanz.workers.dev";
-const valid={available:true,product:"music",versionCode:200201,versionName:"ARYANZZ Music 2.0.201",sha256:"a".repeat(64),downloadUrl:"/api/tube/apk?version=200201"};
-async function checkLanding(data,ok,expectedVisible){
- const status={textContent:""},link={hidden:true,href:""};
- await runInNewContext(landingScript,{document:{getElementById:id=>id==="releaseStatus"?status:link},location:{origin},URL,AbortSignal,fetch:async(url,options)=>{
-  assert.equal(url,"/api/tube/update");
-  assert.equal(options.cache,"no-store");
-  return {ok,json:async()=>data};
- }});
- assert.equal(link.hidden,!expectedVisible,"Only an available, correctly versioned official release may expose an APK link");
- if(expectedVisible)assert.equal(link.href,origin+valid.downloadUrl);
- else assert.equal(link.href,"");
-}
-await checkLanding(valid,true,true);
-for(const data of [
- {...valid,available:false},
- {...valid,product:"tube"},
- {...valid,versionCode:199999},
- {...valid,sha256:"invalid"},
- {...valid,versionCode:982.5},
- {...valid,downloadUrl:"https://other.example/api/tube/apk?version=982"},
- {...valid,downloadUrl:"/api/tube/apk?version=981"},
- {...valid,downloadUrl:"/other?version=982"},
-])await checkLanding(data,true,false);
-await checkLanding(valid,false,false);
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
 assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Updates are installed only after the notification action");
@@ -75,4 +63,4 @@ assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are
 assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
 assert.ok(audioCss.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width mobile-friendly layout");
 
-console.log("ARYANZZ quiet updates, Music release gating, inline audio playback and MP3 download regression checks PASS");
+console.log("ARYANZZ quiet updates, Music maintenance dialog, inline audio playback and MP3 download regression checks PASS");
