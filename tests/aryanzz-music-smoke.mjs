@@ -19,6 +19,8 @@ const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.jav
 const strings = read("app/src/main/res/values/strings.xml");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
 const youtubePlayback = readFileSync(new URL("../tests/ytmusic-playback-live-smoke.mjs", import.meta.url), "utf8");
+const liveSmoke = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", import.meta.url), "utf8");
+const playbackSmoke = read("scripts/emulator-playback-smoke.py");
 
 assert.ok(strings.includes("ARYANZZ Music"));
 assert.ok(main.includes("Color.rgb(20, 19, 18)"));
@@ -201,6 +203,10 @@ assert.ok(workflow.includes("versionCode=1109"));
 assert.ok(workflow.includes("versionCode=200"));
 assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
+assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"')), "The live Audius probe must hand a verified stream to the emulator playback test.");
+assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Streaming URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
+assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("build-artifacts/audius-stream-url.txt") && workflow.includes("aryanzz-music-playing.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
@@ -219,4 +225,4 @@ assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/
 assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*']"), "Music QA should run once on main and Music feature-branch pushes.");
 assert.ok(!workflow.includes("\n  pull_request:"), "Feature Music QA must not duplicate the same branch run through both push and pull_request events.");
 assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"), "Manual and push Music QA jobs must not cancel each other through a shared concurrency key.");
-console.log("PASS ARYANZZ Music: app identity, YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, Apple Music catalogue, Shazam charts, exact synchronized lyrics, license attribution, local picker, MediaSession, playlists, favorites, equalizer and privacy checks");
+console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
