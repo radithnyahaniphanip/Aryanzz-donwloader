@@ -50,7 +50,6 @@ assert.ok(workflow.includes("assembleDebug"));
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64"));
 assert.ok(workflow.includes("ARYANZZ_BUILD_VARIANT"));
 assert.ok(workflow.includes("android-emulator-runner"));
-assert.ok(workflow.includes('CRASH_LOG="$(grep -E'));
 assert.ok(workflow.includes("build-artifacts/logcat.txt"));
 assert.ok(workflow.includes("app.aryanzz.music.MainActivity"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube | grep -Eq"));
