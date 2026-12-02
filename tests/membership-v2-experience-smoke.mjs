@@ -55,6 +55,10 @@ const catalog = await (await store.fetch(rq("/api/membership/catalog"))).json();
 const plans = catalog.plans;
 assert.equal(plans.length, 4);
 assert.equal(plans[0].queueSlots.weekly, 0);
+assert.equal(plans.find(p=>p.id==="starter").aiCredits.weekly,200);
+assert.equal(plans.find(p=>p.id==="starter").aiCredits.monthly,0,"Monthly Starter does not include Shiro AI.");
+assert.equal(plans.find(p=>p.id==="starter").aiCredits.yearly,0,"Yearly Starter does not include Shiro AI.");
+for(const tier of ["pro","ultra","max"]){for(const period of ["monthly","yearly"]){assert.ok(plans.find(p=>p.id===tier).aiCredits[period]>0,tier+" "+period+" includes Shiro AI.");}}
 const expectedDurations={
  starter:{weekly:7,monthly:30},pro:{weekly:14,monthly:60},
  ultra:{weekly:21,monthly:90},max:{weekly:28,monthly:120}
