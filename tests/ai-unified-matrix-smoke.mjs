@@ -11,7 +11,7 @@ for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-r
  "src/ai-video-stitch-proxy.js"])
  execFileSync(process.execPath,["--check",new URL("../"+file,import.meta.url).pathname],{stdio:"pipe"});
 assert.equal(AI_PROFILES.length,12,"Twelve internal paid execution profiles power one public Shiro identity.");
-assert.equal(AI_EFFORTS.length,7,"Rendah through Astra Max have seven real configurations");
+assert.equal(AI_EFFORTS.length,7,"Ringan through Maksimal have seven real configurations");
 assert.deepEqual(AI_PROFILES.map(x=>x.id),[
  "topux","arzrall","ox30","tirl36","throls37","astrail40","ultra44","hxultra49",
  "astrarail","zouxultra","throxfolr","hourfix"]);
