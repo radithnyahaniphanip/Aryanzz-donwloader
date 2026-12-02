@@ -22,6 +22,7 @@ import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -1097,7 +1098,7 @@ public final class MainActivity extends ComponentActivity {
             short[] range = equalizer.getBandLevelRange();
             short bands = equalizer.getNumberOfBands();
             for (short band = 0; band < bands; band++) {
-                short center = equalizer.getCenterFreq(band);
+                int center = equalizer.getCenterFreq(band);
                 TextView name = text(String.format(Locale.US, "%.1f kHz", center / 1000000f), 11, TEXT, true);
                 controls.addView(name);
                 SeekBar slider = new SeekBar(this);
