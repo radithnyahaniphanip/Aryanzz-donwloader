@@ -392,7 +392,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari lagu, album, dan artis dari YouTube Music, Audius, serta perangkatmu.", 12, MUTED, false));
+        view.addView(text("Jelajahi YouTube Music dan Audius. Jika streaming dibatasi, kami akan mencari versi cocok atau membuka sumber resminya.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
