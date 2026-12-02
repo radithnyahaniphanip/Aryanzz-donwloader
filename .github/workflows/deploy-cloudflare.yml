@@ -445,6 +445,70 @@ jobs:
           }
           NODE
 
+      - name: Probe TikTok public playback and MP4 fallback on the isolated Cloudflare preview
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-archive-final-qa'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {spawnSync} from "node:child_process";
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          const repository=process.env.GITHUB_REPOSITORY;
+          const sha=process.env.PR_HEAD_SHA;
+          const githubToken=process.env.GITHUB_TOKEN;
+          if(!account||!token||!repository||!sha||!githubToken){
+            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED missing diagnostic credentials");
+            process.exit(0);
+          }
+          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
+          const checksResponse=await fetch("https://api.github.com/repos/"+repository+"/commits/"+sha+"/check-runs?per_page=100",{
+            headers:{Authorization:"Bearer "+githubToken,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
+            signal:AbortSignal.timeout(15000)
+          });
+          const checks=await checksResponse.json().catch(()=>({}));
+          const check=(checks.check_runs||[]).find(item=>String(item.name||"").includes("Workers Builds")&&item.details_url);
+          const match=String(check?.details_url||"").match(/\/builds\/([0-9a-f-]{36})(?:$|[?#])/i);
+          if(!checksResponse.ok||!match){
+            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED",JSON.stringify({checksHttp:checksResponse.status,buildCheckFound:!!check}));
+            process.exit(0);
+          }
+          const buildId=match[1];
+          const metaResponse=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+buildId,{headers,signal:AbortSignal.timeout(15000)});
+          const meta=await metaResponse.json().catch(()=>({}));
+          const build=meta.result||{};
+          const trigger=build.build_trigger_metadata||{};
+          const preview=String(build.preview_url||"");
+          console.log("TIKTOK_PREVIEW_BUILD",JSON.stringify({
+            buildId,http:metaResponse.status,outcome:build.build_outcome||null,
+            branch:trigger.branch||null,commit:trigger.commit_hash||null,
+            previewAvailable:!!preview
+          }));
+          if(!metaResponse.ok||build.build_outcome!=="success"||!preview){
+            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED preview build is not ready");
+            process.exit(0);
+          }
+          const url=new URL(preview);
+          if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev")){
+            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED untrusted preview host");
+            process.exit(0);
+          }
+          const result=spawnSync(process.execPath,["tests/live-tiktok-user-link.mjs"],{
+            encoding:"utf8",timeout:240000,
+            env:{...process.env,WORKER_URL:url.origin}
+          });
+          const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
+          for(const line of output.split(/\r?\n/))if(line.trim())console.log("TIKTOK_PREVIEW",line.slice(0,1400));
+          console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
+          if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
+          NODE
+
   deploy:
     name: Deploy V2 Full Release to Cloudflare Workers
     needs: test
