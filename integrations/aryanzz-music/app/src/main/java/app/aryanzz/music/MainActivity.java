@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -66,6 +67,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
     private static final int BG = Color.rgb(20, 19, 18);
@@ -76,6 +78,7 @@ public final class MainActivity extends ComponentActivity {
     private static final int ACCENT = Color.rgb(195, 107, 73);
     private static final int LINE = Color.rgb(59, 55, 51);
     private static final String PREFS = "aryanzz_music_local_v1";
+    private static final String TAG = "ARYANZZMusic";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
@@ -98,6 +101,8 @@ public final class MainActivity extends ComponentActivity {
     private String searchQuery = "";
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
+    private int searchGeneration = 0;
+    private boolean trendingLoadComplete = false;
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
     private MediaController controller;
@@ -323,6 +328,29 @@ public final class MainActivity extends ComponentActivity {
             pageView.addView(emptyCard("Belum ada lagu. Impor MP3 atau temukan musik online untuk memulai."));
         } else {
             addTrackRows(pageView, library, Math.min(4, library.size()));
+        }
+
+        TextView trendingEyebrow = text("FROM THE CATALOGUE", 10, MUTED, true);
+        trendingEyebrow.setLetterSpacing(0.16f);
+        trendingEyebrow.setPadding(0, dp(22), 0, dp(4));
+        pageView.addView(trendingEyebrow);
+        pageView.addView(serifText("Musik populer", 25, TEXT, false));
+        if (trending.isEmpty()) {
+            pageView.addView(emptyCard(trendingLoadComplete
+                    ? "Rekomendasi belum tersedia. Buka Cari untuk menjelajahi katalog musik."
+                    : "Memuat rekomendasi dari YouTube Music dan Audius…"));
+        } else {
+            HorizontalScrollView trendingScroll = new HorizontalScrollView(this);
+            trendingScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout trendingCards = row();
+            List<MusicTrack> queue = new ArrayList<>(trending);
+            for (MusicTrack track : queue) {
+                trendingCards.addView(horizontalTrackCard(track, queue));
+            }
+            trendingScroll.addView(trendingCards);
+            LinearLayout.LayoutParams trendingParams = new LinearLayout.LayoutParams(-1, -2);
+            trendingParams.setMargins(0, dp(11), 0, 0);
+            pageView.addView(trendingScroll, trendingParams);
         }
 
         TextView discoverEyebrow = text("DISCOVER", 10, MUTED, true);
@@ -811,19 +839,52 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadTrending() {
+        trending.clear();
+        trendingLoadComplete = false;
+        AtomicInteger completedSources = new AtomicInteger(0);
+
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try { result.addAll(YouTubeMusicSource.trending()); }
-            catch (Exception ignored) {}
-            try { result.addAll(fetchAudius("/tracks/trending?limit=18")); }
-            catch (Exception ignored) {}
-            List<MusicTrack> finalResult = result;
-            main.post(() -> {
-                trending.clear();
-                trending.addAll(finalResult);
-                for (MusicTrack t : trending) trackIndex.put(t.key(), t);
-                if ("home".equals(page)) showPage("home");
-            });
+            try {
+                result.addAll(YouTubeMusicSource.trending());
+            } catch (Exception error) {
+                Log.w(TAG, "YouTube Music charts unavailable; trying popular-song search.", error);
+            }
+            if (result.isEmpty()) {
+                try {
+                    result.addAll(YouTubeMusicSource.searchSongs("lagu populer Indonesia", 18));
+                } catch (Exception error) {
+                    Log.w(TAG, "YouTube Music popular-song fallback unavailable.", error);
+                }
+            }
+            publishTrending(result, completedSources);
+        });
+
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try {
+                result.addAll(fetchAudius("/tracks/trending?limit=18"));
+            } catch (Exception error) {
+                Log.w(TAG, "Audius trending catalogue unavailable.", error);
+            }
+            publishTrending(result, completedSources);
+        });
+    }
+
+    private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
+        main.post(() -> {
+            if (incoming != null) {
+                for (MusicTrack track : incoming) {
+                    boolean exists = false;
+                    for (MusicTrack current : trending) {
+                        if (current.key().equals(track.key())) { exists = true; break; }
+                    }
+                    if (!exists) trending.add(track);
+                    trackIndex.put(track.key(), track);
+                }
+            }
+            if (completedSources.incrementAndGet() >= 2) trendingLoadComplete = true;
+            if ("home".equals(page)) showPage("home");
         });
     }
 
@@ -833,34 +894,65 @@ public final class MainActivity extends ComponentActivity {
         collectionTracks.clear();
         searchResults.clear();
         collectionResults.clear();
+        final int requestId = ++searchGeneration;
+        final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
         toast("Mencari lagu, album, artis, dan playlist…");
+
         io.execute(() -> {
-            List<MusicTrack> result = new ArrayList<>();
+            List<MusicTrack> tracks = new ArrayList<>();
             List<MusicCollection> collections = new ArrayList<>();
             try {
                 YouTubeMusicSource.CatalogResults catalogue =
                         YouTubeMusicSource.searchCatalog(query.trim(), 40);
-                result.addAll(catalogue.tracks);
+                tracks.addAll(catalogue.tracks);
                 collections.addAll(catalogue.collections);
-            } catch (Exception ignored) {}
+            } catch (Exception error) {
+                Log.w(TAG, "YouTube Music catalogue search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, collections, completedSources);
+        });
+
+        io.execute(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
             try {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                result.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
-            } catch (Exception ignored) {}
-            List<MusicTrack> finalResult = result;
-            List<MusicCollection> finalCollections = collections;
-            main.post(() -> {
-                searchResults.clear();
-                searchResults.addAll(finalResult);
-                collectionResults.clear();
-                collectionResults.addAll(finalCollections);
-                for (MusicTrack t : searchResults) trackIndex.put(t.key(), t);
-                if ("search".equals(page)) showPage("search");
-                if (searchResults.isEmpty() && collectionResults.isEmpty()) {
-                    toast("Tidak ada hasil online. Coba kata kunci lain.");
+                tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
+            } catch (Exception error) {
+                Log.w(TAG, "Audius search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        });
+    }
+
+    private void publishSearchResults(int requestId, List<MusicTrack> tracks,
+                                      List<MusicCollection> collections, int[] completedSources) {
+        main.post(() -> {
+            if (requestId != searchGeneration) return;
+            if (tracks != null) {
+                for (MusicTrack track : tracks) {
+                    boolean exists = false;
+                    for (MusicTrack current : searchResults) {
+                        if (current.key().equals(track.key())) { exists = true; break; }
+                    }
+                    if (!exists) searchResults.add(track);
+                    trackIndex.put(track.key(), track);
                 }
-            });
+            }
+            if (collections != null) {
+                for (MusicCollection collection : collections) {
+                    boolean exists = false;
+                    for (MusicCollection current : collectionResults) {
+                        if (current.key().equals(collection.key())) { exists = true; break; }
+                    }
+                    if (!exists) collectionResults.add(collection);
+                }
+            }
+            completedSources[0]++;
+            if ("search".equals(page)) showPage("search");
+            if (completedSources[0] >= 2 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+                toast("Tidak ada hasil online. Coba kata kunci lain.");
+            }
         });
     }
 
