@@ -363,7 +363,7 @@
       const list = make("ul", "");
       const aiCreditCount=Number(plan.aiCredits?.[state.period]);
       const aiBenefits=make("div","ary-membership-ai-benefits");
-      const shiroAvailable=state.period==="weekly"||["pro","ultra","max"].includes(plan.id);
+      const shiroAvailable=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0;
       const creditLabel=Number.isSafeInteger(aiCreditCount)&&aiCreditCount>0
         ?aiCreditCount.toLocaleString("id-ID")+" kredit Shiro"
         :"Tidak termasuk";
