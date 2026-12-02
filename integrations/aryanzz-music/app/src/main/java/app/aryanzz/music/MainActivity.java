@@ -346,8 +346,19 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(serifText("Musik populer", 25, TEXT, false));
         if (trending.isEmpty()) {
             pageView.addView(emptyCard(trendingLoadComplete
-                    ? "Rekomendasi belum tersedia. Buka Cari untuk menjelajahi katalog musik."
+                    ? "Katalog belum dapat dimuat. Periksa koneksi internet lalu coba lagi."
                     : "Memuat rekomendasi dari YouTube Music, Audius, dan Openverse…"));
+            if (trendingLoadComplete) {
+                TextView retry = pill("↻  Coba lagi", PANEL, TEXT);
+                retry.setBackground(outlined(PANEL, LINE, 15));
+                LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(-1, dp(43));
+                retryParams.setMargins(0, dp(8), 0, 0);
+                pageView.addView(retry, retryParams);
+                retry.setOnClickListener(v -> {
+                    loadTrending();
+                    showPage("home");
+                });
+            }
         } else {
             HorizontalScrollView trendingScroll = new HorizontalScrollView(this);
             trendingScroll.setHorizontalScrollBarEnabled(false);
