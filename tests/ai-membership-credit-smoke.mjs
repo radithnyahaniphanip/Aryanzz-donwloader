@@ -74,7 +74,7 @@ class FakeD1 {
  async batch(statements){for(const statement of statements)await statement.run();}
 }
 const expected={
- starter:{weekly:200,monthly:598,yearly:3600},
+ starter:{weekly:200,monthly:0,yearly:0},
  pro:{weekly:400,monthly:688,yearly:4781},
  ultra:{weekly:450,monthly:823,yearly:8000},
  max:{weekly:480,monthly:916,yearly:10000}
@@ -127,15 +127,15 @@ assert.equal(BASIC_EFFORT,null,"There is no free/basic reasoning mode.");
 assert.equal(featuredAiProfile({active:false,tier:"free",period:null}),null);
 for(const [period,tier] of [
  ["weekly","starter"],["weekly","pro"],["weekly","ultra"],["weekly","max"],
- ["monthly","starter"],["monthly","pro"],["monthly","ultra"],["monthly","max"],
- ["yearly","starter"],["yearly","pro"],["yearly","ultra"],["yearly","max"]]){
+ ["monthly","pro"],["monthly","ultra"],["monthly","max"],
+ ["yearly","pro"],["yearly","ultra"],["yearly","max"]]){
  const entitlement={active:true,tier,period};
  const catalog=publicAiCatalog(entitlement);
  const featured=AI_PLAN_MODELS[period][tier];
  assert.equal(featuredAiProfile(entitlement),featured,"Correct featured execution profile for "+period+"/"+tier);
- assert.equal(catalog.access.featuredModelId,featured);
+ assert.equal(catalog.access.featuredModelId,"shiro");
  assert.equal(catalog.models.length,1,"Users see one unified Shiro identity, not a list of branded bots.");
- assert.equal(catalog.models[0].id,featured);
+ assert.equal(catalog.models[0].id,"shiro");
  assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
  assert.equal(catalog.models[0].unlocked,true);
  assert.deepEqual(catalog.efforts.map(e=>e.id),["auto",...AI_EFFORTS.map(e=>e.id)]);
@@ -195,21 +195,20 @@ assert.ok(aiBrowser.includes('post("voice",{text:voiceScript,prompt:voiceScript?
  "Voice over must carry selected model plus either ready script or idea for script generation");
 assert.ok(aiBrowser.includes("catalog.access?.featuredModelId"),
  "UI must select the plan's featured model on first entry");
-for(const name of ["Topux 2.4","Arzrall 2.7","OX 3.0","Tirl 3.6",
- "Throls Pro 3.7","Astrail 4.0","Ultra 4.4","HX Ultra 4.9",
- "Astra Rail","Zoux Ultra","Throx Folr","Hour Fix"])
- assert.ok(membershipBrowser.includes(name),"Membership flagship text missing: "+name);
-assert.ok(membershipBrowser.includes('plan.aiCredits?.[state.period]')&&
- membershipBrowser.includes('KREDIT PAKET')&&membershipBrowser.includes('MODEL AI UNGGULAN'),
- "Every membership card must visibly show the exact credits and featured model");
+assert.ok(membershipBrowser.includes('plan.aiCredits?.[state.period]')&&membershipBrowser.includes('KREDIT PAKET')&&membershipBrowser.includes('AKSES SHIRO'),
+ "Every membership card must show Shiro access and the included credit amount.");
+assert.ok(!membershipBrowser.includes("MODEL AI UNGGULAN")&&!membershipBrowser.includes("Topux 2.4")&&!membershipBrowser.includes("Hour Fix"),
+ "Internal execution profile names must not appear in membership cards.");
+assert.equal(MEMBERSHIP_AI_CREDITS.starter.monthly,0);
+assert.equal(MEMBERSHIP_AI_CREDITS.starter.yearly,0);
 assert.ok(membershipBrowser.includes('aiCreditCount.toLocaleString("id-ID")'),
  "Credit number should use Indonesian thousands separators");
 for(const redundant of ["Akses model AI:", "7 tingkat kemampuan AI:", "model lain yang lebih rendah tetap tersedia"]){
  assert.ok(!membershipBrowser.includes(redundant),
   "Remove redundant AI-access copy from membership cards for every period: "+redundant);
 }
-assert.ok(membershipBrowser.includes('MODEL AI UNGGULAN')&&membershipBrowser.includes('KREDIT PAKET'),
- "Model name and allocated credits must remain prominently visible");
+assert.ok(membershipBrowser.includes('AKSES SHIRO')&&membershipBrowser.includes('KREDIT PAKET'),
+ "Shiro access and allocated credits must remain prominently visible");
 const cardCss=read("public/membership.css");
 assert.ok(cardCss.includes(".ary-membership-ai-benefits")&&cardCss.includes(".ary-membership-ai-benefit strong"),
  "AI credit/model card benefits must be legible at phone widths");
