@@ -121,7 +121,7 @@ assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app
     && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic)')
   && worker.includes('reason:"private_development"'),
   "Worker must serve the maintenance page and keep APK/update endpoints private");
-assert.ok(worker.includes('accept:"text/html"') && worker.includes("pageResponse.url") && worker.includes("aryanzz-music-update.json") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-tube.apk") && worker.includes("taggedResponse.ok") && worker.includes("taggedAsset.digest"), "Update manifest must verify SHA-256 assets for ARYANZZ Music and the legacy Tube package.");
+assert.ok(worker.includes('accept:"text/html"') && worker.includes("pageResponse.url") && worker.includes("aryanzz-music-update.json") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-tube.apk") && worker.includes("taggedResponse.ok") && worker.includes("asset?.digest"), "Update manifest must verify SHA-256 assets for ARYANZZ Music and the legacy Tube package.");
 assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release"'), "A transient GitHub API 404 must not incorrectly tell installed apps that no stable APK exists");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes('PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search"'), "Native Tube must use the existing public YouTube search backend");
