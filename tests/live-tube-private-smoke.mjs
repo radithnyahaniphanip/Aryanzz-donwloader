@@ -59,6 +59,10 @@ if(!publicMode){
  const link=new URL(body.downloadUrl);
  assert.equal(link.origin,new URL(base).origin);assert.equal(link.pathname,"/api/tube/apk");assert.equal(link.searchParams.get("version"),String(body.versionCode));
  const apk=await request(link.pathname+link.search,"HEAD");
+ if(apk.status!==200){
+  const detail=await apk.clone().text().catch(()=> "");
+  console.log("[MUSIC_APK_PROXY_HEAD_FAILURE]",JSON.stringify({status:apk.status,detail:detail.slice(0,240)}));
+ }
  assert.equal(apk.status,200);
  assert.match(apk.headers.get("content-type")||"",/android.package-archive/);
  assert.match(apk.headers.get("content-disposition")||"",/aryanzz-music\.apk/i);
