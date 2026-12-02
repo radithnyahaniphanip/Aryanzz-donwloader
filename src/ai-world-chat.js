@@ -58,7 +58,7 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
  if(request.method==="GET"){
   const after=Math.max(0,Number(url.searchParams.get("after")||0));
   const afterId=String(url.searchParams.get("afterId")||"").slice(0,80);
-  const [messages,credits]=await Promise.all([recentMessages(db,after,afterId,user.id),creditBalance(db,user.id)]);
+  const [messages,credits]=await Promise.all([recentMessages(db,after,afterId,user.id),creditBalance(db,user.id).catch(()=>null)]);
   const last=messages[messages.length-1];
   return json({ok:true,messages,cost:MESSAGE_COST,credits,rateLimit:{max:MAX_PER_MINUTE,windowSeconds:60},
    moderation:state||null,cursor:last?{createdAt:Number(last.createdAt),id:last.id}:null});
@@ -84,7 +84,7 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
   const id=crypto.randomUUID();
   await db.prepare("INSERT INTO ai_world_chat_messages(id,user_id,display_name,content,created_at) VALUES(?1,?2,?3,?4,?5)")
    .bind(id,user.id,displayName,content,now).run();
-  const credits=await creditBalance(db,user.id);
+  let credits=null;try{credits=await creditBalance(db,user.id);}catch{}
   return json({ok:true,message:{id,displayName,content,createdAt:now,isMine:true},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
  }catch(error){
   let creditsRefunded=true;
