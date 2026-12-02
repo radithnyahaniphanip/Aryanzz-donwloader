@@ -97,7 +97,11 @@ jobs:
           node --check src/ai-membership.js
           node --check src/membership-store.js
           node --check public/ai-studio.js
+          node --check public/world-chat.js
+          node --check src/shiro-profile-moderation.js
+          node --check src/ai-world-chat.js
           node --check public/membership-ui.js
+          node tests/shiro-world-chat-smoke.mjs
           node tests/ai-membership-credit-smoke.mjs
           node tests/ai-auto-web-smoke.mjs
           node tests/ai-unified-matrix-smoke.mjs

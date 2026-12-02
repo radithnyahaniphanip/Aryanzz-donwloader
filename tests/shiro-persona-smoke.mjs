@@ -14,6 +14,7 @@ assert.ok(persona.includes('export const SHIRO_PERSONA_PROMPT='),"Shiro needs on
 assert.ok(persona.includes("identitas asisten AI utama")&&persona.includes("Shiro ARYANZZ"),"Shiro must be the single assistant identity.");
 assert.ok(persona.includes("Jangan menyebut angka seperti 700%"),"The assistant must not invent a measured 700% capability claim.");
 assert.ok(persona.includes("Avatar/foto profil hanyalah representasi visual"),"The assistant must not claim its avatar is a real human.");
+assert.ok(persona.includes("utamakan menjalankan tindakan melalui fitur dan alat yang benar-benar tersedia")&&persona.includes("Jangan hanya memberi tutorial jika pengguna meminta eksekusi"),"Shiro must execute available actions and verify outcomes instead of only giving instructions.");
 assert.ok(persona.includes("singkatan chat dan bahasa gaul anak muda")&&persona.includes("udh/udah")&&persona.includes("gk/gak/ga")&&persona.includes("klo/kalo")&&persona.includes("gpp/gapapa")&&persona.includes("mksd/mksdnya"),"Shiro must understand common Indonesian chat shorthand.");
 assert.ok(studio.includes("wantsCasual=text=>")&&studio.includes("kmu|aku|udh|udah")&&studio.includes("klo|kalo")&&studio.includes("trs|trus")&&studio.includes("bkn|gpp")&&studio.includes("Tangkap maksud dari konteks"),"Shiro must adapt to informal Indonesian and shorthand without overdoing slang.");
 assert.ok(studio.includes("DOLA_STYLE_PROMPT")&&studio.includes("const sharedSystem=DOLA_STYLE_PROMPT"),"First-party chat must use the shared Shiro persona.");
@@ -28,11 +29,11 @@ assert.ok(html.includes("Shiro ARYANZZ · Membership diperlukan")&&html.includes
 assert.ok(html.includes("Ringan · 80%")&&html.includes("Maksimal · 400%"),"Initial Shiro reasoning levels must match the seven paid levels.");
 assert.ok(html.includes("intensitas kerja relatif")&&html.includes("bukan peningkatan akurasi atau jaminan hasil"),"Reasoning percentages must not be presented as guaranteed accuracy improvements.");
 assert.ok(html.includes('id="aryAvatarApplyShiro"')&&front.includes('aryanzz:shiro-avatar-selected'),"The local Avatar Studio must be able to create and apply Shiro's avatar.");
-assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perangkat ini"),"Avatar storage scope must be transparent.");
+assert.ok(html.includes("Foto dikirim untuk pemeriksaan keamanan otomatis, lalu disimpan pada perangkat ini"),"Avatar images must be screened before local storage with clear disclosure.");
 assert.ok(front.includes('aryanzz-shiro-avatar-v1')&&front.includes("createImageBitmap(file)"),"Shiro avatar upload must be resized before local storage.");
 assert.ok(html.includes('id="aryAvatarAiCreate"')&&html.includes('id="aryAvatarAiStyle"')&&html.includes('id="aryAvatarAiPrompt"'),"Avatar Studio must expose a dedicated AI portrait workflow.");
 assert.ok(avatarStudio.includes('modeField.value="image"')&&avatarStudio.includes('promptField.dispatchEvent(new Event("input"')&&avatarStudio.includes('aryanzzShowPanel?.("aiStudio")'),"Avatar Studio must prepare an image-generation prompt in the existing Shiro composer without bypassing its send and credit flow.");
-assert.ok(front.includes("function appendShiroAvatarApplyButton")&&front.includes("Jadikan foto profil Shiro")&&front.includes("encodeShiroAvatar(file)"),"A generated image must be explicitly resized and applied to Shiro's local profile only after user confirmation.");
+assert.ok(front.includes("function appendShiroAvatarApplyButton")&&front.includes("Jadikan foto profil Shiro")&&front.includes("encodeShiroAvatar(file)")&&front.includes("autoApplyShiroAvatar")&&front.includes('post("profile/avatar-check"'),"A requested Shiro avatar must be resized, safety-checked and auto-applied only after an explicit user command.");
 assert.ok(css.includes(".ary-ai-avatar-apply")&&css.includes(".ary-avatar-ai-create"),"AI avatar controls and result action need dedicated responsive styling.");
 assert.ok(front.includes('name.textContent=role==="user"?"Kamu":"✦ Shiro ARYANZZ"'),"Assistant messages must carry Shiro's visible identity.");
 assert.ok(css.includes(".ary-ai-mark.has-custom-avatar")&&css.includes(".ary-ai-avatar-settings"),"Avatar preview and controls must have dedicated responsive styling.");

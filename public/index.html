@@ -628,6 +628,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <button class="tool" data-panel="avatarStudio" data-category="creative"><div class="ico">◕</div><b>Avatar Studio</b><small>Buat avatar anime, voxel, pixel, komik, robot, dan lainnya. Ekspor PNG lokal.</small><span class="v674-tool-category">KREATIF · GRATIS</span></button>
 <button class="tool" type="button" data-panel="aiStudio" data-category="creative"><div class="ico">✦</div><b>Shiro ARYANZZ</b><small>AI utama terpadu untuk percakapan, analisis, gambar, file, coding, website, dan APK.</small><span class="v674-tool-category">AI · CHAT · GAMBAR · FILE</span></button>
 
+<button class="tool" type="button" data-panel="worldChat" data-category="personal"><div class="ico">◎</div><b>Obrolan Dunia</b><small>Ngobrol bersama pengguna ARYANZZ lainnya. Pesan tampil untuk semua pengguna.</small><span class="v674-tool-category">KOMUNITAS · 5 KREDIT / PESAN</span></button>
 <button class="tool" type="button" data-panel="privacy" data-category="personal"><div class="ico">♧</div><b>Privasi & Notifikasi</b><small>Matikan seluruh notifikasi, periksa keamanan, dan kelola data lokal.</small><span class="v674-tool-category">PRIVASI · PENGATURAN</span></button>
 <button class="tool" data-panel="speed" data-category="utility"><div class="ico">ϟ</div><b>Internet Speed Test</b><small>Ukur kecepatan jaringan dan latensi.</small><span class="v674-tool-category">UTILITY</span></button>
 <button class="tool" data-panel="checker" data-category="utility"><div class="ico">◎</div><b>Website Checker</b><small>Validasi format tautan dan buka situs.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -1110,14 +1111,21 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <button id="aryAiProfileTopUp" type="button">Lihat paket Membership dan kredit</button>
   <label for="aryAiProfileNickname">Nama panggilan pengguna (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
   <label for="aryAiProfileStyle">Gaya bicara Shiro<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · menyesuaikan nada, kedalaman, bahasa gaul atau formal sesuai percakapan</option></select></label>
-  <div class="ary-ai-avatar-settings"><strong>Foto profil Shiro</strong><small>Unggah JPG, PNG, atau WebP. Foto diproses di browser dan hanya disimpan pada perangkat ini.</small><label for="aryAiAvatarFile">Ganti foto profil<input id="aryAiAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="aryAiAvatarReset" type="button">Pulihkan avatar awal</button></div>
+  <div class="ary-ai-avatar-settings"><strong>Foto profil Shiro</strong><small>Unggah JPG, PNG, atau WebP. Foto dikirim untuk pemeriksaan keamanan otomatis, lalu disimpan pada perangkat ini.</small><label for="aryAiAvatarFile">Ganti foto profil<input id="aryAiAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="aryAiAvatarReset" type="button">Pulihkan avatar awal</button></div>
   <button id="aryAiProfileSave" type="button">Simpan preferensi</button>
 
  </div>
 </div>
 </section>
+<section class="panel card ary-world-chat" id="worldChat" hidden aria-labelledby="worldChatTitle">
+ <header class="ary-world-chat-header"><span class="section-kicker">ARYANZZ / COMMUNITY</span><h2 id="worldChatTitle">Obrolan Dunia</h2><p>Ruang percakapan bersama. Semua pengguna yang masuk dapat melihat pesan dan ikut membalas.</p></header>
+ <div class="ary-world-chat-toolbar"><span id="worldChatBalance">Memeriksa saldo…</span><button id="worldChatRefresh" type="button">Muat pesan</button></div>
+ <div id="worldChatFeed" class="ary-world-chat-feed" role="log" aria-live="polite" aria-relevant="additions text"><p class="ary-world-chat-empty">Memuat percakapan…</p></div>
+ <form id="worldChatForm" class="ary-world-chat-form"><label class="sr-only" for="worldChatInput">Tulis pesan untuk Obrolan Dunia</label><textarea id="worldChatInput" maxlength="500" rows="2" placeholder="Tulis pesan untuk semua pengguna…" required></textarea><button id="worldChatSend" type="submit">Kirim · 5 Credits</button></form>
+ <p id="worldChatStatus" class="ary-world-chat-status" role="status" aria-live="polite">Setiap pesan yang berhasil dikirim menggunakan 5 Credits. Pesan diperbarui otomatis.</p>
+</section>
 <div class="panel card ary-avatar-studio" id="avatarStudio">
-  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / CREATIVE LAB</span><h2>Avatar Studio</h2><p>Buat avatar lokal atau rancang potret AI Shiro ARYANZZ. Pilih gaya visual, sesuaikan ekspresi, lalu terapkan hasil ke foto profil Shiro setelah kamu meninjaunya.</p></header>
+  <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / CREATIVE LAB</span><h2>Avatar Studio</h2><p>Buat avatar lokal atau rancang potret AI Shiro ARYANZZ. Foto profil diperiksa otomatis; perintah chat seperti “buat dan langsung pasang foto profil Shiro” akan menerapkan hasil yang lolos pemeriksaan.</p></header>
   <div class="ary-avatar-layout">
     <div class="ary-avatar-preview"><canvas id="aryAvatarCanvas" width="512" height="512" role="img" aria-label="Pratinjau avatar yang sedang dibuat"></canvas><small id="aryAvatarStatus" role="status">Siap membuat avatar.</small></div>
     <div class="ary-studio-controls">
@@ -1942,7 +1950,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <script src="/ai-auto-artifacts.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-photo-enhance.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-local-media.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/ai-studio.js?v=__ARYANZZ_VERSION__" defer></script><script src="/world-chat.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-media-chat.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/ai-composer-plus.js?v=__ARYANZZ_VERSION__" defer></script>
