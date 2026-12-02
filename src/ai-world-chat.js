@@ -2,14 +2,14 @@ import {creditBalance,reserveCredits} from "./ai-enhancements.js";
 export const WORLD_CHAT_COST=5;
 const MAX_MESSAGE=500;
 const DAY=24*60*60*1000;
-const ADULT_URLS=/(?:pornhub\\.com|xvideos\\.com|xnxx\\.com|xhamster\\.com|redtube\\.com|youporn\\.com|spankbang\\.com)/i;
-const EXPLICIT_TEXT=/\\b(?:pornografi|pornhub|porno|xxx|nsfw|seksual\\s+eksplisit|telanjang|bugil|masturb\\w*|alat\\s+kelamin)\\b/i;
+const ADULT_URLS=/(?:pornhub\.com|xvideos\.com|xnxx\.com|xhamster\.com|redtube\.com|youporn\.com|spankbang\.com)/i;
+const EXPLICIT_TEXT=/\b(?:pornografi|pornhub|porno|xxx|nsfw|seksual\s+eksplisit|telanjang|bugil|masturb\w*|alat\s+kelamin)\b/i;
 export function classifyWorldChatMessage(raw){
  const text=String(raw||"").trim();
  if(!text)return {ok:false,reason:"Pesan tidak boleh kosong."};
  if(text.length>MAX_MESSAGE)return {ok:false,reason:"Pesan maksimal 500 karakter."};
  if(ADULT_URLS.test(text)||EXPLICIT_TEXT.test(text))return {ok:false,reason:"Obrolan Dunia tidak menerima tautan atau konten seksual eksplisit."};
- if(/(.)\\1{18,}/u.test(text))return {ok:false,reason:"Pesan terlihat seperti spam."};
+ if(/(.)\1{18,}/u.test(text))return {ok:false,reason:"Pesan terlihat seperti spam."};
  return {ok:true};
 }
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
