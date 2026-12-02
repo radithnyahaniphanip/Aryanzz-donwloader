@@ -19,6 +19,8 @@ on:
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
+      - "tests/ytmusic-live-smoke.mjs"
+      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/apple-music-live-smoke.mjs"
@@ -181,15 +183,32 @@ jobs:
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
             adb install -r "$APK_PATH"
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
-            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1 || true
+            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
+            grep -q "Status: ok" build-artifacts/launch-result.txt
             sleep 8
-            adb logcat -d -v time > build-artifacts/logcat.txt
-            adb shell dumpsys activity activities > build-artifacts/activity-state.txt
-            adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'
+            if ! adb logcat -d -v time > build-artifacts/logcat.txt 2>&1; then
+              echo "ADB logcat capture failed; reconnecting to the running emulator."
+              adb devices -l > build-artifacts/adb-devices-after-launch.txt || true
+              adb reconnect device || true
+              timeout 30 adb wait-for-device
+              adb logcat -d -v time > build-artifacts/logcat.txt 2>&1
+            fi
+            if ! adb shell dumpsys activity activities > build-artifacts/activity-state.txt 2>&1; then
+              echo "Activity diagnostics failed once; reconnecting to the emulator."
+              adb reconnect device || true
+              timeout 30 adb wait-for-device
+              adb shell dumpsys activity activities > build-artifacts/activity-state.txt 2>&1
+            fi
+            adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt
+            grep -Eq '[0-9]+' build-artifacts/app-pid.txt
             adb shell screencap -p /sdcard/aryanzz-music-home.png
             adb pull /sdcard/aryanzz-music-home.png build-artifacts/aryanzz-music-home.png
             test -s build-artifacts/aryanzz-music-home.png
-            adb shell dumpsys media_session > build-artifacts/media-session.txt
+            if ! adb shell dumpsys media_session > build-artifacts/media-session.txt 2>&1; then
+              adb reconnect device || true
+              timeout 30 adb wait-for-device
+              adb shell dumpsys media_session > build-artifacts/media-session.txt 2>&1
+            fi
             grep -q "app.aryanzz.tube" build-artifacts/media-session.txt
             ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat.txt
       - name: Android 13 compatibility smoke test
@@ -207,11 +226,21 @@ jobs:
             set -eu
             adb logcat -c
             adb install -r "$APK_PATH"
-            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-api33.txt 2>&1 || true
+            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-api33.txt 2>&1
+            grep -q "Status: ok" build-artifacts/launch-api33.txt
             sleep 6
-            adb logcat -d -v time > build-artifacts/logcat-api33.txt
-            adb shell dumpsys activity activities > build-artifacts/activity-api33.txt
-            adb shell ps -A | grep -F "app.aryanzz.tube" >/dev/null
+            if ! adb logcat -d -v time > build-artifacts/logcat-api33.txt 2>&1; then
+              adb reconnect device || true
+              timeout 30 adb wait-for-device
+              adb logcat -d -v time > build-artifacts/logcat-api33.txt 2>&1
+            fi
+            if ! adb shell dumpsys activity activities > build-artifacts/activity-api33.txt 2>&1; then
+              adb reconnect device || true
+              timeout 30 adb wait-for-device
+              adb shell dumpsys activity activities > build-artifacts/activity-api33.txt 2>&1
+            fi
+            adb shell ps -A > build-artifacts/processes-api33.txt
+            grep -F "app.aryanzz.tube" build-artifacts/processes-api33.txt
             adb shell dumpsys media_session > build-artifacts/media-session-api33.txt
             grep -q "app.aryanzz.tube" build-artifacts/media-session-api33.txt
             ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat-api33.txt
