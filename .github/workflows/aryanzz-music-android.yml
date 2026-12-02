@@ -83,14 +83,15 @@ jobs:
             adb shell monkey -p app.aryanzz.tube 1
             sleep 12
             adb shell pidof app.aryanzz.tube
-            if adb logcat -d | grep -E "FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube"; then
-              echo "ARYANZZ Music crashed during launch."
-              exit 1
-            fi
+            adb shell screencap -p /sdcard/aryanzz-music-home.png
+            adb pull /sdcard/aryanzz-music-home.png build-artifacts/aryanzz-music-home.png
+            adb shell dumpsys media_session > build-artifacts/media-session.txt
+            grep -q "app.aryanzz.tube" build-artifacts/media-session.txt
+            if adb logcat -d | grep -E "FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube"; then echo "ARYANZZ Music crashed during launch."; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: aryanzz-music-debug-apk
-          path: build-artifacts/aryanzz-music-debug.apk
-          if-no-files-found: ignore
+          path: build-artifacts/*
+          if-no-files-found: error
           retention-days: 14
