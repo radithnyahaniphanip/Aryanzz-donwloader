@@ -394,3 +394,5 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  .ary-world-chat-form{grid-template-columns:1fr}
  .ary-world-chat-form button{width:100%}
 }
+
+.ary-world-chat[hidden]{display:none!important}
