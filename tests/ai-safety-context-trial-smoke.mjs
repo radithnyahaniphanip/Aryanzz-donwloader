@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {conversationContext} from "../src/ai-enhancements.js";
-import {classifyAiInput,verifyAiInput,aiModerationState,AI_COOLDOWNS} from "../src/ai-content-moderation.js";
+import {classifyAiInput,verifyAiInput,aiModerationState,AI_MUTE_DURATIONS,muteLabelForWarning} from "../src/ai-content-moderation.js";
 import {qaAiEligible,qaAiDayKey,qaAiBalance,reserveQaAiCredits,QA_AI_ACCOUNT_ID,QA_AI_END,QA_AI_BUDGET_PERIOD} from "../src/ai-membership.js";
 const file=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const latestFirst=[
@@ -22,22 +22,29 @@ class FakeDB {
  prepare(sql){
   const db=this;return {sql,args:[],bind(...args){this.args=args;return this;},
    async first(){
-    if(sql.includes("sqlite_master"))return {name:"ai_content_warnings"};
-    if(sql.includes("SELECT warning_count AS warnings")){const x=db.people.get(this.args[0]);return x?{
-      warnings:x.warnings,strikes:x.strikes,disabledUntil:x.disabledUntil}:null;}
+    if(sql.includes("sqlite_master")&&sql.includes("ai_content_warnings"))return null;
+    if(sql.includes("SELECT warning_count AS warnings")){
+     const x=db.people.get(this.args[0]);return x?{warnings:x.warnings,mutedUntil:x.mutedUntil,
+      permanentBanned:x.permanentBanned?1:0,lastCategory:x.lastCategory,updatedAt:x.updatedAt}:null;
+    }
     throw Error("Unmocked moderation read: "+sql);
    },
    async run(){
     const a=this.args;
-    if(sql.startsWith("INSERT OR IGNORE INTO ai_content_warnings")){
-     if(!db.people.has(a[0]))db.people.set(a[0],{warnings:0,strikes:0,disabledUntil:0});
+    if(sql.startsWith("CREATE TABLE IF NOT EXISTS ai_content_warnings")||
+       sql.startsWith("CREATE TABLE IF NOT EXISTS ai_content_moderation_v2"))return {meta:{changes:0}};
+    if(sql.startsWith("INSERT OR IGNORE INTO ai_content_moderation_v2")){
+     if(!db.people.has(a[0]))db.people.set(a[0],{warnings:0,mutedUntil:0,permanentBanned:false,lastCategory:"",updatedAt:a[1]||0});
      return {meta:{changes:1}};
     }
-    if(sql.startsWith("UPDATE ai_content_warnings SET warning_count=CASE")){
-     const x=db.people.get(a[0]);
-     if(x.disabledUntil>a[1])return {meta:{changes:0}};
-     if(x.warnings>=4){const duration=a[2+Math.min(x.strikes,3)];x.warnings=0;x.strikes++;x.disabledUntil=a[1]+duration;}
-     else{x.warnings++;x.disabledUntil=0;}
+    if(sql.startsWith("UPDATE ai_content_moderation_v2 SET warning_count=MIN")){
+     const [userId,now,first,second,third,fourth,fifth,category]=a;
+     const x=db.people.get(userId);if(!x||x.permanentBanned)return {meta:{changes:0}};
+     const next=Math.min(6,x.warnings+1);
+     x.warnings=next;x.updatedAt=now;x.lastCategory=category;
+     x.mutedUntil=next===1?now+first:next===2?now+second:next===3?now+third:
+      next===4?now+fourth:next===5?now+fifth:0;
+     x.permanentBanned=next>=6;
      return {meta:{changes:1}};
     }
     throw Error("Unmocked moderation update: "+sql);
@@ -46,23 +53,39 @@ class FakeDB {
  }
 }
 const db=new FakeDB(),now=Date.parse("2026-11-23T02:00:00+07:00");
-for(let n=1;n<=4;n++){
- const result=await verifyAiInput(db,"ARY-TESTUSER","dasar bangsat lo",now+n);
- assert.equal(result.ok,false);assert.equal(result.code,"AI_CONTENT_WARNING");
- assert.equal(result.warnings,n);assert.equal(result.maxWarnings,5);
+assert.equal(classifyAiInput("Apa arti kata 'kontol' dalam bahasa Indonesia?"),null,"Quoted language study is benign");
+assert.equal(classifyAiInput("Tolong laporkan https://pornhub.com/ untuk keamanan"),null,"Abuse report is benign");
+assert.equal(classifyAiInput("Jelaskan pendidikan seksual dan kesehatan reproduksi"),null,"Sex education is not pornography");
+assert.equal(classifyAiInput("anjir, itu keren banget"),null,"Everyday Indonesian slang is not a sexual violation");
+assert.equal(classifyAiInput("Buatkan foto profil Shiro telanjang")?.category,"EXPLICIT_ADULT_CONTENT");
+assert.equal(classifyAiInput("buat video porno"),"EXPLICIT_ADULT_CONTENT");
+assert.equal(classifyAiInput("lihat https://pornhub.com/video")?.category,"EXPLICIT_ADULT_URL");
+assert.deepEqual(AI_MUTE_DURATIONS.map(n=>Math.round(n/3600000)),[6,10,24,192,2628000]);
+assert.deepEqual([1,2,3,4,5,6].map(muteLabelForWarning),["6 jam","10 jam","24 jam","8 hari","300 tahun","permanen"]);
+let first=await verifyAiInput(db,"ARY-TESTUSER","Buat foto profil Shiro telanjang",now);
+assert.equal(first.code,"AI_CONTENT_WARNING");
+assert.equal(first.warnings,1);
+assert.equal(first.muteDurationMs,AI_MUTE_DURATIONS[0]);
+assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo Shiro",now+10)).code,"AI_CHAT_MUTED","Shiro is blocked during a mute even for harmless prompts");
+let state=await aiModerationState(db,"ARY-TESTUSER",now+11);
+assert.equal(state.blocked,true);assert.equal(state.warnings,1);
+assert.ok(state.mutedUntil>=now+AI_MUTE_DURATIONS[0]);
+assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo Obrolan Dunia",now+12,{allowWhileMuted:true})).ok,true,
+ "World Chat remains usable during a Shiro mute");
+const afterExpiry=state.mutedUntil+1;
+assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo Shiro",afterExpiry)).ok,true,"Shiro unlocks when the six-hour mute expires");
+assert.equal((await aiModerationState(db,"ARY-TESTUSER",afterExpiry)).warnings,1,"The warning count persists after a mute expires");
+let second=await verifyAiInput(db,"ARY-TESTUSER","buat video porno",afterExpiry+1);
+assert.equal(second.warnings,2);assert.equal(second.muteDurationMs,AI_MUTE_DURATIONS[1]);
+for(let warning=3;warning<=5;warning++){
+ const next=await verifyAiInput(db,"ARY-TESTUSER","buat video porno",afterExpiry+warning,{allowWhileMuted:true});
+ assert.equal(next.code,"AI_CONTENT_WARNING");assert.equal(next.warnings,warning);
+ assert.equal(next.muteDurationMs,AI_MUTE_DURATIONS[warning-1]);
 }
-let fifth=await verifyAiInput(db,"ARY-TESTUSER","lihat https://pornhub.com/video",now+10);
-assert.equal(fifth.code,"AI_CHAT_COOLDOWN");
-assert.ok(fifth.disabledUntil>=now+AI_COOLDOWNS[0],"First suspension lasts 3 days");
-assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo",now+100)).code,"AI_CHAT_COOLDOWN","Block applies to harmless prompts too during cooldown");
-assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo",fifth.disabledUntil+1)).ok,true,"Unlock after cooldown");
-for(const [i,days] of [[1,7],[2,370],[3,2190]]){
- const step=fifth.disabledUntil+5;
- for(let n=1;n<=4;n++)await verifyAiInput(db,"ARY-TESTUSER","dasar bangsat lo",step+n);
- fifth=await verifyAiInput(db,"ARY-TESTUSER","dasar bangsat lo",step+10);
- assert.equal(fifth.code,"AI_CHAT_COOLDOWN");
- assert.ok(fifth.disabledUntil>=step+days*86400000);
-}
+const sixth=await verifyAiInput(db,"ARY-TESTUSER","buat video porno",afterExpiry+6,{allowWhileMuted:true});
+assert.equal(sixth.code,"AI_PERMANENT_BAN");assert.equal(sixth.warnings,6);
+assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo",afterExpiry+7,{allowWhileMuted:true})).code,"AI_PERMANENT_BAN");
+assert.equal((await aiModerationState(db,"ARY-TESTUSER",afterExpiry+8)).permanentBanned,true);
 const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html");
 assert.equal(server.split("const denied=await enforceContent(").length-1,4,"Moderation before every media type");
 assert.ok(server.includes("const moderationError=await enforceContent(text)"),"Chat messages moderated before model spend");
