@@ -23,7 +23,7 @@ assert.ok(!html.includes('data-panel="aiStudio" aria-label="Buka Shiro ARYANZZ"'
  && html.includes("<b>Shiro ARYANZZ</b>"),"Shiro must remain in Tools but not as a homepage shortcut.");
 assert.ok(html.includes('id="aryAiAvatarFile"')&&html.includes('id="aryAiAvatarReset"'),"Users must be able to replace and reset Shiro's avatar.");
 assert.ok(html.includes("Shiro ARYANZZ · Membership diperlukan")&&html.includes('option value="shiro" selected')&&!html.includes("ARYANZZ 2.2")&&!html.includes("Dasar (Gratis)"),"Initial AI Studio must show one Shiro identity and no retired free model.");
-assert.ok(html.includes("Rendah · 80%")&&html.includes("Astra Max · 400%"),"Initial Shiro reasoning levels must match the seven paid levels.");
+assert.ok(html.includes("Ringan · 80%")&&html.includes("Maksimal · 400%"),"Initial Shiro reasoning levels must match the seven paid levels.");
 assert.ok(html.includes("intensitas kerja relatif")&&html.includes("bukan peningkatan akurasi atau jaminan hasil"),"Reasoning percentages must not be presented as guaranteed accuracy improvements.");
 assert.ok(html.includes('id="aryAvatarApplyShiro"')&&front.includes('aryanzz:shiro-avatar-selected'),"The local Avatar Studio must be able to create and apply Shiro's avatar.");
 assert.ok(html.includes("Foto diproses di browser dan hanya disimpan pada perangkat ini"),"Avatar storage scope must be transparent.");
