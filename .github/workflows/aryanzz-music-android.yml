@@ -2,7 +2,7 @@ name: ARYANZZ Music Android QA
 
 on:
   push:
-    branches: [main, feature/aryanzz-music-native]
+    branches: [main, feature/aryanzz-music-native, feature/aryanzz-music-native-qa]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
