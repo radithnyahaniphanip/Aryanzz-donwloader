@@ -12,11 +12,22 @@ const strings = read("app/src/main/res/values/strings.xml");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
 
 assert.ok(strings.includes("ARYANZZ Music"));
+assert.ok(main.includes("Color.rgb(20, 19, 18)"));
+assert.ok(main.includes("Color.rgb(195, 107, 73)"));
+assert.ok(main.includes("WELCOME TO YOUR MUSIC SPACE"));
+assert.ok(main.includes("Musik favoritmu,\\ndalam satu tempat."));
+assert.ok(main.includes("YOUR SOUND, YOUR SPACE"));
+assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
+assert.ok(main.includes('{"⌕", "Cari", "search"}'));
+assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
+assert.ok(!main.includes("PURPLE"));
+assert.ok(!main.includes('case "profile"'));
 assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
 assert.ok(gradle.includes('applicationId "app.aryanzz.tube"'));
 assert.ok(gradle.includes("media3-session"));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes("MODIFY_AUDIO_SETTINGS"));
+assert.ok(!manifest.includes("POST_NOTIFICATIONS"));
 assert.ok(manifest.includes(".MusicPlaybackService"));
 assert.ok(service.includes("extends MediaSessionService"));
 assert.ok(service.includes("new MediaSession.Builder"));
@@ -34,6 +45,8 @@ assert.ok(main.includes("favorites"));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
 assert.ok(workflow.includes("assembleDebug"));
 assert.ok(workflow.includes("android-emulator-runner"));
+assert.ok(workflow.includes('CRASH_LOG="$(adb logcat -d | grep -E'));
+assert.ok(workflow.includes("aryanzz-music-home.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
