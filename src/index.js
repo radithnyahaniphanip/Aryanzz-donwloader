@@ -5756,7 +5756,7 @@ const workerHandler = {async fetch(request,env){
     const noticeUrl=new URL("/youtube-app",url);
     const notice=await env.ASSETS.fetch(new Request(noticeUrl,{method:request.method,redirect:"manual"}));
     if(!notice.ok||!(notice.headers.get("content-type")||"").includes("text/html")){
-      return new Response("Halaman ARYANZZ Tube sementara tidak tersedia.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
+      return new Response("Halaman ARYANZZ Music sementara tidak tersedia.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
     }
     const headers=new Headers(notice.headers);
     headers.set("x-robots-tag","noindex, nofollow");
