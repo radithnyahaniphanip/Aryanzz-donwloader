@@ -8,7 +8,10 @@ async function request(path, method = "GET") {
 const home = await request("/");
 assert.equal(home.status, 200, "The production homepage must remain available");
 const homeHtml = await home.text();
-assert.doesNotMatch(homeHtml, /href="\/youtube-app\.html"|ARYANZZ Tube/i, "The unreleased app must not appear on the public homepage");
+assert.doesNotMatch(homeHtml, /href="\/youtube-app\.html"|ARYANZZ Tube/i, "The public homepage must not expose the legacy app route or Tube branding");
+assert.match(homeHtml, /id="aryanzzMusicShortcut"/, "The public homepage must show the ARYANZZ Music maintenance shortcut");
+assert.match(homeHtml, /id="aryanzzMusicDialog"/, "The public homepage must include the Music maintenance dialog");
+assert.match(homeHtml, /Lagi dalam tahap perbaikan dan penyempurnaan\./, "The homepage dialog must show the requested maintenance message");
 
 const landing = await request("/youtube-app.html");
 assert.equal(landing.status, 200, "The private Music landing page remains available by direct URL");
@@ -16,11 +19,9 @@ assert.match(landing.headers.get("content-type") || "", /text\/html/i);
 assert.match(landing.headers.get("x-robots-tag") || "", /noindex/i);
 const html = await landing.text();
 assert.match(html, /<title>ARYANZZ Music/i);
-assert.match(html, /<h1>ARYANZZ Music<\/h1>/);
-assert.match(html, /id="releaseStatus"/);
-assert.match(html, /id="downloadApk" hidden/);
-assert.match(html, /data\.product!==\"music\"/);
-assert.doesNotMatch(html, /href="\/api\/tube\/apk|github\.com\/.*releases\/download/i);
+assert.match(html, /<h1>ARYANZZ Music<\\/h1>/);
+assert.match(html, /Lagi dalam tahap perbaikan dan penyempurnaan\\./);
+assert.doesNotMatch(html, /downloadApk|\\/api\\/tube\\/apk|github\\.com\\/.*releases\\/download/i, "The maintenance landing page must not expose a browser APK download");
 
 for (const path of ["/youtube-app", "/youtube-app/"]) {
   const response = await request(path);
