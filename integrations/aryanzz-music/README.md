@@ -4,7 +4,7 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 
 ## Product direction
 
-- Original dark navy interface with violet/blue gradients, rounded artwork cards, a five-destination bottom bar, a persistent mini-player, and a full now-playing screen.
+- Original premium charcoal-and-terracotta interface matching the ARYANZZ Music preview: warm brown hero card, serif headlines, rounded track rows, a three-destination bottom bar, a persistent mini-player, and a full now-playing screen.
 - Online discovery and streaming through the read-only Audius Open Music API.
 - Import personal audio with Android's system document picker; no broad storage permission is requested.
 - Save tracks to a local library, create private playlists, mark favorites, and review listening history.
