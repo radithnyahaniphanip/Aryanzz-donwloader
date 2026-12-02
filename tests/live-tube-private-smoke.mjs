@@ -5,12 +5,19 @@ async function request(path, method = "GET") {
   return fetch(new URL(path, base), { method, redirect: "manual", cache: "no-store" });
 }
 
+const home = await request("/");
+assert.equal(home.status, 200, "The production homepage must remain available");
+const homeHtml = await home.text();
+assert.doesNotMatch(homeHtml, /href="\/youtube-app\.html"|ARYANZZ Tube/i, "The unreleased app must not appear on the public homepage");
+
 const landing = await request("/youtube-app.html");
-assert.equal(landing.status, 200, "The homepage Tube shortcut must open its maintenance notice");
+assert.equal(landing.status, 200, "The private Music landing page remains available by direct URL");
 assert.match(landing.headers.get("content-type") || "", /text\/html/i);
 assert.match(landing.headers.get("x-robots-tag") || "", /noindex/i);
 const html = await landing.text();
-assert.match(html, /Rilis APK baru belum tersedia/i);
+assert.match(html, /<title>ARYANZZ Music/i);
+assert.match(html, /<h1>ARYANZZ Music<\/h1>/);
+assert.match(html, /Versi publik belum tersedia/i);
 assert.match(html, /id="downloadApk" hidden/);
 assert.doesNotMatch(html, /href="\/api\/tube\/apk|github\.com\/.*releases\/download/i);
 
@@ -19,7 +26,7 @@ for (const path of ["/youtube-app", "/youtube-app/"]) {
   assert.equal(response.status, 302, path + " must redirect to the maintenance notice");
   assert.equal(new URL(response.headers.get("location"), base).pathname, "/youtube-app.html");
   const target = await request(new URL(response.headers.get("location"), base).pathname);
-  assert.equal(target.status, 200, "Tube alias must resolve in exactly one redirect, not a loop");
+  assert.equal(target.status, 200, "Legacy app URL alias must resolve in exactly one redirect, not a loop");
   assert.match(target.headers.get("x-robots-tag") || "", /noindex/i);
 }
 

@@ -14,11 +14,13 @@ const musicFinder=read("public/music-finder-players.js");
 const audioCss=read("public/audio-result-clean.css");
 
 const tubeLanding=read("public/youtube-app.html");
-assert.ok(home.includes('href="/youtube-app.html"')
- && home.includes("ARYANZZ Tube")
+assert.ok(!home.includes('href="/youtube-app.html"')
+ && !home.includes("ARYANZZ Tube")
+ && tubeLanding.includes("<title>ARYANZZ Music — Dalam Pengembangan</title>")
+ && tubeLanding.includes("<h1>ARYANZZ Music</h1>")
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
- "Homepage may link to official Tube release status, but AI tool navigation must not expose the app");
+ "The homepage must hide the unreleased app and its private landing page must use ARYANZZ Music branding");
 
 const landingScript=tubeLanding.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(landingScript,"Tube landing contains release status logic");
