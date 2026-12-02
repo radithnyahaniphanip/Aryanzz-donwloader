@@ -2,18 +2,37 @@ plugins {
     id "com.android.application" version "8.9.1"
 }
 
-def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger() + 10000
+def signingStorePath = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
+def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
+def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
+def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
+def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
+        .every { it != null && !it.isEmpty() }
+def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 
 android {
     namespace "app.aryanzz.music"
     compileSdk 35
 
     defaultConfig {
+        // Keep the established Tube package so a same-key Music release can replace it in place.
         applicationId "app.aryanzz.tube"
         minSdk 24
         targetSdk 35
         versionCode ciVersionCode
         versionName "2.0.${ciVersionCode}"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeType "JKS"
+                storeFile file(signingStorePath)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
     }
 
     buildFeatures { buildConfig true }
@@ -24,8 +43,13 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix "" }
-        release { minifyEnabled false }
+        debug {
+            minifyEnabled false
+        }
+        release {
+            if (hasReleaseSigning) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
 }
 
