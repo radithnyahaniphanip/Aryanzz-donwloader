@@ -20,6 +20,7 @@ on:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
+      - "tests/internet-archive-live-smoke.mjs"
       - "tests/apple-music-live-smoke.mjs"
       - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
