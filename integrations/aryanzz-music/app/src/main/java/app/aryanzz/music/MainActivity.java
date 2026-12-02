@@ -395,8 +395,8 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(-1, -2);
         tileParams.setMargins(0, dp(12), 0, 0);
         pageView.addView(tiles, tileParams);
-        addProfileAction(pageView, "◉", "Shazam Top 200 Indonesia",
-                "Temukan lagu yang sedang ramai dicari", () -> loadShazamCharts());
+        addProfileAction(pageView, "◉", "Charts Musik Indonesia",
+                "Shazam Top 200 dengan cadangan Apple Music Top 50", () -> loadShazamCharts());
         return pageView;
     }
 
@@ -931,11 +931,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadShazamCharts() {
-        toast("Memuat Shazam Top 200 Indonesia…");
+        toast("Memuat chart musik Indonesia…");
         io.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
-                tracks.addAll(ShazamSource.topIndonesia(50));
+                tracks.addAll(ShazamSource.discoverCharts(50));
             } catch (Exception error) {
                 Log.w(TAG, "Shazam charts unavailable.", error);
             }
