@@ -197,7 +197,8 @@ assert.ok(workflow.includes("aryanzz-music-home.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
-assert.ok(!main.includes("open.spotify.com"));
+assert.ok(main.includes('"Spotify", "https://open.spotify.com/search/"'));
+assert.ok(!main.includes("open.spotify.com/embed/"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(main.includes("Uri.parse(address)"));
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
