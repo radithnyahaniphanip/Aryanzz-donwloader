@@ -23,7 +23,7 @@ assert.equal(failed.searched,false);assert.equal(failed.reason,"WEB_UNAVAILABLE"
 const scenario={
  inactive:{active:false,tier:"free",period:null,featured:null},
  weekly:{active:true,tier:"starter",period:"weekly",featured:"topux"},
- monthly:{active:true,tier:"pro",period:"monthly",featured:"throls37"},
+ monthly:{active:true,tier:"pro",period:"monthly",featured:"astrail40"},
  yearly:{active:true,tier:"max",period:"yearly",featured:"hourfix"}
 };
 for(const [period,s] of Object.entries(scenario)){
