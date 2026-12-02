@@ -117,11 +117,11 @@ assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
 assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
   && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
-  && worker.includes('if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic)')
-  && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic)')
+  assert.ok(worker.includes('if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic)')
+    && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic)')
   && worker.includes('reason:"private_development"'),
   "Worker must serve the maintenance page and keep APK/update endpoints private");
-assert.ok(worker.includes('accept:"text/html"') && worker.includes('releases/download/aryanzz-tube-') && worker.includes('pageResponse.url') && worker.includes('method:"HEAD"') && worker.includes("assetResponse.ok"), "Update manifest must resolve and verify the latest published APK from GitHub release pages when the REST API is rate-limited");
+assert.ok(worker.includes('accept:"text/html"') && worker.includes("pageResponse.url") && worker.includes("aryanzz-music-update.json") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-tube.apk") && worker.includes("taggedResponse.ok") && worker.includes("taggedAsset.digest"), "Update manifest must verify SHA-256 assets for ARYANZZ Music and the legacy Tube package.");
 assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release"'), "A transient GitHub API 404 must not incorrectly tell installed apps that no stable APK exists");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
 assert.ok(app.includes('PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.workers.dev/api/search"'), "Native Tube must use the existing public YouTube search backend");
