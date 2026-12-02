@@ -158,7 +158,7 @@
   const validModes=["chat","image","video","voice","music"];
   const mode=$("aryAiMode"),prompt=$("aryAiPrompt");
   if(!mode||!prompt)return info("Percakapan ARYANZZ belum siap.");
-  if(item.open&&["/download-video","/download-mp3","/youtube-app.html"].includes(item.open)){
+  if(item.open&&["/download-video","/download-mp3"].includes(item.open)){
    window.location.assign(item.open);return;
   }
   const selected=validModes.includes(item.mode)?item.mode:"chat";

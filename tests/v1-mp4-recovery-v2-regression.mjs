@@ -13,7 +13,7 @@ assert.ok(decl>=0&&decl<firstUse,"No temporal-dead-zone outputExt crash");
 const audioStart=source.indexOf("function youtubeAudioForVideo(");
 const audioEnd=source.indexOf("function youtubeQualityEstimate(",audioStart);
 assert.ok(audioStart>=0&&audioEnd>audioStart,"Restore independent V1-compatible YouTube audio pairing");
-const findAudio=new Function("return ("+source.slice(audioStart,audioEnd).trim()+");")();
+const findAudio=new Function(source.slice(audioStart,audioEnd).trim()+"\nreturn youtubeAudioForVideo;")();
 const video={mode:"video",ext:"webm",height:720,instance:"https://video.example",provider:"Piped",videoOnly:true,url:"https://video.example/v.webm"};
 const candidateA={mode:"audio",ext:"m4a",instance:video.instance,provider:video.provider,url:"https://video.example/audio.m4a",bitrate:128000};
 const other={...candidateA,instance:"https://different.example"};
@@ -26,7 +26,7 @@ const mkMux=()=>new Function(
   "navigator","youtubeMuxMemoryBudget","downloadResumePrefix","probeYoutubeTrack","fetchYoutubeTrack",
   "loadBrowserFfmpeg","formatDownloadSize","formatDownloadRate","inspectMp4Blob","saveBrowserBlob",
   "safeFilename","remember","clearDownloadChunks","activeDownloadController",
-  "return ("+body+");"
+  body+"\nreturn muxYoutubeMp4;"
 )(
   {deviceMemory:4},()=>({maxTrack:100*1024*1024,maxCombined:180*1024*1024}),
   ()=> "resume",async()=>({totalBytes:2048}),

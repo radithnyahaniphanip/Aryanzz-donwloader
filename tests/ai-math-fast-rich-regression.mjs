@@ -104,3 +104,26 @@ assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('t
 assert.ok(browser.includes('event.type==="recovering"'));
 assert.ok(server.includes("directCapabilityAnswer(text,env)"));
 console.log("PASS capability reply bypass and bounded stream recovery wiring");
+
+import {schoolSubject,educationalGuidance,requiresCarefulReview} from "../src/ai-study-verification.js";
+import {scanTajwidText,tajwidContext} from "../src/ai-tajwid-text.js";
+import {shouldAutoSearch,autoLookup} from "../src/ai-auto-web.js";
+for(const [prompt,subject] of [["Periksa tajdwid","tajwid"],["PAI fikih","pai"],["Pendidikan agama Kristen","kristen"],["Agama Katolik","katolik"],["Agama Hindu","hindu"],["Agama Buddha","buddha"],["Khonghucu","khonghucu"],["Agama Yahudi","agama"],["PJOK","pjok"],["Informatika","informatika"],["Seni rupa","seni"]]){
+ assert.equal(schoolSubject(prompt),subject);assert.ok(educationalGuidance(prompt).length>100);
+}
+assert.equal(requiresCarefulReview("Periksa tajwid"),true);
+for(const [fragment,rule] of [["مِنْهُمْ","Izhar halqi"],["مِنْ بَعْدِ","Iqlab"],["مَنْ يَقُولُ","Idgham bighunnah"],["مِنْ رَبِّ","Idgham bilaghunnah"],["أَنْزَلَ","Ikhfa haqiqi"],["الدُّنْيَا","Izhar mutlak"],["هُمْ بِهِ","Ikhfa syafawi"],["هُمْ مَرَضٌ","Idgham mimi"],["هُمْ فِيهَا","Izhar syafawi"],["إِنَّ","Ghunnah musyaddadah"],["يَقْطَعُ","Qalqalah sughra (indikasi)"],["سَمِيعٌ بَصِيرٌ","Iqlab"]]){
+ assert.ok(scanTajwidText(fragment).findings.some(x=>x.rule===rule),fragment+" -> "+rule);
+}
+assert.equal(scanTajwidText("من بعد").findings.length,0);
+assert.equal(scanTajwidText("مِنْ ۞ بَعْدِ").findings.length,0);
+assert.equal(tajwidContext("Periksa tajwid مِنْ بَعْدِ").includes("Iqlab"),true);
+assert.equal(tajwidContext("Terjemahkan مِنْ بَعْدِ"),"");
+assert.equal(shouldAutoSearch("Sebutkan dalil zakat"),true);
+assert.equal(shouldAutoSearch("Jelaskan ayat Alkitab"),true);
+assert.equal(shouldAutoSearch("Jelaskan kurikulum terbaru"),true);
+assert.equal(shouldAutoSearch("Sebutkan dalil tanpa internet"),false);
+assert.equal(shouldAutoSearch("Cek dalil nomor hp 08123456789"),false);
+assert.equal((await autoLookup(()=>{throw Error("must not run")},{},"Sebutkan dalil zakat")).reason,"WEB_UNAVAILABLE");
+assert.ok(server.includes("tajwidContext(text)")&&server.includes("educationalGuidance(question)"));
+console.log("PASS: multilingual religious education routing, conservative tajwid patterns, source lookup and honest text/audio limits");

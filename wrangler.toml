@@ -6,7 +6,7 @@ keep_vars = true
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/", "/index.html", "/sw.js", "/release.json", "/release-manifest.json", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/panduan", "/download-video", "/download-mp3", "/download-gambar"]
+run_worker_first = ["/api/*", "/", "/index.html", "/sw.js", "/release.json", "/release-manifest.json", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/panduan", "/download-video", "/download-mp3", "/download-gambar", "/youtube-app", "/youtube-app/", "/youtube-app.html"]
 
 
 [observability]
@@ -38,6 +38,9 @@ database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
 
 [vars]
+# Owner approved distribution of newly QA-verified releases; previews stay closed.
+ARYANZZ_TUBE_PUBLIC_RELEASE = "true"
+ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"
 # External image/video providers are server-side only, owner/member gated, and credit-metered.
 # Provider API usage may be billed separately by the configured provider.
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "true"
@@ -81,6 +84,7 @@ binding = "AI"
 [previews]
 
 [previews.vars]
+ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "false"
 ARYANZZ_VIDEO_ENABLED = "false"
 ARYANZZ_LOCAL_VISUAL_ONLY = "true"

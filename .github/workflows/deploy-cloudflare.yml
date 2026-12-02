@@ -140,11 +140,11 @@ jobs:
 
 
       - name: Live production platform, search-engine, image and playlist matrix
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
         continue-on-error: true
         run: node tests/live-platform-matrix.mjs
       - name: Upload live platform matrix report
-        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
         uses: actions/upload-artifact@v4
         with:
           name: aryanzz-live-platform-matrix
@@ -152,7 +152,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Live production YouTube link probe (metadata only; no download)
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130')
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -266,7 +266,7 @@ jobs:
           NODE
 
       - name: Live production MP4 and MP3 file smoke (temporary jobs; 1 KiB sample only)
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130')
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
         continue-on-error: true
         run: |
           node --input-type=module <<'NODE'
@@ -452,7 +452,7 @@ jobs:
       contents: write
       id-token: write
     # Android-only releases must not redeploy the production Worker.
-    if: github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[TUBE-APK-ONLY]')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[TUBE-APK-ONLY]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -829,6 +829,12 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
+      - name: Verify ARYANZZ Tube public release page after deployment
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+          TUBE_EXPECT_PUBLIC: "true"
+        run: node tests/live-tube-private-smoke.mjs
       - name: Verify live Donghua catalogue, metadata, posters and episode servers
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev

@@ -273,6 +273,9 @@ function createYoutubeMp4Service(options={}){
           if(!fs.existsSync(file))throw Error("Penggabungan tidak menghasilkan MP4.");
           break;
         }catch(error){
+          // Access refusals are not codec failures. Do not try another selector.
+          const issue=downloadAccessIssue(error);
+          if(["YOUTUBE_SOURCE_RESTRICTED","YOUTUBE_SERVER_VERIFICATION_REQUIRED","YOUTUBE_STREAM_RATE_LIMITED","YOUTUBE_STREAM_ACCESS_DENIED"].includes(issue.code))throw error;
           errors.push(String(error?.message||error).slice(0,155));
           if(index===attempts.length-1)
             throw Error("Tidak ada MP4 "+job.height+"p yang dapat digabung dari video ini. "+errors.join(" | "));
@@ -352,6 +355,8 @@ function createYoutubeMp4Service(options={}){
       try{
         const info=await infoFor(body.videoId);
         const height=Number(body.height);
+        // Other requests may have reserved the only slot while metadata was in flight.
+        if(active>=1)return fail(res,429,"Server sedang memproses video lain. Coba kembali sesudahnya.","ENGINE_BUSY");
         if(!info.heights.includes(height))return fail(res,422,"Resolusi "+height+"p tidak tersedia sebagai MP4 asli pada sumber ini.","QUALITY_UNAVAILABLE");
         sweep();
         const job={id:randomUUID(),videoId:body.videoId,height,title:info.title,status:"processing",
@@ -383,10 +388,11 @@ function createYoutubeMp4Service(options={}){
         let start=0,end=size-1,status=200;
         const rawRange=String(req.headers.range||"");
         if(rawRange){
-          const match=/^bytes=(\d+)-(\d*)$/.exec(rawRange);
-          if(!match)return fail(res,416,"Rentang unduhan tidak valid.");
-          start=Number(match[1]);end=match[2]?Number(match[2]):end;
-          if(start<0||start>=size||end<start||end>=size)return fail(res,416,"Rentang melebihi ukuran MP4.");
+          const match=/^bytes=(\d*)-(\d*)$/.exec(rawRange);
+          if(!match||(!match[1]&&!match[2]))return send(res,416,{ok:false,error:"Rentang unduhan tidak valid."},{"content-range":"bytes */"+size});
+          if(!match[1]){const suffix=Number(match[2]);if(!Number.isSafeInteger(suffix)||suffix<=0)return send(res,416,{ok:false,error:"Rentang tidak valid."},{"content-range":"bytes */"+size});start=Math.max(0,size-suffix);}
+          else{start=Number(match[1]);end=match[2]?Math.min(Number(match[2]),size-1):end;}
+          if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return send(res,416,{ok:false,error:"Rentang melebihi ukuran MP4."},{"content-range":"bytes */"+size});
           status=206;
         }
         const filename=encodeURIComponent(sanitizedTitle(job.title)+"-"+job.height+"p.mp4");

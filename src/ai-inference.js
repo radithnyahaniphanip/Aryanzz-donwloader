@@ -2,6 +2,7 @@
    Never expose reasoning_content, provider secrets, or the raw error to users. */
 export function aiResponseText(data){
  if(typeof data==="string")return data.trim();
+ if(data?.success===false||data?.error||data?.result?.error)return "";
  const values=[data?.response,data?.result?.response,data?.output_text,data?.text,data?.result?.text];
  for(const v of values)if(typeof v==="string"&&v.trim())return v.trim();
  const message=data?.choices?.[0]?.message||data?.result?.choices?.[0]?.message;
@@ -18,17 +19,24 @@ export function aiResponseText(data){
 }
 export function aiFinishReason(data){
  const values=[data?.choices?.[0]?.finish_reason,data?.result?.choices?.[0]?.finish_reason,
-  data?.finish_reason,data?.result?.finish_reason];
+  data?.finish_reason,data?.result?.finish_reason,data?.incomplete_details?.reason,data?.result?.incomplete_details?.reason];
  return values.find(v=>typeof v==="string"&&v.trim())||null;
 }
 export function aiErrorCategory(error){
- const code=String(error?.code||error?.status||"");
+ if(["AUTH","QUOTA","MODEL","CAPACITY","INFERENCE"].includes(error?.category))return error.category;
+ const code=String(error?.status||error?.statusCode||error?.code||"");
  const message=String(error?.message||"").toLowerCase();
  if(["401","403"].includes(code)||/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
- if(code==="429"||/rate.?limit|quota|exceed|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
+ if(["402","429","RESOURCE_EXHAUSTED"].includes(code)||/rate.?limit|quota|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
  if(code==="410"||code==="5028"||/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
- if(code==="503"||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
+ if(["408","500","502","503","504","DEADLINE_EXCEEDED"].includes(code)||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
  return "INFERENCE";
+}
+// Some bindings return structured errors instead of rejecting the promise.
+function checkInferenceResult(data){
+ if(data?.success!==false&&!data?.error&&!data?.result?.error)return;
+ const raw=data?.error||data?.result?.error||data?.errors?.[0]||{};
+ throw Object.assign(Error(typeof raw==="string"?raw:String(raw.message||"Provider inference failed")),{code:raw.code,status:raw.status});
 }
 // A specific model may be disabled even when other Cloudflare Workers AI
 // models on the same account remain available. Do not retry account-wide quota.
@@ -50,7 +58,8 @@ export function basicGreeting(text){
 }
 export async function runChatInference(env,primary,options,{fallback="@cf/google/gemma-4-26b-a4b-it",fast=false,strictBudget=false,timeoutMs=25000}={}){
  if(!env?.AI?.run)throw Object.assign(new Error("AI_BINDING_MISSING"),{code:"AI_BINDING_MISSING",category:"AUTH"});
- const requested=Math.max(200,Number(options?.max_completion_tokens||options?.max_tokens||700));
+ const requestedValue=Number(options?.max_completion_tokens||options?.max_tokens||700);
+ const requested=Math.max(200,Number.isFinite(requestedValue)?Math.floor(requestedValue):700);
  // Avoid unnecessarily huge output reservations that some supported engines
  // reject; original high effort was asking for 8,550 tokens on every response.
  // Explicit tier budgets are honored on the primary path; legacy callers retain conservative limits.
@@ -65,6 +74,7 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  let firstErr=null;
  try{
   const raw=await withInferenceDeadline(()=>env.AI.run(first,input),timeoutMs);
+  checkInferenceResult(raw);
   const text=aiResponseText(raw);
   if(text)return {text,model:first,fallback:false,finishReason:aiFinishReason(raw)};
   firstErr=new Error("MODEL_EMPTY_OUTPUT");
@@ -81,6 +91,7 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
   const alternative=await withInferenceDeadline(()=>env.AI.run(fallback,{
    ...fallbackInput,max_tokens:Math.min(4200,outputLimit),max_completion_tokens:Math.min(4200,outputLimit),temperature:0.4
   }),timeoutMs);
+  checkInferenceResult(alternative);
   const text=aiResponseText(alternative);
   if(text)return {text,model:fallback,fallback:true,fallbackReason:reason,finishReason:aiFinishReason(alternative)};
   const err=new Error("AI_EMPTY_AFTER_FALLBACK");err.category="INFERENCE";throw err;
@@ -110,17 +121,25 @@ export async function runLiveChat(env,engine,options,onDelta,{timeoutMs=25000}={
   if(payload==="[DONE]"){completed=true;return;}
   if(!payload)return;
   let event;try{event=JSON.parse(payload);}catch{throw Error("AI_STREAM_INVALID_EVENT");}
-  if(event.error)throw Error("AI_STREAM_PROVIDER_FAILED");
+  checkInferenceResult(event);
   const choice=event.choices?.[0]||event.result?.choices?.[0];
-  const delta=choice?.delta?.content??event.response??event.result?.response;
+  const content=choice?choice.delta?.content:(event.response??event.result?.response);
+  const delta=Array.isArray(content)?content.filter(c=>["text","output_text"].includes(c?.type)&&typeof c.text==="string").map(c=>c.text).join(""):content;
   if(typeof delta==="string"&&delta){
    if(answer.length+delta.length>60000)throw Error("AI_OUTPUT_TOO_LONG");
    answer+=delta;await onDelta(delta);
   }
-  if(choice?.finish_reason){finishReason=choice.finish_reason;completed=true;}
+  const reason=aiFinishReason(event);
+  if(reason){
+   finishReason=reason;
+   if(["content_filter","safety","blocked","tool_calls","function_call","error","cancelled","canceled"].includes(String(reason).toLowerCase()))
+    throw Object.assign(Error("AI_STREAM_NON_ANSWER"),{category:"INFERENCE"});
+   completed=true;
+  }
  };
  try{
   while(true){
+   if(Date.now()>=deadline)throw Object.assign(Error("AI_INFERENCE_TIMEOUT"),{code:"AI_INFERENCE_TIMEOUT",category:"CAPACITY"});
    const {done,value}=await withInferenceDeadline(()=>reader.read(),remaining());if(done)break;
    buffer+=decoder.decode(value,{stream:true});
    if(buffer.length>1000000)throw Error("AI_STREAM_BUFFER_LIMIT");

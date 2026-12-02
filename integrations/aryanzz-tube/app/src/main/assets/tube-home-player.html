@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0a0c" />
+  <title>Aryanzz Tube</title>
+  <style>
+    :root {
+      --bg: #0a0a0c;
+      --surface: #141418;
+      --surface-hover: #1e1e24;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f4f4f6;
+      --text-muted: #8e8e98;
+      --accent: #ff2e4c;
+      --accent-glow: rgba(255, 46, 76, 0.25);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: #050507;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      overflow: hidden;
+    }
+    .apk-shell {
+      width: 100%;
+      max-width: 420px;
+      height: 100%;
+      min-height: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .url-bar-wrap { padding: 12px 16px; display: flex; gap: 8px; flex-shrink: 0; }
+    .url-input {
+      flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 14px; color: var(--text); font-size: 13px;
+      outline: none; transition: border-color 0.2s;
+    }
+    .url-input:focus { border-color: var(--accent); }
+    .url-input::placeholder { color: var(--text-muted); }
+    .play-btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 12px;
+      padding: 0 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+    .play-btn:active { transform: scale(0.96); }
+    .player-section { padding: 0 16px; flex-shrink: 0; }
+    .player-wrapper {
+      position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000;
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+    }
+    .player-wrapper iframe { width: 100%; height: 100%; border: none; display: block; }
+    .player-placeholder {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px; color: var(--text-muted);
+      font-size: 13px; background: radial-gradient(circle at center, #16161c 0%, #0a0a0c 100%);
+      text-align: center; padding: 12px;
+    }
+    .player-placeholder svg { width: 36px; height: 36px; opacity: 0.6; }
+    .list-header {
+      padding: 16px 16px 8px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;
+      letter-spacing: 0.6px; flex-shrink: 0;
+    }
+    .list-tools { display: flex; align-items: center; gap: 10px; }
+    .refresh-btn {
+      border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+      color: var(--text-muted); font-size: 14px; width: 28px; height: 26px;
+    }
+    .video-list {
+      flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch; padding: 4px 16px 20px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .video-list::-webkit-scrollbar { width: 4px; }
+    .video-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+    .video-item {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px;
+      background: var(--surface); border: 1px solid transparent; cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .video-item:active { background: var(--surface-hover); }
+    .video-item.active { border-color: var(--accent); background: rgba(255,46,76,0.08); }
+    .thumb-wrap {
+      width: 112px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden;
+      background: #000; flex-shrink: 0; position: relative;
+    }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .video-details { min-width: 0; flex: 1; text-align: left; }
+    .video-meta { margin-top: 5px; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .video-title {
+      font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--text);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .empty-list { padding: 18px 8px; text-align: center; color: var(--text-muted); font-size: 12px; }
+    .toast {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #22222a; color: #fff; font-size: 12px; padding: 8px 14px;
+      border-radius: 999px; border: 1px solid var(--border); opacity: 0;
+      pointer-events: none; transition: all 0.25s ease; z-index: 10; white-space: nowrap;
+      max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="apk-shell">
+    <div class="url-bar-wrap">
+      <input type="text" id="ytUrlInput" class="url-input"
+        placeholder="Tempel link YouTube di sini..." autocomplete="off"
+        autocapitalize="off" spellcheck="false" aria-label="Link YouTube" />
+      <button class="play-btn" id="playUrlBtn" type="button">Putar</button>
+    </div>
+
+    <section class="player-section">
+      <div class="player-wrapper" id="playerWrapper">
+        <div class="player-placeholder" id="playerPlaceholder">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          <span>Pilih video atau tempel link YouTube</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="list-header">
+      <span>Daftar Putar</span>
+      <div class="list-tools">
+        <button class="refresh-btn" id="searchBtn" type="button" aria-label="Buka pencarian YouTube">⌕</button>
+        <button class="refresh-btn" id="refreshBtn" type="button" aria-label="Muat ulang rekomendasi">↻</button>
+        <span id="videoCount">0 video</span>
+      </div>
+    </div>
+    <div class="video-list" id="videoList"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    "use strict";
+    const defaultVideos = [
+      { id: "LXb3EKWsInQ", title: "Costa Rica in 4K 60fps HDR" },
+      { id: "aqz-KE-bpKQ", title: "Big Buck Bunny 60fps 4K" },
+      { id: "BHACKCNDMW8", title: "Relaxing Nature & Waterfall Ambience" },
+      { id: "ysz5S6PUM-U", title: "YouTube Embed Test Clip" }
+    ];
+
+    function cleanMetadata(value) {
+      const text = String(value ?? "").trim();
+      return /^(null|undefined)$/i.test(text) ? "" : text.slice(0, 180);
+    }
+
+    function normalizeVideo(video, custom = false) {
+      const duration = cleanMetadata(video.duration);
+      return {
+        id: String(video.id),
+        title: cleanMetadata(video.title) || ("Video (" + video.id + ")"),
+        channel: cleanMetadata(video.channel),
+        duration: /^(?:\d+:)?\d{1,2}:\d{2}$/.test(duration) ? duration : "",
+        custom: custom === true
+      };
+    }
+
+    function readStoredVideos() {
+      try {
+        const stored = JSON.parse(localStorage.getItem("aryanzz_tube_videos") || "null");
+        if (Array.isArray(stored)) {
+          const valid = stored.filter((video) => video && isValidVideoId(video.id)).slice(0, 100).map((video) => normalizeVideo(video, video.custom));
+          if (valid.length) return valid;
+        }
+      } catch (error) {}
+      return defaultVideos.slice();
+    }
+
+    let videos = readStoredVideos();
+    let currentVideoId = null;
+    let requestingMoreVideos = false;
+    const videoListEl = document.getElementById("videoList");
+    const videoCountEl = document.getElementById("videoCount");
+    const playerWrapper = document.getElementById("playerWrapper");
+    const ytUrlInput = document.getElementById("ytUrlInput");
+    const playUrlBtn = document.getElementById("playUrlBtn");
+    const toastEl = document.getElementById("toast");
+
+    function persistVideos() {
+      try { localStorage.setItem("aryanzz_tube_videos", JSON.stringify(videos.slice(0, 100))); } catch (error) {}
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add("show");
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => toastEl.classList.remove("show"), 2500);
+    }
+
+    function isValidVideoId(value) {
+      return /^[a-zA-Z0-9_-]{11}$/.test(String(value || ""));
+    }
+
+    function extractYouTubeId(value) {
+      if (!value) return null;
+      const trimmed = String(value).trim();
+      if (isValidVideoId(trimmed)) return trimmed;
+      let parsed;
+      try { parsed = new URL(trimmed); } catch (error) { return null; }
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+      let id = "";
+      if (host === "youtu.be") {
+        id = parsed.pathname.split("/").filter(Boolean)[0] || "";
+      } else if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com") {
+        id = parsed.searchParams.get("v") || "";
+        if (!id) {
+          const match = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/);
+          id = match ? match[1] : "";
+        }
+      }
+      return isValidVideoId(id) ? id : null;
+    }
+
+    function playVideo(videoId) {
+      if (!isValidVideoId(videoId)) {
+        showToast("ID video YouTube tidak valid");
+        return;
+      }
+      currentVideoId = videoId;
+      const origin = window.location.origin && window.location.origin !== "null"
+        ? window.location.origin : "https://aryanzz-donwloader.aryanz.workers.dev";
+      const iframe = document.createElement("iframe");
+      iframe.title = "Pemutar video YouTube";
+      iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(videoId)
+        + "?autoplay=1&rel=0&iv_load_policy=3&playsinline=1&controls=1&enablejsapi=1&origin="
+        + encodeURIComponent(origin);
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      iframe.allowFullscreen = true;
+      playerWrapper.replaceChildren(iframe);
+      renderList();
+    }
+
+    function requestMoreVideos() {
+      if (requestingMoreVideos) return;
+      requestingMoreVideos = true;
+      window.location.href = "aryanzztube://load-more";
+    }
+
+    function renderList() {
+      videoCountEl.textContent = videos.length + " video";
+      videoListEl.replaceChildren();
+      if (!videos.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-list";
+        empty.textContent = "Belum ada video. Tempel link YouTube untuk mulai.";
+        videoListEl.appendChild(empty);
+        return;
+      }
+      videos.forEach((video) => {
+        if (!isValidVideoId(video.id)) return;
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "video-item" + (video.id === currentVideoId ? " active" : "");
+        item.setAttribute("aria-label", "Putar " + String(video.title || "Video"));
+        const thumbWrap = document.createElement("span");
+        thumbWrap.className = "thumb-wrap";
+        const image = document.createElement("img");
+        image.src = "https://i.ytimg.com/vi/" + encodeURIComponent(video.id) + "/hqdefault.jpg";
+        image.alt = "";
+        image.loading = "lazy";
+        thumbWrap.appendChild(image);
+        const title = document.createElement("span");
+        title.className = "video-title";
+        title.textContent = String(video.title || "Video");
+        const details = document.createElement("span");
+        details.className = "video-details";
+        details.appendChild(title);
+        const metadata = [video.channel, video.duration].filter(Boolean).join(" · ");
+        if (metadata) {
+          const meta = document.createElement("span");
+          meta.className = "video-meta";
+          meta.style.display = "block";
+          meta.textContent = metadata;
+          details.appendChild(meta);
+        }
+        item.appendChild(thumbWrap);
+        item.appendChild(details);
+        item.addEventListener("click", () => playVideo(video.id));
+        videoListEl.appendChild(item);
+      });
+    }
+
+    videoListEl.addEventListener("scroll", () => {
+      if (videoListEl.scrollTop + videoListEl.clientHeight >= videoListEl.scrollHeight - 96) {
+        requestMoreVideos();
+      }
+    });
+
+    window.setMoreLoading = function (loading) {
+      requestingMoreVideos = Boolean(loading);
+    };
+
+    window.setVideos = function (items) {
+      const previousScrollTop = videoListEl.scrollTop;
+      const customVideos = videos.filter((video) => video && video.custom === true && isValidVideoId(video.id));
+      const customIds = new Set(customVideos.map(video => video.id));
+      const appVideos = Array.isArray(items) ? items.filter((video) => video && isValidVideoId(video.id)).map((video) => normalizeVideo(video, customIds.has(video.id))) : [];
+      // Native Home sends an empty list during cold start or provider failures.
+      // Keep the last good list and the currently playing iframe intact.
+      if (!appVideos.length) {
+        requestingMoreVideos = false;
+        return;
+      }
+      const playingVideo = videos.find(video => video.id === currentVideoId);
+      const merged = [];
+      const seen = new Set();
+      appVideos.concat(customVideos, playingVideo ? [playingVideo] : []).forEach((video) => {
+        if (!seen.has(video.id)) { seen.add(video.id); merged.push(video); }
+      });
+      videos = merged.length ? merged : (customVideos.length ? customVideos : defaultVideos.slice());
+      persistVideos();
+      renderList();
+      videoListEl.scrollTop = previousScrollTop;
+      requestingMoreVideos = false;
+      // Feed refreshes must never replace the active iframe.
+    };
+
+    playUrlBtn.addEventListener("click", () => {
+      const id = extractYouTubeId(ytUrlInput.value);
+      if (!id) { showToast("Link YouTube tidak valid"); return; }
+      if (!videos.some((video) => video.id === id)) {
+        videos.unshift({ id: id, title: "Video (" + id + ")", custom: true });
+        persistVideos();
+      }
+      playVideo(id);
+      ytUrlInput.value = "";
+      showToast("Memutar video...");
+    });
+
+    ytUrlInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        playUrlBtn.click();
+      }
+    });
+
+    document.getElementById("searchBtn").addEventListener("click", () => {
+      window.location.href = "aryanzztube://search";
+    });
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      window.location.href = "aryanzztube://refresh";
+    });
+
+    renderList();
+    window.setTimeout(() => {
+      if (window.AryanzzTubeReady) window.AryanzzTubeReady();
+    }, 0);
+  </script>
+</body>
+</html>

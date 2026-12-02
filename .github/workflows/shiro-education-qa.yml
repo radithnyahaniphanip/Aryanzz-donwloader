@@ -1,0 +1,42 @@
+name: Shiro Education QA
+on:
+  push:
+    branches: [feat/shiro-education-validation-20261202]
+  pull_request:
+    branches: [main, fix/aryanzz-tube-private-clean-player-20261130]
+    paths:
+      - 'src/ai-study-verification.js'
+      - 'src/ai-tajwid-text.js'
+      - 'src/ai-auto-web.js'
+      - 'src/ai-studio.js'
+      - 'src/aryanzz-provider-router.js'
+      - 'tests/ai-study-verification-regression.mjs'
+      - '.github/workflows/shiro-education-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shiro-education-qa-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  education-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Check learning and verification modules
+        run: |
+          node --check src/ai-study-verification.js
+          node --check src/ai-tajwid-text.js
+          node --check src/ai-auto-web.js
+          node --check src/ai-studio.js
+      - name: Verify education, religion, tajwid and provider routing
+        run: node tests/ai-study-verification-regression.mjs
+      - name: Verify current-source lookup behavior
+        run: node tests/ai-auto-web-smoke.mjs
+      - name: Verify math regression
+        run: node tests/ai-math-fast-rich-regression.mjs

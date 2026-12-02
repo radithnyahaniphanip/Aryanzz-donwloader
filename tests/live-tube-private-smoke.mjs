@@ -1,37 +1,46 @@
 import assert from "node:assert/strict";
 
-const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/$/,"");
-const request=(path,init={})=>fetch(base+path,{cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(15000),...init});
-
-for(const path of ["/youtube-app.html","/youtube-app","/youtube-app/"]){
-  const response=await request(path);
-  assert.equal(response.status,404,"Private Tube landing route must remain unavailable: "+path);
-  assert.equal(response.headers.get("location"),null,"Private Tube route must not redirect to a public landing page: "+path);
+const base = String(process.env.WORKER_URL || "https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/$/, "");
+async function request(path, method = "GET") {
+  return fetch(new URL(path, base), { method, redirect: "manual", cache: "no-store" });
 }
-console.log("✔ All ARYANZZ Tube landing-page aliases return 404 without redirects.");
 
-const apk=await request("/api/tube/apk");
-assert.equal(apk.status,404,"Public APK proxy must remain disabled");
-const apkData=await apk.json();
-assert.equal(apkData.available,false);
-assert.equal(apkData.reason,"private_development");
+const landing = await request("/youtube-app.html");
+assert.equal(landing.status, 200, "The homepage Tube shortcut must open its maintenance notice");
+assert.match(landing.headers.get("content-type") || "", /text\/html/i);
+assert.match(landing.headers.get("x-robots-tag") || "", /noindex/i);
+const html = await landing.text();
+assert.match(html, /Rilis APK baru belum tersedia/i);
+assert.match(html, /id="downloadApk" hidden/);
+assert.doesNotMatch(html, /href="\/api\/tube\/apk|github\.com\/.*releases\/download/i);
 
+for (const path of ["/youtube-app", "/youtube-app/"]) {
+  const response = await request(path);
+  assert.equal(response.status, 302, path + " must redirect to the maintenance notice");
+  assert.equal(new URL(response.headers.get("location"), base).pathname, "/youtube-app.html");
+  const target = await request(new URL(response.headers.get("location"), base).pathname);
+  assert.equal(target.status, 200, "Tube alias must resolve in exactly one redirect, not a loop");
+  assert.match(target.headers.get("x-robots-tag") || "", /noindex/i);
+}
+
+const noticeHead = await request("/youtube-app.html", "HEAD");
+assert.equal(noticeHead.status, 200);
+assert.match(noticeHead.headers.get("x-robots-tag") || "", /noindex/i);
+const publicMode=process.env.TUBE_EXPECT_PUBLIC==="true";
 const update=await request("/api/tube/update");
-assert.equal(update.status,200,"Update endpoint should respond with a safe unavailable status");
-const updateData=await update.json();
-assert.equal(updateData.available,false,"Public update manifest must never advertise an APK during private development");
-assert.equal(updateData.reason,"private_development");
-
-for(const path of ["/youtube-app.html","/youtube-app","/api/tube/apk","/api/tube/update"]){
-  const response=await request(path,{method:"HEAD"});
-  assert.ok(response.status===404||response.status===200,"Unexpected HEAD status for private Tube route: "+path);
-  if(path==="/api/tube/update")assert.equal(response.status,200);
-  else assert.equal(response.status,404);
+assert.equal(update.status,200);
+const body=await update.json();
+if(!publicMode){
+ assert.equal(body.available,false);assert.equal(body.reason,"private_development");
+ const apk=await request("/api/tube/apk");assert.equal(apk.status,404);assert.equal((await apk.json()).reason,"private_development");
+ assert.equal((await request("/api/tube/apk","HEAD")).status,404);
+}else if(body.available===true){
+ assert.ok(Number.isSafeInteger(body.versionCode)&&body.versionCode>=1103);
+ assert.match(body.sha256,/^[a-f0-9]{64}$/);
+ const link=new URL(body.downloadUrl);
+ assert.equal(link.origin,new URL(base).origin);assert.equal(link.pathname,"/api/tube/apk");assert.equal(link.searchParams.get("version"),String(body.versionCode));
+ const apk=await request(link.pathname+link.search,"HEAD");assert.equal(apk.status,200);assert.match(apk.headers.get("content-type")||"",/android.package-archive/);
+}else{
+ assert.equal(body.reason,"no_stable_release");assert.equal((await request("/api/tube/apk","HEAD")).status,404);
 }
-
-const robots=await request("/robots.txt");
-assert.equal(robots.status,200);
-const robotsText=await robots.text();
-assert.match(robotsText,/Disallow: \/youtube-app(?:\.html)?/);
-assert.match(robotsText,/Disallow: \/api\//);
-console.log("✔ APK, update manifest, HEAD routes and crawler exclusions confirm Tube remains private.");
+console.log("ARYANZZ Tube release page and verified distribution PASS",publicMode?"production":"preview");

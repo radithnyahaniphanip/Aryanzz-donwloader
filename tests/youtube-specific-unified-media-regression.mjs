@@ -18,8 +18,10 @@ assert.equal(temporary.status,502);
 assert.equal(temporary.code,"YOUTUBE_METADATA_UNAVAILABLE");
 const ui=read("public/downloader.js");
 assert.ok(ui.includes("YOUTUBE_SERVER_VERIFICATION_REQUIRED"));
-assert.ok(ui.includes("Memeriksa kualitas…")&&ui.includes("Kualitas belum tersedia"),
- "No blank quality dropdown when provider returns zero files");
+assert.ok(ui.includes("if(!hasAnyFormat&&!imageGallery)")&&
+ ui.includes("Tautan YouTube dikenali, tetapi sumber belum menyediakan file MP4 yang dapat diverifikasi.")&&
+ ui.includes("Pilihan unduhan hanya muncul jika sumber menyediakan format yang benar-benar dapat diakses."),
+ "No blank quality dropdown when provider returns zero files; show the honest empty state and official playback.");
 assert.ok(!ui.includes('?"YouTube membatasi video ini; resolusi HD tidak bisa dipastikan dari sumber publik."'),
  "Do not blame the user's video for server-side bot checks");
 const html=read("public/index.html");

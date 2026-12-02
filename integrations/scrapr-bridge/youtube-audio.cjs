@@ -81,6 +81,12 @@ function createYoutubeAudioService(options={}){
     });
   }
   async function process(job){
+    // A queued YouTube job may have been accepted before another job opened the circuit.
+    if(!job.sourceUrl&&now()<youtubeVerificationBlockedUntil){
+      const issue=verificationCooldownIssue();
+      job.status="failed";job.code=issue.code;job.retryAfterSeconds=issue.retryAfterSeconds;job.error=issue.error;
+      return;
+    }
     active++;job.status="processing";job.progress=2;
     try{
       fs.mkdirSync(ROOT,{recursive:true,mode:0o700});
@@ -107,7 +113,15 @@ function createYoutubeAudioService(options={}){
         youtubeVerificationBlockedUntil=now()+90_000;
         const issue=verificationCooldownIssue();
         job.code=issue.code;job.retryAfterSeconds=issue.retryAfterSeconds;job.error=issue.error;
-      }else job.error=message.slice(0,220);
+      }else if(/private|members.only|age.restrict|login required|not available in your country|sign in to confirm your age/i.test(message)){
+        job.code="AUDIO_SOURCE_RESTRICTED";job.error="Sumber audio memerlukan izin atau memiliki pembatasan akses. Gunakan opsi resmi dari penyedia.";
+      }else if(/(?:http(?:s)? error|http)\s*429|too many requests|rate.?limit/i.test(message)){
+        job.code="AUDIO_RATE_LIMITED";job.retryAfterSeconds=300;job.error="Penyedia membatasi permintaan audio. Tunggu sebelum mencoba kembali.";
+      }else if(/(?:http(?:s)? error|http)\s*403|403\s*forbidden/i.test(message)){
+        job.code="AUDIO_ACCESS_DENIED";job.error="Penyedia menolak akses audio dari server. Gunakan opsi unduhan resmi.";
+      }else{
+        job.code="AUDIO_CONVERSION_FAILED";job.error="Server belum menghasilkan MP3 yang valid. Coba lagi setelah jeda.";
+      }
       job.status="failed";try{if(job.dir)fs.rmSync(job.dir,{force:true,recursive:true})}catch{}
     }finally{active--}
   }
@@ -123,6 +137,7 @@ function createYoutubeAudioService(options={}){
     if((pathname==="/youtube/audio/jobs"||pathname==="/public/audio/jobs")&&req.method==="POST"){
       if(!limited(req,true))return fail(res,429,"Terlalu banyak permintaan MP3.");
       let body;try{body=await readBody(req)}catch{return fail(res,400,"Data MP3 tidak valid.")}
+      if(!body||typeof body!=="object"||Array.isArray(body))return fail(res,400,"Data MP3 tidak valid.");
       const publicSource=pathname==="/public/audio/jobs"?validatedPublicAudioUrl(body.sourceUrl):null;
       if((pathname==="/public/audio/jobs"?!publicSource:!audioValidId(body.videoId))||!RATES.has(Number(body.bitrate)))
         return fail(res,400,"Tautan audio publik atau bitrate MP3 tidak valid. Sumber streaming terlindungi tidak dapat diproses.");
@@ -154,10 +169,11 @@ function createYoutubeAudioService(options={}){
       let start=0,end=size-1,status=200;
       const range=String(req.headers.range||"");
       if(range){
-        const m=/^bytes=(\d+)-(\d*)$/.exec(range);
-        if(!m)return fail(res,416,"Rentang data tidak valid.");
-        start=Number(m[1]);end=m[2]?Number(m[2]):end;
-        if(start<0||end<start||end>=size)return fail(res,416,"Rentang data di luar file.");
+        const m=/^bytes=(\d*)-(\d*)$/.exec(range);
+        if(!m||(!m[1]&&!m[2]))return send(res,416,{ok:false,error:"Rentang data tidak valid."},{"content-range":"bytes */"+size});
+        if(!m[1]){const suffix=Number(m[2]);if(!Number.isSafeInteger(suffix)||suffix<=0)return send(res,416,{ok:false,error:"Rentang tidak valid."},{"content-range":"bytes */"+size});start=Math.max(0,size-suffix);}
+        else{start=Number(m[1]);end=m[2]?Math.min(Number(m[2]),size-1):end;}
+        if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start)return send(res,416,{ok:false,error:"Rentang data di luar file."},{"content-range":"bytes */"+size});
         status=206;
       }
       const headers={"content-type":"audio/mpeg","content-disposition":(url.searchParams.get("inline")==="1"?"inline":"attachment")+"; filename*=UTF-8''"+encodeURIComponent(titleSafe(job.title)+".mp3"),

@@ -5,6 +5,7 @@ const root = "integrations/aryanzz-tube/";
 const manifest = fs.readFileSync(root + "app/src/main/AndroidManifest.xml", "utf8");
 const gradle = fs.readFileSync(root + "app/build.gradle", "utf8");
 const app = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/MainActivity.java", "utf8");
+const homePlayer = fs.readFileSync(root + "app/src/main/assets/tube-home-player.html", "utf8");
 const appIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
 const notificationIcon = fs.readFileSync(root + "app/src/main/res/drawable/ic_notification.xml", "utf8");
 const player = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/PlayerActivity.java", "utf8");
@@ -15,8 +16,6 @@ const donghuaSchedule = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tu
 const watchPartyActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/WatchPartyActivity.java", "utf8");
 const membershipStore = fs.readFileSync("src/membership-store.js", "utf8");
 const channelActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ChannelActivity.java", "utf8");
-const shiroActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ShiroActivity.java", "utf8");
-const navigation = fs.readFileSync("public/workspace-navigation.js", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
 const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
@@ -69,25 +68,15 @@ for (const setting of ["theme", "background", "accent", "avatar_frame", "avatar_
   "design_effect", "design_speed_tenths", "design_intensity", "motion_enabled", "design_enabled"]) {
   assert.ok(app.includes('"' + setting + '"'), "Missing personalization setting: " + setting);
 }
-assert.ok(manifest.includes('android:name=".ShiroActivity"') && manifest.includes('android:exported="false"'),
-  "Shiro must remain a non-exported internal app screen");
-assert.ok(app.includes('addHubTile(first, "✦", "Shiro AI"') && app.includes("ShiroActivity.class"),
-  "Tube settings hub must provide a direct Shiro AI entry");
-assert.ok(shiroActivity.includes('"/?open=shiro"') && shiroActivity.includes("setJavaScriptEnabled(true)")
-  && shiroActivity.includes("setDomStorageEnabled(true)"),
-  "In-app Shiro screen must open the website AI workspace with required web capabilities");
-assert.ok(shiroActivity.includes("MIXED_CONTENT_NEVER_ALLOW")
-  && shiroActivity.includes('HOST.equalsIgnoreCase(uri.getHost())')
-  && shiroActivity.includes("setAcceptThirdPartyCookies(webView, false)"),
-  "Shiro WebView must restrict navigation to the official HTTPS origin and block third-party cookies");
-assert.ok(shiroActivity.includes("onShowFileChooser") && shiroActivity.includes("ACTION_VIEW"),
-  "Shiro WebView must support user-selected attachments and open external links outside the app");
-assert.ok(navigation.includes('get("open")==="shiro"') && navigation.includes('showPanel("aiStudio")'),
-  "Website must open the Shiro AI panel from the app deep link");
+assert.ok(!manifest.includes(".ShiroActivity") && !app.includes("ShiroActivity") && !app.includes("Shiro AI"),
+  "ARYANZZ Tube must contain no Shiro AI screen, menu, or integration");
 assert.ok(app.includes("hideKeyboard(donghuaSearchInput)") && app.includes("mainScroll.post(() -> mainScroll.scrollTo(0, 0))"), "Donghua search must close its own IME and changed tabs must reset scroll position for reliable Back navigation.");
-assert.ok(emulatorSmoke.includes("deadline = time.time() + 2.5") && emulatorSmoke.includes('repr(visible_texts()[:80])'), "Emulator Back checks must wait for navigation transitions and report the visible screen on failure.");
-assert.ok(privacy.includes("Shiro AI") && privacy.includes("cookie pihak ketiga tidak diaktifkan") && privacy.includes("Foto profil Shiro"),
-  "Tube privacy policy must disclose Shiro AI and local avatar handling.");
+assert.ok(emulatorSmoke.includes('if has_visible_text(value) or home_screen_ready():')
+  && emulatorSmoke.includes('if value == "Daftar Putar" and has_visible_text("Beranda"):')
+  && emulatorSmoke.includes("deadline = time.time() + 15")
+  && emulatorSmoke.includes('repr(visible_texts()[:80])'), "Emulator Back checks must verify visible content and use the Home control before returning from secondary tabs.");
+assert.ok(!privacy.includes("Shiro AI") && privacy.includes("Ketentuan Layanan YouTube"),
+  "Tube privacy policy must not describe a removed Shiro integration and must retain official YouTube terms.");
 assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES"));
 assert.ok(manifest.includes("androidx.core.content.FileProvider") && manifest.includes("@xml/file_paths"));
 assert.ok(gradle.includes("GITHUB_RUN_NUMBER"), "CI builds must have increasing version codes");
@@ -99,11 +88,15 @@ assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(gradle.includes('storeType "JKS"'), "Release signing must explicitly use the JKS upload keystore format");
 assert.ok(!workflow.includes("ANDROID_I_WANT_MY_TCG") && workflow.includes("disable-linux-hw-accel: false") && workflow.includes("emulator-boot-timeout: 360"), "CI emulator must use host hardware acceleration and a longer boot window");
-assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI must publish a signed build with an explicit QA warning if the hosted emulator is unavailable");
+assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI records emulator diagnostics without claiming a public release");
+assert.ok(workflow.includes("Require successful emulator QA before approval") && workflow.includes("APK is not release-ready."), "Emulator failures must cause the final approval gate to fail");
+assert.ok(workflow.includes("if: github.event_name == 'pull_request' && !cancelled()"), "Preview checks must not be skipped solely because emulator QA failed");
 assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.indexOf("Publish signed APK for in-app updates"), "A production APK must pass emulator launch QA before it is published");
 assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
-assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "APK artifact must upload before emulator QA");
-assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed main builds must publish releases for the updater");
+assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "Private-repository APK artifacts are staged before emulator QA");
+assert.ok(workflow.includes("if: github.event.repository.private == true"), "APK artifacts must not be uploaded from a public repository");
+assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed APK publishing remains available only behind explicit release gates");
+assert.ok(workflow.includes("confirm_public_release") && workflow.includes("inputs.confirm_public_release == true"), "Public APK release requires an explicit manual confirmation");
 assert.ok(workflow.includes("pull_request:") && workflow.includes("branches: [main]"), "Tube Android checks must run for pull requests to main");
 assert.ok(workflow.includes("Require stable signing for main branch"), "Main-branch production builds must refuse ephemeral debug signing");
 assert.ok(workflow.includes("steps.emulator_qa.outcome == 'success'"), "Production APK publication must wait for successful emulator QA");
@@ -141,7 +134,12 @@ assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl
   && app.includes("boolean legacyRelease"),
   "In-app updates must prefer the official ARYANZZ download proxy while retaining a legacy release fallback");
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
-assert.ok(worker.includes('url.pathname==="/api/tube/update"') && worker.includes('url.pathname==="/api/tube/apk"') && worker.includes("downloadUrl:apkProxyUrl") && worker.includes("/releases/latest") && worker.includes("/releases.atom") && worker.includes("application/atom+xml"), "Worker must expose the update manifest and same-origin APK download proxy");
+assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
+  && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
+  && worker.includes('if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic)')
+  && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic)')
+  && worker.includes('reason:"private_development"'),
+  "Worker must serve the maintenance page and keep APK/update endpoints private");
 assert.ok(worker.includes('accept:"text/html"') && worker.includes('releases/download/aryanzz-tube-') && worker.includes('pageResponse.url') && worker.includes('method:"HEAD"') && worker.includes("assetResponse.ok"), "Update manifest must resolve and verify the latest published APK from GitHub release pages when the REST API is rate-limited");
 assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release"'), "A transient GitHub API 404 must not incorrectly tell installed apps that no stable APK exists");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
@@ -149,6 +147,19 @@ assert.ok(app.includes('PUBLIC_SEARCH_URL = "https://aryanzz-donwloader.aryanz.w
 assert.ok(app.includes("private JSONObject postJson(") && app.includes("private List<Video> parsePublicSearchVideos("), "Native Tube must POST to the public search API and parse its results");
 assert.ok(app.includes('searchPublicVideosPage(query, "")') && app.includes("parsedVideos = parsePublicSearchVideos(response);"), "Unified search must query paginated public YouTube results without requiring a Google login or embedded API key");
 assert.ok(app.includes('searchPublicVideos("video populer Indonesia")'), "Home must load public video recommendations without requiring login");
+assert.ok(app.includes("final int requestToken = ++searchRequestToken;")
+  && (app.match(/requestToken != searchRequestToken \|\| !query.equals\(activeSearchQuery\)/g) || []).length === 2
+  && app.includes("else if (!searchPaginationFailed) loadMoreSearchResults();")
+  && app.includes("Coba muat hasil lagi"), "Search requests must reject stale generations and stop automatic retries after pagination errors");
+assert.ok(app.includes("final int requestToken = ++shortsRequestToken;")
+  && app.includes("if (requestToken != shortsRequestToken) return;")
+  && app.includes("if (requestToken != shortsRequestToken || !pageToken.equals(shortsContinuation)) return;"),
+  "Shorts refresh and performance settings must invalidate old first-page and continuation responses");
+assert.ok(app.includes("final String requestedType = donghuaType;")
+  && app.includes("final String requestedSort = donghuaSort;")
+  && app.includes("for (DonghuaItem item : parsed) if (seen.add(item.id)) donghuaItems.add(item);")
+  && app.includes("donghuaError.isEmpty() ? \"Muat lainnya\" : \"Coba muat lagi\""),
+  "Catalogue requests must snapshot filters, deduplicate items and expose retry after page errors");
 const nativeSearchStart = app.indexOf("private void runSearch(String query)");
 const nativeSearchEnd = app.indexOf("private void loadPopular()", nativeSearchStart);
 assert.ok(nativeSearchStart >= 0 && nativeSearchEnd > nativeSearchStart, "Native search flow must exist");
@@ -159,12 +170,12 @@ assert.ok(app.includes("final int batchSize = 15") && app.includes("start += bat
 assert.ok(app.includes('item.opt("durationSeconds")') && app.includes('item.opt("lengthSeconds")'), "Public search duration parsing must accept alternate seconds fields");
 assert.ok(app.includes('"null".equalsIgnoreCase(storedDuration)') && app.includes('"undefined".equalsIgnoreCase(storedDuration)'), "Saved video cards must never display literal null or undefined duration labels");
 assert.ok(app.includes("seconds <= 86400") && app.includes("parseDurationSeconds(item.optString(\"duration\", \"\"))"), "Metadata fallback must validate and normalize seconds before formatting");
-assert.ok(app.includes('sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
-  && app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
+assert.ok(app.includes('sectionTitle("Hasil pencarian", activeSearchQuery)')
   && app.includes("SwipeRefreshLayout") && app.includes("refreshHomeFeed()")
   && app.includes("homeRequestToken") && app.includes("scrollY + view.getHeight()")
+  && app.includes("loadHomeFeedPage(true)") && app.includes("homeFallbackVideosJson()")
   && !app.includes('action("Muat ulang beranda"'),
-  "Home must retain a long-form paginated feed and use vertical infinite scroll plus pull-to-refresh");
+  "Home must retain its long-form feed and refresh/pagination pipeline while displaying the temporary player-first layout");
 assert.ok(app.includes("private void addVideoGrid(List<Video> list)") && app.includes("private void addHomeVideoList(List<Video> list)")
   && app.includes("private void addFeaturedVideo(Video video)") && !app.includes("PILIHAN ARYANZZ")
   && !app.includes("durationBadge"), "Home videos must use clean full-width thumbnails without ARYANZZ badges or overlay clutter");
@@ -185,22 +196,34 @@ assert.ok(!app.includes("Foto avatar dipilih dari pemilih file Android"), "Remov
 assert.ok(worker.includes('url.pathname==="/api/search"&&request.method==="POST"'), "The public search route must exist on the Worker");
 assert.ok(app.includes("homeVideos") && app.includes("searchLoading") && app.includes("homeLoading"), "Home feed and search state must remain independent");
 assert.ok(app.includes('response.optBoolean("fallbackUsed", false)') && app.includes("HOME_FALLBACK_QUERIES[homeFallbackQueryIndex % HOME_FALLBACK_QUERIES.length]") && !app.includes("homeFallbackQueryIndex >= HOME_FALLBACK_QUERIES.length"), "Home feed must keep cycling fallback categories and avoid a fixed end to the feed");
-assert.ok(app.includes('addNavItem("home", "⌂", "Beranda")')
-  && !app.includes('addNavItem("shorts"') && !app.includes('addNavItem("donghua"')
-  && !app.includes('addNavItem("library"') && !app.includes('addNavItem("profile"')
-  && app.includes('addHubTile(navigationTop, "▣", "Shorts"')
-  && app.includes('addHubTile(navigationTop, "◈", "Katalog"')
-  && app.includes('addHubTile(navigationTop, "▤", "Simpan Video"')
-  && app.includes('addHubTile(navigationBottom, "⇩", "Video Download"')
-  && app.includes('addHubTile(navigationBottom, "◉", "Profil"')
-  && app.includes("nav.setVisibility(View.VISIBLE)") && app.includes('private void showSettingsHub()'),
-  "Only Beranda may remain in bottom navigation; five destinations must live inside Settings");
+const tubePrimaryNavStart = app.indexOf("private void buildNav()");
+const tubePrimaryNavEnd = app.indexOf("private void showTopMenu()", tubePrimaryNavStart);
+const tubePrimaryNavCode = app.slice(tubePrimaryNavStart, tubePrimaryNavEnd);
+const tubeSettingsMenuStart = app.indexOf("private void showSettings()");
+const tubeSettingsMenuEnd = app.indexOf("private void showModePreview", tubeSettingsMenuStart);
+const tubeSettingsMenuCode = app.slice(tubeSettingsMenuStart, tubeSettingsMenuEnd);
+assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), () -> nav.performClick())')
+  && tubePrimaryNavCode.includes('nav.setContentDescription("Beranda")')
+  && tubePrimaryNavCode.includes('nav.setOnClickListener(v -> openHome())')
+  && tubePrimaryNavCode.includes('homeButton.setContentDescription("Beranda")')
+  && !tubePrimaryNavCode.includes("addNavItem(")
+  && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "▤", "Koleksi"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "⇩", "Unduh"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowThree, "◉", "Profil"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowThree, "◌", "Nobar"'),
+  "Only Beranda must remain in primary navigation; secondary destinations must be reachable from Settings");
 assert.ok(!app.includes("searchDonghuaItems") && !app.includes("parsedAnime.add(new DonghuaItem(item))") && app.includes("activeSearchQuery"), "YouTube search must not mix Donghua catalogue results");
 assert.ok(app.includes('searchInput.setHint("Cari video, Shorts, atau channel YouTube…")') && app.includes('boolean showSearch = "home".equals(tab)') && app.includes('searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE)'), "The only global search bar must live on Home and stay hidden on Profile and Donghua");
 assert.ok(app.includes("private void bindSearchInput(EditText input, Runnable submit)") && app.includes("input.setOnKeyListener") &&
   (app.match(/bindSearchInput\(/g) || []).length >= 3,
   "Home and Donghua search fields must support both IME Search and Enter key submission");
 assert.ok(app.includes('searchIcon.setContentDescription("Jalankan pencarian YouTube")') && app.includes("searchIcon.setOnClickListener(v -> submitSearch())"), "The Home search icon must submit the query without a separate Cari button");
+assert.ok(app.includes('searchRow.getVisibility() == View.VISIBLE') && app.includes('hideSoftInputFromWindow(searchInput.getWindowToken(), 0)')
+  && app.includes('searchRow.setVisibility(View.GONE)'),
+  "Back must close the optional Home title-search field and keyboard before exiting the app");
 assert.ok(!app.includes("channelHub") && !app.includes("channelhub") && app.includes("searchPublicChannelsPage(query") && app.includes("addChannelList(channelResults)"), "Channel discovery must exist only inside the unified Home search, not a separate Channel menu");
 assert.ok(app.includes('donghuaSearchIcon.setContentDescription("Jalankan pencarian katalog")') && app.includes("donghuaSearchIcon.setOnClickListener(v -> submitDonghuaSearch())"), "The Donghua search icon must submit the query without a separate Cari button");
 assert.ok(app.includes('private String donghuaSort = "POPULARITY_DESC"')
@@ -208,7 +231,7 @@ assert.ok(app.includes('private String donghuaSort = "POPULARITY_DESC"')
   && app.includes('{"Trending", "TRENDING_DESC"}')
   && app.includes('{"Terbaru", "START_DATE_DESC"}')
   && app.includes('{"Update", "UPDATED_AT_DESC"}')
-  && app.includes('endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8")'),
+  && app.includes('endpoint += "&sort=" + URLEncoder.encode(requestedSort, "UTF-8")'),
   "Anime and Donghua catalogs must expose source-backed popularity, trending, newest and update sorting");
 
 const homeStart = app.indexOf("private void showHome()");
@@ -218,7 +241,55 @@ const searchStart = app.indexOf("private void runSearch(String query)");
 const searchEnd = app.indexOf("private void loadPopular()", searchStart);
 const searchCode = app.slice(searchStart, searchEnd);
 assert.ok(homeStart >= 0 && homeEnd > homeStart && !homeCode.includes("donghuaItems") && !homeCode.includes("loadDonghuaCatalog"), "Home feed must not display or fetch Donghua catalogue cards");
-assert.ok(homeCode.includes("if (!homeVideos.isEmpty())") && !homeCode.includes("shortsVideos") && !homeCode.includes("addShortsCarousel"), "Home must remain long-form only even when its feed is empty");
+assert.ok(homeCode.includes("addHomeFallbackWebView()") && !homeCode.includes("addFeaturedVideo(")
+  && !homeCode.includes("addHomeVideoList(") && !homeCode.includes("shortsVideos")
+  && !homeCode.includes("addShortsCarousel"),
+  "During the update, Home must use the simple inline player and playlist as its primary surface");
+assert.ok(app.includes("private void addHomeFallbackWebView()") && app.includes("readHomePlayerAsset()")
+  && app.includes("loadDataWithBaseURL(") && app.includes("clearHomeFallbackWebView()")
+  && app.includes("homeFallbackVideosJson()") && app.includes("private void syncHomeFallbackVideos()")
+  && app.includes("homeFallbackWebView.evaluateJavascript(script, null)")
+  && app.includes("syncHomeFallbackVideos();"),
+  "The fallback HTML must load as a local app asset, receive native feed updates without rebuilding the playing WebView, and be cleaned up when leaving Home");
+assert.ok(app.includes('"aryanzztube".equalsIgnoreCase(uri.getScheme())')
+  && app.includes('"refresh".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::refreshHomeFeed")
+  && app.includes('"load-more".equalsIgnoreCase(uri.getHost())') && app.includes("MainActivity.this::requestHomeFallbackMore")
+  && app.includes('"search".equalsIgnoreCase(uri.getHost())') && app.includes("searchRow.setVisibility(View.VISIBLE)"),
+  "The player refresh and infinite-scroll controls must safely route back to the native Home feed");
+assert.ok(app.includes("showHomeFallbackFullscreen") && app.includes("hideHomeFallbackFullscreen")
+  && app.includes("onShowCustomView(View view, CustomViewCallback callback)")
+  && app.includes("if (homeFallbackFullscreenView != null)"),
+  "The temporary YouTube player must support the official fullscreen callback and Android Back exit");
+assert.ok(app.includes("boolean temporaryPlayerHome = \"home\".equals(tab) && activeSearchQuery.isEmpty()")
+  && app.includes("searchRow.setVisibility(View.GONE)") && app.includes("headerDivider.setVisibility(View.GONE)"),
+  "The temporary player home must hide the duplicate title-search row while retaining native app navigation");
+assert.ok(app.includes('settings.setAllowFileAccess(false)') && app.includes('settings.setAllowContentAccess(false)')
+  && app.includes('settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW)')
+  && app.includes('"aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost())'),
+  "The fallback WebView must block local-file access, mixed content and untrusted top-level navigation");
+assert.ok(homePlayer.includes('id="ytUrlInput"') && homePlayer.includes('id="playUrlBtn"')
+  && homePlayer.includes('id="playerWrapper"') && homePlayer.includes('id="videoList"')
+  && homePlayer.includes('id="refreshBtn"') && homePlayer.includes('id="searchBtn"')
+  && homePlayer.includes("https://www.youtube.com/embed/")
+  && homePlayer.includes("localStorage") && homePlayer.includes("window.setVideos = function (items)")
+  && homePlayer.includes("window.setMoreLoading = function (loading)")
+  && homePlayer.includes("aryanzztube://load-more") && homePlayer.includes("requestMoreVideos()")
+  && homePlayer.includes("aryanzztube://search"),
+  "The private Home fallback must provide pasted-link playback, native-feed handoff, refresh and a persistent playlist");
+assert.ok(homePlayer.includes('title.textContent = String(video.title || "Video")')
+  && !homePlayer.includes("item.innerHTML"),
+  "Playlist titles must be inserted as text to prevent stored-title HTML injection");
+assert.ok(app.includes('item.put("channel", video.channel') && app.includes('item.put("duration", parseDurationSeconds(video.duration)'),
+  "The native Home bridge must forward real channel and duration metadata");
+assert.ok(homePlayer.includes("normalizeVideo(video, customIds.has(video.id))")
+  && homePlayer.includes("if (!appVideos.length)") && homePlayer.includes("playingVideo ? [playingVideo] : []")
+  && homePlayer.includes("meta.textContent = metadata") && !homePlayer.includes("playerWrapper.innerHTML"),
+  "Home feed refresh must preserve cached recommendations, active playback, custom video identity, and safe metadata");
+assert.ok(emulatorSmoke.includes('wait_for_visible_text("Menu aplikasi", 15)'),
+  "Back from Settings-launched Shorts must verify the originating menu before returning Home");
+assert.ok(!homePlayer.includes("player-clean-mask") && !homePlayer.includes("removeBranding")
+  && !homePlayer.includes("controls=0"),
+  "The fallback must preserve official YouTube player controls and branding");
 const categoryStart = app.indexOf("private void addCategoryChips()");
 const categoryEnd = app.indexOf("\\n    private ", categoryStart);
 const categoryCode = app.slice(categoryStart, categoryEnd);
@@ -256,25 +327,53 @@ assert.ok(app.includes('private int donghuaRequestToken = 0;')
   && app.includes('if (append && (donghuaLoading || !donghuaHasMore)) return;')
   && app.includes('if (requestToken != donghuaRequestToken) return;'),
   "A fresh Donghua search must supersede an in-flight initial catalogue request");
-assert.ok(app.includes('addHubTile(first, "⚙", "Pengaturan"')
-  && app.includes('addHubTile(first, "✦", "Shiro AI"')
-  && app.includes('addHubTile(first, "◉", "Nobar"')
-  && app.includes('settingsMenuButton.setContentDescription("Pusat Pengaturan")')
-  && app.includes('tile.setContentDescription(title)'),
-  "The central hub must keep Shiro AI accessible without adding clutter to the main navigation");
-assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('else if ("hub".equals(currentTab))') && app.includes('renderTab("hub");')
-  && app.includes('private void openHome()') && app.includes('if ("home".equals(tab)) openHome();'),
-  "Back navigation must return feature pages to the central hub and Home navigation must clear active searches");
+assert.ok(tubePrimaryNavCode.includes('action("⌂  Beranda", CARD_ALT, accent(), () -> nav.performClick())')
+  && tubePrimaryNavCode.includes('nav.setContentDescription("Beranda")')
+  && tubePrimaryNavCode.includes('nav.setOnClickListener(v -> openHome())')
+  && tubePrimaryNavCode.includes('homeButton.setContentDescription("Beranda")')
+  && !tubePrimaryNavCode.includes("addNavItem(")
+  && app.includes('settingsMenuButton.setContentDescription("Pengaturan")')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "▣", "Shorts"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "▤", "Koleksi"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowTwo, "⇩", "Unduh"')
+  && tubeSettingsMenuCode.includes('addHubTile(menuRowThree, "◉", "Profil"'),
+  "Only Beranda stays in the primary bottom navigation; secondary destinations live in Settings");
+assert.ok(app.includes("int tileWidth = Math.max(dp(120), (contentWidth - gap) / 2)")
+  && app.includes("tileWidth * 16f / 9f") && app.includes("i += 2"),
+  "Shorts catalogue must use compact two-column 9:16 cards instead of full-width oversized posters");
+assert.ok(app.includes("image.setScaleType(ImageView.ScaleType.FIT_CENTER)"),
+  "Home thumbnails must preserve the full image without cropping");
+assert.ok(player.includes("controls:1") && player.includes("iv_load_policy:3")
+  && player.includes("new FrameLayout.LayoutParams(-1, videoHeight, Gravity.CENTER)")
+  && !player.includes('button("⋮", this::showMoreActions')
+  && !player.includes("private void showMoreActions()")
+  && !player.includes("webView.setOnTouchListener")
+  && animePlayer.includes("setControllerShowTimeoutMs(1800)")
+  && animePlayer.includes("AspectRatioFrameLayout.RESIZE_MODE_FIT")
+  && donghua.includes("toolbar.setVisibility(View.GONE)")
+  && donghua.includes("if (playerDetails != null) playerDetails.setVisibility(View.GONE)")
+  && donghua.includes("if (ratioRow != null) ratioRow.setVisibility(View.GONE)")
+  && donghua.includes("webContainer.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1))")
+  && donghua.includes("toolbar.setVisibility(View.GONE)"),
+  "Playback must use official controls only, center Shorts in a 9:16 viewport, hide custom player overlays and metadata, fit source ratios, and auto-hide native controls quickly");
+assert.ok(app.includes('@Override public void onBackPressed()') && app.includes('secondaryReturnTab = "home";')
+  && app.includes('private void openHome()') && tubePrimaryNavCode.includes('nav.setOnClickListener(v -> openHome())'),
+  "Back navigation must return feature pages to Home and clear active searches");
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Video panjang, Shorts, channel YouTube, Anime, Donghua, dan asisten Shiro AI dalam satu aplikasi Android"), "App Center must describe the full ARYANZZ Tube experience");
-assert.ok(appCenter.includes('href="/api/tube/apk"') && appCenter.includes('id="downloadApk"'), "App Center must keep a same-origin direct latest-APK fallback without exposing GitHub navigation");
-assert.ok(appCenter.includes('id="downloadApk"') && appCenter.includes('href="/api/tube/apk"') && appCenter.includes('fetch("/api/tube/update"') && !appCenter.includes("github.com"), "App Center must download the signed APK directly through ARYANZZ without sending users to GitHub");
-assert.ok(appCenter.includes(">↓ Unduh APK terbaru</a>") && !appCenter.includes("preview"), "App Center must label the public download as the final APK, not a preview");
-assert.ok(!appCenter.includes("/actions/workflows/aryanzz-tube-android.yml"), "App Center must never send users to the GitHub Actions workflow page");
-assert.ok(appCenter.includes('class="feature"') && appCenter.includes("Anime &amp; Donghua") && appCenter.includes("Koleksi &amp; riwayat") && appCenter.includes("Shiro AI"), "App Center must describe the real app sections including Shiro AI");
-assert.ok(!appCenter.includes("LibreTube"), "App Center must not advertise a third-party APK");
+assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Rilis APK baru belum tersedia"),"Tube page shows actual release availability");
+assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"') && !appCenter.includes('href="/api/tube/apk"') && appCenter.includes('id="downloadApk" hidden') && appCenter.includes('fetch("/api/tube/update"'),"Only show a verified released APK");
+assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
+  "Tube App Center must not advertise removed integrations or third-party APKs");
+assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
+  && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
+  && worker.includes('url.pathname==="/api/tube/apk"')
+  && worker.includes('url.pathname==="/api/tube/update"')
+  && worker.includes('reason:"private_development"')
+  && worker.includes('Disallow: /youtube-app\\n'),
+  "Worker must serve the Tube maintenance page and redirect aliases while keeping APK and update endpoints private");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
@@ -300,16 +399,47 @@ assert.ok(channelActivity.includes("private void loadChannel(String tab)") && ch
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard(")
   && donghuaSchedule.includes('putExtra("media_id"') && donghuaSchedule.includes('putExtra("catalog_type"'),
   "Schedule cards must open the selected Anime or Donghua detail by AniList ID");
-assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
+const nativeAspectMethod = animePlayer.match(/private void updatePlayerAspectRatio\(float aspectRatio\)\s*\{([\s\S]*?)\n    \}/)?.[1] || "";
+assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
+  && animePlayer.includes("updatePlayerAspectRatio(aspect)")
+  && nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, 0, 1)")
+  && !nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, playerHeight)"),
+  "Native Anime/Donghua player must preserve the full-screen container when source aspect metadata arrives");
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native YouTube player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Official YouTube episodes must use the official YouTube IFrame Player API");
+assert.ok(player.includes("CookieManager.getInstance()")
+  && player.includes("cookies.setAcceptThirdPartyCookies(webView, true)")
+  && player.includes("origin:'\" + origin + \"'"),
+  "Official YouTube playback must use its own IFrame origin and support required WebView cookies");
+assert.ok(player.includes("if (hasFocus) applyShortsImmersiveMode();")
+  && player.includes("View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN")
+  && donghua.includes("if (hasFocus && episodePage)")
+  && donghua.includes("View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION"),
+  "YouTube, Anime and Donghua players must keep Android system bars hidden after fullscreen focus changes and rotation");
 assert.ok(player.includes('root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1)')
   && player.includes('scroll.setVisibility(View.GONE)') && !player.includes("ARYANZZ  /  NOW PLAYING"),
   "Long-form video playback must be immersive and hide app chrome around the official player");
-assert.ok(animePlayer.includes("setControllerVisibilityListener") && animePlayer.includes("details.setVisibility(View.GONE)")
+assert.ok(donghua.includes("if (episodePage && !providerInspectionStarted)")
+  && donghua.includes("providerInspectionStarted = false;")
+  && donghua.includes("media.parentElement||media")
+  && donghua.includes("if (probe < 10)")
+  && donghua.includes("handleServerFailure(\"Koneksi provider gagal\")"),
+  "Anime/Donghua provider pages must be inspected after loading, keep player controls inside the media container, retry delayed embeds, and fail over when a source is unavailable");
+
+assert.ok(animePlayer.includes("setControllerShowTimeoutMs(1800)")
+  && animePlayer.includes("setControllerAutoShow(false)")
+  && animePlayer.includes("setUseArtwork(false)")
+  && animePlayer.includes("playerView.hideController()")
+  && animePlayer.includes("setControllerHideOnTouch(true)")
+  && animePlayer.includes("setShowSubtitleButton(false)")
+  && animePlayer.includes("PlayerView.SHOW_BUFFERING_WHEN_PLAYING")
+  && animePlayer.includes("hideOptionalControllerButtons()")
+  && animePlayer.includes('"exo_settings"') && animePlayer.includes('"exo_subtitle"')
+  && animePlayer.includes("details.setVisibility(View.GONE)")
+  && !animePlayer.includes("settingsButton") && !animePlayer.includes("showPlayerActions")
   && !animePlayer.includes("ARYANZZ  /  NOW PLAYING"),
-  "Native Anime/Donghua playback must be fullscreen by default with transient controls only");
+  "Native Anime/Donghua playback must keep only minimal play/pause and seek controls, hide settings/subtitle menus, and auto-hide controls quickly");
 assert.ok(!app.includes("openExternalVideo") && !app.includes('setPositiveButton("Buka YouTube"'), "Tube must not redirect to the YouTube app/browser when embedded playback is unavailable");
 assert.ok(app.includes("Aplikasi tidak akan mengalihkanmu ke browser atau aplikasi lain.") && app.includes('setPositiveButton("Mengerti", null)'), "Made-for-kids and non-embeddable videos must show an in-app unavailable state");
 assert.ok(player.includes("request.isForMainFrame()") && player.includes("webView.reload()") && !player.includes("Intent.ACTION_VIEW"), "Player must block external top-level navigation and retry in-app");
@@ -331,7 +461,7 @@ assert.ok(donghuaEpisodes.includes("episodeFallbackBackground(number, title)") &
   "Episode cards must use their own official thumbnail or a distinct fallback, never a cloned poster or Anichin asset");
 
 assert.ok(app.includes('action("Anime"') && app.includes('action("Donghua"') && app.includes('private String donghuaType = "donghua";')
-  && app.includes("private void switchDonghuaType(String type)") && app.includes('"?type=" + URLEncoder.encode(donghuaType'),
+  && app.includes("private void switchDonghuaType(String type)") && app.includes('"?type=" + URLEncoder.encode(requestedType'),
   "Native catalogue must have separate Anime and Donghua filters backed by the matching country catalogue");
 assert.ok(app.includes("private void openDonghuaEpisodes(String mediaId, String title, String catalogType)")
   && app.includes('putExtra("media_id", mediaId)') && app.includes('putExtra("catalog_type", catalogType)'),
@@ -369,7 +499,7 @@ assert.ok(donghua.includes('getBooleanExtra("official_provider_page", false)') &
 assert.ok(donghua.includes("private void syncRoomTick()") && donghua.includes("readVideoStateScript") && donghua.includes("applyVideoStateScript"),
   "Nobar may synchronize only the HTML5 player state exposed by the official provider page");
 
-assert.ok(app.includes('addHubTile(navigationTop, "◈", "Katalog"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from Settings navigation");
+assert.ok(tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must remain accessible from the Katalog tile in Settings");
 assert.ok(privacy.includes("4A. Anime & Donghua"), "Privacy policy must disclose the native Anime and Donghua catalogue");
 assert.ok(manifest.includes('android:name=".ChannelActivity"') && channelActivity.includes("private void renderChannel(JSONObject result)"), "Channel search must open a native channel profile screen");
 assert.ok(app.includes("searchPublicChannelsPage(query, \"\")") && app.includes("private void addChannelList(") && app.includes("ChannelActivity.class") && app.includes("loadMoreSearchResults"), "Search must display matching channel cards, open selected channels, and paginate results");
@@ -380,7 +510,12 @@ assert.ok(channelActivity.includes("private void loadChannel(String tab)") && ch
   "Channel profile must expose videos, live streams, playable cards and each video's description");
 
 assert.ok(donghuaSchedule.includes("private void renderSchedule()") && donghuaSchedule.includes("private void addScheduleCard("), "Native schedule screen must render day filters and series cards");
-assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)") && animePlayer.includes("updatePlayerAspectRatio(aspect)"), "Native video player must resize to the source video's actual aspect ratio");
+
+assert.ok(animePlayer.includes("onVideoSizeChanged(VideoSize videoSize)")
+  && animePlayer.includes("updatePlayerAspectRatio(aspect)")
+  && nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, 0, 1)")
+  && !nativeAspectMethod.includes("new LinearLayout.LayoutParams(-1, playerHeight)"),
+  "Native Anime/Donghua player must preserve the full-screen container when source aspect metadata arrives");
 
 assert.ok(manifest.includes('android:name=".PlayerActivity"') && manifest.includes('android:supportsPictureInPicture="true"'), "Native video player must support Android Picture-in-Picture");
 assert.ok(player.includes("https://www.youtube.com/iframe_api") && player.includes("new YT.Player"), "Player must use the official YouTube IFrame Player API");
@@ -411,11 +546,11 @@ assert.ok(player.includes("onPictureInPictureModeChanged") &&
   "Player must keep manual Mini player support without automatically entering PiP when leaving the app or clearing Recents");
 assert.ok(player.includes("aryanzzplayer://state?value=") && player.includes("shouldOverrideUrlLoading"), "Player must track playback state without exposing a JavaScript bridge to embedded frames");
 assert.ok(!player.includes("addJavascriptInterface") && !player.includes("JavascriptInterface"), "Player must not expose native Java methods to embedded third-party frames");
-assert.ok(app.includes('addHubTile(navigationTop, "◈", "Katalog", () -> openSecondaryTab("donghua"))') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must be accessible from Settings navigation");
+assert.ok(tubeSettingsMenuCode.includes('addHubTile(menuRowOne, "◈", "Katalog"') && app.includes('case "donghua": showDonghua(); break;'), "Anime and Donghua must be accessible from the Settings menu");
 assert.ok(app.includes("private void addHubTile(LinearLayout row, String glyph, String title, Runnable run)")
   && app.includes("private void addHubRow(LinearLayout row, int topMargin)")
   && !app.includes("Anime & episode") && !app.includes("Tersimpan & riwayat"),
-  "The central settings hub must use compact icon tiles without redundant explanatory text");
+  "Compact icon-tile helpers must keep secondary destinations available from Settings");
 assert.ok(app.includes('DONGHUA_CATALOG_API = "https://aryanzz-donwloader.aryanz.workers.dev/api/donghua/catalog"')
   && app.includes("private void showDonghua()") && app.includes("private void loadDonghuaCatalog(boolean append)")
   && app.includes("private void addDonghuaGrid(") && app.includes("private LinearLayout donghuaTile("),
@@ -483,10 +618,17 @@ assert.ok(donghua.includes('blockedNotice') &&
 assert.ok(donghua.includes("blockedNotice") && donghua.includes("playerWebView.loadUrl(target)")
   && interceptBlock.includes("return null;") && !interceptBlock.includes("launchNativeMediaPlayer"),
   "Official provider pages must keep their own branding/player and ARYANZZ must not extract their media stream");
-assert.ok(donghua.includes('cleanPlayerChromeScript()') &&
-  donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')') &&
-  donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')'),
-  "Donghua player must hide surrounding provider page chrome while preserving the actual player and its controls");
+const donghuaChromeStart = donghua.indexOf("private String cleanPlayerChromeScript()");
+const donghuaChromeEnd = donghua.indexOf("private void handleServerFailure", donghuaChromeStart);
+const donghuaChromeScript = donghua.slice(donghuaChromeStart, donghuaChromeEnd);
+assert.ok(donghua.includes('providerInspectionStarted')
+  && donghua.includes('inspectPlayerPage(view, token, 1)')
+  && donghua.includes('cleanPlayerChromeScript()')
+  && donghua.includes('sibling.style.setProperty(\'display\',\'none\',\'important\')')
+  && donghua.includes('root.style.setProperty(\'width\',\'100vw\',\'important\')')
+  && donghuaChromeScript.includes("Keep embedded ownership notices and video pixels intact")
+  && !/\.logo|\.watermark|\.ytp/.test(donghuaChromeScript),
+  "Direct Anime/Donghua provider pages must be inspected and shown edge-to-edge while preserving provider player controls, logos and watermarks");
 assert.ok(donghua.includes('fullscreenExit.setVisibility(View.VISIBLE)') &&
   donghua.includes('updateNormalVideoHeight()') &&
   donghua.includes('playerDetails.setVisibility(View.GONE)'),
@@ -560,8 +702,8 @@ assert.ok(profileView.includes("this::showStyleShop") &&
 assert.ok(app.includes('addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"))') &&
   app.includes('addHubTile(first, "◉", "Nobar"') &&
   app.includes('case "settings": showSettings(); break;') &&
-  app.includes('private void showTopMenu()') && app.includes('renderTab("hub")'),
-  "The top-right menu must open a minimal hub with Settings and Nobar");
+  app.includes('private void showTopMenu()') && app.includes('renderTab("settings")'),
+  "The top-right gear must open Settings directly while the secondary hub remains minimal");
 assert.ok(!app.includes('.setTitle("Pengaturan ARYANZZ Tube")') &&
   app.includes('private void showSettings()'),
   "Settings must no longer open as a visually separate native alert dialog");
@@ -729,13 +871,20 @@ assert.ok(app.includes('case "shorts": showShorts(); break;') && app.includes("p
   && app.includes('searchPublicVideosPage("#shorts Indonesia", "")')
   && app.includes('searchPublicVideosPage("#shorts Indonesia", pageToken)'),
   "Shorts must have a dedicated page with independent first-page and continuation loading");
-assert.ok(app.includes('if ("shorts".equals(currentTab) || "donghua".equals(currentTab)') &&
-  app.includes("String destination = secondaryReturnTab;") &&
-  app.includes('else if ("hub".equals(destination)) renderTab("hub");') &&
-  app.includes("else openHome();"),
-  "Back from Shorts and Donghua must return to the originating Home or Settings screen without forcing the settings hub");
+assert.ok(app.includes("private void openSecondaryTab(String tab)")
+  && app.includes('secondaryReturnTab = ("settings".equals(origin) || "home".equals(origin) || "hub".equals(origin))')
+  && app.includes('? origin : "home";')
+  && app.includes('if ("shorts".equals(currentTab) || "donghua".equals(currentTab)')
+  && app.includes("String destination = secondaryReturnTab;")
+  && app.includes('if ("settings".equals(destination)) renderTab("settings");')
+  && app.includes("else openHome();")
+  && tubeSettingsMenuCode.includes('openSecondaryTab("shorts")')
+  && tubeSettingsMenuCode.includes('openSecondaryTab("donghua")'),
+  "Back from Shorts and Donghua must return to the originating Home or Settings screen");
 assert.ok(emulatorSmoke.includes('wait_for_visible_text_containing("Video pendek vertikal", 20)')
-  && emulatorSmoke.includes('wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")')
+  && emulatorSmoke.includes('wait_for_visible_text("Daftar Putar")')
+  && emulatorSmoke.includes('if value == "Daftar Putar" and has_visible_text("Beranda"):')
+  && emulatorSmoke.includes('tap_text("Beranda")')
   && !emulatorSmoke.includes("Tarik ke bawah untuk memperbarui"),
   "Emulator smoke must test the separate Shorts page and the current Home label");
 assert.ok(app.includes('String moreLabel = shortsError.isEmpty() ? "Muat Shorts berikutnya" : "Coba muat Shorts lagi"')
@@ -760,7 +909,7 @@ assert.ok(channelActivity.includes('} else if (!"shorts".equals(activeTab) && !"
 
 
 // User-reported visual and player regressions: never crop source thumbnails,
-// keep Shorts in a full-width vertical feed, and expose real player actions.
+// keep Shorts in a compact two-column portrait catalogue, and expose real player actions.
 assert.ok(app.includes("ImageView.ScaleType.FIT_CENTER") && app.includes("private void addShortsGrid(List<Video> list)"),
   "Home and Shorts thumbnails must preserve the complete source frame");
 assert.ok(app.includes("youtubeThumbnailCandidates") && app.includes("maxresdefault") && app.includes("hq720")
@@ -775,9 +924,10 @@ const shortsGridStart = app.indexOf("private void addShortsGrid(List<Video> list
 const shortsGridEnd = app.indexOf("private LinearLayout shortsTile(", shortsGridStart);
 const shortsGrid = app.slice(shortsGridStart, shortsGridEnd);
 assert.ok(shortsGridStart >= 0 && shortsGridEnd > shortsGridStart
-  && shortsGrid.includes("for (int i = 0; i < list.size(); i++)")
-  && !shortsGrid.includes("i += 2"),
-  "Shorts must render as a one-column vertical feed, not a two-column gallery");
+  && shortsGrid.includes("for (int i = 0; i < list.size(); i += 2)")
+  && shortsGrid.includes("(contentWidth - gap) / 2")
+  && shortsGrid.includes("tileWidth * 16f / 9f"),
+  "Shorts must render as compact two-column portrait cards with a preserved 9:16 ratio");
 assert.ok(channelActivity.includes("if (shorts)") && channelActivity.includes("ImageView.ScaleType.FIT_CENTER")
   && channelActivity.includes("shortTile ? availableWidth : availableWidth / 2"),
   "Channel Shorts must use full-width vertical cards and preserve thumbnails");
@@ -800,3 +950,12 @@ assert.ok(donghuaApi.includes("function completeEpisodeCatalog") &&
   donghuaApi.includes("Sumber resmi belum ditemukan") &&
   donghuaApi.includes('availability: "source_not_found"'),
   "Anime and Donghua detail must retain the declared episode count and mark missing official sources honestly");
+
+assert.ok(app.includes('homeSearchButton.setContentDescription("Cari judul YouTube")') && app.includes('this::showHomeSearch') && app.includes('main.post(MainActivity.this::showHomeSearch)'), "Native header search must remain accessible independently of WebView scrolling or network content");
+assert.ok(emulatorSmoke.includes('wait_for_visible_text("Cari judul YouTube", 15)') && emulatorSmoke.includes('wait_for_visible_text("Pencarian YouTube", 15)'), "Emulator must exercise the accessible search entry and verify the native input appears");
+assert.ok(worker.includes('const noticeUrl=new URL("/youtube-app",url)') && worker.includes('env.ASSETS.fetch(new Request(noticeUrl') && worker.includes('headers.set("x-robots-tag","noindex, nofollow")'), "Tube notice must serve the canonical asset through the binding rather than loop through public aliases");
+assert.ok(fs.readFileSync("wrangler.toml","utf8").includes('"/youtube-app", "/youtube-app/", "/youtube-app.html"'), "Tube aliases and notice must reach the Worker before static asset redirects");
+
+assert.ok(workflow.includes("assembleReleaseAndroidTest") && workflow.includes("am instrument -w") && workflow.includes("ARYANZZ_PLAYER_QA_PASS"),"Internal player QA uses a separate signed instrumentation APK");
+assert.ok(!emulatorSmoke.includes("app.aryanzz.tube/.AnimePlayerActivity") && !emulatorSmoke.includes("app.aryanzz.tube/.PlayerActivity"),"Do not launch non-exported players externally");
+assert.ok(workflow.includes("[TUBE-PUBLIC-RELEASE]") && worker.includes("verifiedTubeRelease") && worker.includes("versionCode<tubeMinVersion"),"Owner-approved main releases require a new tag and digest proof");

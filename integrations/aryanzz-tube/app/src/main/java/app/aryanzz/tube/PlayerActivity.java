@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -143,7 +144,7 @@ public class PlayerActivity extends Activity {
 
         int width = getResources().getDisplayMetrics().widthPixels;
         videoHeight = isShorts ? Math.min(Math.round(width * 16f / 9f),
-                getResources().getDisplayMetrics().heightPixels - dp(145)) : Math.round(width * 9f / 16f);
+                getResources().getDisplayMetrics().heightPixels - dp(32)) : Math.round(width * 9f / 16f);
         playerFrame = new FrameLayout(this);
         playerFrame.setBackgroundColor(Color.BLACK);
         webView = new WebView(this);
@@ -152,6 +153,11 @@ public class PlayerActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        // The official YouTube IFrame Player requires a stable first-party
+        // origin and may use third-party cookies for playback configuration.
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(webView, true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -187,22 +193,10 @@ public class PlayerActivity extends Activity {
                 return true;
             }
         });
-        playerFrame.addView(webView, new FrameLayout.LayoutParams(-1, -1));
-        TextView more = button("⋮", this::showMoreActions, false);
-        more.setVisibility(View.GONE);
-        more.setAlpha(0.86f);
-        FrameLayout.LayoutParams moreParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
-        moreParams.setMargins(0, dp(12), dp(12), 0);
-        playerFrame.addView(more, moreParams);
-        Runnable hideMore = () -> more.setVisibility(View.GONE);
-        webView.setOnTouchListener((view, event) -> {
-            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                more.setVisibility(View.VISIBLE);
-                more.removeCallbacks(hideMore);
-                more.postDelayed(hideMore, 2600);
-            }
-            return false;
-        });
+        FrameLayout.LayoutParams playerVideoParams = isShorts
+                ? new FrameLayout.LayoutParams(-1, videoHeight, Gravity.CENTER)
+                : new FrameLayout.LayoutParams(-1, -1);
+        playerFrame.addView(webView, playerVideoParams);
         root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1));
 
         ScrollView scroll = new ScrollView(this);
@@ -292,12 +286,15 @@ public class PlayerActivity extends Activity {
     private void applyShortsImmersiveMode() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && !inFullscreen) applyShortsImmersiveMode();
+        if (hasFocus) applyShortsImmersiveMode();
     }
 
     private void addEpisodeNavigation() {
@@ -372,9 +369,7 @@ public class PlayerActivity extends Activity {
             root.setVisibility(View.GONE);
             addContentView(view, new ViewGroup.LayoutParams(-1, -1));
             inFullscreen = true;
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            applyShortsImmersiveMode();
         }
 
         @Override public void onHideCustomView() {
@@ -443,27 +438,6 @@ public class PlayerActivity extends Activity {
                 .putBoolean("tube_local_like_" + videoId, liked).apply();
         if (likeButton != null) likeButton.setText(liked ? "♥  Suka lokal" : "♡  Suka lokal");
         toast(liked ? "Suka lokal disimpan di perangkat ini; belum mengubah like YouTube." : "Suka lokal dibatalkan.");
-    }
-
-    private void showMoreActions() {
-        String[] actions = new String[]{
-                isLikedLocally() ? "Batal suka lokal" : "Suka lokal",
-                "Komentar",
-                "Kualitas video",
-                isSaved() ? "Hapus dari koleksi" : "Simpan ke koleksi",
-                "Unduh offline",
-                "Laporkan"
-        };
-        new AlertDialog.Builder(this).setTitle("Aksi video").setItems(actions, (dialog, which) -> {
-            switch (which) {
-                case 0: toggleLocalLike(); break;
-                case 1: showComments(); break;
-                case 2: showQualityPicker(); break;
-                case 3: toggleSaved(); break;
-                case 4: showOfflineDownloadInfo(); break;
-                case 5: showReportDialog(); break;
-            }
-        }).show();
     }
 
     private void showQualityPicker() {

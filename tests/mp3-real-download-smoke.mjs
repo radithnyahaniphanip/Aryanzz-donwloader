@@ -28,7 +28,10 @@ assert.ok(audioRender.includes("const sourceMp3=!item.searchOnly") &&
 assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resmi di ARYANZZ") && audioRender.includes("tidak menyediakan file MP3 penuh untuk diunduh") && audioRender.includes("embed resmi"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
 assert.ok(!audioRender.includes("target=\"_blank\"")&&!audioRender.includes("Buka sumber resmi"),"Audio title search never opens an external source page");
 assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)'),"Title search respects original platform and bounded audio timeout");
-assert.ok(downloader.includes('audioEngine?.downloadSmart?.(')&&downloader.includes('⬇ Download MP3')&&downloader.includes("ARYANZZAudioMP3?.addFallback"),"Authorized audio results retain the real MP3 controller and fallback");
+assert.ok(downloader.includes('audioEngine?.downloadSmart?.(')&&downloader.includes('⬇ Download MP3')
+  &&downloader.includes("ARYANZZAudioMP3.addFallback(out,url,")
+  &&!downloader.includes('window.ARYANZZAudioMP3?.addFallback?.(box,url.href'),
+  "Authorized MP3 sources retain the real controller/fallback while YouTube never exposes an unverified MP3 fallback");
 const spotifyStart=downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
 const spotifyEnd=downloader.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
 assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart&&!downloader.slice(spotifyStart,spotifyEnd).includes("downloadSmart"),"Spotify is excluded from direct MP3 download actions");
@@ -61,6 +64,8 @@ try{
  assert.equal(health.mode,"audio-only");
  const invalid=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"https://example.com/",bitrate:192})});
  assert.equal(invalid.status,400);
+ const nullBody=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:"null"});
+ assert.equal(nullBody.status,400);
  const started=await fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:192})});
  assert.equal(started.status,202);
  const job=await started.json();assert.match(job.id,/^[a-f0-9-]{36}$/);
@@ -75,6 +80,12 @@ try{
  assert.equal(audio.status,200);
  assert.match(audio.headers.get("content-type"),/audio\/mpeg/);
  assert.equal(mp3HeaderValid(new Uint8Array(await audio.arrayBuffer())),true);
+ const tail=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file",{headers:{range:"bytes=-8"}});
+ assert.equal(tail.status,206);assert.equal((await tail.arrayBuffer()).byteLength,8);
+ const clipped=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file",{headers:{range:"bytes=0-999999"}});
+ assert.equal(clipped.status,206);assert.equal((await clipped.arrayBuffer()).byteLength,result.bytes);
+ const outside=await fetch(base+"/youtube/audio/jobs/"+job.id+"/file",{headers:{range:"bytes=999999-"}});
+ assert.equal(outside.status,416);assert.equal(outside.headers.get("content-range"),"bytes */"+result.bytes);
 }finally{instance.close();await new Promise(resolve=>server.close(resolve))}
 // YouTube's server-verification barrier should pause only YouTube MP3 jobs.
 let clock=2_000_000,attempts=0;
@@ -139,4 +150,25 @@ try{
  cooldownInstance.close();
  await new Promise(resolve=>cooldownServer.close(resolve));
 }
+// Simulate a second job queued while the first job awaits its source response.
+let releaseFirst,queuedCalls=0;
+const queuedSpawn=()=>{
+  queuedCalls++;
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  releaseFirst=()=>{child.stderr.write("ERROR: Sign in to confirm you are not a bot");child.emit("close",1);};
+  return child;
+};
+const queuedService=createYoutubeAudioService({spawn:queuedSpawn});
+const queuedServer=http.createServer((req,res)=>{Promise.resolve(queuedService.handle(req,res,new URL(req.url,"http://test.local"))).catch(()=>{res.writeHead(500);res.end();});});
+await new Promise(resolve=>queuedServer.listen(0,"127.0.0.1",resolve));
+try{
+  const base="http://127.0.0.1:"+queuedServer.address().port;
+  const start=id=>fetch(base+"/youtube/audio/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:id,bitrate:128})});
+  const first=await start("abcdefghijk");assert.equal(first.status,202);
+  const second=await start("dQw4w9WgXcQ");assert.equal(second.status,202);
+  const job=await second.json();assert.equal(job.status,"queued");
+  releaseFirst();let state;
+  for(let i=0;i<40;i++){state=await(await fetch(base+"/youtube/audio/jobs/"+job.id)).json();if(state.status==="failed")break;await new Promise(resolve=>setTimeout(resolve,5));}
+  assert.equal(state.status,"failed");assert.equal(state.code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");assert.equal(queuedCalls,1);
+}finally{queuedService.close();await new Promise(resolve=>queuedServer.close(resolve));}
 console.log("ARYANZZ MP3-only server, UI, Cloudflare proxy and valid audio file smoke passed.");

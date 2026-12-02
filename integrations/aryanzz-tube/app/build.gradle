@@ -14,11 +14,13 @@ def ciVersionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 android {
     namespace "app.aryanzz.tube"
     compileSdk 35
+    testBuildType = hasReleaseSigning ? "release" : "debug"
 
     defaultConfig {
         applicationId "app.aryanzz.tube"
         minSdk 24
         targetSdk 35
+        testInstrumentationRunner "app.aryanzz.tube.PlayerQaInstrumentation"
         versionCode ciVersionCode
         versionName "1.0.${ciVersionCode}"
         buildConfigField "String", "YOUTUBE_API_KEY", '"' + escapedApiKey + '"'

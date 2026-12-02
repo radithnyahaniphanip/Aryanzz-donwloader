@@ -8,12 +8,14 @@ const apify=read("public/apify-catalog.js");
 const remotion=read("remotion-tutorials/src/tutorial.tsx");
 const render=read("remotion-tutorials/scripts/render-all.mjs");
 const scraper=read("integrations/scrapr-bridge/server.cjs");
-assert.ok((ui.match(/addRailwayYoutubeMp4Panel\(/g)||[]).length>=3,
- "Railway fallback must be mounted for ordinary and no-stream pasted YouTube videos");
+assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("/api/scrapr/youtube/mp4/")&&!ui.includes("Railway"),
+ "The public downloader must not expose a separate Railway MP4 server panel");
 assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])'));
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
-assert.ok(ui.includes("Mencari kualitas MP4 lewat server")&&ui.includes("actual!==expected"),"No premature MP4 failure; verify real pixels and audio before download");
-assert.ok(!ui.includes('if(isYouTube)addRailwayYoutubeMp4Panel('));
+assert.ok(ui.includes("Video YouTube dikenali")&&ui.includes("async function inspectMp4Blob")&&
+ ui.includes("Math.abs(dimensions.height-expectedHeight)>3")&&
+ ui.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
+ "No-stream fallback stays honest and MP4 output is validated against the actual file dimensions");
 assert.ok(!html.includes('data-panel="apifyCatalog"')&&html.includes('id="apifyCatalog"'),"Apify API integration remains available without a tool-grid card");
 assert.ok(html.includes('/apify-catalog.js?v=__ARYANZZ_VERSION__'));
 assert.ok(apify.includes('method:"HEAD"')===false,"Apify catalog does not require expensive media probes");
@@ -57,4 +59,4 @@ try{
  const wrongVerb=await handleApifyStore(new Request("https://aryanzz.example/api/apify/store",{method:"POST"}));
  assert.equal(wrongVerb.status,405);
 }finally{globalThis.fetch=originalFetch}
-console.log("Restored YouTube Railway fallback, dynamic Apify catalog, and removed automatic tutorial controls passed.");
+console.log("Verified YouTube MP4 fallback, dynamic Apify catalog, and removed automatic tutorial controls passed.");

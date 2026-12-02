@@ -240,11 +240,11 @@ def wait_for_visible_text_containing(value, timeout_seconds=30):
 def wait_for_home_feed_content(timeout_seconds=45):
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
-        if (has_text("Beranda") or has_text("Untuk kamu")):
+        if has_text("Daftar Putar") and has_text("Putar"):
             return
         time.sleep(1)
     app_logs = adb("logcat", "-d", "-s", "ARYANZZ_HOME:I", "ARYANZZ_NET:I", "AndroidRuntime:E", check=False).stdout
-    raise SystemExit("UI smoke failed: Home showed no long-form video content"
+    raise SystemExit("UI smoke failed: temporary Home player and playlist did not appear"
                      + " | visible=" + repr(visible_texts()[:80])
                      + " | app_logcat=" + repr(app_logs[-9000:]))
 
@@ -262,8 +262,9 @@ def wait_for_channel_search_response(timeout_seconds=30):
 def tap_desc(value):
     needle = normalize_text(value)
     for _ in range(8):
+        width, height = display_size()
         for node in nodes():
-            if normalize_text(node.get("content-desc")) == needle:
+            if normalize_text(node.get("content-desc")) == needle and is_fully_visible(node, width, height):
                 bounds = node.get("bounds", "")
                 coords = [int(item) for item in re.findall(r"-?\d+", bounds)]
                 if len(coords) == 4:
@@ -273,7 +274,8 @@ def tap_desc(value):
                     time.sleep(1.1)
                     return
         time.sleep(0.5)
-    raise SystemExit("UI smoke failed: no accessible control " + value)
+    raise SystemExit("UI smoke failed: no accessible control " + value
+                     + " | visible=" + repr(visible_texts()[:80]))
 
 
 def tap_text(value):
@@ -297,21 +299,35 @@ def tap_text(value):
                      + " | visible=" + repr(visible_texts()[:80]))
 
 
+def home_screen_ready():
+    # Only count the playlist and player when they are actually on screen;
+    # hidden WebView accessibility nodes can otherwise look like a false Home return.
+    return has_visible_text("Daftar Putar") and has_visible_text("Putar") and has_visible_text("Beranda") and not has_visible_text("Hasil pencarian")
+
+
 def back_to(value):
-    for _ in range(3):
-        if has_label(value):
-            return
-        adb("shell", "input", "keyevent", "4")
-        # Allow the IME to close and native tab transitions to finish before
-        # sending another Back event; rapid repeats can exit the target screen.
-        deadline = time.time() + 2.5
+    if has_visible_text(value) or home_screen_ready():
+        return
+    # The app intentionally has only one primary destination. Use its visible
+    # Beranda control before sending Back from a secondary Settings destination.
+    if value == "Daftar Putar" and has_visible_text("Beranda"):
+        tap_text("Beranda")
+        deadline = time.time() + 15
         while time.time() < deadline:
-            if has_label(value):
+            if has_visible_text(value) or home_screen_ready():
                 return
             time.sleep(0.25)
-    if not has_label(value):
-        raise SystemExit("UI smoke failed: did not return to " + value
-                         + " | visible=" + repr(visible_texts()[:80]))
+    # Player activities and other fullscreen surfaces may not show native Home.
+    adb("shell", "input", "keyevent", "4")
+    deadline = time.time() + 15
+    while time.time() < deadline:
+        if has_visible_text(value) or home_screen_ready():
+            return
+        if value == "Daftar Putar" and has_visible_text("Beranda"):
+            tap_text("Beranda")
+        time.sleep(0.25)
+    raise SystemExit("UI smoke failed: did not return to " + value
+                     + " | visible=" + repr(visible_texts()[:80]))
 
 
 def search(desc, query, submit_desc=None, expect=None):
@@ -331,25 +347,21 @@ def search(desc, query, submit_desc=None, expect=None):
 
 adb("shell", "pidof", "app.aryanzz.tube")
 assert_text("Beranda")
-assert_text("Pencarian YouTube")
+wait_for_visible_text("Daftar Putar", 15)
+assert_text("Putar")
 
-# The main screen keeps only Beranda; all other destinations live in Settings.
-tap_desc("Pusat Pengaturan")
-assert_text("Pusat Pengaturan")
-for item in ["Pengaturan", "Shiro AI", "Nobar"]:
-    assert_text(item)
-
-tap_text("Pengaturan")
-assert_text("Navigasi aplikasi")
-for item in ["Shorts", "Katalog", "Simpan Video", "Video Download", "Profil"]:
+# Only Beranda stays in primary navigation; secondary destinations are in Settings.
+tap_desc("Pengaturan")
+assert_text("Pengaturan")
+for item in ["Shorts", "Katalog", "Koleksi", "Unduh", "Profil", "Nobar"]:
     assert_text(item)
 
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
-back_to("Pusat Pengaturan")
+back_to("Daftar Putar")
 
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
 tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
@@ -361,23 +373,29 @@ assert_text_containing("Jadwal tayang")
 # the emulator while two independent workflows deploy in parallel.
 search("Pencarian Donghua", "Renegade Immortal", "Jalankan pencarian katalog", expect="Anime & Donghua")
 print("Skipping live Donghua result assertion; production API readiness is verified separately.")
-back_to("Pusat Pengaturan")
+back_to("Daftar Putar")
 
-tap_text("Pengaturan")
-tap_text("Simpan Video")
+tap_desc("Pengaturan")
+tap_text("Koleksi")
 assert_text("Koleksi")
 assert_text("Tersimpan")
-back_to("Pusat Pengaturan")
+back_to("Daftar Putar")
 
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
+tap_text("Unduh")
+assert_text("Video Download")
+assert_text("Buka pengelola unduhan")
+back_to("Daftar Putar")
+
+tap_desc("Pengaturan")
 tap_text("Profil")
 assert_text("Profil")
 assert_text("Masuk")
 assert_text("Google / YouTube")
 assert_text("Hadiah harian")
-back_to("Pusat Pengaturan")
+back_to("Daftar Putar")
 
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
 assert_text("Pengaturan")
 assert_text("Tekstur latar")
 assert_text("AMOLED")
@@ -394,39 +412,35 @@ tap_text("Preview baterai")
 wait_for_visible_text("Pratinjau Hemat baterai")
 assert_visible_text("Tanpa autoplay")
 tap_text("Tutup")
-back_to("Pusat Pengaturan")
+back_to("Daftar Putar")
 
-adb("shell", "input", "keyevent", "4")
-time.sleep(1)
-assert_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+wait_for_visible_text("Daftar Putar")
 print("Skipping live Home network assertion in emulator QA; the release workflow verifies feed, metadata, thumbnails and pagination after deployment.")
 
-# Shorts has its own page and Back returns to the long-form Home feed.
-width, height = display_size()
-for _ in range(4):
-    if has_visible_text("Shorts"):
-        break
-    chip_y = int(height * 0.26)
-    adb("shell", "input", "swipe", str(int(width * 0.88)), str(chip_y),
-        str(int(width * 0.18)), str(chip_y), "350")
-    time.sleep(0.6)
+# Shorts opened from Settings must return to Settings first; Home is explicit.
+tap_desc("Pengaturan")
 tap_text("Shorts")
 wait_for_visible_text_containing("Video pendek vertikal", 20)
 assert_visible_text("Shorts")
 adb("shell", "input", "keyevent", "4")
-wait_for_visible_text("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+wait_for_visible_text("Menu aplikasi", 15)
+back_to("Daftar Putar")
+wait_for_visible_text("Daftar Putar")
 
+wait_for_visible_text("Cari judul YouTube", 15)
+tap_desc("Cari judul YouTube")
+wait_for_visible_text("Pencarian YouTube", 15)
 search("Pencarian YouTube", "Miawaug", expect="Hasil pencarian")
 assert_text("Hasil pencarian")
 print("YouTube search screen and submit control passed; live result content is checked by the production API smoke.")
-back_to("Video panjang 16:9 · gulir untuk rekomendasi berikutnya.")
+back_to("Daftar Putar")
 
-tap_desc("Pusat Pengaturan")
-tap_text("Pengaturan")
+tap_desc("Pengaturan")
 tap_text("Katalog")
 assert_text("Anime & Donghua")
 assert_text("Pencarian Donghua")
 assert_text("Pencarian Donghua")
-adb("shell", "pidof", "app.aryanzz.tube")
+tap_text("Beranda")
+wait_for_visible_text("Daftar Putar", 15)
 
-print("ARYANZZ Tube UI navigation and search smoke passed.")
+print("ARYANZZ Tube UI navigation and search smoke passed. Internal players are tested by same-signature instrumentation.")

@@ -11,10 +11,10 @@ assert.ok(download.includes('window.aryanzzAutoSelectPlatform?.("all")'),
  "Direct file URLs must restore All Platforms before inspection");
 assert.ok(download.includes('const recovered=await postJson("/api/info",{url:url.href}'),
  "Restore public source fallback for normal pasted YouTube MP4 links");
-assert.ok(download.includes('addRailwayYoutubeMp4Panel(box,url.href,()=>runId===analysisRunId)'),
- "Keep Railway mux fallback when both public file providers are empty");
-assert.ok(download.includes('setTimeout(()=>{if(runIsCurrent()&&panel.isConnected)check.click();},0)'),
- "Railway HD quality check should be automatic, not an empty button");
+assert.ok(!download.includes("addRailwayYoutubeMp4Panel")&&!download.includes("/api/scrapr/youtube/mp4/")&&!download.includes("Railway"),
+ "Pasted YouTube links do not expose a Railway MP4 route");
+assert.ok(download.includes("Pilih kualitas MP4 lain yang tersedia")&&download.includes("Buka video di YouTube"),
+ "Failed MP4 attempts offer a genuine quality retry or official playback fallback");
 assert.ok(download.includes('const direct=qualityFormats.filter('),
  "Use actual provider formats, never invented 720p/1080p");
 assert.equal(profileOf("ary22"),null,"The retired free AI profile must stay unavailable.");
@@ -25,4 +25,4 @@ assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false})
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),true);
 assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
 assert.ok(!backend.includes("unmeteredChat")&&!ui.includes("basicFree")&&!ui.includes("Dasar gratis"));
-console.log("PASS pasted link MP4 source choice, real formats, membership-only Shiro and paid reasoning credits");
+console.log("PASS pasted link MP4 source choice, verified fallback, membership-only Shiro and paid reasoning credits");

@@ -118,6 +118,8 @@ public class MainActivity extends ComponentActivity {
     private String videoSearchContinuation = "";
     private String channelSearchContinuation = "";
     private boolean searchMoreLoading = false;
+    private int searchRequestToken = 0;
+    private boolean searchPaginationFailed = false;
     private final List<Video> homeVideos = new ArrayList<>();
     private final List<Video> shortsVideos = new ArrayList<>();
     private final Set<String> homeVideoIds = new HashSet<>();
@@ -130,6 +132,7 @@ public class MainActivity extends ComponentActivity {
     private boolean shortsLoading = false;
     private boolean shortsMoreLoading = false;
     private boolean shortsLoaded = false;
+    private int shortsRequestToken = 0;
     private static final String[] HOME_FALLBACK_QUERIES = new String[]{
             "podcast Indonesia full episode", "dokumenter Indonesia lengkap",
             "gameplay Indonesia full episode", "review gadget Indonesia lengkap",
@@ -154,12 +157,16 @@ public class MainActivity extends ComponentActivity {
     private String donghuaError = "";
     private EditText donghuaSearchInput;
     private ScrollView mainScroll;
+    private WebView homeFallbackWebView;
+    private View homeFallbackFullscreenView;
+    private WebChromeClient.CustomViewCallback homeFallbackFullscreenCallback;
+    private int homeFallbackPreviousUiVisibility = 0;
     private final List<Video> historyVideos = new ArrayList<>();
     private String libraryMode = "saved";
 
     private LinearLayout root, body, nav, header, searchRow;
     private View headerDivider;
-    private TextView settingsMenuButton;
+    private TextView settingsMenuButton, homeSearchButton;
     private EditText searchInput;
     private String currentTab = "home";
     private String secondaryReturnTab = "home";
@@ -536,8 +543,12 @@ public class MainActivity extends ComponentActivity {
         brandText.addView(label("TUBE", 21, primaryText(), true));
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, dp(44), 1));
 
+        homeSearchButton = action("⌕", surface(), accent(), this::showHomeSearch);
+        homeSearchButton.setContentDescription("Cari judul YouTube");
+        homeSearchButton.setFocusable(true);
+        brandRow.addView(homeSearchButton, lp(44, 44));
         settingsMenuButton = action("⚙", surface(), accent(), this::showTopMenu);
-        settingsMenuButton.setContentDescription("Pusat Pengaturan");
+        settingsMenuButton.setContentDescription("Pengaturan");
         brandRow.addView(settingsMenuButton, lp(42, 40));
         header.addView(brandRow);
 
@@ -584,7 +595,7 @@ public class MainActivity extends ComponentActivity {
             if (scrollY + view.getHeight() >= body.getHeight() - dp(520)) {
                 if ("home".equals(currentTab)) {
                     if (activeSearchQuery.isEmpty()) loadHomeFeedPage(true);
-                    else loadMoreSearchResults();
+                    else if (!searchPaginationFailed) loadMoreSearchResults();
                 } else if ("shorts".equals(currentTab)) {
                     loadMoreShortsFeed();
                 }
@@ -609,20 +620,24 @@ public class MainActivity extends ComponentActivity {
         nav.setVisibility(View.VISIBLE);
         nav.setGravity(Gravity.CENTER);
         nav.setBackground(shape(surface(), LINE, 18));
-        // Keep the primary app bar intentionally minimal: only Beranda is visible.
-        addNavItem("home", "⌂", "Beranda");
+        nav.setClickable(true);
+        nav.setFocusable(true);
+        nav.setContentDescription("Beranda");
+        nav.setOnClickListener(v -> openHome());
+        // Keep only Beranda in primary navigation; secondary destinations live in Settings.
+        TextView homeButton = action("⌂  Beranda", CARD_ALT, accent(), () -> nav.performClick());
+        homeButton.setContentDescription("Beranda");
+        nav.addView(homeButton, new LinearLayout.LayoutParams(dp(150), -1));
     }
 
     private void showTopMenu() {
-        if ("hub".equals(currentTab)) {
-            openHome();
-        } else {
-            renderTab("hub");
-        }
+        renderTab("settings");
     }
 
     private void openHome() {
         if ("home".equals(currentTab) && !activeSearchQuery.isEmpty()) {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -642,32 +657,23 @@ public class MainActivity extends ComponentActivity {
         renderTab(tab);
     }
 
-    private void addNavItem(String tab, String icon, String title) {
-        boolean selected = currentTab.equals(tab);
-        LinearLayout item = column();
-        item.setGravity(Gravity.CENTER);
-        item.setPadding(0, dp(3), 0, dp(2));
-        item.setBackground(selected ? shape(CARD_ALT, 0, 12) : new ColorDrawable(Color.TRANSPARENT));
-        TextView i = label(icon, 19, selected ? accent() : secondaryText(), true);
-        i.setGravity(Gravity.CENTER);
-        TextView t = label(title, 10, selected ? accent() : secondaryText(), true);
-        t.setGravity(Gravity.CENTER);
-        item.addView(i);
-        item.addView(t);
-        item.setClickable(true);
-        item.setFocusable(true);
-        item.setContentDescription(title);
-        item.setOnClickListener(v -> {
-            if ("home".equals(tab)) openHome();
-            else renderTab(tab);
-        });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
-        params.setMargins(dp(2), 0, dp(2), 0);
-        nav.addView(item, params);
+    private void showHomeSearch() {
+        if (!"home".equals(currentTab)) return;
+        if (searchRow != null) searchRow.setVisibility(View.VISIBLE);
+        if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
+        if (searchInput != null) {
+            searchInput.requestFocus();
+            searchInput.post(() -> {
+                if (!"home".equals(currentTab) || !searchInput.hasFocus()) return;
+                InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (manager != null) manager.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
     }
 
     private void updateHeaderForTab(String tab) {
         boolean showSearch = "home".equals(tab);
+        if (homeSearchButton != null) homeSearchButton.setVisibility(showSearch ? View.VISIBLE : View.GONE);
         if (searchRow != null) searchRow.setVisibility(showSearch ? View.VISIBLE : View.GONE);
         if (headerDivider != null) headerDivider.setVisibility(View.VISIBLE);
         if (searchInput != null) {
@@ -685,6 +691,8 @@ public class MainActivity extends ComponentActivity {
         }
         String previousTab = currentTab;
         if ("home".equals(tab) && !"home".equals(previousTab)) {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -696,9 +704,15 @@ public class MainActivity extends ComponentActivity {
         }
         currentTab = tab;
         if (body == null) return;
+        clearHomeFallbackWebView();
         body.removeAllViews();
         buildNav();
         updateHeaderForTab(tab);
+        boolean temporaryPlayerHome = "home".equals(tab) && activeSearchQuery.isEmpty();
+        if (temporaryPlayerHome) {
+            if (searchRow != null) searchRow.setVisibility(View.GONE);
+            if (headerDivider != null) headerDivider.setVisibility(View.GONE);
+        }
         if (homeSwipeRefresh != null) {
             boolean canRefresh = "home".equals(tab) && activeSearchQuery.isEmpty();
             homeSwipeRefresh.setEnabled(canRefresh);
@@ -714,6 +728,7 @@ public class MainActivity extends ComponentActivity {
             case "studio": showStudio(); break;
             case "profile": showProfile(); break;
             case "settings": showSettings(); break;
+            case "downloads": showDownloads(); break;
             case "shorts": showShorts(); break;
             default: showHome(); break;
         }
@@ -724,27 +739,12 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void showSettingsHub() {
-        sectionTitle("Pusat Pengaturan", null);
-        LinearLayout hero = column();
-        hero.setPadding(dp(16), dp(14), dp(16), dp(14));
-        GradientDrawable hubGradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{blend(pageBackground(), accent(), 0.33f), surface()});
-        hubGradient.setCornerRadius(dp(20));
-        hero.setBackground(hubGradient);
-        hero.addView(label("ARYANZZ SPACE", 11, accent(), true), lp(-1, 20));
-        hero.addView(label("Menu aplikasi dan pengaturan", 16, primaryText(), true), lp(-1, 32));
-        body.addView(hero, lp(-1, -2));
-
+        sectionTitle("Menu", null);
         LinearLayout first = row();
         addHubTile(first, "⚙", "Pengaturan", () -> renderTab("settings"));
-        addHubTile(first, "✦", "Shiro AI", () ->
-                startActivity(new Intent(this, ShiroActivity.class)));
         addHubTile(first, "◉", "Nobar", () ->
                 startActivity(new Intent(this, WatchPartyActivity.class)));
         addHubRow(first, 10);
-
-        body.addView(label("ARYANZZ Tube  ·  " + BuildConfig.VERSION_NAME, 10, secondaryText(), false),
-                lp(-1, 26));
     }
 
     private void addHubRow(LinearLayout row, int topMargin) {
@@ -797,26 +797,171 @@ public class MainActivity extends ComponentActivity {
             showSearch();
             return;
         }
-        sectionTitle("Beranda", "Video panjang 16:9 · gulir untuk rekomendasi berikutnya.");
-        addCategoryChips();
+        // Temporary home experience during the current player/feed update.
+        // The real long-form feed is synced into the playlist inside this WebView.
+        addHomeFallbackWebView();
+    }
 
-        if (!homeVideos.isEmpty()) {
-            addFeaturedVideo(homeVideos.get(0));
-        } else if (homeLoading) {
-            notice("Menyiapkan beranda", "Sedang mengambil rekomendasi video panjang dari YouTube.");
-        } else {
-            notice("Video belum tersedia", statusMessage.isEmpty()
-                    ? "Periksa koneksi atau muat ulang beranda."
-                    : statusMessage);
-            body.addView(label("Tarik ke bawah untuk memuat ulang.", 11, secondaryText(), false), lp(-1, 30));
-        }
+    private void clearHomeFallbackWebView() {
+        if (homeFallbackFullscreenView != null) hideHomeFallbackFullscreen();
+        WebView old = homeFallbackWebView;
+        homeFallbackWebView = null;
+        if (old == null) return;
+        try {
+            old.stopLoading();
+            old.loadUrl("about:blank");
+            old.setWebChromeClient(null);
+            old.setWebViewClient(null);
+            old.removeAllViews();
+            old.destroy();
+        } catch (Exception ignored) {}
+    }
 
-        if (homeVideos.size() > 1) {
-            sectionTitle("Untuk kamu", null);
-            addHomeVideoList(homeVideos.subList(1, homeVideos.size()));
+    private String readHomePlayerAsset() {
+        StringBuilder html = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                getAssets().open("tube-home-player.html"), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) html.append(line).append('\n');
+        } catch (Exception error) {
+            throw new IllegalStateException("Pemutar tautan cadangan tidak dapat dibaca.", error);
         }
-        if (homeMoreLoading) {
-            body.addView(label("Memuat video berikutnya…", 11, secondaryText(), false), lp(-1, 34));
+        return html.toString();
+    }
+
+    private String homeFallbackVideosJson() {
+        JSONArray items = new JSONArray();
+        for (Video video : homeVideos) {
+            if (video == null || video.id == null || !video.id.matches("[A-Za-z0-9_-]{11}")) continue;
+            JSONObject item = new JSONObject();
+            try {
+                item.put("id", video.id);
+                item.put("title", video.title == null ? "Video YouTube" : video.title);
+                item.put("channel", video.channel == null ? "" : video.channel);
+                item.put("duration", parseDurationSeconds(video.duration) > 0 ? video.duration : "");
+                items.put(item);
+            } catch (Exception ignored) {}
+        }
+        return items.toString();
+    }
+
+    private void syncHomeFallbackVideos() {
+        if (homeFallbackWebView == null) return;
+        String script = "(function(){if(window.setVideos)window.setVideos("
+                + homeFallbackVideosJson() + ");if(window.AryanzzTubeReady)window.AryanzzTubeReady();})();";
+        homeFallbackWebView.evaluateJavascript(script, null);
+    }
+
+    private void requestHomeFallbackMore() {
+        if (homeLoading || homeMoreLoading) {
+            if (homeFallbackWebView != null) {
+                homeFallbackWebView.evaluateJavascript("if(window.setMoreLoading)window.setMoreLoading(false)", null);
+            }
+            return;
+        }
+        loadHomeFeedPage(true);
+    }
+
+    private void showHomeFallbackFullscreen(View view, WebChromeClient.CustomViewCallback callback) {
+        if (homeFallbackFullscreenView != null) {
+            callback.onCustomViewHidden();
+            return;
+        }
+        homeFallbackFullscreenView = view;
+        homeFallbackFullscreenCallback = callback;
+        homeFallbackPreviousUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+        root.setVisibility(View.GONE);
+        addContentView(view, new android.view.ViewGroup.LayoutParams(-1, -1));
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    private void hideHomeFallbackFullscreen() {
+        if (homeFallbackFullscreenView == null) return;
+        android.view.ViewGroup parent = (android.view.ViewGroup) homeFallbackFullscreenView.getParent();
+        if (parent != null) parent.removeView(homeFallbackFullscreenView);
+        homeFallbackFullscreenView = null;
+        WebChromeClient.CustomViewCallback callback = homeFallbackFullscreenCallback;
+        homeFallbackFullscreenCallback = null;
+        root.setVisibility(View.VISIBLE);
+        getWindow().getDecorView().setSystemUiVisibility(homeFallbackPreviousUiVisibility);
+        if (callback != null) callback.onCustomViewHidden();
+    }
+
+    private void addHomeFallbackWebView() {
+        WebView fallback = new WebView(this);
+        homeFallbackWebView = fallback;
+        fallback.setBackgroundColor(Color.rgb(5, 5, 7));
+        fallback.setVerticalScrollBarEnabled(false);
+        fallback.setHorizontalScrollBarEnabled(false);
+        fallback.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        WebSettings settings = fallback.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.setSafeBrowsingEnabled(true);
+
+        android.webkit.CookieManager cookies = android.webkit.CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(fallback, true);
+        fallback.setWebChromeClient(new WebChromeClient() {
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                showHomeFallbackFullscreen(view, callback);
+            }
+
+            @Override public void onHideCustomView() {
+                hideHomeFallbackFullscreen();
+            }
+        });
+        fallback.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                if (!request.isForMainFrame()) return false;
+                Uri uri = request.getUrl();
+                if ("about".equalsIgnoreCase(uri.getScheme())) return false;
+                if ("aryanzztube".equalsIgnoreCase(uri.getScheme())) {
+                    if ("refresh".equalsIgnoreCase(uri.getHost())) {
+                        main.post(MainActivity.this::refreshHomeFeed);
+                        return true;
+                    }
+                    if ("load-more".equalsIgnoreCase(uri.getHost())) {
+                        main.post(MainActivity.this::requestHomeFallbackMore);
+                        return true;
+                    }
+                    if ("search".equalsIgnoreCase(uri.getHost())) {
+                        main.post(MainActivity.this::showHomeSearch);
+                        return true;
+                    }
+                }
+                return !("https".equalsIgnoreCase(uri.getScheme())
+                        && "aryanzz-donwloader.aryanz.workers.dev".equalsIgnoreCase(uri.getHost()));
+            }
+
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                syncHomeFallbackVideos();
+            }
+        });
+
+        body.addView(fallback, lp(-1, dp(650)));
+        try {
+            String html = readHomePlayerAsset();
+            fallback.loadDataWithBaseURL(
+                    "https://aryanzz-donwloader.aryanz.workers.dev/tube-home-player/",
+                    html, "text/html", "UTF-8", null);
+        } catch (Exception error) {
+            clearHomeFallbackWebView();
+            notice("Pemutar cadangan belum tersedia", safeMessage(error));
         }
     }
 
@@ -895,7 +1040,11 @@ public class MainActivity extends ComponentActivity {
         } else if (!videoSearchContinuation.isEmpty() || !channelSearchContinuation.isEmpty()) {
             LinearLayout.LayoutParams moreLp = lp(-1, 42);
             moreLp.topMargin = dp(8);
-            body.addView(action("Muat hasil berikutnya", surface(), accent(), this::loadMoreSearchResults), moreLp);
+            String moreLabel = searchPaginationFailed ? "Coba muat hasil lagi" : "Muat hasil berikutnya";
+            body.addView(action(moreLabel, surface(), accent(), this::loadMoreSearchResults), moreLp);
+        }
+        if (searchPaginationFailed && !statusMessage.isEmpty()) {
+            notice("Halaman berikutnya belum tersedia", statusMessage);
         }
         if (channelResults.isEmpty() && videos.isEmpty()) {
             notice("Belum ada hasil", statusMessage.isEmpty()
@@ -906,6 +1055,8 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams clearParams = lp(-1, 42);
         clearParams.topMargin = dp(8);
         body.addView(action("Hapus pencarian", surface(), accent(), () -> {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -1050,7 +1201,8 @@ public class MainActivity extends ComponentActivity {
         if (donghuaLoading && !donghuaItems.isEmpty()) {
             body.addView(label("Memuat judul berikutnya…", 11, secondaryText(), false), lp(-1, 34));
         } else if (donghuaHasMore && !donghuaItems.isEmpty()) {
-            body.addView(action("Muat lainnya", surface(), accent(),
+            if (!donghuaError.isEmpty()) notice("Halaman katalog belum tersedia", donghuaError);
+            body.addView(action(donghuaError.isEmpty() ? "Muat lainnya" : "Coba muat lagi", surface(), accent(),
                     () -> loadDonghuaCatalog(true)), lp(-1, 40));
         }
         if (!donghuaLoaded && !donghuaLoading) loadDonghuaCatalog(false);
@@ -1119,6 +1271,8 @@ public class MainActivity extends ComponentActivity {
         final int requestedPage = append ? donghuaPage + 1 : 1;
         final String query = donghuaQuery;
         final String genre = donghuaGenre;
+        final String requestedType = donghuaType;
+        final String requestedSort = donghuaSort;
         donghuaLoading = true;
         donghuaError = "";
         if (!append) {
@@ -1133,8 +1287,8 @@ public class MainActivity extends ComponentActivity {
             boolean hasMore = false;
             String error = "";
             try {
-                String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(donghuaType, "UTF-8") + "&page=" + requestedPage;
-                endpoint += "&sort=" + URLEncoder.encode(donghuaSort, "UTF-8");
+                String endpoint = DONGHUA_CATALOG_API + "?type=" + URLEncoder.encode(requestedType, "UTF-8") + "&page=" + requestedPage;
+                endpoint += "&sort=" + URLEncoder.encode(requestedSort, "UTF-8");
                 if (!query.isEmpty()) endpoint += "&q=" + URLEncoder.encode(query, "UTF-8");
                 else if (!genre.isEmpty()) endpoint += "&genre=" + URLEncoder.encode(genre, "UTF-8");
                 JSONObject response = requestJson(endpoint, null);
@@ -1154,14 +1308,18 @@ public class MainActivity extends ComponentActivity {
             final String finalError = error;
             main.post(() -> {
                 if (requestToken != donghuaRequestToken) return;
-                if (append) donghuaItems.addAll(parsed);
-                else {
-                    donghuaItems.clear();
-                    donghuaItems.addAll(parsed);
+                if (!finalError.isEmpty() && parsed.isEmpty()) {
+                    // Keep the page cursor on failure so the same page can be retried.
+                    donghuaError = finalError;
+                } else {
+                    if (!append) donghuaItems.clear();
+                    Set<String> seen = new HashSet<>();
+                    for (DonghuaItem item : donghuaItems) seen.add(item.id);
+                    for (DonghuaItem item : parsed) if (seen.add(item.id)) donghuaItems.add(item);
+                    donghuaPage = requestedPage;
+                    donghuaHasMore = nextHasMore;
+                    donghuaError = "";
                 }
-                if (!parsed.isEmpty()) donghuaPage = requestedPage;
-                donghuaHasMore = nextHasMore;
-                donghuaError = parsed.isEmpty() ? finalError : "";
                 donghuaLoading = false;
                 donghuaLoaded = true;
                 if ("donghua".equals(currentTab)) renderTab("donghua");
@@ -1751,26 +1909,36 @@ public class MainActivity extends ComponentActivity {
         }
     }
 
+    private void showDownloads() {
+        sectionTitle("Video Download", "Daftar file yang disimpan oleh Android pada perangkat ini.");
+        body.addView(action("Buka pengelola unduhan", surface(), accent(), this::openDownloadedVideos),
+                lp(-1, 46));
+        TextView note = label("Status dan lokasi file mengikuti pengelola unduhan perangkat. Aryanzz tidak menampilkan unduhan yang belum selesai sebagai file berhasil.", 11, secondaryText(), false);
+        note.setPadding(0, dp(10), 0, 0);
+        body.addView(note, lp(-1, -2));
+    }
+
     private void showSettings() {
         sectionTitle("Pengaturan", null);
-        sectionTitle("Navigasi aplikasi", "Menu utama lainnya dipindahkan ke sini.");
+        sectionTitle("Menu aplikasi", null);
+        LinearLayout menuRowOne = row();
+        addHubTile(menuRowOne, "▣", "Shorts", () -> openSecondaryTab("shorts"));
+        addHubTile(menuRowOne, "◈", "Katalog", () -> openSecondaryTab("donghua"));
+        addHubRow(menuRowOne, 10);
 
-        LinearLayout navigationTop = row();
-        addHubTile(navigationTop, "▣", "Shorts", () -> openSecondaryTab("shorts"));
-        addHubTile(navigationTop, "◈", "Katalog", () -> openSecondaryTab("donghua"));
-        addHubTile(navigationTop, "▤", "Simpan Video", () -> {
+        LinearLayout menuRowTwo = row();
+        addHubTile(menuRowTwo, "▤", "Koleksi", () -> {
             libraryMode = "saved";
             openSecondaryTab("library");
         });
-        addHubRow(navigationTop, 0);
+        addHubTile(menuRowTwo, "⇩", "Unduh", () -> openSecondaryTab("downloads"));
+        addHubRow(menuRowTwo, 10);
 
-        LinearLayout navigationBottom = row();
-        addHubTile(navigationBottom, "⇩", "Video Download", this::openDownloadedVideos);
-        addHubTile(navigationBottom, "◉", "Profil", () -> openSecondaryTab("profile"));
-        addHubRow(navigationBottom, 8);
-
-        addProfileMenu("Kembali ke profil", "Akun dan koleksi", () -> openSecondaryTab("profile"));
-
+        LinearLayout menuRowThree = row();
+        addHubTile(menuRowThree, "◉", "Profil", () -> openSecondaryTab("profile"));
+        addHubTile(menuRowThree, "◌", "Nobar", () ->
+                startActivity(new Intent(this, WatchPartyActivity.class)));
+        addHubRow(menuRowThree, 16);
         sectionTitle("Tampilan · Tema", null);
         LinearLayout themes = row();
         String currentTheme = prefs.getString("theme", "dark");
@@ -1909,7 +2077,12 @@ public class MainActivity extends ComponentActivity {
             studioMotionAnimator = null;
         }
         if (reduced) {
+            shortsRequestToken++;
             shortsVideos.clear();
+            shortsContinuation = "";
+            shortsLoading = false;
+            shortsMoreLoading = false;
+            shortsError = "Shorts dijeda dalam mode hemat data atau hemat baterai.";
             shortsLoaded = true;
         } else {
             shortsLoaded = false;
@@ -2802,6 +2975,8 @@ public class MainActivity extends ComponentActivity {
     private void submitSearch() {
         String query = searchInput == null ? "" : searchInput.getText().toString().trim();
         if (query.isEmpty()) {
+            searchRequestToken++;
+            searchPaginationFailed = false;
             activeSearchQuery = "";
             videos.clear();
             channelResults.clear();
@@ -2818,6 +2993,8 @@ public class MainActivity extends ComponentActivity {
 
     private void runSearch(String query) {
         hideKeyboard();
+        final int requestToken = ++searchRequestToken;
+        searchPaginationFailed = false;
         activeSearchQuery = query;
         if (searchInput != null && !query.equals(searchInput.getText().toString())) searchInput.setText(query);
         videos.clear();
@@ -2877,7 +3054,7 @@ public class MainActivity extends ComponentActivity {
             final String finalVideoContinuation = nextVideo;
             final String finalChannelContinuation = nextChannel;
             main.post(() -> {
-                if (!query.equals(activeSearchQuery)) return;
+                if (requestToken != searchRequestToken || !query.equals(activeSearchQuery)) return;
                 videos.clear();
                 videos.addAll(videoResults);
                 channelResults.clear();
@@ -2900,6 +3077,8 @@ public class MainActivity extends ComponentActivity {
         if (searchMoreLoading || searchLoading) return;
         final String query = activeSearchQuery;
         if (query.isEmpty()) return;
+        final int requestToken = searchRequestToken;
+        searchPaginationFailed = false;
         final String videoToken = videoSearchContinuation;
         final String channelToken = channelSearchContinuation;
         if (videoToken.isEmpty() && channelToken.isEmpty()) return;
@@ -2945,7 +3124,7 @@ public class MainActivity extends ComponentActivity {
             final String finalVideoError = videoError;
             final String finalChannelError = channelError;
             main.post(() -> {
-                if (!query.equals(activeSearchQuery)) return;
+                if (requestToken != searchRequestToken || !query.equals(activeSearchQuery)) return;
                 for (Video item : videoPage) {
                     boolean exists = false;
                     for (Video current : videos) if (current.id.equals(item.id)) { exists = true; break; }
@@ -2959,9 +3138,9 @@ public class MainActivity extends ComponentActivity {
                 videoSearchContinuation = finalVideoToken;
                 channelSearchContinuation = finalChannelToken;
                 searchMoreLoading = false;
-                if (!finalVideoError.isEmpty() || !finalChannelError.isEmpty()) {
-                    statusMessage = !finalChannelError.isEmpty() ? finalChannelError : finalVideoError;
-                }
+                searchPaginationFailed = !finalVideoError.isEmpty() || !finalChannelError.isEmpty();
+                statusMessage = searchPaginationFailed
+                        ? (!finalChannelError.isEmpty() ? finalChannelError : finalVideoError) : "";
                 if (targetTab.equals(currentTab) && "home".equals(currentTab)) {
                     renderTab("home");
                     if (mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
@@ -2982,6 +3161,8 @@ public class MainActivity extends ComponentActivity {
         }
         homeContinuation = "";
         homeFallbackQueryIndex = 0;
+        shortsRequestToken++;
+        shortsLoading = false;
         shortsVideos.clear();
         shortsContinuation = "";
         shortsError = "";
@@ -3014,8 +3195,6 @@ public class MainActivity extends ComponentActivity {
             homeFallbackQueryIndex = 0;
             statusMessage = "";
         }
-        if (body != null && "home".equals(currentTab)) renderTab("home");
-
         io.execute(() -> {
             List<Video> parsed = new ArrayList<>();
             String nextContinuation = "";
@@ -3120,8 +3299,7 @@ public class MainActivity extends ComponentActivity {
                 if (added == 0 && !finalError.isEmpty()) statusMessage = finalError;
                 else if (added > 0) statusMessage = "";
                 if ("home".equals(currentTab) && activeSearchQuery.isEmpty()) {
-                    renderTab("home");
-                    if (append && mainScroll != null) mainScroll.post(() -> mainScroll.scrollTo(0, previousScroll));
+                    syncHomeFallbackVideos();
                 }
                 if (!append && !prefs.getBoolean("tube_lite_mode", false)
                         && !prefs.getBoolean("tube_battery_saver", false)) loadShortsFeed();
@@ -3153,6 +3331,7 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         if (shortsLoading || shortsLoaded) return;
+        final int requestToken = ++shortsRequestToken;
         shortsLoading = true;
         shortsError = "";
         io.execute(() -> {
@@ -3180,9 +3359,12 @@ public class MainActivity extends ComponentActivity {
             android.util.Log.i("ARYANZZ_HOME", "Shorts results after duration filter=" + results.size()
                     + " candidates=" + parsed.size());
             main.post(() -> {
-                shortsVideos.clear();
-                shortsVideos.addAll(results);
-                shortsContinuation = finalContinuation;
+                if (requestToken != shortsRequestToken) return;
+                if (finalError.isEmpty() || !results.isEmpty()) {
+                    shortsVideos.clear();
+                    shortsVideos.addAll(results);
+                }
+                if (finalError.isEmpty() || !results.isEmpty()) shortsContinuation = finalContinuation;
                 shortsError = finalError;
                 shortsLoading = false;
                 shortsLoaded = true;
@@ -3192,7 +3374,8 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void loadMoreShortsFeed() {
-        if (shortsMoreLoading || shortsContinuation.isEmpty()) return;
+        if (shortsLoading || shortsMoreLoading || shortsContinuation.isEmpty()) return;
+        final int requestToken = shortsRequestToken;
         final String pageToken = shortsContinuation;
         final int previousScroll = mainScroll == null ? 0 : mainScroll.getScrollY();
         shortsMoreLoading = true;
@@ -3218,10 +3401,7 @@ public class MainActivity extends ComponentActivity {
             final String finalContinuation = nextContinuation;
             final String finalError = errorMessage;
             main.post(() -> {
-                if (!pageToken.equals(shortsContinuation)) {
-                    shortsMoreLoading = false;
-                    return;
-                }
+                if (requestToken != shortsRequestToken || !pageToken.equals(shortsContinuation)) return;
                 Set<String> seen = new HashSet<>();
                 for (Video current : shortsVideos) if (current != null && current.id != null) seen.add(current.id);
                 for (Video video : results) {
@@ -3242,17 +3422,25 @@ public class MainActivity extends ComponentActivity {
 
     private void addShortsGrid(List<Video> list) {
         if (list == null || list.isEmpty()) return;
-        // Shorts are a vertical feed, not a two-column landscape gallery.
-        // One full-width 9:16 poster per row mirrors the expected swipe-feed shape.
+        // Compact two-column portrait cards keep Shorts thumbnails from
+        // dominating the entire page while preserving the original 9:16 ratio.
         LinearLayout grid = column();
-        int tileWidth = Math.max(dp(180), getResources().getDisplayMetrics().widthPixels - dp(30));
-        int mediaHeight = Math.max(dp(320), Math.round(tileWidth * 16f / 9f));
-        for (int i = 0; i < list.size(); i++) {
-            LinearLayout tile = shortsTile(list.get(i), mediaHeight);
-            animateEntrance(tile, i);
-            LinearLayout.LayoutParams tileLp = lp(-1, -2);
-            tileLp.bottomMargin = dp(16);
-            grid.addView(tile, tileLp);
+        int contentWidth = getResources().getDisplayMetrics().widthPixels - dp(36);
+        int gap = dp(10);
+        int tileWidth = Math.max(dp(120), (contentWidth - gap) / 2);
+        int mediaHeight = Math.round(tileWidth * 16f / 9f);
+        for (int i = 0; i < list.size(); i += 2) {
+            LinearLayout pair = row();
+            for (int j = i; j < Math.min(i + 2, list.size()); j++) {
+                LinearLayout tile = shortsTile(list.get(j), mediaHeight);
+                animateEntrance(tile, j);
+                LinearLayout.LayoutParams tileLp = new LinearLayout.LayoutParams(0, -2, 1f);
+                if (j > i) tileLp.leftMargin = gap;
+                pair.addView(tile, tileLp);
+            }
+            LinearLayout.LayoutParams pairLp = lp(-1, -2);
+            pairLp.bottomMargin = dp(12);
+            grid.addView(pair, pairLp);
         }
         body.addView(grid);
     }
@@ -4146,24 +4334,38 @@ public class MainActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        if ("shorts".equals(currentTab) || "donghua".equals(currentTab)
-                || "library".equals(currentTab) || "profile".equals(currentTab)) {
+        if (homeFallbackFullscreenView != null) {
+            hideHomeFallbackFullscreen();
+            return;
+        }
+        if ("shorts".equals(currentTab) || "donghua".equals(currentTab)) {
             String destination = secondaryReturnTab;
             secondaryReturnTab = "home";
             if ("settings".equals(destination)) renderTab("settings");
             else if ("hub".equals(destination)) renderTab("hub");
             else openHome();
         } else if ("home".equals(currentTab)) {
-            if (!activeSearchQuery.isEmpty()) openHome();
-            else super.onBackPressed();
-        } else if ("hub".equals(currentTab)) {
-            openHome();
+            if (!activeSearchQuery.isEmpty()) {
+                openHome();
+            } else if (searchRow != null && searchRow.getVisibility() == View.VISIBLE) {
+                searchRow.setVisibility(View.GONE);
+                if (headerDivider != null) headerDivider.setVisibility(View.GONE);
+                if (searchInput != null) {
+                    InputMethodManager manager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (manager != null) manager.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+                    searchInput.clearFocus();
+                }
+            } else {
+                super.onBackPressed();
+            }
         } else {
-            renderTab("hub");
+            secondaryReturnTab = "home";
+            openHome();
         }
     }
 
     @Override protected void onDestroy() {
+        clearHomeFallbackWebView();
         super.onDestroy();
         if (studioMotionAnimator != null) studioMotionAnimator.cancel();
         io.shutdownNow();

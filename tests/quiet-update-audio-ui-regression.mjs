@@ -13,10 +13,40 @@ const titleSearch=read("public/v674.js");
 const musicFinder=read("public/music-finder-players.js");
 const audioCss=read("public/audio-result-clean.css");
 
-assert.ok(home.includes('href="/youtube-app.html"'),"Home ARYANZZ Tube shortcut opens the official app landing page");
-assert.ok(catalog.includes('id:"aryanzz-tube"')&&catalog.includes('open:"/youtube-app.html"'),"AI tools catalog links directly to the official Tube app page");
-assert.ok(aiHub.includes('"/youtube-app.html"].includes(item.open)'),"AI tools click handler opens the Tube app page");
-assert.ok(!catalog.includes("showTubeMaintenance")&&!catalog.includes("26 Januari 2027"),"The obsolete Tube maintenance placeholder is removed");
+const tubeLanding=read("public/youtube-app.html");
+assert.ok(home.includes('href="/youtube-app.html"')
+ && home.includes("ARYANZZ Tube")
+ && !catalog.includes('id:"aryanzz-tube"')
+ && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
+ "Homepage may link to official Tube release status, but AI tool navigation must not expose the app");
+
+const landingScript=tubeLanding.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+assert.ok(landingScript,"Tube landing contains release status logic");
+assert.ok(/<a\s+id="downloadApk"\s+hidden>/.test(tubeLanding),"APK download starts hidden");
+const {runInNewContext}=await import("node:vm");
+const origin="https://aryanz.workers.dev";
+const valid={available:true,versionCode:982,versionName:"1.0.982",sha256:"a".repeat(64),downloadUrl:"/api/tube/apk?version=982"};
+async function checkLanding(data,ok,expectedVisible){
+ const status={textContent:""},link={hidden:true,href:""};
+ await runInNewContext(landingScript,{document:{getElementById:id=>id==="releaseStatus"?status:link},location:{origin},URL,AbortSignal,fetch:async(url,options)=>{
+  assert.equal(url,"/api/tube/update");
+  assert.equal(options.cache,"no-store");
+  return {ok,json:async()=>data};
+ }});
+ assert.equal(link.hidden,!expectedVisible,"Only an available, correctly versioned official release may expose an APK link");
+ if(expectedVisible)assert.equal(link.href,origin+valid.downloadUrl);
+ else assert.equal(link.href,"");
+}
+await checkLanding(valid,true,true);
+for(const data of [
+ {...valid,available:false},
+ {...valid,sha256:"invalid"},
+ {...valid,versionCode:982.5},
+ {...valid,downloadUrl:"https://other.example/api/tube/apk?version=982"},
+ {...valid,downloadUrl:"/api/tube/apk?version=981"},
+ {...valid,downloadUrl:"/other?version=982"},
+])await checkLanding(data,true,false);
+await checkLanding(valid,false,false);
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
 assert.ok(updates.includes('window.addEventListener("aryanzz:update-install",event=>'),"Updates are installed only after the notification action");
@@ -32,6 +62,7 @@ assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results 
 assert.ok(linkSearch.includes("mountInlinePlayer"),"Pasted audio links use the same inline player");
 assert.ok(linkSearch.includes('if(audioPreview||requestedMediaMode==="audio")'),"Pasted links expose in-page playback for audio mode or verified audio formats across supported platforms");
 assert.ok(linkSearch.includes("platform:platformName(url)"),"The inline player keeps the original source platform identity");
+assert.ok(!linkSearch.includes('ARYANZZAudioMP3?.addFallback?.(box,url.href'),"YouTube must not show an MP3 server-download button when no verified audio stream exists");
 assert.ok(musicFinder.includes("▶ Putar di sini")&&musicFinder.includes("youtube-nocookie.com/embed/"),"Music Finder plays through the official in-page player");
 assert.ok(audio.includes('button.textContent="▶ Putar di sini"'),"The inline audio action is labeled Putar di sini");
 assert.ok(audio.includes('a.click();return a;'),"Verified MP3 files are handed to the browser download flow");

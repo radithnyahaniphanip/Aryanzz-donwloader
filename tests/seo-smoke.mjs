@@ -44,10 +44,8 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"')&&home.includes("Aplikasi Android")&&!home.includes("Dalam tahap perbaikan dan penyempurnaan"), "Homepage should link to the live ARYANZZ Tube app page instead of a maintenance placeholder");
-assert.ok(youtubeApp.includes('<html lang="id" translate="no" class="notranslate">')&&youtubeApp.includes('<meta name="google" content="notranslate">'), "Tube landing page must preserve Indonesian labels from browser auto-translation.");
-assert.ok(youtubeApp.includes('id="releaseVersion"')&&youtubeApp.includes('fetch("/api/tube/update"')&&youtubeApp.includes('id="downloadApk"'), "Tube landing page must display and use the latest official release metadata.");
-assert.ok(youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('download.href=fallback'), "Tube landing page must keep a same-origin safe APK fallback URL without exposing direct GitHub navigation.");
+assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("Rilis APK baru belum tersedia"),"Homepage links to release availability");
+assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"APK link is conditional on verified release");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -106,24 +104,23 @@ for (const page of landingPages) {
   assert.ok((page.html.match(/<details>/g) ?? []).length >= 4, page.path + " should include useful visible FAQs");
 }
 
-const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar", ORIGIN + "/youtube-app.html"];
+const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar"];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
 assert.deepEqual(sitemapUrls, expectedUrls, "Static sitemap must list every public SEO page");
 for (const url of expectedUrls) assert.ok(sitemapTxt.includes(url), "Text sitemap must include " + url);
 assert.ok(robots.includes("Disallow: /api/"));
+assert.ok(robots.includes("Disallow: /youtube-app.html"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 
-assert.equal(canonical(youtubeApp), ORIGIN + "/youtube-app.html", "YouTube app page canonical must use the production origin");
+assert.equal(canonical(youtubeApp), "", "Private Tube notice must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Tube/i);
-assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "ARYANZZ Tube page must have one primary heading");
-assert.ok(youtubeApp.includes(">↓ Unduh APK terbaru</a>") && !youtubeApp.includes("preview"), "ARYANZZ Tube page must label the public build as the final APK");
-assert.ok(youtubeApp.includes('class="feature"') && youtubeApp.includes("Anime &amp; Donghua") && youtubeApp.includes("Koleksi &amp; riwayat") && youtubeApp.includes("Shiro AI"), "ARYANZZ Tube landing page must describe the real app sections including Shiro AI");
-assert.ok(!youtubeApp.includes('class="device"') && !youtubeApp.includes("Kebijakan Privasi"), "ARYANZZ Tube landing page must not show a fake phone preview or duplicate the privacy policy");
+assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Tube notice must have one primary heading");
+assert.ok(youtubeApp.includes("Unduh APK resmi") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose verified same-origin distribution");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
 assert.ok(youtubePrivacy.includes("Iklan YouTube dapat ditampilkan oleh pemutar resmi"), "ARYANZZ Tube privacy policy must be transparent that official YouTube ads may appear");
-assert.ok(youtubePrivacy.includes("/youtube-app.html"), "ARYANZZ Tube privacy policy must link back to the app page");
+assert.ok(youtubePrivacy.includes('href="/">'), "ARYANZZ Tube privacy policy must return to the main ARYANZZ site, not a public app page");
 assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Tube page must not advertise a third-party APK");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
@@ -135,7 +132,7 @@ const sitemapStart = worker.indexOf('if(url.pathname==="/sitemap.xml"');
 const sitemapEnd = worker.indexOf('if(url.pathname==="/sitemap.txt"', sitemapStart);
 const sitemapRoute = worker.slice(sitemapStart, sitemapEnd);
 assert.ok(sitemapStart >= 0 && sitemapEnd > sitemapStart, "Worker must expose a dedicated XML sitemap route");
-for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar", "/youtube-app.html"]) {
+for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(sitemapRoute.includes('"' + path + '"'), "Worker-generated sitemap must include " + path);
 }
 assert.ok(sitemapRoute.includes("?>\\n<urlset"), "Worker sitemap must use real newline escapes");
@@ -150,4 +147,4 @@ for (const [name, content] of [["homepage",home],["guide",guide],["video page",v
   assert.ok(!content.includes(OLD_ORIGIN), name + " must not advertise the retired production origin");
 }
 
-console.log("SEO smoke test passed: homepage, guide and media landing pages, YouTube app page, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");
+console.log("SEO smoke test passed: public homepage and media pages, private Tube notice, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");

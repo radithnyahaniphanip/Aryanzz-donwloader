@@ -8,7 +8,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 - Official YouTube IFrame Player playback for eligible videos, with Android Picture-in-Picture where the device and player permit it. Failed or restricted playback stays in an in-app status screen.
 - Local saved videos, private notes, and a persistent 50-item watch history.
 - A redesigned Profile workspace with avatar and account-background controls, Style Shop, watch/save/streak statistics, daily check-in, achievements, library/history shortcuts, app settings, privacy, and update controls.
-- A minimal native navigation with only Beranda on the main screen. Shorts, Katalog (Anime & Donghua), Simpan Video, Video Download, and Profil are available from Pengaturan. The top-right menu opens a compact hub for Pengaturan, Shiro AI, and Nobar. Shiro opens the official ARYANZZ AI workspace in a restricted in-app WebView.
+- The bottom navigation exposes Beranda, Shorts, Katalog, Simpan Video, Video Download, and Profil as separate destinations. Settings remain behind the gear icon. Shiro AI is not part of ARYANZZ Tube.
 - Separate Anime and Donghua catalogue filters, search, genre browsing, sorting, episode discovery, and schedule cards backed by public AniList metadata and verified distributor sources.
 - Google/YouTube authorization through the official Android authorization flow and the read-only `youtube.readonly` scope. No Google password is collected or stored.
 - Theme and background-texture preferences are integrated into Settings; profile appearance controls remain in Profile.
@@ -19,7 +19,7 @@ An original Android video workspace with ARYANZZ branding, the official YouTube 
 2. The shared CI APK is intentionally built without an embedded API key. Users can search and load popular videos after granting the read-only YouTube scope. For local development only, an API key may be passed with Gradle property `YOUTUBE_API_KEY`; any key embedded in an APK can be extracted, so do not distribute builds containing a personal/unrestricted key. For a public release, use OAuth or a server-side proxy with strict quota and abuse controls.
 3. For a repeatable release signature, create a private upload keystore outside the repository and add GitHub repository secrets named `ARYANZZ_ANDROID_KEYSTORE_BASE64`, `ARYANZZ_ANDROID_KEYSTORE_PASSWORD`, `ARYANZZ_ANDROID_KEY_ALIAS`, and `ARYANZZ_ANDROID_KEY_PASSWORD`. Example keystore creation: `keytool -genkeypair -v -keystore aryanzz-upload.jks -alias aryanzz-upload -keyalg RSA -keysize 4096 -validity 10000`. Encode the file as Base64 (`base64 -w0 aryanzz-upload.jks`) and store that output in the first secret. Never commit the keystore or passwords. With all four secrets present, CI creates a signed release APK; without them it creates a temporary debug APK.
 4. Register an Android OAuth client for package `app.aryanzz.tube` using the SHA-1 signing-certificate fingerprint printed by the Android build workflow. Use the stable release key's SHA-1 for production. The fallback CI debug key is generated on a fresh runner and its fingerprint may change between runs.
-5. Complete the OAuth consent-screen branding, set the app homepage to `https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html`, set the privacy policy to `https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html`, and complete any required verification steps. The user sees Google's own account/consent screen when connecting YouTube.
+5. Complete the OAuth consent-screen branding, set the app homepage to `https://aryanzz-donwloader.aryanz.workers.dev/`, set the privacy policy to `https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-tube-privacy.html`, and complete any required verification steps. The user sees Google's own account/consent screen when connecting YouTube.
 
 ## Build
 ```bash
@@ -30,7 +30,7 @@ The GitHub Actions workflow builds an installable APK and publishes it as a 14-d
 
 ## Anime & Donghua source portal
 
-- The bottom navigation exposes **Beranda, Shorts, Katalog, Koleksi, and Profil**. The central hub remains available for Pengaturan, Jadwal, Nobar, and additional account tools.
+- The bottom navigation exposes **Beranda, Shorts, Katalog, Simpan Video, Video Download, and Profil**. The gear icon opens only app settings; it does not contain navigation shortcuts.
 - Anime and Donghua are separate catalogue filters. Metadata, title search, synopsis, genres, season year, episode counts, and cover artwork are loaded from the public AniList GraphQL API. Anime entries are filtered to Japan (JP); Donghua entries are filtered to China (CN). Catalogue pages refresh through the Worker without a new APK build.
 - Artwork is served from AniList image hosts. Artwork and series characters remain the property of their respective rights holders; ARYANZZ does not remove ownership marks, watermarks, copyright notices, or licensing restrictions.
 - Episode discovery is restricted to verified distributor channels configured in the Worker: Muse Asia, Muse Indonesia, Ani-One Asia, Made By Bilibili, YOUKU Animation, iQIYI Animation, and Tencent Video Animation. The Worker uses the server-side YOUTUBE_API_KEY secret to search these channels, then checks that a video is public, embeddable, and not blocked in Indonesia. Trailers, previews, openings, short clips, and member-only titles are excluded from the episode list.
@@ -47,14 +47,14 @@ ARYANZZ Tube is an independent application and is not an official YouTube or Goo
 
 
 ## In-app updates
-- The app checks `/api/tube/update` on launch and offers an update when a newer signed production release exists.
+- The public Tube landing page, APK download proxy, and update manifest are intentionally disabled during private development. Re-enable them only after a deliberate public-beta approval.
 - A user can also check manually from the profile screen. The app downloads the APK privately, verifies the SHA-256 digest when GitHub publishes one, and opens Android's package installer.
 - Android still requires the user to allow installation from ARYANZZ Tube and confirm the update. Silent installation is not available to ordinary sideloaded apps.
-- Automatic release publishing runs only on `main` and only when all four stable signing secrets are configured. The same private signing key must be used for every release so Android can update the installed app without uninstalling it.
+- Public release publishing is disabled by default. It requires a manual `workflow_dispatch` on `main`, the repository variable `ARYANZZ_TUBE_PUBLIC_RELEASE=true`, successful emulator QA, live feed verification, and all four stable signing secrets. The same private signing key must be used for every release.
 - Builds made with the temporary CI debug key are preview-only; they are not published to the in-app update feed. Configure the four signing secrets before installing the production build if you want future in-place updates.
 
 
-The public App Center page is intentionally minimal: the Aryanzz Tube title, one short description, and the APK download link. The app is built separately from the production downloader website.
+The Tube App Center is not publicly distributed during development. Its landing page, APK download proxy, and update manifest are disabled; CI artifacts are for controlled testing only.
 
 
 ## ARYANZZ Tube release safety and Google authorization

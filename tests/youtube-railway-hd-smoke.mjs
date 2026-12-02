@@ -110,6 +110,34 @@ try{
   cooldown.close();
   await new Promise(resolve=>cooldownServer.close(resolve));
 }
+// A stream access refusal after successful metadata must not trigger codec retries.
+let streamCalls=0;
+const deniedSpawn=(program,args)=>{
+  assert.equal(program,"yt-dlp");
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  setImmediate(()=>{
+    if(args.includes("-o")){
+      streamCalls++;
+      child.stderr.write("ERROR: HTTP Error 403: Forbidden");child.emit("close",1);
+    }else{
+      child.stdout.write(JSON.stringify({id:new URL(args.at(-1)).searchParams.get("v"),title:"Test",duration:60,formats:[
+        {format_id:"18",ext:"mp4",height:360,vcodec:"avc1",acodec:"mp4a"}
+      ]}));child.emit("close",0);
+    }
+  });return child;
+};
+const denied=createYoutubeMp4Service({spawn:deniedSpawn});
+const deniedServer=http.createServer(async(req,res)=>{if(await denied.handle(req,res,new URL(req.url,"http://localhost"))===false){res.writeHead(404);res.end();}});
+await new Promise(resolve=>deniedServer.listen(0,"127.0.0.1",resolve));
+try{
+  const origin="http://127.0.0.1:"+deniedServer.address().port;
+  const started=await fetch(origin+"/youtube/mp4/jobs",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"abcdefghijk",height:360})});
+  assert.equal(started.status,202);
+  const job=await started.json();let state;
+  for(let i=0;i<40;i++){state=await(await fetch(origin+"/youtube/mp4/jobs/"+job.id)).json();if(state.status==="failed")break;await new Promise(resolve=>setTimeout(resolve,10));}
+  assert.equal(state.status,"failed");assert.equal(state.errorCode,"YOUTUBE_STREAM_ACCESS_DENIED");
+  assert.equal(streamCalls,1,"A source refusal must not be retried through another codec");
+}finally{denied.close();await new Promise(resolve=>deniedServer.close(resolve));}
 const bridge=read("integrations/scrapr-bridge/server.cjs");
 const docker=read("integrations/scrapr-bridge/Dockerfile");
 const worker=read("src/scrapr-integration.js");
@@ -120,14 +148,14 @@ assert.ok(docker.includes("yt-dlp")&&docker.includes("ffmpeg")&&docker.includes(
 assert.ok(worker.includes("handleScraprYoutubeMp4")&&worker.includes('stream=matched[2]==="file"'));
 assert.ok(worker.includes("response.body,{status:response.status"),"Cloudflare should stream file responses, not buffer whole HD MP4");
 assert.ok(worker.includes("YOUTUBE_HD_BUCKETS"),"Rate-limit public metadata and job creation");
-assert.ok(client.includes("addRailwayYoutubeMp4Panel"));
+assert.ok(!client.includes("addRailwayYoutubeMp4Panel")&&!client.includes("/api/scrapr/youtube/mp4/")&&!client.includes("Railway"),
+  "The public downloader must not expose a Railway MP4 route or label");
 assert.ok(mp4Service.includes('conversion:"remux"') && mp4Service.includes('conversion:"recode"') &&
   mp4Service.includes('["--recode-video","mp4"]') && mp4Service.includes('timeout:210000'),
   "MP4 jobs must try exact-height remux first and then FFmpeg MP4 recoding for incompatible high-resolution codecs");
-assert.ok(client.includes("/api/scrapr/youtube/mp4/qualities?id="));
-assert.ok(client.includes("/api/scrapr/youtube/mp4/jobs"));
-assert.ok(client.includes("retryAfterSeconds")&&client.includes("coba lagi setelah sekitar ")&&client.includes("state.errorCode")&&client.includes("state.retryable"),
-  "MP4 UI should show the actual YouTube verification cooldown instead of asking users to retry blindly");
+assert.ok(client.includes("youtubeAdaptiveMp4Safe")&&client.includes("downloadYoutubeProgressiveCandidate")&&client.includes("muxYoutubeMp4"),
+  "The browser uses device-aware local muxing and verified progressive MP4 streams");
 assert.ok(client.includes('height==="no-upscale"')===false);
-assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&client.includes("addRailwayYoutubeMp4Panel(box,url.href"),"Railway MP4 must be visible on pasted YouTube links, even when hybrid provider has no formats");
-console.log("ARYANZZ Railway HD MP4: real heights, server jobs, worker stream, strict input and UI tests passed.");
+assert.ok(client.includes('if(!hasAnyFormat&&!imageGallery){')&&client.includes("Pemutaran tetap tersedia melalui pemutar YouTube resmi."),
+  "No-stream YouTube links retain an official playback fallback");
+console.log("ARYANZZ YouTube MP4 backend isolation and verified browser fallback tests passed.");

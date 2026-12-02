@@ -35,6 +35,10 @@ import java.util.Locale;
 import java.util.Map;
 
 @UnstableApi
+/**
+ * Full-screen ARYANZZ Media Engine for authorized direct MP4, HLS and DASH streams.
+ * YouTube continues to use its official IFrame player and attribution.
+ */
 public class AnimePlayerActivity extends Activity {
     private static final int BG = Color.rgb(8, 11, 18);
     private static final int PANEL = Color.rgb(17, 28, 46);
@@ -49,8 +53,8 @@ public class AnimePlayerActivity extends Activity {
     private LinearLayout details;
     private FrameLayout playerFrame;
     private TextView status;
+    private TextView retryOverlay;
     private TextView fullscreenButton;
-    private TextView settingsButton;
     private TextView speedControl;
     private TextView qualityControl;
     private TextView subtitleControl;
@@ -90,9 +94,7 @@ public class AnimePlayerActivity extends Activity {
         }
         resumeKey = "native_resume_" + java.util.UUID.nameUUIDFromBytes(streamUrl.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         buildPlayerUi();
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        applyImmersiveMode();
         initializePlayer();
     }
 
@@ -140,23 +142,28 @@ public class AnimePlayerActivity extends Activity {
         playerFrame.setBackgroundColor(Color.BLACK);
         playerView = new PlayerView(this);
         playerView.setUseController(true);
-        playerView.setControllerAutoShow(true);
+        // Keep the media itself unobstructed. Controls appear only after a tap
+        // and disappear automatically; no provider or ARYANZZ chrome is added.
+        playerView.setControllerAutoShow(false);
         playerView.setControllerHideOnTouch(true);
-        playerView.setControllerShowTimeoutMs(3500);
-        playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
-        playerView.setShowSubtitleButton(true);
+        playerView.setControllerShowTimeoutMs(1800);
+        playerView.setUseArtwork(false);
+        playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
+        playerView.setShowSubtitleButton(false);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         playerView.setKeepContentOnPlayerReset(true);
         playerView.setBackgroundColor(Color.BLACK);
         playerFrame.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
-        settingsButton = toolbarButton("⋮", this::showPlayerActions);
-        settingsButton.setVisibility(View.GONE);
-        FrameLayout.LayoutParams settingsParams = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.RIGHT | Gravity.TOP);
-        settingsParams.setMargins(0, dp(12), dp(12), 0);
-        playerFrame.addView(settingsButton, settingsParams);
-        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
-            if (settingsButton != null) settingsButton.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE);
-        });
+        hideOptionalControllerButtons();
+        retryOverlay = label("Coba lagi", 13, Color.WHITE, true);
+        retryOverlay.setGravity(Gravity.CENTER);
+        retryOverlay.setPadding(dp(18), dp(11), dp(18), dp(11));
+        retryOverlay.setBackground(ratioBackground(ACCENT));
+        retryOverlay.setVisibility(View.GONE);
+        retryOverlay.setOnClickListener(v -> retryPlayback());
+        FrameLayout.LayoutParams retryOverlayParams =
+                new FrameLayout.LayoutParams(-2, dp(46), Gravity.CENTER);
+        playerFrame.addView(retryOverlay, retryOverlayParams);
         playerHeight = Math.min(dp(260), Math.round(getResources().getDisplayMetrics().widthPixels * 9f / 16f));
         root.addView(playerFrame, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -204,28 +211,25 @@ public class AnimePlayerActivity extends Activity {
         status.setPadding(0, dp(9), 0, dp(12));
         details.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView retry = label("Coba putar ulang", 12, Color.WHITE, true);
-        retry.setGravity(Gravity.CENTER);
-        retry.setPadding(dp(14), dp(11), dp(14), dp(11));
-        retry.setBackgroundColor(ACCENT);
-        retry.setVisibility(View.GONE);
-        retry.setOnClickListener(v -> retryPlayback());
-        details.addView(retry, new LinearLayout.LayoutParams(-2, dp(42)));
-        details.setTag(retry);
         details.setVisibility(View.GONE);
         root.addView(details, new LinearLayout.LayoutParams(-1, 0));
     }
 
-    private void showPlayerActions() {
-        String[] actions = new String[]{"Kecepatan", "Kualitas video", "Subtitle"};
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Kontrol pemutaran")
-                .setItems(actions, (dialog, which) -> {
-                    if (which == 0 && speedControl != null) speedControl.performClick();
-                    else if (which == 1 && qualityControl != null) qualityControl.performClick();
-                    else if (which == 2 && subtitleControl != null) subtitleControl.performClick();
-                })
-                .show();
+    private void hideOptionalControllerButtons() {
+        if (playerView == null) return;
+        // Keep only the play/pause control and seek timeline. Source branding,
+        // provider watermarks and the actual media pixels are never altered.
+        String[] hiddenControls = {
+                "exo_settings", "exo_subtitle", "exo_prev", "exo_next",
+                "exo_rew", "exo_ffwd", "exo_repeat_toggle", "exo_shuffle",
+                "exo_vr", "exo_fullscreen"
+        };
+        for (String name : hiddenControls) {
+            int id = getResources().getIdentifier(name, "id", getPackageName());
+            if (id == 0) continue;
+            View control = playerView.findViewById(id);
+            if (control != null) control.setVisibility(View.GONE);
+        }
     }
 
     private void showVideoQuality(TextView button) {
@@ -318,19 +322,27 @@ public class AnimePlayerActivity extends Activity {
                     .setMediaSourceFactory(mediaSources)
                     .build();
             playerView.setPlayer(player);
+            playerView.hideController();
+            hideOptionalControllerButtons();
 
             player.addListener(new Player.Listener() {
                 @Override
                 public void onPlaybackStateChanged(int playbackState) {
                     if (status == null) return;
                     if (playbackState == Player.STATE_BUFFERING) status.setText("Memuat video…");
-                    else if (playbackState == Player.STATE_READY) status.setText("Siap diputar");
-                    else if (playbackState == Player.STATE_ENDED) status.setText("Episode selesai");
+                    else if (playbackState == Player.STATE_READY) {
+                        status.setText("Siap diputar");
+                        if (retryOverlay != null) retryOverlay.setVisibility(View.GONE);
+                        if (playerView != null && player != null && player.isPlaying()) playerView.hideController();
+                    } else if (playbackState == Player.STATE_ENDED) status.setText("Episode selesai");
                 }
 
                 @Override
                 public void onIsPlayingChanged(boolean isPlaying) {
-                    if (isPlaying) status.setText("Sedang diputar");
+                    if (isPlaying) {
+                        status.setText("Sedang diputar");
+                        if (playerView != null) playerView.hideController();
+                    }
                     getWindow().getDecorView().setKeepScreenOn(isPlaying);
                 }
 
@@ -345,12 +357,19 @@ public class AnimePlayerActivity extends Activity {
                 @Override
                 public void onPlayerError(PlaybackException error) {
                     String detail = safeMessage(error);
+                    Throwable cause = error.getCause();
+                    while (cause != null && !(cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)) cause = cause.getCause();
+                    if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                        int code = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                        if (code == 401 || code == 403) detail = "Akses ditolak oleh sumber (HTTP " + code + "). Gunakan sumber resmi yang mengizinkan pemutaran.";
+                        else if (code == 404 || code == 410) detail = "Video tidak tersedia pada sumber (HTTP " + code + ").";
+                        else if (code == 429) detail = "Sumber membatasi permintaan. Coba lagi nanti.";
+                    }
                     status.setText("Gagal memutar: " + detail);
-                    View retry = (View) details.getTag();
-                    if (retry != null) retry.setVisibility(View.VISIBLE);
-                    details.setVisibility(View.VISIBLE);
-                    details.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-                    Toast.makeText(AnimePlayerActivity.this, "Sumber video tidak dapat diputar. Coba sumber resmi lain.", Toast.LENGTH_LONG).show();
+                    if (retryOverlay != null) retryOverlay.setVisibility(View.VISIBLE);
+                    Toast.makeText(AnimePlayerActivity.this,
+                            "Sumber video tidak dapat diputar. Coba sumber resmi lain.",
+                            Toast.LENGTH_LONG).show();
                 }
             });
 
@@ -380,8 +399,7 @@ public class AnimePlayerActivity extends Activity {
             if (batterySaver && status != null) status.setText("Hemat baterai aktif · tekan Play untuk memulai.");
         } catch (Exception error) {
             status.setText("Pemutar gagal disiapkan: " + safeMessage(error));
-            View retry = (View) details.getTag();
-            if (retry != null) retry.setVisibility(View.VISIBLE);
+            if (retryOverlay != null) retryOverlay.setVisibility(View.VISIBLE);
         }
     }
 
@@ -398,12 +416,11 @@ public class AnimePlayerActivity extends Activity {
 
     private void updatePlayerAspectRatio(float aspectRatio) {
         if (playerFrame == null || !Float.isFinite(aspectRatio) || aspectRatio <= 0f) return;
-        int width = getResources().getDisplayMetrics().widthPixels;
-        int availableHeight = Math.max(dp(180), getResources().getDisplayMetrics().heightPixels - dp(150));
-        int height = Math.max(dp(120), Math.round(width / aspectRatio));
-        playerHeight = Math.min(height, availableHeight);
+        // Keep the video surface edge-to-edge. The source ratio is respected
+        // by FIT inside the available screen; never shrink the full-screen
+        // player container after metadata arrives.
         if (!fullscreen) {
-            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, playerHeight));
+            playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
         }
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
     }
@@ -417,8 +434,7 @@ public class AnimePlayerActivity extends Activity {
         boolean batterySaver = getSharedPreferences("aryanzz_tube_preferences", MODE_PRIVATE)
                 .getBoolean("tube_battery_saver", false);
         player.setPlayWhenReady(!batterySaver);
-        View retry = (View) details.getTag();
-        if (retry != null) retry.setVisibility(View.GONE);
+        if (retryOverlay != null) retryOverlay.setVisibility(View.GONE);
         status.setText(batterySaver ? "Hemat baterai aktif · tekan Play untuk memulai." : "Mencoba memuat video kembali…");
     }
 
@@ -518,12 +534,28 @@ public class AnimePlayerActivity extends Activity {
         if (playerHeight < dp(120)) playerHeight = dp(120);
     }
 
+    private void applyImmersiveMode() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersiveMode();
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (!fullscreen && playerFrame != null) {
             playerFrame.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1));
         }
+        applyImmersiveMode();
     }
 
     @Override
@@ -535,8 +567,14 @@ public class AnimePlayerActivity extends Activity {
         super.onBackPressed();
     }
 
+    private boolean resumePlaybackOnStart;
+
     @Override protected void onStart() {
         super.onStart();
+        if (resumePlaybackOnStart && player != null) {
+            resumePlaybackOnStart = false;
+            player.play();
+        }
         progressHandler.removeCallbacks(progressTask);
         progressHandler.postDelayed(progressTask, 5000);
     }
@@ -545,8 +583,11 @@ public class AnimePlayerActivity extends Activity {
     protected void onStop() {
         progressHandler.removeCallbacks(progressTask);
         savePosition();
+        if (player != null) {
+            resumePlaybackOnStart = player.getPlayWhenReady();
+            player.pause();
+        }
         super.onStop();
-        if (player != null) player.pause();
     }
 
     @Override
