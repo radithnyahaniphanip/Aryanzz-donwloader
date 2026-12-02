@@ -23,6 +23,7 @@ const mock={
  tiktok:{snaptik:async input=>({status:true,result:{title:"Public TikTok",type:"video",
   downloads:[{url:"https://cdn.example.com/video.mp4",type:"video",quality:"720p"},
     {url:"javascript:alert(1)",type:"video",quality:"Untrusted"}]}}),
+  tikdownloader:async()=>({status:false,message:"Provider rate limited"}),
   ssstik:async()=>({status:false,message:"Provider rate limited"})},
  youtube:{ytmp3:async(input,format)=>({status:true,result:{title:"Video",type:format==="mp3"?"audio":"video",downloads:[{url:"https://cdn.example.com/v.mp4",type:"video"}]}})},
  comic:{komiku:{search:async query=>({status:true,result:[{title:"Komik "+query,url:"https://komiku.org/manga/example"}]})}}
