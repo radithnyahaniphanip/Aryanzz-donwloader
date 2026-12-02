@@ -11,6 +11,8 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 assert.deepEqual(SHIRO_PROFILE_MUTES,[6*60*60*1000,10*60*60*1000,24*60*60*1000,8*24*60*60*1000,300*365*24*60*60*1000]);
 assert.equal(isShiroProfileAction("pasang photo profile Shiro"),true);
 assert.equal(isShiroProfileAction("upgrade foto profil otomatis"),true);
+assert.equal(isShiroProfileAction("buatkan logo Shiro"),true);
+assert.equal(classifyShiroProfileContent("buatkan logo Shiro 18+")?.category,"EXPLICIT_ADULT_SHIRO_PROFILE");
 assert.equal(classifyShiroProfileContent("buat foto profil Shiro yang pornografi")?.category,"EXPLICIT_ADULT_SHIRO_PROFILE");
 assert.equal(classifyShiroProfileContent("buat foto profil Shiro 18+")?.category,"EXPLICIT_ADULT_SHIRO_PROFILE");
 assert.equal(classifyShiroProfileContent("buat foto profil Shiro yang jorok")?.category,"EXPLICIT_ADULT_SHIRO_PROFILE");
