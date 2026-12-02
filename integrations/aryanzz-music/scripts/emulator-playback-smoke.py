@@ -102,12 +102,22 @@ for hint, value in fields:
     tap_node(node)
     input_text(value)
 
-# Hide the keyboard without dismissing the dialog.
-adb("shell", "input", "keyevent", "4")
-add_button = wait_for_node(text_fragment="Tambahkan", timeout=15)
+# Target the actual dialog button. The title also contains "Tambahkan",
+# so matching that word without a class selector taps the title instead.
+add_button = wait_for_node(
+    text_fragment="TAMBAHKAN",
+    class_name="android.widget.Button",
+    timeout=15,
+)
 tap_node(add_button)
 
-track_node = wait_for_node(text_fragment="ARYANZZ_QA_SAMPLE", timeout=20)
+# The dialog's title field is also named ARYANZZ_QA_SAMPLE. Wait for the
+# visible track row (TextView) so the test cannot accidentally tap the EditText.
+track_node = wait_for_node(
+    text_fragment="ARYANZZ_QA_SAMPLE",
+    class_name="android.widget.TextView",
+    timeout=20,
+)
 tap_node(track_node)
 
 # Confirm the app's own MediaSession actually advances into PLAYING.
