@@ -153,6 +153,8 @@ jobs:
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
             adb install -r "$APK_PATH"
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
+            adb shell input keyevent 4
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1 || true
             sleep 8
             adb logcat -d -v time > build-artifacts/logcat.txt
