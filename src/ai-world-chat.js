@@ -41,7 +41,7 @@ async function recentMessages(db,after,afterId,userId){
   return (rows.results||[]).map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
  }
  const rows=await db.prepare(
-  "SELECT id,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
+  "SELECT id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
   "ORDER BY created_at DESC,id DESC LIMIT 60"
  ).all();
  return (rows.results||[]).reverse().map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
@@ -85,7 +85,7 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
   await db.prepare("INSERT INTO ai_world_chat_messages(id,user_id,display_name,content,created_at) VALUES(?1,?2,?3,?4,?5)")
    .bind(id,user.id,displayName,content,now).run();
   const credits=await creditBalance(db,user.id);
-  return json({ok:true,message:{id,displayName,content,createdAt:now},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
+  return json({ok:true,message:{id,displayName,content,createdAt:now,isMine:true},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
  }catch(error){
   let creditsRefunded=true;
   if(reservation){try{await reservation.refund();}catch{creditsRefunded=false;}}
