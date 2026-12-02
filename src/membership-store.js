@@ -8,7 +8,7 @@ const LATE_PAYMENT_RECHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
 const PLANS = [
   {
     id: "starter",
-    aiCredits:{weekly:200,monthly:598,yearly:3600},
+    aiCredits:{weekly:200,monthly:0,yearly:0},
     weeklyUpdateSnoozeDays: 2,
     apkWithoutBrandingPeriods: ["monthly"],
     name: "Starter",
