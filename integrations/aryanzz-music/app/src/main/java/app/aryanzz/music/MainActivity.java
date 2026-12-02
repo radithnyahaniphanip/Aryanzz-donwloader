@@ -831,6 +831,9 @@ public final class MainActivity extends ComponentActivity {
         if (query == null || query.trim().isEmpty()) return;
         selectedCollectionTitle = "";
         collectionTracks.clear();
+        searchResults.clear();
+        collectionResults.clear();
+        if ("search".equals(page)) showPage("search");
         toast("Mencari lagu, album, artis, dan playlist…");
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
