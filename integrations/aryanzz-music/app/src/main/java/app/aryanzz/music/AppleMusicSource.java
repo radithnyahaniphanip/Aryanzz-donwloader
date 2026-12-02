@@ -30,7 +30,7 @@ public final class AppleMusicSource {
 
     public static List<MusicTrack> topCharts(int limit) throws Exception {
         int safeLimit = Math.max(1, Math.min(limit, 50));
-        String address = "https://rss.applemarketingtools.com/api/v2/id/music/most-played/50/songs.json";
+        String address = "https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json";
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(10000);
