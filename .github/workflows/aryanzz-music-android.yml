@@ -5,7 +5,7 @@ on:
   # event below; running both push and pull_request jobs caused one to cancel
   # the other under the shared concurrency group.
   push:
-    branches: [main, 'feature/aryanzz-music-*']
+    branches: [main]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
