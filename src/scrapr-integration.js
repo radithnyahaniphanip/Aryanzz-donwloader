@@ -50,7 +50,9 @@ async function upstream(config,path,method="GET",body=null,headers={},timeout=70
 // These remain best-effort fallbacks after the native provider. No Spotify
 // DRM/stream rippers are exposed through the generic media downloader.
 const AUTO_MEDIA_METHODS={
-  tiktok:["tiktok.snaptik","tiktok.tiktokio","tiktok.savetik","tiktok.ssstik"],
+  // These five TikTok IDs were confirmed in the live Railway /catalog response.
+  // Run at most three concurrently because the bridge itself caps active jobs at three.
+  tiktok:["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader","tiktok.savetik","tiktok.ssstik"],
   instagram:["instagram.direct","instagram.snapsave","instagram.snapinsta","instagram.indown"],
   threads:["threads.threadster"],
   facebook:["facebook.fdown","facebook.snapsave"],
@@ -68,7 +70,7 @@ export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11
   let source;try{source=new URL(input)}catch{return null}
   if(source.protocol!=="https:"||source.username||source.password||source.port||input.length>2048)return null;
   const timeout=Math.max(3000,Math.min(14000,Number(timeoutMs)||11000));
-  const jobs=methods.map(async method=>{
+  const runMethod=async method=>{
     const audioProvider=platform==="soundcloud"||platform==="bandcamp";
     const response=await upstream(config,"/resolve","POST",{method,input:source.href,format:audioProvider?"mp3":"mp4",quality:"320"}, {},timeout);
     const body=response.data;
@@ -86,8 +88,14 @@ export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11
     if(!downloads.length)throw Error("Tidak ada tautan media");
     return {title:String(body.title||"Media").slice(0,180),thumbnail:body.thumbnail||null,
       downloads,method,provider:"@coflyn/scrapr"};
-  });
-  try{return await Promise.any(jobs)}catch{return null}
+  };
+  // Avoid overwhelming the three-job Railway bridge. If the first batch has no
+  // verified file, continue to the remaining real catalogue methods.
+  for(let index=0;index<methods.length;index+=3){
+    try{return await Promise.any(methods.slice(index,index+3).map(runMethod))}
+    catch{}
+  }
+  return null
 }
 
 // Railway-only HD MP4 service: bounded public job API, never an arbitrary URL proxy.

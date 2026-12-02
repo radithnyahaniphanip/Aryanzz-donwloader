@@ -1,26 +1,31 @@
 name: ARYANZZ Music Android QA
 
 on:
+  # Production builds run on main. Feature branches are validated once by the PR
+  # event below; running both push and pull_request jobs caused one to cancel
+  # the other under the shared concurrency group.
   push:
-    branches: [main, feature/aryanzz-music-native, feature/aryanzz-music-native-qa, feature/aryanzz-music-final-qa, feature/aryanzz-music-release-check]
+    branches: [main, 'feature/aryanzz-music-*']
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/aryanzz-music-live-smoke.mjs"
-      - ".github/workflows/aryanzz-music-android.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "integrations/aryanzz-music/**"
-      - "tests/aryanzz-music-smoke.mjs"
+      - "tests/ytmusic-live-smoke.mjs"
+      - "tests/ytmusic-playback-live-smoke.mjs"
+      - "tests/openverse-live-smoke.mjs"
+      - "tests/internet-archive-live-smoke.mjs"
+      - "tests/wikimedia-live-smoke.mjs"
+      - "tests/lyrics-live-smoke.mjs"
+      - "tests/apple-music-live-smoke.mjs"
+      - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: aryanzz-music-${{ github.ref_name }}
+  group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -42,11 +47,35 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "system-images;android-33;google_apis;x86_64"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
       - name: Probe Audius live catalogue and stream
         run: node tests/aryanzz-music-live-smoke.mjs
+      - name: Probe Openverse openly licensed music catalogue
+        continue-on-error: true
+        run: node tests/openverse-live-smoke.mjs
+      - name: Probe Internet Archive openly licensed audio catalogue
+        continue-on-error: true
+        run: node tests/internet-archive-live-smoke.mjs
+      - name: Probe Wikimedia Commons openly licensed audio catalogue
+        continue-on-error: true
+        run: node tests/wikimedia-live-smoke.mjs
+      - name: Probe LRCLIB exact and synchronized lyrics
+        continue-on-error: true
+        run: node tests/lyrics-live-smoke.mjs
+      - name: Probe Apple Music catalogue (official iTunes Search API)
+        continue-on-error: true
+        run: node tests/apple-music-live-smoke.mjs
+      - name: Probe Shazam charts with Apple Music Indonesia fallback
+        continue-on-error: true
+        run: node tests/shazam-chart-live-smoke.mjs
+      - name: Probe YouTube Music catalogue (best effort; unofficial interface)
+        continue-on-error: true
+        run: node tests/ytmusic-live-smoke.mjs
+      - name: Probe YouTube Music direct audio playback (best effort)
+        continue-on-error: true
+        run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
@@ -153,17 +182,46 @@ jobs:
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
             adb install -r "$APK_PATH"
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
-            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1 || true
-            sleep 8
-            adb logcat -d -v time > build-artifacts/logcat.txt
-            adb shell dumpsys activity activities > build-artifacts/activity-state.txt
-            adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'
+            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
+            grep -q "Status: ok" build-artifacts/launch-result.txt
+            sleep 15
+            adb logcat -d -v time > build-artifacts/logcat.txt 2>&1 || { echo "ADB logcat capture failed; reconnecting to the running emulator."; adb devices -l > build-artifacts/adb-devices-after-launch.txt || true; adb reconnect device || true; timeout 30 adb wait-for-device || true; adb logcat -d -v time > build-artifacts/logcat.txt 2>&1 || true; }
+            adb shell dumpsys activity activities > build-artifacts/activity-state.txt 2>&1 || { echo "Activity diagnostics failed; reconnecting to the emulator."; adb reconnect device || true; timeout 30 adb wait-for-device || true; adb shell dumpsys activity activities > build-artifacts/activity-state.txt 2>&1 || true; }
+            adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt
+            grep -Eq '[0-9]+' build-artifacts/app-pid.txt
             adb shell screencap -p /sdcard/aryanzz-music-home.png
             adb pull /sdcard/aryanzz-music-home.png build-artifacts/aryanzz-music-home.png
             test -s build-artifacts/aryanzz-music-home.png
-            adb shell dumpsys media_session > build-artifacts/media-session.txt
+            adb shell dumpsys media_session > build-artifacts/media-session.txt 2>&1 || { adb reconnect device || true; timeout 30 adb wait-for-device || true; adb shell dumpsys media_session > build-artifacts/media-session.txt 2>&1 || true; }
             grep -q "app.aryanzz.tube" build-artifacts/media-session.txt
+            python3 integrations/aryanzz-music/scripts/emulator-playback-smoke.py build-artifacts/audius-stream-url.txt
+            test -s build-artifacts/aryanzz-music-playing.png
             ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat.txt
+      - name: Android 13 compatibility smoke test
+        timeout-minutes: 10
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -eu
+            adb logcat -c
+            adb install -r "$APK_PATH"
+            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-api33.txt 2>&1
+            grep -q "Status: ok" build-artifacts/launch-api33.txt
+            sleep 6
+            adb logcat -d -v time > build-artifacts/logcat-api33.txt 2>&1 || { adb reconnect device || true; timeout 30 adb wait-for-device || true; adb logcat -d -v time > build-artifacts/logcat-api33.txt 2>&1 || true; }
+            adb shell dumpsys activity activities > build-artifacts/activity-api33.txt 2>&1 || { adb reconnect device || true; timeout 30 adb wait-for-device || true; adb shell dumpsys activity activities > build-artifacts/activity-api33.txt 2>&1 || true; }
+            adb shell ps -A > build-artifacts/processes-api33.txt
+            grep -F "app.aryanzz.tube" build-artifacts/processes-api33.txt
+            adb shell dumpsys media_session > build-artifacts/media-session-api33.txt
+            grep -q "app.aryanzz.tube" build-artifacts/media-session-api33.txt
+            ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat-api33.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -171,3 +229,42 @@ jobs:
           path: build-artifacts/*
           if-no-files-found: ignore
           retention-days: 14
+      - name: Publish verified ARYANZZ Music release
+        if: github.ref == 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          APK="build-artifacts/aryanzz-music.apk"
+          test -s "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")"
+          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p")"
+          test -n "$VERSION_CODE"
+          test "$VERSION_CODE" -ge 200000
+          test -n "$VERSION_NAME"
+          TAG="aryanzz-music-$VERSION_CODE"
+          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          NOTES="$(cat <<EOF
+          ARYANZZ Music — $VERSION_NAME
+
+          This verified Android build passed:
+          - Release APK signature verification with the stable signing key.
+          - Upgrade installation over the existing ARYANZZ Tube package.
+          - Android emulator launch and real Audius stream playback.
+          - Android 13 compatibility and MediaSession checks.
+          - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
+
+          Music sources include YouTube Music catalogue discovery, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music is catalogue discovery only. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not claim every internet recording is available and does not bypass DRM.
+
+          APK SHA-256: $SHA256
+          EOF
+          )"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" "$APK" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
+          fi
+          gh release view "$TAG" --json tagName,name,isDraft,isPrerelease,assets --jq '. as $r | {tag:$r.tagName,name:$r.name,draft:$r.isDraft,prerelease:$r.isPrerelease,apk:([$r.assets[] | select(.name=="aryanzz-music.apk") | {name,size,state}][0])}'
+          echo "Published verified ARYANZZ Music release: $TAG ($VERSION_NAME)"

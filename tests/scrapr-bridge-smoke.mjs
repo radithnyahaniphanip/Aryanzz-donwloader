@@ -23,12 +23,18 @@ const mock={
  tiktok:{snaptik:async input=>({status:true,result:{title:"Public TikTok",type:"video",
   downloads:[{url:"https://cdn.example.com/video.mp4",type:"video",quality:"720p"},
     {url:"javascript:alert(1)",type:"video",quality:"Untrusted"}]}}),
+  tiktokio:async()=>({status:false,message:"Provider temporarily unavailable"}),
+  tikdownloader:async()=>({status:false,message:"Provider rate limited"}),
+  savetik:async()=>({status:false,message:"Provider rate limited"}),
   ssstik:async()=>({status:false,message:"Provider rate limited"})},
  youtube:{ytmp3:async(input,format)=>({status:true,result:{title:"Video",type:format==="mp3"?"audio":"video",downloads:[{url:"https://cdn.example.com/v.mp4",type:"video"}]}})},
  comic:{komiku:{search:async query=>({status:true,result:[{title:"Komik "+query,url:"https://komiku.org/manga/example"}]})}}
 };
 const methods=catalogue(mock);
 assert.ok(methods.some(x=>x.method==="tiktok.snaptik"));
+assert.ok(methods.some(x=>x.method==="tiktok.tiktokio"));
+assert.ok(methods.some(x=>x.method==="tiktok.savetik"));
+assert.ok(methods.some(x=>x.method==="tiktok.tikdownloader"));
 assert.ok(methods.some(x=>x.method==="comic.komiku.search"&&x.inputType==="query"));
 assert.ok(methods.some(x=>x.method==="youtube.ytmp3"));
 assert.ok(inputAllowed("tiktok.snaptik","https://www.tiktok.com/@artist/video/123456789"));
@@ -60,7 +66,7 @@ const address="http://127.0.0.1:"+server.address().port;
 try{
  const health=await (await fetch(address+"/health")).json();
  assert.equal(health.ok,true);
- assert.equal(health.methodCount,4);
+ assert.equal(health.methodCount,7);
  const noToken=await fetch(address+"/catalog");
  assert.equal(noToken.status,401,"Do not expose registered methods without the bridge token");
  const authorized={authorization:"Bearer "+token};
@@ -124,7 +130,7 @@ try{
  const env={SCRAPR_BRIDGE_URL:"https://scrapr-host.example",SCRAPR_BRIDGE_TOKEN:token};
  const catalogResponse=await (await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/catalog"),env)).json();
  assert.equal(catalogResponse.connected,true);
- assert.equal(catalogResponse.methodCount,4);
+ assert.equal(catalogResponse.methodCount,7);
  const creativeResponse=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/creative/health"),env);
  const creativeHealth=await creativeResponse.json();
  assert.equal(creativeResponse.status,200);
@@ -167,17 +173,30 @@ try{
     assert.equal(String(url),"https://scrapr-host.example/resolve");
     const body=JSON.parse(options.body);requested.push(body.method);
     if(body.method==="tiktok.snaptik")return Response.json({ok:false,message:"Provider down"},{status:422});
-    if(body.method==="tiktok.tiktokio")return Response.json({ok:true,title:"TikTok publish",
+    if(body.method==="tiktok.tiktokio")return Response.json({ok:false,message:"Provider temporarily unavailable"},{status:422});
+    if(body.method==="tiktok.tikdownloader")return Response.json({ok:true,title:"TikTok publish",
       downloads:[{url:"https://media.example/cdn/video.mp4",type:"video",quality:"720p"},
         {url:"javascript:alert(1)",type:"video",quality:"bad"}]});
     return Response.json({ok:true,downloads:[]});
   };
   const live=await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/1234567890123456789",
     {SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok",5000);
-  assert.equal(live.method,"tiktok.tiktokio");
+  assert.equal(live.method,"tiktok.tikdownloader");
   assert.equal(live.downloads.length,1,"Reject unsafe download schemes from third-party provider");
   assert.equal(live.downloads[0].quality,"720p");
-  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.savetik","tiktok.ssstik"].sort(),"Only real TikTok Scrapr catalogue methods should run in parallel");
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader"].sort(),
+    "The first TikTok fallback batch must use only three live catalogue methods");
+  requested.length=0;
+  globalThis.fetch=async (url,options)=>{
+    const body=JSON.parse(options.body);requested.push(body.method);
+    if(body.method==="tiktok.ssstik")return Response.json({ok:true,title:"TikTok second-batch publish",
+      downloads:[{url:"https://media.example/cdn/second-batch.mp4",type:"video",quality:"1080p"}]});
+    return Response.json({ok:false,message:"Provider unavailable"},{status:422});
+  };
+  const later=await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/1234567890123456789",
+    {SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok",5000);
+  assert.equal(later.method,"tiktok.ssstik","A failed first batch must continue to the remaining catalogue methods");
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader","tiktok.savetik","tiktok.ssstik"].sort());
   assert.equal(await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/123",{},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://localhost:9000/admin",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://www.youtube.com/watch?v=abc",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"youtube"),null,

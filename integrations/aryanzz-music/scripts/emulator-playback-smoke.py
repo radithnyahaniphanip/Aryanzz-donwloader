@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""End-to-end Android playback smoke test using a verified public Audius stream."""
+
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ARTIFACTS = Path("build-artifacts")
+ARTIFACTS.mkdir(parents=True, exist_ok=True)
+STREAM_FILE = Path(sys.argv[1] if len(sys.argv) > 1 else "build-artifacts/audius-stream-url.txt")
+STREAM_URL = STREAM_FILE.read_text(encoding="utf-8").strip()
+if not STREAM_URL.startswith("https://api.audius.co/v1/tracks/") or "/stream?" not in STREAM_URL:
+    raise SystemExit("Playback QA requires the verified HTTPS Audius stream URL from the live catalogue probe.")
+
+def adb(*args, timeout=30, check=True, stdout=subprocess.PIPE):
+    result = subprocess.run(
+        ["adb", *args],
+        stdout=stdout,
+        stderr=subprocess.PIPE,
+        text=(stdout == subprocess.PIPE),
+        timeout=timeout,
+    )
+    if check and result.returncode != 0:
+        detail = result.stderr if isinstance(result.stderr, str) else "ADB command failed"
+        raise RuntimeError("adb " + " ".join(args) + " failed: " + detail[-1200:])
+    return result.stdout if isinstance(result.stdout, str) else ""
+
+def dump_ui():
+    adb("shell", "uiautomator", "dump", "/sdcard/aryanzz-music-window.xml", timeout=30)
+    local = ARTIFACTS / "ui-hierarchy.xml"
+    adb("pull", "/sdcard/aryanzz-music-window.xml", str(local), timeout=30)
+    return ET.parse(local).getroot()
+
+def bounds_center(node):
+    match = re.search(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
+    if not match:
+        raise RuntimeError("UI node has no tappable bounds: " + repr(node.attrib))
+    x1, y1, x2, y2 = map(int, match.groups())
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+def tap_node(node):
+    x, y = bounds_center(node)
+    adb("shell", "input", "tap", str(x), str(y))
+
+def find_node(root, text_fragment=None, hint_fragment=None, class_name=None):
+    for node in root.iter("node"):
+        attrs = node.attrib
+        if class_name and attrs.get("class") != class_name:
+            continue
+        text_value = (attrs.get("text", "") + " " + attrs.get("content-desc", "")).lower()
+        hint_value = attrs.get("hint", "").lower()
+        if text_fragment and text_fragment.lower() in text_value:
+            return node
+        if hint_fragment and hint_fragment.lower() in (hint_value + " " + text_value):
+            return node
+    return None
+
+def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeout=20):
+    deadline = time.time() + timeout
+    last_root = None
+    while time.time() < deadline:
+        last_root = dump_ui()
+        node = find_node(last_root, text_fragment, hint_fragment, class_name)
+        if node is not None:
+            return node
+        time.sleep(0.8)
+    raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
+
+def input_text(value):
+    # Quote for the device shell; Android input uses %s as a space escape.
+    encoded = value.replace(" ", "%s")
+    adb("shell", "input", "text", shlex.quote(encoded), timeout=20)
+
+def media_session_text():
+    return adb("shell", "dumpsys", "media_session", timeout=30)
+
+# Home is already open from the launch smoke test.
+stream_button = wait_for_node(text_fragment="Streaming URL", timeout=20)
+tap_node(stream_button)
+wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
+
+fields = [
+    ("Judul lagu", "ARYANZZ_QA_SAMPLE"),
+    ("Nama artis", "Audius_Playback_Test"),
+    ("URL audio HTTPS", STREAM_URL),
+]
+for hint, value in fields:
+    root = dump_ui()
+    node = find_node(root, hint_fragment=hint, class_name="android.widget.EditText")
+    if node is None:
+        edit_nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText"]
+        edit_nodes.sort(key=lambda n: bounds_center(n)[1])
+        index = [item[0] for item in fields].index(hint)
+        if index >= len(edit_nodes):
+            raise RuntimeError("Could not locate the " + hint + " input.")
+        node = edit_nodes[index]
+    tap_node(node)
+    input_text(value)
+
+# Target the actual dialog button. The title also contains "Tambahkan",
+# so matching that word without a class selector taps the title instead.
+add_button = wait_for_node(
+    text_fragment="TAMBAHKAN",
+    class_name="android.widget.Button",
+    timeout=15,
+)
+tap_node(add_button)
+
+# The dialog's title field is also named ARYANZZ_QA_SAMPLE. Wait for the
+# visible track row (TextView) so the test cannot accidentally tap the EditText.
+track_node = wait_for_node(
+    text_fragment="ARYANZZ_QA_SAMPLE",
+    class_name="android.widget.TextView",
+    timeout=20,
+)
+tap_node(track_node)
+
+# Confirm the app's own MediaSession actually advances into PLAYING.
+deadline = time.time() + 35
+last_dump = ""
+playing = False
+while time.time() < deadline:
+    last_dump = media_session_text()
+    package_index = last_dump.rfind("package=app.aryanzz.tube")
+    section = last_dump[package_index:package_index + 6000] if package_index >= 0 else last_dump
+    state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
+    position_match = re.search(r"position=(\d+)", state_match.string[state_match.start():] if state_match else section)
+    if state_match and position_match and int(position_match.group(1)) > 0:
+        playing = True
+        break
+    time.sleep(1)
+
+(ARTIFACTS / "playback-media-session.txt").write_text(last_dump, encoding="utf-8")
+subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=open(ARTIFACTS / "playback-logcat.txt", "w", encoding="utf-8"), stderr=subprocess.DEVNULL, timeout=45)
+with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
+    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
+
+if not playing:
+    excerpt = last_dump[-2500:] if last_dump else "No MediaSession output"
+    raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified Audius stream.\n" + excerpt)
+
+print("PASS ARYANZZ Music Android playback: verified Audius stream reached PLAYING and position advanced.")

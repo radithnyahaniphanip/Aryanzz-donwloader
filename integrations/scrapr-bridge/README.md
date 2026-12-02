@@ -49,3 +49,9 @@ Security: allowlisted methods + platform domains, token authentication, max 3 si
 - This is a separate optional provider tool. It does NOT replace original ARYANZZ /api/youtube, /api/platform/info, accounts, membership or checkout.
 
 Run regression tests at repository root with: node tests/scrapr-bridge-smoke.mjs
+
+## Deployment synchronization
+
+The production Railway service `scrapr-node` tracks this repository's `main` branch and builds from `/integrations/scrapr-bridge`. Changes to this directory must reach a successful Railway deployment before the Worker can use them.
+
+The YouTube MP4 and MP3 services classify bot-verification and rate-limit responses as retryable provider restrictions. They must not attempt to bypass YouTube's security checks or label an unverified stream as a completed download. TikTok public-post fallback is limited to the configured public methods (`tiktok.snaptik`, `tiktok.tiktokio`, `tiktok.savetik`, and `tiktok.ssstik`); only verified media URLs may be exposed as downloads.

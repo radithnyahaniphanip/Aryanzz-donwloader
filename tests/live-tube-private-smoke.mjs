@@ -17,8 +17,9 @@ assert.match(landing.headers.get("x-robots-tag") || "", /noindex/i);
 const html = await landing.text();
 assert.match(html, /<title>ARYANZZ Music/i);
 assert.match(html, /<h1>ARYANZZ Music<\/h1>/);
-assert.match(html, /Versi publik belum tersedia/i);
+assert.match(html, /id="releaseStatus"/);
 assert.match(html, /id="downloadApk" hidden/);
+assert.match(html, /data\.product!==\"music\"/);
 assert.doesNotMatch(html, /href="\/api\/tube\/apk|github\.com\/.*releases\/download/i);
 
 for (const path of ["/youtube-app", "/youtube-app/"]) {
@@ -33,21 +34,33 @@ for (const path of ["/youtube-app", "/youtube-app/"]) {
 const noticeHead = await request("/youtube-app.html", "HEAD");
 assert.equal(noticeHead.status, 200);
 assert.match(noticeHead.headers.get("x-robots-tag") || "", /noindex/i);
-const publicMode=process.env.TUBE_EXPECT_PUBLIC==="true";
-const update=await request("/api/tube/update");
-assert.equal(update.status,200);
-const body=await update.json();
+const publicMode=process.env.MUSIC_EXPECT_PUBLIC==="true"||process.env.TUBE_EXPECT_PUBLIC==="true";
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let body=null;
+for(let attempt=0;attempt<(publicMode?49:1);attempt++){
+ const update=await request("/api/tube/update");
+ assert.equal(update.status,200);
+ body=await update.json();
+ // The older Tube release may still be the latest GitHub release while the
+ // main-branch Music Android workflow is finishing. Wait for the Music tag.
+ if(!publicMode||(body.available===true&&body.product==="music"))break;
+ if(attempt===48)break;
+ await sleep(10000);
+}
 if(!publicMode){
  assert.equal(body.available,false);assert.equal(body.reason,"private_development");
  const apk=await request("/api/tube/apk");assert.equal(apk.status,404);assert.equal((await apk.json()).reason,"private_development");
  assert.equal((await request("/api/tube/apk","HEAD")).status,404);
-}else if(body.available===true){
- assert.ok(Number.isSafeInteger(body.versionCode)&&body.versionCode>=1103);
+}else{
+ assert.equal(body?.available,true,"A verified ARYANZZ Music release must be published before production verification completes");
+ assert.equal(body.product,"music");
+ assert.ok(Number.isSafeInteger(body.versionCode)&&body.versionCode>=200000);
  assert.match(body.sha256,/^[a-f0-9]{64}$/);
  const link=new URL(body.downloadUrl);
  assert.equal(link.origin,new URL(base).origin);assert.equal(link.pathname,"/api/tube/apk");assert.equal(link.searchParams.get("version"),String(body.versionCode));
- const apk=await request(link.pathname+link.search,"HEAD");assert.equal(apk.status,200);assert.match(apk.headers.get("content-type")||"",/android.package-archive/);
-}else{
- assert.equal(body.reason,"no_stable_release");assert.equal((await request("/api/tube/apk","HEAD")).status,404);
+ const apk=await request(link.pathname+link.search,"HEAD");
+ assert.equal(apk.status,200);
+ assert.match(apk.headers.get("content-type")||"",/android.package-archive/);
+ assert.match(apk.headers.get("content-disposition")||"",/aryanzz-music\.apk/i);
 }
-console.log("ARYANZZ Tube release page and verified distribution PASS",publicMode?"production":"preview");
+console.log("ARYANZZ Music landing and verified distribution PASS",publicMode?"production":"preview");
