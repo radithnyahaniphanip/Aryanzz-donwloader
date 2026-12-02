@@ -300,7 +300,10 @@ async function wallet(force=false){
  try{
   // Read-only account reconciliation: the MembershipStore, never the browser,
   // verifies invoices and grants the reward idempotently in Cloudflare D1.
-  await fetch("/api/membership/me",{credentials:"same-origin",cache:"no-store"}).catch(()=>{});
+  // Never let a slow optional reconciliation block the authoritative AI wallet.
+  const membershipOptions={credentials:"same-origin",cache:"no-store"};
+  if(typeof AbortSignal!=="undefined"&&typeof AbortSignal.timeout==="function")membershipOptions.signal=AbortSignal.timeout(3500);
+  await fetch("/api/membership/me",membershipOptions).catch(()=>{});
   const data=await api("wallet");
   membership=data.membership||membership;catalog=data.catalog||catalog;moderation=data.moderation||moderation;
   profileModeration=data.profileModeration||profileModeration;
