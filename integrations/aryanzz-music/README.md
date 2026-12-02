@@ -8,7 +8,7 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 - Search the mixed YouTube Music catalogue for songs, music videos, albums, artists, and playlists; open album/playlist pages and queue their tracks.
 - Discover YouTube Music charts, with just-in-time audio stream resolution through its undocumented InnerTube interface.
 - Discover and stream independent releases through the read-only Audius Open Music API.
-- Search Openverse's openly licensed music index, which aggregates multiple providers (including Jamendo catalogue entries), and stream direct media URLs when available.
+- Search Openverse's openly licensed music index, which aggregates Jamendo, Freesound, and Wikimedia audio entries; filter by provider or search all indexed sources together, and stream direct media URLs when available.
 - Preserve creator attribution, provider, license name, license URL, and original landing-page link for Openverse results; show the license details before opening the original source.
 - Import personal audio with Android's system document picker; no broad storage permission is requested.
 - Save tracks to a local library, create private playlists, mark favorites, and review listening history.
