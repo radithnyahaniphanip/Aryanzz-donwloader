@@ -106,7 +106,7 @@ jobs:
           fi
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -q "package: name='app.aryanzz.tube'"
-          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p")"
           test -n "$VERSION_CODE"
           test "$VERSION_CODE" -gt 1109
           echo "- Android version code: $VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
