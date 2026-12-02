@@ -35,14 +35,25 @@ public final class ArchiveSource {
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
 
-        String safeQuery = clean.replaceAll("[^\\p{L}\\p{N} _-]", " ")
+        String safeQuery = clean.replaceAll("[^\\p{L}\\p{N} ]", " ")
                 .replaceAll("\\s+", " ").trim();
         if (safeQuery.isEmpty()) return tracks;
 
         int safeLimit = Math.max(1, Math.min(limit, 10));
-        String phrase = "\"" + safeQuery + "\"";
-        String lucene = "mediatype:audio AND licenseurl:http* AND (title:" + phrase
-                + " OR creator:" + phrase + " OR subject:" + phrase + ")";
+        StringBuilder termClauses = new StringBuilder();
+        String[] terms = safeQuery.split("\\s+");
+        int usedTerms = 0;
+        for (String term : terms) {
+            if (term.isEmpty() || usedTerms >= 8) continue;
+            if (usedTerms > 0) termClauses.append(" AND ");
+            String quoted = "\\\"" + term + "\\\"";
+            termClauses.append("(title:").append(quoted)
+                    .append(" OR creator:").append(quoted)
+                    .append(" OR subject:").append(quoted).append(")");
+            usedTerms++;
+        }
+        if (usedTerms == 0) return tracks;
+        String lucene = "mediatype:audio AND licenseurl:http* AND (" + termClauses + ")";
         StringBuilder address = new StringBuilder(SEARCH_ENDPOINT)
                 .append("?q=").append(encode(lucene))
                 .append("&fl%5B%5D=identifier")
