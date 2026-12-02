@@ -194,10 +194,15 @@ jobs:
             adb install -r "$APK_PATH"
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-api33.txt 2>&1 || true
             sleep 6
-            adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'
+            adb logcat -d -v time > build-artifacts/logcat-api33.txt
+            adb shell dumpsys activity activities > build-artifacts/activity-api33.txt
+            if ! adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'; then
+              echo "ARYANZZ Music process did not remain alive on Android 13." >&2
+              grep -E 'FATAL EXCEPTION|AndroidRuntime|Process: app.aryanzz.tube' build-artifacts/logcat-api33.txt | tail -n 80 || true
+              exit 1
+            fi
             adb shell dumpsys media_session > build-artifacts/media-session-api33.txt
             grep -q "app.aryanzz.tube" build-artifacts/media-session-api33.txt
-            adb logcat -d -v time > build-artifacts/logcat-api33.txt
             ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat-api33.txt
       - uses: actions/upload-artifact@v4
         if: always()
