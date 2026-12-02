@@ -29,6 +29,10 @@ public final class OpenverseSource {
     private OpenverseSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, "");
+    }
+
+    public static List<MusicTrack> search(String query, int limit, String sourceFilter) throws Exception {
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
@@ -40,6 +44,13 @@ public final class OpenverseSource {
                 + "&filter_dead=true"
                 + "&page=1"
                 + "&page_size=" + safeLimit;
+        String cleanSource = sourceFilter == null ? "" : sourceFilter.trim();
+        if (!cleanSource.isEmpty()) {
+            if (!cleanSource.matches("[a-z_]+")) {
+                throw new IllegalArgumentException("Invalid Openverse source filter");
+            }
+            address += "&source=" + URLEncoder.encode(cleanSource, StandardCharsets.UTF_8.name());
+        }
 
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
