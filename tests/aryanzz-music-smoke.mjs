@@ -60,6 +60,7 @@ assert.ok(main.includes("TikTok"));
 assert.ok(main.includes("JOOX"));
 assert.ok(main.includes("Free Music Archive"));
 assert.ok(main.includes("Wikimedia Commons"));
+assert.ok(main.includes("Wikimedia · Openverse"));
 assert.ok(main.includes("LyricsSource.find"));
 assert.ok(main.includes("parseSyncedLyrics"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
