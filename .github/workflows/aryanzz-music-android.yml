@@ -200,7 +200,7 @@ jobs:
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
             grep -q "Status: ok" build-artifacts/launch-result.txt
-            sleep 8
+            sleep 15
             adb logcat -d -v time > build-artifacts/logcat.txt 2>&1 || { echo "ADB logcat capture failed; reconnecting to the running emulator."; adb devices -l > build-artifacts/adb-devices-after-launch.txt || true; adb reconnect device || true; timeout 30 adb wait-for-device || true; adb logcat -d -v time > build-artifacts/logcat.txt 2>&1 || true; }
             adb shell dumpsys activity activities > build-artifacts/activity-state.txt 2>&1 || { echo "Activity diagnostics failed; reconnecting to the emulator."; adb reconnect device || true; timeout 30 adb wait-for-device || true; adb shell dumpsys activity activities > build-artifacts/activity-state.txt 2>&1 || true; }
             adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt
