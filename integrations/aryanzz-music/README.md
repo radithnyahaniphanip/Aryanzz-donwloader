@@ -5,23 +5,25 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 ## Product direction
 
 - Original premium charcoal-and-terracotta interface matching the ARYANZZ Music preview: warm brown hero card, serif headlines, rounded track rows, a three-destination bottom bar, a persistent mini-player, and a full now-playing screen.
-- Online discovery and streaming through the read-only Audius Open Music API.
+- Search YouTube Music songs and charts, with just-in-time audio stream resolution through its undocumented InnerTube interface.
+- Discover and stream independent releases through the read-only Audius Open Music API.
 - Import personal audio with Android's system document picker; no broad storage permission is requested.
 - Save tracks to a local library, create private playlists, mark favorites, and review listening history.
 - Background playback through Android MediaSessionService, including system media controls and lock-screen/notification integration.
 - Android system equalizer controls where supported by the device.
 - Lyrics lookup through LRCLIB; lyrics are fetched by title/artist and the audio file is never uploaded.
 - Add a direct HTTPS audio stream URL that the user is authorized to play.
+- Offline playback for audio files selected from the device. YouTube Music streams are not downloaded or cached as files.
 
 ## Music-source and rights boundaries
 
-Audius is the first online catalogue. Track metadata, artist identity, artwork, source permalink, and streamability are taken from the API response and retained in the UI. Track availability and rights remain controlled by each creator and Audius. ARYANZZ does not remove attribution, bypass DRM, scrape Spotify/YouTube, or claim that every commercial recording is freely streamable or downloadable. Direct URL playback is only for URLs the user is entitled to access.
+The online catalogue combines YouTube Music discovery with Audius. YouTube Music playback uses an unofficial, undocumented InnerTube interface; it is not an official Google API, may stop working when Google changes its clients, and may conflict with YouTube's Terms of Service. Availability can vary by country, account state, and track. This provider does not bypass DRM or offer YouTube Music downloads. Audius metadata, artist identity, artwork, source permalink, and streamability are taken from its API response; availability and rights remain controlled by each creator and Audius. ARYANZZ does not claim that every recording on the internet is available or freely streamable. Direct URL playback is only for URLs the user is entitled to access.
 
-The Audius read API documents that most read-only endpoints work without credentials; API credentials can be added later for higher rate limits. See https://docs.audius.co/api/.
+Audius read API documentation: https://docs.audius.co/api/. YouTube Music's InnerTube interface is undocumented and can change without notice.
 
 ## Local privacy
 
-- No account or Google login is required for the initial app.
+- No account or Google login is required for the initial app or for the basic YouTube Music catalogue search.
 - Imported audio is selected by the user through Android's Storage Access Framework and its URI permission.
 - Local library, favorites, playlists, and history are stored on-device in app-private preferences.
 - No camera, microphone, contacts, location, or broad media-storage permission is requested.
