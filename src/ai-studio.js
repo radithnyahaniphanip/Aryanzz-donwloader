@@ -514,7 +514,7 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/profile/avatar-check"&&request.method==="POST"){
   const body=await bodyOf(request,{maxBytes:900000});
   const image=String(body?.image||"");
-  if(!/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>600000)
+  if(!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>600000)
    return reply({ok:false,code:"SHIRO_AVATAR_INVALID",error:"Foto profil tidak valid atau terlalu besar."},400);
   if(!env.AI?.run)return reply({ok:false,code:"SHIRO_AVATAR_MODERATION_UNAVAILABLE",error:"Pemeriksaan keamanan foto profil belum tersedia. Foto tidak disimpan; coba lagi nanti."},503);
   if(!await quota(db,"user:"+user.id,"avatar_moderation",30))return reply({ok:false,code:"SHIRO_AVATAR_REVIEW_LIMIT",error:"Batas pemeriksaan foto profil hari ini tercapai."},429);
