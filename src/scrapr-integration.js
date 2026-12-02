@@ -216,7 +216,7 @@ async function handleScraprYoutubeAudio(request,config){
       }catch{return respond({ok:false,error:"Tautan ini bukan sumber audio publik yang didukung oleh mesin MP3."},400)}
     }
     if((isPublic?!source:!/^[A-Za-z0-9_-]{11}$/.test(String(data.videoId||"")))||
-      ![128,192,256].includes(Number(data.bitrate)))
+      ![128,192,256,320].includes(Number(data.bitrate)))
       return respond({ok:false,error:"ID video, tautan atau bitrate MP3 tidak valid."},400);
     endpoint=isPublic?"/public/audio/jobs":"/youtube/audio/jobs";timeout=20000;
     body=JSON.stringify(isPublic?{sourceUrl:source,bitrate:Number(data.bitrate)}:{videoId:String(data.videoId),bitrate:Number(data.bitrate)});
