@@ -5,7 +5,8 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 ## Product direction
 
 - Original premium charcoal-and-terracotta interface matching the ARYANZZ Music preview: warm brown hero card, serif headlines, rounded track rows, a three-destination bottom bar, a persistent mini-player, and a full now-playing screen.
-- Search YouTube Music songs and charts, with just-in-time audio stream resolution through its undocumented InnerTube interface.
+- Search the mixed YouTube Music catalogue for songs, music videos, albums, artists, and playlists; open album/playlist pages and queue their tracks.
+- Discover YouTube Music charts, with just-in-time audio stream resolution through its undocumented InnerTube interface.
 - Discover and stream independent releases through the read-only Audius Open Music API.
 - Import personal audio with Android's system document picker; no broad storage permission is requested.
 - Save tracks to a local library, create private playlists, mark favorites, and review listening history.
@@ -17,9 +18,9 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 
 ## Music-source and rights boundaries
 
-The online catalogue combines YouTube Music discovery with Audius. YouTube Music playback uses an unofficial, undocumented InnerTube interface; it is not an official Google API, may stop working when Google changes its clients, and may conflict with YouTube's Terms of Service. Availability can vary by country, account state, and track. This provider does not bypass DRM or offer YouTube Music downloads. Audius metadata, artist identity, artwork, source permalink, and streamability are taken from its API response; availability and rights remain controlled by each creator and Audius. ARYANZZ does not claim that every recording on the internet is available or freely streamable. Direct URL playback is only for URLs the user is entitled to access.
+The online catalogue combines YouTube Music discovery with Audius. Search and browse use YouTube Music's undocumented InnerTube interface (the same public web interface reverse-engineered by projects such as ytmusicapi); it is not an official Google API, may stop working when Google changes its clients, and may conflict with YouTube's Terms of Service. Availability can vary by country, account state, and track. This provider does not bypass DRM or offer YouTube Music downloads. Audius metadata, artist identity, artwork, source permalink, and streamability are taken from its API response; availability and rights remain controlled by each creator and Audius. ARYANZZ does not claim that every recording on the internet is available or freely streamable. Direct URL playback is only for URLs the user is entitled to access.
 
-Audius read API documentation: https://docs.audius.co/api/. YouTube Music's InnerTube interface is undocumented and can change without notice.
+Audius read API documentation: https://docs.audius.co/api/. The community-maintained ytmusicapi reference documents the available YouTube Music search filters and browse operations: https://ytmusicapi.readthedocs.io/en/stable/reference/search.html and https://ytmusicapi.readthedocs.io/en/stable/reference/browsing.html. These are reverse-engineered, unofficial interfaces and can change without notice.
 
 ## Local privacy
 
