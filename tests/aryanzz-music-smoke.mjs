@@ -169,6 +169,7 @@ assert.ok(youtube.includes("21.26.364"));
 assert.ok(youtube.includes('playbackClient.put("userAgent"'));
 assert.ok(youtube.includes("signatureCipher"));
 assert.ok(track.includes("aryanzz-ytmusic"));
+assert.ok(main.includes("openTrackSource(failedTrack)") && main.includes("YouTube Music playback failed; searching public alternatives"), "If YouTube Music refuses playback and no licensed alternative matches, open the official source instead of leaving a dead player.");
 assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"), "Artwork requests must use provider-friendly image headers and report failed hosts.");
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop with the Activity lifecycle.");
