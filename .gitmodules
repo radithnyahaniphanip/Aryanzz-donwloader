@@ -1,0 +1,3 @@
+[submodule "integrations/aryanzz-music/metrolist-core"]
+	path = integrations/aryanzz-music/metrolist-core
+	url = https://github.com/MetrolistGroup/Metrolist.git
