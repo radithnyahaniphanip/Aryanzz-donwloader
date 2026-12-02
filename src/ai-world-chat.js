@@ -36,8 +36,8 @@ async function recentMessages(db,after,afterId,userId){
  if(after>0){
   const rows=await db.prepare(
    "SELECT id,user_id AS userId,display_name AS displayName,content,created_at AS createdAt FROM ai_world_chat_messages "+
-   "WHERE created_at>?1 OR (created_at=?1 AND id>?2) ORDER BY created_at ASC,id ASC LIMIT 50"
-  ).bind(after,afterId).all();
+   "WHERE created_at>=?1 ORDER BY created_at ASC,id ASC LIMIT 50"
+  ).bind(after).all();
   return (rows.results||[]).map(({userId:owner,...row})=>({...row,isMine:owner===userId}));
  }
  const rows=await db.prepare(
