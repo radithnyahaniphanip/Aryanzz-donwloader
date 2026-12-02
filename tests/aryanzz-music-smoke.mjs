@@ -49,6 +49,11 @@ assert.ok(youtube.includes("public static List<MusicTrack> getCollectionTracks")
 assert.ok(youtube.includes("MPRE"));
 assert.ok(youtube.includes("youtube.com/playlist?list="));
 assert.ok(main.includes("YouTubeMusicSource.trending()"));
+assert.ok(main.includes("FROM THE CATALOGUE"));
+assert.ok(main.includes("Musik populer"));
+assert.ok(main.includes("publishTrending"));
+assert.ok(main.includes("publishSearchResults"));
+assert.ok(main.includes("lagu populer Indonesia"));
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/player"));
 assert.ok(youtube.includes("?alt=json"));
