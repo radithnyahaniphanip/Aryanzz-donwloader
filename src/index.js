@@ -5744,7 +5744,7 @@ const workerHandler = {async fetch(request,env){
     const noticeUrl=new URL("/youtube-app",url);
     const notice=await env.ASSETS.fetch(new Request(noticeUrl,{method:request.method,redirect:"manual"}));
     if(!notice.ok||!(notice.headers.get("content-type")||"").includes("text/html")){
-      return new Response("Halaman ARYANZZ Tube sementara tidak tersedia.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
+      return new Response("Halaman ARYANZZ Music sementara tidak tersedia.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
     }
     const headers=new Headers(notice.headers);
     headers.set("x-robots-tag","noindex, nofollow");
@@ -5752,7 +5752,7 @@ const workerHandler = {async fetch(request,env){
     return new Response(request.method==="HEAD"?null:notice.body,{status:200,headers});
   }
   if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic){
-    return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Tube masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
+    return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Music masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
   }
   if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic){
     return json({ok:true,available:false,reason:"private_development"},200);
@@ -5835,7 +5835,7 @@ const workerHandler = {async fetch(request,env){
       let release=null;
       try{
         const releaseResponse=await fetch("https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/latest",{
-          headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Tube-Update-Check"}
+          headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Music-Update-Check"}
         });
         if(releaseResponse.ok)release=await releaseResponse.json();
         else console.warn("[ARYANZZ_TUBE_UPDATE] github_api_unavailable",releaseResponse.status);
@@ -5848,7 +5848,7 @@ const workerHandler = {async fetch(request,env){
         if(match&&apk&&apk.browser_download_url){
           const versionCode=Number(match[1]);
           const digest=String(apk.digest||"").replace(/^sha256:/i,"").toLowerCase();
-          if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
+          if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Music "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
         }
       }
 
@@ -5858,7 +5858,7 @@ const workerHandler = {async fetch(request,env){
       // ARYANZZ Tube release with the expected APK asset is accepted.
       try {
         const pageResponse = await fetch("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/latest", {
-          headers:{accept:"text/html","user-agent":"ARYANZZ-Tube-Update-Check"}
+          headers:{accept:"text/html","user-agent":"ARYANZZ-Music-Update-Check"}
         });
         if (pageResponse.ok) {
           const pageHtml = await pageResponse.text();
@@ -5874,7 +5874,7 @@ const workerHandler = {async fetch(request,env){
             try {
               const metadataUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/aryanzz-tube-update.json";
               const metadataResponse = await fetch(metadataUrl, {
-                headers:{accept:"application/json","user-agent":"ARYANZZ-Tube-Update-Check"}
+                headers:{accept:"application/json","user-agent":"ARYANZZ-Music-Update-Check"}
               });
               if (metadataResponse.ok) {
                 const metadata = await metadataResponse.json();
@@ -5901,7 +5901,7 @@ const workerHandler = {async fetch(request,env){
             try {
               const taggedResponse = await fetch(
                 "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/tags/" + tag,
-                { headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Tube-Update-Check"} }
+                { headers:{accept:"application/vnd.github+json","user-agent":"ARYANZZ-Music-Update-Check"} }
               );
               if (taggedResponse.ok) {
                 const taggedRelease = await taggedResponse.json();
@@ -5926,12 +5926,12 @@ const workerHandler = {async fetch(request,env){
             const assetUrl = "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/aryanzz-tube.apk";
             const assetResponse = await fetch(assetUrl, {
               method:"HEAD",
-              headers:{"user-agent":"ARYANZZ-Tube-Update-Check"}
+              headers:{"user-agent":"ARYANZZ-Music-Update-Check"}
             });
             if (assetResponse.ok) {
               return verifiedTubeRelease({
                 ok:true,available:true,versionCode,
-                versionName:"ARYANZZ Tube 1.0." + versionCode,
+                versionName:"ARYANZZ Music 1.0." + versionCode,
                 apkUrl:assetUrl,downloadUrl:apkProxyUrl,sha256:"",releaseNotes:"",publishedAt:null
               });
             }
@@ -5944,7 +5944,7 @@ const workerHandler = {async fetch(request,env){
       // GitHub's unauthenticated REST API can be rate-limited from shared
       // Cloudflare egress. The public Atom feed is the final fallback.
       const feedResponse=await fetch("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases.atom",{
-        headers:{accept:"application/atom+xml","user-agent":"ARYANZZ-Tube-Update-Check"}
+        headers:{accept:"application/atom+xml","user-agent":"ARYANZZ-Music-Update-Check"}
       });
       if(!feedResponse.ok)return json({ok:false,error:"Pemeriksaan pembaruan belum tersedia."},503);
       const feed=await feedResponse.text();

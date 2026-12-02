@@ -40,7 +40,7 @@ Treat the website, Android app, and assistant as one coherent ARYANZZ ecosystem:
 
 ## Website redesign scope
 
-- Rework the home and navigation hierarchy around the downloader as the primary action, with Tube and Shiro as first-class destinations. The Tube shortcut now opens a dedicated APK landing page with dynamic official-release metadata.
+- Keep ARYANZZ Downloader as the primary public product on the homepage. Remove the former ARYANZZ Tube shortcut while ARYANZZ Music is under development; promote Music only after the public APK, playback, privacy, and release checks are complete. Keep its unlisted landing page noindex until then.
 - Standardize card, spacing, typography, button, empty/loading/error, and mobile navigation patterns.
 - Keep the existing 200-platform catalogue, download tools, account/membership, Library, creative studio, and support pages.
 - Keep Indonesian as the default UI language, preserve explicit language selection, and prevent browser auto-translation from mutating product labels.

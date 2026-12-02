@@ -44,7 +44,8 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("Rilis APK baru belum tersedia"),"Homepage links to release availability");
+assert.ok(!home.includes('href="/youtube-app.html"') && !home.includes("ARYANZZ Tube"),"Homepage must not expose the unreleased ARYANZZ Music app");
+assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes("<title>ARYANZZ Music — Dalam Pengembangan</title>") && youtubeApp.includes("<h1>ARYANZZ Music</h1>") && youtubeApp.includes("Versi publik belum tersedia") && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"Music landing remains unlisted until a verified public release");
 assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"APK link is conditional on verified release");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
