@@ -16,6 +16,8 @@ const sitemapTxt = readFileSync("public/sitemap.txt", "utf8");
 const robots = readFileSync("public/robots.txt", "utf8");
 const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
 const serviceWorker = readFileSync("public/sw.js", "utf8");
+const musicMaintenanceJs = readFileSync("public/aryanzz-music-maintenance.js", "utf8");
+const musicMaintenanceCss = readFileSync("public/aryanzz-music-maintenance.css", "utf8");
 const worker = readFileSync("src/index.js", "utf8");
 
 function meta(html, key, attribute = "name") {
@@ -117,7 +119,13 @@ assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 assert.equal(canonical(youtubeApp), "", "Private Music landing page must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Music/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Music landing page must have one primary heading");
-assert.ok(youtubeApp.includes("Unduh ARYANZZ Music") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose a verified same-origin ARYANZZ Music download");
+assert.ok(youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.") && !youtubeApp.includes("downloadApk") && !youtubeApp.includes("/api/tube/apk") && !youtubeApp.includes("github.com"), "Private Music landing page must show maintenance status without exposing an APK download.");
+assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>") && home.includes('aria-haspopup="dialog"'), "Homepage must expose an accessible ARYANZZ Music shortcut.");
+assert.ok(home.includes('<dialog id="aryanzzMusicDialog"') && home.includes('aria-modal="true"') && home.includes("Lagi dalam tahap perbaikan dan penyempurnaan."), "Music shortcut must have a semantic maintenance dialog with the requested message.");
+assert.ok(home.includes('/aryanzz-music-maintenance.js?v=__ARYANZZ_VERSION__') && home.includes('/aryanzz-music-maintenance.css?v=__ARYANZZ_VERSION__'), "Music dialog behavior and styling must be loaded as versioned assets.");
+assert.ok(musicMaintenanceJs.includes("dialog.showModal()") && musicMaintenanceJs.includes("dialog.close()") && musicMaintenanceJs.includes('trigger.focus({ preventScroll: true })'), "Music dialog must open, close, and restore focus accessibly.");
+assert.ok(musicMaintenanceCss.includes(".aryanzz-music-dialog::backdrop"), "Music maintenance dialog must have branded backdrop styling.");
+assert.ok(serviceWorker.includes("/aryanzz-music-maintenance.js?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-maintenance.css?v=__ARYANZZ_VERSION__"), "PWA shell must cache Music maintenance assets.");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
