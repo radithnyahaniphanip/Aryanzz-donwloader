@@ -360,7 +360,7 @@ public final class MainActivity extends ComponentActivity {
         if (trending.isEmpty()) {
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Katalog belum dapat dimuat. Periksa koneksi internet lalu coba lagi."
-                    : "Memuat rekomendasi dari YouTube Music, Audius, Openverse, dan Internet Archive…"));
+                    : "Memuat rekomendasi dari YouTube Music, Audius, Openverse, Internet Archive, dan Wikimedia Commons…"));
             if (trendingLoadComplete) {
                 TextView retry = pill("↻  Coba lagi", PANEL, TEXT);
                 retry.setBackground(outlined(PANEL, LINE, 15));
@@ -419,7 +419,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari dari YouTube Music, Audius, Openverse, Internet Archive, dan Apple Music. Hasil Apple Music membuka katalog resminya.", 12, MUTED, false));
+        view.addView(text("Cari dari YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan Apple Music. Hasil Apple Music membuka katalog resminya.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -654,7 +654,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
         addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("ARYANZZ Music menggabungkan katalog YouTube Music, Audius, Openverse, dan audio lokal. Openverse menampilkan musik berlisensi terbuka beserta atribusi dan tautan lisensinya. Pemutaran YouTube Music memakai antarmuka internal yang tidak resmi dan dapat berubah sewaktu-waktu.")
+                        .setMessage("ARYANZZ Music menggabungkan katalog YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan audio lokal. Katalog terbuka menampilkan atribusi serta tautan lisensi. Pemutaran YouTube Music memakai antarmuka internal yang tidak resmi dan dapat berubah sewaktu-waktu.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -1060,6 +1060,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishTrending(result, completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try {
+                result.addAll(WikimediaSource.search("instrumental music", 8));
+            } catch (Exception error) {
+                Log.w(TAG, "Wikimedia Commons audio discovery unavailable.", error);
+            }
+            publishTrending(result, completedSources);
+        });
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
@@ -1074,7 +1084,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(track.key(), track);
                 }
             }
-            if (completedSources.incrementAndGet() >= 4) trendingLoadComplete = true;
+            if (completedSources.incrementAndGet() >= 5) trendingLoadComplete = true;
             if ("home".equals(page)) showPage("home");
         });
     }
@@ -1144,6 +1154,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                tracks.addAll(WikimediaSource.search(query.trim(), 15));
+            } catch (Exception error) {
+                Log.w(TAG, "Wikimedia Commons audio search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        });
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
@@ -1171,7 +1191,7 @@ public final class MainActivity extends ComponentActivity {
             }
             completedSources[0]++;
             if ("search".equals(page)) showPage("search");
-            if (completedSources[0] >= 5 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+            if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
@@ -1322,6 +1342,14 @@ public final class MainActivity extends ComponentActivity {
                     Log.w(TAG, "Internet Archive fallback search failed for " + failedTrack.title, searchError);
                 }
             }
+            if (match == null) {
+                try {
+                    List<MusicTrack> commonsMatches = WikimediaSource.search(failedTrack.title, 10);
+                    match = findSameTitleCommonsTrack(failedTrack, commonsMatches);
+                } catch (Exception searchError) {
+                    Log.w(TAG, "Wikimedia Commons fallback search failed for " + failedTrack.title, searchError);
+                }
+            }
 
             MusicTrack fallback = match;
             main.post(() -> {
@@ -1380,6 +1408,25 @@ public final class MainActivity extends ComponentActivity {
             if (titleOnlyMatch == null) titleOnlyMatch = candidate;
         }
         return titleOnlyMatch;
+    }
+
+    private MusicTrack findSameTitleCommonsTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wantedTitle = normalizeTrackTitle(original.title);
+        String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedTitle.isEmpty()) return null;
+
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"wikimedia_commons".equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
+            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private MusicTrack findSameTitleArchiveTrack(MusicTrack original, List<MusicTrack> candidates) {
@@ -1709,39 +1756,93 @@ public final class MainActivity extends ComponentActivity {
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         MusicTrack track = currentTrack;
-        toast("Mencari lirik…");
+        toast("Mencari lirik yang cocok…");
         io.execute(() -> {
-            String lyrics = "";
-            String foundTitle = track.title;
+            LyricsSource.LyricsResult result = null;
             try {
-                String q = URLEncoder.encode(track.title + " " + track.artist, StandardCharsets.UTF_8.name());
-                String response = httpGet("https://lrclib.net/api/search?q=" + q, 15000);
-                JSONArray matches = new JSONArray(response);
-                for (int i = 0; i < matches.length(); i++) {
-                    JSONObject item = matches.optJSONObject(i);
-                    if (item == null) continue;
-                    String candidate = item.optString("syncedLyrics", "");
-                    if (candidate.isEmpty()) candidate = item.optString("plainLyrics", "");
-                    if (!candidate.isEmpty()) {
-                        lyrics = candidate;
-                        foundTitle = item.optString("trackName", track.title);
-                        break;
-                    }
-                }
-            } catch (Exception ignored) {}
-            String finalLyrics = lyrics;
-            String finalTitle = foundTitle;
+                result = LyricsSource.find(track);
+            } catch (Exception error) {
+                Log.w(TAG, "LRCLIB exact lyrics lookup failed for " + track.title, error);
+            }
+            LyricsSource.LyricsResult finalResult = result;
             main.post(() -> {
-                TextView body = text(finalLyrics.isEmpty()
-                        ? "Lirik belum tersedia di katalog untuk lagu ini."
-                        : finalLyrics, 13, TEXT, false);
-                body.setPadding(dp(14), dp(12), dp(14), dp(12));
-                ScrollView scrollLyrics = new ScrollView(this);
-                scrollLyrics.addView(body);
-                new AlertDialog.Builder(this).setTitle("Lirik · " + finalTitle)
-                        .setView(scrollLyrics).setPositiveButton("Tutup", null).show();
+                if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
+                if (finalResult == null || !finalResult.hasLyrics()) {
+                    new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
+                            .setMessage("Lirik yang cocok belum tersedia. Coba lagi nanti atau gunakan file LRC milikmu.")
+                            .setPositiveButton("Tutup", null).show();
+                    return;
+                }
+                showLyricsDialog(track, finalResult);
             });
         });
+    }
+
+    private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
+        List<LyricsSource.TimedLine> timedLines =
+                LyricsSource.parseSyncedLyrics(result.syncedLyrics);
+        if (timedLines.isEmpty()) {
+            String plain = result.plainLyrics.isEmpty()
+                    ? result.syncedLyrics : result.plainLyrics;
+            TextView body = text(plain, 14, TEXT, false);
+            body.setPadding(dp(14), dp(12), dp(14), dp(12));
+            ScrollView scrollLyrics = new ScrollView(this);
+            scrollLyrics.addView(body);
+            new AlertDialog.Builder(this).setTitle("Lirik · " + result.title)
+                    .setView(scrollLyrics).setPositiveButton("Tutup", null).show();
+            return;
+        }
+
+        LinearLayout lyricColumn = column();
+        List<TextView> lyricViews = new ArrayList<>();
+        for (LyricsSource.TimedLine line : timedLines) {
+            TextView lyric = text(line.text, 14, MUTED, false);
+            lyric.setPadding(dp(12), dp(11), dp(12), dp(11));
+            lyricColumn.addView(lyric, new LinearLayout.LayoutParams(-1, -2));
+            lyricViews.add(lyric);
+        }
+        ScrollView scrollLyrics = new ScrollView(this);
+        scrollLyrics.setFillViewport(true);
+        scrollLyrics.addView(lyricColumn);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Lirik tersinkronisasi · " + result.title)
+                .setView(scrollLyrics)
+                .setPositiveButton("Tutup", null)
+                .create();
+        final int[] activeLine = {-1};
+        Runnable syncLyrics = new Runnable() {
+            @Override public void run() {
+                if (!dialog.isShowing()) return;
+                if (currentTrack == null || !track.key().equals(currentTrack.key())) {
+                    dialog.dismiss();
+                    return;
+                }
+                long position = controller == null || controller.getCurrentMediaItem() == null
+                        ? 0L : Math.max(0L, controller.getCurrentPosition());
+                int active = 0;
+                for (int i = 0; i < timedLines.size(); i++) {
+                    if (timedLines.get(i).timeMs <= position) active = i;
+                    else break;
+                }
+                if (active != activeLine[0]) {
+                    for (int i = 0; i < lyricViews.size(); i++) {
+                        boolean selected = i == active;
+                        lyricViews.get(i).setTextColor(selected ? ACCENT : MUTED);
+                        lyricViews.get(i).setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+                        lyricViews.get(i).setBackground(selected ? rounded(PANEL_ALT, 12) : null);
+                    }
+                    TextView activeView = lyricViews.get(active);
+                    scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
+                            0, Math.max(0, activeView.getTop() - dp(110))));
+                    activeLine[0] = active;
+                }
+                main.postDelayed(this, 250);
+            }
+        };
+        dialog.setOnDismissListener(ignored -> main.removeCallbacks(syncLyrics));
+        dialog.setOnShowListener(ignored -> main.post(syncLyrics));
+        dialog.show();
     }
 
     private void showEqualizer() {
@@ -1980,6 +2081,7 @@ public final class MainActivity extends ComponentActivity {
         if ("audius".equals(source)) return "Audius";
         if ("openverse".equals(source)) return "Openverse";
         if ("internet_archive".equals(source)) return "Internet Archive";
+        if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";
         if ("apple_catalog".equals(source)) return "Apple Music";
         if ("shazam_chart".equals(source)) return "Shazam Charts";
         if ("local".equals(source)) return "Perangkat";
