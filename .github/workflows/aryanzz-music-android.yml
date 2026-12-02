@@ -2,7 +2,7 @@ name: ARYANZZ Music Android QA
 
 on:
   push:
-    branches: [main, feature/aryanzz-music-native, feature/aryanzz-music-native-qa, feature/aryanzz-music-final-qa, feature/aryanzz-music-release-check, feature/aryanzz-music-youtube-source]
+    branches: [main, feature/aryanzz-music-native, feature/aryanzz-music-native-qa, feature/aryanzz-music-final-qa, feature/aryanzz-music-release-check, feature/aryanzz-music-youtube-source, feature/aryanzz-music-archive-library]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
@@ -10,6 +10,7 @@ on:
       - "tests/ytmusic-live-smoke.mjs"
       - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
+      - "tests/internet-archive-live-smoke.mjs"
       - "tests/apple-music-live-smoke.mjs"
       - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
@@ -58,6 +59,9 @@ jobs:
       - name: Probe Openverse openly licensed music catalogue
         continue-on-error: true
         run: node tests/openverse-live-smoke.mjs
+      - name: Probe Internet Archive openly licensed audio catalogue
+        continue-on-error: true
+        run: node tests/internet-archive-live-smoke.mjs
       - name: Probe Apple Music catalogue (official iTunes Search API)
         continue-on-error: true
         run: node tests/apple-music-live-smoke.mjs
