@@ -419,6 +419,7 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
+ // Explicit profile/logo requests become image tasks before generic media intent routing.
  const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|ai)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)|(?:\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b.{0,70}\b(?:shiro|ai)\b)|(?:\b(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|jadikan|terapkan)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)/i.test(text);
  const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:(?:langsung|usah|perlu)\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
  const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
