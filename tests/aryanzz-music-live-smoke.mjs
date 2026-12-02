@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const base = "https://api.audius.co/v1";
 const appName = "ARYANZZMusic";
@@ -49,6 +50,15 @@ assert.ok(
   "Audius stream endpoint must return audio or a redirect"
 );
 if (streamResponse.body) await streamResponse.body.cancel();
+
+mkdirSync("build-artifacts", { recursive: true });
+writeFileSync("build-artifacts/audius-stream-url.txt", streamUrl.toString() + "\n");
+writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
+  id: String(track.id),
+  title: String(track.title || "Untitled"),
+  artist: String(track.user?.name || track.user?.handle || "Unknown artist"),
+  streamUrl: streamUrl.toString()
+}, null, 2) + "\n");
 
 const title = String(track.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80);
 const artist = String(track.user?.name || track.user?.handle || "Unknown artist").replace(/[\r\n]/g, " ").slice(0, 60);
