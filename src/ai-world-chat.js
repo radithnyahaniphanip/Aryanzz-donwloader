@@ -2,7 +2,7 @@ import {creditBalance,reserveCredits} from "./ai-enhancements.js";
 export const WORLD_CHAT_COST=5;
 const MAX_MESSAGE=500;
 const ADULT_URLS=/(?:pornhub\.com|xvideos\.com|xnxx\.com|xhamster\.com|redtube\.com|youporn\.com|spankbang\.com)/i;
-const EXPLICIT_TEXT=/\b(?:pornografi|pornhub|porno|xxx|nsfw|seksual\s+eksplisit|telanjang|bugil|masturb\w*|alat\s+kelamin)\b/i;
+const EXPLICIT_TEXT=/\b(?:pornografi|pornographic|pornhub|porno|xxx|nsfw|seksual\s+eksplisit|sexually\s+explicit|sexual\s+content|konten\s+dewasa|adult\s+content|telanjang|bugil|masturb\w*|alat\s+kelamin)\b/i;
 export function classifyWorldChatMessage(raw){
  const text=String(raw||"").trim();
  if(!text)return {ok:false,reason:"Pesan tidak boleh kosong."};
