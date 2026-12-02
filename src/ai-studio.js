@@ -495,7 +495,10 @@ export async function handleAIStudio(request,env){
    availableModels:publicAiCatalog(membership).models});
  }
  if(path==="/api/ai/profile"&&request.method==="POST"){
-  const saved=await savePersona(db,user.id,await bodyOf(request));
+  const body=await bodyOf(request);
+  const assessment=await verifyAiInput(db,user.id,body?.displayName||"");
+  if(!assessment.ok)return reply(assessment,assessment.code==="AI_CHAT_MUTED"||assessment.code==="AI_PERMANENT_BAN"||assessment.muted?423:403);
+  const saved=await savePersona(db,user.id,body);
   if(!saved)return reply({ok:false,error:"Gaya percakapan tidak dikenal."},400);
   return reply({ok:true,persona:saved});
  }
