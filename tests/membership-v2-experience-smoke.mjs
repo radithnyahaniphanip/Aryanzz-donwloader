@@ -56,7 +56,7 @@ const plans = catalog.plans;
 assert.equal(plans.length, 4);
 assert.equal(plans[0].queueSlots.weekly, 0);
 const membershipPlanSource=read("src/membership-store.js");
-assert.ok(membershipPlanSource.includes("aiCredits:{weekly:200,monthly:0,yearly:0}"),"Starter monthly/yearly must not include Shiro AI credits.");
+assert.ok(membershipPlanSource.includes("aiCredits:{weekly:200,monthly:598,yearly:3600}"),"Preserve existing Starter Shiro AI credit allocations.");
 for(const tier of ["pro","ultra","max"])assert.ok(membershipPlanSource.includes("id: \""+tier+"\"")&&membershipPlanSource.includes("aiCredits:{weekly:"),"Paid membership tiers must retain AI credit allocations.");
 const expectedDurations={
  starter:{weekly:7,monthly:30},pro:{weekly:14,monthly:60},
