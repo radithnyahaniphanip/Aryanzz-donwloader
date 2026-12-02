@@ -109,13 +109,13 @@ public final class YouTubeMusicSource {
                     "com.google.android.apps.youtube.vr.oculus/1.43.32 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/107.0.5284.2)",
                     "Android", "12", "Oculus", "Quest 3", "32"),
             new PlaybackClient(
-                    "IOS", "5", "21.03.1",
-                    "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
-                    "iOS", "18.2.22C152", "", "", ""),
+                    "IOS", "5", "21.26.4",
+                    "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                    "iPhone", "18.3.2.22D82", "Apple", "iPhone16,2", ""),
             new PlaybackClient(
-                    "ANDROID", "3", "21.03.38",
-                    "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
-                    "Android", "14", "", "", "34")
+                    "ANDROID", "3", "21.26.364",
+                    "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
+                    "Android", "11", "", "", "30")
     };
 
     public static final class CatalogResults {
@@ -212,9 +212,12 @@ public final class YouTubeMusicSource {
         for (PlaybackClient client : PLAYBACK_CLIENTS) {
             try {
                 JSONObject body = new JSONObject();
-                body.put("context", context(client.name, client.version, "ID", visitor,
+                JSONObject playbackContext = context(client.name, client.version, "ID", visitor,
                         client.osName, client.osVersion, client.deviceMake,
-                        client.deviceModel, client.sdkVersion));
+                        client.deviceModel, client.sdkVersion);
+                JSONObject playbackClient = playbackContext.optJSONObject("client");
+                if (playbackClient != null) playbackClient.put("userAgent", client.userAgent);
+                body.put("context", playbackContext);
                 body.put("videoId", videoId);
                 body.put("contentCheckOk", true);
                 body.put("racyCheckOk", true);
