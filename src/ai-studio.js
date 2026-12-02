@@ -408,7 +408,11 @@ export async function handleAIStudio(request,env){
  if(user.role==="guest")return reply({ok:false,code:"AI_REGISTRATION_REQUIRED",error:"ARYANZZ AI hanya untuk akun terdaftar. Silakan daftar atau masuk; akun pengunjung tidak dapat menggunakan AI."},403);
  await ensureTables(env.AUTH_DB);
  const db=env.AUTH_DB;
- if(path==="/api/ai/video/stitch")return handleAiVideoStitch(request,env,user);
+ if(path==="/api/ai/video/stitch"){
+  const state=await aiModerationState(db,user.id);
+  if(state.blocked)return reply({ok:false,code:state.permanentBanned?"AI_PERMANENT_BAN":"AI_CHAT_MUTED",warnings:state.warnings,maxWarnings:6,mutedUntil:state.mutedUntil,error:state.permanentBanned?"Akses Shiro diblokir permanen.":"Shiro sedang dibisukan. Obrolan Dunia tetap tersedia."},423);
+  return handleAiVideoStitch(request,env,user);
+ }
  const enforceContent=async value=>{
   const protectedRequest=classifyProtectedPromptRequest(value);
   if(protectedRequest){
