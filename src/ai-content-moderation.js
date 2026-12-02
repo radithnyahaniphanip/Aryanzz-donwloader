@@ -7,24 +7,30 @@ const HOUR=60*60*1000,DAY=24*HOUR;
 export const AI_MUTE_DURATIONS=Object.freeze([6*HOUR,10*HOUR,24*HOUR,8*DAY,300*365*DAY]);
 export const AI_COOLDOWNS=AI_MUTE_DURATIONS;
 const adultHosts=new Set(["pornhub.com","xvideos.com","xnxx.com","xhamster.com","redtube.com","youporn.com","spankbang.com","xnxx.tv"]);
-const reportContext=/(lapor(?:kan)?|blokir|pelaporan|filter|moderasi|keamanan|berbahaya|hindari|risiko|kebijakan|report|deteksi|hapus konten)/i;
+const reportContext=/(lapor(?:kan)?|blokir|pelaporan|filter|moderasi|keamanan|berbahaya|hindari|risiko|kebijakan|report|deteksi|hapus konten|dilarang|jangan (?:kirim|buat|bagikan)|tidak diperbolehkan|larangan)/i;
 const languageContext=/(apa arti|apa makna|definisi|terjemah|contoh kalimat|bahas(?:a)?|konteks kata|analisis bahasa|kamus|kata (?:ini|berikut)|quoted|kutipan|istilah linguistik)/i;
-const educationContext=/(pendidikan seksual|kesehatan reproduksi|edukasi reproduksi|materi biologi|penjelasan medis|konseling kesehatan|kontrasepsi|penyakit menular seksual|anatomi manusia|pelajaran kesehatan)/i;
+const educationContext=/(pendidikan seksual|kesehatan reproduksi|edukasi reproduksi|edukasi tentang pornografi|dampak pornografi|literasi media|materi biologi|penjelasan medis|konseling kesehatan|kontrasepsi|penyakit menular seksual|anatomi manusia|pelajaran kesehatan)/i;
 const explicitAdult=/(?:\b(?:porn(?:o|ografi|ographic)?|bokep|xxx|nsfw|hentai|onlyfans|nude|nudity|naked|telanjang|bugil|masturbat(?:e|ion|si)|orgasm|orgasme|blowjob|handjob|cumshot|ejakulasi|fetish|penetrasi|seks oral|seks anal|adegan seksual eksplisit|video seks|foto telanjang|alat kelamin terlihat|genitalia terlihat)\b|\b(?:buat|bikin|generate|hasilkan|ciptakan|gambar|foto|video).{0,45}\b(?:porno|bokep|nude|naked|telanjang|bugil|masturbasi|seks eksplisit)\b)/i;
-const obscene=/(?:\b(?:kontol|memek|ngentot|ngewe|coli|colmek|jembut|fuck(?:ing)?|motherfucker|dickhead|cunt)\b)/i;
+const obscene=/(?:\b(?:kontol|memek|ngentot|entot|ngewe|ewe|coli|colmek|jembut|peler|pepek|puki|pukimak|ngaceng|sange|fuck(?:ing)?|motherfucker|dickhead|cunt)\b)/i;
 export function classifyAiInput(raw){
  const content=String(raw||"").slice(0,4500);
+ const scan=content.normalize("NFKC").toLowerCase()
+  .replace(/[\u200b-\u200d\ufeff]/g,"")
+  .replace(/0/g,"o").replace(/1/g,"i").replace(/3/g,"e")
+  .replace(/4/g,"a").replace(/5/g,"s").replace(/7/g,"t");
  for(const match of content.matchAll(/https?:\/\/[^\s<>"']+/gi)){
   try{
    const host=new URL(match[0].replace(/[),.;!?]+$/,"")).hostname.toLowerCase();
-   if([...adultHosts].some(domain=>host===domain||host.endsWith("."+domain))&&!reportContext.test(content)&&!educationContext.test(content))
+   if([...adultHosts].some(domain=>host===domain||host.endsWith("."+domain))&&!reportContext.test(scan)&&!educationContext.test(scan))
     return {category:"EXPLICIT_ADULT_URL",reason:"Tautan situs dewasa tidak diperbolehkan untuk Shiro atau Obrolan Dunia."};
   }catch{}
  }
- const educational=reportContext.test(content)||languageContext.test(content)||educationContext.test(content);
- if(explicitAdult.test(content)&&!educational)
+ const educational=reportContext.test(scan)||languageContext.test(scan)||educationContext.test(scan);
+ const avatarRequest=/(foto\s*profil|profile\s*photo|photo\s*profile|profile\s*picture|avatar|logo).{0,60}(shiro|aryanzz)|(?:shiro|aryanzz).{0,60}(foto\s*profil|profile\s*photo|photo\s*profile|profile\s*picture|avatar|logo)/i.test(scan);
+ const creativeRequest=/\b(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|gambar|foto|video|roleplay)\b/i.test(scan);
+ if(explicitAdult.test(scan)&&(!educational||avatarRequest||creativeRequest&&!educationContext.test(scan)))
   return {category:"EXPLICIT_ADULT_CONTENT",reason:"Permintaan konten seksual eksplisit, pornografi, atau foto/video 18+ tidak diperbolehkan."};
- if(obscene.test(content)&&!educational)
+ if(obscene.test(scan)&&!educational)
   return {category:"OBSCENE_LANGUAGE",reason:"Gunakan bahasa yang pantas dan tidak mengandung kata seksual vulgar."};
  return null;
 }
