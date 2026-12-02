@@ -60,6 +60,7 @@ assert.ok(main.includes("normalizeTrackTitle"));
 assert.ok(main.includes("Memutar versi yang cocok dari Audius."));
 assert.ok(main.includes("Buka sumber resmi"));
 assert.ok(main.includes("openTrackSource"));
+assert.ok(main.includes("↗ Sumber"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/player"));
