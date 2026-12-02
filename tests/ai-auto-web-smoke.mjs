@@ -23,16 +23,16 @@ assert.equal(failed.searched,false);assert.equal(failed.reason,"WEB_UNAVAILABLE"
 const scenario={
  inactive:{active:false,tier:"free",period:null,featured:null},
  weekly:{active:true,tier:"starter",period:"weekly",featured:"topux"},
- monthly:{active:true,tier:"pro",period:"monthly",featured:"astrail40"},
+ monthly:{active:true,tier:"pro",period:"monthly",featured:"throls37"},
  yearly:{active:true,tier:"max",period:"yearly",featured:"hourfix"}
 };
 for(const [period,s] of Object.entries(scenario)){
  const catalog=publicAiCatalog(s);
  assert.equal(catalog.models.length,1,period+" must expose one unified Shiro identity.");
- assert.equal(catalog.models[0].id,s.featured||"shiro");
+ assert.equal(catalog.models[0].id,"shiro");
  assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
  assert.equal(catalog.models[0].unlocked,!!s.featured);
- assert.equal(catalog.access.featuredModelId,s.featured);
+ assert.equal(catalog.access.featuredModelId,s.featured?"shiro":null);
 }
 assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,0,
  "Expired membership must lock Shiro; there is no free fallback profile.");
