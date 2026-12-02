@@ -36,7 +36,7 @@ public final class YouTubeMusicSource {
     private static final String BROWSE_URL = ORIGIN + "/youtubei/v1/browse?prettyPrint=false";
     private static final String PLAYER_URL = ORIGIN + "/youtubei/v1/player?prettyPrint=false";
     private static final String VISITOR_URL = ORIGIN + "/sw.js_data";
-    private static final String SONG_FILTER = "EgWKAQIIAWoKEAkQBRAKEAMQBA==";
+    private static final String SONG_FILTER = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
     private static final String WEB_VERSION = "1.20260213.01.00";
     private static final String WEB_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
@@ -114,6 +114,50 @@ public final class YouTubeMusicSource {
                     "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
                     "Android", "14", "", "", "34")
     };
+
+    public static final class CatalogResults {
+        public final List<MusicTrack> tracks;
+        public final List<MusicCollection> collections;
+
+        CatalogResults(List<MusicTrack> tracks, List<MusicCollection> collections) {
+            this.tracks = tracks;
+            this.collections = collections;
+        }
+    }
+
+    /** Search the mixed public catalogue: songs/videos, albums, artists and playlists. */
+    public static CatalogResults searchCatalog(String query, int limit) throws Exception {
+        String clean = query == null ? "" : query.trim();
+        if (clean.isEmpty()) return new CatalogResults(new ArrayList<>(), new ArrayList<>());
+        JSONObject body = new JSONObject();
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        body.put("query", clean);
+        JSONObject response = postJson(SEARCH_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
+        return parseCatalog(response, Math.max(1, Math.min(limit, 50)));
+    }
+
+    /** Open an album or playlist and return its playable track list. */
+    public static List<MusicTrack> getCollectionTracks(MusicCollection collection, int limit)
+            throws Exception {
+        if (collection == null || collection.browseId.isEmpty()) return new ArrayList<>();
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        if ("artist".equals(collection.type)) {
+            return searchSongs(collection.title, safeLimit);
+        }
+        JSONObject body = new JSONObject();
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        String browseId = collection.browseId;
+        if ("playlist".equals(collection.type) && browseId.startsWith("PL")) browseId = "VL" + browseId;
+        body.put("browseId", browseId);
+        JSONObject response = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
+        List<MusicTrack> tracks = parseTracks(response, safeLimit);
+        if (tracks.isEmpty() && "playlist".equals(collection.type) && browseId.startsWith("VL")) {
+            body.put("browseId", browseId.substring(2));
+            response = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
+            tracks = parseTracks(response, safeLimit);
+        }
+        return tracks;
+    }
 
     public static List<MusicTrack> searchSongs(String query, int limit) throws Exception {
         String clean = query == null ? "" : query.trim();
@@ -399,6 +443,87 @@ public final class YouTubeMusicSource {
             if (run != null) result.append(run.optString("text", ""));
         }
         return result.toString();
+    }
+
+    private static CatalogResults parseCatalog(JSONObject root, int limit) {
+        List<JSONObject> renderers = new ArrayList<>();
+        collectRenderers(root, renderers);
+        List<MusicTrack> tracks = new ArrayList<>();
+        List<MusicCollection> collections = new ArrayList<>();
+        Set<String> seenTracks = new HashSet<>();
+        Set<String> seenCollections = new HashSet<>();
+        for (JSONObject renderer : renderers) {
+            String titleBrowseId = findTitleBrowseId(renderer);
+            if (titleBrowseId != null && !titleBrowseId.isEmpty()) {
+                MusicCollection collection = parseCollection(renderer, titleBrowseId);
+                if (collection != null && seenCollections.add(collection.key())) {
+                    collections.add(collection);
+                }
+            } else {
+                MusicTrack track = parseTrack(renderer);
+                if (track != null && seenTracks.add(track.id)) tracks.add(track);
+            }
+            if (tracks.size() >= limit && collections.size() >= limit) break;
+        }
+        return new CatalogResults(tracks, collections);
+    }
+
+    private static MusicCollection parseCollection(JSONObject renderer, String browseId) {
+        String type;
+        if (browseId.startsWith("MPRE")) type = "album";
+        else if (browseId.startsWith("UC") || browseId.startsWith("MPLA")) type = "artist";
+        else if (browseId.startsWith("VL") || browseId.startsWith("PL")
+                || browseId.startsWith("RD") || browseId.startsWith("VM")) type = "playlist";
+        else return null;
+
+        JSONArray columns = renderer.optJSONArray("flexColumns");
+        List<String> titleRuns = columnRuns(columns, 0);
+        List<String> subtitleRuns = columnRuns(columns, 1);
+        String title = titleRuns.isEmpty() ? findString(renderer, "title") : titleRuns.get(0);
+        if (title == null || title.trim().isEmpty()) return null;
+        StringBuilder subtitle = new StringBuilder();
+        for (String part : subtitleRuns) {
+            if (part == null || part.trim().isEmpty()) continue;
+            if (subtitle.length() > 0) subtitle.append(" · ");
+            subtitle.append(part.trim());
+        }
+        String artwork = findArtwork(renderer);
+        String sourceUrl;
+        if ("playlist".equals(type)) {
+            String playlistId = browseId.startsWith("VL") ? browseId.substring(2) : browseId;
+            sourceUrl = "https://music.youtube.com/playlist?list=" + playlistId;
+        } else {
+            sourceUrl = "https://music.youtube.com/browse/" + browseId;
+        }
+        return new MusicCollection(browseId, title, subtitle.toString(), artwork, type, sourceUrl);
+    }
+
+    private static String findTitleBrowseId(JSONObject renderer) {
+        JSONArray columns = renderer.optJSONArray("flexColumns");
+        if (columns != null && columns.length() > 0) {
+            JSONObject column = columns.optJSONObject(0);
+            JSONObject flex = column == null ? null
+                    : column.optJSONObject("musicResponsiveListItemFlexColumnRenderer");
+            JSONObject text = flex == null ? null : flex.optJSONObject("text");
+            JSONArray runs = text == null ? null : text.optJSONArray("runs");
+            if (runs != null && runs.length() > 0) {
+                JSONObject run = runs.optJSONObject(0);
+                JSONObject endpoint = run == null ? null : run.optJSONObject("navigationEndpoint");
+                JSONObject browse = endpoint == null ? null : endpoint.optJSONObject("browseEndpoint");
+                String id = browse == null ? "" : browse.optString("browseId", "");
+                if (!id.isEmpty()) return id;
+            }
+        }
+        JSONObject title = renderer.optJSONObject("title");
+        JSONArray runs = title == null ? null : title.optJSONArray("runs");
+        if (runs != null && runs.length() > 0) {
+            JSONObject run = runs.optJSONObject(0);
+            JSONObject endpoint = run == null ? null : run.optJSONObject("navigationEndpoint");
+            JSONObject browse = endpoint == null ? null : endpoint.optJSONObject("browseEndpoint");
+            String id = browse == null ? "" : browse.optString("browseId", "");
+            if (!id.isEmpty()) return id;
+        }
+        return null;
     }
 
     private static List<MusicTrack> parseTracks(JSONObject root, int limit) {
