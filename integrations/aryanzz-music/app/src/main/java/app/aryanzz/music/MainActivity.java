@@ -19,6 +19,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.Log;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -88,6 +89,13 @@ public final class MainActivity extends ComponentActivity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
+    // Keep artwork requests independent from slow catalogue lookups.
+    private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
+    private final LruCache<String, Bitmap> artworkCache = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) {
+            return value.getByteCount();
+        }
+    };
     private final List<MusicTrack> library = new ArrayList<>();
     private final List<MusicTrack> trending = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
@@ -2009,38 +2017,70 @@ public final class MainActivity extends ComponentActivity {
     private void loadArtwork(ImageView target, String address) {
         target.setBackground(gradient(Color.rgb(133, 81, 60), Color.rgb(41, 35, 33), 16));
         target.setImageDrawable(null);
-        if (address == null || address.isEmpty() || activityDestroyed || io.isShutdown()) return;
+        if (address == null || address.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
+
+        Bitmap cached = artworkCache.get(address);
+        if (cached != null) {
+            target.setImageBitmap(cached);
+            return;
+        }
+
         try {
-            io.execute(() -> {
-            if (activityDestroyed || isFinishing()) return;
-            Bitmap bitmap = null;
-            try {
-                Uri uri = Uri.parse(address);
-                if ("file".equalsIgnoreCase(uri.getScheme())) {
-                    bitmap = BitmapFactory.decodeFile(uri.getPath());
-                } else if ("content".equalsIgnoreCase(uri.getScheme())) {
-                    try (InputStream in = getContentResolver().openInputStream(uri)) {
-                        if (in != null) bitmap = BitmapFactory.decodeStream(in);
+            artworkIo.execute(() -> {
+                if (activityDestroyed || isFinishing()) return;
+                Bitmap bitmap = null;
+                HttpURLConnection connection = null;
+                try {
+                    Uri uri = Uri.parse(address);
+                    if ("file".equalsIgnoreCase(uri.getScheme())) {
+                        bitmap = BitmapFactory.decodeFile(uri.getPath());
+                    } else if ("content".equalsIgnoreCase(uri.getScheme())) {
+                        try (InputStream in = getContentResolver().openInputStream(uri)) {
+                            if (in != null) bitmap = BitmapFactory.decodeStream(in);
+                        }
+                    } else {
+                        connection = (HttpURLConnection) new URL(address).openConnection();
+                        connection.setConnectTimeout(8000);
+                        connection.setReadTimeout(10000);
+                        connection.setInstanceFollowRedirects(true);
+                        connection.setRequestProperty("User-Agent",
+                                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 ARYANZZMusic/2.0");
+                        connection.setRequestProperty("Accept",
+                                "image/webp,image/png,image/jpeg,image/*,*/*;q=0.8");
+                        int status = connection.getResponseCode();
+                        if (status >= 200 && status < 300) {
+                            try (InputStream in = connection.getInputStream()) {
+                                bitmap = BitmapFactory.decodeStream(in);
+                            }
+                        } else {
+                            Log.w(TAG, "Artwork request returned HTTP " + status + " for " + safeArtworkHost(address));
+                        }
                     }
-                } else {
-                    HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-                    connection.setConnectTimeout(8000);
-                    connection.setReadTimeout(10000);
-                    connection.setInstanceFollowRedirects(true);
-                    try (InputStream in = connection.getInputStream()) {
-                        bitmap = BitmapFactory.decodeStream(in);
-                    } finally { connection.disconnect(); }
+                } catch (Exception error) {
+                    Log.w(TAG, "Artwork load failed for " + safeArtworkHost(address), error);
+                } finally {
+                    if (connection != null) connection.disconnect();
                 }
-            } catch (Exception ignored) {}
-            Bitmap result = bitmap;
-            if (result != null && !activityDestroyed) {
-                main.post(() -> {
-                    if (!activityDestroyed && !isFinishing()) target.setImageBitmap(result);
-                });
-            }
+
+                Bitmap result = bitmap;
+                if (result != null && !activityDestroyed) {
+                    artworkCache.put(address, result);
+                    main.post(() -> {
+                        if (!activityDestroyed && !isFinishing()) target.setImageBitmap(result);
+                    });
+                }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
             // The activity may be shutting down while an old render callback arrives.
+        }
+    }
+
+    private String safeArtworkHost(String address) {
+        try {
+            String host = Uri.parse(address).getHost();
+            return host == null || host.isEmpty() ? "local artwork" : host;
+        } catch (Exception ignored) {
+            return "unknown artwork host";
         }
     }
 
@@ -2186,6 +2226,7 @@ public final class MainActivity extends ComponentActivity {
             equalizer = null;
         }
         io.shutdownNow();
+        artworkIo.shutdownNow();
         super.onDestroy();
     }
 }
