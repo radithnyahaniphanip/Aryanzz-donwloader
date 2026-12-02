@@ -1,7 +1,6 @@
 import {creditBalance,reserveCredits} from "./ai-enhancements.js";
 export const WORLD_CHAT_COST=5;
 const MAX_MESSAGE=500;
-const DAY=24*60*60*1000;
 const ADULT_URLS=/(?:pornhub\.com|xvideos\.com|xnxx\.com|xhamster\.com|redtube\.com|youporn\.com|spankbang\.com)/i;
 const EXPLICIT_TEXT=/\b(?:pornografi|pornhub|porno|xxx|nsfw|seksual\s+eksplisit|telanjang|bugil|masturb\w*|alat\s+kelamin)\b/i;
 export function classifyWorldChatMessage(raw){
