@@ -86,9 +86,14 @@ const sixth=await verifyAiInput(db,"ARY-TESTUSER","buat video porno",afterExpiry
 assert.equal(sixth.code,"AI_PERMANENT_BAN");assert.equal(sixth.warnings,6);
 assert.equal((await verifyAiInput(db,"ARY-TESTUSER","Halo",afterExpiry+7,{allowWhileMuted:true})).code,"AI_PERMANENT_BAN");
 assert.equal((await aiModerationState(db,"ARY-TESTUSER",afterExpiry+8)).permanentBanned,true);
-const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html");
+const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html"),world=file("src/ai-world-chat.js"),worldUi=file("public/world-chat.js");
 assert.equal(server.split("const denied=await enforceContent(").length-1,4,"Moderation before every media type");
 assert.ok(server.includes("const moderationError=await enforceContent(text)"),"Chat messages moderated before model spend");
+assert.ok(server.includes('path==="/api/ai/world-chat"')&&server.includes("handleWorldChat")&&server.includes("allowWhileMuted:true"),"World Chat remains available during Shiro mutes and uses shared moderation");
+assert.ok(world.includes("MESSAGE_COST=5")&&world.includes("reserveCredits")&&world.includes("MAX_PER_MINUTE=8"),"World Chat charges 5 credits and rate-limits public posting");
+assert.ok(worldUi.includes("setInterval(()=>void refresh(false),5000)")&&worldUi.includes('textContent=String(row.content||"")'),"World Chat refreshes shared messages and renders user text safely");
+assert.ok(html.includes('data-panel="worldChat"')&&html.includes('id="worldChat"'),"World Chat is discoverable in the Tools menu");
+assert.ok(ui.includes("const avatarCommand=")&&ui.includes("Foto profil Shiro diperbarui otomatis"),"Natural-language avatar requests generate and auto-apply Shiro profile images");
 assert.ok(server.includes("validateMediaThread(db,user,body)"),"Saved media thread ownership must be enforced");
 for(const kind of ["image","music","voice","video"])assert.ok(server.includes('savedMediaSafe(db,user,body,"'+kind+'"'),kind+" results must save account history");
 assert.ok(ui.includes("parseSavedMedia(content)")&&ui.includes("showMediaOutput(data"),"Browser must render saved media history");
@@ -123,4 +128,4 @@ for(const {sql,args} of qaStatements){
 }
 assert.equal(await qaAiBalance(qaDb,QA_AI_ACCOUNT_ID,QA_AI_END),null,
  "Temporary credit must disappear immediately when the owner trial expires");
-console.log("PASS chronological AI chat history, 5-warning moderation and escalating cooldown, saved media, no QA test panel, expiring trial credits");
+console.log("PASS chronological AI chat history, six-step moderation and mute ladder, World Chat policy, auto-applied Shiro avatar, saved media, no QA test panel, expiring trial credits");
