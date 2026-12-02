@@ -116,7 +116,7 @@ export function publicAiCatalog(entitlement={active:false,tier:null,period:null}
   costs:featured?AI_EFFORTS.map(e=>({model:"shiro",effort:e.id,
    chat:priceForAI(featured,e,"chat"),image:priceForAI(featured,e,"image"),video:videoCostForEffort(e)})):[],
   access:{period:state?.active?state.period:null,tier:state?.tier||null,
-   featuredModelId:featured?"shiro":null,cumulative:false,requiresMembership:!featured,identity:"Shiro ARYANZZ"}
+   featuredModelId:featured?"shiro":null,cumulative:true,requiresMembership:!featured,identity:"Shiro ARYANZZ"}
  };
 }
 // The branded tiers share the real provider models. These budgets are ceilings,
