@@ -5,7 +5,7 @@ import {creditBalance,ensureCreditSchema} from "./ai-enhancements.js";
  * The browser never supplies an order ID or arbitrary credit amount here.
  */
 export const MEMBERSHIP_AI_CREDITS=Object.freeze({
- starter:Object.freeze({weekly:200,monthly:0,yearly:0}),
+ starter:Object.freeze({weekly:200,monthly:598,yearly:3600}),
  pro:Object.freeze({weekly:400,monthly:688,yearly:4781}),
  ultra:Object.freeze({weekly:450,monthly:823,yearly:8000}),
  max:Object.freeze({weekly:480,monthly:916,yearly:10000})
