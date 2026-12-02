@@ -16,7 +16,7 @@ function setConnection(message,bad=false){
  connection.dataset.error=bad?"true":"false";
 }
 function updateBalance(value){
- if(Number.isFinite(Number(value)))balanceBox.textContent="Saldo: "+Math.max(0,Number(value)).toLocaleString("id-ID")+" Credits";
+ if(value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value)))balanceBox.textContent="Saldo: "+Math.max(0,Number(value)).toLocaleString("id-ID")+" Credits";
 }
 function updateModeration(state){
  if(!state)return;
