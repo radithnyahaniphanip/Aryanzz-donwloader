@@ -29,6 +29,11 @@ function applyShiroAvatar(value=readShiroAvatar()){
    mark.append(image);
   }else mark.textContent="✦";
  }
+ for(const mark of messages.querySelectorAll(".ary-ai-message-mark")){
+  mark.classList.toggle("has-custom-avatar",!!value);mark.replaceChildren();
+  if(value){const image=document.createElement("img");image.src=value;image.alt="";image.decoding="async";mark.append(image);}
+  else mark.textContent="✦";
+ }
 }
 async function encodeShiroAvatar(file){
  if(!file)return "";
@@ -709,7 +714,16 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false)
  wrap._rawText=textToCopy;
  if(messageId)wrap.dataset.messageId=messageId;
  if(ownerThreadId)wrap.dataset.threadId=ownerThreadId;
- const name=document.createElement("small");name.textContent=role==="user"?"Kamu":"✦ Shiro ARYANZZ";
+ const name=document.createElement("small");
+ if(role==="user")name.textContent="Kamu";
+ else{
+  name.className="ary-ai-message-name";
+  const mark=document.createElement("span");mark.className="ary-ai-message-mark";
+  const avatar=readShiroAvatar();
+  if(avatar){mark.classList.add("has-custom-avatar");const image=document.createElement("img");image.src=avatar;image.alt="";image.decoding="async";mark.append(image);}
+  else mark.textContent="✦";
+  name.append(mark,document.createTextNode("Shiro ARYANZZ"));
+ }
  const body=document.createElement("div");body.className="ary-ai-bubble";
  if(media)renderSavedMedia(body,media);
  else if(role==="user")appendPublicLinks(body,content);
