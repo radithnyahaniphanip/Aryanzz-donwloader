@@ -28,7 +28,7 @@ for (const [label, address] of shazamCandidates) {
 }
 
 const appleResponse = await fetch(
-  "https://rss.applemarketingtools.com/api/v2/id/music/most-played/50/songs.json",
+  "https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json",
   {
     headers: { accept: "application/json", "user-agent": "ARYANZZMusic/1.0" },
     signal: AbortSignal.timeout(20000)
