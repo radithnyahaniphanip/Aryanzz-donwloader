@@ -83,9 +83,9 @@ export async function handleWorldChat(request,env,user,{moderate,moderationState
   const id=crypto.randomUUID();
   await db.prepare("INSERT INTO ai_world_chat_messages(id,user_id,display_name,content,created_at) VALUES(?1,?2,?3,?4,?5)")
    .bind(id,user.id,displayName,content,now).run();
-  const saved=await db.prepare("SELECT rowid AS seq FROM ai_world_chat_messages WHERE id=?1").bind(id).first();
+  let seq=0;try{const saved=await db.prepare("SELECT rowid AS seq FROM ai_world_chat_messages WHERE id=?1").bind(id).first();seq=Number(saved?.seq||0);}catch{}
   let credits=null;try{credits=await creditBalance(db,user.id);}catch{}
-  return json({ok:true,message:{id,seq:Number(saved?.seq||0),displayName,content,createdAt:now,isMine:true},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
+  return json({ok:true,message:{id,seq,displayName,content,createdAt:now,isMine:true},spent:MESSAGE_COST,cost:MESSAGE_COST,credits});
  }catch(error){
   let creditsRefunded=true;
   if(reservation){try{await reservation.refund();}catch{creditsRefunded=false;}}
