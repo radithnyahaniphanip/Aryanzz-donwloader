@@ -18,6 +18,8 @@ const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const strings = read("app/src/main/res/values/strings.xml");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
+const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 const youtubePlayback = readFileSync(new URL("../tests/ytmusic-playback-live-smoke.mjs", import.meta.url), "utf8");
 const liveSmoke = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", import.meta.url), "utf8");
 const playbackSmoke = read("scripts/emulator-playback-smoke.py");
@@ -226,4 +228,7 @@ assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/
 assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*']"), "Music QA should run once on main and Music feature-branch pushes.");
 assert.ok(!workflow.includes("\n  pull_request:"), "Feature Music QA must not duplicate the same branch run through both push and pull_request events.");
 assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"), "Manual and push Music QA jobs must not cancel each other through a shared concurrency key.");
+assert.ok(worker.includes("aryanzz-(music|tube)-") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-music-update.json") && worker.includes("product,downloadUrl:pinned.href"), "Worker update manifest must resolve Music and legacy Tube tags to their correct signed APK assets.");
+assert.ok(worker.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE") && worker.includes("ARYANZZ_MUSIC_MIN_PUBLIC_VERSION") && worker.includes("taggedResponse.ok") && worker.includes("taggedAsset.digest"), "Music public downloads require a product-specific release gate and SHA-256 metadata.");
+assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "true"') && wrangler.includes('ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"') && wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'), "Production and preview Music release gates must be separate.");
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
