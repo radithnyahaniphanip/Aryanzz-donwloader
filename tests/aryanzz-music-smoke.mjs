@@ -58,6 +58,7 @@ assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("https://archive.org/metadata/"));
 assert.ok(archive.includes("licenseurl:http*"));
 assert.ok(archive.includes("creativecommons.org"));
+assert.ok(archive.includes('!normalized.contains("/by-nc")'));
 assert.ok(archive.includes("archive.org/download/"));
 assert.ok(archive.includes("choosePlayableFile"));
 assert.ok(main.includes("AppleMusicSource.search"));
