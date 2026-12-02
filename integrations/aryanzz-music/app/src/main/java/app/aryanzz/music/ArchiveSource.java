@@ -213,7 +213,8 @@ public final class ArchiveSource {
                 || normalized.startsWith("http://creativecommons.org/licenses/");
         boolean publicDomain = normalized.startsWith("https://creativecommons.org/publicdomain/")
                 || normalized.startsWith("http://creativecommons.org/publicdomain/");
-        return (creativeCommons && !normalized.contains("/by-nc"))
+        return (creativeCommons && !normalized.contains("/by-nc")
+                && !normalized.contains("/by-nd"))
                 || publicDomain;
     }
 
