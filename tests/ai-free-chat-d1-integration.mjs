@@ -101,7 +101,6 @@ try{
  // Each membership tier selects its matching internal profile behind one public Shiro identity.
  // Exercise all twelve membership-selected profiles across seven reasoning levels.
  sqlite.prepare("UPDATE ai_credit_wallet SET balance=100000 WHERE user_id=?").run(userId);
- sqlite.prepare("UPDATE ai_credit_wallet SET balance=100000 WHERE user_id=?").run(userId);
  let passed=0,reviewCalls=0;
  aiCalls=[];
  env.AI.run=async(model,input)=>{
