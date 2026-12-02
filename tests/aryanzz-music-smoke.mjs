@@ -49,6 +49,7 @@ assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
 assert.ok(main.includes("ArchiveSource.search(failedTrack.title"));
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
+assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes("WindowInsetsCompat.Type.systemBars()"));
 assert.ok(main.includes("Versi cocok belum tersedia. Pilih hasil dari sumber lain."));
 assert.ok(main.includes('"internet_archive"'));
