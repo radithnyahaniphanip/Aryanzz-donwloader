@@ -12,7 +12,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public final class AppleMusicSource {
     private AppleMusicSource() {}
@@ -22,7 +21,10 @@ public final class AppleMusicSource {
         if (clean.isEmpty()) return new ArrayList<>();
 
         int safeLimit = Math.max(1, Math.min(limit, 50));
-        List<MusicTrack> indonesia = searchCountry(clean, safeLimit, "id");
+        List<MusicTrack> indonesia = new ArrayList<>();
+        try {
+            indonesia = searchCountry(clean, safeLimit, "id");
+        } catch (Exception ignored) {}
         return indonesia.isEmpty() ? searchCountry(clean, safeLimit, "us") : indonesia;
     }
 
