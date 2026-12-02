@@ -1293,23 +1293,36 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showTrackActionsDialog(MusicTrack track) {
-        String[] options = {
-                "Simpan ke koleksi",
-                favorites.contains(track.key()) ? "Hapus dari favorit" : "Tambah ke favorit",
-                "Tambah ke playlist"
-        };
-        new AlertDialog.Builder(this).setTitle(track.title).setItems(options, (dialog, which) -> {
-            if (which == 0) {
-                saveTrack(track);
-                toast("Disimpan ke koleksi.");
-                if ("library".equals(page)) showPage("library");
-            } else if (which == 1) {
-                toggleFavorite(track);
-                if ("library".equals(page)) showPage("library");
-            } else {
-                showAddToPlaylistDialog(track);
-            }
-        }).show();
+        List<String> options = new ArrayList<>();
+        options.add("Simpan ke koleksi");
+        options.add(favorites.contains(track.key()) ? "Hapus dari favorit" : "Tambah ke favorit");
+        options.add("Tambah ke playlist");
+        boolean hasSource = track.sourceUrl != null && track.sourceUrl.startsWith("https://");
+        if (hasSource) options.add("Buka sumber resmi");
+
+        new AlertDialog.Builder(this).setTitle(track.title)
+                .setItems(options.toArray(new String[0]), (dialog, which) -> {
+                    if (which == 0) {
+                        saveTrack(track);
+                        toast("Disimpan ke koleksi.");
+                        if ("library".equals(page)) showPage("library");
+                    } else if (which == 1) {
+                        toggleFavorite(track);
+                        if ("library".equals(page)) showPage("library");
+                    } else if (which == 2) {
+                        showAddToPlaylistDialog(track);
+                    } else if (which == 3 && hasSource) {
+                        openTrackSource(track);
+                    }
+                }).show();
+    }
+
+    private void openTrackSource(MusicTrack track) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(track.sourceUrl)));
+        } catch (Exception error) {
+            toast("Sumber resmi belum dapat dibuka di perangkat ini.");
+        }
     }
 
     private void toggleFavorite(MusicTrack track) {
