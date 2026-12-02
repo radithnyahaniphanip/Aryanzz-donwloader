@@ -61,7 +61,7 @@ jobs:
       - name: Probe Apple Music catalogue (official iTunes Search API)
         continue-on-error: true
         run: node tests/apple-music-live-smoke.mjs
-      - name: Probe Shazam Indonesia and global charts (best effort)
+      - name: Probe Shazam charts with Apple Music Indonesia fallback
         continue-on-error: true
         run: node tests/shazam-chart-live-smoke.mjs
       - name: Probe YouTube Music catalogue (best effort; unofficial interface)
