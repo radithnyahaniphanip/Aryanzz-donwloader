@@ -91,12 +91,10 @@ export function priceForAI(profile,effort,kind){
 export function publicAiCatalog(entitlement={active:false,tier:null,period:null}){
  const state=typeof entitlement==="string"?{tier:null,active:false,period:null}:entitlement;
  const featured=state?.active?profileOf(featuredAiProfile(state)):null;
- const lockedPeriod=state?.active&&["monthly","yearly"].includes(state.period)&&state.tier==="starter"?state.period:"weekly";
- const lockedTier=lockedPeriod==="weekly"?"starter":"pro";
  const publicModel={
   id:"shiro",name:"Shiro ARYANZZ",
-  minPeriod:featured?(state.period||"weekly"):lockedPeriod,
-  minTier:featured?(state.tier||"starter"):lockedTier,
+  minPeriod:featured?(state.period||"weekly"):"weekly",
+  minTier:featured?(state.tier||"starter"):"starter",
   description:"Satu asisten AI terpadu. Shiro memilih jalur penalaran dan layanan yang tersedia secara otomatis berdasarkan tugas dan hak akses.",
   unlocked:!!featured,
   pipeline:featured?"Pemrosesan otomatis melalui layanan yang tersedia":"Membership Shiro diperlukan"
