@@ -17,6 +17,7 @@ on:
       - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
     paths:
       - "integrations/aryanzz-music/**"
