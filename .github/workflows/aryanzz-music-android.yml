@@ -44,7 +44,7 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "system-images;android-33;google_apis;x86_64"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
       - name: Probe Audius live catalogue and stream
@@ -172,6 +172,28 @@ jobs:
             adb shell dumpsys media_session > build-artifacts/media-session.txt
             grep -q "app.aryanzz.tube" build-artifacts/media-session.txt
             ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat.txt
+      - name: Android 13 compatibility smoke test
+        timeout-minutes: 10
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -eu
+            adb logcat -c
+            adb install -r "$APK_PATH"
+            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-api33.txt 2>&1 || true
+            sleep 6
+            adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'
+            adb shell dumpsys media_session > build-artifacts/media-session-api33.txt
+            grep -q "app.aryanzz.tube" build-artifacts/media-session-api33.txt
+            adb logcat -d -v time > build-artifacts/logcat-api33.txt
+            ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat-api33.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
