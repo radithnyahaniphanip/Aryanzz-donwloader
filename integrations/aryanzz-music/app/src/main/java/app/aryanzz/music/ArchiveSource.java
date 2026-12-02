@@ -46,7 +46,7 @@ public final class ArchiveSource {
         for (String term : terms) {
             if (term.isEmpty() || usedTerms >= 8) continue;
             if (usedTerms > 0) termClauses.append(" AND ");
-            String quoted = "\\\"" + term + "\\\"";
+            String quoted = "\"" + term + "\"";
             termClauses.append("(title:").append(quoted)
                     .append(" OR creator:").append(quoted)
                     .append(" OR subject:").append(quoted).append(")");
