@@ -10,6 +10,7 @@ const mp3 = readFileSync("public/download-mp3.html", "utf8");
 const image = readFileSync("public/download-gambar.html", "utf8");
 const youtubeApp = readFileSync("public/youtube-app.html", "utf8");
 const youtubePrivacy = readFileSync("public/aryanzz-tube-privacy.html", "utf8");
+const musicPrivacy = readFileSync("public/aryanzz-music-privacy.html", "utf8");
 const sitemap = readFileSync("public/sitemap.xml", "utf8");
 const sitemapTxt = readFileSync("public/sitemap.txt", "utf8");
 const robots = readFileSync("public/robots.txt", "utf8");
@@ -44,7 +45,7 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("masih dalam tahap pengembangan"),"Homepage links to release availability");
+assert.ok(home.includes('href="/youtube-app.html"') && home.includes("lihat versi dan unduhan resmi") && youtubeApp.includes("masih dalam tahap pengembangan") && youtubeApp.includes('href="/aryanzz-music-privacy.html"'),"Homepage links to release availability");
 assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"APK link is conditional on verified release");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
@@ -121,7 +122,12 @@ assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePri
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
 assert.ok(youtubePrivacy.includes("Iklan YouTube dapat ditampilkan oleh pemutar resmi"), "ARYANZZ Tube privacy policy must be transparent that official YouTube ads may appear");
 assert.ok(youtubePrivacy.includes('href="/">'), "ARYANZZ Tube privacy policy must return to the main ARYANZZ site, not a public app page");
-assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Tube page must not advertise a third-party APK");
+assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Music page must not advertise a third-party APK");
+assert.match(title(musicPrivacy), /Kebijakan Privasi · ARYANZZ Music/i);
+assert.equal((musicPrivacy.match(/<h1\\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
+assert.ok(musicPrivacy.includes("LRCLIB") && musicPrivacy.includes("Audius") && musicPrivacy.includes("Openverse"));
+assert.ok(musicPrivacy.includes("tidak meminta izin kamera, mikrofon, kontak, lokasi"));
+assert.ok(musicPrivacy.includes("tidak mengunggah file audio lokal"));
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
 for (const path of ["/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
@@ -143,7 +149,7 @@ const robotsRoute = worker.slice(robotsStart, robotsEnd);
 assert.ok(robotsRoute.includes("User-agent: *\\nAllow: /"), "Worker robots response must use newline escapes");
 assert.ok(!robotsRoute.includes("User-agent: *\\\\n"), "Worker robots response must not emit literal backslash-n text");
 
-for (const [name, content] of [["homepage",home],["guide",guide],["video page",video],["MP3 page",mp3],["image page",image],["YouTube app page",youtubeApp],["sitemap",sitemap],["sitemap text",sitemapTxt],["robots",robots],["manifest",JSON.stringify(manifest)]]) {
+for (const [name, content] of [["homepage",home],["guide",guide],["video page",video],["MP3 page",mp3],["image page",image],["Music app page",youtubeApp],["Music privacy",musicPrivacy],["legacy Tube privacy",youtubePrivacy],["sitemap",sitemap],["sitemap text",sitemapTxt],["robots",robots],["manifest",JSON.stringify(manifest)]]) {
   assert.ok(!content.includes(OLD_ORIGIN), name + " must not advertise the retired production origin");
 }
 
