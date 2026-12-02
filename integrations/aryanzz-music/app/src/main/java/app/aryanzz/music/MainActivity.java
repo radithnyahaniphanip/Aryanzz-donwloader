@@ -570,7 +570,7 @@ public final class MainActivity extends ComponentActivity {
                 {"Semua sumber", ""},
                 {"Jamendo", "jamendo"},
                 {"Freesound", "freesound"},
-                {"Wikimedia", "wikimedia_audio"}
+                {"Wikimedia · Openverse", "wikimedia_audio"}
         };
         for (String[] filter : filters) {
             boolean selected = openverseSourceFilter.equals(filter[1]);
