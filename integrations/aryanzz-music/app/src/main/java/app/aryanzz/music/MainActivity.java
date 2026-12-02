@@ -68,13 +68,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int BG = Color.rgb(8, 10, 20);
-    private static final int PANEL = Color.rgb(21, 24, 42);
-    private static final int PANEL_ALT = Color.rgb(30, 31, 57);
-    private static final int TEXT = Color.rgb(246, 243, 255);
-    private static final int MUTED = Color.rgb(163, 164, 190);
-    private static final int PURPLE = Color.rgb(185, 107, 255);
-    private static final int BLUE = Color.rgb(109, 139, 255);
+    private static final int BG = Color.rgb(20, 19, 18);
+    private static final int PANEL = Color.rgb(39, 37, 35);
+    private static final int PANEL_ALT = Color.rgb(48, 45, 42);
+    private static final int TEXT = Color.rgb(244, 239, 230);
+    private static final int MUTED = Color.rgb(170, 161, 151);
+    private static final int ACCENT = Color.rgb(195, 107, 73);
+    private static final int LINE = Color.rgb(59, 55, 51);
     private static final String PREFS = "aryanzz_music_local_v1";
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -91,6 +91,7 @@ public final class MainActivity extends ComponentActivity {
     private ScrollView scroll;
     private TextView miniTitle, miniArtist, miniPlay;
     private ImageView miniArtView;
+    private String miniArtworkKey = "";
     private String page = "home";
     private String searchQuery = "";
     private String libraryFilter = "all";
@@ -163,76 +164,74 @@ public final class MainActivity extends ComponentActivity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(0), dp(0), dp(0), dp(0));
         setContentView(root);
 
         LinearLayout header = row();
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(20), dp(15), dp(18), dp(12));
-        TextView brand = text("ARYANZZ", 20, TEXT, true);
-        brand.setLetterSpacing(0.16f);
-        TextView sub = text("M U S I C", 9, PURPLE, true);
+        header.setPadding(dp(17), dp(12), dp(17), dp(10));
         LinearLayout brandStack = column();
+        TextView tagline = text("YOUR SOUND, YOUR SPACE", 10, ACCENT, true);
+        tagline.setLetterSpacing(0.18f);
+        TextView brand = serifText("ARYANZZ", 27, TEXT, true);
+        brandStack.addView(tagline);
         brandStack.addView(brand);
-        brandStack.addView(sub);
         header.addView(brandStack, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView profile = pill("⚙", PANEL_ALT, TEXT);
-        profile.setTextSize(20);
-        profile.setOnClickListener(v -> showPage("profile"));
-        header.addView(profile, new LinearLayout.LayoutParams(dp(46), dp(42)));
+        TextView settings = pill("⚙", PANEL, TEXT);
+        settings.setTextSize(20);
+        settings.setBackground(outlined(PANEL, LINE, 14));
+        settings.setOnClickListener(v -> showPage("settings"));
+        header.addView(settings, new LinearLayout.LayoutParams(dp(44), dp(44)));
         root.addView(header);
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         pageHost = column();
-        pageHost.setPadding(dp(18), dp(5), dp(18), dp(22));
+        pageHost.setPadding(dp(17), dp(5), dp(17), dp(24));
         scroll.addView(pageHost);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         miniPlayer = row();
         miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
-        miniPlayer.setPadding(dp(11), dp(8), dp(10), dp(8));
-        miniPlayer.setBackground(rounded(PANEL_ALT, 18));
+        miniPlayer.setPadding(dp(10), dp(9), dp(10), dp(9));
+        miniPlayer.setBackground(outlined(PANEL_ALT, Color.rgb(81, 68, 61), 17));
         miniPlayer.setOnClickListener(v -> showPage("now"));
         miniArtView = coverView(48);
         miniPlayer.addView(miniArtView);
         LinearLayout miniMeta = column();
         miniTitle = text("Belum ada lagu diputar", 13, TEXT, true);
-        miniArtist = text("Temukan musik favoritmu", 10, MUTED, false);
+        miniArtist = text("Ketuk untuk membuka pemutar", 10, MUTED, false);
         miniMeta.addView(miniTitle);
         miniMeta.addView(miniArtist);
         miniPlayer.addView(miniMeta, new LinearLayout.LayoutParams(0, -2, 1));
-        miniPlay = text("▶", 21, PURPLE, true);
+        miniPlay = text("▶", 21, ACCENT, true);
         miniPlay.setGravity(Gravity.CENTER);
         miniPlay.setOnClickListener(v -> togglePlayback());
         miniPlayer.addView(miniPlay, new LinearLayout.LayoutParams(dp(42), dp(42)));
         LinearLayout.LayoutParams miniParams = new LinearLayout.LayoutParams(-1, -2);
-        miniParams.setMargins(dp(12), dp(4), dp(12), dp(5));
+        miniParams.setMargins(dp(12), dp(4), dp(12), dp(6));
         root.addView(miniPlayer, miniParams);
         miniPlayer.setVisibility(LinearLayout.GONE);
 
         bottomNav = row();
         bottomNav.setGravity(Gravity.CENTER);
-        bottomNav.setPadding(dp(4), dp(7), dp(4), dp(8));
-        bottomNav.setBackgroundColor(Color.rgb(13, 14, 27));
+        bottomNav.setPadding(dp(8), dp(7), dp(8), dp(8));
+        bottomNav.setBackgroundColor(Color.rgb(29, 27, 26));
         String[][] nav = {
                 {"⌂", "Beranda", "home"},
                 {"⌕", "Cari", "search"},
-                {"▤", "Koleksi", "library"},
-                {"♫", "Playlist", "playlists"},
-                {"◉", "Profil", "profile"}
+                {"▤", "Pustaka", "library"}
         };
         for (String[] item : nav) {
             LinearLayout cell = column();
             cell.setGravity(Gravity.CENTER);
-            TextView icon = text(item[0], 19, MUTED, true);
-            TextView name = text(item[1], 9, MUTED, true);
+            TextView icon = text(item[0], 20, MUTED, true);
+            TextView name = text(item[1], 10, MUTED, true);
             icon.setGravity(Gravity.CENTER);
             name.setGravity(Gravity.CENTER);
             cell.addView(icon);
             cell.addView(name);
-            cell.setPadding(dp(3), dp(4), dp(3), dp(3));
+            cell.setPadding(dp(3), dp(5), dp(3), dp(4));
             cell.setOnClickListener(v -> showPage(item[2]));
             bottomNav.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -264,11 +263,15 @@ public final class MainActivity extends ComponentActivity {
         page = target;
         pageHost.removeAllViews();
         main.removeCallbacks(progressTick);
+        nowSeek = null;
+        nowTime = null;
+        nowDuration = null;
+        nowPlayButton = null;
         switch (target) {
             case "search": pageHost.addView(buildSearchPage()); break;
             case "library": pageHost.addView(buildLibraryPage()); break;
             case "playlists": pageHost.addView(buildPlaylistsPage()); break;
-            case "profile": pageHost.addView(buildProfilePage()); break;
+            case "settings": pageHost.addView(buildSettingsPage()); break;
             case "now": pageHost.addView(buildNowPlayingPage()); main.post(progressTick); break;
             default: page = "home"; pageHost.addView(buildHomePage()); break;
         }
@@ -279,91 +282,101 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildHomePage() {
         LinearLayout pageView = column();
+
         LinearLayout hero = column();
-        hero.setPadding(dp(19), dp(19), dp(18), dp(18));
-        hero.setBackground(gradient(PANEL_ALT, Color.rgb(53, 34, 93), 24));
-        TextView eyebrow = text("YOUR MUSIC, YOUR WORLD", 10, Color.rgb(220, 190, 255), true);
-        eyebrow.setLetterSpacing(0.14f);
-        hero.addView(eyebrow);
-        TextView headline = text("Temukan Musik Favoritmu", 25, TEXT, true);
-        headline.setPadding(0, dp(10), 0, dp(5));
+        hero.setPadding(dp(19), dp(18), dp(19), dp(18));
+        GradientDrawable heroBackground = gradient(Color.rgb(67, 51, 45), Color.rgb(36, 33, 31), 23);
+        heroBackground.setStroke(dp(1), Color.rgb(87, 65, 56));
+        hero.setBackground(heroBackground);
+        TextView welcome = text("WELCOME TO YOUR MUSIC SPACE", 10, Color.rgb(230, 185, 166), true);
+        welcome.setLetterSpacing(0.13f);
+        hero.addView(welcome);
+        TextView headline = serifText("Musik favoritmu,\ndalam satu tempat.", 26, TEXT, false);
+        headline.setPadding(0, dp(13), 0, dp(8));
         hero.addView(headline);
-        hero.addView(text("Jelajahi musik dari berbagai genre dan dengarkan sesuai suasana hatimu.", 12, Color.rgb(214, 207, 236), false));
-        TextView explore = pill("Jelajahi musik  →", PURPLE, BG);
-        LinearLayout.LayoutParams exploreParams = new LinearLayout.LayoutParams(-2, dp(42));
-        exploreParams.setMargins(0, dp(15), 0, 0);
-        hero.addView(explore, exploreParams);
-        explore.setOnClickListener(v -> showPage("search"));
+        hero.addView(text("Dengarkan. Rasakan. Ulangi.", 12, Color.rgb(205, 183, 170), false));
         pageView.addView(hero);
 
-        addSection(pageView, "Mood & Genre", "Pilih suasana", null);
-        LinearLayout genres = row();
-        genres.setOrientation(LinearLayout.HORIZONTAL);
-        for (String genre : new String[]{"Pop", "Electronic", "Hip-Hop", "Rock", "Jazz", "Chill"}) {
-            TextView chip = pill(genre, PANEL, TEXT);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, dp(37));
-            cp.setMargins(0, 0, dp(8), 0);
-            genres.addView(chip, cp);
-            chip.setOnClickListener(v -> {
-                searchQuery = genre;
-                searchAudius(genre);
-                showPage("search");
-            });
-        }
-        HorizontalScrollView genreScroll = new HorizontalScrollView(this);
-        genreScroll.setHorizontalScrollBarEnabled(false);
-        genreScroll.addView(genres);
-        pageView.addView(genreScroll);
+        LinearLayout actions = row();
+        TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(22, 15, 12));
+        TextView addUrl = pill("↗ Streaming URL", PANEL, TEXT);
+        addUrl.setBackground(outlined(PANEL, LINE, 16));
+        actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(49), 1));
+        LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(0, dp(49), 1);
+        urlParams.setMargins(dp(9), 0, 0, 0);
+        actions.addView(addUrl, urlParams);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
+        actionParams.setMargins(0, dp(17), 0, dp(3));
+        pageView.addView(actions, actionParams);
+        addMp3.setOnClickListener(v -> openAudioPicker());
+        addUrl.setOnClickListener(v -> showAddStreamDialog());
 
-        addSection(pageView, "Untuk Kamu", "Musik online", () -> showPage("search"));
-        if (trending.isEmpty()) {
-            pageView.addView(text("Sedang memuat katalog musik…", 12, MUTED, false));
+        TextView libraryEyebrow = text("YOUR LIBRARY", 10, MUTED, true);
+        libraryEyebrow.setLetterSpacing(0.16f);
+        libraryEyebrow.setPadding(0, dp(19), 0, dp(4));
+        pageView.addView(libraryEyebrow);
+        pageView.addView(serifText("Baru ditambahkan", 25, TEXT, false));
+        if (library.isEmpty()) {
+            pageView.addView(emptyCard("Belum ada lagu. Tambahkan MP3 atau streaming URL untuk memulai."));
         } else {
-            HorizontalScrollView cardsScroll = new HorizontalScrollView(this);
-            cardsScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout cards = row();
-            for (MusicTrack track : trending.subList(0, Math.min(10, trending.size()))) {
-                cards.addView(horizontalTrackCard(track, trending));
-            }
-            cardsScroll.addView(cards);
-            pageView.addView(cardsScroll);
+            addTrackRows(pageView, library, Math.min(4, library.size()));
         }
 
-        addSection(pageView, "Baru Diputar", "Riwayat", () -> showPage("library"));
-        if (history.isEmpty()) pageView.addView(emptyCard("Lagu yang kamu putar akan muncul di sini."));
-        else addTrackRows(pageView, history, Math.min(5, history.size()));
+        TextView discoverEyebrow = text("DISCOVER", 10, MUTED, true);
+        discoverEyebrow.setLetterSpacing(0.16f);
+        discoverEyebrow.setPadding(0, dp(22), 0, dp(4));
+        pageView.addView(discoverEyebrow);
+        pageView.addView(serifText("Jelajahi musik", 25, TEXT, false));
 
-        addSection(pageView, "Koleksi Pribadi", "Buka koleksi", () -> showPage("library"));
-        if (library.isEmpty()) pageView.addView(emptyCard("Tambahkan MP3 dari perangkat atau simpan lagu dari katalog online."));
-        else addTrackRows(pageView, library, Math.min(4, library.size()));
+        LinearLayout tiles = row();
+        LinearLayout songsTile = discoveryTile("♫", "Lagu", "Koleksi pribadi", () -> {
+            libraryFilter = "all";
+            showPage("library");
+        });
+        LinearLayout favoritesTile = discoveryTile("♡", "Favorit", "Lagu disukai", () -> {
+            libraryFilter = "favorites";
+            showPage("library");
+        });
+        tiles.addView(songsTile, new LinearLayout.LayoutParams(0, dp(104), 1));
+        LinearLayout.LayoutParams favParams = new LinearLayout.LayoutParams(0, dp(104), 1);
+        favParams.setMargins(dp(10), 0, 0, 0);
+        tiles.addView(favoritesTile, favParams);
+        LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(-1, -2);
+        tileParams.setMargins(0, dp(12), 0, 0);
+        pageView.addView(tiles, tileParams);
         return pageView;
     }
 
     private LinearLayout buildSearchPage() {
         LinearLayout view = column();
-        view.addView(text("DISCOVER", 10, PURPLE, true));
-        view.addView(text("Cari Musik", 27, TEXT, true));
-        view.addView(text("Cari lagu dan artis di katalog musik online.", 12, MUTED, false));
+        TextView eyebrow = text("FIND YOUR SOUND", 10, MUTED, true);
+        eyebrow.setLetterSpacing(0.16f);
+        view.addView(eyebrow);
+        view.addView(serifText("Cari musik", 31, TEXT, false));
+        view.addView(text("Cari judul lagu atau artis di koleksimu dan katalog online.", 12, MUTED, false));
+
         LinearLayout searchRow = row();
-        EditText query = new EditText(this);
+        EditText query = field("Ketik judul lagu atau artis…");
         query.setSingleLine(true);
-        query.setTextColor(TEXT);
-        query.setHintTextColor(MUTED);
-        query.setHint("Judul lagu atau nama artis…");
         query.setText(searchQuery);
-        query.setPadding(dp(14), dp(8), dp(12), dp(8));
-        query.setBackground(rounded(PANEL, 15));
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setInputType(InputType.TYPE_CLASS_TEXT);
-        searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(50), 1));
-        TextView search = pill("Cari", PURPLE, BG);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(68), dp(50));
+        searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
+        TextView search = pill("Cari", ACCENT, Color.rgb(22, 15, 12));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(75), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
-        view.addView(searchRow);
+        LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(-1, -2);
+        srp.setMargins(0, dp(17), 0, dp(17));
+        view.addView(searchRow, srp);
+
         Runnable runSearch = () -> {
             searchQuery = query.getText().toString().trim();
             if (!searchQuery.isEmpty()) searchAudius(searchQuery);
+            else {
+                searchResults.clear();
+                showPage("search");
+            }
         };
         search.setOnClickListener(v -> runSearch.run());
         query.setOnEditorActionListener((v, actionId, event) -> {
@@ -371,54 +384,93 @@ public final class MainActivity extends ComponentActivity {
             return false;
         });
 
-        view.addView(text("Koleksi di perangkat", 16, TEXT, true));
+        view.addView(serifText("Koleksi di perangkat", 21, TEXT, false));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
         if (localMatches.isEmpty()) view.addView(emptyCard("Belum ada lagu lokal yang cocok."));
         else addTrackRows(view, localMatches, localMatches.size());
 
-        view.addView(text("Hasil Online", 16, TEXT, true));
-        if (searchResults.isEmpty()) view.addView(emptyCard("Masukkan judul atau artis, lalu tekan Cari."));
-        else addTrackRows(view, searchResults, searchResults.size());
+        TextView onlineHeading = serifText("Hasil online", 21, TEXT, false);
+        onlineHeading.setPadding(0, dp(20), 0, dp(2));
+        view.addView(onlineHeading);
+        if (searchResults.isEmpty()) {
+            view.addView(emptyCard("Cari judul atau artis untuk menemukan musik online."));
+        } else {
+            addTrackRows(view, searchResults, searchResults.size());
+        }
         return view;
     }
 
     private LinearLayout buildLibraryPage() {
         LinearLayout view = column();
-        view.addView(text("YOUR COLLECTION", 10, PURPLE, true));
-        view.addView(text("Koleksi Musik", 27, TEXT, true));
+        TextView eyebrow = text("YOUR COLLECTION", 10, MUTED, true);
+        eyebrow.setLetterSpacing(0.16f);
+        view.addView(eyebrow);
+        view.addView(serifText("Pustaka", 31, TEXT, false));
         view.addView(text(library.size() + " lagu tersimpan di perangkat ini", 12, MUTED, false));
+
         LinearLayout actions = row();
-        TextView all = pill("Semua", "all".equals(libraryFilter) ? PURPLE : PANEL, "all".equals(libraryFilter) ? BG : TEXT);
-        TextView liked = pill("♡ Favorit", "favorites".equals(libraryFilter) ? PURPLE : PANEL, "favorites".equals(libraryFilter) ? BG : TEXT);
-        actions.addView(all, new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1);
-        lp.setMargins(dp(8), 0, 0, 0);
-        actions.addView(liked, lp);
-        view.addView(actions);
+        TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(22, 15, 12));
+        TextView addUrl = pill("＋ Tambah URL", PANEL, TEXT);
+        addUrl.setBackground(outlined(PANEL, LINE, 16));
+        actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(48), 1));
+        LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(0, dp(48), 1);
+        urlParams.setMargins(dp(9), 0, 0, 0);
+        actions.addView(addUrl, urlParams);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
+        actionParams.setMargins(0, dp(17), 0, dp(15));
+        view.addView(actions, actionParams);
+        addMp3.setOnClickListener(v -> openAudioPicker());
+        addUrl.setOnClickListener(v -> showAddStreamDialog());
+
+        LinearLayout filters = row();
+        TextView all = pill("Semua", "all".equals(libraryFilter) ? ACCENT : PANEL,
+                "all".equals(libraryFilter) ? Color.rgb(22, 15, 12) : TEXT);
+        TextView liked = pill("♡ Favorit", "favorites".equals(libraryFilter) ? ACCENT : PANEL,
+                "favorites".equals(libraryFilter) ? Color.rgb(22, 15, 12) : TEXT);
+        filters.addView(all, new LinearLayout.LayoutParams(0, dp(41), 1));
+        LinearLayout.LayoutParams likedParams = new LinearLayout.LayoutParams(0, dp(41), 1);
+        likedParams.setMargins(dp(8), 0, 0, 0);
+        filters.addView(liked, likedParams);
+        LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
+        filterParams.setMargins(0, 0, 0, dp(14));
+        view.addView(filters, filterParams);
         all.setOnClickListener(v -> { libraryFilter = "all"; showPage("library"); });
         liked.setOnClickListener(v -> { libraryFilter = "favorites"; showPage("library"); });
 
-        List<MusicTrack> list = new ArrayList<>();
-        for (MusicTrack t : library) if ("all".equals(libraryFilter) || favorites.contains(t.key())) list.add(t);
-        if (list.isEmpty()) view.addView(emptyCard("Koleksimu masih kosong. Impor MP3 atau simpan lagu online."));
-        else addTrackRows(view, list, list.size());
+        TextView playlistButton = text("♫  Playlist saya   ›", 13, ACCENT, true);
+        playlistButton.setPadding(dp(2), dp(8), dp(2), dp(12));
+        view.addView(playlistButton);
+        playlistButton.setOnClickListener(v -> showPage("playlists"));
 
-        TextView importButton = pill("＋ Tambah MP3 dari perangkat", PANEL_ALT, TEXT);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, dp(48));
-        ip.setMargins(0, dp(15), 0, 0);
-        view.addView(importButton, ip);
-        importButton.setOnClickListener(v -> openAudioPicker());
+        List<MusicTrack> list = new ArrayList<>();
+        for (MusicTrack t : library) {
+            if ("all".equals(libraryFilter) || favorites.contains(t.key())) list.add(t);
+        }
+        if (list.isEmpty()) {
+            view.addView(emptyCard("Koleksimu masih kosong. Impor MP3 atau simpan lagu online."));
+        } else {
+            addTrackRows(view, list, list.size());
+        }
         return view;
     }
 
     private LinearLayout buildPlaylistsPage() {
         LinearLayout view = column();
-        view.addView(text("YOUR PLAYLISTS", 10, PURPLE, true));
-        view.addView(text(selectedPlaylist == null ? "Playlist Saya" : selectedPlaylist, 27, TEXT, true));
+        TextView back = text("‹  Kembali ke pustaka", 12, ACCENT, true);
+        view.addView(back);
+        back.setOnClickListener(v -> showPage("library"));
+        TextView eyebrow = text("YOUR PLAYLISTS", 10, MUTED, true);
+        eyebrow.setLetterSpacing(0.16f);
+        eyebrow.setPadding(0, dp(17), 0, dp(3));
+        view.addView(eyebrow);
+        view.addView(serifText(selectedPlaylist == null ? "Playlist saya" : selectedPlaylist, 28, TEXT, false));
         if (selectedPlaylist != null) {
-            TextView back = pill("← Semua playlist", PANEL, TEXT);
-            view.addView(back);
-            back.setOnClickListener(v -> { selectedPlaylist = null; showPage("playlists"); });
+            TextView all = pill("← Semua playlist", PANEL, TEXT);
+            all.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(42));
+            bp.setMargins(0, dp(10), 0, dp(10));
+            view.addView(all, bp);
+            all.setOnClickListener(v -> { selectedPlaylist = null; showPage("playlists"); });
             ArrayList<String> ids = playlists.get(selectedPlaylist);
             List<MusicTrack> tracks = new ArrayList<>();
             if (ids != null) for (String id : ids) {
@@ -430,20 +482,22 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
-        TextView create = pill("＋ Buat Playlist", PURPLE, BG);
-        view.addView(create);
+        TextView create = pill("＋ Buat playlist", ACCENT, Color.rgb(22, 15, 12));
+        LinearLayout.LayoutParams createParams = new LinearLayout.LayoutParams(-1, dp(47));
+        createParams.setMargins(0, dp(14), 0, dp(12));
+        view.addView(create, createParams);
         create.setOnClickListener(v -> createPlaylist());
         if (playlists.isEmpty()) view.addView(emptyCard("Buat playlist pribadi untuk mengelompokkan lagu favoritmu."));
         for (Map.Entry<String, ArrayList<String>> entry : playlists.entrySet()) {
             LinearLayout card = row();
             card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setPadding(dp(14), dp(14), dp(14), dp(14));
-            card.setBackground(rounded(PANEL, 16));
+            card.setPadding(dp(14), dp(14), dp(12), dp(14));
+            card.setBackground(outlined(PANEL, LINE, 16));
             LinearLayout meta = column();
             meta.addView(text("♫  " + entry.getKey(), 15, TEXT, true));
             meta.addView(text(entry.getValue().size() + " lagu", 11, MUTED, false));
             card.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
-            card.addView(text("›", 26, PURPLE, true));
+            card.addView(text("›", 25, ACCENT, true));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
             cp.setMargins(0, dp(8), 0, 0);
             view.addView(card, cp);
@@ -452,49 +506,59 @@ public final class MainActivity extends ComponentActivity {
         return view;
     }
 
-    private LinearLayout buildProfilePage() {
+    private LinearLayout buildSettingsPage() {
         LinearLayout view = column();
-        LinearLayout hero = column();
-        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
-        hero.setBackground(gradient(Color.rgb(44, 27, 75), PANEL, 22));
-        hero.addView(text("ARYANZZ MUSIC", 11, PURPLE, true));
-        hero.addView(text("Your Sound, Your Space", 22, TEXT, true));
-        hero.addView(text("Musik lokal dan online dalam satu tempat.", 12, MUTED, false));
-        view.addView(hero);
-        addProfileAction(view, "＋", "Tambah MP3 dari perangkat", "Pilih audio melalui pemilih file Android", this::openAudioPicker);
-        addProfileAction(view, "↗", "Tambahkan Streaming URL", "Putar tautan audio HTTPS yang kamu miliki izinnya", this::showAddStreamDialog);
-        addProfileAction(view, "≋", "Audio Equalizer", "Atur karakter suara jika perangkat mendukung", this::showEqualizer);
-        addProfileAction(view, "♫", "Lirik Lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
-        addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Aplikasi musik original ARYANZZ", () ->
+        TextView eyebrow = text("PREFERENCES", 10, MUTED, true);
+        eyebrow.setLetterSpacing(0.16f);
+        view.addView(eyebrow);
+        view.addView(serifText("Pengaturan", 31, TEXT, false));
+        view.addView(text("Atur pengalaman mendengarkanmu.", 12, MUTED, false));
+        addProfileAction(view, "◐", "Tampilan", "Tema gelap premium aktif", () ->
+                toast("Tema gelap ARYANZZ Music sedang digunakan."));
+        addProfileAction(view, "♫", "Pemutar dan audio", "Equalizer dan kontrol suara", this::showEqualizer);
+        addProfileAction(view, "▣", "Penyimpanan", "File asli tetap berada di perangkat", () ->
+                toast(library.size() + " lagu tersimpan di pustaka."));
+        addProfileAction(view, "♧", "Privasi", "Tidak memerlukan akun untuk memutar musik", () ->
+                new AlertDialog.Builder(this).setTitle("Privasi")
+                        .setMessage("Audio lokal tetap berada di perangkat. ARYANZZ Music tidak meminta akses kontak, kamera, mikrofon, atau lokasi.")
+                        .setPositiveButton("Tutup", null).show());
+        addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
+        addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("Dibuat sebagai aplikasi musik original. Katalog online pertama menggunakan Audius. Musik lokal tetap berada di perangkat.")
+                        .setMessage("Aplikasi musik original ARYANZZ. Katalog online pertama menggunakan Audius; audio lokal tetap berada di perangkat.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
 
     private LinearLayout buildNowPlayingPage() {
         LinearLayout view = column();
-        TextView back = pill("← Kembali", PANEL, TEXT);
+        TextView back = text("‹  Kembali", 12, ACCENT, true);
         view.addView(back);
         back.setOnClickListener(v -> showPage("home"));
-        view.addView(text("NOW PLAYING", 10, PURPLE, true));
+        TextView eyebrow = text("NOW PLAYING", 10, MUTED, true);
+        eyebrow.setLetterSpacing(0.18f);
+        eyebrow.setGravity(Gravity.CENTER);
+        eyebrow.setPadding(0, dp(10), 0, dp(2));
+        view.addView(eyebrow);
         if (currentTrack == null) {
-            view.addView(emptyCard("Pilih lagu dari Beranda, Cari, atau Koleksi."));
+            view.addView(emptyCard("Pilih lagu dari Beranda, Cari, atau Pustaka."));
             return view;
         }
 
         FrameLayout artFrame = new FrameLayout(this);
-        artFrame.setBackground(gradient(Color.rgb(65, 35, 111), Color.rgb(21, 30, 67), 26));
+        GradientDrawable artBackground = gradient(Color.rgb(167, 101, 71), Color.rgb(25, 22, 21), 28);
+        artBackground.setStroke(dp(1), Color.rgb(87, 65, 56));
+        artFrame.setBackground(artBackground);
         ImageView art = new ImageView(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.CENTER);
         artFrame.addView(art, artParams);
         LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(278));
-        afp.setMargins(0, dp(10), 0, dp(15));
+        afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
         loadArtwork(art, currentTrack.artworkUrl);
 
-        TextView title = text(currentTrack.title, 22, TEXT, true);
+        TextView title = serifText(currentTrack.title, 24, TEXT, false);
         title.setGravity(Gravity.CENTER);
         view.addView(title);
         TextView artist = text(currentTrack.artist, 13, MUTED, false);
@@ -503,9 +567,11 @@ public final class MainActivity extends ComponentActivity {
 
         nowSeek = new SeekBar(this);
         nowSeek.setMax(1000);
-        nowSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(PURPLE));
-        nowSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(PURPLE));
-        view.addView(nowSeek);
+        nowSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        nowSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(-1, dp(38));
+        seekParams.setMargins(0, dp(13), 0, 0);
+        view.addView(nowSeek, seekParams);
         LinearLayout timeRow = row();
         nowTime = text("0:00", 10, MUTED, false);
         nowDuration = text("--:--", 10, MUTED, false);
@@ -526,13 +592,13 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout controls = row();
         controls.setGravity(Gravity.CENTER);
-        TextView shuffle = text("⤨", 23, MUTED, true);
-        TextView previous = text("|◀", 25, TEXT, true);
-        nowPlayButton = text("▶", 27, BG, true);
+        TextView shuffle = text("⤨", 22, MUTED, true);
+        TextView previous = text("⏮", 24, TEXT, true);
+        nowPlayButton = text("▶", 27, Color.rgb(22, 15, 12), true);
         nowPlayButton.setGravity(Gravity.CENTER);
-        nowPlayButton.setBackground(rounded(PURPLE, 40));
-        TextView next = text("▶|", 25, TEXT, true);
-        TextView repeat = text("↻", 23, MUTED, true);
+        nowPlayButton.setBackground(rounded(ACCENT, 40));
+        TextView next = text("⏭", 24, TEXT, true);
+        TextView repeat = text("↻", 22, MUTED, true);
         for (TextView control : new TextView[]{shuffle, previous, nowPlayButton, next, repeat}) {
             LinearLayout.LayoutParams c = new LinearLayout.LayoutParams(0, dp(58), 1);
             controls.addView(control, c);
@@ -544,7 +610,7 @@ public final class MainActivity extends ComponentActivity {
         shuffle.setOnClickListener(v -> {
             if (controller != null) {
                 controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
-                shuffle.setTextColor(controller.getShuffleModeEnabled() ? PURPLE : MUTED);
+                shuffle.setTextColor(controller.getShuffleModeEnabled() ? ACCENT : MUTED);
             }
         });
         repeat.setOnClickListener(v -> {
@@ -552,17 +618,20 @@ public final class MainActivity extends ComponentActivity {
                 int mode = controller.getRepeatMode() == Player.REPEAT_MODE_ALL
                         ? Player.REPEAT_MODE_OFF : Player.REPEAT_MODE_ALL;
                 controller.setRepeatMode(mode);
-                repeat.setTextColor(mode == Player.REPEAT_MODE_ALL ? PURPLE : MUTED);
+                repeat.setTextColor(mode == Player.REPEAT_MODE_ALL ? ACCENT : MUTED);
             }
         });
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(65));
-        cp.setMargins(0, dp(10), 0, dp(6));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(62));
+        cp.setMargins(0, dp(8), 0, dp(7));
         view.addView(controls, cp);
 
         LinearLayout more = row();
-        TextView lyrics = pill("♫  Lirik", PANEL_ALT, TEXT);
-        TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥ Disukai" : "♡ Favorit", PANEL_ALT, TEXT);
-        TextView add = pill("＋ Playlist", PANEL_ALT, TEXT);
+        TextView lyrics = pill("♫  Lirik", PANEL, TEXT);
+        TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥ Disukai" : "♡ Favorit", PANEL, TEXT);
+        TextView add = pill("＋ Playlist", PANEL, TEXT);
+        for (TextView action : new TextView[]{lyrics, favorite, add}) {
+            action.setBackground(outlined(PANEL, LINE, 15));
+        }
         more.addView(lyrics, new LinearLayout.LayoutParams(0, dp(43), 1));
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, dp(43), 1);
         mp.setMargins(dp(6), 0, 0, 0);
@@ -582,7 +651,7 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout horizontalTrackCard(MusicTrack track, List<MusicTrack> queue) {
         LinearLayout card = column();
         card.setPadding(dp(9), dp(9), dp(9), dp(9));
-        card.setBackground(rounded(PANEL, 16));
+        card.setBackground(outlined(PANEL, LINE, 16));
         ImageView art = coverView(126);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         card.addView(art);
@@ -608,7 +677,7 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout item = row();
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setPadding(dp(9), dp(8), dp(7), dp(8));
-            item.setBackground(rounded(PANEL, 15));
+            item.setBackground(outlined(PANEL, LINE, 15));
             ImageView art = coverView(50);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             item.addView(art);
@@ -638,7 +707,7 @@ public final class MainActivity extends ComponentActivity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(0, dp(18), 0, dp(8));
         head.addView(text(title, 17, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView more = text(action, 10, PURPLE, true);
+        TextView more = text(action, 10, ACCENT, true);
         head.addView(more);
         if (click != null) more.setOnClickListener(v -> click.run());
         target.addView(head);
@@ -649,7 +718,7 @@ public final class MainActivity extends ComponentActivity {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(13), dp(13), dp(12), dp(13));
         card.setBackground(rounded(PANEL, 16));
-        TextView glyph = text(icon, 22, PURPLE, true);
+        TextView glyph = text(icon, 22, ACCENT, true);
         glyph.setGravity(Gravity.CENTER);
         card.addView(glyph, new LinearLayout.LayoutParams(dp(40), dp(42)));
         LinearLayout meta = column();
@@ -829,14 +898,14 @@ public final class MainActivity extends ComponentActivity {
 
     private void updateNavigation() {
         if (bottomNav == null) return;
-        String active = "now".equals(page) ? "home" : page;
-        String[] pages = {"home", "search", "library", "playlists", "profile"};
+        String active = "now".equals(page) ? "home" : ("playlists".equals(page) ? "library" : page);
+        String[] pages = {"home", "search", "library"};
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
-            cell.setBackground(selected ? rounded(Color.rgb(39, 28, 62), 13) : null);
+            cell.setBackground(selected ? rounded(Color.rgb(68, 48, 42), 13) : null);
             for (int j = 0; j < cell.getChildCount(); j++) {
-                ((TextView) cell.getChildAt(j)).setTextColor(selected ? PURPLE : MUTED);
+                ((TextView) cell.getChildAt(j)).setTextColor(selected ? Color.rgb(233, 161, 132) : MUTED);
             }
         }
     }
@@ -848,7 +917,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void updateNowPlayingProgress() {
-        if (nowSeek == null || controller == null || !"now".equals(page)) return;
+        if (nowSeek == null || nowTime == null || nowDuration == null || controller == null || !"now".equals(page)) return;
         long duration = controller.getDuration();
         long position = controller.getCurrentPosition();
         if (duration <= 0 || duration == C.TIME_UNSET) {
@@ -1104,8 +1173,8 @@ public final class MainActivity extends ComponentActivity {
                 SeekBar slider = new SeekBar(this);
                 slider.setMax(range[1] - range[0]);
                 slider.setProgress(equalizer.getBandLevel(band) - range[0]);
-                slider.setProgressTintList(android.content.res.ColorStateList.valueOf(PURPLE));
-                slider.setThumbTintList(android.content.res.ColorStateList.valueOf(PURPLE));
+                slider.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+                slider.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
                 final short selectedBand = band;
                 slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                     @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1182,7 +1251,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadArtwork(ImageView target, String address) {
-        target.setBackground(gradient(Color.rgb(68, 42, 113), Color.rgb(22, 35, 75), 16));
+        target.setBackground(gradient(Color.rgb(133, 81, 60), Color.rgb(41, 35, 33), 16));
         target.setImageDrawable(null);
         if (address == null || address.isEmpty()) return;
         io.execute(() -> {
@@ -1213,7 +1282,7 @@ public final class MainActivity extends ComponentActivity {
     private ImageView coverView(int sizeDp) {
         ImageView image = new ImageView(this);
         image.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
-        image.setBackground(gradient(Color.rgb(78, 47, 126), Color.rgb(25, 39, 84), 14));
+        image.setBackground(gradient(Color.rgb(133, 81, 60), Color.rgb(41, 35, 33), 14));
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         return image;
     }
@@ -1238,6 +1307,32 @@ public final class MainActivity extends ComponentActivity {
         v.setPadding(dp(12), dp(8), dp(12), dp(8));
         v.setBackground(rounded(background, 14));
         return v;
+    }
+
+    private LinearLayout discoveryTile(String glyph, String title, String subtitle, Runnable action) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(16), dp(12), dp(14), dp(12));
+        tile.setBackground(outlined(PANEL, LINE, 16));
+        tile.addView(text(glyph, 22, ACCENT, true));
+        TextView name = serifText(title, 20, TEXT, true);
+        name.setPadding(0, dp(3), 0, dp(1));
+        tile.addView(name);
+        tile.addView(text(subtitle, 10, MUTED, false));
+        tile.setOnClickListener(v -> action.run());
+        return tile;
+    }
+
+    private TextView serifText(String value, int size, int color, boolean bold) {
+        TextView v = text(value, size, color, bold);
+        v.setTypeface(Typeface.create("serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        return v;
+    }
+
+    private GradientDrawable outlined(int background, int border, int radiusDp) {
+        GradientDrawable d = rounded(background, radiusDp);
+        d.setStroke(dp(1), border);
+        return d;
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
