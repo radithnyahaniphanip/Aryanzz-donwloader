@@ -123,5 +123,5 @@ for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGE
 }
 assert.ok(!main.includes("open.spotify.com"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
-assert.ok(main.includes("Uri.parse(track.sourceUrl)"));
+assert.ok(main.includes("Uri.parse(address)"));
 console.log("PASS ARYANZZ Music: app identity, Audius, Openverse, license attribution, local picker, MediaSession, playlists, favorites, equalizer, lyrics and privacy checks");
