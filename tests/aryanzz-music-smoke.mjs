@@ -45,7 +45,7 @@ assert.ok(youtube.includes("youtube.com/youtubei/v1/player"));
 assert.ok(youtube.includes("musicResponsiveListItemRenderer"));
 assert.ok(youtube.includes("googlevideo.com"));
 assert.ok(youtube.includes("signatureCipher"));
-assert.ok(youtube.includes("aryanzz-ytmusic"));
+assert.ok(track.includes("aryanzz-ytmusic"));
 assert.ok(service.includes("ResolvingDataSource"));
 assert.ok(service.includes("aryanzz-ytmusic"));
 assert.ok(gradle.includes("media3-datasource"));
