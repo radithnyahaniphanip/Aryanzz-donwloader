@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#080d17">
-<title>ARYANZZ Tube — Unduhan Android</title>
+<title>ARYANZZ Music — Dalam Pengembangan</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#080d17;color:#eef5ff}
 *{box-sizing:border-box}
@@ -19,11 +19,11 @@ a[hidden]{display:none}a{display:inline-flex;margin-top:12px;padding:11px 16px;b
 </head>
 <body>
 <main>
- <small>ANDROID</small>
- <h1>ARYANZZ Tube</h1>
- <p>Pemutar YouTube, Anime dan Donghua dalam satu aplikasi Android.</p>
- <p id="releaseStatus" aria-live="polite">Memeriksa rilis APK resmi…</p>
- <a id="downloadApk" hidden>Unduh APK resmi</a>
+ <small>MUSIC · ANDROID</small>
+ <h1>ARYANZZ Music</h1>
+ <p>Ruang musik pribadi untuk mencari, memutar, dan mengelola musik favoritmu.</p>
+ <p id="releaseStatus" aria-live="polite">Memeriksa status versi publik…</p>
+ <a id="downloadApk" hidden>Unduh ARYANZZ Music</a>
  <script>
  (async()=>{
   const status=document.getElementById("releaseStatus"),link=document.getElementById("downloadApk");
@@ -32,15 +32,16 @@ a[hidden]{display:none}a{display:inline-flex;margin-top:12px;padding:11px 16px;b
    const data=await response.json();
    const version=Number(data.versionCode),download=new URL(data.downloadUrl||"/",location.origin);
    if(!response.ok||data.available!==true||!Number.isSafeInteger(version)||!/^[a-f0-9]{64}$/.test(data.sha256||"")||download.origin!==location.origin||download.pathname!=="/api/tube/apk"||download.searchParams.get("version")!==String(version)){
-    status.textContent="Rilis APK baru belum tersedia. Tautan akan muncul setelah APK bertanda tangan digital resmi diterbitkan.";
+    status.textContent="ARYANZZ Music masih dalam tahap pengembangan. Versi publik belum tersedia; tautan unduhan akan muncul setelah rilis resmi siap.";
     return;
    }
-   status.textContent="Versi resmi "+String(data.versionName||version);
+   status.textContent="Rilis resmi tersedia: "+String(data.versionName||version);
    link.href=download.href;link.hidden=false;
-  }catch{status.textContent="Pemeriksaan rilis belum tersedia. Muat ulang halaman untuk mencoba kembali.";}
+  }catch{status.textContent="Status rilis ARYANZZ Music belum dapat diperiksa. Coba lagi nanti."; }
  })();
  </script>
  <a href="/">Kembali ke ARYANZZ</a>
+ <p><a href="/aryanzz-music-privacy.html">Kebijakan Privasi</a></p>
 </main>
 </body>
 </html>
