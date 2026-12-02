@@ -18,8 +18,8 @@ export const AI_EFFORTS=Object.freeze([
 // Weekly access follows 7/14/21/28-day tiers; monthly/yearly Shiro starts at Pro.
 export const AI_PLAN_MODELS=Object.freeze({
  weekly:Object.freeze({starter:"topux",pro:"arzrall",ultra:"ox30",max:"tirl36"}),
- monthly:Object.freeze({pro:"throls37",ultra:"ultra44",max:"hxultra49"}),
- yearly:Object.freeze({pro:"astrarail",ultra:"throxfolr",max:"hourfix"})
+ monthly:Object.freeze({starter:"throls37",pro:"astrail40",ultra:"ultra44",max:"hxultra49"}),
+ yearly:Object.freeze({starter:"astrarail",pro:"zouxultra",ultra:"throxfolr",max:"hourfix"})
 });
 const tierForProfile=(id,period)=>Object.keys(AI_PLAN_MODELS[period]||{}).find(t=>AI_PLAN_MODELS[period][t]===id)||"max";
 const create=(id,name,minPeriod,chatBase,imageBase,engine,description,opts={})=>
