@@ -29,6 +29,7 @@ const mock={
 };
 const methods=catalogue(mock);
 assert.ok(methods.some(x=>x.method==="tiktok.snaptik"));
+assert.ok(methods.some(x=>x.method==="tiktok.tikdownloader"));
 assert.ok(methods.some(x=>x.method==="comic.komiku.search"&&x.inputType==="query"));
 assert.ok(methods.some(x=>x.method==="youtube.ytmp3"));
 assert.ok(inputAllowed("tiktok.snaptik","https://www.tiktok.com/@artist/video/123456789"));
@@ -167,17 +168,18 @@ try{
     assert.equal(String(url),"https://scrapr-host.example/resolve");
     const body=JSON.parse(options.body);requested.push(body.method);
     if(body.method==="tiktok.snaptik")return Response.json({ok:false,message:"Provider down"},{status:422});
-    if(body.method==="tiktok.tiktokio")return Response.json({ok:true,title:"TikTok publish",
+    if(body.method==="tiktok.tiktokio")return Response.json({ok:false,message:"Provider temporarily unavailable"},{status:422});
+    if(body.method==="tiktok.tikdownloader")return Response.json({ok:true,title:"TikTok publish",
       downloads:[{url:"https://media.example/cdn/video.mp4",type:"video",quality:"720p"},
         {url:"javascript:alert(1)",type:"video",quality:"bad"}]});
     return Response.json({ok:true,downloads:[]});
   };
   const live=await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/1234567890123456789",
     {SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok",5000);
-  assert.equal(live.method,"tiktok.tiktokio");
+  assert.equal(live.method,"tiktok.tikdownloader");
   assert.equal(live.downloads.length,1,"Reject unsafe download schemes from third-party provider");
   assert.equal(live.downloads[0].quality,"720p");
-  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.savetik","tiktok.ssstik"].sort(),"Only real TikTok Scrapr catalogue methods should run in parallel");
+  assert.deepEqual(requested.sort(),["tiktok.snaptik","tiktok.tiktokio","tiktok.tikdownloader","tiktok.savetik","tiktok.ssstik"].sort(),"Only real TikTok Scrapr catalogue methods should run in parallel");
   assert.equal(await resolveScraprMediaFallback("https://www.tiktok.com/@test/video/123",{},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://localhost:9000/admin",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"tiktok"),null);
   assert.equal(await resolveScraprMediaFallback("https://www.youtube.com/watch?v=abc",{SCRAPR_BRIDGE_URL:"https://scrapr-host.example"},"youtube"),null,
