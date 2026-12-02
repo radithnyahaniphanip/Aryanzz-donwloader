@@ -395,6 +395,8 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(-1, -2);
         tileParams.setMargins(0, dp(12), 0, 0);
         pageView.addView(tiles, tileParams);
+        addProfileAction(pageView, "◉", "Shazam Top 200 Indonesia",
+                "Temukan lagu yang sedang ramai dicari", () -> loadShazamCharts());
         return pageView;
     }
 
@@ -404,7 +406,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari dari YouTube Music, Audius, dan Openverse. Katalog terbuka menampilkan sumber serta lisensinya.", 12, MUTED, false));
+        view.addView(text("Cari dari YouTube Music, Audius, Openverse, dan Apple Music. Hasil Apple Music membuka katalog resminya.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -795,7 +797,7 @@ public final class MainActivity extends ComponentActivity {
         }
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(145), -2);
         cp.setMargins(0, 0, dp(9), 0);
-        card.setOnClickListener(v -> playTrack(track, queue));
+        card.setOnClickListener(v -> handleTrackTap(track, queue));
         card.setLayoutParams(cp);
         return card;
     }
@@ -862,7 +864,7 @@ public final class MainActivity extends ComponentActivity {
             more.setGravity(Gravity.CENTER);
             item.addView(more, new LinearLayout.LayoutParams(dp(32), dp(42)));
             more.setOnClickListener(v -> showTrackActionsDialog(track));
-            item.setOnClickListener(v -> playTrack(track, queue));
+            item.setOnClickListener(v -> handleTrackTap(track, queue));
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
@@ -915,6 +917,83 @@ public final class MainActivity extends ComponentActivity {
             if (q.isEmpty() || (t.title + " " + t.artist).toLowerCase(Locale.ROOT).contains(q)) result.add(t);
         }
         return result;
+    }
+
+    private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
+        if (track == null) return;
+        if ("shazam_chart".equals(track.source)) {
+            resolveShazamChartTrack(track);
+        } else if (track.playableUrl().isEmpty()) {
+            openTrackSource(track);
+        } else {
+            playTrack(track, queue);
+        }
+    }
+
+    private void loadShazamCharts() {
+        toast("Memuat Shazam Top 200 Indonesia…");
+        io.execute(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                tracks.addAll(ShazamSource.topIndonesia(50));
+            } catch (Exception error) {
+                Log.w(TAG, "Shazam charts unavailable.", error);
+            }
+            List<MusicTrack> result = tracks;
+            main.post(() -> {
+                collectionTracks.clear();
+                collectionTracks.addAll(result);
+                for (MusicTrack track : result) trackIndex.put(track.key(), track);
+                selectedCollectionTitle = result.isEmpty()
+                        ? "Shazam Charts"
+                        : result.get(0).provider;
+                showPage("search");
+                if (result.isEmpty()) toast("Shazam Charts belum dapat dimuat. Coba lagi nanti.");
+            });
+        });
+    }
+
+    private void resolveShazamChartTrack(MusicTrack chartTrack) {
+        if (chartTrack == null) return;
+        toast("Mencari versi yang bisa diputar…");
+        io.execute(() -> {
+            List<MusicTrack> matches = new ArrayList<>();
+            MusicTrack selected = null;
+            try {
+                String query = chartTrack.title + " " + chartTrack.artist;
+                matches.addAll(YouTubeMusicSource.searchSongs(query, 12));
+                selected = findSameTitleYouTubeTrack(chartTrack, matches);
+            } catch (Exception error) {
+                Log.w(TAG, "YouTube Music chart match unavailable.", error);
+            }
+            MusicTrack playable = selected;
+            List<MusicTrack> queue = matches;
+            main.post(() -> {
+                if (playable != null) {
+                    trackIndex.put(playable.key(), playable);
+                    playTrack(playable, queue);
+                    toast("Memutar hasil yang cocok dari YouTube Music.");
+                } else {
+                    toast("Versi yang cocok belum ditemukan. Coba cari judulnya di tab Cari.");
+                }
+            });
+        });
+    }
+
+    private MusicTrack findSameTitleYouTubeTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wantedTitle = normalizeTrackTitle(original.title);
+        String wantedArtist = normalizeTrackTitle(original.artist);
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"youtube_music".equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private void loadTrending() {
@@ -1022,6 +1101,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                tracks.addAll(AppleMusicSource.search(query.trim(), 25));
+            } catch (Exception error) {
+                Log.w(TAG, "Apple Music catalogue search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        });
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
@@ -1049,7 +1138,7 @@ public final class MainActivity extends ComponentActivity {
             }
             completedSources[0]++;
             if ("search".equals(page)) showPage("search");
-            if (completedSources[0] >= 3 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+            if (completedSources[0] >= 4 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
@@ -1135,6 +1224,11 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        if (track.playableUrl().isEmpty()) {
+            if (!track.sourceUrl.isEmpty()) openTrackSource(track);
+            else toast("Sumber ini hanya menyediakan data katalog, bukan audio untuk diputar.");
+            return;
+        }
         if (controller == null) {
             pendingTrack = track;
             pendingQueue = queue == null ? Collections.singletonList(track) : new ArrayList<>(queue);
@@ -1816,6 +1910,8 @@ public final class MainActivity extends ComponentActivity {
         if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
         if ("openverse".equals(source)) return "Openverse";
+        if ("apple_catalog".equals(source)) return "Apple Music";
+        if ("shazam_chart".equals(source)) return "Shazam Charts";
         if ("local".equals(source)) return "Perangkat";
         return "URL";
     }
