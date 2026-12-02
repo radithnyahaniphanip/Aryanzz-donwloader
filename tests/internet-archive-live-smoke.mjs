@@ -43,7 +43,8 @@ assert.ok(Array.isArray(docs) && docs.length > 0, "Internet Archive must return 
 const isOpenLicense = value => {
   const url = String(Array.isArray(value) ? value[0] || "" : value || "").replace(/^http:/i, "https:");
   return (url.startsWith("https://creativecommons.org/licenses/")
-    && !url.toLowerCase().includes("/by-nc"))
+    && !url.toLowerCase().includes("/by-nc")
+    && !url.toLowerCase().includes("/by-nd"))
     || url.startsWith("https://creativecommons.org/publicdomain/");
 };
 
