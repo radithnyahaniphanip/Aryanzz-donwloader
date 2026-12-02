@@ -27,7 +27,7 @@ assert.ok(landingScript,"Music landing contains release status logic");
 assert.ok(/<a\s+id="downloadApk"\s+hidden>/.test(tubeLanding),"APK download starts hidden");
 const {runInNewContext}=await import("node:vm");
 const origin="https://aryanz.workers.dev";
-const valid={available:true,versionCode:982,versionName:"1.0.982",sha256:"a".repeat(64),downloadUrl:"/api/tube/apk?version=982"};
+const valid={available:true,product:"music",versionCode:200201,versionName:"ARYANZZ Music 2.0.201",sha256:"a".repeat(64),downloadUrl:"/api/tube/apk?version=200201"};
 async function checkLanding(data,ok,expectedVisible){
  const status={textContent:""},link={hidden:true,href:""};
  await runInNewContext(landingScript,{document:{getElementById:id=>id==="releaseStatus"?status:link},location:{origin},URL,AbortSignal,fetch:async(url,options)=>{
@@ -42,6 +42,8 @@ async function checkLanding(data,ok,expectedVisible){
 await checkLanding(valid,true,true);
 for(const data of [
  {...valid,available:false},
+ {...valid,product:"tube"},
+ {...valid,versionCode:199999},
  {...valid,sha256:"invalid"},
  {...valid,versionCode:982.5},
  {...valid,downloadUrl:"https://other.example/api/tube/apk?version=982"},
@@ -73,4 +75,4 @@ assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are
 assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
 assert.ok(audioCss.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width mobile-friendly layout");
 
-console.log("ARYANZZ quiet updates, Tube maintenance, inline audio playback and MP3 download regression checks PASS");
+console.log("ARYANZZ quiet updates, Music release gating, inline audio playback and MP3 download regression checks PASS");
