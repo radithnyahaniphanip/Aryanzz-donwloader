@@ -147,7 +147,12 @@ jobs:
           script: |
             set -eu
             adb logcat -c
+            curl -fL --retry 3 --connect-timeout 10 --max-time 90 -o /tmp/aryanzz-tube-1109.apk "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-1109/aryanzz-tube.apk"
+            test -s /tmp/aryanzz-tube-1109.apk
+            adb install -r /tmp/aryanzz-tube-1109.apk
+            adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
             adb install -r "$APK_PATH"
+            adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1 || true
             sleep 8
             adb logcat -d -v time > build-artifacts/logcat.txt
