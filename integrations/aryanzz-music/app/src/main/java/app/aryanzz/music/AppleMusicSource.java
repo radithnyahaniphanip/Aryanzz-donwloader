@@ -1,0 +1,86 @@
+package app.aryanzz.music;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public final class AppleMusicSource {
+    private AppleMusicSource() {}
+
+    public static List<MusicTrack> search(String query, int limit) throws Exception {
+        String clean = query == null ? "" : query.trim();
+        if (clean.isEmpty()) return new ArrayList<>();
+
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        String address = "https://itunes.apple.com/search?term="
+                + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
+                + "&entity=song&country=id&limit=" + safeLimit;
+
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new IllegalStateException("Apple catalogue returned HTTP " + status);
+            }
+            StringBuilder body = new StringBuilder();
+            try (InputStream input = connection.getInputStream();
+                 BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+            }
+
+            JSONObject payload = new JSONObject(body.toString());
+            JSONArray results = payload.optJSONArray("results");
+            List<MusicTrack> tracks = new ArrayList<>();
+            if (results == null) return tracks;
+
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject item = results.optJSONObject(i);
+                if (item == null || !"song".equals(item.optString("kind", "song"))) continue;
+                String id = item.optString("trackId", "");
+                String title = item.optString("trackName", "").trim();
+                String artist = item.optString("artistName", "").trim();
+                String storeUrl = secureUrl(item.optString("trackViewUrl", ""));
+                if (id.isEmpty() || title.isEmpty() || storeUrl.isEmpty()) continue;
+
+                String artwork = secureUrl(item.optString("artworkUrl100", ""));
+                if (!artwork.isEmpty()) {
+                    artwork = artwork.replace("100x100bb", "600x600bb");
+                }
+                tracks.add(new MusicTrack(
+                        id, title, artist,
+                        item.optString("collectionName", ""),
+                        artwork, "", "apple_catalog", storeUrl,
+                        item.optLong("trackTimeMillis", 0L), false,
+                        "Apple Music", "", "", ""));
+            }
+            return tracks;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String secureUrl(String value) {
+        if (value == null) return "";
+        String clean = value.trim();
+        if (clean.startsWith("http://")) clean = "https://" + clean.substring(7);
+        return clean.startsWith("https://") ? clean : "";
+    }
+}
