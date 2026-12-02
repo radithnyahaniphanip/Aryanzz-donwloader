@@ -19,9 +19,9 @@ assert.match(landing.headers.get("content-type") || "", /text\/html/i);
 assert.match(landing.headers.get("x-robots-tag") || "", /noindex/i);
 const html = await landing.text();
 assert.match(html, /<title>ARYANZZ Music/i);
-assert.match(html, /<h1>ARYANZZ Music<\\/h1>/);
-assert.match(html, /Lagi dalam tahap perbaikan dan penyempurnaan\\./);
-assert.doesNotMatch(html, /downloadApk|\\/api\\/tube\\/apk|github\\.com\\/.*releases\\/download/i, "The maintenance landing page must not expose a browser APK download");
+assert.match(html, /<h1>ARYANZZ Music<\/h1>/);
+assert.match(html, /Lagi dalam tahap perbaikan dan penyempurnaan\./);
+assert.doesNotMatch(html, /downloadApk|\/api\/tube\/apk|github\.com\/.*releases\/download/i, "The maintenance landing page must not expose a browser APK download");
 
 for (const path of ["/youtube-app", "/youtube-app/"]) {
   const response = await request(path);
