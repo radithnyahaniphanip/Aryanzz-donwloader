@@ -150,7 +150,7 @@ const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequ
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let membership={active:false,tier:null},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0};
+let membership={active:false,tier:null},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,maxWarnings:6,blocked:false,muted:false,permanentBanned:false,mutedUntil:0,disabledUntil:0};
 let walletLoading=false,walletRefreshPending=false;
 const COST={chat:1,image:5};
 const LAST_THREAD_STORAGE="aryanzz:ai:last-thread:v1";
@@ -308,10 +308,11 @@ async function wallet(force=false){
   refreshProviderOptions();
   $("aryAiSend").disabled=busy||!!moderation.blocked;
   const warningPanel=$("aryAiModerationStatus");
-  if(warningPanel)warningPanel.textContent=moderation.blocked?
-   "Akses fitur AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+
-   ". Jika terjadi kesalahan klasifikasi, hubungi admin untuk peninjauan.":
-   "Peringatan konten AI: "+Number(moderation.warnings||0)+"/5. Pesan yang melanggar ditolak sebelum kredit digunakan.";buildChoices();
+  if(warningPanel)warningPanel.textContent=moderation.permanentBanned?
+   "Peringatan 6/6 · Akses Shiro dan Obrolan Dunia diblokir permanen. Hubungi admin untuk peninjauan.":
+   moderation.muted?
+    "Shiro dibisukan sampai "+new Date(Number(moderation.mutedUntil||moderation.disabledUntil)).toLocaleString("id-ID")+". Peringatan "+Number(moderation.warnings||0)+"/6. Obrolan Dunia tetap tersedia.":
+    "Peringatan konten AI: "+Number(moderation.warnings||0)+"/6. Konten seksual eksplisit dan pornografi akan dikenai mute bertingkat.";buildChoices();
   // The verified wallet and entitlements are ready now. Do not keep video
   // effort buttons locked while the OPTIONAL preferences fetch is pending.
   window.ARYANZZAiWalletReady=true;
@@ -1322,7 +1323,7 @@ async function send(){
    return;
   }
  }
- if(moderation.blocked){note("Akses AI ditangguhkan hingga "+new Date(moderation.disabledUntil).toLocaleString("id-ID")+". Hubungi admin untuk peninjauan.",true);return;}
+ if(moderation.blocked){note(moderation.permanentBanned?"Akses Shiro diblokir permanen. Hubungi admin untuk peninjauan.":"Shiro dibisukan hingga "+new Date(Number(moderation.mutedUntil||moderation.disabledUntil)).toLocaleString("id-ID")+". Obrolan Dunia tetap tersedia di menu Alat.",true);return;}
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  if(!attachment&&!file&&!localMedia){const tool=namedTool(text);if(tool){if(document.activeElement===prompt)prompt.blur();prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));tool.click();return;}}
@@ -1871,7 +1872,7 @@ async function init(){
   await Promise.all([listThreads(),wallet(true),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);
   const previous=rememberedThread();
   if(previous&&threadRows.some(row=>row.id===previous))await openThread(previous);
-  note(moderation.blocked?"AI ditangguhkan sementara. Periksa detail peringatan melalui profil.":"Siap membantu.",!!moderation.blocked);
+  note(moderation.permanentBanned?"Akses Shiro diblokir permanen.":moderation.muted?"Shiro dibisukan sementara. Gunakan Obrolan Dunia di menu Alat.":"Siap membantu.",!!moderation.blocked);
  }catch(e){note(e.message,true);}
 }
 const startStudio=async()=>{
