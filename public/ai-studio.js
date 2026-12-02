@@ -419,7 +419,7 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
- const shiroAvatarIntent=!vision&&!file&&!localMedia/(?:\b(?:buat|bikin|generate|hasilkan|rancang|pasang|jadikan|terapkan|ganti|upgrade|perbarui)\b.{0,70}\b(?:foto\s+profil|avatar)\b.{0,50}\bshiro\b)|(?:\bshiro\b.{0,70}\b(?:foto\s+profil|avatar)\b)/i.test(text);
+ const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:buat|bikin|generate|hasilkan|rancang|pasang|jadikan|terapkan|ganti|upgrade|perbarui)\b.{0,70}\b(?:foto\s+profil|avatar)\b.{0,50}\bshiro\b)|(?:\bshiro\b.{0,70}\b(?:foto\s+profil|avatar)\b)/i.test(text);
  const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:langsung\s+)?(?:pasang|terapkan|jadikan|ganti)/i.test(text);
  const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
  const selectedMode=shiroAvatarIntent?"image":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
