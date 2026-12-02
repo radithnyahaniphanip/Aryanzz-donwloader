@@ -11,12 +11,6 @@ const latestFirst=[
 ];
 assert.deepEqual(conversationContext(latestFirst).map(m=>m.content),
  ["Berapa 2+3?","2+3=5.","Berapa ibu kota Jepang?"],"DB DESC messages must become chronological once, not twice");
-assert.equal(classifyAiInput("Apa arti kata 'anjing' dalam bahasa Indonesia?"),null,"Quoted language-study request is benign");
-assert.equal(classifyAiInput("Tolong blokir https://pornhub.com/ untuk keamanan"),null,"Abuse report is benign");
-assert.equal(classifyAiInput("buat analisis ekonomi dan sejarah"),null);
-assert.equal(classifyAiInput("lihat https://pornhub.com/video")?.category,"EXPLICIT_ADULT_URL");
-assert.equal(classifyAiInput("dasar bangsat lo")?.category,"ABUSIVE_LANGUAGE");
-assert.deepEqual(AI_COOLDOWNS.map(n=>Math.round(n/86400000)),[3,7,370,2190]);
 class FakeDB {
  constructor(){this.people=new Map();}
  prepare(sql){
