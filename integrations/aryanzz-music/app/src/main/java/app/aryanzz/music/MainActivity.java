@@ -1303,6 +1303,14 @@ public final class MainActivity extends ComponentActivity {
                     Log.w(TAG, "Openverse fallback search failed for " + failedTrack.title, searchError);
                 }
             }
+            if (match == null) {
+                try {
+                    List<MusicTrack> archiveMatches = ArchiveSource.search(failedTrack.title, 10);
+                    match = findSameTitleArchiveTrack(failedTrack, archiveMatches);
+                } catch (Exception searchError) {
+                    Log.w(TAG, "Internet Archive fallback search failed for " + failedTrack.title, searchError);
+                }
+            }
 
             MusicTrack fallback = match;
             main.post(() -> {
@@ -1318,7 +1326,7 @@ public final class MainActivity extends ComponentActivity {
                 controller.prepare();
                 controller.play();
                 addHistory(fallback);
-                toast("Memutar versi yang cocok dari Audius.");
+                toast("Memutar versi yang cocok dari " + sourceLabel(fallback.source) + ".");
             });
         });
     }
@@ -1361,6 +1369,25 @@ public final class MainActivity extends ComponentActivity {
             if (titleOnlyMatch == null) titleOnlyMatch = candidate;
         }
         return titleOnlyMatch;
+    }
+
+    private MusicTrack findSameTitleArchiveTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wantedTitle = normalizeTrackTitle(original.title);
+        String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedTitle.isEmpty()) return null;
+
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"internet_archive".equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
+            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private String normalizeTrackTitle(String value) {
