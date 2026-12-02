@@ -6,7 +6,7 @@ const feed=$("worldChatMessages"),form=$("worldChatForm"),input=$("worldChatInpu
 const send=$("worldChatSend"),refreshButton=$("worldChatRefresh");
 const moderationBox=$("worldChatModeration"),connection=$("worldChatConnection");
 const balanceBox=$("worldChatBalance");
-let cursorTime=0,cursorId="",loading=false,sending=false,timer=null,observer=null;
+let cursorSeq=0,loading=false,sending=false,timer=null,observer=null;
 const escapeTime=value=>{
  const date=new Date(Number(value)||0);
  return Number.isFinite(date.getTime())?date.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}):"";
@@ -78,13 +78,13 @@ async function request(path,options={}){
 async function refresh(initial=false){
  if(panel.hidden||loading||document.visibilityState==="hidden")return;
  loading=true;
- if(initial){cursorTime=0;cursorId="";feed.replaceChildren();setConnection("Memuat pesan terbaru…");}
+ if(initial){cursorSeq=0;feed.replaceChildren();setConnection("Memuat pesan terbaru…");}
  try{
-  const query=cursorTime?"?after="+encodeURIComponent(cursorTime)+"&afterId="+encodeURIComponent(cursorId):"";
+  const query=cursorSeq?"?after="+encodeURIComponent(cursorSeq):"";
   const data=await request(query);
   if(initial)feed.replaceChildren();
   for(const row of data.messages||[])appendMessage(row);
-  if(data.cursor){cursorTime=Number(data.cursor.createdAt)||cursorTime;cursorId=String(data.cursor.id||cursorId);}
+  if(data.cursor)cursorSeq=Number(data.cursor.seq)||cursorSeq;
   showEmpty();updateBalance(data.credits);updateModeration(data.moderation);
   setConnection("Terhubung · pembaruan otomatis setiap 5 detik");
  }catch(error){
@@ -106,7 +106,7 @@ async function sendMessage(event){
   const data=await request("",{method:"POST",body:JSON.stringify({message})});
   input.value="";input.style.height="";
   appendMessage(data.message);updateBalance(data.credits);
-  if(data.message){cursorTime=Math.max(cursorTime,Number(data.message.createdAt)||0);cursorId=String(data.message.id||cursorId);}
+  if(data.message)cursorSeq=Math.max(cursorSeq,Number(data.message.seq)||0);
   setConnection("Pesan terkirim · 5 Credits digunakan");
   await refreshModerationOnly();
  }catch(error){
