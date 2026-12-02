@@ -38,7 +38,7 @@ const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
 const MAX_AI_OUTPUT=60000;
 const isCodingTask=text=>/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|webview|apk|game|program|script|aplikasi|codingan|source|typescript|rust|golang|kotlin|swift|cpp|shader|glsl|webgl|three.js|blender|unity|unreal|godot|modelling|modeling|tekstur)\b/i.test(String(text||""));
-const wantsCasual=text=>/\b(gaul|santai|nggak|enggak|gak|gk|ga|kagak|gue|gua|gw|lu|lo|kmu|aku|udh|udah|dah|blm|belum|skrg|skr|td|tadi|gmn|gimana|knp|kenapa|bgt|banget|krn|karena|dgn|utk|dr|dri|sm|sama|aja|aj|klo|kalo|kl|trs|trus|bkn|gpp|gapapa|dlu|ywdh|yaudah|emg|emang|pdhl|org|dmn|kpn|brp|bbrp|smua|sblm|kmrn|tp|tpi|cm|cma|lg|kyk|kek|gitu|gini|mksd|mksdnya|bner|bener|jd|jg|wkwk|wk|hehe|hihi|btw|otw|afk|fyi|idk|imo|pls|plis|woy|jir|bro|sumpah|nih)\b/i.test(String(text||""));
+const wantsCasual=text=>/\b(gaul|santai|nggak|enggak|gak|gk|ga|kagak|gue|gua|gw|lu|lo|kmu|aku|udh|udah|dah|blm|belum|belom|skrg|skr|td|tadi|gmn|gmna|gimana|knp|kenapa|kpn|dmn|kmna|brp|bgt|banget|krn|karena|dgn|utk|dr|dri|sm|sama|sma|ama|aja|aj|klo|kalo|kl|trs|trus|tp|tpi|bkn|gpp|gapapa|dlu|ywdh|yaudah|emg|emang|pdhl|org|bbrp|smua|sblm|kmrn|bsk|ntar|entar|nnti|cm|cma|cmn|lg|kyk|kek|gt|gitu|gini|mksd|mksdnya|mksh|bner|bener|bnr|dpt|jd|jdi|jg|br|blg|ngmg|wkwk|wkwkwk|wk|hehe|hihi|btw|otw|afk|fyi|idk|imo|tbh|pls|plis|anjir|njir|jir|buset|woy|bro|sumpah|nih|tuh|sih|dong|deh|kok|lah|napa)\b/i.test(String(text||""));
 export function hasIncompleteCode(text){
  const value=String(text||"");
  const fences=[...value.matchAll(/^\s*`{3}/gm)].length;
