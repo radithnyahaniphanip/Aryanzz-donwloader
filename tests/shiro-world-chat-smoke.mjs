@@ -4,7 +4,7 @@ import {
  SHIRO_PROFILE_MUTES,isShiroProfileAction,classifyShiroProfileContent,
  classifyShiroAvatarAssessment,recordShiroProfileViolation,shiroProfileState
 } from "../src/shiro-profile-moderation.js";
-import {WORLD_CHAT_COST,classifyWorldChatMessage} from "../src/ai-world-chat.js";
+import {WORLD_CHAT_COST,classifyWorldChatMessage,handleWorldChat} from "../src/ai-world-chat.js";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -29,7 +29,7 @@ assert.equal(classifyWorldChatMessage("a".repeat(20)).ok,false);
 assert.equal(classifyWorldChatMessage("x".repeat(501)).ok,false);
 
 const sqlite=new DatabaseSync(":memory:");
-sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE auth_users(id TEXT PRIMARY KEY); INSERT INTO auth_users(id) VALUES('user-1')");
+sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE auth_users(id TEXT PRIMARY KEY,email TEXT,full_name TEXT,password_salt TEXT,password_hash TEXT,password_iterations INTEGER,role TEXT,created_at INTEGER,updated_at INTEGER); INSERT INTO auth_users(id,email,full_name,role,created_at,updated_at) VALUES('user-1','user@example.test','Test User','member',1764720000000,1764720000000)");
 const db={
  prepare(sql){
   let args=[];
@@ -41,6 +41,11 @@ const db={
    async all(){return {results:sqlite.prepare(query).all(...params())};},
    async run(){const result=sqlite.prepare(query).run(...params());return {meta:{changes:result.changes}};}
   };
+ },
+ async batch(statements){
+  sqlite.exec("BEGIN IMMEDIATE");
+  try{const results=[];for(const statement of statements)results.push(await statement.run());sqlite.exec("COMMIT");return results;}
+  catch(error){sqlite.exec("ROLLBACK");throw error;}
  }
 };
 let now=Date.UTC(2026,11,3,0,0,0);
@@ -60,6 +65,19 @@ assert.equal(state.strikeCount,6);
 assert.equal(state.banned,true,"Sixth violation permanently bans Shiro access");
 assert.equal(state.blocked,true);
 assert.equal((await shiroProfileState(db,"user-1",now+1000)).banned,true);
+const chatBefore=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"})).json();
+assert.equal(chatBefore.ok,true,"A permanently muted Shiro user must still be able to read World Chat.");
+assert.equal(chatBefore.cost,5);
+const chatPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Halo dunia!"})}),db,{id:"user-1",role:"member"});
+assert.equal(chatPost.status,200);
+const chatResult=await chatPost.json();
+assert.equal(chatResult.ok,true);
+assert.equal(chatResult.cost,5);
+assert.equal(chatResult.balance,995,"Every successful World Chat message must debit exactly 5 Credits.");
+const chatAfter=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"})).json();
+assert.equal(chatAfter.messages.length,1);
+assert.equal(chatAfter.messages[0].message,"Halo dunia!");
+assert.equal(chatAfter.messages[0].displayName,"Test User");
 sqlite.close();
 
 const studio=read("src/ai-studio.js");
