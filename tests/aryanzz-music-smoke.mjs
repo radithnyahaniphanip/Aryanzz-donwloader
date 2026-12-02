@@ -47,6 +47,9 @@ assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("AppleMusicSource.search"));
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
+assert.ok(main.includes("activityDestroyed"));
+assert.ok(main.includes("RejectedExecutionException"));
+assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;"));
 assert.ok(main.includes("Charts Musik Indonesia"));
 assert.ok(main.includes('return "Apple Music";'));
 assert.ok(main.includes('return "Shazam Charts";'));
@@ -59,7 +62,7 @@ assert.ok(shazam.includes("https://www.shazam.com/services/charts/csv/top-200/wo
 assert.ok(shazam.includes("parseCsv"));
 assert.ok(shazam.includes("AppleMusicSource.topCharts"));
 assert.ok(shazam.includes("X-Shazam-Platform"));
-assert.ok(apple.includes("https://rss.applemarketingtools.com/api/v2/id/music/most-played/50/songs.json"));
+assert.ok(apple.includes("https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json"));
 assert.ok(apple.includes("Apple Music Top 50 Indonesia"));
 assert.ok(main.includes("addOpenverseSourceFilters"));
 assert.ok(main.includes("Jamendo"));
