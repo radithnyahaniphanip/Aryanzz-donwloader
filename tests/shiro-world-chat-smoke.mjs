@@ -21,6 +21,7 @@ assert.equal(classifyShiroProfileContent("buat foto profil Shiro tanpa pornograf
 assert.equal(classifyShiroAvatarAssessment("UNSAFE").safe,false);
 assert.equal(classifyShiroAvatarAssessment("SAFE").safe,true);
 assert.equal(classifyShiroAvatarAssessment("hasil tidak jelas").safe,null);
+assert.equal(classifyShiroAvatarAssessment("The image is safe").safe,null,"Ambiguous model output must fail closed.");
 assert.equal(WORLD_CHAT_COST,5);
 assert.equal(classifyWorldChatMessage("Halo semuanya!").ok,true);
 assert.equal(classifyWorldChatMessage("Tautan pornografi xxx").ok,false);
