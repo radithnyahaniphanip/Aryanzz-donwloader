@@ -396,3 +396,6 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 }
 
 .ary-world-chat[hidden]{display:none!important}
+
+.panel.ary-world-chat.active{display:flex}
+@media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-thinking .ary-ai-bubble::before{animation:none}}
