@@ -135,8 +135,16 @@ public final class YouTubeMusicSource {
         selected.put("US");
         formData.put("selectedValues", selected);
         body.put("formData", formData);
-        JSONObject response = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
-        return parseTracks(response, 24);
+        JSONObject charts = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
+        String chartBrowseId = findTrendingChartBrowseId(charts);
+        if (chartBrowseId == null || chartBrowseId.isEmpty()) return parseTracks(charts, 24);
+
+        JSONObject playlistBody = new JSONObject();
+        playlistBody.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        playlistBody.put("browseId", chartBrowseId);
+        JSONObject playlist = postJson(BROWSE_URL, playlistBody, WEB_AGENT, "67", WEB_VERSION, null);
+        List<MusicTrack> tracks = parseTracks(playlist, 24);
+        return tracks.isEmpty() ? parseTracks(charts, 24) : tracks;
     }
 
     public static void invalidateStream(String videoId) {
@@ -241,10 +249,6 @@ public final class YouTubeMusicSource {
         if (sdkVersion != null && !sdkVersion.isEmpty()) client.put("androidSdkVersion", sdkVersion);
         JSONObject context = new JSONObject();
         context.put("client", client);
-        JSONObject root = new JSONObject();
-        root.put("client", client);
-        context.put("client", client);
-        root.put("client", client);
         return context;
     }
 
@@ -305,8 +309,12 @@ public final class YouTubeMusicSource {
                     text = readLimited(input);
                 }
                 Matcher match = VISITOR_PATTERN.matcher(text);
-                if (!match.find()) match = FALLBACK_VISITOR_PATTERN.matcher(text);
-                if (match.find(0)) visitorData = match.group(1);
+                if (match.find()) {
+                    visitorData = match.group(1);
+                } else {
+                    Matcher fallback = FALLBACK_VISITOR_PATTERN.matcher(text);
+                    if (fallback.find()) visitorData = fallback.group(1);
+                }
             } catch (Exception ignored) {
                 // Some playback clients still work without visitorData.
             } finally {
@@ -350,6 +358,47 @@ public final class YouTubeMusicSource {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    private static String findTrendingChartBrowseId(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject renderer = object.optJSONObject("musicTwoRowItemRenderer");
+            if (renderer != null) {
+                String title = rendererText(renderer.optJSONObject("title"));
+                JSONObject endpoint = renderer.optJSONObject("navigationEndpoint");
+                JSONObject browse = endpoint == null ? null : endpoint.optJSONObject("browseEndpoint");
+                String browseId = browse == null ? "" : browse.optString("browseId", "");
+                if (!browseId.isEmpty() && (title.toLowerCase(Locale.ROOT).contains("trending")
+                        || title.toLowerCase(Locale.ROOT).contains("top 100"))) {
+                    return browseId;
+                }
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String result = findTrendingChartBrowseId(object.opt(keys.next()));
+                if (result != null) return result;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                String result = findTrendingChartBrowseId(array.opt(i));
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
+    private static String rendererText(JSONObject textObject) {
+        if (textObject == null) return "";
+        JSONArray runs = textObject.optJSONArray("runs");
+        if (runs == null) return textObject.optString("simpleText", "");
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < runs.length(); i++) {
+            JSONObject run = runs.optJSONObject(i);
+            if (run != null) result.append(run.optString("text", ""));
+        }
+        return result.toString();
     }
 
     private static List<MusicTrack> parseTracks(JSONObject root, int limit) {
