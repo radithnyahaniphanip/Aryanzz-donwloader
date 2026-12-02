@@ -126,6 +126,7 @@ jobs:
           fi
           sudo chmod 666 /dev/kvm
       - name: Install and launch on Android emulator
+        timeout-minutes: 10
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -143,22 +144,13 @@ jobs:
             sleep 8
             adb logcat -d -v time > build-artifacts/logcat.txt
             adb shell dumpsys activity activities > build-artifacts/activity-state.txt
-            APP_PID="$(adb shell pidof app.aryanzz.tube | tr -d '\r' || true)"
-            if [ -z "$APP_PID" ]; then
-              cat build-artifacts/launch-result.txt
-              cat build-artifacts/logcat.txt
-              exit 1
-            fi
+            adb shell pidof app.aryanzz.tube | grep -Eq '[0-9]+'
             adb shell screencap -p /sdcard/aryanzz-music-home.png
             adb pull /sdcard/aryanzz-music-home.png build-artifacts/aryanzz-music-home.png
             test -s build-artifacts/aryanzz-music-home.png
             adb shell dumpsys media_session > build-artifacts/media-session.txt
             grep -q "app.aryanzz.tube" build-artifacts/media-session.txt
-            CRASH_LOG="$(grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat.txt || true)"
-            if [ -n "$CRASH_LOG" ]; then
-              printf '%s\n' "$CRASH_LOG"
-              exit 1
-            fi
+            ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
