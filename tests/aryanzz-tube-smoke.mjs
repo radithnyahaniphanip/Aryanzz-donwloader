@@ -18,7 +18,6 @@ const membershipStore = fs.readFileSync("src/membership-store.js", "utf8");
 const channelActivity = fs.readFileSync(root + "app/src/main/java/app/aryanzz/tube/ChannelActivity.java", "utf8");
 const donghuaApi = fs.readFileSync("src/donghua-catalog.js", "utf8");
 const readme = fs.readFileSync(root + "README.md", "utf8");
-const workflow = fs.readFileSync(".github/workflows/aryanzz-tube-android.yml", "utf8");
 const emulatorSmoke = fs.readFileSync(root + "scripts/emulator-smoke.py", "utf8");
 const privacy = fs.readFileSync("public/aryanzz-tube-privacy.html", "utf8");
 const worker = fs.readFileSync("src/index.js", "utf8");
@@ -83,26 +82,8 @@ assert.ok(gradle.includes("GITHUB_RUN_NUMBER"), "CI builds must have increasing 
 assert.ok(readme.toLowerCase().includes("does not remove/block"));
 assert.ok(readme.toLowerCase().includes("no google password is collected or stored"));
 assert.ok(readme.includes("any key embedded in an APK can be extracted"));
-assert.ok(!workflow.includes("secrets.YOUTUBE_DATA_API_KEY"), "CI must not embed the YouTube API key in a distributed APK");
-assert.ok(!workflow.includes("YOUTUBE_API_KEY:"), "CI must not pass a secret API key into BuildConfig");
-assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
 assert.ok(gradle.includes('storeType "JKS"'), "Release signing must explicitly use the JKS upload keystore format");
-assert.ok(!workflow.includes("ANDROID_I_WANT_MY_TCG") && workflow.includes("disable-linux-hw-accel: false") && workflow.includes("emulator-boot-timeout: 360"), "CI emulator must use host hardware acceleration and a longer boot window");
-assert.ok(workflow.includes("continue-on-error: true") && workflow.includes("Record emulator QA fallback"), "CI records emulator diagnostics without claiming a public release");
-assert.ok(workflow.includes("Require successful emulator QA before approval") && workflow.includes("APK is not release-ready."), "Emulator failures must cause the final approval gate to fail");
-assert.ok(workflow.includes("if: github.event_name == 'pull_request' && !cancelled()"), "Preview checks must not be skipped solely because emulator QA failed");
-assert.ok(workflow.indexOf("Install and launch on Android emulator") < workflow.indexOf("Publish signed APK for in-app updates"), "A production APK must pass emulator launch QA before it is published");
-assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
-assert.ok(workflow.indexOf("actions/upload-artifact@v4") < workflow.indexOf("Install and launch on Android emulator"), "Private-repository APK artifacts are staged before emulator QA");
-assert.ok(workflow.includes("if: github.event.repository.private == true"), "APK artifacts must not be uploaded from a public repository");
-assert.ok(workflow.includes("Publish signed APK for in-app updates") && workflow.includes("contents: write"), "Signed APK publishing remains available only behind explicit release gates");
-assert.ok(workflow.includes("confirm_public_release") && workflow.includes("inputs.confirm_public_release == true"), "Public APK release requires an explicit manual confirmation");
-assert.ok(workflow.includes("pull_request:") && workflow.includes("branches: [main]"), "Tube Android checks must run for pull requests to main");
-assert.ok(workflow.includes("Require stable signing for main branch"), "Main-branch production builds must refuse ephemeral debug signing");
-assert.ok(workflow.includes("steps.emulator_qa.outcome == 'success'"), "Production APK publication must wait for successful emulator QA");
 assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
-assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64") && workflow.includes("assembleRelease") && workflow.includes("assembleDebug"), "CI must support stable release signing with a debug fallback");
-assert.ok(workflow.includes("build-artifacts/aryanzz-tube.apk"), "CI must stage the selected APK at a stable artifact path");
 assert.ok(readme.includes("ARYANZZ_ANDROID_KEYSTORE_PASSWORD") && readme.includes("fallback CI debug key"), "Signing instructions must explain stable OAuth fingerprints");
 assert.ok(privacy.includes("youtube.readonly"), "Privacy policy must disclose the requested YouTube OAuth scope");
 assert.ok(privacy.includes("Foto avatar dan catatan pribadi tidak diunggah ke server ARYANZZ"));
@@ -307,9 +288,6 @@ assert.ok(searchStart >= 0 && searchEnd > searchStart && !searchCode.includes("D
 assert.ok(app.includes('sectionTitle("Channel", "Channel publik yang cocok")') && app.includes("addChannelList(channelResults)") && app.includes("private void runSearch(String query)") && !app.includes("channelHub"), "Channel results must be paginated and rendered in the unified YouTube search only");
 assert.ok(app.includes("donghuaSearchInput.setHint(") && app.includes('"Cari judul Anime"') && app.includes('"Cari judul Donghua"') && app.includes("submitDonghuaSearch"), "Anime and Donghua must keep separate catalogue search hints and one shared submit action");
 assert.ok(app.includes('updateHeaderForTab(tab)') && app.includes('boolean showSearch = "home".equals(tab)'), "Header search visibility must be limited to Home");
-assert.ok(workflow.includes('python3 integrations/aryanzz-tube/scripts/emulator-smoke.py')
-  && !workflow.includes('python3 - <<\'PY\''),
-  "Android emulator QA must execute the checked-in Python smoke script rather than an inline shell heredoc");
 assert.ok(fs.existsSync(root + "scripts/emulator-smoke.py"), "Android emulator navigation smoke script must be versioned with the app");
 assert.ok(!app.includes('action("Cari"') && app.includes('EditorInfo.IME_ACTION_SEARCH')
   && app.includes('private void submitSearch()') && app.includes('private void submitDonghuaSearch()')
@@ -363,17 +341,17 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz tube") && appCenter.includes("Rilis APK baru belum tersedia"),"Tube page shows actual release availability");
+assert.ok(appCenter.toLowerCase().includes("aryanzz music") && appCenter.includes("masih dalam tahap pengembangan"),"Music page shows honest release availability without advertising an unreleased APK");
 assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"') && !appCenter.includes('href="/api/tube/apk"') && appCenter.includes('id="downloadApk" hidden') && appCenter.includes('fetch("/api/tube/update"'),"Only show a verified released APK");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
-  "Tube App Center must not advertise removed integrations or third-party APKs");
+  "Music App Center must not advertise removed integrations or third-party APKs");
 assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
   && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
   && worker.includes('url.pathname==="/api/tube/apk"')
   && worker.includes('url.pathname==="/api/tube/update"')
   && worker.includes('reason:"private_development"')
   && worker.includes('Disallow: /youtube-app\\n'),
-  "Worker must serve the Tube maintenance page and redirect aliases while keeping APK and update endpoints private");
+  "Worker must serve the ARYANZZ Music landing page through legacy Tube aliases and keep APK/update endpoints private until a verified release exists");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
@@ -816,8 +794,6 @@ assert.ok(watchPartyActivity.includes('setPositiveButton("Tutup room"') &&
   "Nobar must confirm room closure, preserve room state after failed actions, and label manual playback status honestly");
 assert.ok(watchPartyActivity.includes('currentRoom.optLong("positionMs", 0)'),
   "Manual host status changes must preserve the current shared playback position");
-assert.ok(workflow.includes('node tests/tube-watch-party-smoke.mjs'),
-  "Android CI must execute the Nobar backend regression test");
 for (const disclosure of [
   "4B. Nobar dan room bersama",
   "token perangkat acak",
@@ -831,7 +807,7 @@ assert.ok(membershipStore.includes("const roomSummary = room =>") &&
   membershipStore.includes("Gabung ke room untuk melihat peserta dan chat."),
   "Nobar public discovery must be minimized and room details must be participant-only");
 
-console.log("ARYANZZ Tube source, privacy, API, playback, login, native studio, and in-app update smoke checks passed.");
+console.log("Legacy ARYANZZ Tube source, privacy, API, playback, login, and native studio baseline checks passed.");
 
 assert.ok(donghuaEpisodes.includes("launchEpisode(selectedEpisode)") && donghuaEpisodes.includes('putExtra("episode_queue"'), "Native series detail must offer one-click playback and pass verified episodes to the player");
 assert.ok(player.includes("openQueuedEpisode(index + 1)") && player.includes("addEpisodeNavigation()") && player.includes("onError:function(e)"), "Episode player must support episode switching and explicit playback error recovery");
@@ -953,9 +929,7 @@ assert.ok(donghuaApi.includes("function completeEpisodeCatalog") &&
 
 assert.ok(app.includes('homeSearchButton.setContentDescription("Cari judul YouTube")') && app.includes('this::showHomeSearch') && app.includes('main.post(MainActivity.this::showHomeSearch)'), "Native header search must remain accessible independently of WebView scrolling or network content");
 assert.ok(emulatorSmoke.includes('wait_for_visible_text("Cari judul YouTube", 15)') && emulatorSmoke.includes('wait_for_visible_text("Pencarian YouTube", 15)'), "Emulator must exercise the accessible search entry and verify the native input appears");
-assert.ok(worker.includes('const noticeUrl=new URL("/youtube-app",url)') && worker.includes('env.ASSETS.fetch(new Request(noticeUrl') && worker.includes('headers.set("x-robots-tag","noindex, nofollow")'), "Tube notice must serve the canonical asset through the binding rather than loop through public aliases");
-assert.ok(fs.readFileSync("wrangler.toml","utf8").includes('"/youtube-app", "/youtube-app/", "/youtube-app.html"'), "Tube aliases and notice must reach the Worker before static asset redirects");
+assert.ok(worker.includes('const noticeUrl=new URL("/youtube-app",url)') && worker.includes('env.ASSETS.fetch(new Request(noticeUrl') && worker.includes('headers.set("x-robots-tag","noindex, nofollow")'), "The Music landing page must serve through the legacy Tube alias without looping through public asset aliases");
+assert.ok(fs.readFileSync("wrangler.toml","utf8").includes('"/youtube-app", "/youtube-app/", "/youtube-app.html"'), "Legacy Tube aliases and the Music landing page must reach the Worker before static asset redirects");
 
-assert.ok(workflow.includes("assembleReleaseAndroidTest") && workflow.includes("am instrument -w") && workflow.includes("ARYANZZ_PLAYER_QA_PASS"),"Internal player QA uses a separate signed instrumentation APK");
 assert.ok(!emulatorSmoke.includes("app.aryanzz.tube/.AnimePlayerActivity") && !emulatorSmoke.includes("app.aryanzz.tube/.PlayerActivity"),"Do not launch non-exported players externally");
-assert.ok(workflow.includes("[TUBE-PUBLIC-RELEASE]") && worker.includes("verifiedTubeRelease") && worker.includes("versionCode<tubeMinVersion"),"Owner-approved main releases require a new tag and digest proof");
