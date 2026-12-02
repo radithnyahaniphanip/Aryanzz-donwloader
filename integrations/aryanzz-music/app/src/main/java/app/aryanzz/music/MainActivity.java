@@ -349,7 +349,7 @@ public final class MainActivity extends ComponentActivity {
         if (trending.isEmpty()) {
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Katalog belum dapat dimuat. Periksa koneksi internet lalu coba lagi."
-                    : "Memuat rekomendasi dari YouTube Music, Audius, dan Openverse…"));
+                    : "Memuat rekomendasi dari YouTube Music, Audius, Openverse, dan Internet Archive…"));
             if (trendingLoadComplete) {
                 TextView retry = pill("↻  Coba lagi", PANEL, TEXT);
                 retry.setBackground(outlined(PANEL, LINE, 15));
@@ -408,7 +408,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari dari YouTube Music, Audius, Openverse, dan Apple Music. Hasil Apple Music membuka katalog resminya.", 12, MUTED, false));
+        view.addView(text("Cari dari YouTube Music, Audius, Openverse, Internet Archive, dan Apple Music. Hasil Apple Music membuka katalog resminya.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -1039,6 +1039,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishTrending(result, completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try {
+                result.addAll(ArchiveSource.search("instrumental music", 8));
+            } catch (Exception error) {
+                Log.w(TAG, "Internet Archive licensed music discovery unavailable.", error);
+            }
+            publishTrending(result, completedSources);
+        });
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
@@ -1053,7 +1063,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(track.key(), track);
                 }
             }
-            if (completedSources.incrementAndGet() >= 3) trendingLoadComplete = true;
+            if (completedSources.incrementAndGet() >= 4) trendingLoadComplete = true;
             if ("home".equals(page)) showPage("home");
         });
     }
@@ -1113,6 +1123,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                tracks.addAll(ArchiveSource.search(query.trim(), 10));
+            } catch (Exception error) {
+                Log.w(TAG, "Internet Archive licensed audio search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        });
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
@@ -1140,7 +1160,7 @@ public final class MainActivity extends ComponentActivity {
             }
             completedSources[0]++;
             if ("search".equals(page)) showPage("search");
-            if (completedSources[0] >= 4 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+            if (completedSources[0] >= 5 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
@@ -1921,6 +1941,7 @@ public final class MainActivity extends ComponentActivity {
         if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
         if ("openverse".equals(source)) return "Openverse";
+        if ("internet_archive".equals(source)) return "Internet Archive";
         if ("apple_catalog".equals(source)) return "Apple Music";
         if ("shazam_chart".equals(source)) return "Shazam Charts";
         if ("local".equals(source)) return "Perangkat";
