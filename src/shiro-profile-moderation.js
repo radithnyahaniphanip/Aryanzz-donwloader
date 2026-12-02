@@ -16,8 +16,8 @@ export function classifyShiroProfileContent(raw,{forceProfile=false}={}){
 }
 export function classifyShiroAvatarAssessment(raw){
  const value=String(raw||"").trim().toUpperCase();
- if(/\bUNSAFE\b/.test(value))return {safe:false,category:"EXPLICIT_ADULT_SHIRO_AVATAR"};
- if(/\bSAFE\b/.test(value))return {safe:true,category:null};
+ if(/^UNSAFE[.!]?$/.test(value))return {safe:false,category:"EXPLICIT_ADULT_SHIRO_AVATAR"};
+ if(/^SAFE[.!]?$/.test(value))return {safe:true,category:null};
  return {safe:null,category:"SHIRO_AVATAR_REVIEW_UNCERTAIN"};
 }
 async function ensureTable(db){
