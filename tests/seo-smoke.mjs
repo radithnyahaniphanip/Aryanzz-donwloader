@@ -47,8 +47,7 @@ assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua beraw
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
 assert.ok(!home.includes('href="/youtube-app.html"') && !home.includes("ARYANZZ Tube"),"Homepage must not expose the unreleased ARYANZZ Music app");
 assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes("<title>ARYANZZ Music — Dalam Pengembangan</title>") && youtubeApp.includes("<h1>ARYANZZ Music</h1>") && youtubeApp.includes("Versi publik belum tersedia") && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"Music landing remains unlisted until a verified public release");
-assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"'),"APK link is conditional on verified release");
-assert.ok(youtubeApp.includes('data.product!=="music"'), "Music landing page must not expose a legacy Tube release as a Music download.");
+assert.ok(youtubeApp.includes('<meta name="robots" content="noindex,nofollow">') && youtubeApp.includes('id="downloadApk" hidden') && !youtubeApp.includes('href="/api/tube/apk"') && youtubeApp.includes('fetch("/api/tube/update"') && youtubeApp.includes('data.product!=="music"'),"Music APK link is conditional on a verified Music release, not a legacy Tube release");
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
 }
@@ -118,19 +117,19 @@ assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 assert.equal(canonical(youtubeApp), "", "Private Music landing page must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Music/i);
 assert.equal((youtubeApp.match(/<h1/gi) ?? []).length, 1, "Private Music landing page must have one primary heading");
-assert.ok(youtubeApp.includes("Unduh ARYANZZ Music") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose verified same-origin distribution");
+assert.ok(youtubeApp.includes("Unduh ARYANZZ Music") && !youtubeApp.includes("Shiro AI") && !youtubeApp.includes("github.com") && youtubeApp.includes('download.pathname!=="/api/tube/apk"'),"Only expose a verified same-origin ARYANZZ Music download");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
 assert.ok(youtubePrivacy.includes("Iklan YouTube dapat ditampilkan oleh pemutar resmi"), "ARYANZZ Tube privacy policy must be transparent that official YouTube ads may appear");
 assert.ok(youtubePrivacy.includes('href="/">'), "ARYANZZ Tube privacy policy must return to the main ARYANZZ site, not a public app page");
 assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Music page must not advertise a third-party APK");
-assert.ok(youtubeApp.includes('href="/aryanzz-music-privacy.html"'), "Music landing page must link to its privacy policy.");
 assert.match(title(musicPrivacy), /Kebijakan Privasi · ARYANZZ Music/i);
 assert.equal((musicPrivacy.match(/<h1\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
 assert.ok(musicPrivacy.includes("LRCLIB") && musicPrivacy.includes("Audius") && musicPrivacy.includes("Openverse"));
 assert.ok(musicPrivacy.includes("tidak meminta izin kamera, mikrofon, kontak, lokasi"));
 assert.ok(musicPrivacy.includes("tidak mengunggah file audio lokal"));
+assert.ok(youtubeApp.includes('href="/aryanzz-music-privacy.html"'), "Music landing page must link to its privacy policy.");
 assert.equal(manifest.lang, "id-ID");
 assert.ok(manifest.description.includes("video, audio, dan gambar"));
 for (const path of ["/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
