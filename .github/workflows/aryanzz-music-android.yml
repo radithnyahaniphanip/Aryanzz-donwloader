@@ -5,23 +5,7 @@ on:
   # event below; running both push and pull_request jobs caused one to cancel
   # the other under the shared concurrency group.
   push:
-    branches: [main]
-    paths:
-      - "integrations/aryanzz-music/**"
-      - "tests/aryanzz-music-smoke.mjs"
-      - "tests/aryanzz-music-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
-      - "tests/openverse-live-smoke.mjs"
-      - "tests/internet-archive-live-smoke.mjs"
-      - "tests/wikimedia-live-smoke.mjs"
-      - "tests/lyrics-live-smoke.mjs"
-      - "tests/apple-music-live-smoke.mjs"
-      - "tests/shazam-chart-live-smoke.mjs"
-      - ".github/workflows/aryanzz-music-android.yml"
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
+    branches: [main, 'feature/aryanzz-music-*']
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
