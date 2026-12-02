@@ -13,12 +13,15 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,12 +35,12 @@ import java.util.regex.Pattern;
  */
 public final class YouTubeMusicSource {
     private static final String ORIGIN = "https://music.youtube.com";
-    private static final String SEARCH_URL = ORIGIN + "/youtubei/v1/search?prettyPrint=false";
-    private static final String BROWSE_URL = ORIGIN + "/youtubei/v1/browse?prettyPrint=false";
-    private static final String PLAYER_URL = ORIGIN + "/youtubei/v1/player?prettyPrint=false";
-    private static final String VISITOR_URL = ORIGIN + "/sw.js_data";
+    private static final String SEARCH_URL = ORIGIN + "/youtubei/v1/search?alt=json";
+    private static final String BROWSE_URL = ORIGIN + "/youtubei/v1/browse?alt=json";
+    private static final String PLAYER_URL = ORIGIN + "/youtubei/v1/player?alt=json";
+    private static final String VISITOR_URL = ORIGIN + "/";
     private static final String SONG_FILTER = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
-    private static final String WEB_VERSION = "1.20260213.01.00";
+    private static final String WEB_VERSION = currentWebVersion();
     private static final String WEB_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
     private static final Pattern VISITOR_PATTERN =
@@ -130,7 +133,7 @@ public final class YouTubeMusicSource {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new CatalogResults(new ArrayList<>(), new ArrayList<>());
         JSONObject body = new JSONObject();
-        body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", null));
         body.put("query", clean);
         JSONObject response = postJson(SEARCH_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
         return parseCatalog(response, Math.max(1, Math.min(limit, 50)));
@@ -142,7 +145,7 @@ public final class YouTubeMusicSource {
         if (collection == null || collection.browseId.isEmpty()) return new ArrayList<>();
         int safeLimit = Math.max(1, Math.min(limit, 100));
         JSONObject body = new JSONObject();
-        body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", null));
         String browseId = collection.browseId;
         if ("playlist".equals(collection.type) && browseId.startsWith("PL")) browseId = "VL" + browseId;
         if ("artist".equals(collection.type) && browseId.startsWith("MPLA")) browseId = browseId.substring(4);
@@ -164,7 +167,7 @@ public final class YouTubeMusicSource {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new ArrayList<>();
         JSONObject body = new JSONObject();
-        body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", null));
         body.put("query", clean);
         body.put("params", SONG_FILTER);
         JSONObject response = postJson(SEARCH_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
@@ -173,11 +176,11 @@ public final class YouTubeMusicSource {
 
     public static List<MusicTrack> trending() throws Exception {
         JSONObject body = new JSONObject();
-        body.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", null));
         body.put("browseId", "FEmusic_charts");
         JSONObject formData = new JSONObject();
         JSONArray selected = new JSONArray();
-        selected.put("US");
+        selected.put("ID");
         formData.put("selectedValues", selected);
         body.put("formData", formData);
         JSONObject charts = postJson(BROWSE_URL, body, WEB_AGENT, "67", WEB_VERSION, null);
@@ -185,7 +188,7 @@ public final class YouTubeMusicSource {
         if (chartBrowseId == null || chartBrowseId.isEmpty()) return parseTracks(charts, 24);
 
         JSONObject playlistBody = new JSONObject();
-        playlistBody.put("context", context("WEB_REMIX", WEB_VERSION, "US", null));
+        playlistBody.put("context", context("WEB_REMIX", WEB_VERSION, "ID", null));
         playlistBody.put("browseId", chartBrowseId);
         JSONObject playlist = postJson(BROWSE_URL, playlistBody, WEB_AGENT, "67", WEB_VERSION, null);
         List<MusicTrack> tracks = parseTracks(playlist, 24);
@@ -209,7 +212,7 @@ public final class YouTubeMusicSource {
         for (PlaybackClient client : PLAYBACK_CLIENTS) {
             try {
                 JSONObject body = new JSONObject();
-                body.put("context", context(client.name, client.version, "US", visitor,
+                body.put("context", context(client.name, client.version, "ID", visitor,
                         client.osName, client.osVersion, client.deviceMake,
                         client.deviceModel, client.sdkVersion));
                 body.put("videoId", videoId);
@@ -272,6 +275,12 @@ public final class YouTubeMusicSource {
         throw lastError == null ? new IOException("No YouTube Music stream available") : lastError;
     }
 
+    private static String currentWebVersion() {
+        SimpleDateFormat format = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return "1." + format.format(new Date()) + ".01.00";
+    }
+
     private static JSONObject context(String clientName, String version, String country,
                                      String visitorData) throws Exception {
         return context(clientName, version, country, visitorData, "", "", "", "", "");
@@ -294,6 +303,7 @@ public final class YouTubeMusicSource {
         if (sdkVersion != null && !sdkVersion.isEmpty()) client.put("androidSdkVersion", sdkVersion);
         JSONObject context = new JSONObject();
         context.put("client", client);
+        context.put("user", new JSONObject());
         return context;
     }
 
