@@ -5848,7 +5848,7 @@ const workerHandler = {async fetch(request,env){
         if(match&&apk&&apk.browser_download_url){
           const versionCode=Number(match[1]);
           const digest=String(apk.digest||"").replace(/^sha256:/i,"").toLowerCase();
-          if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Tube "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
+          if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({ok:true,available:true,versionCode,versionName:String(release.name||("ARYANZZ Music "+versionCode)),apkUrl:apk.browser_download_url,downloadUrl:apkProxyUrl,sha256:/^[a-f0-9]{64}$/.test(digest)?digest:"",releaseNotes:String(release.body||"").slice(0,1200),publishedAt:release.published_at||null});
         }
       }
 
@@ -5884,7 +5884,7 @@ const workerHandler = {async fetch(request,env){
                     && metadata.apkUrl === expectedApkUrl && /^[a-f0-9]{64}$/.test(digest)) {
                   return verifiedTubeRelease({
                     ok:true,available:true,versionCode,
-                    versionName:String(metadata.versionName || ("ARYANZZ Tube 1.0." + versionCode)),
+                    versionName:String(metadata.versionName || ("ARYANZZ Music 1.0." + versionCode)),
                     apkUrl:expectedApkUrl,downloadUrl:apkProxyUrl,sha256:digest,
                     releaseNotes:String(metadata.releaseNotes || "").slice(0,1200),
                     publishedAt:metadata.publishedAt || null
@@ -5911,7 +5911,7 @@ const workerHandler = {async fetch(request,env){
                   const digest = String(taggedAsset.digest || "").replace(/^sha256:/i, "").toLowerCase();
                   if(/^[a-f0-9]{64}$/.test(digest))return verifiedTubeRelease({
                     ok:true,available:true,versionCode,
-                    versionName:String(taggedRelease.name || ("ARYANZZ Tube 1.0." + versionCode)),
+                    versionName:String(taggedRelease.name || ("ARYANZZ Music 1.0." + versionCode)),
                     apkUrl:taggedAsset.browser_download_url,downloadUrl:apkProxyUrl,
                     sha256:/^[a-f0-9]{64}$/.test(digest) ? digest : "",
                     releaseNotes:String(taggedRelease.body || "").slice(0,1200),
@@ -5931,7 +5931,7 @@ const workerHandler = {async fetch(request,env){
             if (assetResponse.ok) {
               return verifiedTubeRelease({
                 ok:true,available:true,versionCode,
-                versionName:"ARYANZZ Tube 1.0." + versionCode,
+                versionName:"ARYANZZ Music 1.0." + versionCode,
                 apkUrl:assetUrl,downloadUrl:apkProxyUrl,sha256:"",releaseNotes:"",publishedAt:null
               });
             }
