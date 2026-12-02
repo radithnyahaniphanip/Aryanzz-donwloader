@@ -44,6 +44,9 @@ public final class MusicTrack {
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
                     + "/stream?app_name=ARYANZZMusic";
         }
+        if ("youtube_music".equals(source)) {
+            return "aryanzz-ytmusic://track/" + Uri.encode(id);
+        }
         return streamUrl;
     }
 
