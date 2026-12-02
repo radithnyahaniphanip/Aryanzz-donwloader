@@ -23,7 +23,7 @@ assert.ok(!home.includes('href="/youtube-app.html"')
  "The homepage must hide the unreleased app and its private landing page must use ARYANZZ Music branding");
 
 const landingScript=tubeLanding.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-assert.ok(landingScript,"Tube landing contains release status logic");
+assert.ok(landingScript,"Music landing contains release status logic");
 assert.ok(/<a\s+id="downloadApk"\s+hidden>/.test(tubeLanding),"APK download starts hidden");
 const {runInNewContext}=await import("node:vm");
 const origin="https://aryanz.workers.dev";
