@@ -11,6 +11,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,10 +53,9 @@ public final class WikimediaSource {
         JSONObject pages = queryObject == null ? null : queryObject.optJSONObject("pages");
         if (pages == null) return tracks;
 
-        JSONArray pageIds = new JSONArray();
-        for (String key : pages.keySet()) pageIds.put(key);
-        for (int i = 0; i < pageIds.length() && tracks.size() < safeLimit; i++) {
-            JSONObject page = pages.optJSONObject(pageIds.optString(i));
+        Iterator<String> pageIds = pages.keys();
+        while (pageIds.hasNext() && tracks.size() < safeLimit) {
+            JSONObject page = pages.optJSONObject(pageIds.next());
             if (page == null) continue;
             JSONArray imageInfo = page.optJSONArray("imageinfo");
             JSONObject info = imageInfo == null ? null : imageInfo.optJSONObject(0);
