@@ -28,6 +28,51 @@ public final class AppleMusicSource {
         return indonesia.isEmpty() ? searchCountry(clean, safeLimit, "us") : indonesia;
     }
 
+    public static List<MusicTrack> topCharts(int limit) throws Exception {
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        String address = "https://rss.applemarketingtools.com/api/v2/id/music/most-played/50/songs.json";
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new IllegalStateException("Apple Music chart returned HTTP " + status);
+            }
+            StringBuilder body = new StringBuilder();
+            try (InputStream input = connection.getInputStream();
+                 BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+            }
+            JSONObject feed = new JSONObject(body.toString()).optJSONObject("feed");
+            JSONArray results = feed == null ? null : feed.optJSONArray("results");
+            List<MusicTrack> tracks = new ArrayList<>();
+            if (results == null) return tracks;
+            for (int i = 0; i < results.length() && tracks.size() < safeLimit; i++) {
+                JSONObject item = results.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "");
+                String title = item.optString("name", "").trim();
+                String artist = item.optString("artistName", "").trim();
+                String storeUrl = secureUrl(item.optString("url", ""));
+                if (id.isEmpty() || title.isEmpty() || storeUrl.isEmpty()) continue;
+                String artwork = secureUrl(item.optString("artworkUrl", ""));
+                tracks.add(new MusicTrack(id, title, artist, "", artwork, "",
+                        "apple_catalog", storeUrl, 0L, false,
+                        "Apple Music Top 50 Indonesia", "", "", ""));
+            }
+            return tracks;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     private static List<MusicTrack> searchCountry(String query, int limit, String country)
             throws Exception {
         String address = "https://itunes.apple.com/search?term="
