@@ -32,8 +32,15 @@ async function messageRows(db,limit=60){
 export async function handleWorldChat(request,db,user){
  await ensureWorldChatTables(db);
  if(request.method==="GET"){
-  const [messages,balance]=await Promise.all([messageRows(db),creditBalance(db,user.id)]);
-  return json({ok:true,messages,balance,cost:WORLD_CHAT_COST,ownUserId:user.id,updatedAt:Date.now()});
+  const now=Date.now();
+  const [messages,balance,activity]=await Promise.all([
+   messageRows(db),
+   creditBalance(db,user.id),
+   db.prepare("SELECT COUNT(DISTINCT user_id) AS total FROM world_chat_messages WHERE created_at>?1")
+    .bind(now-5*60*1000).first()
+  ]);
+  return json({ok:true,messages,balance,cost:WORLD_CHAT_COST,ownUserId:user.id,
+   activePlayers:Number(activity?.total||0),activityWindowSeconds:300,updatedAt:now});
  }
  if(request.method!=="POST")return json({ok:false,code:"METHOD_NOT_ALLOWED",error:"Metode tidak didukung."},405);
  const body=await bodyOf(request);
