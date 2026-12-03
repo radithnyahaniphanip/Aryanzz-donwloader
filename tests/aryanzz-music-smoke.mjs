@@ -91,7 +91,7 @@ assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
-assert.ok(main.includes("WikimediaSource.search(\n                        failedTrack.title +"));
+assert.ok(main.includes("WikimediaSource.search(") && main.includes('failedTrack.title + " " + failedTrack.artist, 10'));
 assert.ok(main.includes("ArchiveSource.search(\n                            failedTrack.title +"));
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
