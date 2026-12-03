@@ -3048,7 +3048,12 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
     return images.length?{title:String(post.title||"Reddit post").slice(0,240),images}:null;
   }
   if(key==="mastodon"||key==="pixelfed"){
-    const statusId=input.pathname.match(/\\/(?:@[^/]+\\/|users\\/[^/]+\\/)(?:statuses?\\/)?(\\d+)(?:\\/|$)/i)?.[1]||input.pathname.match(/\\/p\\/[^/]+\\/(\\d+)(?:\\/|$)/i)?.[1];
+    const segments=input.pathname.split("/").filter(Boolean);
+    const atIndex=segments.findIndex(segment=>segment.startsWith("@"));
+    const statusesIndex=segments.indexOf("statuses");
+    const pixelfedIndex=segments.indexOf("p");
+    const statusId=statusesIndex>=0?segments[statusesIndex+1]||"":pixelfedIndex>=0?segments[pixelfedIndex+2]||"":atIndex>=0?segments[atIndex+1]||"":"";
+    if(statusId.length<5||statusId.length>30||[...statusId].some(character=>character<"0"||character>"9"))return null;
     if(!statusId)return null;
     const payload=await readJson(new URL("/api/v1/statuses/"+statusId,input.origin).href);
     const images=[];
