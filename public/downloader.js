@@ -562,7 +562,7 @@
   let aryanzzFfmpegPromise=null;
   async function loadBrowserFfmpeg(progressText,progressMeta,bar,sizeNote=""){
     const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");
-    const showEngine=text=>{if(engineStatus){engineStatus.hidden=false;engineStatus.textContent=text;}};
+    const showEngine=text=>{if(engineStatus){engineStatus.hidden=false;engineStatus.style.display="block";engineStatus.textContent=text;}};
     if(aryanzzFfmpegPromise){
       progressText.textContent="Mesin perakit MP4 sedang disiapkan…";
       if(sizeNote)progressMeta.textContent=sizeNote+" Menunggu mesin FFmpeg yang sedang dimuat.";
@@ -3301,7 +3301,7 @@ function socialNetworkPlan(selected=0){
           progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 siap pada kualitas ini. Pilih kualitas MP4 yang aktif, atau cek sumber lain.":"Tidak ada file siap. Coba kualitas lain.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
           const engineStatus=box.querySelector(".youtube-engine-status");
-          if(engineStatus){engineStatus.hidden=true;engineStatus.textContent="";}
+          if(engineStatus){engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";}
           if(deniedYoutube){
             const help=make("div","ary-youtube-source-help");
             help.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center";
@@ -3329,7 +3329,7 @@ function socialNetworkPlan(selected=0){
           activeDownloadFfmpeg=null;publishDownloadState();
           const engineStatus=box.querySelector(".youtube-engine-status");
           if(engineStatus&&(progress.classList.contains("is-failed")||progressText.textContent.includes("selesai"))){
-            engineStatus.hidden=true;engineStatus.textContent="";
+            engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";
           }
           cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
         }
