@@ -2090,7 +2090,7 @@ function socialNetworkPlan(selected=0){
       const isSocialImagePostRoute=!isDirectMediaUrl&&/\/(?:p|post|posts|status|pin|photo|photos|image|images|album|gallery|share)\//i.test(url.pathname);
       const isThreadsPlatform=!isDirectMediaUrl&&selectedPlatform==="threads";
       const isImageCapable=!!catalogPlatform?.mediaModes?.includes("image");
-      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.length&&catalogPlatform.mediaModes.length===1&&catalogPlatform.mediaModes[0]==="audio";
+      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.length&&catalogPlatform.mediaModes.every(mode=>mode==="audio");
       // Paste-link analysis is media-type agnostic: every public non-audio
       // platform gets the image/gallery branch, even when its catalog entry is
       // primarily video-focused or the URL uses an unfamiliar share path.
@@ -2978,7 +2978,6 @@ function socialNetworkPlan(selected=0){
       const mode = make("select", "field");
       mode.id = "aryMode";
       const hasMp3Server=!!window.ARYANZZAudioMP3?.canDownload?.(url.href);
-      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
       [["video",isYouTube?"Video · MP4 + audio otomatis":"Video · MP4 / WebM"],["audio",isYouTube?"Audio saja":"Audio MP3 / M4A"]].forEach(([value,label]) => {
         const option = make("option", "", label);
         option.value = value;
