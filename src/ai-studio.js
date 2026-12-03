@@ -32,7 +32,7 @@ import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,di
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,autoEffortForTask,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
-   Scrapr is a media extractor, not an AI inference provider. */
+   Media tools report completion only after validating a real generated file. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
