@@ -111,10 +111,21 @@ search_button = wait_for_node(
 )
 tap_node(search_button)
 
+def normalize_match(value):
+    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+
+
 def wait_for_audius_result(title, artist, timeout=45):
     deadline = time.time() + timeout
-    wanted_title = title.casefold()
-    wanted_artist = artist.casefold()
+    wanted_title = normalize_match(title)
+    wanted_artist = normalize_match(artist)
+    title_variants = [wanted_title]
+    # Audius search may return the canonical track title without a duplicated
+    # artist prefix (e.g. "Drunken Banana" vs "Fer Bronckers - Drunken Banana").
+    if wanted_artist and wanted_title.startswith(wanted_artist):
+        suffix = wanted_title[len(wanted_artist):].strip()
+        if suffix:
+            title_variants.append(suffix)
     last_root = None
     while time.time() < deadline:
         last_root = dump_ui()
@@ -124,10 +135,13 @@ def wait_for_audius_result(title, artist, timeout=45):
             subtree_text = " ".join(
                 (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
                 for child in node.iter("node")
-            ).casefold()
-            # Require the source label as well as title/artist so the test
-            # cannot accidentally tap the mini-player or another provider.
-            if "audius" in subtree_text and wanted_title in subtree_text and wanted_artist in subtree_text:
+            )
+            normalized = normalize_match(subtree_text)
+            has_title = any(variant and variant in normalized for variant in title_variants)
+            # The clickable row's content description carries complete title,
+            # artist and provider metadata even when the second visual line is
+            # temporarily below the screen edge.
+            if "audius" in normalized and wanted_artist in normalized and has_title:
                 return node
         time.sleep(1)
     if last_root is not None:
