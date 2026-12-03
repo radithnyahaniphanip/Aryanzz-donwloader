@@ -4659,25 +4659,25 @@ async function youtubeHomeFeedUncached(request, env = {}){
         provider:"YouTube public home feed"
       };
     });
-    // Start the known-good public Invidious search fallback alongside the
-    // official browse clients. Waiting for every official client to time out
-    // before trying public search made a cold Home feed take too long.
-    const primaryInvidiousAttempt = youtubeInvidiousHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
+    // Start public Piped/Invidious search alongside official browse clients.
+    // The Piped fallback is usually faster than waiting for YouTube's browse
+    // endpoint to time out, so a cold Home feed can still return promptly.
+    const primaryHybridAttempt = hybridYouTubeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
       const results = (Array.isArray(fallback?.results) ? fallback.results : [])
         .filter(item => item && typeof item.title === "string" && isYouTubeVideoUrl(item.url) && isLongFormHomeItem(item))
         .slice(0, 30)
         .map(normalizeYouTubeHomeItem);
-      if (!results.length) throw new Error("Primary Invidious Home fallback returned no long-form videos.");
+      if (!results.length) throw new Error("Primary public Home fallback returned no long-form videos.");
       return {
         results,
         continuation: "",
-        provider: fallback.provider || "Invidious public search",
+        provider: fallback.provider || "YouTube public search",
         fallbackUsed: true,
         query: fallback.query || YOUTUBE_HOME_FALLBACK_QUERIES[0]
       };
     });
     try {
-      const result = await Promise.any([...attempts, primaryInvidiousAttempt]);
+      const result = await Promise.any([...attempts, primaryHybridAttempt]);
       const continuationToken = result.fallbackUsed
         ? YOUTUBE_HOME_FALLBACK_PREFIX + "1:1"
         : result.continuation || "";
