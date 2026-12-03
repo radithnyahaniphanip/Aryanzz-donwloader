@@ -188,4 +188,10 @@ bandcampMime="audio/mp4";bandcampExt="m4a";
 const denied=await ctrl.download(bandcampSource,null,null,192);
 assert.equal(denied,false,"Never relabel M4A or unverified audio as MP3");
 assert.equal(downloads.length,beforeBandcamp+1);
+const audioWorker=read("src/scrapr-integration.js");
+const audioService=read("integrations/scrapr-bridge/youtube-audio.cjs");
+assert.ok(page.includes("downloadYoutubeMp4Server")&&page.includes("requestYoutubeMp4Qualities")&&page.includes("useServerMp4"),
+ "YouTube MP4 must offer source-verified quality discovery and a same-origin MP4 job fallback");
+assert.ok(page.includes('["320","320 kbps"]')&&audioWorker.includes("![128,192,256,320].includes")&&audioService.includes("new Set([128,192,256,320])"),
+ "MP3 bitrate 320 kbps must be accepted by the UI, Worker and actual audio job service");
 console.log("ARYANZZ same-source MP3: Spotify cross-provider block, YouTube audio job and in-card source identity PASS");
