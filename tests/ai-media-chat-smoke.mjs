@@ -24,7 +24,7 @@ assert.ok(css.includes("ary-ai-plus-breathe")&&css.includes("prefers-reduced-mot
 assert.ok(css.includes(".ary-ai-media-finder"),"in-chat result styling required");
 assert.ok(chat.includes("event.ctrlKey||event.metaKey"),"Enter must add a newline instead of sending");
 assert.ok(chat.includes('window.ARYANZZMediaChat?.attach?.(response,text,data.mediaLookup||null)'),"server-grounded media intent must attach to actual assistant messages");
-assert.ok(server.includes('AI_GEMINI_VISION_HTTP_')&&server.includes("inlineData"),"real Gemini image fallback required");
+assert.ok(server.includes("analyzeGeminiMedia")&&providerRouter.includes("export async function analyzeGeminiMedia")&&providerRouter.includes("inlineData"),"real Gemini image fallback must use the shared provider router");
 assert.ok(server.includes("await refundFailedAi(charged,reserved)"),"provider error must refund credits");
 
 const context={document:{getElementById:id=>id==="aiStudio"?{}:null},window:{}};
