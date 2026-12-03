@@ -3036,7 +3036,9 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
       const candidate=makeImage(original.u||original.gif||original.mp4, {width:original.x,height:original.y,mime_type:media.m});
       if(candidate)images.push(candidate);
     }
-    for(const item of post.preview?.images||[]){
+    const hasImageEvidence=String(post.post_hint||"").toLowerCase()==="image"||gallery.length>0||
+      Object.values(metadata).some(media=>String(media?.m||"").toLowerCase().startsWith("image/")||String(media?.e||"").toLowerCase()==="image");
+    if(hasImageEvidence)for(const item of post.preview?.images||[]){
       const source=item?.source;
       const candidate=makeImage(source?.url,{width:source?.width,height:source?.height});
       if(candidate)images.push(candidate);
