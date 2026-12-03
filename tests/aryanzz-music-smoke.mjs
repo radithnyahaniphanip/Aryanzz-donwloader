@@ -222,6 +222,8 @@ assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'), "The live Audius probe must hand a verified stream to the emulator playback test.");
 assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Streaming URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(playbackSmoke.includes("audius-track-meta.json") && playbackSmoke.includes("wait_for_audius_result") && playbackSmoke.includes("TRACK_ARTIST"), "Android emulator QA must select a real Audius catalogue search result before testing a manually added HTTPS stream.");
+assert.ok(playbackSmoke.includes("in-app catalogue search") && playbackSmoke.includes("wait_for_media_playing"), "Android emulator QA must verify the selected catalogue result advances the app's MediaSession.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
 assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("build-artifacts/audius-stream-url.txt") && workflow.includes("aryanzz-music-playing.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
