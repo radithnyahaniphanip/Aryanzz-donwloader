@@ -41,7 +41,7 @@ await assert.rejects(callExternalChat(env,"openrouter",[{role:"user",content:"Ha
 
 const allowed=allowedChatProviders(env,paidUser,paidTier);
 assert.deepEqual(allowed,["aryanzz","openai","groq","gemini","xai","openrouter"]);
-assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"openai");
+assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:["aryanzz"],allowExternal:false}),"aryanzz");
 const originalFetch=globalThis.fetch;
 const calls=[];
