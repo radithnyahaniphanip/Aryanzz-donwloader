@@ -104,23 +104,28 @@ search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
 input_text(search_query)
 adb("shell", "input", "keyevent", "66", timeout=15)
 
-def wait_for_audius_result(artist, timeout=45):
+def wait_for_audius_result(title, artist, timeout=45):
     deadline = time.time() + timeout
-    wanted = artist.casefold()
+    wanted_title = title.casefold()
+    wanted_artist = artist.casefold()
     last_root = None
     while time.time() < deadline:
         last_root = dump_ui()
         for node in last_root.iter("node"):
-            attrs = node.attrib
-            value = (attrs.get("text", "") + " " + attrs.get("content-desc", "")).casefold()
-            if "audius" in value and wanted in value:
+            if node.attrib.get("clickable") != "true":
+                continue
+            subtree_text = " ".join(
+                (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
+                for child in node.iter("node")
+            ).casefold()
+            if "audius" in subtree_text and wanted_title in subtree_text and wanted_artist in subtree_text:
                 return node
         time.sleep(1)
     if last_root is not None:
         (ARTIFACTS / "audius-search-ui-timeout.xml").write_text(
             ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
         )
-    raise RuntimeError("The in-app search did not show the verified Audius artist/source row: " + artist)
+    raise RuntimeError("The in-app search did not show the exact verified Audius title/artist row: " + title + " — " + artist)
 
 def wait_for_media_playing(timeout=40):
     deadline = time.time() + timeout
@@ -136,7 +141,7 @@ def wait_for_media_playing(timeout=40):
         time.sleep(1)
     return False, last_dump
 
-audius_result = wait_for_audius_result(TRACK_ARTIST)
+audius_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
 tap_node(audius_result)
 search_playing, search_session = wait_for_media_playing(timeout=40)
 (ARTIFACTS / "catalogue-playback-media-session.txt").write_text(search_session, encoding="utf-8")
