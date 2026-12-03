@@ -202,6 +202,50 @@ const CUSTOMISE_CONNECTORS=Object.freeze([
   {name:"Google Photos",icon:"🌼",group:"Media",desc:"Album foto",need:"Membutuhkan Google Photos OAuth dan izin media."},
   {name:"Adobe Express",icon:"🖼️",group:"Media",desc:"Desain dan media",need:"Membutuhkan integrasi Adobe resmi."}
  ]);
+const CONNECTOR_ENV_KEYS=Object.freeze({
+ "Gmail":["GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET"],
+ "Google Drive":["GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET"],
+ "Google Calendar":["GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET"],
+ "Google Sheets":["GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET"],
+ "Google Photos":["GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET"],
+ "YouTube":["GOOGLE_OAUTH_CLIENT_ID","GOOGLE_OAUTH_CLIENT_SECRET"],
+ "Canva":["CANVA_CLIENT_ID","CANVA_CLIENT_SECRET"],
+ "GitHub":["GITHUB_APP_CLIENT_ID","GITHUB_APP_CLIENT_SECRET"],
+ "ElevenLabs":["ELEVENLABS_API_KEY"],
+ "Dropbox":["DROPBOX_CLIENT_ID","DROPBOX_CLIENT_SECRET"],
+ "HubSpot":["HUBSPOT_CLIENT_ID","HUBSPOT_CLIENT_SECRET"],
+ "Notion":["NOTION_CLIENT_ID","NOTION_CLIENT_SECRET"],
+ "Slack":["SLACK_CLIENT_ID","SLACK_CLIENT_SECRET"],
+ "Trello":["TRELLO_API_KEY","TRELLO_API_SECRET"],
+ "Airtable":["AIRTABLE_CLIENT_ID","AIRTABLE_CLIENT_SECRET"],
+ "Microsoft OneDrive":["MICROSOFT_CLIENT_ID","MICROSOFT_CLIENT_SECRET"],
+ "Microsoft Outlook":["MICROSOFT_CLIENT_ID","MICROSOFT_CLIENT_SECRET"],
+ "Asana":["ASANA_CLIENT_ID","ASANA_CLIENT_SECRET"],
+ "Figma":["FIGMA_CLIENT_ID","FIGMA_CLIENT_SECRET"],
+ "GitLab":["GITLAB_CLIENT_ID","GITLAB_CLIENT_SECRET"],
+ "Jira":["ATLASSIAN_CLIENT_ID","ATLASSIAN_CLIENT_SECRET"],
+ "Linear":["LINEAR_CLIENT_ID","LINEAR_CLIENT_SECRET"],
+ "Vercel":["VERCEL_TOKEN"],
+ "Railway":["RAILWAY_API_TOKEN"],
+ "Cloudflare":["CLOUDFLARE_API_TOKEN"],
+ "Zapier":["ZAPIER_CLIENT_ID","ZAPIER_CLIENT_SECRET"],
+ "Make":["MAKE_API_TOKEN"],
+ "Shopify":["SHOPIFY_CLIENT_ID","SHOPIFY_CLIENT_SECRET"],
+ "Stripe":["STRIPE_SECRET_KEY"],
+ "PayPal":["PAYPAL_CLIENT_ID","PAYPAL_CLIENT_SECRET"],
+ "Discord":["DISCORD_CLIENT_ID","DISCORD_CLIENT_SECRET"],
+ "Telegram":["TELEGRAM_BOT_TOKEN"],
+ "Adobe Express":["ADOBE_CLIENT_ID","ADOBE_CLIENT_SECRET"]
+});
+function connectorSlug(name){return String(name||"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");}
+function connectorReadiness(item,env){
+ const keys=CONNECTOR_ENV_KEYS[item.name]||[];
+ const configured=keys.length>0&&keys.every(key=>!!String(env[key]||"").trim());
+ return {...item,id:connectorSlug(item.name),connected:false,available:configured,
+  status:configured?"server_credentials_configured":"needs_oauth_or_api_setup",
+  statusLabel:configured?"Kredensial server terdeteksi · izin akun belum diberikan":"Belum dikonfigurasi",
+  need:configured?"Kredensial server tersedia. Alur OAuth/otorisasi per akun dan eksekusi konektor tetap harus diselesaikan sebelum koneksi dapat digunakan.":item.need};
+}
 export function getCustomiseCatalogPayload(env={}){
- return {capabilities:capabilityCatalog(env),sections:[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}],connectors:CUSTOMISE_CONNECTORS.map(item=>({...item,connected:false,available:false})),skills:PERSONAL_SKILLS.map(({instruction,...item})=>item)};
+ return {capabilities:capabilityCatalog(env),sections:[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}],connectors:CUSTOMISE_CONNECTORS.map(item=>connectorReadiness(item,env)),skills:PERSONAL_SKILLS.map(({instruction,...item})=>item)};
 }
