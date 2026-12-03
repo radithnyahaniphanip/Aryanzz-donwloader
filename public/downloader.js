@@ -3246,7 +3246,17 @@ function socialNetworkPlan(selected=0){
             (info.formats||[]).some(item=>item.mode==="audio"&&item.url);
           const directAudio=(info.formats||[]).some(item=>
             item.mode==="audio"&&item.downloadUrl&&item.verified===true);
-          if(!hybridAudio&&!directAudio)return;
+          if(!hybridAudio&&!directAudio){
+            progress.classList.remove("is-indeterminate","is-idle");
+            progress.classList.add("is-failed");
+            progressText.textContent="MP3 gagal disiapkan dari sumber ini.";
+            progressMeta.textContent="Server tidak menghasilkan file MP3 yang valid dan tidak ada trek audio cadangan yang terverifikasi. Coba lagi atau pilih sumber lain.";
+            mp3Label.textContent="MP3 tidak tersedia · sumber tidak menyediakan audio yang dapat diunduh";
+            start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;
+            audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;
+            start.textContent="Coba lagi";
+            return;
+          }
           mp3Label.textContent="Server MP3 gagal · mencoba konversi cadangan di browser";
           progressMeta.textContent="Jalur MP3 server gagal. Memeriksa trek audio asli untuk alternatif yang kompatibel…";
         }
@@ -3290,6 +3300,8 @@ function socialNetworkPlan(selected=0){
           status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan dari sumber yang tersedia. Pilih kualitas lain yang tersedia atau gunakan pemutar resmi YouTube.":fullError.slice(0,300),!cancelled);
           progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 siap pada kualitas ini. Pilih kualitas MP4 yang aktif, atau cek sumber lain.":"Tidak ada file siap. Coba kualitas lain.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
+          const engineStatus=box.querySelector(".youtube-engine-status");
+          if(engineStatus){engineStatus.hidden=true;engineStatus.textContent="";}
           if(deniedYoutube){
             const help=make("div","ary-youtube-source-help");
             help.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center";
@@ -3314,7 +3326,12 @@ function socialNetworkPlan(selected=0){
           }
         } finally {
           if(activeDownloadController===runController)activeDownloadController=null;
-          activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
+          activeDownloadFfmpeg=null;publishDownloadState();
+          const engineStatus=box.querySelector(".youtube-engine-status");
+          if(engineStatus&&(progress.classList.contains("is-failed")||progressText.textContent.includes("selesai"))){
+            engineStatus.hidden=true;engineStatus.textContent="";
+          }
+          cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
         }
       });
       // A direct chat download click can continue after real media format

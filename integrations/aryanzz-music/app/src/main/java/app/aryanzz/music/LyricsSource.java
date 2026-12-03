@@ -49,16 +49,28 @@ public final class LyricsSource {
         }
 
         String query = (track.title + " " + track.artist).trim();
-        JSONArray matches = getArray(BASE_URL + "search?q=" + encode(query));
-        if (matches == null) return null;
+        JSONArray candidates = getArray(BASE_URL + "search?q=" + encode(query));
+        if (candidates == null) return null;
 
-        for (int i = 0; i < matches.length(); i++) {
-            JSONObject item = matches.optJSONObject(i);
-            if (item == null || !matches(track, item)) continue;
+        // Never choose the first title-only hit: remixes, covers and live versions
+        // frequently share a title. Rank only candidates that pass strict identity checks.
+        LyricsResult best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject item = candidates.optJSONObject(i);
+            if (item == null) continue;
+            int score = matchScore(track, item);
+            if (score < 0) continue;
             LyricsResult result = toResult(item);
-            if (result.hasLyrics()) return result;
+            if (!result.hasLyrics()) continue;
+            // Prefer synchronized lines, then the closest duration and exact artist credit.
+            if (!result.syncedLyrics.trim().isEmpty()) score += 100;
+            if (score > bestScore) {
+                best = result;
+                bestScore = score;
+            }
         }
-        return null;
+        return best;
     }
 
     public static List<TimedLine> parseSyncedLyrics(String source) {
@@ -90,22 +102,42 @@ public final class LyricsSource {
     }
 
     private static boolean matches(MusicTrack track, JSONObject item) {
+        return matchScore(track, item) >= 0;
+    }
+
+    private static int matchScore(MusicTrack track, JSONObject item) {
         String wantedTitle = normalize(track.title);
         String candidateTitle = normalize(item.optString("trackName", ""));
-        if (wantedTitle.isEmpty() || !wantedTitle.equals(candidateTitle)) return false;
+        if (wantedTitle.isEmpty() || !wantedTitle.equals(candidateTitle)) return -1;
 
         String wantedArtist = normalize(track.artist);
         String candidateArtist = normalize(item.optString("artistName", ""));
-        if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                && !candidateArtist.contains(wantedArtist)
-                && !wantedArtist.contains(candidateArtist)) return false;
-        if (!wantedArtist.isEmpty() && candidateArtist.isEmpty()) return false;
+        boolean artistUnknown = wantedArtist.isEmpty()
+                || wantedArtist.equals("unknown artist")
+                || wantedArtist.equals("unknown creator");
+        if (!artistUnknown) {
+            // Require a real artist credit. A title-only match can show lyrics
+            // from another artist's cover or remix, so it is deliberately rejected.
+            if (candidateArtist.isEmpty()) return -1;
+            if (!candidateArtist.equals(wantedArtist)
+                    && !candidateArtist.contains(wantedArtist)
+                    && !wantedArtist.contains(candidateArtist)) return -1;
+        }
 
         long expectedSeconds = Math.round(track.durationMs / 1000.0);
         long candidateSeconds = Math.round(item.optDouble("duration", 0.0));
-        if (expectedSeconds > 0 && candidateSeconds > 0
-                && Math.abs(expectedSeconds - candidateSeconds) > 8L) return false;
-        return true;
+        long difference = expectedSeconds > 0 && candidateSeconds > 0
+                ? Math.abs(expectedSeconds - candidateSeconds) : 0L;
+        if (expectedSeconds > 0 && candidateSeconds > 0 && difference > 6L) return -1;
+        // When artist metadata is absent, duration must independently corroborate
+        // the match; otherwise lyrics for a same-title recording are too ambiguous.
+        if (artistUnknown && (expectedSeconds <= 0 || candidateSeconds <= 0 || difference > 3L)) {
+            return -1;
+        }
+        int score = 1000;
+        if (!artistUnknown && candidateArtist.equals(wantedArtist)) score += 300;
+        if (expectedSeconds > 0 && candidateSeconds > 0) score += Math.max(0, 120 - (int) difference * 20);
+        return score;
     }
 
     private static LyricsResult toResult(JSONObject item) {
