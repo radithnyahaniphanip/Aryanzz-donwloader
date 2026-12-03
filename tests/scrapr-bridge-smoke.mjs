@@ -151,6 +151,15 @@ try{
  assert.equal(mp3Cooldown.status,503);
  assert.equal(mp3Cooldown.headers.get("retry-after"),"90","Worker must preserve Railway MP3 Retry-After");
  assert.equal((await mp3Cooldown.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ const mp3Cooldown320=await handleScraprApi(new Request("https://aryanzz.local/api/scrapr/youtube/audio/jobs",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({videoId:"dQw4w9WgXcQ",bitrate:320})
+ }),env);
+ assert.equal(mp3Cooldown320.status,503,"320 kbps must pass worker validation and reach the upstream job service");
+ assert.equal((await mp3Cooldown320.json()).code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+ assert.ok(worker.includes("new Set([128,192,256,320])")||worker.includes("[128,192,256,320]"),
+  "Worker MP3 bitrate validation must include 320 kbps");
+ assert.ok(read("integrations/scrapr-bridge/youtube-audio.cjs").includes("new Set([128,192,256,320])"),
+  "The actual MP3 job service must accept 320 kbps");
  for(const route of ["mp4","audio"]){
   const root="https://aryanzz.local/api/scrapr/youtube/"+route;
   const bad=await handleScraprApi(new Request(root+"/jobs",{method:"POST",headers:{"content-type":"application/json"},body:"null"}),env);
