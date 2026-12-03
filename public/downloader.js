@@ -1133,7 +1133,7 @@
     return {id:"",heights:[],error:"Server MP4 pihak ketiga telah dihapus. ARYANZZ hanya dapat mengunduh kualitas yang tersedia langsung dari sumber publik dan lolos validasi."};
   }
   async function downloadServerMp4(raw,height,bar,progressText,progressMeta,info={}){
-    throw new Error("MP4 "+(Number(height)||"pilihan")+"p tidak tersedia sebagai stream langsung yang tervalidasi. Scrapr/Railway tidak digunakan lagi; pilih kualitas yang tersedia dari sumber atau gunakan pemutar resmi.");
+    throw new Error("MP4 "+(Number(height)||"pilihan")+"p tidak tersedia sebagai stream langsung yang tervalidasi. layanan pemrosesan eksternal tidak digunakan; pilih kualitas yang tersedia dari sumber atau gunakan pemutar resmi.");
   }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
     if(info.providerName!=="Hybrid"||!info.providerReady){
