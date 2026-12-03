@@ -49,6 +49,8 @@ assert.ok(!html.includes("JENIS MEDIA TAUTAN"),"Manual media-kind heading is rem
 assert.ok(css.includes("#linkMediaKinds[data-state=\"success\"]"));
 assert.ok(!css.includes(".ary-link-kinds-options{display:grid"),"Old multi-column button layout must be gone");
 assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination should show a loading status");
+assert.ok(downloader.includes("const activeLiveWithoutArchive=info?.isLive===true&&info?.isLiveArchive!==true")&&downloader.includes("liveDownloadBlocked:true"),"Active live streams must not be exposed as finished MP4 downloads; archived replays remain eligible.");
+assert.ok(downloader.includes('String(item?.ext||"").toLowerCase()'),"Live filtering must inspect real media types and preserve separately verified photo assets.");
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");
