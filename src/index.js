@@ -2132,11 +2132,23 @@ function extractSocialImageCandidates(html,pageUrl,platform){
   const found=[],seen=new Set(),jsonImages=[];
   const add=(raw,source="metadata")=>{
     const value=String(raw||"").replace(/&amp;/g,"&").replace(/\\u0026/g,"&").replace(/\\\//g,"/").trim();
-    const safe=safePublicMediaUrl(value);if(!safe||seen.has(safe.href))return;
+    const safe=safePublicMediaUrl(value);if(!safe)return;
     if(!imageExtensionFromUrl(safe.href)&&source==="html-image"&&!/image|photo|picture|media/i.test(safe.hostname+safe.pathname))return;
     if(/\.(?:svg|ico)(?:[?#]|$)/i.test(safe.href))return;
     if(/(?:avatar|profile|favicon|logo|emoji|sprite|icon)(?:[._/-]|$)/i.test(safe.href))return;
-    seen.add(safe.href);found.push({url:safe.href,source});
+    // CDNs often expose the same photograph as several width/quality URLs.
+    // Collapse transformation variants while preserving real media IDs/URLs.
+    const assetKey=(()=>{
+      const asset=new URL(safe.href);
+      asset.pathname=asset.pathname.replace(/:(?:small|medium|large|orig|thumb)$/i,"");
+      for(const key of [...asset.searchParams.keys()]){
+        if(/^(?:w|h|width|height|quality|q|format|auto|fit|crop|resize|stp|efg|x-expires|x-signature|x-tos-[a-z0-9-]+|x-amz-[a-z0-9-]+|x-oss-process|_nc_[a-z0-9_]+|ccb|oh|oe)$/i.test(key))asset.searchParams.delete(key);
+      }
+      asset.searchParams.sort();
+      return asset.origin+asset.pathname+(asset.search?"?"+asset.searchParams.toString():"");
+    })();
+    if(seen.has(assetKey))return;
+    seen.add(assetKey);found.push({url:safe.href,source});
   };
   const metaTags=html.match(/<meta\b[^>]*>/gi)||[];
   const meta={};
