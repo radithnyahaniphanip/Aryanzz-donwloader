@@ -4877,11 +4877,11 @@ export async function youtubeHomeFeed(request, env = {}) {
     if (continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)) {
       const rawIndex = continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length).split(":")[0] || "";
       const parsedIndex = Number(rawIndex);
-      if (/^\\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex;
+      if (/^\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex;
     } else if (continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)) {
       const rawIndex = continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
       const parsedIndex = Number(rawIndex);
-      if (/^\\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex === 0 ? 0 : 1;
+      if (/^\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex === 0 ? 0 : 1;
     }
     const emergency = youtubeHomeEmergencySnapshot(emergencyPageIndex);
     if (emergency) return emergency;
