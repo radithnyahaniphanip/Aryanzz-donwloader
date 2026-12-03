@@ -63,9 +63,10 @@ public final class AppleMusicSource {
                 String storeUrl = secureUrl(item.optString("url", ""));
                 if (id.isEmpty() || title.isEmpty() || storeUrl.isEmpty()) continue;
                 String artwork = secureUrl(item.optString("artworkUrl", ""));
-                tracks.add(new MusicTrack(id, title, artist, "", artwork, "",
-                        "apple_catalog", storeUrl, 0L, false,
-                        "Apple Music Top 50 Indonesia", "", "", ""));
+                String previewUrl = secureUrl(item.optString("previewUrl", ""));
+                tracks.add(new MusicTrack(id, title, artist, "", artwork, previewUrl,
+                        "apple_catalog", storeUrl, previewUrl.isEmpty() ? 0L : 30000L, false,
+                        previewUrl.isEmpty() ? "Apple Music Top 50 Indonesia" : "Apple Music Top 50 Indonesia · preview 30 detik", "", "", ""));
             }
             return tracks;
         } finally {
@@ -117,12 +118,13 @@ public final class AppleMusicSource {
                 if (!artwork.isEmpty()) {
                     artwork = artwork.replace("100x100bb", "600x600bb");
                 }
+                String previewUrl = secureUrl(item.optString("previewUrl", ""));
                 tracks.add(new MusicTrack(
                         id, title, artist,
                         item.optString("collectionName", ""),
-                        artwork, "", "apple_catalog", storeUrl,
-                        item.optLong("trackTimeMillis", 0L), false,
-                        "Apple Music", "", "", ""));
+                        artwork, previewUrl, "apple_catalog", storeUrl,
+                        previewUrl.isEmpty() ? item.optLong("trackTimeMillis", 0L) : 30000L, false,
+                        previewUrl.isEmpty() ? "Apple Music catalog" : "Apple Music preview · 30 detik", "", "", ""));
             }
             return tracks;
         } finally {

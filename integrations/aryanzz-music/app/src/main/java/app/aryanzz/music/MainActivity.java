@@ -836,7 +836,7 @@ public final class MainActivity extends ComponentActivity {
         TextView lyrics = pill("♫  Lirik", PANEL, TEXT);
         TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥ Disukai" : "♡ Favorit", PANEL, TEXT);
         TextView add = pill("＋ Playlist", PANEL, TEXT);
-        TextView source = pill("↗ Sumber", PANEL, TEXT);
+        TextView source = pill("ⓘ Info", PANEL, TEXT);
         boolean hasSource = currentTrack.sourceUrl != null && currentTrack.sourceUrl.startsWith("https://");
         for (TextView action : new TextView[]{lyrics, favorite, add, source}) {
             action.setBackground(outlined(PANEL, LINE, 15));
@@ -852,7 +852,7 @@ public final class MainActivity extends ComponentActivity {
         lyrics.setOnClickListener(v -> showLyrics());
         favorite.setOnClickListener(v -> { toggleFavorite(currentTrack); showPage("now"); });
         add.setOnClickListener(v -> showAddToPlaylistDialog(currentTrack));
-        source.setOnClickListener(v -> openTrackSource(currentTrack));
+        source.setOnClickListener(v -> showTrackSourceInfo(currentTrack));
         updateNowPlayButton();
         updateNowPlayingProgress();
         return view;
@@ -1008,7 +1008,7 @@ public final class MainActivity extends ComponentActivity {
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
         } else if (track.playableUrl().isEmpty()) {
-            openTrackSource(track);
+            showTrackSourceInfo(track);
         } else {
             playTrack(track, queue);
         }
@@ -1349,7 +1349,7 @@ public final class MainActivity extends ComponentActivity {
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
         if (track.playableUrl().isEmpty()) {
-            if (!track.sourceUrl.isEmpty()) openTrackSource(track);
+            if (!track.sourceUrl.isEmpty()) showTrackSourceInfo(track);
             else toast("Sumber ini hanya menyediakan data katalog, bukan audio untuk diputar.");
             return;
         }
@@ -1428,8 +1428,8 @@ public final class MainActivity extends ComponentActivity {
                 if (controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                 if (fallback == null) {
-                    toast("Versi yang bisa diputar belum tersedia. Membuka sumber resmi…");
-                    openTrackSource(failedTrack);
+                    toast("Versi yang bisa diputar belum tersedia. ARYANZZ tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
+                    showTrackSourceInfo(failedTrack);
                     return;
                 }
                 trackIndex.put(fallback.key(), fallback);
@@ -1694,7 +1694,7 @@ public final class MainActivity extends ComponentActivity {
         options.add("Tambah ke playlist");
         boolean hasSource = track.sourceUrl != null && track.sourceUrl.startsWith("https://");
         boolean hasLicense = track.license != null && !track.license.isEmpty();
-        if (hasSource) options.add("Buka sumber resmi");
+        if (hasSource) options.add("Info sumber katalog");
         if (hasLicense) options.add("Info lisensi & atribusi");
 
         new AlertDialog.Builder(this).setTitle(track.title)
@@ -1709,7 +1709,7 @@ public final class MainActivity extends ComponentActivity {
                     } else if (which == 2) {
                         showAddToPlaylistDialog(track);
                     } else if (hasSource && which == 3) {
-                        openTrackSource(track);
+                        showTrackSourceInfo(track);
                     } else if (hasLicense && which == (hasSource ? 4 : 3)) {
                         showLicenseInfo(track);
                     }
@@ -1734,7 +1734,7 @@ public final class MainActivity extends ComponentActivity {
                         toast("Tautan lisensi tidak tersedia.");
                     }
                 })
-                .setNegativeButton("Buka sumber", (dialog, which) -> openTrackSource(track))
+                .setNegativeButton("Info sumber", (dialog, which) -> showTrackSourceInfo(track))
                 .setNeutralButton("Tutup", null)
                 .show();
     }
@@ -1747,12 +1747,31 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void openTrackSource(MusicTrack track) {
-        if (track == null || track.sourceUrl == null || !track.sourceUrl.startsWith("https://")) {
-            toast("Tautan sumber tidak tersedia.");
+    private void showTrackSourceInfo(MusicTrack track) {
+        if (track == null) {
+            toast("Info lagu tidak tersedia.");
             return;
         }
-        openExternalUrl(track.sourceUrl);
+        String provider = track.provider == null || track.provider.isEmpty()
+                ? sourceLabel(track.source) : track.provider;
+        StringBuilder details = new StringBuilder();
+        details.append("Katalog: ").append(provider);
+        details.append("\nArtis: ").append(track.artist);
+        if (track.album != null && !track.album.isEmpty()) {
+            details.append("\nAlbum: ").append(track.album);
+        }
+        if (track.durationMs > 0) {
+            details.append("\nDurasi: ").append(formatDuration(track.durationMs));
+        }
+        if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
+            details.append("\n\nTautan referensi: ").append(track.sourceUrl);
+        }
+        details.append("\n\nPemutaran ARYANZZ Music dilakukan di dalam aplikasi. Jika sumber hanya menyediakan katalog tanpa audio, lagu tidak akan dialihkan ke YouTube Music, Apple Music, atau browser.");
+        new AlertDialog.Builder(this)
+                .setTitle("Info sumber")
+                .setMessage(details.toString())
+                .setPositiveButton("Tutup", null)
+                .show();
     }
 
     private void toggleFavorite(MusicTrack track) {
