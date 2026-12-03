@@ -154,8 +154,10 @@ try{
  assert.equal((await callExternalChat(env,"groq",messages)).text,"Jawaban Groq melalui ARYANZZ");
  assert.equal(calls[3].options.headers.authorization,"Bearer unit_test_groq_secret");
  assert.equal(JSON.parse(calls[3].options.body).model,"openai/gpt-oss-20b");
- assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"anthropic");
- assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"gemini");
+ assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"aryanzz","Automatic Shiro routing must prefer the internal engine.");
+ assert.equal(selectChatProvider(env,"anthropic","Buat kode Python",{allowed:["aryanzz","anthropic"],allowExternal:true}),"anthropic","Explicitly selected and authorized Anthropic remains available.");
+ assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"aryanzz","Complex tasks remain internal-first unless Ensemble is explicitly selected.");
+ assert.equal(selectChatProvider(env,"gemini","Analisis data",{allowed:["aryanzz","gemini"],allowExternal:true}),"gemini","Explicitly selected and authorized Gemini remains available.");
  assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"aryanzz","Simple automatic chat should try local AI first, preserving external quota");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:false}),"aryanzz");
  assert.equal(selectChatProvider(env,"openai","Buat kode Python",{allowExternal:false}),"openai");
