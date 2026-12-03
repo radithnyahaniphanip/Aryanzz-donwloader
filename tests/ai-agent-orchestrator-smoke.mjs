@@ -6,12 +6,12 @@ assert.equal(video.mode,"video_reference");
 assert.ok(video.steps.includes("sample_reference_frames"));
 assert.ok(video.steps.includes("render_video_if_available"));
 assert.ok(video.steps.includes("verify_playable_mp4"));
-assert.match(video.context,/konsep yang berbeda|berbeda/i);
+assert.match(video.context,/ubah tema/i);
 assert.match(shiroAgentInstructions(video),/first-party ARYANZZ/i);
 assert.match(shiroAgentInstructions(video),/verifikasi hasil nyata/i);
 
 assert.equal(classifyShiroTask("analisis video ini",{hasVideo:true}),"video_analysis");
-assert.equal(classifyShiroTask("buat variasi desain ini",{hasImages:true}),"image_reference");
+assert.equal(classifyShiroTask("buat variasi gambar ini",{hasImages:true}),"image_reference");
 assert.equal(classifyShiroTask("revisi file PDF terlampir",{hasFile:true}),"file_work");
 assert.equal(classifyShiroTask("perbaiki bug di repository"),"code_work");
 assert.equal(classifyShiroTask("hubungkan Gmail dan Google Drive"),"connector_action");
