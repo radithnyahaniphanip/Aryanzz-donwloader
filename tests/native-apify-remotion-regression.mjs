@@ -8,7 +8,7 @@ const apify=read("public/apify-catalog.js");
 const remotion=read("remotion-tutorials/src/tutorial.tsx");
 const render=read("remotion-tutorials/scripts/render-all.mjs");
 const scraper=read("integrations/scrapr-bridge/server.cjs");
-assert.ok(ui.includes("requestRailwayYoutubeMp4Qualities")&&ui.includes("downloadYoutubeMp4Server")&&
+assert.ok(ui.includes("requestYoutubeMp4Qualities")&&ui.includes("downloadYoutubeMp4Server")&&
  ui.includes("/api/scrapr/youtube/mp4/jobs")&&!ui.includes("scrapr-node-production.up.railway.app")&&
  !ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("Railway"),
  "The downloader uses source-validated same-origin MP4 jobs without adding a separate backend panel");
