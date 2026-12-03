@@ -53,6 +53,7 @@ assert.ok(!css.includes(".ary-link-kinds-options{display:grid"),"Old multi-colum
 assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination should show a loading status");
 assert.ok(downloader.includes("const activeLiveWithoutArchive=info?.isLive===true&&info?.isLiveArchive!==true")&&downloader.includes("liveDownloadBlocked:true"),"Active live streams must not be exposed as finished MP4 downloads; archived replays remain eligible.");
 assert.ok(downloader.includes("info={...info,formats:[],providerReady:false,liveDownloadBlocked:true}"),"Active HLS/DASH video and audio tracks must be withheld from MP4/MP3 downloads until an archive is published.");
+assert.ok(downloader.includes("if(!isYouTube&&(info.isLive||info.isUpcoming||archivePending))")&&downloader.includes("Tonton LIVE di sumber asli")&&downloader.includes("Periksa ulang arsip"),"Non-YouTube LIVE and replay states must show the original player link and must not fall through to fabricated quality options.");
 assert.ok(downloader.includes('String(item?.ext||"").toLowerCase()'),"Live filtering must inspect real media types and preserve separately verified photo assets.");
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
