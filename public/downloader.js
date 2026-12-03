@@ -1173,6 +1173,9 @@
       throw new Error(serverError||("MP4 "+wanted+"p tidak tersedia dari sumber asli video ini."));
     }
     const root="/api/scrapr/youtube/mp4";
+    const progressTrack=bar?.parentElement;
+    progressTrack?.classList.remove("is-idle","is-indeterminate","is-failed");
+    progressTrack?.setAttribute("aria-valuenow","0");
     progressText.textContent="Membuat MP4 "+wanted+"p dan menggabungkan audio asli…";
     progressMeta.textContent="Server memeriksa format sumber, menggabungkan video/audio bila perlu, lalu memvalidasi file MP4 sebelum dikirim.";
     const startedResponse=await fetch(root+"/jobs",{
@@ -1204,18 +1207,32 @@
       }
       const percent=Math.max(0,Math.min(99,Math.round(Number(state.progress)||0)));
       if(bar)bar.style.width=percent+"%";
+      progressTrack?.setAttribute("aria-valuenow",String(percent));
       if(progressText)progressText.textContent="Memproses MP4 "+wanted+"p di server… "+percent+"%";
       if(progressMeta)progressMeta.textContent=state.status==="queued"
         ?"Pekerjaan menunggu giliran server.":"Memeriksa video dan audio asli; file belum dikirim sebelum validasi selesai.";
       if(state.status==="ready"&&state.fileReady===true){
+        const fileUrl=root+"/jobs/"+started.id+"/file";
+        const fileProbe=await fetch(fileUrl,{
+          cache:"no-store",credentials:"same-origin",headers:{range:"bytes=0-0",accept:"video/mp4"},
+          signal:downloadTimeoutSignal(15000)
+        });
+        const fileType=String(fileProbe.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+        const contentRange=String(fileProbe.headers.get("content-range")||"");
+        if(fileProbe.status!==206||fileType!=="video/mp4"||!/^bytes 0-0\\/\\d+$/i.test(contentRange)){
+          const detail=await fileProbe.text().catch(()=>"");
+          throw new Error("File hasil belum lolos pemeriksaan MP4 (HTTP "+fileProbe.status+"). "+String(detail).slice(0,120));
+        }
+        try{await fileProbe.body?.cancel()}catch{}
         const safeTitle=String(state.title||info.title||"aryanzz-video")
           .replace(/[/:*?"<>|]/g," ").replace(/\s+/g," ").trim().replace(/[\u0000-\u001f]/g," ").slice(0,78)||"aryanzz-video";
         const filename=safeTitle+"-"+wanted+"p.mp4";
         const link=document.createElement("a");
-        link.href=root+"/jobs/"+started.id+"/file";link.download=filename;
+        link.href=fileUrl;link.download=filename;
         link.rel="noopener";link.style.display="none";
         document.body.append(link);link.click();link.remove();
         if(bar)bar.style.width="100%";
+        progressTrack?.setAttribute("aria-valuenow","100");
         if(progressText)progressText.textContent="MP4 "+wanted+"p sudah lolos validasi dan dikirim ke Chrome.";
         if(progressMeta)progressMeta.textContent="Nama file: "+filename+" · unduhan berjalan langsung tanpa memuat seluruh video ke memori HP.";
         return filename;
