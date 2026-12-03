@@ -342,9 +342,10 @@ function detectPublicLiveState(pageUrl,html){
 }
 function extractPublicVideoSlideCount(html){
   const source=String(html||"");
-  const videoBlocks=[...source.matchAll(/<video\b([^>]*)>([\s\S]*?)<\/video>/gi)];
-  const videoTags=videoBlocks.length?videoBlocks:[...source.matchAll(/<video\b([^>]*?)\/?\s*>/gi)];
-  const domCount=videoTags.filter(match=>/(?:\bsrc|data-src|data-url|data-video-id)\s*=|<source\b/i.test(match[0])).length;
+  const videoBlocks=[...source.matchAll(new RegExp("<video[^>]*>([^]*?)</video>","gi"))];
+  const videoTags=videoBlocks.length?videoBlocks:[...source.matchAll(new RegExp("<video[^>]*>","gi"))];
+  const hasSource=tag=>/(?:^|[^a-z])(src|data-src|data-url|data-video-id)[ \t\r\n]*=/i.test(tag)||tag.toLowerCase().includes("<source");
+  const domCount=videoTags.filter(match=>hasSource(match[0])).length;
   const sequenceKeys=/^(?:videoSlides|video_slides|videoCarousel|video_carousel|videoItems|video_items|videoList|video_list|carouselVideos|carousel_videos|clipList|clip_list|clips|slides)$/i;
   const videoUrlKeys=["videoUrl","video_url","playUrl","play_url","playAddr","play_addr","downloadUrl","download_url","contentUrl","content_url","streamUrl","stream_url","playbackUrl","playback_url"];
   const isVideoItem=item=>{
@@ -352,7 +353,8 @@ function extractPublicVideoSlideCount(html){
     const type=String(item.type||item.kind||item.media_type||item.mediaType||item.mime_type||item.mimeType||"").toLowerCase();
     if(type==="image"||type==="photo"||type.startsWith("image/"))return false;
     if(type==="video"||type==="clip"||type.startsWith("video/"))return true;
-    return videoUrlKeys.some(key=>typeof item[key]==="string"&&/^https?:\/\//i.test(item[key]));
+    return videoUrlKeys.some(key=>typeof item[key]==="string"&&(item[key].startsWith("https://")||item[key].startsWith("http://")))||
+      typeof item.url==="string"&&/\.(?:mp4|m4v|mov|webm|mkv)(?:[?#]|$)/i.test(item.url);
   };
   let jsonCount=0;
   const walk=(value,key="",depth=0)=>{
@@ -368,7 +370,7 @@ function extractPublicVideoSlideCount(html){
     if(typeof value!=="object")return;
     for(const [childKey,child] of Object.entries(value))if(child&&typeof child==="object")walk(child,childKey,depth+1);
   };
-  for(const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+  for(const match of source.matchAll(new RegExp("<script[^>]*>([^]*?)</script>","gi"))){
     const body=String(match[1]||"").trim();
     if(!body||body.length>2500000||!/(?:videoSlides|video_slides|videoCarousel|video_carousel|videoItems|video_items|videoList|video_list|carouselVideos|carousel_videos|clipList|clip_list|clips|slides)/i.test(body))continue;
     let parsed=null;
@@ -378,7 +380,7 @@ function extractPublicVideoSlideCount(html){
     }
     if(parsed)walk(parsed);
   }
-  return Math.max(0,Math.min(35,domCount,jsonCount));
+  return Math.min(35,Math.max(domCount,jsonCount));
 }
 function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=false,videoSlideCount=0,isPhotoMode=false}={}){
   const videoItems=media.filter(item=>String(item?.mode||item?.type||item?.kind||"").toLowerCase()==="video"||/^video\//i.test(String(item?.mime_type||item?.mime||"")));
@@ -407,7 +409,7 @@ async function genericPublicPageMediaInfo(rawUrl,requestUrl,platformEntry,timeou
     const liveState=detectPublicLiveState(page.url,page.html);
     const videoSlideCount=extractPublicVideoSlideCount(page.html);
     const videoSlideSignal=/video.?carousel|clip.?carousel|video.?slide|multi.?clip|slideshow|video.?slides|clip.?list/i.test(page.html)||videoSlideCount>1;
-    const isPhotoMode=platformEntry.id==="tiktok"&&(/\/photo\//i.test(page.url)||/photo.?mode|imagePostInfo|image_post_info|photomode-image/i.test(page.html));
+    const isPhotoMode=platformEntry.id==="tiktok"&&String(page.url||"").toLowerCase().includes("/photo/")||platformEntry.id==="tiktok"&&/photo.?mode|imagePostInfo|image_post_info|photomode-image/i.test(page.html);
     const postKind=genericPostMediaKind({media,images:imageCandidates,liveState,videoSlideSignal,videoSlideCount,isPhotoMode});
     const normalized=freeProviderMediaInfo({normalized:{title,thumbnail,media,...dimensions}},rawUrl,requestUrl);
     if(!normalized&&liveState.isLive){
@@ -2168,7 +2170,7 @@ function extractSocialImageCandidates(html,pageUrl,platform){
   }
   for(const raw of jsonImages)add(raw,"jsonld");
   const hasVideoMeta=!!(meta["og:video"]||meta["og:video:url"]||meta["twitter:player"]||meta["og:type"]==="video.other"||meta["og:type"]==="video")||
-    /<video\b/i.test(String(html||""))||/"(?:playAddr|play_addr|downloadAddr|download_addr|videoUrl|video_url|video_versions|videoVersions|video_url_list)"\s*:/i.test(String(html||""));
+    /<video(?:[ >])/i.test(String(html||""))||/"(?:playAddr|play_addr|downloadAddr|download_addr|videoUrl|video_url|video_versions|videoVersions|video_url_list)"[ \t\r\n]*:/i.test(String(html||""));
   const isTikTokPhotoRoute=platform==="tiktok"&&((()=>{try{return /\/photo\//i.test(new URL(pageUrl).pathname)}catch{return false}})()||/imagePostInfo|image_post_info|photomode-image/i.test(String(html||"")));
   if(isTikTokPhotoRoute)for(const image of extractTikTokPhotoProxyImages(html))add(image.url,"jsonld");
   const imageTags=html.match(/<img\b[^>]*>/gi)||[];
@@ -2178,8 +2180,8 @@ function extractSocialImageCandidates(html,pageUrl,platform){
     if(src&&(w>=180&&h>=180||imageExtensionFromUrl(src)))try{add(new URL(src,pageUrl).href,"html-image")}catch{}
     const srcset=attrs.srcset||"";for(const part of srcset.split(",")){const url=part.trim().split(/\s+/)[0];if(url)try{add(new URL(url,pageUrl).href,"html-image")}catch{}}
   }
-  if(hasVideoMeta&&platform!=="pinterest"&&platform!=="reddit"&&!isTikTokPhotoRoute){
-    const explicitPhoto=/photo.?mode|image.?post|carousel|multi.?photo|gallery|photo_mode|image_post|display_url|displayImages|display_images|imageList|image_list|image_versions2|carousel_media|edge_sidecar_to_children|shortcode_media|photoList|photo_list|imagePostInfo|image_post_info|photos\s*[:=]|slides\s*[:=]/i.test(html);
+  if(hasVideoMeta&&!isTikTokPhotoRoute){
+    const explicitPhoto=/photo.?mode|image.?post|carousel|multi.?photo|gallery|photo_mode|image_post|display_url|displayImages|display_images|imageList|image_list|image_versions2|carousel_media|edge_sidecar_to_children|shortcode_media|photoList|photo_list|imagePostInfo|image_post_info|photos[ \t\r\n]*[:=]|slides[ \t\r\n]*[:=]/i.test(html);
     if(!explicitPhoto)return [];
   }
   return found.slice(0,35);
