@@ -98,10 +98,10 @@ export async function resolveScraprMediaFallback(input,env,platform,timeoutMs=11
   return null
 }
 
-// Railway-only HD MP4 service: bounded public job API, never an arbitrary URL proxy.
+// Bounded HD MP4 service: public job API, never an arbitrary URL proxy.
 const YOUTUBE_HD_BUCKETS=new Map();
 async function handleScraprYoutubeMp4(request,config){
-  if(!config)return respond({ok:false,error:"Server MP4 HD Railway belum terhubung."},503);
+  if(!config)return respond({ok:false,error:"Layanan MP4 HD belum terhubung."},503);
   const u=new URL(request.url),prefix="/api/scrapr/youtube/mp4/";
   const suffix=u.pathname.slice(prefix.length),method=request.method;
   let endpoint=null,body=null,timeout=12000,stream=false;
@@ -163,7 +163,7 @@ async function handleScraprYoutubeMp4(request,config){
       }
       return new Response(response.body,{status:response.status,headers:h});
     }
-    // Railway's edge can send HTML on 5xx/maintenance responses; never
+    // The upstream service can send HTML on 5xx/maintenance responses; never
     // disguise that as a JSON parse error or leak the HTML to the client.
     const contentType=String(response.headers.get("content-type")||"").toLowerCase();
     const payload=(await response.text()).slice(0,12000);
@@ -176,9 +176,16 @@ async function handleScraprYoutubeMp4(request,config){
         ok:false,code:"MP4_UPSTREAM_NON_JSON",upstreamStatus:response.status,
         retryable:response.status===429||response.status>=500,
         error:response.status===429
-          ?"Railway sedang membatasi pemeriksaan kualitas MP4 (HTTP 429). Coba lagi."
-          :"Railway mengirim halaman error, bukan data kualitas video (HTTP "+response.status+"). Layanan sedang bermasalah atau sumber video ditolak."
+          ?"Layanan MP4 sedang membatasi pemeriksaan kualitas (HTTP 429). Coba lagi sebentar."
+          :"Layanan MP4 mengirim halaman error, bukan data kualitas video (HTTP "+response.status+"). Coba lagi nanti atau gunakan sumber lain."
       };
+    }
+    if(suffix==="health"&&response.ok){
+      data.engine="yt-dlp + FFmpeg";
+      delete data.vendor;delete data.provider;delete data.providerName;
+    }
+    for(const key of ["error","message","detail"]){
+      if(typeof data[key]==="string")data[key]=data[key].replace(/Railway/gi,"server pemrosesan");
     }
     return respond(data,[200,202,400,401,403,404,405,409,410,416,422,429,502,503,504].includes(response.status)?response.status:502,
       response.headers.get("retry-after")?{"retry-after":response.headers.get("retry-after")}:{});
