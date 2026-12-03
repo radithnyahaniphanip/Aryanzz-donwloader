@@ -104,4 +104,6 @@ assert.equal(kindApi.classify({info:{isLiveArchive:true}}).id,"live-replay");
 assert.equal(kindApi.classify({info:{formats:[{mode:"audio",downloadUrl:"https://example.org/actual.mp3"}]}}).id,"audio");
 assert.equal(kindApi.classify({info:{contentKind:"photo-carousel"},photos:0}).id,"unknown",
  "A carousel claim without images must not be promoted to verified Photo Slide");
+const downloaderSource=read("../public/downloader.js");
+assert.ok(downloaderSource.includes('engineStatus.hidden=false;engineStatus.style.display="block";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");
