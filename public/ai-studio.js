@@ -417,7 +417,9 @@ function updateCost(){
  const text=prompt.value.trim();
  const localMedia=window.ARYANZZLocalMedia?.current?.();
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
- const enhanceLocal=photoAttachment?.kind==="images"&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
+ const vision=photoAttachment?.kind==="images";
+ const file=!!window.ARYANZZFileWorkspace?.current?.();
+ const enhanceLocal=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
