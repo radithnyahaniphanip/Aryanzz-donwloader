@@ -57,32 +57,17 @@ export function providerDirectory(env={}){
 }
 // Auto selects ONE available provider for the user's actual task. No paid
 // multi-model fan-out and no false claims of a combined model's intelligence.
-export function selectChatProvider(env,requested,text,{allowExternal=true,allowed=null}={}){
+export function selectChatProvider(env,requested,text,{allowExternal=true,allowed=null}={}) {
  const available=providerStatus(env);
  const wanted=providerOf(requested)||null;
  if(!wanted)return null;
+ // Explicit provider choices remain possible after membership/owner authorization.
  if(wanted!=="auto")return wanted;
- const query=String(text||"");
- const coding=/\b(kode|coding|source.?code|javascript|typescript|python|java|html|css|debug|bug|program|script|aplikasi|website|apk|game)\b/i.test(query)||
-  /\b(?:fungsi|function|method)\s+(?:javascript|python|koding|kode|program|js|api)\b/i.test(query);
- // "fungsi dan manfaat model" is an explanation request, not coding.
- const analysis=/\b(analisis|analisa|riset|research|perbandingan|dokumen|dokumen panjang|data|bandingkan)\b/i.test(query);
- const subject=schoolSubject(query);
- const explainProduct=/\b(aryanzz|mode(?:l)?|tingkat kemampuan)\b/i.test(query)&&
-  /\b(jelaskan|fungsi|manfaat|pengertian|arti|makna|kelebihan|kegunaan|bagaimana)\b/i.test(query);
- // Choose among providers authorized by the account's active membership or owner access.
- // No public/free chat route is available.
- const order=coding?["anthropic","openai","xai","groq","gemini","openrouter","aryanzz"]:
-  subject==="matematika"?["openai","gemini","xai","groq","aryanzz","openrouter","anthropic"]:
-  subject==="ipa"?["gemini","openai","xai","groq","aryanzz","openrouter","anthropic"]:
-  subject==="pai"||subject==="bahasa"||subject==="ips"||explainProduct?
-   ["gemini","openai","xai","groq","aryanzz","openrouter","anthropic"]:
-  analysis?["gemini","openai","xai","groq","openrouter","anthropic","aryanzz"]:
-  ["aryanzz","groq","gemini","xai","openrouter","openai","anthropic"];
- return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
+ // Shiro Core is the first-party default. External models never receive user
+ // prompts silently; they must be selected explicitly in the UI.
+ if(available.aryanzz&&(!allowed||allowed.includes("aryanzz")))return "aryanzz";
+ return null;
 }
-// Every AI provider requires an active membership or verified owner access.
- // Website/downloader features remain separate from Shiro AI entitlement.
 export function allowedChatProviders(env,user,membership){
  if(!canUseExternal(user,membership))return [];
  const st=providerStatus(env);
