@@ -508,6 +508,21 @@ async function downloadSearchResultMp4(item,platform,button,status){
   if(requestNumber===searchRequestId){button.disabled=false;button.textContent=original;}
  }
 }
+function handoffSearchResult(item,kind="video"){
+ const input=$("url");
+ if(!input||!item||typeof item.url!=="string"||!item.url)return false;
+ const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
+ if(platforms[source])setPlatform(source);
+ setMode("link");
+ const requested=kind==="audio"?"audio":"video";
+ window.ARYANZZMediaIntent={url:item.url,mode:requested};
+ window.ARYANZZ_REQUESTED_MEDIA_MODE=requested;
+ input.value=item.url;
+ input.dispatchEvent(new Event("input",{bubbles:true}));
+ $("analyze")?.click();
+ $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
+ return true;
+}
 async function saveVerifiedSearchMp3(item,button,feedback){
  const previous=button.textContent;
  button.disabled=true;button.textContent="Memvalidasi MP3…";
@@ -609,13 +624,7 @@ if(searchType?.value==="audio"){
   },action,feedback,192);
  });
  else if(needsSourceCheck)action.addEventListener("click",()=>{
-  const input=$("url");if(!input||!item.url)return;
-  if(platforms[targetPlatform])setPlatform(targetPlatform);
-  setMode("link");input.value=item.url;
-  window.ARYANZZMediaIntent={url:item.url,mode:"audio"};
-  window.ARYANZZ_REQUESTED_MEDIA_MODE="audio";
-  $("analyze")?.click();
-  $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
+  handoffSearchResult(item,"audio");
  });
  actions.append(playHost,action);
  card.append(actions,feedback);
@@ -631,7 +640,7 @@ if(searchType?.value==="audio"&&item.mediaMode==="audio"&&item.verified&&item.pr
 try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin===location.origin&&audioUrl.pathname==="/api/social-file"){const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=audioUrl.href;player.setAttribute("aria-label","Pratinjau audio "+(item.title||"hasil pencarian"));player.style.cssText="display:block;width:100%;margin:10px 0";card.append(player);}}catch{}
 }
 pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa & buat MP3":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
-pick.addEventListener("click",()=>{const input=$("url");if(!input||!item.url)return;const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;if(platforms[source])setPlatform(source);setMode("link");input.value=item.url;$("analyze")?.click();$("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"})});
+pick.addEventListener("click",()=>handoffSearchResult(item,searchType?.value==="audio"?"audio":"video"));
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
 const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
