@@ -1451,40 +1451,42 @@ public final class MainActivity extends ComponentActivity {
         if (original == null || candidates == null) return null;
         String wanted = normalizeTrackTitle(original.title);
         if (wanted.isEmpty()) return null;
-        MusicTrack titleOnlyMatch = null;
         String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
 
         for (MusicTrack candidate : candidates) {
             if (candidate == null || !"audius".equals(candidate.source)) continue;
             if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))) {
                 return candidate;
             }
-            if (titleOnlyMatch == null) titleOnlyMatch = candidate;
         }
-        return titleOnlyMatch;
+        return null;
     }
 
     private MusicTrack findSameTitleOpenverseTrack(MusicTrack original, List<MusicTrack> candidates) {
         if (original == null || candidates == null) return null;
         String wanted = normalizeTrackTitle(original.title);
         if (wanted.isEmpty()) return null;
-        MusicTrack titleOnlyMatch = null;
         String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
 
         for (MusicTrack candidate : candidates) {
             if (candidate == null || !"openverse".equals(candidate.source)) continue;
             if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))) {
                 return candidate;
             }
-            if (titleOnlyMatch == null) titleOnlyMatch = candidate;
         }
-        return titleOnlyMatch;
+        return null;
     }
 
     private MusicTrack findSameTitleCommonsTrack(MusicTrack original, List<MusicTrack> candidates) {
