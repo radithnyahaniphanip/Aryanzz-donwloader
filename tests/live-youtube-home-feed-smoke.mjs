@@ -87,8 +87,13 @@ function isShort(item, seconds = durationSeconds(item)) {
 }
 const ids = feed.results.slice(0, 15).map(youtubeId).filter(Boolean);
 assert.ok(ids.length > 0, "Home feed must expose IDs for duration verification");
-const metadata = await getJson("/api/youtube/metadata?ids=" + encodeURIComponent(ids.join(",")),
-  "YouTube Home video duration metadata");
+const missingDurationIds = feed.results.slice(0, 15)
+  .filter(item => durationSeconds(item) <= 0)
+  .map(youtubeId).filter(Boolean);
+const metadata = missingDurationIds.length
+  ? await getJson("/api/youtube/metadata?ids=" + encodeURIComponent(missingDurationIds.join(",")),
+      "YouTube Home video duration metadata")
+  : { items: [] };
 const durationById = new Map((metadata.items || []).map(item =>
   [String(item.id || ""), Number(item.durationSeconds || 0)]));
 const secondsFor = item => durationSeconds(item) || durationById.get(youtubeId(item)) || 0;
