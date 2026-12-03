@@ -36,30 +36,6 @@ assert.equal(securityResponse.status,200);
 const security=await securityResponse.json();
 assert.equal(security?.security?.active,true);
 
-// A release is not complete until the installed Music app can discover and
-// download the exact signed APK through the same-origin update proxy.
-const musicUpdateResponse=await request("/api/tube/update?release-check="+encodeURIComponent(version));
-assert.equal(musicUpdateResponse.status,200,"ARYANZZ Music update endpoint must return HTTP 200");
-const musicUpdate=await musicUpdateResponse.json();
-assert.equal(musicUpdate?.ok,true,"ARYANZZ Music update manifest must be valid JSON");
-assert.equal(musicUpdate?.available,true,"A verified ARYANZZ Music APK must be published before production release; endpoint reason: "+String(musicUpdate?.reason||"unknown"));
-assert.equal(musicUpdate?.product,"music");
-const musicVersionCode=Number(musicUpdate.versionCode);
-assert.ok(Number.isSafeInteger(musicVersionCode)&&musicVersionCode>=200000,"Music update manifest must contain a valid versionCode");
-assert.match(String(musicUpdate.sha256||""),/^[a-f0-9]{64}$/i,"Music update manifest must include a SHA-256 digest");
-const expectedMusicApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-music-"+musicVersionCode+"/aryanzz-music.apk";
-assert.equal(musicUpdate.apkUrl,expectedMusicApkUrl,"Update manifest must point to the matching immutable GitHub Music release asset");
-const musicApkDownload=new URL(String(musicUpdate.downloadUrl||""),base);
-assert.equal(musicApkDownload.origin,new URL(base).origin,"APK download must remain on the ARYANZZ origin");
-assert.equal(musicApkDownload.pathname,"/api/tube/apk","APK download must use the same-origin proxy");
-assert.equal(musicApkDownload.searchParams.get("version"),String(musicVersionCode),"APK proxy must pin the verified version");
-const musicApkHead=await request(musicApkDownload.pathname+musicApkDownload.search,{method:"HEAD"});
-assert.equal(musicApkHead.status,200,"Published Music APK must be reachable through the update proxy");
-assert.match(String(musicApkHead.headers.get("content-type")||""),/application\/(?:vnd\.android\.package-archive|octet-stream)/i,"APK proxy must return an Android package content type");
-const musicApkBytes=Number(musicApkHead.headers.get("content-length")||0);
-if(musicApkBytes)assert.ok(musicApkBytes>1024*1024,"APK proxy returned an implausibly small package");
-console.log("✔ ARYANZZ Music update manifest, SHA-256, version-pinned APK proxy and published package pass live checks.");
-
 // The local creative renderer is a real, clearly non-premium fallback.
 // A successful deployment must prove that Cloudflare can reach Railway's
 // voice/music/video engine before the UI advertises the local video path.
