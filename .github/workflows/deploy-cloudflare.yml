@@ -370,6 +370,43 @@ jobs:
           if(failures)process.exitCode=1;
           NODE
 
+      - name: Read-only direct-link diagnostics for YouTube, TikTok, Instagram and Threads
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/youtube-home-emergency-fallback-20261203'
+        continue-on-error: true
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          set +e
+          node tests/live-youtube-home-feed-smoke.mjs > youtube-home-live.log 2>&1
+          echo "YOUTUBE_HOME_EXIT=$?" >> youtube-home-live.log
+          node tests/live-tiktok-user-link.mjs > tiktok-user-link.log 2>&1
+          echo "TIKTOK_USER_LINK_EXIT=$?" >> tiktok-user-link.log
+          node tests/live-tiktok-photo-diagnostics.mjs > tiktok-photo-diagnostics.log 2>&1
+          echo "TIKTOK_PHOTO_EXIT=$?" >> tiktok-photo-diagnostics.log
+          node tests/live-instagram-image-link.mjs > instagram-image-link.log 2>&1
+          echo "INSTAGRAM_LINK_EXIT=$?" >> instagram-image-link.log
+          node tests/live-threads-user-links.mjs > threads-user-links.log 2>&1
+          echo "THREADS_LINK_EXIT=$?" >> threads-user-links.log
+          echo "=== YOUTUBE HOME ==="; cat youtube-home-live.log
+          echo "=== TIKTOK VIDEO ==="; cat tiktok-user-link.log
+          echo "=== TIKTOK PHOTO ==="; cat tiktok-photo-diagnostics.log
+          echo "=== INSTAGRAM ==="; cat instagram-image-link.log
+          echo "=== THREADS ==="; cat threads-user-links.log
+
+      - name: Upload read-only direct-link diagnostic logs
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/youtube-home-emergency-fallback-20261203'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-direct-link-diagnostics
+          path: |
+            youtube-home-live.log
+            tiktok-user-link.log
+            tiktok-photo-diagnostics.log
+            instagram-image-link.log
+            threads-user-links.log
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Read Cloudflare Workers Build diagnostics (read-only; no deployment)
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true
