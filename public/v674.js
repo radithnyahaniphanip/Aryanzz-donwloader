@@ -595,7 +595,7 @@ if(searchType?.value==="audio"){
   playHost.append(fallback);
  }
  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
- const sameSource=window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)!==false;
+ const sameSource=!!targetPlatform&&window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)===true;
  const verifiedMp3=item.verified===true&&String(item.extension||"").toLowerCase()==="mp3"&&!!item.downloadUrl&&sameSource;
  const sourceMp3=!item.searchOnly&&window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource;
  const downloadAllowed=verifiedMp3||sourceMp3;
