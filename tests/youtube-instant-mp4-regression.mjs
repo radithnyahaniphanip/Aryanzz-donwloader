@@ -62,7 +62,7 @@ const progressive=script.slice(script.indexOf("  async function downloadYoutubeP
 assert.ok(progressive.includes('mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4"&&probeResult?.signatureValid'),"Native Chrome handoff must only follow positive MP4 signature preflight");
 assert.ok(progressive.includes("handoffDownloadToChrome(progressText.parentElement,transferTarget,filename"),"Send ready MP4 to Chrome instead of buffering in JS");
 assert.ok(script.includes('option.disabled=!ready;'),"Disable adaptive-only quality options");
-assert.ok(script.includes("downloadYoutubeMp4Server")&&script.includes("requestRailwayYoutubeMp4Qualities")&&
+assert.ok(script.includes("downloadYoutubeMp4Server")&&script.includes("requestYoutubeMp4Qualities")&&
   script.includes("/api/scrapr/youtube/mp4/jobs")&&!script.includes("scrapr-node-production.up.railway.app")&&
   !script.includes("addRailwayYoutubeMp4Panel")&&!script.includes("Railway"),
  "YouTube MP4 uses a same-origin validated server job only when the browser has no usable source stream");
