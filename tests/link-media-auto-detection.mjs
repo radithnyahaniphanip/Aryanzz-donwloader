@@ -56,7 +56,7 @@ assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&
  "Every pasted non-audio platform link must automatically check for images and galleries");
 assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
  "The image branch must run even when the provider also returns a video");
-assert.ok(downloader.includes("const imageWait=imageNeedsWait&&hasVideoFormat"),
- "Mixed-media links must wait briefly for gallery extraction without blocking all video previews");
+assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:null"),
+ "Mixed-media links must await the bounded gallery result started in parallel with video metadata");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");
