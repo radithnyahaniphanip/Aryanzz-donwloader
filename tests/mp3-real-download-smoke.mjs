@@ -14,6 +14,7 @@ const backend=read("integrations/scrapr-bridge/server.cjs"),docker=read("integra
 assert.equal(audioValidId("dQw4w9WgXcQ"),true);
 assert.equal(audioValidId("https://127.0.0.1/private"),false);
 assert.equal(mp3HeaderValid(Buffer.from("ID3\u0004\u0000\u0000")) ,true);
+assert.ok(read("integrations/scrapr-bridge/youtube-audio.cjs").includes("new Set([128,192,256,320])")&&worker.includes("[128,192,256,320]"),"All visible MP3 bitrate options, including 320 kbps, are accepted by both the Worker and audio engine");
 assert.ok(!ui.includes('searchType?.querySelectorAll(\'option[value="audio"]\').forEach(node=>node.remove())'),"Audio search must not be removed at runtime");
 assert.ok(ui.includes('window.aryanzzFindAudioByTitle=(query,platform=selected)')&&!ui.includes('setPlatform("youtube",{preserveLink:true,preserveOutput:true})'),"Audio search preserves the originally selected platform");
 const audioRenderStart=ui.indexOf('if(searchType?.value==="audio"){');
