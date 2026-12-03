@@ -568,11 +568,16 @@ async function saveVerifiedSearchMp3(item,button,feedback){
  }catch(error){
   feedback.textContent="Tautan MP3 lama tidak valid: "+String(error?.message||error).slice(0,120);
   // Retry only the exact original provider, never a similarly titled remix.
+  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
   if(window.ARYANZZAudioMP3?.canDownload?.(item.url)){
    feedback.textContent="Mencoba mesin MP3 dari tautan asli…";
-   await window.ARYANZZAudioMP3.downloadSmart({
-    url:item.url,title:item.title,platform:SEARCH_PLATFORM_ALIASES[item.platform]||item.platform
+   const recovered=await window.ARYANZZAudioMP3.downloadSmart({
+    url:item.url,title:item.title,platform:targetPlatform
    },button,feedback,192);
+   if(!recovered&&targetPlatform!=="spotify"){
+    feedback.textContent="File MP3 siap pakai sudah kedaluwarsa. ARYANZZ sedang memeriksa audio asli dari sumber yang sama…";
+    handoffSearchResult(item,"audio");
+   }
   }
  }finally{button.disabled=false;button.textContent=previous;}
 }
