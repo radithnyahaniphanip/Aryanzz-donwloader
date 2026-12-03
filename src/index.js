@@ -345,7 +345,8 @@ function extractPublicVideoSlideCount(html){
   const videoBlocks=[...source.matchAll(new RegExp("<video[^>]*>([^]*?)</video>","gi"))];
   const videoTags=videoBlocks.length?videoBlocks:[...source.matchAll(new RegExp("<video[^>]*>","gi"))];
   const hasSource=tag=>/(?:^|[^a-z])(src|data-src|data-url|data-video-id)[ \t\r\n]*=/i.test(tag)||tag.toLowerCase().includes("<source");
-  const domCount=videoTags.filter(match=>hasSource(match[0])).length;
+  const explicitSequenceSignal=/video.?carousel|clip.?carousel|video.?slide|multi.?clip|slideshow|video.?slides|clip.?list/i.test(source);
+  const domCount=explicitSequenceSignal?videoTags.filter(match=>hasSource(match[0])).length:0;
   const sequenceKeys=/^(?:videoSlides|video_slides|videoCarousel|video_carousel|videoItems|video_items|videoList|video_list|carouselVideos|carousel_videos|clipList|clip_list|clips|slides)$/i;
   const videoUrlKeys=["videoUrl","video_url","playUrl","play_url","playAddr","play_addr","downloadUrl","download_url","contentUrl","content_url","streamUrl","stream_url","playbackUrl","playback_url"];
   const isVideoItem=item=>{
