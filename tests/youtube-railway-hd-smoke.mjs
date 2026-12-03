@@ -149,7 +149,8 @@ assert.ok(worker.includes("handleScraprYoutubeMp4")&&worker.includes('stream=mat
 assert.ok(worker.includes("response.body,{status:response.status"),"Cloudflare should stream file responses, not buffer whole HD MP4");
 assert.ok(worker.includes("YOUTUBE_HD_BUCKETS"),"Rate-limit public metadata and job creation");
 assert.ok(client.includes("downloadServerMp4")&&client.includes("/api/scrapr/youtube/mp4/qualities?id=")&&
-  client.includes('const root="/api/scrapr/youtube/mp4"')&&client.includes('state.status==="ready"&&state.fileReady===true'),
+  client.includes('const root="/api/scrapr/youtube/mp4"')&&client.includes('state.status==="ready"&&state.fileReady===true')&&
+  client.includes('headers:{range:"bytes=0-0",accept:"video/mp4"}')&&client.includes("fileProbe.status!==206"),
   "The public downloader must connect the validated server MP4 job and stream its completed file to Chrome");
 assert.ok(!client.includes("Railway"),"The backend vendor name must never appear in the user-facing downloader");
 assert.ok(mp4Service.includes('conversion:"remux"') && mp4Service.includes('conversion:"recode"') &&
