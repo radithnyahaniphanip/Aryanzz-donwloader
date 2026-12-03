@@ -19,6 +19,13 @@ const profileCss = read("../public/auth-profile-v1.css");
 const libraryCss = read("../public/workspace-library.css");
 
 assert.ok(downloader.includes('outputNameWrap.append(outputName)'), "download filename input remains available");
+assert.ok(downloader.includes('if(!hybridAudio&&!directAudio){') &&
+ downloader.includes('MP3 gagal disiapkan dari sumber ini.') &&
+ downloader.includes('tidak ada trek audio cadangan yang terverifikasi'),
+ "When MP3 server and verified fallback both fail, the UI must exit loading state and show a clear source error");
+assert.ok(downloader.includes('const engineStatus=box.querySelector(".youtube-engine-status");') &&
+ downloader.includes('engineStatus.hidden=true;engineStatus.textContent="";'),
+ "A failed YouTube MP4 job must clear stale FFmpeg loading status");
 assert.ok(!downloader.includes("outputNameZoom") && !downloader.includes("ary-output-zoom"), "unused filename zoom and reset controls are removed");
 assert.ok(!downloader.includes("Mode otomatis membaca informasi jaringan HP"), "network helper text is removed");
 assert.ok(!downloader.includes("Hanya unduh konten milikmu atau yang diizinkan."), "extra disclaimer below filename is removed");
