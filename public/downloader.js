@@ -2205,6 +2205,20 @@ function socialNetworkPlan(selected=0){
         info={...info,formats:remaining,providerReady:false,offlineMetadataOnly:true};
         intro.textContent="Info audio tersimpan di perangkat · aktifkan Online untuk memeriksa file MP3.";
       }
+      // An active livestream is not a finished media file. Keep the official
+      // live player and any separately verified photo gallery, but do not expose
+      // an HLS/DASH manifest as a downloadable MP4. Replays are allowed only
+      // when the source explicitly marks the post as an archived live recording.
+      const activeLiveWithoutArchive=info?.isLive===true&&info?.isLiveArchive!==true;
+      if(activeLiveWithoutArchive&&Array.isArray(info.formats)){
+        const safeFormats=info.formats.filter(item=>{
+          const video=item?.mode==="video"||item?.type==="video"||
+            /^video\\//i.test(String(item?.mimeType||item?.mime_type||""))||
+            ["mp4","m4v","webm","mov","m3u8","mpd"].includes(String(item?.ext||"").toLowerCase());
+          return !video;
+        });
+        info={...info,formats:safeFormats,providerReady:safeFormats.some(item=>item?.downloadUrl),liveDownloadBlocked:true};
+      }
       // Mode Cepat is adaptive: if a provider returns only metadata, an embed-only
       // response, or no usable stream, automatically escalate to the full cascade.
       // This applies to all public social providers, not only TikTok.
