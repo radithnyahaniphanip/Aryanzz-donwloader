@@ -15,7 +15,8 @@
   {id:"photo-mode",label:"Photo Mode",video:false,photo:true,live:false},
   {id:"photo-slide",label:"Photo Slide",video:false,photo:true,live:false},
   {id:"photo",label:"Foto",video:false,photo:true,live:false},
-  {id:"photo-live",label:"Photo LIVE",video:false,photo:true,live:true},
+  {id:"photo-live",label:"Photo LIVE",video:true,photo:true,live:false,motion:true},
+  {id:"live-photo-gallery",label:"LIVE + Foto",video:true,photo:true,live:true},
   {id:"live-replay",label:"Arsip LIVE",video:true,photo:false,live:false,replay:true},
   {id:"audio",label:"Audio / MP3",video:false,photo:false,live:false,audio:true}
  ]);
@@ -39,6 +40,9 @@
    ["video","video/mp4","video/webm"].includes(String(item?.type||item?.mode||"").toLowerCase())).length:0;
   const videoCount=count(evidence.videoCount||info.videoCount||info.clipCount||distinctSlides);
   const live=evidence.live===true||info.isLive===true;
+  const photoLive=evidence.photoLive===true||info.isPhotoLive===true||
+   info.contentKind==="photo-live"||info.contentKind==="live-photo"||
+   (Array.isArray(info.mediaKinds)&&info.mediaKinds.includes("photo-live"));
   const replay=evidence.replay===true||info.isLiveArchive===true;
   const upcoming=info.isUpcoming===true;
   const carousel=info.isCarousel===true||info.contentKind==="photo-carousel"||photos>=2;
@@ -51,11 +55,12 @@
   const hasPhoto=photos>0;
   let id="unknown",label="Belum teridentifikasi";
   if(live&&hasVideo&&hasPhoto){id="video-live-photo";label="Video LIVE + Foto";}
-  else if(live&&hasPhoto){id="photo-live";label="Photo LIVE";}
+  else if(live&&hasPhoto){id="live-photo-gallery";label="LIVE + Foto";}
   else if(live&&hasVideo){id="video-live";label="Video LIVE";}
   else if(live){id="live";label="LIVE";}
   else if(upcoming){id="upcoming-live";label="LIVE terjadwal";}
   else if(replay){id="live-replay";label="Arsip LIVE";}
+  else if(photoLive&&hasPhoto){id="photo-live";label="Photo LIVE";}
   else if(videoSlide){id="video-slide";label="Video Slide";}
   else if(hasVideo&&hasPhoto){id="video-photo";label="Video + Foto";}
   else if(hasPhoto&&photoMode){id="photo-mode";label="Photo Mode";}
@@ -69,10 +74,10 @@
   const detail=recognizedVideo&&!hasVideo
    ?"Tautan video dikenali, tetapi file MP4 dan audio masih diperiksa di server. Pilihan resolusi baru muncul setelah format asli terverifikasi."
    :known
-   ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+
+   ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+(photoLive?" · foto dengan komponen gerak":"")+
      ". Unduhan hanya tersedia jika file asli lolos pemeriksaan."
    :"Jenis media belum dapat dipastikan dari sumber publik. Coba tautan postingan asli atau pemeriksaan ulang.";
-  return {id,label,known,video:hasVideo,photos,live,replay,audio:Boolean(verifiedAudio),photoMode,detail};
+  return {id,label,known,video:hasVideo,photos,live,photoLive,replay,audio:Boolean(verifiedAudio),photoMode,detail};
  }
  function inspect(_id,evidence={}){
   const result=classify(evidence);
