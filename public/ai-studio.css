@@ -359,43 +359,82 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-thinking .ary-ai-bubble{min-height:54px;padding:14px 16px 14px 36px;gap:9px;line-height:1.65}
 #aiStudio .ary-ai-thinking .ary-ai-bubble::before{left:14px;top:19px;transform:none;animation:aryAiPulseSpaced 1.2s ease-in-out infinite}
 @keyframes aryAiPulseSpaced{50%{opacity:.28;transform:scale(.6)}}
-.ary-world-chat{width:min(100%,920px);margin-inline:auto;display:flex;flex-direction:column;gap:14px;color:#eaf3ff}
-.ary-world-chat-header h2{margin:5px 0 7px;font-size:clamp(22px,4vw,30px)}
-.ary-world-chat-header p{margin:0;color:#a9bed9;font-size:13px;line-height:1.65}
-.ary-world-chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.ary-world-chat-toolbar span{font-size:12px;font-weight:750;color:#bfe6f5}
-.ary-world-chat-toolbar button{border:1px solid #416184;border-radius:10px;background:#142943;color:#eaf3ff;padding:9px 12px;font-weight:700}
-.ary-world-chat-feed{display:flex;flex-direction:column;gap:13px;min-height:280px;max-height:62vh;overflow:auto;padding:15px;border:1px solid #294461;border-radius:16px;background:#091727;overscroll-behavior:contain}
-.ary-world-chat-empty{margin:auto;color:#9bb1ca;text-align:center;font-size:13px;line-height:1.6}
-.ary-world-chat-message{display:flex;align-items:flex-end;gap:9px;max-width:min(88%,680px)}
+.ary-world-chat{width:min(100%,1120px);margin-inline:auto;display:flex;flex-direction:column;gap:20px;color:#eaf3ff;overflow:hidden;border:1px solid #28445f;background:radial-gradient(ellipse at 85% 0%,rgba(42,102,151,.22),transparent 44%),linear-gradient(155deg,#0b1b2d,#081321 72%);box-shadow:0 22px 60px rgba(0,0,0,.28)}
+.ary-world-hud{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:20px 22px;border-bottom:1px solid #29445e;background:linear-gradient(105deg,rgba(20,47,73,.95),rgba(11,26,43,.94))}
+.ary-world-brand{display:flex;align-items:center;gap:14px;min-width:0}
+.ary-world-emblem{flex:0 0 48px;width:48px;height:48px;display:grid;place-items:center;border:1px solid #6ba8c8;border-radius:15px;background:linear-gradient(145deg,#1d6381,#242c63);color:#e7fbff;font-size:25px;box-shadow:0 0 24px rgba(76,174,210,.18)}
+.ary-world-overline{display:block;color:#8ed7e8;font-size:9px;font-weight:900;letter-spacing:.18em}
+.ary-world-brand h2{margin:4px 0 3px;font-size:clamp(22px,4vw,29px);line-height:1.1;letter-spacing:-.025em}
+.ary-world-brand p{margin:0;color:#9cb7d0;font-size:11px;line-height:1.5}
+.ary-world-hud-stats{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.ary-world-server-pill,.ary-world-online,.ary-world-balance{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:7px 10px;border:1px solid #365875;border-radius:8px;background:#0c2034;color:#c8e1f2;font-size:10px;font-weight:800;letter-spacing:.04em}
+.ary-world-server-pill i,.ary-world-side-card b i{width:7px;height:7px;border-radius:50%;background:#54d8a1;box-shadow:0 0 9px rgba(84,216,161,.7)}
+.ary-world-online{color:#9fe4bd}
+.ary-world-balance{color:#f3d69a}
+.ary-world-game-shell{display:grid;grid-template-columns:205px minmax(0,1fr);gap:0;min-height:510px}
+.ary-world-sidebar{display:flex;flex-direction:column;gap:12px;padding:18px 13px;border-right:1px solid #223d56;background:linear-gradient(180deg,rgba(14,34,54,.96),rgba(9,23,38,.96))}
+.ary-world-side-heading{padding:0 8px 7px;color:#789ab7;font-size:9px;font-weight:900;letter-spacing:.16em}
+.ary-world-channel{display:flex;align-items:center;gap:9px;padding:11px 9px;border:1px solid transparent;border-radius:9px;color:#d8e8f6}
+.ary-world-channel.is-selected{border-color:#396b88;background:linear-gradient(100deg,rgba(34,111,139,.32),rgba(47,62,119,.28));box-shadow:inset 3px 0 #69d4df}
+.ary-world-channel-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#1b3d59;color:#9ee8f0;font-size:18px}
+.ary-world-channel b{display:block;font-size:12px}
+.ary-world-channel small{display:block;margin-top:2px;color:#86a6c1;font-size:9px}
+.ary-world-live-tag{margin-left:auto;color:#7de0b0;font-size:8px;font-weight:950;letter-spacing:.12em}
+.ary-world-side-card{display:grid;gap:7px;margin-top:3px;padding:12px 10px;border:1px solid #29455f;border-radius:9px;background:rgba(8,23,38,.7)}
+.ary-world-side-label{color:#789bb8;font-size:8px;font-weight:900;letter-spacing:.15em}
+.ary-world-side-card b{display:flex;align-items:center;gap:7px;color:#b8edcf;font-size:11px}
+.ary-world-side-card small{color:#8daac2;font-size:10px;line-height:1.55}
+.ary-world-side-foot{margin-top:auto;padding:12px 8px 0;color:#52728e;font-size:8px;font-weight:900;letter-spacing:.17em;line-height:1.8}
+.ary-world-chat-main{display:flex;flex-direction:column;min-width:0;min-height:510px;padding:0 18px 16px}
+.ary-world-chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 2px 13px;border-bottom:1px solid #1e3a52}
+.ary-world-chat-toolbar div{display:grid;gap:3px}
+.ary-world-channel-label{color:#8bd9e5;font-size:10px;font-weight:950;letter-spacing:.15em}
+.ary-world-chat-toolbar small{color:#7f9eb8;font-size:10px}
+.ary-world-chat-toolbar button{min-height:34px;border:1px solid #385d7b;border-radius:8px;background:#132b43;color:#dceeff;padding:7px 11px;font-size:10px;font-weight:850}
+.ary-world-chat-feed{display:flex;flex:1;flex-direction:column;gap:13px;min-height:320px;max-height:58vh;overflow:auto;padding:17px 5px;border:0;border-radius:0;background:radial-gradient(ellipse at 10% 0%,rgba(32,91,117,.13),transparent 48%),linear-gradient(180deg,#081827,#091624);overscroll-behavior:contain;scrollbar-color:#315875 #0b1a2a;scrollbar-width:thin}
+.ary-world-chat-empty{margin:auto;color:#88a9c4;text-align:center;font-size:12px;line-height:1.7}
+.ary-world-chat-message{display:flex;align-items:flex-end;gap:9px;max-width:min(88%,700px);animation:aryWorldMessageIn .18s ease-out}
 .ary-world-chat-message.is-own{align-self:flex-end;flex-direction:row-reverse}
-.ary-world-chat-avatar{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center;border:1px solid #46698c;border-radius:50%;background:#19395b;color:#d9f5ff;font-size:12px;font-weight:850}
-.ary-world-chat-message-body{min-width:0;display:grid;gap:4px}
-.ary-world-chat-meta{display:flex;align-items:center;gap:9px;color:#91aeca;font-size:10px}
+.ary-world-chat-avatar{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border:1px solid #4e7f9b;border-radius:10px;background:linear-gradient(145deg,#215b79,#2b376c);color:#e1f9ff;font-size:12px;font-weight:950;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.ary-world-chat-message.is-own .ary-world-chat-avatar{border-color:#7974c2;background:linear-gradient(145deg,#45438d,#244f7b)}
+.ary-world-chat-message-body{min-width:0;display:grid;gap:5px}
+.ary-world-chat-meta{display:flex;align-items:center;gap:8px;color:#789bb8;font-size:9px}
 .ary-world-chat-message.is-own .ary-world-chat-meta{justify-content:flex-end}
-.ary-world-chat-meta strong{color:#dcecff;font-size:11px}
-.ary-world-chat-meta time{font-variant-numeric:tabular-nums}
-.ary-world-chat-bubble{margin:0;padding:10px 13px;border:1px solid #294968;border-radius:14px 14px 14px 4px;background:#142a43;color:#edf5ff;font-size:13px;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
-.ary-world-chat-message.is-own .ary-world-chat-bubble{border-color:#4f57a0;border-radius:14px 14px 4px 14px;background:#2b3568}
-.ary-world-chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end}
-.ary-world-chat-form textarea{width:100%;min-height:48px;max-height:140px;resize:vertical;border:1px solid #395875;border-radius:12px;background:#0c1b2e;color:#f0f6ff;padding:12px;font:inherit;font-size:13px;line-height:1.55}
-.ary-world-chat-form button{min-height:46px;border:1px solid #6d79d5;border-radius:12px;background:linear-gradient(110deg,#5848c6,#267ca9);color:#fff;padding:10px 15px;font-weight:850}
+.ary-world-chat-meta strong{color:#d6eaff;font-size:10px;font-weight:900}
+.ary-world-chat-meta time{font-variant-numeric:tabular-nums;color:#7895ad}
+.ary-world-chat-player-tag{padding:2px 5px;border:1px solid #31546f;border-radius:4px;color:#7fc6da;font-size:7px;font-weight:950;letter-spacing:.1em}
+.ary-world-chat-message.is-own .ary-world-chat-player-tag{border-color:#625da4;color:#b9b5ff}
+.ary-world-chat-bubble{margin:0;padding:10px 13px;border:1px solid #294968;border-radius:12px 12px 12px 3px;background:linear-gradient(135deg,#142d45,#10253a);color:#edf5ff;font-size:12px;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 4px 15px rgba(0,0,0,.12)}
+.ary-world-chat-message.is-own .ary-world-chat-bubble{border-color:#55548f;border-radius:12px 12px 3px 12px;background:linear-gradient(135deg,#2b3569,#273b61)}
+.ary-world-chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end;padding-top:13px;border-top:1px solid #203c54}
+.ary-world-chat-form textarea{width:100%;min-height:54px;max-height:140px;resize:vertical;border:1px solid #365b78;border-radius:9px;background:#081a2b;color:#f0f6ff;padding:12px 13px;font:inherit;font-size:12px;line-height:1.55;outline:none}
+.ary-world-chat-form textarea:focus{border-color:#69c9d8;box-shadow:0 0 0 3px rgba(75,181,199,.12)}
+.ary-world-chat-form button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border:1px solid #668bd1;border-radius:9px;background:linear-gradient(110deg,#5149a5,#206d91);color:#fff;padding:10px 15px;font-size:11px;font-weight:950;box-shadow:0 6px 20px rgba(35,79,140,.2)}
 .ary-world-chat-form button:disabled{opacity:.6;cursor:progress}
-.ary-world-chat-status{margin:0;color:#98aec9;font-size:11px;line-height:1.55}
+.ary-world-chat-status{margin:0;padding:0 2px;color:#7e9cb5;font-size:9px;line-height:1.55}
 .ary-world-chat-status.is-error{color:#ffb7bd}
-@media(max-width:520px){
- #aiStudio .ary-ai-messages{gap:16px;padding:14px 12px 22px}
- #aiStudio .ary-ai-message{gap:7px;max-width:94%}
- #aiStudio .ary-ai-bubble{padding:13px 14px;line-height:1.76}
- #aiStudio .ary-ai-thinking .ary-ai-bubble{min-height:58px;padding:15px 14px 15px 36px;gap:10px}
- #aiStudio .ary-ai-thinking .ary-ai-bubble::before{top:20px}
- .ary-world-chat-feed{min-height:250px;max-height:58vh;padding:11px;gap:11px}
+@keyframes aryWorldMessageIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){
+ .ary-world-hud{align-items:flex-start;padding:16px}
+ .ary-world-hud-stats{justify-content:flex-start;width:100%}
+ .ary-world-game-shell{grid-template-columns:1fr;min-height:0}
+ .ary-world-sidebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-right:0;border-bottom:1px solid #223d56}
+ .ary-world-side-heading{grid-column:1/-1}
+ .ary-world-channel{grid-column:1/-1}
+ .ary-world-side-card{margin:0}
+ .ary-world-side-foot{display:none}
+ .ary-world-chat-main{min-height:430px;padding:0 12px 13px}
+ .ary-world-chat-feed{min-height:250px;max-height:52vh;padding:13px 2px}
  .ary-world-chat-message{max-width:96%}
+}
+@media(max-width:460px){
+ .ary-world-emblem{width:40px;height:40px;flex-basis:40px;border-radius:12px}
+ .ary-world-server-pill,.ary-world-online,.ary-world-balance{font-size:9px;padding:6px 8px}
+ .ary-world-sidebar{grid-template-columns:1fr}
+ .ary-world-side-heading,.ary-world-channel{grid-column:auto}
  .ary-world-chat-form{grid-template-columns:1fr}
  .ary-world-chat-form button{width:100%}
 }
-
 .ary-world-chat[hidden]{display:none!important}
-
 .panel.ary-world-chat.active{display:flex}
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-thinking .ary-ai-bubble::before{animation:none}}
