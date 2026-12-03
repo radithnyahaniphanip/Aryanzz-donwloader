@@ -134,6 +134,12 @@ def wait_for_audius_result(title, artist, timeout=45):
         (ARTIFACTS / "audius-search-ui-timeout.xml").write_text(
             ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
         )
+    with open(ARTIFACTS / "audius-search-timeout.png", "wb") as image_file:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                       stderr=subprocess.DEVNULL, timeout=30)
+    with open(ARTIFACTS / "audius-search-logcat.txt", "w", encoding="utf-8") as log_file:
+        subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
+                       stderr=subprocess.DEVNULL, timeout=45)
     raise RuntimeError("The in-app search did not show the exact live Audius title/artist row: " + title + " — " + artist)
 
 def wait_for_media_playing(timeout=40):

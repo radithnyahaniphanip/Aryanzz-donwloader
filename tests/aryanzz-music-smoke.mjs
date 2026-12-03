@@ -54,6 +54,7 @@ assert.ok(service.includes('setUserAgent("ARYANZZMusic/1.0 (Android music player
 assert.ok(main.includes("ACTION_OPEN_DOCUMENT"));
 assert.ok(main.includes("takePersistableUriPermission"));
 assert.ok(main.includes("https://api.audius.co/v1"));
+assert.ok(main.includes("https://discoveryprovider.audius.co/v1") && main.includes("Audius catalogue ") && main.includes("streamable tracks"), "Audius catalogue search retries the official discovery provider when the primary host returns no playable results and records diagnostics.");
 assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("ArchiveSource.search"));
@@ -186,6 +187,7 @@ assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop 
 const searchMethod = main.slice(main.indexOf("private void searchAllSources"), main.indexOf("private void publishSearchResults"));
 assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)") && main.includes('search.setContentDescription("Jalankan pencarian musik")') && main.includes("searchIo.shutdownNow()") && searchMethod.includes("searchIo.execute") && !searchMethod.includes("io.execute"), "Interactive music catalogue searches run independently of background trending work and expose a unique accessible search action.");
 assert.ok(playbackSmoke.includes('hint_fragment="Jalankan pencarian musik"'), "Emulator QA must tap the actual search action, not the Cari navigation tab.");
+assert.ok(playbackSmoke.includes("audius-search-timeout.png") && playbackSmoke.includes("audius-search-logcat.txt"), "Failed in-app catalogue searches must capture the screen and post-search logcat for diagnosis.");
 assert.ok(main.includes("artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"));
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must be stopped with the Activity lifecycle.");
