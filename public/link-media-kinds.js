@@ -74,7 +74,7 @@
   const detail=recognizedVideo&&!hasVideo
    ?"Tautan video dikenali, tetapi file MP4 dan audio masih diperiksa di server. Pilihan resolusi baru muncul setelah format asli terverifikasi."
    :known
-   ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+(photoLive?" · foto dengan komponen gerak":"")+
+   ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+(photoLive?(hasVideo?" · komponen gerak terdeteksi":" · komponen gerak belum tersedia"):"")+
      ". Unduhan hanya tersedia jika file asli lolos pemeriksaan."
    :"Jenis media belum dapat dipastikan dari sumber publik. Coba tautan postingan asli atau pemeriksaan ulang.";
   return {id,label,known,video:hasVideo,photos,live,photoLive,replay,audio:Boolean(verifiedAudio),photoMode,detail};
