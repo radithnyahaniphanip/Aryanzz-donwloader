@@ -252,7 +252,8 @@ async function check(browser,label,width,height,mobile){
    assert.equal(choices.filter(x=>!x.disabled).length,8,"Active Starter membership unlocks the Shiro reasoning controls.");
    assert.match(choices[0].text,/Otomatis/);
    assert.equal(await page.locator("#aryAiEffort").inputValue(),"auto");
-   assert.equal(await page.locator('#aryAiModel option[value="topux"]').isDisabled(),false);
+   assert.equal(await page.locator('#aryAiModel option[value="shiro"]').isDisabled(),false,"Public model selector must expose the single unified Shiro identity.");
+   assert.equal(await page.locator('#aryAiModel option[value="topux"]').count(),0,"Internal execution profiles must not be exposed as separate public models.");
    await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiVideoDuration").selectOption("20");
