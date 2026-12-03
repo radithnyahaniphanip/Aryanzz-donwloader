@@ -2254,7 +2254,7 @@ function socialNetworkPlan(selected=0){
         (item?.downloadUrl||item?.previewUrl||item?.verified===true));
        const evidence={
         info,video:playableVideo,photos:verifiedPhotoCount,
-        photoMode:isTikTokPhotoPost||info?.isPhotoMode===true||String(info?.canonicalUrl||"").toLowerCase().includes("/photo/"),
+        photoMode:isTikTokPhotoPost||info?.isPhotoMode===true||String(info?.canonicalUrl||imageData?.sourceUrl||"").toLowerCase().includes("/photo/"),
         recognizedVideo:isYouTube&&!isYouTubePhotoPost&&
           /^[A-Za-z0-9_-]{11}$/.test(String(
             url.hostname.toLowerCase().includes("youtu.be")?
