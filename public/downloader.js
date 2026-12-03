@@ -1219,7 +1219,7 @@
         });
         const fileType=String(fileProbe.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
         const contentRange=String(fileProbe.headers.get("content-range")||"");
-        if(fileProbe.status!==206||fileType!=="video/mp4"||!/^bytes 0-0\\/\\d+$/i.test(contentRange)){
+        if(fileProbe.status!==206||fileType!=="video/mp4"||!/^bytes 0-0\/\d+$/i.test(contentRange)){
           const detail=await fileProbe.text().catch(()=>"");
           throw new Error("File hasil belum lolos pemeriksaan MP4 (HTTP "+fileProbe.status+"). "+String(detail).slice(0,120));
         }
