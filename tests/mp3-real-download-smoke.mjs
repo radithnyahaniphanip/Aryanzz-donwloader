@@ -27,7 +27,8 @@ assert.ok(audioRender.includes("const sourceMp3=!item.searchOnly") &&
  audioRender.includes('canCreateSourceMp3?"⬇ Buat MP3"') &&
  audioRender.includes("if(verifiedMp3||sourceMp3||canCreateSourceMp3)action.addEventListener") &&
  audioRender.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
- audioRender.includes('window.ARYANZZMediaIntent={url:item.url,mode:"audio"}'),
+ audioRender.includes('handoffSearchResult(item,"audio")') &&
+ ui.includes('window.ARYANZZMediaIntent={url:canonical,mode:requested}'),
  "Search-only YouTube audio candidates create an MP3 from the selected source; other candidates enter the checker with explicit audio intent");
 assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resmi di ARYANZZ") && audioRender.includes("tidak menyediakan file MP3 penuh untuk diunduh") && audioRender.includes("embed resmi"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
 assert.ok(!audioRender.includes("target=\"_blank\"")&&!audioRender.includes("Buka sumber resmi"),"Audio title search never opens an external source page");
