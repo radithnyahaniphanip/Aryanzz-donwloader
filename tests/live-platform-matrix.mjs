@@ -5,7 +5,8 @@ const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.d
 const dedicated=PLATFORM_CATALOG.filter(platform=>platform.providerKey!=="aio");
 const imagePlatforms=dedicated.filter(platform=>!platform.aliasOf&&platform.mediaModes?.includes("image"));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const sampleLinks={tiktok:"https://vt.tiktok.com/ZSPNASKHN/",instagram:"https://www.instagram.com/p/Dek72MYE141/",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
+const sampleLinks={tiktok:"https://vt.tiktok.com/ZSpWr1b8a/",instagram:"https://www.instagram.com/reel/DUtY_OyjMwq/",threads:"https://www.threads.com/share/_hmjQ-mLv",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
+const sampleImageLinks={tiktok:"https://vt.tiktok.com/ZSpY4TkPP/",instagram:"https://www.instagram.com/p/Dek72MYE141/?xtok=OWdvNjR4dmZscnlx",threads:"https://www.threads.com/share/BBbOsV3Lue"};
 const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"travel Bali",instagramlite:"travel Bali",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"video lucu Indonesia",facebooklite:"video lucu Indonesia",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"lofi hip hop",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
 const imageSearchQueries={tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"kucing lucu",instagramlite:"kucing lucu",capcut:"wallpaper aesthetic",pinterest:"aesthetic wallpaper",facebook:"kucing lucu",facebooklite:"kucing lucu",x:"wallpaper",threads:"aesthetic"};
 
@@ -48,6 +49,7 @@ const rows=dedicated.map(platform=>({
   extractor:null,
   providerDiagnostics:null,
   embedAvailable:false,
+  imageOnly:false,
   mediaProbe:null,
   imageSearchStatus:"not-run",
   imageResults:0,
@@ -99,7 +101,9 @@ for(const row of rows){
         }
         const info=await response.json().catch(()=>({}));
         row.embedAvailable=Boolean(info.embedUrl);
+        row.imageOnly=info.imageOnly===true;
         row.extractStatus=row.platform==="spotify"&&row.embedAvailable?"official-embed-only":
+          row.imageOnly?"image-only":
           response.ok&&info.ok!==false&&Array.isArray(info.formats)&&info.formats.length>0?"ok":
           response.ok?"no-media-formats":"http-"+response.status;
         row.extractFormats=Array.isArray(info.formats)?info.formats.length:0;
@@ -127,8 +131,8 @@ for(const row of rows){
         row.detail=(row.detail?row.detail+" | ":"")+String(error?.message||error).slice(0,180);
       }
     }else{
-      row.extractStatus="no-search-result";
-      row.detail=(row.detail?row.detail+" | ":"")+"No public title-search result to use as an extraction sample.";
+      row.extractStatus="not-tested-no-sample";
+      row.detail=(row.detail?row.detail+" | ":"")+"No public title-search result or configured public sample URL; link extraction was not tested.";
     }
   }catch(error){
     row.searchStatus="timeout-or-network";
@@ -235,25 +239,37 @@ for(const [kind,query] of [["video","Tabola Bale"],["audio","lofi hip hop"],["im
   console.log("[GLOBAL-SEARCH] "+JSON.stringify({kind,...live.globalSearches[kind]}));
 }
 
-live.imageLink=null;
-if(sampleLinks.instagram){
+live.imageLinks=[];
+for(const [platform,sourceUrl] of Object.entries(sampleImageLinks)){
+  const result={platform,sourceUrl,http:null,ok:false,title:null,imageCount:0,preview:null,download:null,downloadReady:false,error:null};
   try{
-    const url=new URL("/api/image/extract",base);url.searchParams.set("url",sampleLinks.instagram);
-    const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(22000),headers:{accept:"application/json"}});
+    const url=new URL("/api/image/extract",base);url.searchParams.set("url",sourceUrl);
+    const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(30000),headers:{accept:"application/json"}});
     const data=await response.json().catch(()=>({}));
+    result.http=response.status;
+    result.ok=response.ok&&data.ok!==false;
+    result.title=data.title||null;
     const images=Array.isArray(data.images)?data.images:[];
+    result.imageCount=images.length;
     const candidate=images.find(item=>item.previewUrl&&item.downloadUrl);
-    const probes=candidate?await Promise.all([
-      probeImage(candidate.previewUrl).catch(error=>({error:String(error?.message||error).slice(0,160)})),
-      probeImage(candidate.downloadUrl).catch(error=>({error:String(error?.message||error).slice(0,160)}))
-    ]):[];
-    live.imageLink={http:response.status,ok:response.ok&&data.ok!==false,
-      title:data.title||null,imageCount:images.length,
-      preview:probes[0]||null,download:probes[1]||null,
-      error:String(data.error||"").slice(0,180)};
-  }catch(error){live.imageLink={error:String(error?.message||error).slice(0,180)}}
-  console.log("[IMAGE-LINK] "+JSON.stringify(live.imageLink));
+    if(candidate){
+      const [preview,download]=await Promise.all([
+        probeImage(candidate.previewUrl).catch(error=>({error:String(error?.message||error).slice(0,160)})),
+        probeImage(candidate.downloadUrl).catch(error=>({error:String(error?.message||error).slice(0,160)}))
+      ]);
+      result.preview=preview;
+      result.download=download;
+      result.downloadReady=preview.status===200&&preview.mime?.startsWith("image/")&&preview.signatureValid===true
+        &&download.status===200&&download.mime?.startsWith("image/")&&download.signatureValid===true
+        &&/attachment/i.test(download.disposition||"");
+    }
+    result.error=String(data.error||"").slice(0,180);
+  }catch(error){result.error=String(error?.message||error).slice(0,180)}
+  live.imageLinks.push(result);
+  console.log("[IMAGE-LINK] "+JSON.stringify(result));
+  await wait(500);
 }
+live.imageLink=live.imageLinks.find(item=>item.platform==="instagram")||null;
 try{
   const response=await fetch(base+"/api/playlist/status",{cache:"no-store",signal:AbortSignal.timeout(15000)});
   live.playlists.status={http:response.status,...await response.json().catch(()=>({}))};
