@@ -6063,11 +6063,22 @@ const workerHandler = {async fetch(request,env){
       if(!manifest.ok||release.available!==true)return json({ok:false,available:false,reason:"no_stable_release",error:"APK rilis baru belum diterbitkan."},404);
       if(url.searchParams.has("version")&&url.searchParams.get("version")!==String(release.versionCode))return json({ok:false,error:"Versi telah berubah. Muat ulang halaman unduhan."},409);
       const upstreamUrl=release.apkUrl;
-      const upstream=await fetch(upstreamUrl,{
-        method:request.method,headers:{accept:"application/octet-stream","user-agent":"ARYANZZ-Tube-Download"},
+      const isHead=request.method==="HEAD";
+      const upstreamHeaders={accept:"application/octet-stream","user-agent":"ARYANZZ-Tube-Download"};
+      // GitHub's release-asset edge can reject HEAD even when the APK is
+      // downloadable. Emulate HEAD with a one-byte GET and validate the
+      // complete asset size from Content-Range, without streaming the APK.
+      if(isHead)upstreamHeaders.range="bytes=0-0";
+      let upstream=await fetch(upstreamUrl,{
+        method:isHead?"GET":request.method,headers:upstreamHeaders,
         redirect:"follow"
       });
-      if(!upstream.ok||(request.method==="GET"&&!upstream.body))return json({ok:false,error:"APK terbaru belum tersedia."},502);
+      if(isHead&&!upstream.ok&&upstream.status===404){
+        await upstream.body?.cancel().catch(()=>{});
+        delete upstreamHeaders.range;
+        upstream=await fetch(upstreamUrl,{method:"GET",headers:upstreamHeaders,redirect:"follow"});
+      }
+      if(!upstream.ok||(!isHead&&request.method==="GET"&&!upstream.body))return json({ok:false,error:"APK terbaru belum tersedia."},502);
       const finalUrl=new URL(String(upstream.url||upstreamUrl));
       const finalHost=finalUrl.hostname.toLowerCase();
       const trustedHost=finalUrl.protocol==="https:"&&(
@@ -6077,10 +6088,13 @@ const workerHandler = {async fetch(request,env){
       );
       const contentType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
       const validType=["application/octet-stream","application/vnd.android.package-archive","application/x-android-package-archive"].includes(contentType);
-      const length=Number(upstream.headers.get("content-length")||0);
+      const contentRange=String(upstream.headers.get("content-range")||"").match(/^bytes\s+\d+-\d+\/(\d+)$/i);
+      const length=isHead&&contentRange?Number(contentRange[1]):Number(upstream.headers.get("content-length")||0);
       if(!trustedHost||!validType||(length>0&&(length<1000000||length>150*1024*1024))){
+        await upstream.body?.cancel().catch(()=>{});
         return json({ok:false,error:"Sumber APK tidak lolos pemeriksaan keamanan."},502);
       }
+      if(isHead)await upstream.body?.cancel().catch(()=>{});
       const headers=new Headers({
         "content-type":"application/vnd.android.package-archive",
         "content-disposition":"attachment; filename=\""+(release.product==="music"?"aryanzz-music.apk":"aryanzz-tube.apk")+"\"",
