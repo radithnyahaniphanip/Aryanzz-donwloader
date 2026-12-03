@@ -71,7 +71,7 @@ const kindSandbox={window:{},module:{exports:{}},console};
 vm.runInNewContext(kindsScript,kindSandbox,{filename:"link-media-kinds.js"});
 const kindApi=kindSandbox.window.ARYANZZLinkMediaKinds;
 assert.ok(kindApi,"Automatic link media-kind script must initialize in the browser");
-const expectedKinds=["auto","video","video-live","video-photo","video-live-photo","video-slide","photo-slide","photo","photo-live","live-replay","audio"];
+const expectedKinds=["auto","video","video-live","video-photo","video-live-photo","video-slide","photo-mode","photo-slide","photo","photo-live","live-replay","audio"];
 assert.equal(kindApi.MODES.map(row=>row.id).join(","),expectedKinds.join(","),
  "Recognized post types remain supported even though manual buttons are removed");
 assert.equal(kindApi.selected(),"auto");
@@ -82,9 +82,9 @@ assert.ok(home.includes('id="linkMediaKinds"')&&home.includes('id="linkMediaKind
  "Single compact source-kind status must be visible in the paste-link panel");
 assert.ok(!home.includes('data-link-media-mode='),"Do not present the manual grid of Video/Photo/LIVE buttons");
 assert.ok(downloader.includes('mediaKinds?.start(url.href)')&&downloader.includes('mediaKinds.report(evidence)')&&
- downloader.includes('const imageNeedsWait=shouldTryImageExtraction&&(')&&
- downloader.includes('providerSignalsPhotos?await requestImageExtraction():null'),
- "Video+Foto detection uses real parallel video and gallery extraction, not a manual hint");
+ downloader.includes('const imageNeedsWait=shouldTryImageExtraction')&&
+ downloader.includes('imageResult=imageNeedsWait?await imageExtractionPromise:null'),
+ "Every supported non-audio link awaits its bounded gallery extraction alongside video metadata, without a manual hint");
 assert.ok(!downloader.includes('linkKind.photo')&&
  downloader.includes('imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)")'),
  "Photo/Slide output uses real gallery and optional slideshow without pretending thumbnails are MP4");

@@ -14,6 +14,7 @@ const backend=read("integrations/scrapr-bridge/server.cjs"),docker=read("integra
 assert.equal(audioValidId("dQw4w9WgXcQ"),true);
 assert.equal(audioValidId("https://127.0.0.1/private"),false);
 assert.equal(mp3HeaderValid(Buffer.from("ID3\u0004\u0000\u0000")) ,true);
+assert.ok(read("integrations/scrapr-bridge/youtube-audio.cjs").includes("new Set([128,192,256,320])")&&worker.includes("[128,192,256,320]"),"All visible MP3 bitrate options, including 320 kbps, are accepted by both the Worker and audio engine");
 assert.ok(!ui.includes('searchType?.querySelectorAll(\'option[value="audio"]\').forEach(node=>node.remove())'),"Audio search must not be removed at runtime");
 assert.ok(ui.includes('window.aryanzzFindAudioByTitle=(query,platform=selected)')&&!ui.includes('setPlatform("youtube",{preserveLink:true,preserveOutput:true})'),"Audio search preserves the originally selected platform");
 const audioRenderStart=ui.indexOf('if(searchType?.value==="audio"){');
@@ -22,9 +23,12 @@ const audioRender=ui.slice(audioRenderStart,audioRenderEnd);
 assert.ok(audioRender.includes("const verifiedMp3=item.verified===true") && audioRender.includes('String(item.extension||"").toLowerCase()==="mp3"') && audioRender.includes("!!item.downloadUrl") && audioRender.includes("sameSource"),"Audio search only offers a verified same-source MP3 file or an explicitly eligible source job");
 assert.ok(audioRender.includes("const sourceMp3=!item.searchOnly") &&
  audioRender.includes("const needsSourceCheck=!downloadAllowed&&item.searchOnly&&targetPlatform!==\"spotify\"") &&
- audioRender.includes('needsSourceCheck?"Periksa sumber"') &&
- audioRender.includes("else if(needsSourceCheck)action.addEventListener"),
- "Search-only audio candidates must play in-app and route to source verification; direct MP3 is enabled only for verified or eligible sources");
+ audioRender.includes("const canCreateSourceMp3=!downloadAllowed&&needsSourceCheck&&sameSource") &&
+ audioRender.includes('canCreateSourceMp3?"⬇ Buat MP3"') &&
+ audioRender.includes("if(verifiedMp3||sourceMp3||canCreateSourceMp3)action.addEventListener") &&
+ audioRender.includes('window.ARYANZZAudioMP3?.downloadSmart?.(') &&
+ audioRender.includes('window.ARYANZZMediaIntent={url:item.url,mode:"audio"}'),
+ "Search-only YouTube audio candidates create an MP3 from the selected source; other candidates enter the checker with explicit audio intent");
 assert.ok(audioRender.includes('String(item.platform||"").toLowerCase()==="spotify"') && audioRender.includes("Spotify menyediakan pemutar resmi di ARYANZZ") && audioRender.includes("tidak menyediakan file MP3 penuh untuk diunduh") && audioRender.includes("embed resmi"),"Spotify title results stay in the official ARYANZZ player and never promise a direct MP3");
 assert.ok(!audioRender.includes("target=\"_blank\"")&&!audioRender.includes("Buka sumber resmi"),"Audio title search never opens an external source page");
 assert.ok(ui.includes('window.ARYANZZAudioMP3?.downloadSmart?.(')&&ui.includes('searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)'),"Title search respects original platform and bounded audio timeout");

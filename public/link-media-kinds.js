@@ -12,6 +12,7 @@
   {id:"video-photo",label:"Video + Foto",video:true,photo:true,live:false},
   {id:"video-live-photo",label:"Video LIVE + Foto",video:true,photo:true,live:true},
   {id:"video-slide",label:"Video Slide",video:true,photo:false,live:false},
+  {id:"photo-mode",label:"Photo Mode",video:false,photo:true,live:false},
   {id:"photo-slide",label:"Photo Slide",video:false,photo:true,live:false},
   {id:"photo",label:"Foto",video:false,photo:true,live:false},
   {id:"photo-live",label:"Photo LIVE",video:false,photo:true,live:true},
@@ -41,6 +42,7 @@
   const replay=evidence.replay===true||info.isLiveArchive===true;
   const upcoming=info.isUpcoming===true;
   const carousel=info.isCarousel===true||info.contentKind==="photo-carousel"||photos>=2;
+  const photoMode=evidence.photoMode===true||info.isPhotoMode===true||info.contentKind==="photo-mode";
   const videoSlide=(info.contentKind==="video-carousel"||info.contentKind==="video-slide"||info.isVideoSlideshow===true)&&videoCount>1;
   const hasVideo=Boolean(verifiedVideo);
   // A video URL can be identified before its actual MP4/audio file is
@@ -56,6 +58,7 @@
   else if(replay){id="live-replay";label="Arsip LIVE";}
   else if(videoSlide){id="video-slide";label="Video Slide";}
   else if(hasVideo&&hasPhoto){id="video-photo";label="Video + Foto";}
+  else if(hasPhoto&&photoMode){id="photo-mode";label="Photo Mode";}
   else if(hasPhoto&&carousel){id="photo-slide";label="Photo Slide";}
   else if(hasPhoto){id="photo";label="Foto";}
   else if(hasVideo){id="video";label="Video";}
@@ -69,7 +72,7 @@
    ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+
      ". Unduhan hanya tersedia jika file asli lolos pemeriksaan."
    :"Jenis media belum dapat dipastikan dari sumber publik. Coba tautan postingan asli atau pemeriksaan ulang.";
-  return {id,label,known,video:hasVideo,photos,live,replay,audio:Boolean(verifiedAudio),detail};
+  return {id,label,known,video:hasVideo,photos,live,replay,audio:Boolean(verifiedAudio),photoMode,detail};
  }
  function inspect(_id,evidence={}){
   const result=classify(evidence);

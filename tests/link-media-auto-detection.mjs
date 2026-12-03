@@ -25,6 +25,10 @@ assert.equal(classify({info:{isUpcoming:true}}).id,"upcoming-live");
 assert.equal(classify({info:{isLiveArchive:true}}).id,"live-replay");
 assert.equal(classify({photos:1}).id,"photo");
 assert.equal(classify({photos:4}).id,"photo-slide");
+assert.equal(classify({photos:4,photoMode:true}).id,"photo-mode",
+ "TikTok Photo Mode must be distinct from a generic carousel");
+assert.equal(classify({info:{isPhotoMode:true},photos:3}).id,"photo-mode",
+ "Backend Photo Mode metadata must be reflected in the link detector");
 assert.equal(classify({info:{contentKind:"photo-carousel"},photos:0}).id,"unknown",
  "Do not fabricate a gallery if image extraction did not find files");
 assert.equal(classify({info:{contentKind:"video-carousel",videoCount:3,formats:[validVideo]}}).id,"video-slide");
@@ -48,7 +52,12 @@ assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination s
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");
-assert.ok(downloader.includes('providerSignalsPhotos?await requestImageExtraction()'),
- "Photo metadata on a video-like route must trigger actual image extraction");
+assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!isYouTube||isYouTubePhotoPost)"),
+ "Every pasted non-audio platform link must automatically check for images and galleries");
+assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
+ "The image branch must run even when the provider also returns a video");
+assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:null"),
+ "Mixed-media links must await the bounded gallery result started in parallel with video metadata");
+assert.ok(downloader.includes('String(info?.canonicalUrl||"").toLowerCase().includes("/photo/")||String(imageData?.sourceUrl||"").toLowerCase().includes("/photo/")'),"TikTok Photo Mode must remain detectable after a short link resolves to its canonical photo URL");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");

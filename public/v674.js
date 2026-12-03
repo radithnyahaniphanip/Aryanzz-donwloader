@@ -583,20 +583,24 @@ if(searchType?.value==="audio"){
  const sourceMp3=!item.searchOnly&&window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource;
  const downloadAllowed=verifiedMp3||sourceMp3;
  const needsSourceCheck=!downloadAllowed&&item.searchOnly&&targetPlatform!=="spotify"&&typeof item.url==="string";
+ const canCreateSourceMp3=!downloadAllowed&&needsSourceCheck&&sameSource&&
+  window.ARYANZZAudioMP3?.canDownload?.(item.url)===true;
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";
- action.textContent=downloadAllowed?"⬇ Download MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
+ action.textContent=downloadAllowed?"⬇ Download MP3":canCreateSourceMp3?"⬇ Buat MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
  action.disabled=!downloadAllowed&&!needsSourceCheck;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
  if(!downloadAllowed){
   feedback.textContent=String(item.platform||"").toLowerCase()==="spotify"
    ?"Spotify menyediakan pemutar resmi di ARYANZZ, tetapi tidak menyediakan file MP3 penuh untuk diunduh. Hasil Spotify diputar melalui embed resmi."
-   :needsSourceCheck
-    ?"Kandidat pencarian belum diverifikasi untuk diunduh. Tekan Periksa sumber untuk memeriksa format dan izin sumber aslinya."
-    :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
+   :canCreateSourceMp3
+    ?"Kandidat ini belum memiliki file MP3 siap pakai. ARYANZZ akan membuat MP3 dari video yang sama dan memeriksa hasilnya."
+    :needsSourceCheck
+     ?"Kandidat pencarian belum diverifikasi. Periksa tautan sumber untuk melihat format yang benar-benar tersedia."
+     :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
  }
- if(verifiedMp3||sourceMp3)action.addEventListener("click",()=>{
+ if(verifiedMp3||sourceMp3||canCreateSourceMp3)action.addEventListener("click",()=>{
   if(verifiedMp3){
    void saveVerifiedSearchMp3(item,action,feedback);return;
   }
@@ -608,6 +612,8 @@ if(searchType?.value==="audio"){
   const input=$("url");if(!input||!item.url)return;
   if(platforms[targetPlatform])setPlatform(targetPlatform);
   setMode("link");input.value=item.url;
+  window.ARYANZZMediaIntent={url:item.url,mode:"audio"};
+  window.ARYANZZ_REQUESTED_MEDIA_MODE="audio";
   $("analyze")?.click();
   $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
  });
