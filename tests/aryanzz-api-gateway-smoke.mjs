@@ -154,8 +154,8 @@ try{
  assert.equal((await callExternalChat(env,"groq",messages)).text,"Jawaban Groq melalui ARYANZZ");
  assert.equal(calls[3].options.headers.authorization,"Bearer unit_test_groq_secret");
  assert.equal(JSON.parse(calls[3].options.body).model,"openai/gpt-oss-20b");
- assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"anthropic");
- assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"gemini");
+ assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:true}),"aryanzz");
+ assert.equal(selectChatProvider(env,"auto","Analisis data",{allowExternal:true}),"aryanzz");
  assert.equal(selectChatProvider(env,"auto","Halo",{allowExternal:true}),"aryanzz","Simple automatic chat should try local AI first, preserving external quota");
  assert.equal(selectChatProvider(env,"auto","Buat kode Python",{allowExternal:false}),"aryanzz");
  assert.equal(selectChatProvider(env,"openai","Buat kode Python",{allowExternal:false}),"openai");
