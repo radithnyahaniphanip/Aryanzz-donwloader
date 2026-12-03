@@ -5,8 +5,10 @@ import worker from "../src/index.js";
 const downloader=readFileSync(new URL("../public/downloader.js",import.meta.url),"utf8");
 assert.ok(downloader.includes("const isPhotoSocial=isImageCapable;"),
   "Every catalogue platform declaring image support must be routed through image extraction");
-assert.ok(downloader.includes("isSocialImagePostRoute&&isImageCapable"),
-  "Mixed-media post routes on image-capable platforms must inspect their gallery");
+assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!isYouTube||isYouTubePhotoPost)"),
+  "Every supported non-audio platform link must automatically inspect photos and galleries");
+assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
+  "Photo extraction must run for mixed video/photo posts too");
 
 const originalFetch=globalThis.fetch;
 const galleryUrl="https://www.flickr.com/photos/aryanzz-demo/123456789/";
@@ -68,7 +70,51 @@ try{
     body:JSON.stringify({url:galleryUrl})
   }),{});
   assert.equal(omittedExpectedResponse.status,200,"The backend should not require the client to repeat a platform it can infer from the hostname");
-  console.log("ARYANZZ universal platform routing, AIO gallery extraction and all-platform auto-detection PASS");
+
+  const emptyPostHtml="<html><head><title>Public social post</title></head><body>Public post</body></html>";
+  const jsonResponse=payload=>new Response(JSON.stringify(payload),{status:200,headers:{"content-type":"application/json"}});
+  const imageCases=[
+    {name:"Reddit gallery",platform:"reddit",url:"https://www.reddit.com/r/test/comments/abc123/gallery_post/",image:"https://i.redd.it/reddit-gallery.jpg"},
+    {name:"Bluesky image post",platform:"bluesky",url:"https://bsky.app/profile/alice.bsky.social/post/abc123",image:"https://cdn.example.org/bluesky-photo.jpg"},
+    {name:"Mastodon image post",platform:"mastodon",url:"https://mastodon.social/@alice/123456789",image:"https://cdn.example.org/mastodon-photo.jpg"},
+    {name:"Pixelfed image post",platform:"pixelfed",url:"https://pixelfed.social/@alice/123456789",image:"https://cdn.example.org/pixelfed-photo.jpg"},
+    {name:"Lemmy image post",platform:"lemmy",url:"https://lemmy.world/post/42",image:"https://cdn.example.org/lemmy-photo.jpg"}
+  ];
+  globalThis.fetch=async input=>{
+    const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
+    if(url.hostname==="www.reddit.com"&&url.pathname.endsWith(".json")){
+      return jsonResponse([{data:{children:[{data:{
+        title:"Reddit gallery",gallery_data:{items:[{media_id:"image-1"}]},
+        media_metadata:{"image-1":{status:"valid",e:"Image",m:"image/jpeg",s:{u:"https://i.redd.it/reddit-gallery.jpg",x:1200,y:900}}}
+      }}]}}]);
+    }
+    if(url.hostname==="public.api.bsky.app"&&url.pathname.endsWith("/resolveHandle"))
+      return jsonResponse({did:"did:plc:aryanzztest123456789"});
+    if(url.hostname==="public.api.bsky.app"&&url.pathname.endsWith("/getPostThread"))
+      return jsonResponse({thread:{post:{record:{text:"Bluesky photo post"},embed:{images:[{fullsize:"https://cdn.example.org/bluesky-photo.jpg",thumb:"https://cdn.example.org/bluesky-thumb.jpg"}]}}}});
+    if(url.hostname==="mastodon.social"&&url.pathname.startsWith("/api/v1/statuses/"))
+      return jsonResponse({content:"Mastodon photo post",media_attachments:[{type:"image",mime_type:"image/jpeg",url:"https://cdn.example.org/mastodon-photo.jpg",width:1200,height:900}]});
+    if(url.hostname==="pixelfed.social"&&url.pathname.startsWith("/api/v1/statuses/"))
+      return jsonResponse({content:"Pixelfed photo post",media_attachments:[{type:"image",mime_type:"image/jpeg",url:"https://cdn.example.org/pixelfed-photo.jpg",width:1200,height:900}]});
+    if(url.hostname==="lemmy.world"&&url.pathname==="/api/v3/post")
+      return jsonResponse({post_view:{post:{name:"Lemmy photo post",url:"https://cdn.example.org/lemmy-photo.jpg"}}});
+    if(["www.reddit.com","bsky.app","mastodon.social","pixelfed.social","lemmy.world"].includes(url.hostname))
+      return new Response(emptyPostHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
+    throw new Error("Unexpected mocked fetch: "+url.href);
+  };
+  for(const item of imageCases){
+    const endpoint=new URL("https://aryanzz.example/api/image/extract");
+    endpoint.searchParams.set("url",item.url);
+    const response=await worker.fetch(new Request(endpoint.href),{});
+    const data=await response.json();
+    assert.equal(response.status,200,item.name+" should resolve public image attachments");
+    assert.equal(data.ok,true,item.name+" should return a successful image result");
+    assert.equal(data.platform,item.platform,item.name+" should retain its platform identity");
+    assert.ok(data.images?.length>0,item.name+" should return at least one real image");
+    assert.ok(data.images.every(image=>image.previewUrl.includes("/api/social-image-file")&&image.downloadUrl.includes("/api/social-image-file")),
+      item.name+" images must use the safe preview/download proxy");
+  }
+  console.log("ARYANZZ universal platform routing, Photo Mode, video slides and public gallery API fallbacks PASS");
 }finally{
   globalThis.fetch=originalFetch;
 }
