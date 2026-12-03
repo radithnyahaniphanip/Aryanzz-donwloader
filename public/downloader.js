@@ -1100,7 +1100,7 @@
     remember(url,filename,mode,actualQuality||quality);
     return filename;
   }
-  async function requestRailwayYoutubeMp4Qualities(videoId,timeoutMs=40000){
+  async function requestYoutubeMp4Qualities(videoId,timeoutMs=40000){
     const id=String(videoId||"");
     if(!/^[A-Za-z0-9_-]{11}$/.test(id))throw new Error("ID video YouTube tidak valid untuk pemeriksaan MP4.");
     const response=await fetch("/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(id),{
@@ -2172,7 +2172,7 @@ function socialNetworkPlan(selected=0){
           (url.hostname.toLowerCase().includes("youtu.be")?url.pathname.split("/").filter(Boolean)[0]:url.searchParams.get("v")||"");
         const [legacyResult,serverResult]=await Promise.allSettled([
           postJson("/api/info",{url:url.href},fast?22000:30000),
-          requestRailwayYoutubeMp4Qualities(videoId,40000)
+          requestYoutubeMp4Qualities(videoId,40000)
         ]);
         if(legacyResult.status==="fulfilled"){
           const recovered=legacyResult.value;
