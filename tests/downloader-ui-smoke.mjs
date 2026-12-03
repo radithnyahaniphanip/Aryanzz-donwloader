@@ -71,7 +71,7 @@ const kindSandbox={window:{},module:{exports:{}},console};
 vm.runInNewContext(kindsScript,kindSandbox,{filename:"link-media-kinds.js"});
 const kindApi=kindSandbox.window.ARYANZZLinkMediaKinds;
 assert.ok(kindApi,"Automatic link media-kind script must initialize in the browser");
-const expectedKinds=["auto","video","video-live","video-photo","video-live-photo","video-slide","photo-mode","photo-slide","photo","photo-live","live-replay","audio"];
+const expectedKinds=["auto","video","video-live","video-photo","video-live-photo","video-slide","photo-mode","photo-slide","photo","photo-live","live-photo-gallery","live-replay","audio"];
 assert.equal(kindApi.MODES.map(row=>row.id).join(","),expectedKinds.join(","),
  "Recognized post types remain supported even though manual buttons are removed");
 assert.equal(kindApi.selected(),"auto");
