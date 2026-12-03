@@ -8,7 +8,7 @@ const {spawn}=require("node:child_process");
 const {randomUUID}=require("node:crypto");
 const ROOT=path.join(os.tmpdir(),"aryanzz-audio-mp3");
 const VALID_ID=/^[A-Za-z0-9_-]{11}$/;
-const RATES=new Set([128,192,256]);
+const RATES=new Set([128,192,256,320]);
 const MAX_DURATION=15*60,MAX_BYTES=65*1024*1024,TTL=10*60*1000;
 function audioValidId(id){return VALID_ID.test(String(id||""))}
 
