@@ -4693,7 +4693,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
       }).filter(item => item && isLongFormHomeItem(item)).slice(0, 30).map(normalizeYouTubeHomeItem);
       if (!results.length) throw new Error("Primary Piped Home fallback returned no long-form videos.");
       return {
-        results, continuation: "", provider: "Piped public search",
+        results, continuation: "", provider: "Piped public instances",
         fallbackUsed: true, query: YOUTUBE_HOME_FALLBACK_QUERIES[0]
       };
     })();
