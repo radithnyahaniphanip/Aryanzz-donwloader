@@ -122,6 +122,8 @@ public final class MainActivity extends ComponentActivity {
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
+    private View searchResultsAnchor;
+    private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
@@ -489,6 +491,7 @@ public final class MainActivity extends ComponentActivity {
         else addTrackRows(view, localMatches, localMatches.size());
 
         TextView onlineHeading = serifText("Lagu dan video", 21, TEXT, false);
+        searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
         if (searchResults.isEmpty()) {
@@ -1171,6 +1174,7 @@ public final class MainActivity extends ComponentActivity {
         collectionTracks.clear();
         searchResults.clear();
         collectionResults.clear();
+        searchResultsAutoScrolled = false;
         final int requestId = ++searchGeneration;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
@@ -1246,6 +1250,12 @@ public final class MainActivity extends ComponentActivity {
                                       List<MusicCollection> collections, int[] completedSources) {
         main.post(() -> {
             if (requestId != searchGeneration) return;
+            int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
+            boolean hasIncomingResults = (tracks != null && !tracks.isEmpty())
+                    || (collections != null && !collections.isEmpty());
+            boolean autoScrollToResults = "search".equals(page)
+                    && hasIncomingResults && !searchResultsAutoScrolled;
+            if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
                     boolean exists = false;
@@ -1266,7 +1276,17 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
             completedSources[0]++;
-            if ("search".equals(page)) showPage("search");
+            if ("search".equals(page)) {
+                showPage("search");
+                if (scroll != null) scroll.post(() -> {
+                    if (autoScrollToResults && searchResultsAnchor != null) {
+                        int target = Math.max(0, searchResultsAnchor.getTop() - dp(8));
+                        scroll.smoothScrollTo(0, target);
+                    } else {
+                        scroll.scrollTo(0, previousScrollY);
+                    }
+                });
+            }
             if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
