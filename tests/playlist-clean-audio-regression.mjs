@@ -35,7 +35,7 @@ assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4
 assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
 assert.ok(downloader.includes("hasMp3Server")&&downloader.includes("canStart=!isYouTube||hasMp3Server")&&
  downloader.includes('window.ARYANZZAudioMP3.download(url.href,start,mp3Status')&&
- downloader.includes('window.ARYANZZMediaIntent={url:item.url,mode:"audio"}'),
+ read("public/v674.js").includes('window.ARYANZZMediaIntent={url:item.url,mode:"audio"}'),
  "Playlist audio can start the real MP3 job even when YouTube hybrid video metadata is unavailable");
 assert.ok(downloader.includes("downloadYoutubeMp4Server")&&downloader.includes("/api/scrapr/youtube/mp4/jobs"),
  "Playlist video handoff can use the verified MP4 job when direct streams are unavailable");
