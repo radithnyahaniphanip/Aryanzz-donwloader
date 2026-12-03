@@ -1820,7 +1820,7 @@ public final class MainActivity extends ComponentActivity {
                 .append(track.playableUrl().isEmpty()
                         ? "Katalog saja — audio tidak tersedia untuk diputar."
                         : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
-        details.append("\n\nARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
+        details.append("\n\nPemutaran ARYANZZ Music dilakukan di dalam aplikasi jika sumber menyediakan audio yang dapat diputar. ARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
         new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
