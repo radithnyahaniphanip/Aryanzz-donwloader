@@ -183,6 +183,9 @@ assert.ok(main.includes("showTrackSourceInfo(failedTrack)") && main.includes("Yo
 assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"), "Artwork requests must use provider-friendly image headers and report failed hosts.");
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop with the Activity lifecycle.");
+const searchMethod = main.slice(main.indexOf("private void searchAllSources"), main.indexOf("private void publishSearchResults"));
+assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)") && main.includes('search.setContentDescription("Jalankan pencarian musik")') && main.includes("searchIo.shutdownNow()") && searchMethod.includes("searchIo.execute") && !searchMethod.includes("io.execute"), "Interactive music catalogue searches run independently of background trending work and expose a unique accessible search action.");
+assert.ok(playbackSmoke.includes('hint_fragment="Jalankan pencarian musik"'), "Emulator QA must tap the actual search action, not the Cari navigation tab.");
 assert.ok(main.includes("artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"));
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must be stopped with the Activity lifecycle.");

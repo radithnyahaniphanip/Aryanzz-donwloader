@@ -89,6 +89,8 @@ public final class MainActivity extends ComponentActivity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
+    // Interactive catalogue searches must not queue behind background trending requests.
+    private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
     // Metadata extraction for user-selected audio must never block catalogue or UI work.
@@ -439,6 +441,7 @@ public final class MainActivity extends ComponentActivity {
         query.setInputType(InputType.TYPE_CLASS_TEXT);
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
         TextView search = pill("Cari", ACCENT, Color.rgb(22, 15, 12));
+        search.setContentDescription("Jalankan pencarian musik");
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(75), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
@@ -1173,7 +1176,7 @@ public final class MainActivity extends ComponentActivity {
         if ("search".equals(page)) showPage("search");
         toast("Mencari di beberapa katalog musik…");
 
-        io.execute(() -> {
+        searchIo.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             List<MusicCollection> collections = new ArrayList<>();
             try {
@@ -1187,7 +1190,7 @@ public final class MainActivity extends ComponentActivity {
             publishSearchResults(requestId, tracks, collections, completedSources);
         });
 
-        io.execute(() -> {
+        searchIo.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
@@ -1198,7 +1201,7 @@ public final class MainActivity extends ComponentActivity {
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
 
-        io.execute(() -> {
+        searchIo.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(OpenverseSource.search(query.trim(), 20, openverseSourceFilter));
@@ -1208,7 +1211,7 @@ public final class MainActivity extends ComponentActivity {
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
 
-        io.execute(() -> {
+        searchIo.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(AppleMusicSource.search(query.trim(), 25));
@@ -1218,7 +1221,7 @@ public final class MainActivity extends ComponentActivity {
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
 
-        io.execute(() -> {
+        searchIo.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(ArchiveSource.search(query.trim(), 10));
@@ -1228,7 +1231,7 @@ public final class MainActivity extends ComponentActivity {
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         });
 
-        io.execute(() -> {
+        searchIo.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(WikimediaSource.search(query.trim(), 15));
@@ -2267,6 +2270,7 @@ public final class MainActivity extends ComponentActivity {
             equalizer = null;
         }
         io.shutdownNow();
+        searchIo.shutdownNow();
         artworkIo.shutdownNow();
         localAudioIo.shutdownNow();
         super.onDestroy();

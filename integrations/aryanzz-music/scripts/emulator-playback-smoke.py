@@ -105,7 +105,7 @@ input_text(search_query)
 # Press the visible in-app search button explicitly. Enter leaves the keyboard
 # open on some Android IMEs and does not reliably invoke the custom click path.
 search_button = wait_for_node(
-    text_fragment="Cari",
+    hint_fragment="Jalankan pencarian musik",
     class_name="android.widget.TextView",
     timeout=10,
 )
