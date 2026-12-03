@@ -11,8 +11,10 @@ assert.ok(download.includes('window.aryanzzAutoSelectPlatform?.("all")'),
  "Direct file URLs must restore All Platforms before inspection");
 assert.ok(download.includes('const recovered=await postJson("/api/info",{url:url.href}'),
  "Restore public source fallback for normal pasted YouTube MP4 links");
-assert.ok(!download.includes("addRailwayYoutubeMp4Panel")&&!download.includes("/api/scrapr/youtube/mp4/")&&!download.includes("Railway"),
- "Pasted YouTube links do not expose a Railway MP4 route");
+assert.ok(!download.includes("addRailwayYoutubeMp4Panel")&&!download.includes("Railway")&&
+ download.includes("downloadServerMp4")&&download.includes("inspectServerMp4")&&
+ download.includes('const root="/api/scrapr/youtube/mp4"')&&download.includes("fileProbe.status!==206"),
+ "Pasted YouTube links use a same-origin, validated MP4 fallback without exposing backend infrastructure");
 assert.ok(download.includes("Pilih kualitas MP4 lain yang tersedia")&&download.includes("Buka video di YouTube"),
  "Failed MP4 attempts offer a genuine quality retry or official playback fallback");
 assert.ok(download.includes('const direct=qualityFormats.filter('),
