@@ -139,7 +139,7 @@ function videoRequestedDuration(text){
  return seconds?Number(seconds[1]):Number(videoDuration?.value||5);
 }
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
-const isVideoReferenceRequest=text=>/(?:referensi|reference|contoh|inspirasi).{0,60}(?:video|klip)|(?:video|klip).{0,60}(?:referensi|reference)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|ubah|jadikan|adaptasikan|transform|convert).{0,90}(?:video|klip|animasi|3d)|(?:video|klip).{0,80}(?:jadi|menjadi|versi\\s*3d|animasi\\s*3d)/i.test(String(text||""));
+const isVideoReferenceRequest=text=>/(?:referensi|reference|contoh|inspirasi).{0,60}(?:video|klip)|(?:video|klip).{0,60}(?:referensi|reference)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|ubah|jadikan|adaptasikan|transform|convert).{0,90}(?:video|klip|animasi|3d)|(?:video|klip).{0,80}(?:jadi|menjadi|versi\s*3d|animasi\s*3d)/i.test(String(text||""));
 function videoPromptFromReference(request,analysis){
  const value=String(analysis||"");
  const marked=value.match(/\[VIDEO_PROMPT_START\]([\s\S]*?)\[VIDEO_PROMPT_END\]/i)?.[1]?.trim();
