@@ -88,9 +88,9 @@ try{
         media_metadata:{"image-1":{status:"valid",e:"Image",m:"image/jpeg",s:{u:"https://i.redd.it/reddit-gallery.jpg",x:1200,y:900}}}
       }}]}}]);
     }
-    if(url.hostname==="public.api.bsky.app"&&url.pathname.endsWith("/resolveHandle"))
+    if(url.hostname==="public.api.bsky.app"&&url.pathname.endsWith("com.atproto.identity.resolveHandle"))
       return jsonResponse({did:"did:plc:aryanzztest123456789"});
-    if(url.hostname==="public.api.bsky.app"&&url.pathname.endsWith("/getPostThread"))
+    if(url.hostname==="public.api.bsky.app"&&url.pathname.endsWith("app.bsky.feed.getPostThread"))
       return jsonResponse({thread:{post:{record:{text:"Bluesky photo post"},embed:{images:[{fullsize:"https://cdn.example.org/bluesky-photo.jpg",thumb:"https://cdn.example.org/bluesky-thumb.jpg"}]}}}});
     if(url.hostname==="mastodon.social"&&url.pathname.startsWith("/api/v1/statuses/"))
       return jsonResponse({content:"Mastodon photo post",media_attachments:[{type:"image",mime_type:"image/jpeg",url:"https://cdn.example.org/mastodon-photo.jpg",width:1200,height:900}]});
