@@ -3,7 +3,7 @@
  * pretend that a plan is an executed action. The caller verifies every artifact.
  */
 const VIDEO_REFERENCE=/\b(?:referensi|reference|contoh|inspirasi|inspired by)\b/i;
-const VIDEO_CREATE=/(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|create|make).{0,90}(?:video|klip|animasi|animation)|(?:video|klip|animasi).{0,70}(?:seperti|mirip|berdasarkan|from|based on)/i;
+const VIDEO_CREATE=/(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|create|make|ubah|jadikan|adaptasikan|transform|convert).{0,90}(?:video|klip|animasi|animation|3d)|(?:video|klip|animasi).{0,80}(?:seperti|mirip|berdasarkan|from|based on|jadi|menjadi|versi\\s*3d)/i;
 const CODE_TASK=/\b(?:kode|coding|program|script|debug|bug|apk|website|aplikasi|game|repository|pull request|deploy|javascript|typescript|python|java|kotlin|sql)\b/i;
 const RESEARCH_TASK=/\b(?:riset|research|cari sumber|telusuri|bandingkan|terbaru|hari ini|referensi|jurnal|berita)\b/i;
 const CONNECTOR_TASK=/\b(?:gmail|google drive|calendar|github|canva|notion|slack|dropbox|onedrive|figma|railway|cloudflare|connector|plugin|integrasi)\b/i;
