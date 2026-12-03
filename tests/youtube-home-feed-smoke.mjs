@@ -478,6 +478,34 @@ try {
   assert.equal(stalePayload.ok, true);
   assert.equal(stalePayload.results[0].title, "Feed video one");
 
+  // With no stale cache and every public provider unavailable, Home must
+  // return a clearly labelled, search-only emergency snapshot instead of 502.
+  globalThis.caches = { default: {
+    async match() { return null; },
+    async put() {}
+  } };
+  globalThis.fetch = async () => new Response("All providers unavailable", { status: 503 });
+  const emergencyResponse = await youtubeHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const emergency = await emergencyResponse.json();
+  assert.equal(emergencyResponse.status, 200);
+  assert.equal(emergency.ok, true);
+  assert.equal(emergency.provider, "Public YouTube emergency snapshot");
+  assert.equal(emergency.results.length, 8);
+  assert.ok(emergency.results.every(item => item.durationSeconds > 180
+    && item.searchOnly === true && item.downloadable === false && item.verified === false));
+  assert.equal(emergency.continuation, "aryanzz-home-feed:1:1");
+
+  const emergencyNextResponse = await youtubeHomeFeed(new Request(
+    "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3A1%3A1"
+  ));
+  const emergencyNext = await emergencyNextResponse.json();
+  assert.equal(emergencyNextResponse.status, 200);
+  assert.equal(emergencyNext.ok, true);
+  assert.equal(emergencyNext.results.length, 8);
+  assert.equal(emergencyNext.provider, "Public YouTube emergency snapshot");
+  assert.equal(emergencyNext.hasMore, false);
+  assert.equal(emergencyNext.continuation, null);
+
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
   ));
