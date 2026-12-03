@@ -66,7 +66,7 @@ public final class AppleMusicSource {
                 String previewUrl = secureUrl(item.optString("previewUrl", ""));
                 tracks.add(new MusicTrack(id, title, artist, "", artwork, previewUrl,
                         "apple_catalog", storeUrl, previewUrl.isEmpty() ? 0L : 30000L, false,
-                        previewUrl.isEmpty() ? "Apple Music catalog" : "Apple Music preview · 30 detik", "", "", ""));
+                        previewUrl.isEmpty() ? "Apple Music Top 50 Indonesia" : "Apple Music Top 50 Indonesia · preview 30 detik", "", "", ""));
             }
             return tracks;
         } finally {
