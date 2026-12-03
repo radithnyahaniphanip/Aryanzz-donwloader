@@ -511,13 +511,15 @@ async function downloadSearchResultMp4(item,platform,button,status){
 function handoffSearchResult(item,kind="video"){
  const input=$("url");
  if(!input||!item||typeof item.url!=="string"||!item.url)return false;
+ let canonical;
+ try{canonical=new URL(item.url,location.href).href;}catch{return false;}
  const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
  if(platforms[source])setPlatform(source);
  setMode("link");
  const requested=kind==="audio"?"audio":"video";
- window.ARYANZZMediaIntent={url:item.url,mode:requested};
+ window.ARYANZZMediaIntent={url:canonical,mode:requested};
  window.ARYANZZ_REQUESTED_MEDIA_MODE=requested;
- input.value=item.url;
+ input.value=canonical;
  input.dispatchEvent(new Event("input",{bubbles:true}));
  $("analyze")?.click();
  $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
