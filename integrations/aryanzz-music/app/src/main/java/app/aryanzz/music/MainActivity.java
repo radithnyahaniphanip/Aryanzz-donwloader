@@ -427,7 +427,7 @@ public final class MainActivity extends ComponentActivity {
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari dari YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan Apple Music. Hasil Apple Music membuka katalog resminya.", 12, MUTED, false));
+        view.addView(text("Putar langsung di ARYANZZ dari Audius, Openverse, Internet Archive, dan Wikimedia Commons. YouTube Music dan Apple Music dapat membantu menemukan lagu, tetapi hasil katalog tanpa stream tidak akan dianggap bisa diputar.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -1381,23 +1381,25 @@ public final class MainActivity extends ComponentActivity {
         if (controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
-        if (failedTrack == null || !"youtube_music".equals(failedTrack.source)) return;
+        if (failedTrack == null || "local".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
-        Log.w(TAG, "YouTube Music playback failed; searching public alternatives: " + error.getErrorCodeName(), error);
-        toast("Streaming YouTube Music dibatasi. Mencari versi cocok di katalog lain…");
+        Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
+        toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
         io.execute(() -> {
             MusicTrack match = null;
-            try {
-                String query = failedTrack.title + " " + failedTrack.artist;
-                String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                List<MusicTrack> candidates = fetchAudius(
-                        "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
-                match = findSameTitleAudiusTrack(failedTrack, candidates);
-            } catch (Exception searchError) {
-                Log.w(TAG, "Audius fallback search failed for " + failedTrack.title, searchError);
+            if (!"audius".equals(failedTrack.source)) {
+                try {
+                    String query = failedTrack.title + " " + failedTrack.artist;
+                    String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
+                    List<MusicTrack> candidates = fetchAudius(
+                            "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
+                    match = findSameTitleAudiusTrack(failedTrack, candidates);
+                } catch (Exception searchError) {
+                    Log.w(TAG, "Audius fallback search failed for " + failedTrack.title, searchError);
+                }
             }
-            if (match == null) {
+            if (match == null && !"openverse".equals(failedTrack.source)) {
                 try {
                     List<MusicTrack> openverseMatches = OpenverseSource.search(
                             failedTrack.title + " " + failedTrack.artist, 20);
@@ -1406,17 +1408,19 @@ public final class MainActivity extends ComponentActivity {
                     Log.w(TAG, "Openverse fallback search failed for " + failedTrack.title, searchError);
                 }
             }
-            if (match == null) {
+            if (match == null && !"internet_archive".equals(failedTrack.source)) {
                 try {
-                    List<MusicTrack> archiveMatches = ArchiveSource.search(failedTrack.title, 10);
+                    List<MusicTrack> archiveMatches = ArchiveSource.search(
+                            failedTrack.title + " " + failedTrack.artist, 10);
                     match = findSameTitleArchiveTrack(failedTrack, archiveMatches);
                 } catch (Exception searchError) {
                     Log.w(TAG, "Internet Archive fallback search failed for " + failedTrack.title, searchError);
                 }
             }
-            if (match == null) {
+            if (match == null && !"wikimedia_commons".equals(failedTrack.source)) {
                 try {
-                    List<MusicTrack> commonsMatches = WikimediaSource.search(failedTrack.title, 10);
+                    List<MusicTrack> commonsMatches = WikimediaSource.search(
+                            failedTrack.title + " " + failedTrack.artist, 10);
                     match = findSameTitleCommonsTrack(failedTrack, commonsMatches);
                 } catch (Exception searchError) {
                     Log.w(TAG, "Wikimedia Commons fallback search failed for " + failedTrack.title, searchError);
@@ -1861,7 +1865,7 @@ public final class MainActivity extends ComponentActivity {
                 if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
                 if (finalResult == null || !finalResult.hasLyrics()) {
                     new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
-                            .setMessage("Lirik yang cocok belum tersedia. Coba lagi nanti atau gunakan file LRC milikmu.")
+                            .setMessage("Lirik yang cocok dan terverifikasi belum tersedia untuk rekaman ini. Musik tetap dapat diputar; lirik tidak wajib tersedia. Coba lagi nanti atau gunakan file LRC milikmu.")
                             .setPositiveButton("Tutup", null).show();
                     return;
                 }
