@@ -133,5 +133,5 @@ try{
  await assert.rejects(()=>analyzeGeminiMedia(genEnv,[{mimeType:"application/x-executable",data:"YWJj"}],"Run"));
  assert.equal(requestCount,4);
 }finally{globalThis.fetch=originalFetch;}
-assert.ok(server.includes("await analyzeGeminiMedia(env,parts,prompt)")&&ui.includes("mediaBase64(localMedia.file)"));
+assert.ok(server.includes("await analyzeGeminiMedia(env,parts,visionPrompt)")&&ui.includes("mediaBase64(localMedia.file)"));
 console.log("PASS native Gemini thinking, bounded function calling, thought signature retention, SSE and original media API wiring");
