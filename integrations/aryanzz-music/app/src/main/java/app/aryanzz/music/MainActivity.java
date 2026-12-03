@@ -1798,10 +1798,23 @@ public final class MainActivity extends ComponentActivity {
         if (track.durationMs > 0) {
             details.append("\nDurasi: ").append(formatDuration(track.durationMs));
         }
-        if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
-            details.append("\n\nTautan referensi: ").append(track.sourceUrl);
+        if (track.license != null && !track.license.isEmpty()) {
+            details.append("\nLisensi: ").append(track.license);
         }
-        details.append("\n\nPemutaran ARYANZZ Music dilakukan di dalam aplikasi. Jika sumber hanya menyediakan katalog tanpa audio, lagu tidak akan dialihkan ke YouTube Music, Apple Music, atau browser.");
+        if (track.attribution != null && !track.attribution.isEmpty()) {
+            details.append("\nAtribusi: ").append(track.attribution);
+        }
+        if (track.licenseUrl != null && !track.licenseUrl.isEmpty()) {
+            details.append("\nTautan lisensi: ").append(track.licenseUrl);
+        }
+        if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
+            details.append("\n\nTautan sumber: ").append(track.sourceUrl);
+        }
+        details.append("\n\nStatus audio: ")
+                .append(track.playableUrl().isEmpty()
+                        ? "Katalog saja — audio tidak tersedia untuk diputar."
+                        : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
+        details.append("\n\nARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
         new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
