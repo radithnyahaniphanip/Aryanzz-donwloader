@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
-import {buildShiroAgentPlan,classifyShiroTask,shiroAgentInstructions} from "../src/ai-agent-orchestrator.js";
+import {buildShiroAgentPlan,classifyShiroTask,shiroAgentInstructions,shiroAttachmentContext} from "../src/ai-agent-orchestrator.js";
+import {readFileSync} from "node:fs";
+
+const videoUpload=shiroAttachmentContext({media:{mimeType:"video/mp4"}});
+assert.deepEqual(videoUpload,{hasImages:false,hasVideo:true,hasVideoReference:true,hasFile:true});
+assert.equal(buildShiroAgentPlan("buat animasi 3D berdasarkan video ini",videoUpload).mode,"video_reference");
+const audioUpload=shiroAttachmentContext({media:{mimeType:"audio/mpeg"}});
+assert.equal(audioUpload.hasVideo,false);
+assert.equal(audioUpload.hasFile,true);
+const studioSource=readFileSync(new URL("../src/ai-studio.js",import.meta.url),"utf8");
+assert.ok(studioSource.includes("shiroAttachmentContext({images,media})"),"The vision route must pass real video MIME metadata into Shiro task planning.");
 
 const video=buildShiroAgentPlan("buatkan animasi 3D dengan referensi video ini",{hasVideo:true});
 assert.equal(video.mode,"video_reference");
