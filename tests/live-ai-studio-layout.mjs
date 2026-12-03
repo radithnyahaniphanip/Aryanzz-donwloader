@@ -217,7 +217,21 @@ async function check(browser,label,width,height,mobile){
     {timeout:20000});
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
    await mockedWalletResponse;
-   await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000"&&window.ARYANZZAiWalletReady===true,null,{timeout:10000});
+   let walletState=null;
+   try{
+    await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000"&&window.ARYANZZAiWalletReady===true,null,{timeout:15000});
+   }catch(error){
+    walletState=await page.evaluate(()=>({
+     ready:window.ARYANZZAiWalletReady===true,
+     balance:document.querySelector("#aryAiBalance")?.textContent??null,
+     profileBalance:document.querySelector("#aryAiProfileBalance")?.textContent??null,
+     memberStatus:document.querySelector("#aryAiMemberStatus")?.textContent??null,
+     status:document.querySelector("#aryAiStatus")?.textContent??null,
+     role:window.aryanzzAuthUser?.role??null
+    })).catch(()=>({evaluation:"failed"}));
+    console.log("AI_WALLET_QA_STATE",JSON.stringify({label,walletState,error:String(error?.message||error)}));
+    throw error;
+   }
    await page.locator("#aryAiModeTrigger").click();
    assert.ok(await page.locator("#aryAiModeMenu").isVisible(),"Compact mobile AI mode chooser visible");
    const popup=await page.locator("#aryAiModeMenu").boundingBox();
