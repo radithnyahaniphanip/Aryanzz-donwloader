@@ -84,6 +84,14 @@ const PLANS=Object.freeze({
  }
 });
 
+export function shiroAttachmentContext({images=[],media=null}={}){
+ const mime=String(media?.mimeType||"").toLowerCase();
+ const imageCount=Array.isArray(images)?images.length:0;
+ const hasVideo=mime.startsWith("video/");
+ const hasAudio=mime.startsWith("audio/");
+ return {hasImages:imageCount>0,hasVideo,hasVideoReference:hasVideo,hasFile:hasVideo||hasAudio};
+}
+
 export function buildShiroAgentPlan(prompt,context={}){
  const mode=classifyShiroTask(prompt,context);
  const plan=PLANS[mode]||PLANS.conversation;
