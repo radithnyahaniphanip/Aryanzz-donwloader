@@ -2005,8 +2005,14 @@ function socialNetworkPlan(selected=0){
     // Link media kind is ALWAYS detected from public-source evidence. The
     // user's playlist/audio intent is retained independently of post type.
     mediaKinds?.start(url.href);
-    const playlistMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
-      ?pendingIntent.mode:null;
+    let matchedMediaIntent=null;
+    if(pendingIntent&&typeof pendingIntent.url==="string"){
+      try{
+        if(new URL(pendingIntent.url,url.href).href===url.href&&["audio","video"].includes(pendingIntent.mode))
+          matchedMediaIntent=pendingIntent.mode;
+      }catch{}
+    }
+    const playlistMediaMode=matchedMediaIntent;
     const requestedMediaMode=playlistMediaMode;
     if(playlistMediaMode){
       delete window.ARYANZZMediaIntent;
