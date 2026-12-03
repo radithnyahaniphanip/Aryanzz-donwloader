@@ -12,8 +12,10 @@ assert.ok(worker.includes('code:"MP4_UPSTREAM_NON_JSON"'));
 assert.ok(worker.includes('upstreamStatus:response.status'));
 assert.ok(worker.includes('const payload=(await response.text()).slice(0,12000)'));
 assert.ok(!worker.includes('error:"Respons MP4 server tidak valid."'));
-assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("/api/scrapr/youtube/mp4/")&&!ui.includes("Railway"),
- "Public downloader UI must not expose a Railway MP4 option");
+assert.ok(ui.includes("downloadServerMp4")&&ui.includes("/api/scrapr/youtube/mp4/qualities?id=")&&
+ ui.includes('const root="/api/scrapr/youtube/mp4"')&&ui.includes('state.status==="ready"&&state.fileReady===true'),
+ "The public downloader must use the server MP4 fallback only after quality discovery and file validation");
+assert.ok(!ui.includes("Railway"),"Backend vendor names must remain hidden from the public UI");
 assert.ok(ui.includes("downloadYoutubeProgressiveCandidate")&&ui.includes("muxYoutubeMp4")&&
  ui.includes("async function inspectMp4Blob")&&ui.includes("Math.abs(dimensions.height-expectedHeight)>3"),
  "The browser path validates progressive MP4 or locally muxed tracks and checks final file dimensions before download");
