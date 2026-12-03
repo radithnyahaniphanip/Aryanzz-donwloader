@@ -385,9 +385,9 @@ function extractPublicVideoSlideCount(html){
 }
 function detectPublicPhotoLive(html){
   const source=String(html||"");
-  const explicit=/"(?:is[_-]?live[_-]?photo|live[_-]?photo|photo[_-]?live|is[_-]?photo[_-]?live|motion[_-]?photo|is[_-]?motion[_-]?photo)"\\s*:\\s*(?:true|1|"true")/i.test(source)||
-    /data-(?:live-photo|photo-live|motion-photo)(?:[=\\s>])/i.test(source);
-  const motionAsset=/"(?:livePhotoVideo|live_photo_video|motionPhotoVideo|motion_photo_video|livePhotoUrl|live_photo_url|motionPhotoUrl|motion_photo_url)"\\s*:\\s*"https:\\/\\/[^"]{1,180}\\.(?:mp4|mov|m4v|webm)(?:[?#][^"]*)?"/i.test(source);
+  const explicit=/"(?:is[_-]?live[_-]?photo|live[_-]?photo|photo[_-]?live|is[_-]?photo[_-]?live|motion[_-]?photo|is[_-]?motion[_-]?photo)"\s*:\s*(?:true|1|"true")/i.test(source)||
+    /data-(?:live-photo|photo-live|motion-photo)(?:[=\s>])/i.test(source);
+  const motionAsset=/"(?:livePhotoVideo|live_photo_video|motionPhotoVideo|motion_photo_video|livePhotoUrl|live_photo_url|motionPhotoUrl|motion_photo_url)"\s*:\s*"https:\/\/[^"]{1,180}\.(?:mp4|mov|m4v|webm)(?:[?#][^"]*)?"/i.test(source);
   return explicit||motionAsset;
 }
 function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=false,videoSlideCount=0,isPhotoMode=false,isPhotoLive=false}={}){
