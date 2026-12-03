@@ -2236,15 +2236,10 @@ function socialNetworkPlan(selected=0){
       const providerSignalsPhotos=["mixed-video-photo","photo-carousel","photo"].includes(String(info?.contentKind||""))||
        (Array.isArray(info?.mediaKinds)&&info.mediaKinds.includes("photo"));
       const imageNeedsWait=shouldTryImageExtraction;
-      const explicitImageRoute=isThreadsPlatform||isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||
-        isPhotoRoute||isSocialImagePostRoute||providerSignalsPhotos;
-      // Mixed-media posts can expose an MP4 first and hide their attached
-      // gallery in a separate hydration payload. Give every platform a short
-      // parallel image check; explicit photo/slide routes get the full budget.
-      const imageWait=imageNeedsWait&&hasVideoFormat&&!explicitImageRoute
-        ?Promise.race([imageExtractionPromise,new Promise(resolve=>setTimeout(()=>resolve(null),fast?2600:4800))])
-        :imageExtractionPromise;
-      const imageResult=imageNeedsWait?await imageWait:null;
+      // Image extraction started alongside video metadata above. Wait for its
+      // bounded result on every supported non-audio link so mixed posts do not
+      // silently lose galleries when the video provider responds first.
+      const imageResult=imageNeedsWait?await imageExtractionPromise:null;
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
