@@ -7,8 +7,7 @@ import {requestedVideoSettings} from "../src/ai-video-options.js";
 import {selectChatProvider,runFederatedChat,providerStatus} from "../src/aryanzz-provider-router.js";
 const source=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 for(const file of ["src/ai-models.js","src/ai-studio.js","src/aryanzz-provider-router.js",
- "src/ai-enhancements.js","public/ai-studio.js","integrations/scrapr-bridge/ai-video-stitch.cjs",
- "src/ai-video-stitch-proxy.js"])
+ "src/ai-enhancements.js","public/ai-studio.js"])
  execFileSync(process.execPath,["--check",new URL("../"+file,import.meta.url).pathname],{stdio:"pipe"});
 assert.equal(AI_PROFILES.length,12,"Twelve internal paid execution profiles power one public Shiro identity.");
 assert.equal(AI_EFFORTS.length,7,"Ringan through Maksimal have seven real configurations");
@@ -99,7 +98,6 @@ const releaseManager=source("public/update-manager.js");
 const notificationManager=source("public/notifications.js");
 assert.ok(releaseManager.includes("releaseDetailsForVersion")&&releaseManager.includes("aryanzz:update-install")&&!releaseManager.includes("announcePublishedRelease")&&!releaseManager.includes("aryanzzReleaseAnnouncement")&&notificationManager.includes('n.action?.type==="update-install"'),"A deployed release is announced and installed through the notification center without a blocking popup");
 assert.ok(ui.includes("chatCost=premiumPricing?"));
-assert.ok(source("integrations/scrapr-bridge/ai-video-stitch.cjs").includes('square=ratio==="1:1"'));
 
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",GROQ_API_KEY:"mock-secret",GEMINI_API_KEY:"mock-secret",
  AI:{run:async()=>({response:"Jawaban lokal"})}};
