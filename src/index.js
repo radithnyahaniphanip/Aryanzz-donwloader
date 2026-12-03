@@ -542,15 +542,40 @@ async function platformMediaInfo(request,env){
   if(expectedEntry&&normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
 
-  // Only rescue failed PUBLIC posts. Never override a valid native result,
-  // login/private/DRM errors, or live-stream status.
-  const withScraprRescue=async original=>{
+  // Metadata alone is not proof that a CDN URL still serves media bytes.
+  // Probe the selected public candidate before treating a provider response as
+  // successful; this also lets the Scrapr rescue run when stale formats exist.
+  const verifyPublicFormats=async(formats,limit=3)=>{
+    const candidates=(Array.isArray(formats)?formats:[])
+      .filter(item=>item&&["video","audio"].includes(item.mode)&&typeof item.downloadUrl==="string")
+      .slice(0,Math.max(1,Math.min(4,Number(limit)||3)));
+    const verified=[];
+    for(const item of candidates){
+      try{
+        const probeUrl=new URL(item.downloadUrl);
+        probeUrl.searchParams.set("probe","1");
+        const response=await socialMediaFile(new Request(probeUrl.href));
+        const proof=await response.json().catch(()=>({}));
+        const expectedPrefix=item.mode==="audio"?"audio/":"video/";
+        if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith(expectedPrefix)){
+          verified.push({...item,ext:proof.extension||item.ext,mimeType:proof.mimeType,verified:true,downloadable:true});
+        }
+      }catch{}
+    }
+    return verified;
+  };
+  const withScraprRescue=async(original,primaryAlreadyChecked=false)=>{
     if(!["tiktok","instagram","threads","soundcloud"].includes(key))return original;
     const originalData=await original.clone().json().catch(()=>({}));
     if(original.status===401||original.status===403||originalData?.errorType==="login_required"
-      ||originalData?.isLive||originalData?.isUpcoming
-      ||(original.ok&&Array.isArray(originalData?.formats)
-        &&originalData.formats.some(item=>item?.mode==="video"||item?.mode==="audio")))return original;
+      ||originalData?.isLive||originalData?.isUpcoming)return original;
+    if(!primaryAlreadyChecked){
+      const verifiedPrimary=await verifyPublicFormats(originalData?.formats,2);
+      if(verifiedPrimary.length){
+        return json({...originalData,ok:true,formats:verifiedPrimary,directDownloadAvailable:true,
+          providerReady:true,mediaVerified:true});
+      }
+    }
     const scraped=await resolveScraprMediaFallback(parsed.href,env,key,body?.fast===true?6500:11000);
     if(!scraped)return original;
     const media=scraped.downloads.map(item=>{
@@ -561,25 +586,13 @@ async function platformMediaInfo(request,env){
       title:scraped.title,thumbnail:scraped.thumbnail,media
     }},parsed.href,request.url);
     if(!mapped?.formats?.length)return original;
-    if(key==="soundcloud"){
-      const candidates=mapped.formats.filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3);
-      let validated=null;
-      for(const item of candidates){
-        try{
-          const probe=new URL(item.downloadUrl);probe.searchParams.set("probe","1");
-          const response=await socialMediaFile(new Request(probe.href));
-          const proof=await response.json().catch(()=>({}));
-          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
-            validated={...item,ext:proof.extension||item.ext,mimeType:proof.mimeType,verified:true};break;
-          }
-        }catch{}
-      }
-      if(!validated)return original;
-      mapped.formats=[validated];
-    }
-    return json({...mapped,ok:true,providerName:"Scrapr automatic fallback",
-      provider:scraped.provider,fallbackUsed:true,scraprMethod:scraped.method,
-      primaryProviderError:String(originalData.error||"Provider utama belum menghasilkan stream.").slice(0,220)});
+    const verifiedFallback=await verifyPublicFormats(mapped.formats,3);
+    if(!verifiedFallback.length)return original;
+    mapped.formats=verifiedFallback;
+    return json({...mapped,ok:true,directDownloadAvailable:true,mediaVerified:true,
+      providerName:"Scrapr automatic fallback",provider:scraped.provider,
+      fallbackUsed:true,scraprMethod:scraped.method,
+      primaryProviderError:String(originalData.error||"Provider utama belum memberikan file media yang lolos pemeriksaan.").slice(0,220)});
   };
 
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
@@ -587,18 +600,29 @@ async function platformMediaInfo(request,env){
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
   if(body?.fast===true||key==="threads")return withScraprRescue(primary);
   const primaryData=await primary.clone().json().catch(()=>({}));
-  const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-  if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
+  const primaryHasMetadata=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)
+    &&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
+  if(primaryHasMetadata){
+    const verifiedPrimary=await verifyPublicFormats(primaryData.formats,2);
+    if(verifiedPrimary.length)return json({...primaryData,formats:verifiedPrimary,directDownloadAvailable:true,mediaVerified:true});
+  }
+  if(primaryData?.isLive||primaryData?.isUpcoming)return primary;
   try{
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
     const fallbackData=await fallback.clone().json().catch(()=>({}));
-    const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-    if(fallbackHasMedia)return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
+    const fallbackHasMetadata=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)
+      &&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
+    if(fallbackHasMetadata){
+      const verifiedFallback=await verifyPublicFormats(fallbackData.formats,2);
+      if(verifiedFallback.length)return json({...fallbackData,formats:verifiedFallback,directDownloadAvailable:true,
+        mediaVerified:true,providerName:"Public page fallback",provider:"Public page metadata + verified media",
+        fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim file media yang lolos pemeriksaan.").slice(0,220)});
+    }
     if(fallbackData?.isLive||fallbackData?.isUpcoming)return fallback;
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
   }
-  return withScraprRescue(primary);
+  return withScraprRescue(primary,true);
 }
 async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   const response=await fetch(rawUrl,{
