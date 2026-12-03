@@ -114,6 +114,33 @@ try{
     assert.ok(data.images.every(image=>image.previewUrl.includes("/api/social-image-file")&&image.downloadUrl.includes("/api/social-image-file")),
       item.name+" images must use the safe preview/download proxy");
   }
+
+  // A poster on a video post is not a gallery image. The image endpoint must
+  // reject it instead of creating a fake photo download.
+  globalThis.fetch=async input=>{
+    const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
+    if(url.hostname==="www.reddit.com"&&url.pathname.endsWith(".json"))
+      return jsonResponse([{data:{children:[{data:{
+        title:"Reddit hosted video",post_hint:"hosted:video",url:"https://v.redd.it/clip123",
+        preview:{images:[{source:{url:"https://preview.redd.it/video-poster.jpg",width:1280,height:720}}]}
+      }}]}}]);
+    if(url.hostname==="lemmy.world"&&url.pathname==="/api/v3/post")
+      return jsonResponse({post_view:{post:{name:"Lemmy video",url:"https://video.example.org/clip.mp4",thumbnail_url:"https://cdn.example.org/video-poster.jpg"}}});
+    if(["www.reddit.com","lemmy.world"].includes(url.hostname))
+      return new Response(emptyPostHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
+    throw new Error("Unexpected mocked fetch: "+url.href);
+  };
+  for(const [name,url] of [
+    ["Reddit video poster","https://www.reddit.com/r/test/comments/vid123/video_post/"],
+    ["Lemmy video poster","https://lemmy.world/post/43"]
+  ]){
+    const endpoint=new URL("https://aryanzz.example/api/image/extract");
+    endpoint.searchParams.set("url",url);
+    const response=await worker.fetch(new Request(endpoint.href),{});
+    const data=await response.json();
+    assert.equal(response.status,404,name+" must not be misreported as a photo gallery");
+    assert.notEqual(data.ok,true,name+" must not return a false image success");
+  }
   console.log("ARYANZZ universal platform routing, Photo Mode, video slides and public gallery API fallbacks PASS");
 }finally{
   globalThis.fetch=originalFetch;
