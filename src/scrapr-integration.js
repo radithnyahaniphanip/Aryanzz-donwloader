@@ -185,7 +185,7 @@ async function handleScraprYoutubeMp4(request,config){
       delete data.vendor;delete data.provider;delete data.providerName;
     }
     for(const key of ["error","message","detail"]){
-      if(typeof data[key]==="string")data[key]=data[key].replace(/\\bRailway\\b/gi,"server pemrosesan");
+      if(typeof data[key]==="string")data[key]=data[key].replace(/Railway/gi,"server pemrosesan");
     }
     return respond(data,[200,202,400,401,403,404,405,409,410,416,422,429,502,503,504].includes(response.status)?response.status:502,
       response.headers.get("retry-after")?{"retry-after":response.headers.get("retry-after")}:{});
