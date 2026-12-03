@@ -14,7 +14,8 @@ assert.ok(html.includes('src="/ai-plugin-hub.js?v=__ARYANZZ_VERSION__"'),"Plugin
 assert.ok(html.includes('href="/ai-plugin-hub.css?v=__ARYANZZ_VERSION__"'),"Plugin CSS loaded");
 assert.ok(plugin.includes("event.stopImmediatePropagation()"),"Native old tools panel must not show when clicking Plugin");
 assert.ok(plugin.includes("ARYANZZ")&&plugin.includes("ElevenLabs")&&plugin.includes("Google Drive"),"Plugin directory has grounded names");
-assert.ok(plugin.includes("belum ada koneksi")||plugin.includes("belum ada sambungan")||plugin.includes("belum otomatis"),"Plugin must not pretend account authorization");
+const pluginLower=plugin.toLowerCase();
+assert.ok(pluginLower.includes("belum ada koneksi")||pluginLower.includes("belum ada sambungan")||pluginLower.includes("belum otomatis"),"Plugin must not pretend account authorization");
 assert.ok(style.includes(".ary-ai-plugin-hub")&&style.includes("#aryAiPluginSearch"),"Dark plugin directory style");
 assert.ok(style.includes(".ary-ai-progress-percent")&&style.includes("display:none!important"),"Do not expose simulated percent as real provider progress");
 assert.ok(ui.includes("error.creditsRefunded")&&ui.includes("error.refundPending"),"Surface server refund truth to user");
