@@ -8,7 +8,7 @@ assert.ok(search.includes("window.ARYANZZMediaIntent={url:canonical,mode:request
 assert.ok(search.includes('handoffSearchResult(item,"audio")'),"Audio search candidates open in the downloader's MP3 mode.");
 assert.ok(search.includes('handoffSearchResult(item,searchType?.value==="audio"?"audio":"video")'),"Video/photo search candidates use the correct internal media mode.");
 assert.ok(search.includes('setMode("link")')&&search.includes('$("analyze")?.click()'),"Search result selection stays in ARYANZZ instead of redirecting to another site.");
-assert.ok(downloader.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&downloader.includes("requestedMediaMode=playlistMediaMode"),"Playlist handoff must preserve the selected audio/video intent.");
+assert.ok(downloader.includes("let matchedMediaIntent=null")&&downloader.includes("new URL(pendingIntent.url,url.href).href===url.href")&&downloader.includes("const playlistMediaMode=matchedMediaIntent")&&downloader.includes("requestedMediaMode=playlistMediaMode"),"Playlist handoff must preserve the selected audio/video intent using canonical URL matching.");
 assert.ok(downloader.includes('if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server)'),"MP3 mode uses the dedicated verified audio job service.");
 assert.ok(downloader.includes("downloadYoutubeMp4Server")&&downloader.includes("useServerMp4"),"MP4 mode uses source-quality discovery and validated file jobs.");
 console.log("PASS title-search and playlist results hand off to the internal downloader with explicit MP3/MP4 mode.");
