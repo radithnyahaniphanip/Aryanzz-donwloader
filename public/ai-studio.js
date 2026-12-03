@@ -142,9 +142,9 @@ const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const isVideoReferenceRequest=text=>/(?:referensi|reference|contoh|inspirasi).{0,60}(?:video|klip)|(?:video|klip).{0,60}(?:referensi|reference)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render).{0,80}(?:video|klip|animasi)/i.test(String(text||""));
 function videoPromptFromReference(request,analysis){
  const value=String(analysis||"");
- const marked=value.match(/\\[VIDEO_PROMPT_START\\]([\\s\\S]*?)\\[VIDEO_PROMPT_END\\]/i)?.[1]?.trim();
- const base=marked||value.replace(/\\[VIDEO_PROMPT_START\\][\\s\\S]*$/i,"").trim();
- return ("Create a completely original 3D animated short inspired only by the high-level visual mood, camera language, lighting, color palette, pacing and motion energy described here. Create a different theme, setting, characters, props and sequence; do not recreate the reference shot-for-shot or use copyrighted characters, logos or existing music. User brief: "+String(request||"").slice(0,220)+". Visual direction: "+base).replace(/\\s+/g," ").slice(0,1150);
+ const marked=value.match(/\[VIDEO_PROMPT_START\]([\s\S]*?)\[VIDEO_PROMPT_END\]/i)?.[1]?.trim();
+ const base=marked||value.replace(/\[VIDEO_PROMPT_START\][\s\S]*$/i,"").trim();
+ return ("Create a completely original 3D animated short inspired only by the high-level visual mood, camera language, lighting, color palette, pacing and motion energy described here. Create a different theme, setting, characters, props and sequence; do not recreate the reference shot-for-shot or use copyrighted characters, logos or existing music. User brief: "+String(request||"").slice(0,220)+". Visual direction: "+base).replace(/\s+/g," ").slice(0,1150);
 }
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
@@ -1430,7 +1430,7 @@ async function send(){
    const samples=await window.ARYANZZLocalMedia.frames(localMedia);
    const times=samples.frames.map(x=>x.second+" dtk").join(", ");
    const referenceIntent=videoReferenceIntent;
-   const question=text+"\\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
+   const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
     ". Ini hanya frame sampel pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video."+
     (referenceIntent?" Analisis mood, tempo, bahasa kamera, gerak, pencahayaan, palet warna, material, tekstur dan gaya animasi 3D. Rancang konsep yang BERBEDA: tema, karakter, properti, latar dan aksi baru, tetapi pertahankan rasa visual umum. Jangan menyalin adegan persis, karakter berhak cipta, logo, atau musik yang sudah ada. Berikan analisis ringkas lalu satu prompt produksi video baru dalam bahasa Inggris, maksimal 850 karakter, di antara penanda [VIDEO_PROMPT_START] dan [VIDEO_PROMPT_END].":"");
    const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
@@ -1443,7 +1443,7 @@ async function send(){
     if(referenceIntent&&videoEnabled&&!localVisualOnly&&Number(data.credits||0)>=videoCostNow()){
      note("Referensi dianalisis · Shiro sedang merender konsep 3D orisinal…");
      const renderPrompt=videoPromptFromReference(text,lastAnswer);
-     const aspectRatio=/\\b9\\s*:\\s*16\\b/.test(text)?"9:16":/\\b1\\s*:\\s*1\\b/.test(text)?"1:1":/\\b16\\s*:\\s*9\\b/.test(text)?"16:9":videoRatio.value;
+     const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b1\s*:\s*1\b/.test(text)?"1:1":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
      const rendered=await post("video",{prompt:renderPrompt,threadId:data.threadId,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,videoProvider:"cloudflare"});
      showMediaOutput(rendered,"video",text,rendered.video,pending,requestedView);
      updateCredits(rendered.credits);
