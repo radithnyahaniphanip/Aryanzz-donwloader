@@ -1147,7 +1147,9 @@
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true||String(data.id||id)!==id){
       return {id,heights:[],code:String(data.code||""),retryAfterSeconds:Number(data.retryAfterSeconds)||0,
-        error:String(data.error||"Pemeriksaan format MP4 gagal (HTTP "+response.status+").").slice(0,260)};
+        error:(data.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
+          ?"YouTube sedang meminta verifikasi keamanan dari koneksi server. MP4 untuk video ini belum dapat diproses sekarang."
+          :String(data.error||"Pemeriksaan format MP4 gagal (HTTP "+response.status+").")).slice(0,260)};
     }
     const allowed=[360,480,720,1080,1440,2160,4320];
     const heights=[...new Set((Array.isArray(data.heights)?data.heights:[])
@@ -1180,7 +1182,10 @@
     });
     const started=await startedResponse.json().catch(()=>({}));
     if(!startedResponse.ok||started.ok===false||!/^[a-f0-9-]{36}$/i.test(String(started.id||""))){
-      throw Object.assign(new Error(String(started.error||"Server belum dapat membuat file MP4 (HTTP "+startedResponse.status+").").slice(0,300)),{
+      const detail=started.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
+        ?"YouTube sedang meminta verifikasi keamanan dari koneksi server. Coba lagi setelah "+(Number(started.retryAfterSeconds)||90)+" detik."
+        :String(started.error||"Server belum dapat membuat file MP4 (HTTP "+startedResponse.status+").").slice(0,300);
+      throw Object.assign(new Error(detail),{
         code:String(started.code||""),retryAfterSeconds:Number(started.retryAfterSeconds)||0
       });
     }
@@ -3000,9 +3005,12 @@ function socialNetworkPlan(selected=0){
         }
       }
       if(isYouTube){
-        const providerText=info.providerReady?"Sumber tersedia":Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.length
-          ?"Format MP4 tambahan tersedia.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,260);
-        const providerNote=make("p",info.providerReady?"youtube-provider-state":"youtube-provider-state is-offline",providerText);
+        const hasServerMp4=Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.length>0;
+        const retryWait=Number(info.serverMp4RetryAfterSeconds)||0;
+        const providerText=info.providerReady?"Sumber tersedia":hasServerMp4
+          ?"Format MP4 tambahan tersedia.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
+            (retryWait?" Coba lagi setelah "+retryWait+" detik.":"");
+        const providerNote=make("p",info.providerReady||hasServerMp4?"youtube-provider-state":"youtube-provider-state is-offline",providerText);
         box.append(providerNote);
       }
 
@@ -3186,7 +3194,7 @@ function socialNetworkPlan(selected=0){
       audioBitrate.hidden=true;
       box.append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
       const actions = make("div", "feature-row");
-      const start = make("button", "primary youtube-start", isYouTube&&!info.providerReady&&!serverMp4Heights.length?"Memeriksa sumber MP4…":"⬇ Unduh MP4");
+      const start = make("button", "primary youtube-start", isYouTube&&!info.providerReady&&!serverMp4Heights.length?"MP4 belum tersedia":"⬇ Unduh MP4");
       start.type = "button";
       const cancel=make("button","tag youtube-cancel","Batalkan");cancel.type="button";cancel.hidden=true;
       const canStart=!isYouTube||(mode.value==="audio"?hasAudioSource:qualityFormats.length>0);
@@ -3243,7 +3251,8 @@ function socialNetworkPlan(selected=0){
       if(isAudioOnlyCatalog){
         addAudioDiscovery(box,info.title||"");
       }
-      // YouTube MP4 uses verified provider streams, device-aware local muxing, and file validation only.
+      // YouTube MP4 uses verified provider streams plus a bounded server fallback,
+      // with device-aware local muxing and final file validation.
       // TikTok/Instagram Scrapr bridge remains separate and unaffected.
       cancel.addEventListener("click",()=>{
         if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
@@ -3257,7 +3266,7 @@ function socialNetworkPlan(selected=0){
         audioLabel.hidden=audioFormat.hidden;
         audioBitrate.hidden=mode.value!=="audio"||directMedia||audioFormat.value!=="mp3";
         bitrateLabel.hidden=audioBitrate.hidden;
-        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):"⬇ Unduh MP4";
+        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):qualityFormats.length?"⬇ Unduh MP4":"MP4 belum tersedia";
         start.disabled=mode.value==="video"&&isYouTube&&!qualityFormats.length||mode.value==="audio"&&!hasAudioSource;
         speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
         updateQualityHint();
