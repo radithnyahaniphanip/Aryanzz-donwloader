@@ -36,13 +36,14 @@ for(const text of [
 assert.equal(classifier.detect("Tolong jadikan teks berikut voice over MP3: Selamat pagi").voiceText,"Selamat pagi");
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"test-secret",AI:{run(){}}};
 assert.equal(providerStatus(env).openai,true,"OpenAI only when opt-in and key are present");
-assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:true}),"openai");
+assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:true}),"aryanzz");
+assert.equal(selectChatProvider(env,"openai","Buat kode HTML",{allowExternal:true}),"openai","Explicit provider selection remains available when authorized.");
 assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:false}),"aryanzz");
 const grokEnv={ARYANZZ_EXTERNAL_AI_ENABLED:"true",XAI_API_KEY:"test-xai",AI:{run(){}}};
 assert.equal(providerOf("grok"),"xai");assert.equal(providerOf("grox"),"xai");
 assert.equal(providerStatus(grokEnv).xai,true);
 assert.equal(providerStatus(grokEnv).dola,false);
-assert.equal(selectChatProvider(grokEnv,"auto","Analisis mendalam tentang model AI",{allowExternal:true}),"xai");
+assert.equal(selectChatProvider(grokEnv,"auto","Analisis mendalam tentang model AI",{allowExternal:true}),"aryanzz");
 assert.equal(canUseExternal({id:"ARY-TESTOWNER",role:"owner"},{active:false}),true);
 assert.equal(canUseExternal({id:"ARY-TESTGUEST",role:"member"},{active:false}),false);
 const ui=source("public/ai-studio.js"),server=source("src/ai-studio.js");
