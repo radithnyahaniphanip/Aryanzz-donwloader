@@ -91,6 +91,8 @@ public final class MainActivity extends ComponentActivity {
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
+    // Metadata extraction for user-selected audio must never block catalogue or UI work.
+    private final ExecutorService localAudioIo = Executors.newFixedThreadPool(2);
     private final LruCache<String, Bitmap> artworkCache = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) {
             return value.getByteCount();
@@ -1615,45 +1617,63 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addLocalAudio(Uri uri) {
-        if (uri == null) return;
+        if (uri == null || activityDestroyed) return;
         try {
             getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Exception ignored) {}
-        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
-        String title = uri.getLastPathSegment() == null ? "Audio lokal" : uri.getLastPathSegment();
-        String artist = "File dari perangkat";
-        String album = "";
-        long duration = 0L;
-        String artwork = "";
+
+        final Context appContext = getApplicationContext();
+        toast("Mengimpor audio…");
         try {
-            retriever.setDataSource(this, uri);
-            String extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
-            if (extracted != null && !extracted.trim().isEmpty()) title = extracted.trim();
-            extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
-            if (extracted != null && !extracted.trim().isEmpty()) artist = extracted.trim();
-            extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
-            if (extracted != null) album = extracted;
-            extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-            if (extracted != null) duration = Long.parseLong(extracted);
-            byte[] picture = retriever.getEmbeddedPicture();
-            if (picture != null && picture.length > 0) {
-                File dir = new File(getFilesDir(), "music-artwork");
-                if (!dir.exists()) dir.mkdirs();
-                File image = new File(dir, Integer.toHexString(uri.toString().hashCode()) + ".jpg");
-                try (FileOutputStream output = new FileOutputStream(image)) {
-                    output.write(picture);
+            localAudioIo.execute(() -> {
+                String title = uri.getLastPathSegment() == null ? "Audio lokal" : uri.getLastPathSegment();
+                String artist = "File dari perangkat";
+                String album = "";
+                long duration = 0L;
+                String artwork = "";
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(appContext, uri);
+                    String extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+                    if (extracted != null && !extracted.trim().isEmpty()) title = extracted.trim();
+                    extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
+                    if (extracted != null && !extracted.trim().isEmpty()) artist = extracted.trim();
+                    extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
+                    if (extracted != null) album = extracted;
+                    extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                    if (extracted != null) duration = Long.parseLong(extracted);
+                    byte[] picture = retriever.getEmbeddedPicture();
+                    // Avoid writing unexpectedly large cover-art blobs from untrusted files.
+                    if (picture != null && picture.length > 0 && picture.length <= 5 * 1024 * 1024) {
+                        File dir = new File(appContext.getFilesDir(), "music-artwork");
+                        if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+                            Log.w(TAG, "Could not create local music artwork directory.");
+                        } else {
+                            File image = new File(dir, Integer.toHexString(uri.toString().hashCode()) + ".jpg");
+                            try (FileOutputStream output = new FileOutputStream(image)) {
+                                output.write(picture);
+                            }
+                            artwork = Uri.fromFile(image).toString();
+                        }
+                    }
+                } catch (Exception error) {
+                    Log.w(TAG, "Could not read metadata for selected local audio.", error);
+                } finally {
+                    try { retriever.release(); } catch (Exception ignored) {}
                 }
-                artwork = Uri.fromFile(image).toString();
-            }
-        } catch (Exception ignored) {
-        } finally {
-            try { retriever.release(); } catch (Exception ignored) {}
+
+                MusicTrack track = new MusicTrack(uri.toString(), title, artist, album,
+                        artwork, uri.toString(), "local", "", duration, false);
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    saveTrack(track);
+                    toast("Ditambahkan: " + track.title);
+                    if ("library".equals(page) || "home".equals(page)) showPage(page);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            if (!activityDestroyed) toast("Impor audio belum dapat dimulai. Coba lagi.");
         }
-        MusicTrack track = new MusicTrack(uri.toString(), title, artist, album,
-                artwork, uri.toString(), "local", "", duration, false);
-        saveTrack(track);
-        toast("Ditambahkan: " + track.title);
-        if ("library".equals(page) || "home".equals(page)) showPage(page);
     }
 
     private void showAddStreamDialog() {
@@ -2248,6 +2268,7 @@ public final class MainActivity extends ComponentActivity {
         }
         io.shutdownNow();
         artworkIo.shutdownNow();
+        localAudioIo.shutdownNow();
         super.onDestroy();
     }
 }
