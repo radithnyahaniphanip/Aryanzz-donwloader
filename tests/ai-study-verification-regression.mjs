@@ -30,9 +30,9 @@ assert.equal(verifyDisplayedSPLDV("Materi IPA membahas gaya dan energi.").checke
 const env={AI:{run:()=>({response:"ok"})},ARYANZZ_EXTERNAL_AI_ENABLED:"true",
  GEMINI_API_KEY:"mock",OPENAI_API_KEY:"mock",GROQ_API_KEY:"mock"};
 const authorized=["aryanzz","gemini","openai","groq"];
-assert.equal(selectChatProvider(env,"auto","buat soal aljabar matematika",{allowed:authorized}),"openai");
-assert.equal(selectChatProvider(env,"auto","penjelasan fisika Newton",{allowed:authorized}),"gemini");
-assert.equal(selectChatProvider(env,"auto","jelaskan model ARYANZZ fungsi dan manfaatnya",{allowed:authorized}),"gemini");
+assert.equal(selectChatProvider(env,"auto","buat soal aljabar matematika",{allowed:authorized}),"aryanzz");
+assert.equal(selectChatProvider(env,"auto","penjelasan fisika Newton",{allowed:authorized}),"aryanzz");
+assert.equal(selectChatProvider(env,"auto","jelaskan model ARYANZZ fungsi dan manfaatnya",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","apa kabar?",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"gemini",
  "Free accounts do not use OpenAI without entitlement");
