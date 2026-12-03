@@ -6088,7 +6088,7 @@ const workerHandler = {async fetch(request,env){
       );
       const contentType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
       const validType=["application/octet-stream","application/vnd.android.package-archive","application/x-android-package-archive"].includes(contentType);
-      const contentRange=String(upstream.headers.get("content-range")||"").match(/^bytes\\s+\\d+-\\d+\\/(\\d+)$/i);
+      const contentRange=String(upstream.headers.get("content-range")||"").match(/^bytes\s+\d+-\d+\/(\d+)$/i);
       const length=isHead&&contentRange?Number(contentRange[1]):Number(upstream.headers.get("content-length")||0);
       if(!trustedHost||!validType||(length>0&&(length<1000000||length>150*1024*1024))){
         await upstream.body?.cancel().catch(()=>{});
