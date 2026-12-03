@@ -3812,7 +3812,7 @@ async function currentHybridPipedInstances(){
     const markdown=await response.text();
     const found=[...markdown.matchAll(/https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\.[a-z0-9.-]+/gi)].map(match=>match[0].replace(/\/$/,""));
     const safe=found.filter(origin=>{try{const u=new URL(origin);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&hybridIsPipedApiInstance(origin);}catch{return false;}});
-    hybridPipedRegistryCache=[...new Set([...fallback,...safe])].slice(0,24);
+    hybridPipedRegistryCache=[...new Set([...safe,...fallback])].slice(0,24);
   }catch{hybridPipedRegistryCache=fallback;}
   hybridPipedRegistryAt=Date.now();
   return hybridPipedRegistryCache.slice();
@@ -3838,7 +3838,7 @@ async function currentHybridInvidiousInstances(){
 // Search-only directory: some healthy public Invidious instances expose a
 // working server-side search API but are intentionally excluded from stream
 // probing. Keep discovery separate so they never become media-download origins.
-const INVIDIOUS_SEARCH_FALLBACK_INSTANCES=["https://yt.chocolatemoo53.com"];
+const INVIDIOUS_SEARCH_FALLBACK_INSTANCES=INVIDIOUS_PUBLIC_INSTANCES.slice();
 let hybridInvidiousSearchRegistryCache=null,hybridInvidiousSearchRegistryAt=0;
 async function currentHybridInvidiousSearchInstances(){
   if(hybridInvidiousSearchRegistryCache&&Date.now()-hybridInvidiousSearchRegistryAt<300000)return hybridInvidiousSearchRegistryCache.slice();
@@ -3858,9 +3858,9 @@ async function currentHybridInvidiousSearchInstances(){
         return safe&&healthy?u.origin:null;
       }catch{return null;}
     }).filter(Boolean);
-    hybridInvidiousSearchRegistryCache=[...new Set([...fallback,...discovered,...INVIDIOUS_PUBLIC_INSTANCES])].slice(0,24);
+    hybridInvidiousSearchRegistryCache=[...new Set([...discovered,...fallback,...INVIDIOUS_PUBLIC_INSTANCES])].slice(0,24);
   }catch{
-    hybridInvidiousSearchRegistryCache=[...new Set([...fallback,...INVIDIOUS_PUBLIC_INSTANCES])];
+    hybridInvidiousSearchRegistryCache=[...new Set([...INVIDIOUS_PUBLIC_INSTANCES,...fallback])];
   }
   hybridInvidiousSearchRegistryAt=Date.now();
   return hybridInvidiousSearchRegistryCache.slice();
@@ -5439,8 +5439,8 @@ async function hybridYouTubeSearch(query,page=1){
   }
   const [pipedInstances,invidiousSearchInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousSearchInstances()]);
   const candidates=[
-    ...pipedInstances.slice(0,2).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
-    ...invidiousSearchInstances.slice(0,3).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
+    ...pipedInstances.slice(0,8).map(instance=>({instance,provider:"Piped",url:instance+"/search?q="+encodeURIComponent(query)+"&filter=videos&page="+requestedPage})),
+    ...invidiousSearchInstances.slice(0,8).map(instance=>({instance,provider:"Invidious",url:instance+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&page="+requestedPage}))
   ];
   const normalize=(item,provider,instance)=>{
     const title=String(item?.title||item?.name||"").trim().slice(0,220);
@@ -5469,7 +5469,7 @@ async function hybridYouTubeSearch(query,page=1){
 async function youtubeInvidiousHomeSearch(query,page=1){
   const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
   const discovered=await currentHybridInvidiousSearchInstances();
-  const instances=[...new Set([...INVIDIOUS_SEARCH_FALLBACK_INSTANCES,...discovered])].slice(0,8);
+  const instances=[...new Set([...discovered,...INVIDIOUS_SEARCH_FALLBACK_INSTANCES,...INVIDIOUS_PUBLIC_INSTANCES])].slice(0,10);
   const attempts=instances.map(async instance=>{
     const endpoint=new URL("/api/v1/search",instance);
     endpoint.searchParams.set("q",String(query||"").slice(0,160));

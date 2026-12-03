@@ -478,6 +478,102 @@ try {
   assert.equal(stalePayload.ok, true);
   assert.equal(stalePayload.results[0].title, "Feed video one");
 
+  // A fresh module instance verifies that healthy directory-discovered Piped hosts
+  // are prioritized and that the third discovered host is not hidden by stale static entries.
+  const { youtubeHomeFeed: dynamicPipedHomeFeed } = await import("../src/index.js?dynamic-piped-home-feed-regression");
+  let dynamicPipedCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false"
+      || address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube unavailable", { status: 503 });
+    }
+    if (address === "https://raw.githubusercontent.com/TeamPiped/documentation/main/content/docs/public-instances/index.md") {
+      return new Response("https://pipedapi.dead-one.example\nhttps://pipedapi.dead-two.example\nhttps://pipedapi.current.example",
+        { status: 200, headers: { "content-type": "text/plain" } });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://pipedapi.current.example/search?")) {
+      dynamicPipedCalls++;
+      return new Response(JSON.stringify({ items: [{
+        type: "stream",
+        title: "Podcast Indonesia Full Episode · Dynamic Piped failover",
+        url: "/watch?v=abcdefghijk",
+        thumbnail: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+        uploaderName: "Podcast Indonesia",
+        duration: 754
+      }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (/^https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i.test(address)
+      || /^https:\/\/(?:inv\.|invidious\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response(JSON.stringify({ success: false }), { status: 503 });
+    }
+    throw new Error("Unexpected dynamic Piped failover request: " + address);
+  };
+  const dynamicPipedResponse = await dynamicPipedHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const dynamicPipedFeed = await dynamicPipedResponse.json();
+  assert.equal(dynamicPipedResponse.status, 200, "Dynamic Piped fallback payload: " + JSON.stringify(dynamicPipedFeed));
+  assert.equal(dynamicPipedFeed.ok, true);
+  assert.equal(dynamicPipedFeed.provider, "Piped public instances");
+  assert.equal(dynamicPipedFeed.results[0].durationSeconds, 754);
+  assert.ok(dynamicPipedCalls >= 1, "Home must reach a healthy third Piped instance discovered from the live directory.");
+
+  // The known-unhealthy legacy Invidious host must not be used as the first
+  // search fallback when the public instance directory has healthy entries.
+  const { youtubeHomeFeed: dynamicInvidiousHomeFeed } = await import("../src/index.js?dynamic-invidious-home-feed-regression");
+  let staleInvidiousCalls = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const address = String(url);
+    if (address === "https://www.youtube.com/youtubei/v1/browse?prettyPrint=false"
+      || address === "https://www.youtube.com/youtubei/v1/search?prettyPrint=false"
+      || address.startsWith("https://www.youtube.com/results")) {
+      return new Response("YouTube unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://raw.githubusercontent.com/TeamPiped/")) {
+      return new Response("Piped directory unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://api.invidious.io/")) {
+      return new Response(JSON.stringify([["invidious.example.test", {
+        uri: "https://invidious.example.test", api: true, cors: true,
+        monitor: { down: false, last_status: 200 }
+      }]]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://invidious.example.test/api/v1/search?")) {
+      const query = new URL(address).searchParams.get("q") || "";
+      const id = query === "dokumenter Indonesia lengkap" ? "lmnopqrstuv" : "abcdefghijk";
+      return new Response(JSON.stringify([{
+        type: "video", title: "Video panjang QA · Healthy Invidious discovery",
+        videoId: id, author: "ARYANZZ QA Channel", lengthSeconds: 754,
+        videoThumbnails: [{ quality: "high", url: "https://invidious.example.test/vi/" + id + "/hqdefault.jpg" }]
+      }]), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (address.startsWith("https://yt.chocolatemoo53.com/")) {
+      staleInvidiousCalls++;
+      return new Response("Known unhealthy instance", { status: 503 });
+    }
+    if (/^https:\/\/(?:pipedapi(?:-libre)?|piped-api|api\.piped)\./i.test(address)
+      || /^https:\/\/(?:inv\.|invidious\.)/i.test(address)) {
+      return new Response("Provider unavailable", { status: 503 });
+    }
+    if (address.startsWith("https://btch-downloader-api-green.vercel.app/api/download/youtube-search?")) {
+      return new Response(JSON.stringify({ success: false }), { status: 503 });
+    }
+    throw new Error("Unexpected dynamic Invidious failover request: " + address);
+  };
+  const dynamicInvidiousResponse = await dynamicInvidiousHomeFeed(new Request("https://worker.test/api/youtube/home-feed"));
+  const dynamicInvidiousFeed = await dynamicInvidiousResponse.json();
+  assert.equal(dynamicInvidiousResponse.status, 200, "Dynamic Invidious fallback payload: " + JSON.stringify(dynamicInvidiousFeed));
+  assert.equal(dynamicInvidiousFeed.ok, true);
+  assert.equal(dynamicInvidiousFeed.provider, "Invidious public search");
+  assert.equal(dynamicInvidiousFeed.results[0].durationSeconds, 754);
+  assert.equal(staleInvidiousCalls, 0, "Do not try the known-unhealthy legacy Invidious instance.");
+
   const invalidFallbackToken = await youtubeHomeFeed(new Request(
     "https://worker.test/api/youtube/home-feed?continuation=aryanzz-home-feed%3Ainvalid"
   ));
