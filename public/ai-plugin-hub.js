@@ -43,7 +43,7 @@
   {name:"Adobe Express",icon:"🖼️",group:"Media",desc:"Desain dan media",need:"Membutuhkan integrasi Adobe resmi."}
  ]);
  const MODELS=Object.freeze([
-  {name:"ARYANZZ AI Terpadu",icon:"✦",id:"auto",desc:"Cloudflare + Groq + Gemini + OpenRouter; pemilihan otomatis dan pemeriksaan silang pada High+"}
+  {name:"Shiro Core · Internal",icon:"✦",id:"auto",desc:"Workers AI first-party sebagai mesin utama. Provider eksternal opsional dan tidak dipakai otomatis."}
  ]);
  let states={aryanzz:true},serverConnectors=null,serverSections=null,serverCapabilities=[];
  let tab="discover",skillCatalog=[],personalState=null,loadingSkills=false,savingSkills=false,skillEpoch=0;
@@ -213,10 +213,14 @@
    const items=(serverConnectors||OPTIONAL_PLUGINS).filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
    if(!items.length)continue;
    section(list,group);
-   for(const item of items)entry(list,item,item.desc+" · Belum terhubung","＋",()=>{
-    info(item.name+": "+item.need+
-      " Saat ini belum ada koneksi akun. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ. Fitur internal ARYANZZ sudah digunakan melalui percakapan.");
-   });
+   for(const item of items){
+    const status=item.connected?"Terhubung":item.available?(item.statusLabel||"Kredensial server terdeteksi · otorisasi akun belum aktif"):"Belum terhubung · perlu OAuth/API";
+    const flag=item.connected?"✓":item.available?"◌":"＋";
+    entry(list,item,item.desc+" · "+status,flag,()=>{
+     info(item.name+": "+item.need+
+      " Status ini memeriksa konfigurasi server saja; akses data akun belum diberikan sampai OAuth/izin pengguna benar-benar selesai. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ.");
+    });
+   }
   }
   if(!list.children.length){
    const p=document.createElement("p");p.className="ary-plugin-empty";p.textContent="Plugin tidak ditemukan.";list.append(p);
