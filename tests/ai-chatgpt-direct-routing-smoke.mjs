@@ -36,13 +36,15 @@ for(const text of [
 assert.equal(classifier.detect("Tolong jadikan teks berikut voice over MP3: Selamat pagi").voiceText,"Selamat pagi");
 const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",OPENAI_API_KEY:"test-secret",AI:{run(){}}};
 assert.equal(providerStatus(env).openai,true,"OpenAI only when opt-in and key are present");
-assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:true}),"openai");
+assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:true}),"aryanzz","Shiro Core remains the internal-first automatic provider.");
+assert.equal(selectChatProvider(env,"openai","Buat kode HTML",{allowed:["aryanzz","openai"],allowExternal:true}),"openai","Explicit authorized provider selection remains available.");
 assert.equal(selectChatProvider(env,"auto","Buat kode HTML",{allowExternal:false}),"aryanzz");
 const grokEnv={ARYANZZ_EXTERNAL_AI_ENABLED:"true",XAI_API_KEY:"test-xai",AI:{run(){}}};
 assert.equal(providerOf("grok"),"xai");assert.equal(providerOf("grox"),"xai");
 assert.equal(providerStatus(grokEnv).xai,true);
 assert.equal(providerStatus(grokEnv).dola,false);
-assert.equal(selectChatProvider(grokEnv,"auto","Analisis mendalam tentang model AI",{allowExternal:true}),"xai");
+assert.equal(selectChatProvider(grokEnv,"auto","Analisis mendalam tentang model AI",{allowExternal:true}),"aryanzz","Grok remains optional and is never silently selected by Auto mode.");
+assert.equal(selectChatProvider(grokEnv,"xai","Analisis mendalam tentang model AI",{allowed:["aryanzz","xai"],allowExternal:true}),"xai","Explicit xAI selection remains available.");
 assert.equal(canUseExternal({id:"ARY-TESTOWNER",role:"owner"},{active:false}),true);
 assert.equal(canUseExternal({id:"ARY-TESTGUEST",role:"member"},{active:false}),false);
 const ui=source("public/ai-studio.js"),server=source("src/ai-studio.js");
@@ -57,7 +59,7 @@ assert.ok(server.includes('codeTask=isCodingTask(text)')&&server.includes('local
 assert.ok(server.includes('code:"AI_PROVIDER_ACCESS_REQUIRED"'),"Backend explains when OpenAI is configured but restricted");
 assert.ok(server.includes('canUseExternal(user,membership)'),"Backend enforces external API permissions");
 assert.ok(server.includes('ownerOpenAI=isGatewayOwner(user)&&configuredOpenAIImage(env)')&&server.includes('ownerXai=isGatewayOwner(user)&&configuredXaiImage(env)'),"Paid OpenAI images remain owner gated");
-console.log("PASS: ChatGPT-first provider gating, truthful status, direct image/video/audio/code request routing");
+console.log("PASS: Shiro Core internal-first routing, explicit external provider selection, truthful status, direct image/video/audio/code request routing");
 
 const encoder=new TextEncoder(),received=[];
 const chunks=[
