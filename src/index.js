@@ -4450,6 +4450,42 @@ const YOUTUBE_HOME_EMERGENCY_PAGES = [
   ]
 ];
 
+function youtubeHomeEmergencySnapshot(pageIndex = 0) {
+  if (!Number.isSafeInteger(pageIndex) || pageIndex < 0) return null;
+  const emergencyItems = YOUTUBE_HOME_EMERGENCY_PAGES[pageIndex] || [];
+  if (!emergencyItems.length) return null;
+  const results = emergencyItems.map(item => ({
+    id: item.id,
+    title: item.title,
+    url: "https://www.youtube.com/watch?v=" + item.id,
+    thumbnail: "https://i.ytimg.com/vi/" + item.id + "/hqdefault.jpg",
+    channel: item.channel,
+    duration: item.duration,
+    durationSeconds: item.duration,
+    kind: "video",
+    isShort: false,
+    platform: "youtube",
+    mediaMode: "video",
+    verified: false,
+    downloadable: false,
+    searchOnly: true,
+    searchProvider: "Public YouTube search snapshot"
+  }));
+  const nextIndex = pageIndex + 1;
+  const next = nextIndex < YOUTUBE_HOME_EMERGENCY_PAGES.length
+    ? YOUTUBE_HOME_FALLBACK_PREFIX + nextIndex + ":1" : null;
+  return json({
+    ok: true,
+    results,
+    continuation: next,
+    hasMore: Boolean(next),
+    provider: "Public YouTube emergency snapshot",
+    fallbackUsed: true,
+    query: "Long-form recommendations",
+    updatedAt: new Date().toISOString()
+  });
+}
+
 function youtubeDataApiFailureDiagnostic(stage, status, data) {
   const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || "provider_error")
     .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
@@ -4780,43 +4816,6 @@ async function youtubeHomeFeedUncached(request, env = {}){
   const dataApiFallback=await youtubeDataApiHomeFeed(env,dataApiPageIndex,requestUrl.origin);
   if(dataApiFallback?.ok===true)return json(dataApiFallback);
 
-  // Last-resort, explicitly search-only snapshot keeps Home usable when all
-  // public providers and the optional Data API are unavailable. These entries
-  // are never represented as verified downloads or playable server streams.
-  const emergencyPageIndex=fallbackIndex===null?0:index;
-  const emergencyItems=YOUTUBE_HOME_EMERGENCY_PAGES[emergencyPageIndex]||[];
-  if(emergencyItems.length){
-    const results=emergencyItems.map(item=>({
-      id:item.id,
-      title:item.title,
-      url:"https://www.youtube.com/watch?v="+item.id,
-      thumbnail:"https://i.ytimg.com/vi/"+item.id+"/hqdefault.jpg",
-      channel:item.channel,
-      duration:item.duration,
-      durationSeconds:item.duration,
-      kind:"video",
-      isShort:false,
-      platform:"youtube",
-      mediaMode:"video",
-      verified:false,
-      downloadable:false,
-      searchOnly:true,
-      searchProvider:"Public YouTube search snapshot"
-    }));
-    const nextIndex=emergencyPageIndex+1;
-    const next=nextIndex<YOUTUBE_HOME_EMERGENCY_PAGES.length
-      ?YOUTUBE_HOME_FALLBACK_PREFIX+nextIndex+":1":null;
-    return json({
-      ok:true,
-      results,
-      continuation:next,
-      hasMore:Boolean(next),
-      provider:"Public YouTube emergency snapshot",
-      fallbackUsed:true,
-      query:"Long-form recommendations",
-      updatedAt:new Date().toISOString()
-    });
-  }
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
     retryable:true,
@@ -4868,6 +4867,24 @@ export async function youtubeHomeFeed(request, env = {}) {
         return new Response(stale.body, { status: 200, headers });
       }
     } catch {}
+  }
+
+  // Prefer a recent last-known-good page above the emergency snapshot. Only
+  // use this static, search-only fallback after live providers, Data API and
+  // stale cache have all failed.
+  if (response.status === 502) {
+    let emergencyPageIndex = 0;
+    if (continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)) {
+      const rawIndex = continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length).split(":")[0] || "";
+      const parsedIndex = Number(rawIndex);
+      if (/^\\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex;
+    } else if (continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)) {
+      const rawIndex = continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
+      const parsedIndex = Number(rawIndex);
+      if (/^\\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex === 0 ? 0 : 1;
+    }
+    const emergency = youtubeHomeEmergencySnapshot(emergencyPageIndex);
+    if (emergency) return emergency;
   }
 
   if (cache && cacheKey && response.status === 200) {
