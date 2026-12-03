@@ -2703,12 +2703,11 @@ function socialNetworkPlan(selected=0){
         const sourceLink=make("a","primary","▶ "+(info.isUpcoming?"Buka jadwal LIVE":archivePending?"Buka halaman sumber":"Tonton LIVE di sumber asli"));
         sourceLink.href=url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
         box.append(sourceLink);
-        if(archivePending){
-          const retry=make("button","tag","Periksa ulang arsip");
-          retry.type="button";
-          retry.addEventListener("click",()=>checkLink(url,button,{deep:true}));
-          box.append(retry);
-        }
+        const retryLabel=archivePending?"Periksa ulang arsip":info.isUpcoming?"Periksa jadwal lagi":"Periksa ulang status LIVE";
+        const retry=make("button","tag",retryLabel);
+        retry.type="button";
+        retry.addEventListener("click",()=>checkLink(url,button,{deep:true}));
+        box.append(retry);
         return;
       }
       box.replaceChildren();
