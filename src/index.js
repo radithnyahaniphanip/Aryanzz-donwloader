@@ -4783,7 +4783,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
   // Last-resort, explicitly search-only snapshot keeps Home usable when all
   // public providers and the optional Data API are unavailable. These entries
   // are never represented as verified downloads or playable server streams.
-  const emergencyPageIndex=fallbackIndex===null?0:Math.min(1,index);
+  const emergencyPageIndex=fallbackIndex===null?0:index;
   const emergencyItems=YOUTUBE_HOME_EMERGENCY_PAGES[emergencyPageIndex]||[];
   if(emergencyItems.length){
     const results=emergencyItems.map(item=>({
