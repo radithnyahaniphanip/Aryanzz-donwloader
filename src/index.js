@@ -341,7 +341,7 @@ function detectPublicLiveState(pageUrl,html){
   return {isLive:!!active,isUpcoming:!!upcoming&&!active,isLiveArchive:!!archive&&!active};
 }
 function extractPublicVideoSlideCount(html){
-  const source=String(html||"").replace(/\\u0026/gi,"&").replace(/\\u003d/gi,"=").replace(/\\\//g,"/");
+  const source=String(html||"");
   const videoBlocks=[...source.matchAll(/<video\b([^>]*)>([\s\S]*?)<\/video>/gi)];
   const videoTags=videoBlocks.length?videoBlocks:[...source.matchAll(/<video\b([^>]*?)\/?\s*>/gi)];
   const domCount=videoTags.filter(match=>/(?:\bsrc|data-src|data-url|data-video-id)\s*=|<source\b/i.test(match[0])).length;
@@ -2168,7 +2168,7 @@ function extractSocialImageCandidates(html,pageUrl,platform){
   }
   for(const raw of jsonImages)add(raw,"jsonld");
   const hasVideoMeta=!!(meta["og:video"]||meta["og:video:url"]||meta["twitter:player"]||meta["og:type"]==="video.other"||meta["og:type"]==="video")||
-    /<video\\b/i.test(String(html||""))||/"(?:playAddr|play_addr|downloadAddr|download_addr|videoUrl|video_url|video_versions|videoVersions|video_url_list)"\\s*:/i.test(String(html||""));
+    /<video\b/i.test(String(html||""))||/"(?:playAddr|play_addr|downloadAddr|download_addr|videoUrl|video_url|video_versions|videoVersions|video_url_list)"\s*:/i.test(String(html||""));
   const isTikTokPhotoRoute=platform==="tiktok"&&((()=>{try{return /\/photo\//i.test(new URL(pageUrl).pathname)}catch{return false}})()||/imagePostInfo|image_post_info|photomode-image/i.test(String(html||"")));
   if(isTikTokPhotoRoute)for(const image of extractTikTokPhotoProxyImages(html))add(image.url,"jsonld");
   const imageTags=html.match(/<img\b[^>]*>/gi)||[];
@@ -2179,7 +2179,7 @@ function extractSocialImageCandidates(html,pageUrl,platform){
     const srcset=attrs.srcset||"";for(const part of srcset.split(",")){const url=part.trim().split(/\s+/)[0];if(url)try{add(new URL(url,pageUrl).href,"html-image")}catch{}}
   }
   if(hasVideoMeta&&platform!=="pinterest"&&platform!=="reddit"&&!isTikTokPhotoRoute){
-    const explicitPhoto=/photo.?mode|image.?post|carousel|multi.?photo|gallery|photo_mode|image_post|display_url|displayImages|display_images|imageList|image_list|image_versions2|carousel_media|edge_sidecar_to_children|shortcode_media|photoList|photo_list|imagePostInfo|image_post_info|photos\\s*[:=]|slides\\s*[:=]/i.test(html);
+    const explicitPhoto=/photo.?mode|image.?post|carousel|multi.?photo|gallery|photo_mode|image_post|display_url|displayImages|display_images|imageList|image_list|image_versions2|carousel_media|edge_sidecar_to_children|shortcode_media|photoList|photo_list|imagePostInfo|image_post_info|photos\s*[:=]|slides\s*[:=]/i.test(html);
     if(!explicitPhoto)return [];
   }
   return found.slice(0,35);
