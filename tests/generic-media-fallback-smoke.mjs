@@ -40,10 +40,10 @@ assert.ok(!results.some(item=>item.url.includes("playlist.m3u8")),"HLS playlists
 assert.ok(!results.some(item=>item.url.includes("127.0.0.1")),"Private and loopback media URLs must be rejected");
 assert.ok(results.every(item=>item.url.startsWith("https://")),"Only HTTPS public media URLs may be returned");
 const photoLiveStart=source.indexOf("function detectPublicPhotoLive(html){");
-const photoLiveEnd=source.indexOf("\\nfunction genericPublicPageMediaInfo",photoLiveStart);
+const photoLiveEnd=source.indexOf("\nfunction genericPublicPageMediaInfo",photoLiveStart);
 assert.ok(photoLiveStart>=0&&photoLiveEnd>photoLiveStart,"public page Photo LIVE detector and post media classifier must exist");
 const kindSource=source.slice(photoLiveStart,photoLiveEnd)+
- "\\nglobalThis.detectPublicPhotoLive=detectPublicPhotoLive; globalThis.genericPostMediaKind=genericPostMediaKind;";
+ "\nglobalThis.detectPublicPhotoLive=detectPublicPhotoLive; globalThis.genericPostMediaKind=genericPostMediaKind;";
 const kindSandbox={};
 vm.runInNewContext(kindSource,kindSandbox);
 assert.equal(kindSandbox.detectPublicPhotoLive('{"isLivePhoto":true}'),true,"Apple-style Live Photo flags must be recognized");
