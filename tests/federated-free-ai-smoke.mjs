@@ -41,7 +41,8 @@ await assert.rejects(callExternalChat(env,"openrouter",[{role:"user",content:"Ha
 
 const allowed=allowedChatProviders(env,paidUser,paidTier);
 assert.deepEqual(allowed,["aryanzz","openai","groq","gemini","xai","openrouter"]);
-assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"openai");
+assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed,allowExternal:true}),"aryanzz","Auto mode must keep Shiro Core as the first-party default even when paid providers are configured.");
+assert.equal(selectChatProvider(env,"openai","Tolong buat kode",{allowed,allowExternal:true}),"openai","A paid account may still explicitly choose OpenAI.");
 assert.equal(selectChatProvider(env,"auto","Tolong buat kode",{allowed:["aryanzz"],allowExternal:false}),"aryanzz");
 const originalFetch=globalThis.fetch;
 const calls=[];
@@ -167,4 +168,4 @@ assert.ok(!wrangler.includes("ARYANZZ_FREE_EXTERNAL_CHAT_ENABLED"),
 for(const file of ["public/index.html","public/ai-studio.js"])
  for(const secret of ["test-groq","test-gemini","test-openrouter"])
   assert.ok(!repoFile(file).includes(secret),"No secret value may appear in published assets");
-console.log("PASS Shiro provider routing: inactive membership blocked, paid automatic fallback, Grok/xAI Responses API + native tools/citations, paid OpenRouter, authorized two-provider cross-review and public YouTube metadata.");
+console.log("PASS Shiro provider routing: inactive membership blocked, explicit paid-provider fallback, Grok/xAI Responses API + native tools/citations, paid OpenRouter, authorized two-provider cross-review and public YouTube metadata.");
