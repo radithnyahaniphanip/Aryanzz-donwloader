@@ -102,11 +102,19 @@ tap_node(query_field)
 search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE + " " + TRACK_ARTIST)
 search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
 input_text(search_query)
-adb("shell", "input", "keyevent", "66", timeout=15)
+# Press the visible in-app search button explicitly. Enter leaves the keyboard
+# open on some Android IMEs and does not reliably invoke the custom click path.
+search_button = wait_for_node(
+    text_fragment="Cari",
+    class_name="android.widget.TextView",
+    timeout=10,
+)
+tap_node(search_button)
 
-def wait_for_track_result(title, timeout=45):
+def wait_for_audius_result(title, artist, timeout=45):
     deadline = time.time() + timeout
     wanted_title = title.casefold()
+    wanted_artist = artist.casefold()
     last_root = None
     while time.time() < deadline:
         last_root = dump_ui()
@@ -117,14 +125,16 @@ def wait_for_track_result(title, timeout=45):
                 (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
                 for child in node.iter("node")
             ).casefold()
-            if wanted_title in subtree_text:
+            # Require the source label as well as title/artist so the test
+            # cannot accidentally tap the mini-player or another provider.
+            if "audius" in subtree_text and wanted_title in subtree_text and wanted_artist in subtree_text:
                 return node
         time.sleep(1)
     if last_root is not None:
-        (ARTIFACTS / "catalogue-search-ui-timeout.xml").write_text(
+        (ARTIFACTS / "audius-search-ui-timeout.xml").write_text(
             ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
         )
-    raise RuntimeError("The in-app search did not show the exact live catalogue title: " + title)
+    raise RuntimeError("The in-app search did not show the exact live Audius title/artist row: " + title + " — " + artist)
 
 def wait_for_media_playing(timeout=40):
     deadline = time.time() + timeout
@@ -140,7 +150,7 @@ def wait_for_media_playing(timeout=40):
         time.sleep(1)
     return False, last_dump
 
-catalogue_result = wait_for_track_result(TRACK_TITLE)
+catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
 with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
 tap_node(catalogue_result)
@@ -151,7 +161,7 @@ if not search_playing:
         "Selecting the verified Audius search result did not start in-app playback with an advancing MediaSession position.\n"
         + (search_session[-2500:] if search_session else "No MediaSession output")
     )
-print("PASS ARYANZZ Music in-app catalogue search: the exact live catalogue result reached PLAYING with an advancing MediaSession position.")
+print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
 # Also verify a user-selected authorized HTTPS stream can be added and played.
 home_tab = wait_for_node(text_fragment="Beranda", class_name="android.widget.TextView", timeout=15)
