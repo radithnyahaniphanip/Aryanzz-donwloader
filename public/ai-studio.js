@@ -1433,7 +1433,7 @@ async function send(){
    const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
     ". Ini hanya frame sampel pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video."+
     (referenceIntent?" Analisis mood, tempo, bahasa kamera, gerak, pencahayaan, palet warna, material, tekstur dan gaya animasi 3D. Rancang konsep yang BERBEDA: tema, karakter, properti, latar dan aksi baru, tetapi pertahankan rasa visual umum. Jangan menyalin adegan persis, karakter berhak cipta, logo, atau musik yang sudah ada. Berikan analisis ringkas lalu satu prompt produksi video baru dalam bahasa Inggris, maksimal 850 karakter, di antara penanda [VIDEO_PROMPT_START] dan [VIDEO_PROMPT_END].":"");
-   const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
+   const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread,mediaKind:"video_frames"});
    window.ARYANZZLocalMedia.clear();
    if(requestedView===viewVersion){
     threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;
