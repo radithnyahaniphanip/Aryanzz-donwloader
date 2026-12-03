@@ -197,7 +197,7 @@ async function check(browser,label,width,height,mobile){
    // request. The local FFmpeg renderer below remains a separate non-AI tool.
    let generatedVideos=0;
    await page.route("**/api/ai/wallet",async route=>route.fulfill({
-    status:200,contentType:"application/json",
+    status:200,headers:{"x-aryanzz-qa-wallet":"mocked"},contentType:"application/json",
     body:JSON.stringify({ok:true,balance:1000,membership:{tier:"starter",active:true,period:"weekly"},
       qaTestAvailable:false,
       catalog:{models:[{id:"shiro",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",unlocked:true}],
@@ -212,8 +212,9 @@ async function check(browser,label,width,height,mobile){
    // can still be in flight when the panel-open event queues this member mock.
    // Waiting only for the ready flag can observe the previous request's state.
    const mockedWalletResponse=page.waitForResponse(response=>
-    response.url().includes("/api/ai/wallet")&&response.request().method()==="GET"&&response.status()===200,
-    {timeout:15000});
+    response.url().includes("/api/ai/wallet")&&response.request().method()==="GET"&&
+    response.headers()["x-aryanzz-qa-wallet"]==="mocked",
+    {timeout:20000});
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
    await mockedWalletResponse;
    await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000"&&window.ARYANZZAiWalletReady===true,null,{timeout:10000});
