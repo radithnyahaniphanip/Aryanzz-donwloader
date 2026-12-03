@@ -1407,7 +1407,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void handleYouTubePlaybackFallback(PlaybackException error) {
-        if (controller == null || controller.getCurrentMediaItem() == null) return;
+        if (activityDestroyed || isFinishing() || isDestroyed()
+                || controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
@@ -1415,7 +1416,8 @@ public final class MainActivity extends ComponentActivity {
 
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
         toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
-        io.execute(() -> {
+        try {
+            io.execute(() -> {
             MusicTrack match = null;
             if (!"audius".equals(failedTrack.source)) {
                 try {
@@ -1458,7 +1460,8 @@ public final class MainActivity extends ComponentActivity {
 
             MusicTrack fallback = match;
             main.post(() -> {
-                if (controller == null || controller.getCurrentMediaItem() == null
+                if (activityDestroyed || isFinishing() || isDestroyed()
+                        || controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                 if (fallback == null) {
                     toast("Versi yang bisa diputar belum tersedia. ARYANZZ tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
@@ -1473,7 +1476,10 @@ public final class MainActivity extends ComponentActivity {
                 addHistory(fallback);
                 toast("Memutar versi yang cocok dari " + sourceLabel(fallback.source) + ".");
             });
-        });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            Log.w(TAG, "Playback fallback skipped because the activity is shutting down.", rejected);
+        }
     }
 
     private MusicTrack findSameTitleAudiusTrack(MusicTrack original, List<MusicTrack> candidates) {
