@@ -2005,10 +2005,16 @@ function socialNetworkPlan(selected=0){
     // Link media kind is ALWAYS detected from public-source evidence. The
     // user's playlist/audio intent is retained independently of post type.
     mediaKinds?.start(url.href);
-    // Apply a playlist's requested mode only to the exact video URL the user clicked.
-    // Do not let an old playlist intent leak into another link or automatic detection.
-    const playlistMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
-      ?pendingIntent.mode:null;
+    // Resolve the playlist handoff against the canonical URL of the clicked item.
+    // This accepts equivalent URL spellings but never transfers intent to another video.
+    let matchedMediaIntent=null;
+    if(pendingIntent&&typeof pendingIntent.url==="string"){
+      try{
+        if(new URL(pendingIntent.url,url.href).href===url.href&&["audio","video"].includes(pendingIntent.mode))
+          matchedMediaIntent=pendingIntent.mode;
+      }catch{}
+    }
+    const playlistMediaMode=matchedMediaIntent;
     const requestedMediaMode=playlistMediaMode;
     if(playlistMediaMode){
       delete window.ARYANZZMediaIntent;

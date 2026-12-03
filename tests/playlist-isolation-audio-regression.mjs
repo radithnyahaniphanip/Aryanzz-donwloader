@@ -14,7 +14,7 @@ assert.ok(playlist.includes("event.stopImmediatePropagation()"),"Intercept a pla
 assert.ok(playlist.includes("window.ARYANZZPlaylist.open(value)"));
 assert.ok(playlist.includes("window.ARYANZZMediaIntent={url:dest,mode:requested}"));
 assert.ok(playlist.includes("window.aryanzzAutoSelectPlatform"),"Use platform API even when YouTube tile paginated away");
-assert.ok(down.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&down.includes("const requestedMediaMode=playlistMediaMode;"),"Bind playlist audio mode only to the clicked video, independently from automatic source-type detection");
+assert.ok(down.includes("let matchedMediaIntent=null")&&down.includes("new URL(pendingIntent.url,url.href).href===url.href")&&down.includes("const playlistMediaMode=matchedMediaIntent")&&down.includes("const requestedMediaMode=playlistMediaMode;"),"Bind playlist audio mode to the canonical URL of the clicked video, independently from automatic source-type detection");
 assert.ok(down.includes('requestedMediaMode==="audio"'),"Audio mode must have its own empty state");
 assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-only error for audio");
 assert.ok(down.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href'),"Spotify playback opens the official in-page player");
