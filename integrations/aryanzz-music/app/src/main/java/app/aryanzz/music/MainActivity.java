@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -957,6 +958,10 @@ public final class MainActivity extends ComponentActivity {
             item.addView(more, new LinearLayout.LayoutParams(dp(32), dp(42)));
             more.setOnClickListener(v -> showTrackActionsDialog(track));
             item.setOnClickListener(v -> handleTrackTap(track, queue));
+            // Expose the complete track identity even when the second text line
+            // is clipped by the viewport; this also improves TalkBack navigation.
+            item.setContentDescription("Lagu: " + track.title + " · Artis: "
+                    + track.artist + " · Sumber: " + sourceLabel(track.source));
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
@@ -1280,7 +1285,12 @@ public final class MainActivity extends ComponentActivity {
                 showPage("search");
                 if (scroll != null) scroll.post(() -> {
                     if (autoScrollToResults && searchResultsAnchor != null) {
-                        int target = Math.max(0, searchResultsAnchor.getTop() - dp(8));
+                        Rect targetRect = new Rect();
+                        searchResultsAnchor.getDrawingRect(targetRect);
+                        // The heading is nested inside the page column, so getTop()
+                        // alone is not in ScrollView coordinates.
+                        scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect);
+                        int target = Math.max(0, targetRect.top - dp(8));
                         scroll.smoothScrollTo(0, target);
                     } else {
                         scroll.scrollTo(0, previousScrollY);
