@@ -4662,41 +4662,19 @@ async function youtubeHomeFeedUncached(request, env = {}){
     // Race the fastest known Piped instance and the known Invidious
     // fallback against YouTube browse. This avoids waiting for broad provider
     // discovery before the first usable Home page can be returned.
-    const primaryPipedAttempt = (async () => {
-      const endpoint = new URL("/search", PIPED_PUBLIC_INSTANCES[0]);
-      endpoint.searchParams.set("q", YOUTUBE_HOME_FALLBACK_QUERIES[0]);
-      endpoint.searchParams.set("filter", "videos");
-      endpoint.searchParams.set("page", "1");
-      const data = await hybridFetchJson(endpoint.href);
-      const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items
-        : Array.isArray(data?.results) ? data.results : [];
-      const results = items.map(item => {
-        const videoId = String(item?.videoId || item?.video_id || item?.id || "").match(/[A-Za-z0-9_-]{11}/)?.[0] || "";
-        let raw = String(item?.url || item?.webpage_url || item?.link || "");
-        if (raw.startsWith("/")) raw = "https://www.youtube.com" + raw;
-        if (!isYouTubeVideoUrl(raw) && videoId) raw = "https://www.youtube.com/watch?v=" + videoId;
-        const thumbnails = Array.isArray(item?.videoThumbnails) ? item.videoThumbnails
-          : Array.isArray(item?.thumbnails) ? item.thumbnails : [];
-        const thumbnail = String(item?.thumbnail || item?.thumbnail_url
-          || thumbnails.find(value => value?.quality === "high" || value?.quality === "medium")?.url
-          || thumbnails[0]?.url || (videoId ? "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg" : ""));
-        const duration = Number(item?.duration || item?.lengthSeconds || item?.length_seconds) || 0;
-        const title = String(item?.title || item?.name || "").trim().slice(0, 220);
-        if (!title || !isYouTubeVideoUrl(raw) || !thumbnail.startsWith("https://")) return null;
-        return {
-          title, url: raw, thumbnail,
-          channel: String(item?.uploaderName || item?.author || item?.uploader || item?.channel || "").slice(0, 120),
-          duration, durationSeconds: duration, kind: "video", isShort: false,
-          platform: "youtube", mediaMode: "video", verified: false, downloadable: false,
-          searchOnly: true, searchProvider: "Piped public search"
-        };
-      }).filter(item => item && isLongFormHomeItem(item)).slice(0, 30).map(normalizeYouTubeHomeItem);
+    const primaryPipedAttempt = youtubePipedHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
+      const results = (Array.isArray(fallback?.results) ? fallback.results : [])
+        .filter(item => item && typeof item.title === "string" && isYouTubeVideoUrl(item.url) && isLongFormHomeItem(item))
+        .slice(0, 30)
+        .map(normalizeYouTubeHomeItem);
       if (!results.length) throw new Error("Primary Piped Home fallback returned no long-form videos.");
       return {
-        results, continuation: "", provider: "Piped public instances",
-        fallbackUsed: true, query: YOUTUBE_HOME_FALLBACK_QUERIES[0]
+        results, continuation: "",
+        provider: fallback.provider || "Piped public instances",
+        fallbackUsed: true,
+        query: fallback.query || YOUTUBE_HOME_FALLBACK_QUERIES[0]
       };
-    })();
+    });
     const primaryInvidiousAttempt = youtubeInvidiousHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
       const results = (Array.isArray(fallback?.results) ? fallback.results : [])
         .filter(item => item && typeof item.title === "string" && isYouTubeVideoUrl(item.url) && isLongFormHomeItem(item))
@@ -4755,8 +4733,12 @@ async function youtubeHomeFeedUncached(request, env = {}){
       // topic one at a time so public mirrors are not flooded with three
       // simultaneous multi-provider fan-outs.
       for(const candidate of candidates){
-        let fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
-        let results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+        let fallback=await youtubePipedHomeSearch(candidate.query,candidate.page);
+        let results=normalizeHomeResults(fallback?.results,fallback?.provider||"Piped public instances");
+        if(!results.length){
+          fallback=await hybridYouTubeSearch(candidate.query,candidate.page);
+          results=normalizeHomeResults(fallback?.results,fallback?.provider||"YouTube public instances");
+        }
         if(!results.length){
           fallback=await youtubeInvidiousHomeSearch(candidate.query,candidate.page);
           results=normalizeHomeResults(fallback?.results,fallback?.provider||"Invidious public search");
@@ -5524,6 +5506,46 @@ async function hybridYouTubeSearch(query,page=1){
    }));
   try{return await Promise.any(attempts);}catch{return null;}
 }
+async function youtubePipedHomeSearch(query,page=1){
+  const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
+  const searchInstance=async instance=>{
+    const endpoint=new URL("/search",instance);
+    endpoint.searchParams.set("q",String(query||"").slice(0,160));
+    endpoint.searchParams.set("filter","videos");
+    endpoint.searchParams.set("page",String(requestedPage));
+    const data=await hybridFetchJson(endpoint.href);
+    const items=Array.isArray(data)?data:Array.isArray(data?.items)?data.items:Array.isArray(data?.results)?data.results:[];
+    const results=items.map(item=>{
+      const videoId=String(item?.videoId||item?.video_id||item?.id||"").match(/[A-Za-z0-9_-]{11}/)?.[0]||"";
+      let raw=String(item?.url||item?.webpage_url||item?.link||"");
+      if(raw.startsWith("/"))raw="https://www.youtube.com"+raw;
+      if(!isYouTubeVideoUrl(raw)&&videoId)raw="https://www.youtube.com/watch?v="+videoId;
+      const thumbnails=Array.isArray(item?.videoThumbnails)?item.videoThumbnails:Array.isArray(item?.thumbnails)?item.thumbnails:[];
+      const thumbnail=String(item?.thumbnail||item?.thumbnail_url
+        ||thumbnails.find(value=>value?.quality==="high"||value?.quality==="medium")?.url
+        ||thumbnails[0]?.url||(videoId?"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg":""));
+      const duration=Number(item?.duration||item?.lengthSeconds||item?.length_seconds)||0;
+      const title=String(item?.title||item?.name||"").trim().slice(0,220);
+      if(!title||!isYouTubeVideoUrl(raw)||!thumbnail.startsWith("https://"))return null;
+      return {
+        title,url:raw,thumbnail,
+        channel:String(item?.uploaderName||item?.author||item?.uploader||item?.channel||"").slice(0,120),
+        duration,durationSeconds:duration,kind:"video",isShort:false,
+        platform:"youtube",mediaMode:"video",verified:false,downloadable:false,
+        searchOnly:true,searchProvider:"Piped public search"
+      };
+    }).filter(item=>item&&isLongFormHomeItem(item)).slice(0,30).map(normalizeYouTubeHomeItem);
+    if(!results.length)throw new Error("Piped returned no long-form Home videos.");
+    return {results,query,page:requestedPage,provider:"Piped public instances"};
+  };
+  const primary=PIPED_PUBLIC_INSTANCES.slice(0,2);
+  try{return await Promise.any(primary.map(searchInstance));}catch{}
+  const discovered=await currentHybridPipedInstances();
+  const additional=[...new Set([...discovered,...PIPED_PUBLIC_INSTANCES])]
+    .filter(instance=>!primary.includes(instance)).slice(0,6);
+  try{return await Promise.any(additional.map(searchInstance));}catch{return null;}
+}
+
 async function youtubeInvidiousHomeSearch(query,page=1){
   const requestedPage=Number.isSafeInteger(page)&&page>0?Math.min(page,20):1;
   const discovered=await currentHybridInvidiousSearchInstances();
