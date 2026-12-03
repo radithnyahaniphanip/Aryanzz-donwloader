@@ -1756,17 +1756,17 @@ public final class MainActivity extends ComponentActivity {
                 ? sourceLabel(track.source) : track.provider;
         StringBuilder details = new StringBuilder();
         details.append("Katalog: ").append(provider);
-        details.append("\\nArtis: ").append(track.artist);
+        details.append("\nArtis: ").append(track.artist);
         if (track.album != null && !track.album.isEmpty()) {
-            details.append("\\nAlbum: ").append(track.album);
+            details.append("\nAlbum: ").append(track.album);
         }
         if (track.durationMs > 0) {
-            details.append("\\nDurasi: ").append(formatDuration(track.durationMs));
+            details.append("\nDurasi: ").append(formatDuration(track.durationMs));
         }
         if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
-            details.append("\\n\\nTautan referensi: ").append(track.sourceUrl);
+            details.append("\n\nTautan referensi: ").append(track.sourceUrl);
         }
-        details.append("\\n\\nPemutaran ARYANZZ Music dilakukan di dalam aplikasi. Jika sumber hanya menyediakan katalog tanpa audio, lagu tidak akan dialihkan ke YouTube Music, Apple Music, atau browser.");
+        details.append("\n\nPemutaran ARYANZZ Music dilakukan di dalam aplikasi. Jika sumber hanya menyediakan katalog tanpa audio, lagu tidak akan dialihkan ke YouTube Music, Apple Music, atau browser.");
         new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
