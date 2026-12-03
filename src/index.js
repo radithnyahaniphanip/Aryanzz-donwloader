@@ -4427,6 +4427,65 @@ const YOUTUBE_HOME_DATA_API_PREFIX = "aryanzz-youtube-data-api:";
 const YOUTUBE_HOME_DATA_API_CACHE_SECONDS = 3600;
 const YOUTUBE_HOME_TRENDING_CATEGORIES = ["", "1", "10", "17", "20", "22", "23", "24", "25", "26", "27", "28"];
 
+const YOUTUBE_HOME_EMERGENCY_PAGES = [
+  [
+    { id: "_cPkFFunDf0", title: "Super Cool Shark - Maneater Full Gameplay - Episode 1", channel: "Ryan beyond Sky", duration: 1339 },
+    { id: "_PTX_a1UzTU", title: "Civilization 5 Brave New World Gameplay: Indonesia Playthrough Episode 1: Another Brave New World", channel: "Starsnipe - Daily Videos", duration: 989 },
+    { id: "cm4jADzP3iA", title: "Bus Simulator Indonesia Gameplay | Unfinished | EP 01 | Gameplay Only", channel: "Gameplay Only", duration: 1162 },
+    { id: "YDNs_sPEcJc", title: "GTA 6 Gameplay Walkthrough Part 1 FULL GAME [4K PS5 PRO] - No Commentary", channel: "MKIceAndFire", duration: 15656 },
+    { id: "3QB_EvI5YM0", title: "TEKKEN 8 Story Gameplay Episode FULL GAME - Subtitle Indonesia", channel: "Gimoi", duration: 9568 },
+    { id: "AtVOin0Q5tI", title: "MANDY HOUSE TOUR | GTA 6 Part 1", channel: "VianoGaming", duration: 3620 },
+    { id: "vMkMqupxUb4", title: "Apex MAKO Vs Mr Sharky - ManEater Full Gameplay Indonesia - episode 4 - Kecepatan Sultan", channel: "Ryan beyond Sky", duration: 2883 },
+    { id: "KI7oipahe8Q", title: "Civilization 5 Brave New World Gameplay: Indonesia Playthrough Episode 45: Domination Victory", channel: "Starsnipe - Daily Videos", duration: 1071 }
+  ],
+  [
+    { id: "PG6Y6UG3p6M", title: "FINAL FANTASY VII REBIRTH Story Gameplay Episode 1 - Subtitle Indonesia", channel: "Gimoi", duration: 5016 },
+    { id: "68DAKMT-Kpo", title: "Apex Hammerhead Vs Mr Sharky - ManEater Full Gameplay Indonesia - episode 6 - Hiu kepala Besar !!", channel: "Ryan beyond Sky", duration: 3047 },
+    { id: "oXQ-V8Irw5s", title: "Civilization 5 Brave New World Gameplay: Indonesia Playthrough Episode 33: Bombarding Beijing", channel: "Starsnipe - Daily Videos", duration: 849 },
+    { id: "w2F7Yn4voTU", title: "Civilization 5 Brave New World Gameplay: Indonesia Playthrough Episode 8: Settling a New City", channel: "Starsnipe - Daily Videos", duration: 891 },
+    { id: "QQV-0OUGxGs", title: "Whatever You Steal in GTA 6, You Keep!", channel: "MrBeast Gaming", duration: 1286 },
+    { id: "xZWEBFRH3BU", title: "Civilization 5 Brave New World Gameplay: Indonesia Playthrough Episode 23: Building up my Navy", channel: "Starsnipe - Daily Videos", duration: 812 },
+    { id: "QqKVrRgSuZ4", title: "Civilization 5 Brave New World Gameplay: Indonesia Playthrough Episode 24: Oil", channel: "Starsnipe - Daily Videos", duration: 843 },
+    { id: "45r3OyaxvFE", title: "GTA VI SIAP TAMAT 100%.... GTA 6 GAMEPLAY #1", channel: "Windah Basudara", duration: 14632 }
+  ]
+];
+
+function youtubeHomeEmergencySnapshot(pageIndex = 0) {
+  if (!Number.isSafeInteger(pageIndex) || pageIndex < 0) return null;
+  const emergencyItems = YOUTUBE_HOME_EMERGENCY_PAGES[pageIndex] || [];
+  if (!emergencyItems.length) return null;
+  const results = emergencyItems.map(item => ({
+    id: item.id,
+    title: item.title,
+    url: "https://www.youtube.com/watch?v=" + item.id,
+    thumbnail: "https://i.ytimg.com/vi/" + item.id + "/hqdefault.jpg",
+    channel: item.channel,
+    duration: item.duration,
+    durationSeconds: item.duration,
+    kind: "video",
+    isShort: false,
+    platform: "youtube",
+    mediaMode: "video",
+    verified: false,
+    downloadable: false,
+    searchOnly: true,
+    searchProvider: "Public YouTube search snapshot"
+  }));
+  const nextIndex = pageIndex + 1;
+  const next = nextIndex < YOUTUBE_HOME_EMERGENCY_PAGES.length
+    ? YOUTUBE_HOME_FALLBACK_PREFIX + nextIndex + ":1" : null;
+  return json({
+    ok: true,
+    results,
+    continuation: next,
+    hasMore: Boolean(next),
+    provider: "Public YouTube emergency snapshot",
+    fallbackUsed: true,
+    query: "Long-form recommendations",
+    updatedAt: new Date().toISOString()
+  });
+}
+
 function youtubeDataApiFailureDiagnostic(stage, status, data) {
   const reason = String(data?.error?.errors?.[0]?.reason || data?.error?.status || "provider_error")
     .toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
@@ -4756,6 +4815,7 @@ async function youtubeHomeFeedUncached(request, env = {}){
   const dataApiPageIndex=fallbackIndex===null?(continuation?1:0):Math.min(index+3,YOUTUBE_HOME_TRENDING_CATEGORIES.length-1);
   const dataApiFallback=await youtubeDataApiHomeFeed(env,dataApiPageIndex,requestUrl.origin);
   if(dataApiFallback?.ok===true)return json(dataApiFallback);
+
   return json({
     ok:false,error:"Feed YouTube sedang tidak tersedia. Coba muat ulang sebentar lagi.",
     retryable:true,
@@ -4807,6 +4867,24 @@ export async function youtubeHomeFeed(request, env = {}) {
         return new Response(stale.body, { status: 200, headers });
       }
     } catch {}
+  }
+
+  // Prefer a recent last-known-good page above the emergency snapshot. Only
+  // use this static, search-only fallback after live providers, Data API and
+  // stale cache have all failed.
+  if (response.status === 502) {
+    let emergencyPageIndex = 0;
+    if (continuation.startsWith(YOUTUBE_HOME_FALLBACK_PREFIX)) {
+      const rawIndex = continuation.slice(YOUTUBE_HOME_FALLBACK_PREFIX.length).split(":")[0] || "";
+      const parsedIndex = Number(rawIndex);
+      if (/^\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex;
+    } else if (continuation.startsWith(YOUTUBE_HOME_DATA_API_PREFIX)) {
+      const rawIndex = continuation.slice(YOUTUBE_HOME_DATA_API_PREFIX.length);
+      const parsedIndex = Number(rawIndex);
+      if (/^\d+$/.test(rawIndex) && Number.isSafeInteger(parsedIndex)) emergencyPageIndex = parsedIndex === 0 ? 0 : 1;
+    }
+    const emergency = youtubeHomeEmergencySnapshot(emergencyPageIndex);
+    if (emergency) return emergency;
   }
 
   if (cache && cacheKey && response.status === 200) {
