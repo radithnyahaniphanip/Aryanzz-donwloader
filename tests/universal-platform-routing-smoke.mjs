@@ -49,6 +49,22 @@ try{
   assert.ok(imageData.images.every(item=>item.previewUrl.includes("/api/social-image-file")));
   assert.ok(imageData.images.every(item=>item.downloadUrl.includes("/api/social-image-file")));
 
+  responseHtml=[
+    "<html><head><title>One Flickr photo with size variants</title>",
+    '<meta property="og:image" content="https://live.staticflickr.com/1/single.jpg?width=320">',
+    "</head><body>",
+    '<img width="1280" height="960" src="https://live.staticflickr.com/1/single.jpg?width=1280">',
+    '<img srcset="https://live.staticflickr.com/1/single.jpg?width=640 640w, https://live.staticflickr.com/1/single.jpg?width=1920 1920w">',
+    "</body></html>"
+  ].join("");
+  const variantsEndpoint=new URL("https://aryanzz.example/api/image/extract");
+  variantsEndpoint.searchParams.set("url",galleryUrl);
+  const variantsResponse=await worker.fetch(new Request(variantsEndpoint.href),{});
+  const variantsData=await variantsResponse.json();
+  assert.equal(variantsResponse.status,200);
+  assert.equal(variantsData.images.length,1,
+    "Different image sizes/quality variants of one photo must not become a fake photo carousel");
+
   responseHtml=videoHtml;
   const infoResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
     method:"POST",
