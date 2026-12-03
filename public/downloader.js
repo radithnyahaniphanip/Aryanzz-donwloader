@@ -2217,13 +2217,10 @@ function socialNetworkPlan(selected=0){
       // when the source explicitly marks the post as an archived live recording.
       const activeLiveWithoutArchive=info?.isLive===true&&info?.isLiveArchive!==true;
       if(activeLiveWithoutArchive&&Array.isArray(info.formats)){
-        const safeFormats=info.formats.filter(item=>{
-          const video=item?.mode==="video"||item?.type==="video"||
-            /^video\\//i.test(String(item?.mimeType||item?.mime_type||""))||
-            ["mp4","m4v","webm","mov","m3u8","mpd"].includes(String(item?.ext||"").toLowerCase());
-          return !video;
-        });
-        info={...info,formats:safeFormats,providerReady:safeFormats.some(item=>item?.downloadUrl),liveDownloadBlocked:true};
+        // Active streams may expose HLS/DASH video and audio tracks. They are
+        // playback sources, not finished MP4/MP3 files; keep them out of the
+        // download list until the platform publishes a replay/archive.
+        info={...info,formats:[],providerReady:false,liveDownloadBlocked:true};
       }
       // Mode Cepat is adaptive: if a provider returns only metadata, an embed-only
       // response, or no usable stream, automatically escalate to the full cascade.
