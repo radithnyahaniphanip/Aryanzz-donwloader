@@ -8,11 +8,16 @@ const sendButton=document.getElementById("worldChatSend");
 const refreshButton=document.getElementById("worldChatRefresh");
 const status=document.getElementById("worldChatStatus");
 const balanceLabel=document.getElementById("worldChatBalance");
+const onlineLabel=document.getElementById("worldChatOnline");
 if(!feed||!form||!input||!sendButton||!status||!balanceLabel)return;
 const known=new Set();
 let ownUserId="",poller=null,loading=false,sending=false,firstLoad=true;
 const COST=5;
 function say(message,bad=false){status.textContent=String(message||"");status.classList.toggle("is-error",!!bad);}
+function updateOnlineCount(value){
+ const count=Math.max(0,Math.floor(Number(value)||0));
+ if(onlineLabel)onlineLabel.textContent="Pemain aktif 5 mnt: "+count.toLocaleString("id-ID");
+}
 function updateBalance(value){
  const balance=Number(value);
  if(!Number.isFinite(balance))return;
@@ -49,7 +54,10 @@ function appendMessage(message){
  const time=document.createElement("time");
  time.dateTime=new Date(Number(message.createdAt)||Date.now()).toISOString();
  time.textContent=timeLabel(message.createdAt);
- meta.append(name,time);
+ const tag=document.createElement("span");
+ tag.className="ary-world-chat-player-tag";
+ tag.textContent=own?"YOU":"PLAYER";
+ meta.append(name,tag,time);
  const bubble=document.createElement("p");
  bubble.className="ary-world-chat-bubble";
  bubble.textContent=String(message.message||"").slice(0,500);
@@ -78,6 +86,7 @@ async function load(){
   ownUserId=String(data.ownUserId||ownUserId);
   for(const message of Array.isArray(data.messages)?data.messages:[])appendMessage(message);
   updateBalance(data.balance);
+  updateOnlineCount(data.activePlayers);
   if(firstLoad&&!known.size){const empty=document.createElement("p");empty.className="ary-world-chat-empty";empty.textContent="Belum ada pesan. Mulai percakapan dunia pertama!";feed.replaceChildren(empty);}
   firstLoad=false;
   if(data.messages?.length)say("Pesan diperbarui otomatis. Semua pengguna dapat ikut membalas.");
