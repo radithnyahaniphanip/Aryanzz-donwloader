@@ -1421,7 +1421,7 @@ async function send(){
  progress?.start();
  prompt.value="";
  try{
-  if(localMedia&&nativeMediaMime(localMedia)&&!videoReferenceIntent){
+  if(localMedia&&nativeMediaMime(localMedia)&&localMedia.kind!=="video"){
    const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread});
    window.ARYANZZLocalMedia.clear();
    if(requestedView===viewVersion){threadId=data.threadId;rememberThread(threadId);lastAnswer=data.message.content;pending.setMessageId?.(data.userMessageId,data.threadId);stopThinking();const card=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);revealReply(card);updateCredits(data.credits);note("Analisis media Gemini selesai · file asli tidak disimpan dalam riwayat.");}
