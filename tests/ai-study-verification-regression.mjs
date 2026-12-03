@@ -34,8 +34,12 @@ assert.equal(selectChatProvider(env,"auto","buat soal aljabar matematika",{allow
 assert.equal(selectChatProvider(env,"auto","penjelasan fisika Newton",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","jelaskan model ARYANZZ fungsi dan manfaatnya",{allowed:authorized}),"aryanzz");
 assert.equal(selectChatProvider(env,"auto","apa kabar?",{allowed:authorized}),"aryanzz");
-assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"gemini",
- "Free accounts do not use OpenAI without entitlement");
+assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"aryanzz",
+ "Shiro Core remains the first-party auto provider even when Gemini is also available.");
+assert.equal(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["gemini"]}),null,
+ "Auto mode must not silently switch to a third-party provider when Shiro Core is unavailable.");
+assert.notEqual(selectChatProvider(env,"auto","buat soal aljabar",{allowed:["aryanzz","gemini"]}),"openai",
+ "Free accounts do not use OpenAI without entitlement.");
 const short=aryanzzSelfKnowledge("Jelaskan fungsi dan manfaat model ARYANZZ");
 assert.ok(short.length<1900);
 assert.match(short,/Jika pengguna bertanya tentang kemampuan, jelaskan fitur publik/i);
