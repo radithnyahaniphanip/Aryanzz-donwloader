@@ -107,7 +107,11 @@ assert.ok(requests.some(r=>r.path==="/api/search"&&r.body.query==="DJ TABOLA BAL
 const job=requests.find(r=>r.path==="/api/scrapr/youtube/audio/jobs");
 assert.equal(job.body.videoId,goodId,"Selected candidate ID must reach the actual MP3 job backend");
 assert.equal(job.body.bitrate,192);
-assert.equal(downloads.length,1,"Ready MP3 file must trigger Chrome's audio download");
+const highRateOk=await ctrl.downloadMatchingTrack({title:"DJ TABOLA BALE",artist:"",platform:"youtube"},button,status,320);
+assert.equal(highRateOk,true,"320 kbps MP3 must be accepted by the in-app audio job");
+const highRateJob=requests.filter(r=>r.path==="/api/scrapr/youtube/audio/jobs").at(-1);
+assert.equal(highRateJob.body.bitrate,320,"320 kbps must reach the MP3 backend without being silently downgraded");
+assert.equal(downloads.length,2,"Ready MP3 files must trigger Chrome's audio download");
 assert.ok(downloads[0].href.endsWith("/file")&&downloads[0].download.endsWith(".mp3"));
 assert.equal(button.disabled,false);
 const multi=ctrl.selectMatchingTrack(twoCopies,"DJ TABOLA BALE","");
@@ -127,7 +131,7 @@ const option=choiceList.children.find(child=>child.tag==="button");
 assert.ok(option?.handlers.click,"Candidate choice should be an actionable MP3 download button");
 option.click();
 await new Promise(resolve=>setTimeout(resolve,25));
-assert.equal(downloads.length,2,"Selecting a song in the same card must create an MP3 download");
+assert.equal(downloads.length,3,"Selecting a song in the same card must create an MP3 download");
 assert.ok(requests.filter(req=>req.path==="/api/scrapr/youtube/audio/jobs").length>=2);
 assert.ok(stylesheet.includes(".ary-audio-inline-choices .ary-audio-candidate"),"Audio choices must fit phone screens");
 const spotifyStart=page.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
@@ -154,6 +158,12 @@ const inlineFrame=playerHost.children[0].children[1].children[0];
 assert.ok(inlineFrame.src.includes("youtube-nocookie.com/embed/"+goodId),"Clicking Putar di sini opens the official player in-page");
 assert.ok(inlineFrame.allow.includes("autoplay"),"The official player is allowed to start after a user click");
 assert.equal(ctrl.mountInlinePlayer({children:[],append(){}}, "javascript:alert(1)"),false,"Unsafe player URLs are rejected");
+assert.ok(titleSearch.includes("function handoffSearchResult")&&titleSearch.includes('handoffSearchResult(item,"audio")')&&
+ titleSearch.includes('handoffSearchResult(item,searchType?.value==="audio"?"audio":"video")'),
+ "Selecting a title-search result must preserve its audio/video intent in the in-app downloader");
+assert.ok(page.includes("inspectServerMp4")&&page.includes("downloadServerMp4")&&
+ page.includes("/api/scrapr/youtube/mp4/qualities?id="),
+ "YouTube MP4 fallback must check real server formats and stream a validated job file to Chrome");
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title-search audio results mount the in-page player");
 assert.ok(titleSearch.includes('if(kind==="audio"){') && titleSearch.includes("Tidak ada pengalihan ke situs lain"),
  "Audio title-search empty states must stay inside ARYANZZ");
