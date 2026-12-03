@@ -2969,7 +2969,7 @@ function socialNetworkPlan(selected=0){
         ?[...new Set(info.railwayMp4.heights.map(Number).filter(height=>[360,480,720,1080,1440,2160,4320].includes(height)&&height<=(premiumResolutions?4320:1080)))].sort((a,b)=>a-b):[];
       if(isYouTube){
         const sourceReady=!!info.providerReady||railwayMp4Heights.length>0;
-        const providerMessage=info.providerReady?"Sumber tersedia":railwayMp4Heights.length?"Sumber MP4 tersedia · kualitas asli terverifikasi":info.providerMessage||info.railwayMp4Error||"Sumber sedang sibuk.";
+        const providerMessage=info.providerReady?"Sumber tersedia":railwayMp4Heights.length?"Sumber MP4 tersedia · kualitas asli terverifikasi":info.railwayMp4Error||info.providerMessage||"Sumber sedang sibuk.";
         const providerNote=make("p",sourceReady?"youtube-provider-state":"youtube-provider-state is-offline",String(providerMessage).slice(0,240));
         box.append(providerNote);
       }
