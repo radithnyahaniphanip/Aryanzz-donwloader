@@ -12,7 +12,7 @@ assert.ok(worker.includes('code:"MP4_UPSTREAM_NON_JSON"'));
 assert.ok(worker.includes('upstreamStatus:response.status'));
 assert.ok(worker.includes('const payload=(await response.text()).slice(0,12000)'));
 assert.ok(!worker.includes('error:"Respons MP4 server tidak valid."'));
-assert.ok(ui.includes("requestRailwayYoutubeMp4Qualities")&&ui.includes("downloadYoutubeMp4Server")&&
+assert.ok(ui.includes("requestYoutubeMp4Qualities")&&ui.includes("downloadYoutubeMp4Server")&&
  ui.includes("/api/scrapr/youtube/mp4/jobs")&&!ui.includes("scrapr-node-production.up.railway.app")&&
  !ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("Railway"),
  "Public downloader uses the same-origin MP4 job API without showing a separate backend option or infrastructure label");
