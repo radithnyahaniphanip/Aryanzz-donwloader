@@ -525,6 +525,22 @@ function handoffSearchResult(item,kind="video"){
  $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
  return true;
 }
+async function createSearchMp3(item,button,feedback,targetPlatform){
+ let ready=false;
+ try{
+  ready=await window.ARYANZZAudioMP3?.downloadSmart?.({
+   url:item.url,title:item.title,platform:targetPlatform
+  },button,feedback,192)===true;
+ }catch(error){
+  if(feedback)feedback.textContent="Pembuatan MP3 belum berhasil: "+String(error?.message||error).slice(0,120);
+ }
+ if(ready)return true;
+ if(targetPlatform!=="spotify"){
+  if(feedback)feedback.textContent="Mesin MP3 langsung belum mendapatkan file. ARYANZZ sedang memeriksa jalur audio asli dari sumber yang sama…";
+  handoffSearchResult(item,"audio");
+ }
+ return false;
+}
 async function saveVerifiedSearchMp3(item,button,feedback){
  const previous=button.textContent;
  button.disabled=true;button.textContent="Memvalidasi MP3…";
@@ -621,9 +637,7 @@ if(searchType?.value==="audio"){
   if(verifiedMp3){
    void saveVerifiedSearchMp3(item,action,feedback);return;
   }
-  void window.ARYANZZAudioMP3?.downloadSmart?.({
-   url:item.url,title:item.title,platform:targetPlatform
-  },action,feedback,192);
+  void createSearchMp3(item,action,feedback,targetPlatform);
  });
  else if(needsSourceCheck)action.addEventListener("click",()=>{
   handoffSearchResult(item,"audio");
