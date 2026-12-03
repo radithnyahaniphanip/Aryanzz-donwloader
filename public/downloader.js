@@ -2090,15 +2090,12 @@ function socialNetworkPlan(selected=0){
       const isSocialImagePostRoute=!isDirectMediaUrl&&/\/(?:p|post|posts|status|pin|photo|photos|image|images|album|gallery|share)\//i.test(url.pathname);
       const isThreadsPlatform=!isDirectMediaUrl&&selectedPlatform==="threads";
       const isImageCapable=!!catalogPlatform?.mediaModes?.includes("image");
-      // Any catalogue platform that declares image support must enter the
-      // image-extraction branch. Avoid a short allow-list that excludes Flickr,
-      // Bluesky, Tumblr, VK, Telegram, cloud albums and other catalogue entries.
+      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.length&&catalogPlatform.mediaModes.length===1&&catalogPlatform.mediaModes[0]==="audio";
+      // Paste-link analysis is media-type agnostic: every public non-audio
+      // platform gets the image/gallery branch, even when its catalog entry is
+      // primarily video-focused or the URL uses an unfamiliar share path.
       const isPhotoSocial=isImageCapable;
-      const shouldTryImageExtraction=!isDirectMediaUrl&&(
-        isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||
-        isSocialImagePostRoute&&isImageCapable||
-        isImageCapable&&selectedPlatform!=="soundcloud"
-      );
+      const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!isYouTube||isYouTubePhotoPost);
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
       // Share-link resolution and image extraction may require multiple upstream requests.
       // Do not cancel those requests earlier than the backend's own fallback budget.
@@ -2238,14 +2235,16 @@ function socialNetworkPlan(selected=0){
       // Wait for both branches so a valid MP4 never hides the attached photo gallery.
       const providerSignalsPhotos=["mixed-video-photo","photo-carousel","photo"].includes(String(info?.contentKind||""))||
        (Array.isArray(info?.mediaKinds)&&info.mediaKinds.includes("photo"));
-      const imageNeedsWait=shouldTryImageExtraction&&(
-       !hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isTikTokShortLink||
-       isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute||providerSignalsPhotos
-      );
-      // Some canonical short URLs resolve to a mixed-media post only after
-      // video metadata arrives. Start the photo branch when evidence requires.
-      const imageResult=imageNeedsWait?await imageExtractionPromise:
-       !shouldTryImageExtraction&&providerSignalsPhotos?await requestImageExtraction():null;
+      const imageNeedsWait=shouldTryImageExtraction;
+      const explicitImageRoute=isThreadsPlatform||isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||
+        isPhotoRoute||isSocialImagePostRoute||providerSignalsPhotos;
+      // Mixed-media posts can expose an MP4 first and hide their attached
+      // gallery in a separate hydration payload. Give every platform a short
+      // parallel image check; explicit photo/slide routes get the full budget.
+      const imageWait=imageNeedsWait&&hasVideoFormat&&!explicitImageRoute
+        ?Promise.race([imageExtractionPromise,new Promise(resolve=>setTimeout(()=>resolve(null),fast?2600:4800))])
+        :imageExtractionPromise;
+      const imageResult=imageNeedsWait?await imageWait:null;
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
@@ -2260,6 +2259,7 @@ function socialNetworkPlan(selected=0){
         (item?.downloadUrl||item?.previewUrl||item?.verified===true));
        const evidence={
         info,video:playableVideo,photos:verifiedPhotoCount,
+        photoMode:isTikTokPhotoPost||info?.isPhotoMode===true||/\\/photo\\//i.test(String(info?.canonicalUrl||"")),
         recognizedVideo:isYouTube&&!isYouTubePhotoPost&&
           /^[A-Za-z0-9_-]{11}$/.test(String(
             url.hostname.toLowerCase().includes("youtu.be")?
