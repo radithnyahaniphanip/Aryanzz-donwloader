@@ -58,6 +58,6 @@ assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
  "The image branch must run even when the provider also returns a video");
 assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:null"),
  "Mixed-media links must await the bounded gallery result started in parallel with video metadata");
-assert.ok(downloader.includes("String(info?.canonicalUrl||"").toLowerCase().includes("/photo/")||String(imageData?.sourceUrl||"").toLowerCase().includes("/photo/")"),"TikTok Photo Mode must remain detectable after a short link resolves to its canonical photo URL");
+assert.ok(downloader.includes('String(info?.canonicalUrl||"").toLowerCase().includes("/photo/")||String(imageData?.sourceUrl||"").toLowerCase().includes("/photo/")'),"TikTok Photo Mode must remain detectable after a short link resolves to its canonical photo URL");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");
