@@ -148,8 +148,10 @@ assert.ok(docker.includes("yt-dlp")&&docker.includes("ffmpeg")&&docker.includes(
 assert.ok(worker.includes("handleScraprYoutubeMp4")&&worker.includes('stream=matched[2]==="file"'));
 assert.ok(worker.includes("response.body,{status:response.status"),"Cloudflare should stream file responses, not buffer whole HD MP4");
 assert.ok(worker.includes("YOUTUBE_HD_BUCKETS"),"Rate-limit public metadata and job creation");
-assert.ok(!client.includes("addRailwayYoutubeMp4Panel")&&!client.includes("/api/scrapr/youtube/mp4/")&&!client.includes("Railway"),
-  "The public downloader must not expose a Railway MP4 route or label");
+assert.ok(client.includes("requestRailwayYoutubeMp4Qualities")&&client.includes("downloadYoutubeMp4Server")&&
+  client.includes("/api/scrapr/youtube/mp4/qualities?id=")&&client.includes("/api/scrapr/youtube/mp4/jobs")&&
+  !client.includes("scrapr-node-production.up.railway.app")&&!client.includes("addRailwayYoutubeMp4Panel")&&!client.includes("Railway"),
+  "The downloader uses the same-origin MP4 job proxy without exposing the backend host or a separate server panel");
 assert.ok(mp4Service.includes('conversion:"remux"') && mp4Service.includes('conversion:"recode"') &&
   mp4Service.includes('["--recode-video","mp4"]') && mp4Service.includes('timeout:210000'),
   "MP4 jobs must try exact-height remux first and then FFmpeg MP4 recoding for incompatible high-resolution codecs");
