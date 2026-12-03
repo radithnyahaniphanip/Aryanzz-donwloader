@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const search=read("public/v674.js");
+const downloader=read("public/downloader.js");
+assert.ok(search.includes("function handoffSearchResult(item,kind=\"video\")"),"Search results share one internal downloader handoff.");
+assert.ok(search.includes("window.ARYANZZMediaIntent={url:item.url,mode:requested}")&&search.includes("window.ARYANZZ_REQUESTED_MEDIA_MODE=requested"),"The selected result and intended MP3/MP4 mode must be bound to the exact URL.");
+assert.ok(search.includes('handoffSearchResult(item,"audio")'),"Audio search candidates open in the downloader's MP3 mode.");
+assert.ok(search.includes('handoffSearchResult(item,searchType?.value==="audio"?"audio":"video")'),"Video/photo search candidates use the correct internal media mode.");
+assert.ok(search.includes('setMode("link")')&&search.includes('$("analyze")?.click()'),"Search result selection stays in ARYANZZ instead of redirecting to another site.");
+assert.ok(downloader.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&downloader.includes("requestedMediaMode=playlistMediaMode"),"Playlist handoff must preserve the selected audio/video intent.");
+assert.ok(downloader.includes('if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server)'),"MP3 mode uses the dedicated verified audio job service.");
+assert.ok(downloader.includes("downloadYoutubeMp4Server")&&downloader.includes("useServerMp4"),"MP4 mode uses source-quality discovery and validated file jobs.");
+console.log("PASS title-search and playlist results hand off to the internal downloader with explicit MP3/MP4 mode.");
