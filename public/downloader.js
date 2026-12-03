@@ -378,7 +378,7 @@
     return data;
   }
   function safeFilename(value,fallback){
-          .replace(/[/:*?"<>|]/g," ").replace(/\s+/g," ").trim().replace(/[\u0000-\u001f]/g," ").slice(0,78)||"aryanzz-video";
+    const clean=String(value||fallback||"aryanzz-media.bin").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").replace(/\s+/g," ").trim().slice(0,140);
     return clean||fallback||"aryanzz-media.bin";
   }
   function responseFilename(header){
