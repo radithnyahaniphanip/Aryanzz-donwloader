@@ -2700,7 +2700,7 @@ function socialNetworkPlan(selected=0){
             ?"Siaran belum dimulai. Buka halaman resmi sumber untuk melihat jadwal atau hitung mundur."
             :"Siaran sudah selesai, tetapi sumber belum menyediakan file replay yang dapat diverifikasi. Periksa ulang setelah arsip tersedia.";
         box.append(make("p","warning",explanation));
-        const sourceLink=make("a","primary","▶ "+(info.isUpcoming?"Buka jadwal LIVE":"Tonton LIVE di sumber asli"));
+        const sourceLink=make("a","primary","▶ "+(info.isUpcoming?"Buka jadwal LIVE":archivePending?"Buka halaman sumber":"Tonton LIVE di sumber asli"));
         sourceLink.href=url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
         box.append(sourceLink);
         if(archivePending){
