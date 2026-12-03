@@ -4659,31 +4659,64 @@ async function youtubeHomeFeedUncached(request, env = {}){
         provider:"YouTube public home feed"
       };
     });
-    // Start public Piped/Invidious search alongside official browse clients.
-    // The Piped fallback is usually faster than waiting for YouTube's browse
-    // endpoint to time out, so a cold Home feed can still return promptly.
-    const primaryHybridAttempt = hybridYouTubeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
+    // Race the fastest known Piped instance and the known Invidious
+    // fallback against YouTube browse. This avoids waiting for broad provider
+    // discovery before the first usable Home page can be returned.
+    const primaryPipedAttempt = (async () => {
+      const endpoint = new URL("/search", PIPED_PUBLIC_INSTANCES[0]);
+      endpoint.searchParams.set("q", YOUTUBE_HOME_FALLBACK_QUERIES[0]);
+      endpoint.searchParams.set("filter", "videos");
+      endpoint.searchParams.set("page", "1");
+      const data = await hybridFetchJson(endpoint.href);
+      const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items
+        : Array.isArray(data?.results) ? data.results : [];
+      const results = items.map(item => {
+        const videoId = String(item?.videoId || item?.video_id || item?.id || "").match(/[A-Za-z0-9_-]{11}/)?.[0] || "";
+        let raw = String(item?.url || item?.webpage_url || item?.link || "");
+        if (raw.startsWith("/")) raw = "https://www.youtube.com" + raw;
+        if (!isYouTubeVideoUrl(raw) && videoId) raw = "https://www.youtube.com/watch?v=" + videoId;
+        const thumbnails = Array.isArray(item?.videoThumbnails) ? item.videoThumbnails
+          : Array.isArray(item?.thumbnails) ? item.thumbnails : [];
+        const thumbnail = String(item?.thumbnail || item?.thumbnail_url
+          || thumbnails.find(value => value?.quality === "high" || value?.quality === "medium")?.url
+          || thumbnails[0]?.url || (videoId ? "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg" : ""));
+        const duration = Number(item?.duration || item?.lengthSeconds || item?.length_seconds) || 0;
+        const title = String(item?.title || item?.name || "").trim().slice(0, 220);
+        if (!title || !isYouTubeVideoUrl(raw) || !thumbnail.startsWith("https://")) return null;
+        return {
+          title, url: raw, thumbnail,
+          channel: String(item?.uploaderName || item?.author || item?.uploader || item?.channel || "").slice(0, 120),
+          duration, durationSeconds: duration, kind: "video", isShort: false,
+          platform: "youtube", mediaMode: "video", verified: false, downloadable: false,
+          searchOnly: true, searchProvider: "Piped public search"
+        };
+      }).filter(item => item && isLongFormHomeItem(item)).slice(0, 30).map(normalizeYouTubeHomeItem);
+      if (!results.length) throw new Error("Primary Piped Home fallback returned no long-form videos.");
+      return {
+        results, continuation: "", provider: "Piped public search",
+        fallbackUsed: true, query: YOUTUBE_HOME_FALLBACK_QUERIES[0]
+      };
+    })();
+    const primaryInvidiousAttempt = youtubeInvidiousHomeSearch(YOUTUBE_HOME_FALLBACK_QUERIES[0], 1).then(fallback => {
       const results = (Array.isArray(fallback?.results) ? fallback.results : [])
         .filter(item => item && typeof item.title === "string" && isYouTubeVideoUrl(item.url) && isLongFormHomeItem(item))
         .slice(0, 30)
         .map(normalizeYouTubeHomeItem);
-      if (!results.length) throw new Error("Primary public Home fallback returned no long-form videos.");
+      if (!results.length) throw new Error("Primary Invidious Home fallback returned no long-form videos.");
       return {
-        results,
-        continuation: "",
-        provider: fallback.provider || "YouTube public search",
+        results, continuation: "",
+        provider: fallback.provider || "Invidious public search",
         fallbackUsed: true,
         query: fallback.query || YOUTUBE_HOME_FALLBACK_QUERIES[0]
       };
     });
     try {
-      const result = await Promise.any([...attempts, primaryHybridAttempt]);
+      const result = await Promise.any([...attempts, primaryPipedAttempt, primaryInvidiousAttempt]);
       const continuationToken = result.fallbackUsed
         ? YOUTUBE_HOME_FALLBACK_PREFIX + "1:1"
         : result.continuation || "";
       return json({
-        ok: true,
-        results: result.results,
+        ok: true, results: result.results,
         continuation: continuationToken || null,
         hasMore: Boolean(continuationToken),
         provider: result.provider || "YouTube public home feed",
