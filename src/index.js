@@ -341,10 +341,10 @@ function detectPublicLiveState(pageUrl,html){
   return {isLive:!!active,isUpcoming:!!upcoming&&!active,isLiveArchive:!!archive&&!active};
 }
 function extractPublicVideoSlideCount(html){
-  const source=String(html||"").replace(/\\u0026/gi,"&").replace(/\\u003d/gi,"=").replace(/\\\\\//g,"/");
-  const videoBlocks=[...source.matchAll(/<video\\b([^>]*)>([\\s\\S]*?)<\\/video>/gi)];
-  const videoTags=videoBlocks.length?videoBlocks:[...source.matchAll(/<video\\b([^>]*?)\\/?\\s*>/gi)];
-  const domCount=videoTags.filter(match=>/(?:\\bsrc|data-src|data-url|data-video-id)\\s*=|<source\\b/i.test(match[0])).length;
+  const source=String(html||"").replace(/\\u0026/gi,"&").replace(/\\u003d/gi,"=").replace(/\\\//g,"/");
+  const videoBlocks=[...source.matchAll(/<video\b([^>]*)>([\s\S]*?)<\/video>/gi)];
+  const videoTags=videoBlocks.length?videoBlocks:[...source.matchAll(/<video\b([^>]*?)\/?\s*>/gi)];
+  const domCount=videoTags.filter(match=>/(?:\bsrc|data-src|data-url|data-video-id)\s*=|<source\b/i.test(match[0])).length;
   const sequenceKeys=/^(?:videoSlides|video_slides|videoCarousel|video_carousel|videoItems|video_items|videoList|video_list|carouselVideos|carousel_videos|clipList|clip_list|clips|slides)$/i;
   const videoUrlKeys=["videoUrl","video_url","playUrl","play_url","playAddr","play_addr","downloadUrl","download_url","contentUrl","content_url","streamUrl","stream_url","playbackUrl","playback_url"];
   const isVideoItem=item=>{
@@ -352,7 +352,7 @@ function extractPublicVideoSlideCount(html){
     const type=String(item.type||item.kind||item.media_type||item.mediaType||item.mime_type||item.mimeType||"").toLowerCase();
     if(type==="image"||type==="photo"||type.startsWith("image/"))return false;
     if(type==="video"||type==="clip"||type.startsWith("video/"))return true;
-    return videoUrlKeys.some(key=>typeof item[key]==="string"&&/^https?:\\/\\//i.test(item[key]));
+    return videoUrlKeys.some(key=>typeof item[key]==="string"&&/^https?:\/\//i.test(item[key]));
   };
   let jsonCount=0;
   const walk=(value,key="",depth=0)=>{
@@ -368,7 +368,7 @@ function extractPublicVideoSlideCount(html){
     if(typeof value!=="object")return;
     for(const [childKey,child] of Object.entries(value))if(child&&typeof child==="object")walk(child,childKey,depth+1);
   };
-  for(const match of source.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)){
+  for(const match of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
     const body=String(match[1]||"").trim();
     if(!body||body.length>2500000||!/(?:videoSlides|video_slides|videoCarousel|video_carousel|videoItems|video_items|videoList|video_list|carouselVideos|carousel_videos|clipList|clip_list|clips|slides)/i.test(body))continue;
     let parsed=null;
@@ -378,7 +378,7 @@ function extractPublicVideoSlideCount(html){
     }
     if(parsed)walk(parsed);
   }
-  return Math.max(0,Math.min(35,domCount,jsonCount?Math.max(domCount,jsonCount):domCount));
+  return Math.max(0,Math.min(35,domCount,jsonCount));
 }
 function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=false,videoSlideCount=0,isPhotoMode=false}={}){
   const videoItems=media.filter(item=>String(item?.mode||item?.type||item?.kind||"").toLowerCase()==="video"||/^video\//i.test(String(item?.mime_type||item?.mime||"")));
@@ -407,7 +407,7 @@ async function genericPublicPageMediaInfo(rawUrl,requestUrl,platformEntry,timeou
     const liveState=detectPublicLiveState(page.url,page.html);
     const videoSlideCount=extractPublicVideoSlideCount(page.html);
     const videoSlideSignal=/video.?carousel|clip.?carousel|video.?slide|multi.?clip|slideshow|video.?slides|clip.?list/i.test(page.html)||videoSlideCount>1;
-    const isPhotoMode=platformEntry.id==="tiktok"&&(/\\/photo\\//i.test(page.url)||/photo.?mode|imagePostInfo|image_post_info|photomode-image/i.test(page.html));
+    const isPhotoMode=platformEntry.id==="tiktok"&&(/\/photo\//i.test(page.url)||/photo.?mode|imagePostInfo|image_post_info|photomode-image/i.test(page.html));
     const postKind=genericPostMediaKind({media,images:imageCandidates,liveState,videoSlideSignal,videoSlideCount,isPhotoMode});
     const normalized=freeProviderMediaInfo({normalized:{title,thumbnail,media,...dimensions}},rawUrl,requestUrl);
     if(!normalized&&liveState.isLive){
