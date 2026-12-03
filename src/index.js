@@ -383,7 +383,14 @@ function extractPublicVideoSlideCount(html){
   }
   return Math.min(35,Math.max(domCount,jsonCount));
 }
-function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=false,videoSlideCount=0,isPhotoMode=false}={}){
+function detectPublicPhotoLive(html){
+  const source=String(html||"");
+  const explicit=/"(?:is[_-]?live[_-]?photo|live[_-]?photo|photo[_-]?live|is[_-]?photo[_-]?live|motion[_-]?photo|is[_-]?motion[_-]?photo)"\\s*:\\s*(?:true|1|"true")/i.test(source)||
+    /data-(?:live-photo|photo-live|motion-photo)(?:[=\\s>])/i.test(source);
+  const motionAsset=/"(?:livePhotoVideo|live_photo_video|motionPhotoVideo|motion_photo_video|livePhotoUrl|live_photo_url|motionPhotoUrl|motion_photo_url)"\\s*:\\s*"https:\\/\\/[^"]{1,180}\\.(?:mp4|mov|m4v|webm)(?:[?#][^"]*)?"/i.test(source);
+  return explicit||motionAsset;
+}
+function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=false,videoSlideCount=0,isPhotoMode=false,isPhotoLive=false}={}){
   const videoItems=media.filter(item=>String(item?.mode||item?.type||item?.kind||"").toLowerCase()==="video"||/^video\//i.test(String(item?.mime_type||item?.mime||"")));
   const hasVideo=videoItems.length>0;
   // Provider format URLs often repeat the same clip at 360p/720p/1080p.
@@ -393,9 +400,10 @@ function genericPostMediaKind({media=[],images=[],liveState={},videoSlideSignal=
   const hasPhotos=images.length>0;
   const carousel=hasPhotos&&(images.length>1||/carousel|sidecar|multi.?photo|carousel_media|edge_sidecar/i.test(String(images[0]?.source||"")));
   const videoSlide=videoCount>1&&(videoSlideSignal||Number(videoSlideCount)>1);
-  const contentKind=liveState.isLive?"live":liveState.isUpcoming?"upcoming-live":liveState.isLiveArchive?"live-replay":videoSlide?"video-slide":hasVideo&&hasPhotos?"mixed-video-photo":hasVideo?"video":carousel?"photo-carousel":hasPhotos?"photo":hasAudio?"audio":"unknown";
-  const mediaKinds=[hasVideo?"video":"",hasPhotos?"photo":"",hasAudio?"audio":"",liveState.isLive?"live":"",liveState.isLiveArchive?"live-replay":""].filter(Boolean);
-  return {contentKind,mediaKinds,photoCount:images.length,isCarousel:!!carousel,videoCount,isVideoSlideshow:videoSlide,isPhotoMode:!!isPhotoMode};
+  const photoLive=!!isPhotoLive&&hasPhotos;
+  const contentKind=liveState.isLive?"live":liveState.isUpcoming?"upcoming-live":liveState.isLiveArchive?"live-replay":photoLive?"photo-live":videoSlide?"video-slide":hasVideo&&hasPhotos?"mixed-video-photo":hasVideo?"video":carousel?"photo-carousel":hasPhotos?"photo":hasAudio?"audio":"unknown";
+  const mediaKinds=[hasVideo?"video":"",hasPhotos?"photo":"",hasAudio?"audio":"",photoLive?"photo-live":"",liveState.isLive?"live":"",liveState.isLiveArchive?"live-replay":""].filter(Boolean);
+  return {contentKind,mediaKinds,photoCount:images.length,isCarousel:!!carousel,videoCount,isVideoSlideshow:videoSlide,isPhotoMode:!!isPhotoMode,isPhotoLive:photoLive};
 }
 async function genericPublicPageMediaInfo(rawUrl,requestUrl,platformEntry,timeoutMs=11000){
   try{
@@ -411,7 +419,8 @@ async function genericPublicPageMediaInfo(rawUrl,requestUrl,platformEntry,timeou
     const videoSlideCount=extractPublicVideoSlideCount(page.html);
     const videoSlideSignal=/video.?carousel|clip.?carousel|video.?slide|multi.?clip|slideshow|video.?slides|clip.?list/i.test(page.html)||videoSlideCount>1;
     const isPhotoMode=platformEntry.id==="tiktok"&&String(page.url||"").toLowerCase().includes("/photo/")||platformEntry.id==="tiktok"&&/photo.?mode|imagePostInfo|image_post_info|photomode-image/i.test(page.html);
-    const postKind=genericPostMediaKind({media,images:imageCandidates,liveState,videoSlideSignal,videoSlideCount,isPhotoMode});
+    const isPhotoLive=detectPublicPhotoLive(page.html);
+    const postKind=genericPostMediaKind({media,images:imageCandidates,liveState,videoSlideSignal,videoSlideCount,isPhotoMode,isPhotoLive});
     const normalized=freeProviderMediaInfo({normalized:{title,thumbnail,media,...dimensions}},rawUrl,requestUrl);
     if(!normalized&&liveState.isLive){
       return json({ok:true,platform:platformEntry.id,title,thumbnail,formats:[],...dimensions,...liveState,...postKind,providerName:"Public live metadata",provider:"Generic public metadata",extractor:"Public live-state detection",fallbackUsed:true,experimental:true,directDownloadAvailable:false,error:"Siaran langsung sedang berlangsung. ARYANZZ mengenali halaman LIVE, tetapi tidak merekam atau mengunduh siaran aktif. Coba tautan arsip/replay setelah siaran selesai."},200);
