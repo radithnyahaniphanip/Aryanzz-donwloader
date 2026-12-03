@@ -3007,7 +3007,7 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
   const input=safePublicMediaUrl(rawUrl);if(!input)return null;
   const readJson=async endpoint=>{
     const safe=safePublicMediaUrl(endpoint);if(!safe)return null;
-    const response=await fetch(safe.href,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (compatible; ARYANZZPublicMedia/1.0)"},signal:AbortSignal.timeout(timeoutMs),cache:"no-store"});
+    const response=await fetch(safe.href,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (compatible; ARYANZZPublicMedia/1.0)"},signal:AbortSignal.timeout(timeoutMs),cache:"no-store",redirect:"manual"});
     if(!response.ok)return null;
     return response.json().catch(()=>null);
   };
@@ -3042,7 +3042,10 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
       if(candidate)images.push(candidate);
     }
     if(!images.length){
-      const candidate=makeImage(post.url_overridden_by_dest||post.url||"");
+      const fallbackUrl=String(post.url_overridden_by_dest||post.url||"");
+      const imageHint=String(post.post_hint||"").toLowerCase()==="image";
+      // Never convert a Reddit video URL or its poster into a fake photo.
+      const candidate=(imageExtensionFromUrl(fallbackUrl)||imageHint)?makeImage(fallbackUrl):null;
       if(candidate)images.push(candidate);
     }
     return images.length?{title:String(post.title||"Reddit post").slice(0,240),images}:null;
@@ -3097,7 +3100,10 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
     if(!postId)return null;
     const payload=await readJson(new URL("/api/v3/post?id="+encodeURIComponent(postId),input.origin).href);
     const post=payload?.post_view?.post||payload?.post;
-    const candidate=makeImage(post?.url||post?.thumbnail_url||"");
+    const imageUrl=String(post?.url||"");
+    // Lemmy thumbnail_url may only be a video cover; use the post URL only
+    // when its source identifies an actual image file.
+    const candidate=imageExtensionFromUrl(imageUrl)?makeImage(imageUrl):null;
     return candidate?{title:String(post?.name||"Lemmy post").slice(0,240),images:[candidate]}:null;
   }
   return null;
