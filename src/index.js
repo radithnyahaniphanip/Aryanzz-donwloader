@@ -3003,6 +3003,100 @@ function providerImageCandidates(data){
   }
   return output;
 }
+async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
+  const input=safePublicMediaUrl(rawUrl);if(!input)return null;
+  const readJson=async endpoint=>{
+    const safe=safePublicMediaUrl(endpoint);if(!safe)return null;
+    const response=await fetch(safe.href,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (compatible; ARYANZZPublicMedia/1.0)"},signal:AbortSignal.timeout(timeoutMs),cache:"no-store"});
+    if(!response.ok)return null;
+    return response.json().catch(()=>null);
+  };
+  const makeImage=(url,extra={})=>{
+    const safe=safePublicMediaUrl(url);if(!safe)return null;
+    const ext=imageExtensionFromUrl(safe.href)||String(extra.ext||extra.extension||"").toLowerCase();
+    const mime=String(extra.mime_type||extra.mimeType||extra.content_type||"").toLowerCase();
+    if(ext&&!SOCIAL_IMAGE_EXTENSIONS.has(ext))return null;
+    if(mime&&!mime.startsWith("image/"))return null;
+    return {url:safe.href,type:"image",ext:ext||"jpg",mime_type:mime||null,
+      width:Number(extra.width||extra.w||extra.meta?.original?.width)||null,
+      height:Number(extra.height||extra.h||extra.meta?.original?.height)||null,source:"public-platform-api"};
+  };
+  if(key==="reddit"){
+    const postId=input.pathname.match(/\/(?:comments|gallery)\/([a-z0-9]{4,12})(?:\/|$)/i)?.[1];
+    if(!postId)return null;
+    const payload=await readJson("https://www.reddit.com/comments/"+postId+".json?raw_json=1");
+    const post=payload?.[0]?.data?.children?.[0]?.data||payload?.[0]?.data?.children?.[0]?.data||null;
+    if(!post)return null;
+    const images=[];
+    const metadata=post.media_metadata&&typeof post.media_metadata==="object"?post.media_metadata:{};
+    const gallery=Array.isArray(post.gallery_data?.items)?post.gallery_data.items:[];
+    for(const item of gallery){
+      const media=metadata[item.media_id];if(!media)continue;
+      const original=media.s||{};
+      const candidate=makeImage(original.u||original.gif||original.mp4, {width:original.x,height:original.y,mime_type:media.m});
+      if(candidate)images.push(candidate);
+    }
+    for(const item of post.preview?.images||[]){
+      const source=item?.source;
+      const candidate=makeImage(source?.url,{width:source?.width,height:source?.height});
+      if(candidate)images.push(candidate);
+    }
+    if(!images.length){
+      const candidate=makeImage(post.url_overridden_by_dest||post.url||"");
+      if(candidate)images.push(candidate);
+    }
+    return images.length?{title:String(post.title||"Reddit post").slice(0,240),images}:null;
+  }
+  if(key==="mastodon"||key==="pixelfed"){
+    const statusId=input.pathname.match(/\/(?:@[^/]+\/|users\/[^/]+\/)(?:statuses?\/)?(\d+)(?:\/|$)/i)?.[1];
+    if(!statusId)return null;
+    const payload=await readJson(new URL("/api/v1/statuses/"+statusId,input.origin).href);
+    const images=[];
+    for(const item of Array.isArray(payload?.media_attachments)?payload.media_attachments:[]){
+      if(String(item?.type||"").toLowerCase()!=="image"&&!String(item?.mime_type||"").toLowerCase().startsWith("image/"))continue;
+      const candidate=makeImage(item.url||item.remote_url||item.preview_url,item);
+      if(candidate)images.push(candidate);
+    }
+    return images.length?{title:String(payload.spoiler_text||payload.content||"Foto "+key).replace(/<[^>]+>/g," ").slice(0,240),images}:null;
+  }
+  if(key==="bluesky"){
+    const match=input.pathname.match(/^\/profile\/([^/]+)\/post\/([^/]+)\/?$/i);
+    if(!match)return null;
+    const profile=decodeURIComponent(match[1]),rkey=decodeURIComponent(match[2]);
+    let did=profile;
+    if(!did.startsWith("did:")){
+      const resolved=await readJson("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle="+encodeURIComponent(profile));
+      did=String(resolved?.did||"");
+    }
+    if(!/^did:[a-z0-9]+:[a-z0-9._:%-]+$/i.test(did))return null;
+    const uri="at://"+did+"/app.bsky.feed.post/"+rkey;
+    const thread=await readJson("https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri="+encodeURIComponent(uri)+"&depth=0");
+    const post=thread?.thread?.post;
+    if(!post)return null;
+    const images=[],seen=new Set();
+    const addImages=embed=>{
+      const list=Array.isArray(embed?.images)?embed.images:[];
+      for(const item of list){
+        const candidate=makeImage(item.fullsize||item.fullSize||item.thumb||item.url,{width:item.width,height:item.height});
+        if(candidate&&!seen.has(candidate.url)){seen.add(candidate.url);images.push(candidate)}
+      }
+    };
+    const embed=post.embed||{};
+    addImages(embed);addImages(embed.media);
+    if(embed.recordWithMedia)addImages(embed.recordWithMedia.media);
+    if(embed.record_with_media)addImages(embed.record_with_media.media);
+    return images.length?{title:String(post.record?.text||"Bluesky post").slice(0,240),images}:null;
+  }
+  if(key==="lemmy"){
+    const postId=input.pathname.match(/\/(?:post|posts)\/(\d+)(?:\/|$)/i)?.[1];
+    if(!postId)return null;
+    const payload=await readJson(new URL("/api/v3/post?id="+encodeURIComponent(postId),input.origin).href);
+    const post=payload?.post_view?.post||payload?.post;
+    const candidate=makeImage(post?.url||post?.thumbnail_url||"");
+    return candidate?{title:String(post?.name||"Lemmy post").slice(0,240),images:[candidate]}:null;
+  }
+  return null;
+}
 async function fetchWeirdDlInstagramData(rawUrl,timeoutMs=9000){
   const endpoint=new URL("https://weirddl.sbs/api/info");
   endpoint.searchParams.set("url",rawUrl);
@@ -3032,7 +3126,7 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const key=platformIdForUrl(rawUrl)||providerKey;
   if(!key)return null;
   const canonicalUrl=await resolveSocialShortLink(rawUrl,key);
-  let providerTitle="",providerImages=[],tikwmImages=[],tikwmDiagnostic=null;
+  let providerTitle="",providerImages=[],publicApiImages=[],tikwmImages=[],tikwmDiagnostic=null;
   const isTikTokPhotoRoute=key==="tiktok"&&(()=>{try{return /\/photo\//i.test(new URL(canonicalUrl).pathname)}catch{return false}})();
   const providerUrl=FREE_MEDIA_API+"/api/download/"+(providerKey||key)+"?url="+encodeURIComponent(canonicalUrl);
   // Experimental catalogue entries still get safe public-page metadata extraction;
@@ -3149,12 +3243,18 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
         const images=(Array.isArray(data.media)?data.media:[]).filter(item=>String(item?.type||item?.kind||"").toLowerCase()==="image"||["jpg","jpeg","png","webp","avif","gif"].includes(String(item?.ext||item?.extension||"").toLowerCase()));
         weirdDlImages=providerImageCandidates({normalized:{title:data.title,media:images}}).filter(item=>item.type==="image").map(item=>({...item,source:"WeirdDL"}));
       }catch{}
-    })():Promise.resolve()
+    })():Promise.resolve(),
+    (async()=>{
+      try{
+        const data=await publicPlatformImageApiCandidates(canonicalUrl,key,Number(options.apiTimeoutMs)||7500);
+        if(data){providerTitle=providerTitle||data.title||"";publicApiImages=Array.isArray(data.images)?data.images:[];}
+      }catch{}
+    })()
   ];
   const page=await tasks[1];
-  await Promise.all([tasks[0],tasks[2],tasks[3],tasks[4],tasks[5]]);
+  await Promise.all([tasks[0],tasks[2],tasks[3],tasks[4],tasks[5],tasks[6]]);
   if(options.diagnostics&&isTikTokPhotoRoute)options.diagnostics.value={...(options.diagnostics.value||{}),tikwm:tikwmDiagnostic||{ok:false,error:"TikWM image fallback returned no gallery."}};
-  const rawCandidates=[...(page?.images||[]).map(item=>({...item,type:"image",source:item.source||"post-page"})),...providerImages.map(item=>({...item,url:item.url,source:"provider",type:item.type||item.kind||item.media_type||"image",mime_type:item.mime_type||item.mime||item.content_type||"",width:item.width||item.w||0,height:item.height||item.h||0,ext:item.ext||item.extension||""})),...(oembedImage?[oembedImage]:[]),...weirdDlImages,...tikwmImages.map(item=>({...item,url:item.url,source:"TikWM",type:"image"}))];
+  const rawCandidates=[...(page?.images||[]).map(item=>({...item,type:"image",source:item.source||"post-page"})),...publicApiImages,...providerImages.map(item=>({...item,url:item.url,source:"provider",type:item.type||item.kind||item.media_type||"image",mime_type:item.mime_type||item.mime||item.content_type||"",width:item.width||item.w||0,height:item.height||item.h||0,ext:item.ext||item.extension||""})),...(oembedImage?[oembedImage]:[]),...weirdDlImages,...tikwmImages.map(item=>({...item,url:item.url,source:"TikWM",type:"image"}))];
   const seen=new Set(),images=[];
   for(const item of rawCandidates){
     const safe=safePublicMediaUrl(item.url);if(!safe||seen.has(safe.href))continue;
