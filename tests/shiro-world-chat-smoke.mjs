@@ -68,6 +68,7 @@ assert.equal((await shiroProfileState(db,"user-1",now+1000)).banned,true);
 const chatBefore=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"})).json();
 assert.equal(chatBefore.ok,true,"A permanently muted Shiro user must still be able to read World Chat.");
 assert.equal(chatBefore.cost,5);
+assert.equal(chatBefore.activePlayers,0,"Recent active-player count starts at zero.");
 const chatPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Halo dunia!"})}),db,{id:"user-1",role:"member"});
 assert.equal(chatPost.status,200);
 const chatResult=await chatPost.json();
@@ -78,6 +79,7 @@ const chatAfter=await (await handleWorldChat(new Request("https://aryanzz.test/a
 assert.equal(chatAfter.messages.length,1);
 assert.equal(chatAfter.messages[0].message,"Halo dunia!");
 assert.equal(chatAfter.messages[0].displayName,"Test User");
+assert.equal(chatAfter.activePlayers,1,"A player who posted in the last five minutes appears in the lobby activity count.");
 sqlite.close();
 
 const studio=read("src/ai-studio.js");
@@ -92,5 +94,8 @@ assert.ok(browser.includes("autoApplyShiroAvatar")&&browser.includes('post("prof
 assert.ok(browser.includes("profileModeration.blocked"),"Muted Shiro access must be disabled in the client.");
 assert.ok(worldBrowser.includes('fetch("/api/ai/world-chat"')&&worldBrowser.includes("setInterval"),"World Chat must refresh new messages automatically.");
 assert.ok(html.includes('data-panel="worldChat"')&&html.includes('id="worldChat"')&&html.includes('/world-chat.js'),"World Chat must be available from Tools and loaded.");
+assert.ok(html.includes("ary-world-hud")&&html.includes("WORLD 01 · GLOBAL")&&html.includes('id="worldChatOnline"'),"World Chat must expose the MMORPG lobby HUD and player activity counter.");
+assert.ok(worldBrowser.includes("updateOnlineCount")&&worldBrowser.includes("worldChatOnline")&&worldBrowser.includes("ary-world-chat-player-tag"),"Player badges and recent activity must render in the lobby.");
+assert.ok(read("src/ai-world-chat.js").includes("activePlayers:Number(activity?.total||0)")&&read("src/ai-world-chat.js").includes("now-5*60*1000"),"The active count must mean users who posted in the last five minutes.");
 assert.ok(css.includes("gap:20px")&&css.includes("min-height:54px")&&css.includes(".ary-world-chat[hidden]"),"Chat spacing and hidden panel styling must be present.");
 console.log("PASS Shiro profile moderation escalation, avatar safety gate, 5-credit world chat and responsive chat UI.");
