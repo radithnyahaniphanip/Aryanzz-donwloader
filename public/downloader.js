@@ -1204,7 +1204,7 @@
         ?"Pekerjaan menunggu giliran server.":"Memeriksa video dan audio asli; file belum dikirim sebelum validasi selesai.";
       if(state.status==="ready"&&state.fileReady===true){
         const safeTitle=String(state.title||info.title||"aryanzz-video")
-          .replace(/[\\/:*?"<>|\\u0000-\\u001f]/g," ").replace(/\\s+/g," ").trim().slice(0,78)||"aryanzz-video";
+          .replace(/[/:*?"<>|]/g," ").replace(/\s+/g," ").trim().replace(/[\u0000-\u001f]/g," ").slice(0,78)||"aryanzz-video";
         const filename=safeTitle+"-"+wanted+"p.mp4";
         const link=document.createElement("a");
         link.href=root+"/jobs/"+started.id+"/file";link.download=filename;
