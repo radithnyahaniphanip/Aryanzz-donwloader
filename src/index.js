@@ -3012,7 +3012,7 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
     return response.json().catch(()=>null);
   };
   const makeImage=(url,extra={})=>{
-    const safe=safePublicMediaUrl(url);if(!safe)return null;
+    const safe=safePublicMediaUrl(String(url||"").replace(/&amp;/g,"&"));if(!safe)return null;
     const ext=imageExtensionFromUrl(safe.href)||String(extra.ext||extra.extension||"").toLowerCase();
     const mime=String(extra.mime_type||extra.mimeType||extra.content_type||"").toLowerCase();
     if(ext&&!SOCIAL_IMAGE_EXTENSIONS.has(ext))return null;
@@ -3025,7 +3025,7 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
     const postId=input.pathname.match(/\/(?:comments|gallery)\/([a-z0-9]{4,12})(?:\/|$)/i)?.[1];
     if(!postId)return null;
     const payload=await readJson("https://www.reddit.com/comments/"+postId+".json?raw_json=1");
-    const post=payload?.[0]?.data?.children?.[0]?.data||payload?.[0]?.data?.children?.[0]?.data||null;
+    const post=payload?.[0]?.data?.children?.[0]?.data||null;
     if(!post)return null;
     const images=[];
     const metadata=post.media_metadata&&typeof post.media_metadata==="object"?post.media_metadata:{};
@@ -3048,7 +3048,7 @@ async function publicPlatformImageApiCandidates(rawUrl,key,timeoutMs=7500){
     return images.length?{title:String(post.title||"Reddit post").slice(0,240),images}:null;
   }
   if(key==="mastodon"||key==="pixelfed"){
-    const statusId=input.pathname.match(/\/(?:@[^/]+\/|users\/[^/]+\/)(?:statuses?\/)?(\d+)(?:\/|$)/i)?.[1];
+    const statusId=input.pathname.match(/\\/(?:@[^/]+\\/|users\\/[^/]+\\/)(?:statuses?\\/)?(\\d+)(?:\\/|$)/i)?.[1]||input.pathname.match(/\\/p\\/[^/]+\\/(\\d+)(?:\\/|$)/i)?.[1];
     if(!statusId)return null;
     const payload=await readJson(new URL("/api/v1/statuses/"+statusId,input.origin).href);
     const images=[];
