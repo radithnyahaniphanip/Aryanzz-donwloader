@@ -439,10 +439,50 @@ card.append(title,note,open);results.append(card);
 function safeImageProxy(raw){
 try{const url=new URL(raw,location.origin);return url.origin===location.origin&&["/api/social-image-file","/api/image/file"].includes(url.pathname)?url.href:""}catch{return ""}
 }
+// YouTube title-search MP4: resolve a real muxed format through the hybrid
+// provider and validate the proxied bytes before handing the file to Chrome.
+async function downloadYoutubeSearchMp4(item,button,status){
+ const ctl=new AbortController(),requestNumber=searchRequestId,original=button.textContent;
+ mp4SearchControllers.add(ctl);button.disabled=true;button.textContent="Memeriksa MP4…";
+ try{
+  const source=new URL(item?.url||"");
+  if(source.protocol!=="https:"||!/(^|\\.)youtube\\.com$|^youtu\\.be$/.test(source.hostname.toLowerCase()))throw Error("Tautan YouTube tidak valid.");
+  status.textContent="Memeriksa format MP4 YouTube yang benar-benar tersedia…";
+  const infoUrl=new URL("/api/youtube/hybrid/info",location.origin);infoUrl.searchParams.set("url",source.href);
+  const infoResponse=await fetch(infoUrl.href,{cache:"no-store",signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(35000)])});
+  const info=await infoResponse.json().catch(()=>({}));
+  if(!infoResponse.ok||info.providerReady!==true)throw Error(info.error||"Penyedia YouTube belum memberikan format unduhan.");
+  const formats=(Array.isArray(info.formats)?info.formats:[])
+   .filter(f=>f?.mode==="video"&&String(f.ext||"").toLowerCase()==="mp4"&&f.videoOnly!==true&&typeof f.url==="string")
+   .sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0));
+  if(!formats.length)throw Error("Tidak ada stream MP4 dengan audio yang tersedia. Pilih kualitas lain jika ditawarkan.");
+  let chosen=null,lastError="";
+  for(const format of formats){
+   const fileUrl=new URL("/api/youtube/hybrid/file",location.origin);
+   fileUrl.searchParams.set("url",format.url);
+   fileUrl.searchParams.set("instance",format.instance||info.instance||"");
+   fileUrl.searchParams.set("ext","mp4");
+   fileUrl.searchParams.set("title",info.title||item.title||"ARYANZZ video");
+   const probeUrl=new URL(fileUrl.href);probeUrl.searchParams.set("probe","1");
+   const probeResponse=await fetch(probeUrl.href,{cache:"no-store",signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(20000)]),headers:{accept:"application/json"}});
+   const proof=await probeResponse.json().catch(()=>({}));
+   if(probeResponse.ok&&proof.ok===true&&proof.signatureValid===true){chosen={fileUrl,format};break;}
+   lastError=proof.error||"Stream "+(format.height||"?")+"p gagal diverifikasi.";
+  }
+  if(!chosen)throw Error(lastError||"Tidak ada stream MP4 yang lolos verifikasi.");
+  if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
+  const link=document.createElement("a");link.href=chosen.fileUrl.href;
+  link.download=(String(info.title||item.title||"aryanzz-video").replace(/[^\\p{L}\\p{N} _.-]/gu,"").trim().slice(0,65)||"aryanzz-video")+".mp4";
+  document.body.append(link);link.click();link.remove();
+  status.textContent="MP4 "+(chosen.format.height?chosen.format.height+"p ":"")+"terverifikasi · unduhan diteruskan ke Chrome.";
+ }catch(error){if(!ctl.signal.aborted&&requestNumber===searchRequestId)status.textContent="MP4 YouTube belum bisa diunduh: "+String(error.message||error).slice(0,190);}
+ finally{mp4SearchControllers.delete(ctl);if(requestNumber===searchRequestId){button.disabled=false;button.textContent=original;}}
+}
 // The Search result MP4 action never invents a download URL. It resolves the
 // actual public posting and asks the existing safe media proxy to verify bytes.
 async function downloadSearchResultMp4(item,platform,button,status){
  const source=SEARCH_PLATFORM_ALIASES[platform]||platform;
+ if(source==="youtube"){await downloadYoutubeSearchMp4(item,button,status);return;}
  let post;
  try{post=new URL(item?.url||"")}catch{status.textContent="Alamat hasil pencarian tidak valid.";return}
  const validHost=(host,domain)=>host===domain||host.endsWith("."+domain);
@@ -634,7 +674,7 @@ pick.type="button";pick.className="primary";pick.textContent=searchType?.value==
 pick.addEventListener("click",()=>{const input=$("url");if(!input||!item.url)return;const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;if(platforms[source])setPlatform(source);setMode("link");input.value=item.url;$("analyze")?.click();$("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"})});
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
-const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
+const oneClickSources=new Set(["youtube","tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
 if(searchType?.value!=="image"&&oneClickSources.has(sourceKey)&&item.url){
  const direct=document.createElement("button");direct.type="button";
  direct.className="tag ary-search-mp4-direct";direct.textContent="⬇ Unduh MP4";
