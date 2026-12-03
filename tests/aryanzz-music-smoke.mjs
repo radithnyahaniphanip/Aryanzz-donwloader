@@ -85,7 +85,7 @@ assert.ok(lyrics.includes("matchScore(track, item)"));
 assert.ok(lyrics.includes("candidateArtist.isEmpty()"));
 assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
-assert.ok(main.includes("playbackPriority(left, right)"));
+assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
