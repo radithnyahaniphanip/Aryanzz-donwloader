@@ -13,7 +13,8 @@ assert.ok(worker.includes('upstreamStatus:response.status'));
 assert.ok(worker.includes('const payload=(await response.text()).slice(0,12000)'));
 assert.ok(!worker.includes('error:"Respons MP4 server tidak valid."'));
 assert.ok(ui.includes("downloadServerMp4")&&ui.includes("/api/scrapr/youtube/mp4/qualities?id=")&&
- ui.includes('const root="/api/scrapr/youtube/mp4"')&&ui.includes('state.status==="ready"&&state.fileReady===true'),
+ ui.includes('const root="/api/scrapr/youtube/mp4"')&&ui.includes('state.status==="ready"&&state.fileReady===true')&&
+ ui.includes('headers:{range:"bytes=0-0",accept:"video/mp4"}')&&ui.includes("fileProbe.status!==206"),
  "The public downloader must use the server MP4 fallback only after quality discovery and file validation");
 assert.ok(!ui.includes("Railway"),"Backend vendor names must remain hidden from the public UI");
 assert.ok(ui.includes("downloadYoutubeProgressiveCandidate")&&ui.includes("muxYoutubeMp4")&&
