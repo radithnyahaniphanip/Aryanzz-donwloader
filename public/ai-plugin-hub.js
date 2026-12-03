@@ -214,7 +214,7 @@
    if(!items.length)continue;
    section(list,group);
    for(const item of items){
-    const status=item.connected?"Terhubung":item.available?(item.statusLabel||"Kredensial server terdeteksi · otorisasi akun belum aktif"):"Belum terhubung · perlu OAuth/API";
+    const status=item.connected?"Terhubung":item.available?(item.statusLabel||"Kredensial server terdeteksi · otorisasi akun belum aktif"):"Belum ada koneksi akun · perlu OAuth/API";
     const flag=item.connected?"✓":item.available?"◌":"＋";
     entry(list,item,item.desc+" · "+status,flag,()=>{
      info(item.name+": "+item.need+
