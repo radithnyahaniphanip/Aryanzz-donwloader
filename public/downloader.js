@@ -1129,116 +1129,11 @@
     }
     return selected;
   }
-  function serverMp4VideoId(raw){
-    try{
-      const parsed=new URL(raw),host=parsed.hostname.toLowerCase();
-      const id=host==="youtu.be"?parsed.pathname.split("/").filter(Boolean)[0]
-        :parsed.searchParams.get("v")||parsed.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1]||"";
-      return /^[A-Za-z0-9_-]{11}$/.test(String(id||""))?String(id):"";
-    }catch{return ""}
-  }
-  async function inspectServerMp4(raw,timeoutMs=38000){
-    const id=serverMp4VideoId(raw);
-    if(!id)return {id:"",heights:[],error:"ID video YouTube tidak valid."};
-    const response=await fetch("/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(id),{
-      cache:"no-store",credentials:"same-origin",headers:{accept:"application/json"},
-      signal:downloadTimeoutSignal(timeoutMs)
-    });
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.ok!==true||String(data.id||id)!==id){
-      return {id,heights:[],code:String(data.code||""),retryAfterSeconds:Number(data.retryAfterSeconds)||0,
-        error:(data.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
-          ?"YouTube sedang meminta verifikasi keamanan dari koneksi server. MP4 untuk video ini belum dapat diproses sekarang."
-          :String(data.error||"Pemeriksaan format MP4 gagal (HTTP "+response.status+").")).slice(0,260)};
-    }
-    const allowed=[360,480,720,1080,1440,2160,4320];
-    const heights=[...new Set((Array.isArray(data.heights)?data.heights:[])
-      .map(Number).filter(height=>allowed.includes(height)))].sort((a,b)=>a-b);
-    return {id,heights,title:String(data.title||"").slice(0,160),
-      duration:Number(data.duration)||0,maximumHeight:Number(data.maximumHeight)||Math.max(0,...heights),error:"",code:""};
+  async function inspectServerMp4(raw){
+    return {id:"",heights:[],error:"Server MP4 pihak ketiga telah dihapus. ARYANZZ hanya dapat mengunduh kualitas yang tersedia langsung dari sumber publik dan lolos validasi."};
   }
   async function downloadServerMp4(raw,height,bar,progressText,progressMeta,info={}){
-    const id=serverMp4VideoId(raw),wanted=Number(height)||0;
-    if(!id)throw new Error("ID video YouTube tidak valid.");
-    if(![360,480,720,1080,1440,2160,4320].includes(wanted))throw new Error("Resolusi MP4 tidak valid.");
-    const premium=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true;
-    if(wanted>1080&&!premium)throw new Error("Resolusi di atas 1080p memerlukan paket Tahunan Ultra/Max.");
-    let available=(Array.isArray(info.serverMp4Heights)?info.serverMp4Heights:[]).map(Number);
-    let serverError=String(info.serverMp4Error||"");
-    if(!available.includes(wanted)){
-      const inspected=await inspectServerMp4(raw,38000);
-      available=inspected.heights;serverError=inspected.error;
-    }
-    if(!available.includes(wanted)){
-      throw new Error(serverError||("MP4 "+wanted+"p tidak tersedia dari sumber asli video ini."));
-    }
-    const root="/api/scrapr/youtube/mp4";
-    const progressTrack=bar?.parentElement;
-    progressTrack?.classList.remove("is-idle","is-indeterminate","is-failed");
-    progressTrack?.setAttribute("aria-valuenow","0");
-    progressText.textContent="Membuat MP4 "+wanted+"p dan menggabungkan audio asli…";
-    progressMeta.textContent="Server memeriksa format sumber, menggabungkan video/audio bila perlu, lalu memvalidasi file MP4 sebelum dikirim.";
-    const startedResponse=await fetch(root+"/jobs",{
-      method:"POST",headers:{"content-type":"application/json",accept:"application/json"},
-      body:JSON.stringify({videoId:id,height:wanted}),cache:"no-store",
-      signal:downloadTimeoutSignal(45000)
-    });
-    const started=await startedResponse.json().catch(()=>({}));
-    if(!startedResponse.ok||started.ok===false||!/^[a-f0-9-]{36}$/i.test(String(started.id||""))){
-      const detail=started.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
-        ?"YouTube sedang meminta verifikasi keamanan dari koneksi server. Coba lagi setelah "+(Number(started.retryAfterSeconds)||90)+" detik."
-        :String(started.error||"Server belum dapat membuat file MP4 (HTTP "+startedResponse.status+").").slice(0,300);
-      throw Object.assign(new Error(detail),{
-        code:String(started.code||""),retryAfterSeconds:Number(started.retryAfterSeconds)||0
-      });
-    }
-    for(let attempt=0;attempt<180;attempt++){
-      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-      await new Promise(resolve=>setTimeout(resolve,2000));
-      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-      const stateResponse=await fetch(root+"/jobs/"+started.id,{
-        cache:"no-store",credentials:"same-origin",headers:{accept:"application/json"},
-        signal:downloadTimeoutSignal(15000)
-      });
-      const state=await stateResponse.json().catch(()=>({}));
-      if(!stateResponse.ok||state.ok===false)throw new Error(String(state.error||"Status pekerjaan MP4 tidak dapat dibaca (HTTP "+stateResponse.status+").").slice(0,260));
-      if(state.status==="failed"){
-        throw Object.assign(new Error(String(state.error||"Pembuatan MP4 gagal.").slice(0,300)),{code:String(state.errorCode||state.code||"")});
-      }
-      const percent=Math.max(0,Math.min(99,Math.round(Number(state.progress)||0)));
-      if(bar)bar.style.width=percent+"%";
-      progressTrack?.setAttribute("aria-valuenow",String(percent));
-      if(progressText)progressText.textContent="Memproses MP4 "+wanted+"p di server… "+percent+"%";
-      if(progressMeta)progressMeta.textContent=state.status==="queued"
-        ?"Pekerjaan menunggu giliran server.":"Memeriksa video dan audio asli; file belum dikirim sebelum validasi selesai.";
-      if(state.status==="ready"&&state.fileReady===true){
-        const fileUrl=root+"/jobs/"+started.id+"/file";
-        const fileProbe=await fetch(fileUrl,{
-          cache:"no-store",credentials:"same-origin",headers:{range:"bytes=0-0",accept:"video/mp4"},
-          signal:downloadTimeoutSignal(15000)
-        });
-        const fileType=String(fileProbe.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-        const contentRange=String(fileProbe.headers.get("content-range")||"");
-        if(fileProbe.status!==206||fileType!=="video/mp4"||!/^bytes 0-0\/\d+$/i.test(contentRange)){
-          const detail=await fileProbe.text().catch(()=>"");
-          throw new Error("File hasil belum lolos pemeriksaan MP4 (HTTP "+fileProbe.status+"). "+String(detail).slice(0,120));
-        }
-        try{await fileProbe.body?.cancel()}catch{}
-        const safeTitle=String(state.title||info.title||"aryanzz-video")
-          .replace(/[/:*?"<>|]/g," ").replace(/\s+/g," ").trim().replace(/[\u0000-\u001f]/g," ").slice(0,78)||"aryanzz-video";
-        const filename=safeTitle+"-"+wanted+"p.mp4";
-        const link=document.createElement("a");
-        link.href=fileUrl;link.download=filename;
-        link.rel="noopener";link.style.display="none";
-        document.body.append(link);link.click();link.remove();
-        if(bar)bar.style.width="100%";
-        progressTrack?.setAttribute("aria-valuenow","100");
-        if(progressText)progressText.textContent="MP4 "+wanted+"p sudah lolos validasi dan dikirim ke Chrome.";
-        if(progressMeta)progressMeta.textContent="Nama file: "+filename+" · unduhan berjalan langsung tanpa memuat seluruh video ke memori HP.";
-        return filename;
-      }
-    }
-    throw new Error("Pembuatan MP4 melewati batas waktu. Periksa lagi nanti; pekerjaan yang belum siap tidak dianggap sebagai file unduhan.");
+    throw new Error("MP4 "+(Number(height)||"pilihan")+"p tidak tersedia sebagai stream langsung yang tervalidasi. Scrapr/Railway tidak digunakan lagi; pilih kualitas yang tersedia dari sumber atau gunakan pemutar resmi.");
   }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
     if(info.providerName!=="Hybrid"||!info.providerReady){
@@ -3270,7 +3165,7 @@ function socialNetworkPlan(selected=0){
       }
       // YouTube MP4 uses verified provider streams plus a bounded server fallback,
       // with device-aware local muxing and final file validation.
-      // TikTok/Instagram Scrapr bridge remains separate and unaffected.
+      // Platform-specific native resolver remains independent of removed third-party bridges.
       cancel.addEventListener("click",()=>{
         if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
         if(activeDownloadFfmpeg){try{activeDownloadFfmpeg.terminate()}catch{}activeDownloadFfmpeg=null;aryanzzFfmpegPromise=null;publishDownloadState();}
