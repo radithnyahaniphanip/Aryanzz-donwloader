@@ -207,7 +207,15 @@ async function check(browser,label,width,height,mobile){
    }));
    await page.route("**/api/ai/video",async route=>{generatedVideos++;await route.fulfill({
     status:500,contentType:"application/json",body:JSON.stringify({ok:false,error:"Video should not be called for nine-minute requests"})});});
+   // Wait for the intercepted wallet response itself before checking the
+   // rendered balance. On a returning page, an earlier guest-wallet request
+   // can still be in flight when the panel-open event queues this member mock.
+   // Waiting only for the ready flag can observe the previous request's state.
+   const mockedWalletResponse=page.waitForResponse(response=>
+    response.url().includes("/api/ai/wallet")&&response.request().method()==="GET"&&response.status()===200,
+    {timeout:15000});
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:"aiStudio"}})));
+   await mockedWalletResponse;
    await page.waitForFunction(()=>document.querySelector("#aryAiBalance")?.textContent==="1000"&&window.ARYANZZAiWalletReady===true,null,{timeout:10000});
    await page.locator("#aryAiModeTrigger").click();
    assert.ok(await page.locator("#aryAiModeMenu").isVisible(),"Compact mobile AI mode chooser visible");
