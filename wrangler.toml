@@ -63,8 +63,6 @@ ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
-# Railway Node.js provider bridge is public-read with strict rate limits; no browser API token.
-SCRAPR_BRIDGE_URL = "https://scrapr-node-production.up.railway.app"
 # Isolated real APK compiler; API token is supplied only as a Worker secret.
 ARYANZZ_APK_BUILD_URL = "https://aryanzz-apk-builder-production.up.railway.app"
 # Login and ID registration use the owner's requested simple flow without a CAPTCHA gate.
