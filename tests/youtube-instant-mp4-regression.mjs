@@ -66,7 +66,7 @@ assert.ok(script.includes("downloadYoutubeMp4Server")&&script.includes("requestY
   script.includes("/api/scrapr/youtube/mp4/jobs")&&!script.includes("scrapr-node-production.up.railway.app")&&
   !script.includes("addRailwayYoutubeMp4Panel")&&!script.includes("Railway"),
  "YouTube MP4 uses a same-origin validated server job only when the browser has no usable source stream");
-assert.ok(script.includes("youtubeAdaptiveMp4Safe")&&script.includes("MP4 belum tersedia pada perangkat ini"),
+assert.ok(script.includes("youtubeAdaptiveMp4Safe")&&script.includes("MP4 belum tersedia dari sumber ini"),
  "Adaptive qualities are shown only when device memory and source sizes permit a safe local merge");
 assert.ok(script.includes("Pilih kualitas MP4 lain yang tersedia"),
  "A failed adaptive merge must offer an explicit quality or official-playback fallback");
