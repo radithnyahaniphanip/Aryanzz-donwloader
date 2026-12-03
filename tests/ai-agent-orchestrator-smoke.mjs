@@ -9,6 +9,8 @@ const oneFrameVideo=buildShiroAgentPlan("buat animasi 3D dengan referensi video 
 assert.equal(oneFrameVideo.mode,"video_reference","A short clip may yield only one sampled frame and must still be classified as a video reference.");
 const transformedVideo=buildShiroAgentPlan("ubah video ini menjadi animasi 3D",{hasVideo:true});
 assert.equal(transformedVideo.mode,"video_reference","Transformation language must trigger original video rendering for an attached clip.");
+const video3d=buildShiroAgentPlan("video versi 3D",{hasVideo:true});
+assert.equal(video3d.mode,"video_reference","A video request phrased as a 3D version must still be recognized.");
 const audioUpload=shiroAttachmentContext({media:{mimeType:"audio/mpeg"}});
 assert.equal(audioUpload.hasVideo,false);
 assert.equal(audioUpload.hasFile,true);
