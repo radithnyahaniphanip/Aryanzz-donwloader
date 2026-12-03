@@ -378,7 +378,7 @@
     return data;
   }
   function safeFilename(value,fallback){
-    const clean=String(value||fallback||"aryanzz-media.bin").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").replace(/\s+/g," ").trim().slice(0,140);
+          .replace(/[/:*?"<>|]/g," ").replace(/\s+/g," ").trim().replace(/[\u0000-\u001f]/g," ").slice(0,78)||"aryanzz-video";
     return clean||fallback||"aryanzz-media.bin";
   }
   function responseFilename(header){
@@ -1133,7 +1133,7 @@
     try{
       const parsed=new URL(raw),host=parsed.hostname.toLowerCase();
       const id=host==="youtu.be"?parsed.pathname.split("/").filter(Boolean)[0]
-        :parsed.searchParams.get("v")||parsed.pathname.match(/^\\/(?:shorts|live|embed)\\/([A-Za-z0-9_-]{11})/)?.[1]||"";
+        :parsed.searchParams.get("v")||parsed.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/)?.[1]||"";
       return /^[A-Za-z0-9_-]{11}$/.test(String(id||""))?String(id):"";
     }catch{return ""}
   }
@@ -1180,9 +1180,9 @@
     });
     const started=await startedResponse.json().catch(()=>({}));
     if(!startedResponse.ok||started.ok===false||!/^[a-f0-9-]{36}$/i.test(String(started.id||""))){
-      throw Object.assign(new Error(String(started.error||"Server belum dapat membuat file MP4 (HTTP "+startedResponse.status+").").slice(0,300),{
+      throw Object.assign(new Error(String(started.error||"Server belum dapat membuat file MP4 (HTTP "+startedResponse.status+").").slice(0,300)),{
         code:String(started.code||""),retryAfterSeconds:Number(started.retryAfterSeconds)||0
-      }));
+      });
     }
     for(let attempt=0;attempt<180;attempt++){
       if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
