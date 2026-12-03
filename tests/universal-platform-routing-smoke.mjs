@@ -63,6 +63,22 @@ try{
   assert.equal(infoData.contentKind,"video-slide","An explicitly marked multi-clip public post should be identified as a video slide");
   assert.equal(infoData.videoCount,2,"Video-slide classification must count distinct source clips, not quality labels");
 
+  responseHtml=[
+    "<html><head><title>Public video page</title></head><body>",
+    '<video><source src="https://cdn.example.org/unrelated-one.mp4" type="video/mp4"></video>',
+    '<video><source src="https://cdn.example.org/unrelated-two.mp4" type="video/mp4"></video>',
+    "</body></html>"
+  ].join("");
+  const unrelatedVideos=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({url:galleryUrl,expectedPlatform:"all"})
+  }),{});
+  const unrelatedVideoData=await unrelatedVideos.json();
+  assert.equal(unrelatedVideoData.contentKind,"video",
+    "Two unrelated page video elements must not be mislabeled as a video-slide carousel");
+  assert.equal(unrelatedVideoData.videoCount,1,
+    "A regular video page must not inflate its slide count from recommendation/player markup");
+
   responseHtml=videoHtml;
   const omittedExpectedResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
     method:"POST",
