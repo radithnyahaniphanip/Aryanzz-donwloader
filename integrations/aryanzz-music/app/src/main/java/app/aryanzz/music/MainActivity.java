@@ -937,6 +937,21 @@ public final class MainActivity extends ComponentActivity {
             artist.setMaxLines(1);
             meta.addView(title);
             meta.addView(artist);
+            String playbackLabel;
+            if ("audius".equals(track.source) || "openverse".equals(track.source)
+                    || "internet_archive".equals(track.source)
+                    || "wikimedia_commons".equals(track.source)) {
+                playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
+            } else if ("youtube_music".equals(track.source)) {
+                playbackLabel = "STREAM TERGANTUNG AKSES SUMBER";
+            } else if ("local".equals(track.source)) {
+                playbackLabel = "FILE DI PERANGKAT";
+            } else {
+                playbackLabel = track.playableUrl().isEmpty()
+                        ? "KATALOG · AUDIO TIDAK TERSEDIA" : "SUMBER AUDIO";
+            }
+            meta.addView(text(playbackLabel, 9,
+                    track.playableUrl().isEmpty() ? MUTED : ACCENT, true));
             if (!track.license.isEmpty()) {
                 String provider = track.provider.isEmpty() ? "Openverse" : track.provider;
                 TextView license = text(provider + " · " + track.license, 9, MUTED, false);
@@ -1260,12 +1275,26 @@ public final class MainActivity extends ComponentActivity {
                     if (!exists) collectionResults.add(collection);
                 }
             }
+            // Put direct in-app audio providers ahead of metadata-only catalogues.
+            Collections.sort(searchResults, (left, right) ->
+                    Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
             if ("search".equals(page)) showPage("search");
             if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
+    }
+
+    private int playbackPriority(MusicTrack track) {
+        if (track == null) return 9;
+        if ("local".equals(track.source)) return 0;
+        if ("audius".equals(track.source)) return 1;
+        if ("openverse".equals(track.source)) return 2;
+        if ("internet_archive".equals(track.source)) return 3;
+        if ("wikimedia_commons".equals(track.source)) return 4;
+        if ("youtube_music".equals(track.source)) return 7;
+        return track.playableUrl().isEmpty() ? 9 : 5;
     }
 
     private void openCollection(MusicCollection collection) {
