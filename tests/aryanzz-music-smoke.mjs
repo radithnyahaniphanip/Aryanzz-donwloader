@@ -171,6 +171,7 @@ assert.ok(main.includes('details.append("\\nLisensi: ").append(track.license)'),
 assert.ok(main.includes('details.append("\\nAtribusi: ").append(track.attribution)'), "Track source details must expose required attribution.");
 assert.ok(main.includes('details.append("\\nTautan lisensi: ").append(track.licenseUrl)'), "Track source details must expose the license URL.");
 assert.ok(main.includes("ARYANZZ mempertahankan informasi lisensi dan atribusi"), "Copyright messaging must distinguish catalogue metadata from ownership.");
+assert.ok(main.includes("Tautan sumber: "), "Source reference URL must remain visible for provenance.");
 assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."), "Catalogue-only tracks must be clearly distinguished from playable audio.");
 assert.ok(main.includes("showTrackSourceInfo"));
 assert.ok(main.includes("ⓘ Info"));
