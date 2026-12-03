@@ -82,9 +82,10 @@ assert.ok(home.includes('id="linkMediaKinds"')&&home.includes('id="linkMediaKind
  "Single compact source-kind status must be visible in the paste-link panel");
 assert.ok(!home.includes('data-link-media-mode='),"Do not present the manual grid of Video/Photo/LIVE buttons");
 assert.ok(downloader.includes('mediaKinds?.start(url.href)')&&downloader.includes('mediaKinds.report(evidence)')&&
- downloader.includes('const imageNeedsWait=shouldTryImageExtraction&&(')&&
- downloader.includes('providerSignalsPhotos?await requestImageExtraction():null'),
- "Video+Foto detection uses real parallel video and gallery extraction, not a manual hint");
+ downloader.includes('const imageNeedsWait=shouldTryImageExtraction')&&
+ downloader.includes('const imageWait=imageNeedsWait&&hasVideoFormat')&&
+ downloader.includes('imageResult=imageNeedsWait?await imageWait:null'),
+ "Every supported non-audio link checks for galleries alongside video metadata, without a manual hint");
 assert.ok(!downloader.includes('linkKind.photo')&&
  downloader.includes('imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)")'),
  "Photo/Slide output uses real gallery and optional slideshow without pretending thumbnails are MP4");
