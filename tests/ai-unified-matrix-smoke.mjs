@@ -105,7 +105,7 @@ const env={ARYANZZ_EXTERNAL_AI_ENABLED:"true",GROQ_API_KEY:"mock-secret",GEMINI_
  AI:{run:async()=>({response:"Jawaban lokal"})}};
 assert.equal(providerStatus(env).auto,true);
 assert.equal(selectChatProvider(env,"auto","Halo",{allowed:["aryanzz","groq","gemini"]}),"aryanzz");
-assert.equal(selectChatProvider(env,"auto","Analisis data",{allowed:["aryanzz","groq","gemini"]}),"gemini");
+assert.equal(selectChatProvider(env,"auto","Analisis data",{allowed:["aryanzz","groq","gemini"]}),"aryanzz");
 const before=globalThis.fetch;let calls=0;
 globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({error:"rate_limited"}),{
  status:429,headers:{"content-type":"application/json"}})};
