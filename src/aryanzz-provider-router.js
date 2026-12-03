@@ -57,7 +57,17 @@ export function providerDirectory(env={}){
 }
 // Auto selects ONE available provider for the user's actual task. No paid
 // multi-model fan-out and no false claims of a combined model's intelligence.
-export function selectChatProvider(env,requested,text,{allowExternal=true,allowed=null}={}){
+export function selectChatProvider(env,requested,text,{allowExternal=true,allowed=null}={}) {
+ const available=providerStatus(env);
+ const wanted=providerOf(requested)||null;
+ if(!wanted)return null;
+ // Explicit provider choices are respected after the route's authorization check.
+ if(wanted!=="auto")return wanted;
+ // Shiro is first-party by default. External APIs are optional integrations and
+ // must be selected explicitly; auto mode never silently sends prompts elsewhere.
+ if(available.aryanzz&&(!allowed||allowed.includes("aryanzz")))return "aryanzz";
+ return null;
+}={}){
  const available=providerStatus(env);
  const wanted=providerOf(requested)||null;
  if(!wanted)return null;
