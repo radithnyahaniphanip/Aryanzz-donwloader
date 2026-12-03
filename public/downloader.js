@@ -2687,6 +2687,30 @@ function socialNetworkPlan(selected=0){
         box.replaceChildren(make("b","youtube-title",requestedMediaMode==="audio"?"Audio belum tersedia dari penyedia":"Media belum dapat diambil"),make("p","warning",info.error||"Penyedia tidak mengembalikan URL file audio/video yang dapat diunduh."));
         return;
       }
+      if(!isYouTube&&(info.isLive||info.isUpcoming||archivePending)){
+        box.replaceChildren();
+        const title=info.title||platformName(url)+" LIVE";
+        box.append(make("b","youtube-title",title));
+        const stateText=info.isLive?"● LIVE SEDANG BERLANGSUNG":info.isUpcoming?"◷ LIVE DIJADWALKAN":"✓ LIVE SELESAI · REPLAY BELUM TERSEDIA";
+        box.append(make("small","muted",stateText));
+        if(imageGallery)box.append(imageGallery,imageGalleryNote,imageGalleryAction);
+        const explanation=info.isLive
+          ?"ARYANZZ mengenali siaran aktif. Manifest streaming bukan file MP4/MP3 selesai, jadi tidak ditawarkan sebagai unduhan. Tonton melalui sumber asli dan periksa ulang setelah replay diterbitkan."
+          :info.isUpcoming
+            ?"Siaran belum dimulai. Buka halaman resmi sumber untuk melihat jadwal atau hitung mundur."
+            :"Siaran sudah selesai, tetapi sumber belum menyediakan file replay yang dapat diverifikasi. Periksa ulang setelah arsip tersedia.";
+        box.append(make("p","warning",explanation));
+        const sourceLink=make("a","primary","▶ "+(info.isUpcoming?"Buka jadwal LIVE":"Tonton LIVE di sumber asli"));
+        sourceLink.href=url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+        box.append(sourceLink);
+        if(archivePending){
+          const retry=make("button","tag","Periksa ulang arsip");
+          retry.type="button";
+          retry.addEventListener("click",()=>checkLink(url,button,{deep:true}));
+          box.append(retry);
+        }
+        return;
+      }
       box.replaceChildren();
       const header = make("div", "youtube-heading");
       const details = make("div", "youtube-details");
