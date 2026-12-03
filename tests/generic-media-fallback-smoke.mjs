@@ -39,4 +39,26 @@ assert.ok(results.some(item=>item.url==="https://cdn.example/hydrated.mp3"&&item
 assert.ok(!results.some(item=>item.url.includes("playlist.m3u8")),"HLS playlists must not be presented as direct MP4 downloads");
 assert.ok(!results.some(item=>item.url.includes("127.0.0.1")),"Private and loopback media URLs must be rejected");
 assert.ok(results.every(item=>item.url.startsWith("https://")),"Only HTTPS public media URLs may be returned");
+const photoLiveStart=source.indexOf("function detectPublicPhotoLive(html){");
+const photoLiveEnd=source.indexOf("\\nfunction genericPublicPageMediaInfo",photoLiveStart);
+assert.ok(photoLiveStart>=0&&photoLiveEnd>photoLiveStart,"public page Photo LIVE detector and post media classifier must exist");
+const kindSource=source.slice(photoLiveStart,photoLiveEnd)+
+ "\\nglobalThis.detectPublicPhotoLive=detectPublicPhotoLive; globalThis.genericPostMediaKind=genericPostMediaKind;";
+const kindSandbox={};
+vm.runInNewContext(kindSource,kindSandbox);
+assert.equal(kindSandbox.detectPublicPhotoLive('{"isLivePhoto":true}'),true,"Apple-style Live Photo flags must be recognized");
+assert.equal(kindSandbox.detectPublicPhotoLive('{"motion_photo":1}'),true,"Motion Photo flags must be recognized");
+assert.equal(kindSandbox.detectPublicPhotoLive('{"livePhotoVideo":"https://cdn.example/live.mov"}'),true,"Live Photo motion assets must be recognized");
+assert.equal(kindSandbox.detectPublicPhotoLive('{"isLive":true}'),false,"A livestream is not automatically a Live Photo");
+const photoLive=kindSandbox.genericPostMediaKind({
+ media:[{mode:"video",mime_type:"video/mp4"}],images:[{url:"https://cdn.example/live.jpg"}],isPhotoLive:true
+});
+assert.equal(photoLive.contentKind,"photo-live");
+assert.equal(photoLive.isPhotoLive,true);
+assert.ok(photoLive.mediaKinds.includes("photo-live"));
+const broadcast=kindSandbox.genericPostMediaKind({
+ media:[{mode:"video",mime_type:"video/mp4"}],images:[{url:"https://cdn.example/live.jpg"}],
+ liveState:{isLive:true},isPhotoLive:false
+});
+assert.equal(broadcast.contentKind,"live","An active broadcast remains a LIVE stream, not a Live Photo.");
 console.log("ARYANZZ V95 generic public-page video/audio fallback tests passed.");
