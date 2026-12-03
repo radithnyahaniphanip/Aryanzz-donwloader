@@ -8,9 +8,12 @@ const apify=read("public/apify-catalog.js");
 const remotion=read("remotion-tutorials/src/tutorial.tsx");
 const render=read("remotion-tutorials/scripts/render-all.mjs");
 const scraper=read("integrations/scrapr-bridge/server.cjs");
-assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("/api/scrapr/youtube/mp4/")&&!ui.includes("Railway"),
- "The public downloader must not expose a separate Railway MP4 server panel");
-assert.ok(ui.includes('const qualityOptions=isYouTube\n            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])'));
+assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("Railway"),
+ "The public downloader must not expose a separate vendor-labelled MP4 server panel");
+assert.ok(ui.includes("downloadServerMp4")&&ui.includes("/api/scrapr/youtube/mp4/qualities?id=")&&
+ ui.includes('const root="/api/scrapr/youtube/mp4"'),
+ "The normal downloader must use the bounded MP4 fallback inside its existing quality selector");
+assert.ok(ui.includes("serverMp4Heights.includes(Number(value))")&&ui.includes("MP4 server"));
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(ui.includes("Video YouTube dikenali")&&ui.includes("async function inspectMp4Blob")&&
  ui.includes("Math.abs(dimensions.height-expectedHeight)>3")&&
