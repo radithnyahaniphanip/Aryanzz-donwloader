@@ -31,7 +31,8 @@ assert.ok(mp4.includes('post.protocol!=="https:"')&&mp4.includes("allowed[source
  "MP4 title-search validates that the result URL belongs to the selected platform");
 assert.ok(mp4.includes('u.pathname==="/api/social-file"')&&mp4.includes('proof.valid!==true')&&
  mp4.includes('proof.extension||"").toLowerCase()!=="mp4"')&&
- mp4.includes('proof.mimeType||"").toLowerCase().startsWith("video/mp4")'),
+ mp4.includes('proof.mimeType||"").toLowerCase().startsWith("video/mp4")')&&
+ mp4.includes("recordedSource.href!==post.href"),
  "MP4 title-search requires a same-origin verified MP4 file, not a preview or a renamed stream");
 assert.ok(mp4.includes('inspectSearchResultInDownloader(item,source,"video")'),
  "If the one-tap MP4 provider fails, title search falls back to full link inspection instead of dead-ending");
@@ -43,7 +44,8 @@ const mp3=search.slice(mp3Start,mp3End);
 assert.ok(mp3.includes("recordedUrl.protocol!==\"https:\"")&&
  mp3.includes('recordedUrl.hostname.toLowerCase()!==original.hostname.toLowerCase()')&&
  mp3.includes('file.searchParams.get("mode")!=="audio"')&&
- mp3.includes('file.searchParams.get("ext")!=="mp3"'),
+ mp3.includes('file.searchParams.get("ext")!=="mp3"')&&
+ mp3.includes("recordedUrl.href!==original.href"),
  "Title-search MP3 download is bound to the exact original host and MP3 format");
 assert.ok(mp3.includes('check.valid!==true')&&mp3.includes('check.extension||"").toLowerCase()!=="mp3"')&&
  mp3.includes('check.mimeType||"").toLowerCase().startsWith("audio/mpeg")'),
