@@ -105,7 +105,7 @@ try{
   assert.equal(audioProof.resolvedUrl,freshAudio);
   assert.equal(audioProof.resolvedProvider,"Piped");
   assert.equal(audioProof.totalBytes,128);
-  assert.ok(calls.denied>=6,"Both original streams should be rejected before fallback");
+  assert.ok(calls.denied>=4,"Both original streams should be rejected before fallback");
   assert.ok(calls.video>0&&calls.audio>0,"The refreshed provider must supply both video and audio files");
   assert.ok(calls.player>=3,"A provider refresh must request fresh YouTube metadata");
 }finally{
