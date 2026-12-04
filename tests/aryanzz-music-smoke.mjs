@@ -265,7 +265,8 @@ assert.ok(workflow.includes("versionCode=200"));
 assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'), "The live Audius probe must hand a verified stream to the emulator playback test.");
-assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Streaming URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Pustaka") && playbackSmoke.includes("Tambah URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(main.includes("WELCOME TO ARYANZZ MUSIC"), "Home hero eyebrow must not duplicate the ARYANZZ brand kicker.");
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
  "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
