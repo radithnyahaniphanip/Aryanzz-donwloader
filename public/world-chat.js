@@ -150,6 +150,7 @@ form.addEventListener("submit",async event=>{
   appendMessage(data.message);
   updateBalance(data.balance);
   input.value="";
+  input.style.height="54px";
   say("Pesan terkirim. 5 Credits digunakan.");
   scrollToLatest();
  }catch(error){
