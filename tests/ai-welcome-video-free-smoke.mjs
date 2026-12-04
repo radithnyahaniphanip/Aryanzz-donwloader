@@ -116,6 +116,9 @@ assert.ok(ui.includes("function videoStylePrompt(text)")&&ui.includes("VIDEO_STY
  "Shiro must turn the selected 2D/3D/anime/horror/game style into actual generation instructions.");
 assert.ok(ui.includes("const styledPrompt=videoStylePrompt(text)")&&ui.includes("prompt:styledPrompt")&&ui.includes("videoContinuityPrompt(styledText"),
  "Both single clips and stitched long videos must use the selected style.");
-assert.ok(ui.includes("const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))"),
- "Local preview is only used when the server is local-only, the provider is unavailable, or the user explicitly asks for free output.");
+assert.ok(ui.includes("Mode video tanpa kredit belum tersedia")&&ui.includes("Generator video belum aktif")
+ &&!ui.includes("offerCreativeFallback")&&!ui.includes('post("creative/jobs"'),
+ "Shiro must not advertise the removed free creative renderer; free requests are rejected before billing.");
+assert.ok(server.includes('path.startsWith("/api/ai/creative/")')&&server.includes("AI_CREATIVE_FALLBACK_UNAVAILABLE"),
+ "Removed media fallback endpoints must fail closed.");
 console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; membership-gated chat; video 1–20s and 9:16");
