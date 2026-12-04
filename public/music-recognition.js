@@ -86,10 +86,27 @@
     }
     return data;
   }
+  function isYouTubeAddress(raw){
+    try{
+      const host=new URL(String(raw||"")).hostname.toLowerCase().replace(/^www\\./,"");
+      return ["youtube.com","music.youtube.com","m.youtube.com","youtu.be","youtube-nocookie.com"].includes(host);
+    }catch{return false;}
+  }
   function addLink(container,label,raw){
-    const href=safeHttps(raw);if(!href)return;
+    const href=safeHttps(raw);if(!href||isYouTubeAddress(href))return;
     const a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener noreferrer";
     a.className="music-result-link";a.textContent=label;container.append(a);
+  }
+  function addInAppMusicSearch(container,title,artist){
+    const query=[title,artist].filter(Boolean).join(" ").trim();if(!query)return;
+    const button=document.createElement("button");button.type="button";
+    button.className="music-result-link";button.textContent="Cari & putar di ARYANZZ";
+    button.addEventListener("click",()=>{
+      if(typeof window.ARYANZZMusicPlayers?.search==="function"){
+        void window.ARYANZZMusicPlayers.search(query);
+      }else setMessage("Pemutar musik internal belum siap. Muat ulang halaman ARYANZZ.",true);
+    });
+    container.append(button);
   }
   function getArtwork(result){
     let raw=result.artwork_url||(result.apple_music&&result.apple_music.artwork&&result.apple_music.artwork.url);
@@ -108,7 +125,7 @@
       const row=document.createElement("div");row.className="music-history-row";
       const info=document.createElement("div"),title=document.createElement("b"),artist=document.createElement("small");
       title.textContent=item.title||"Unknown title";artist.textContent=item.artist||"Unknown artist";info.append(title,artist);row.append(info);
-      const href=safeHttps(item.song_link);if(href){const a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Buka ↗";row.append(a);}
+      addLink(row,"Buka ↗",item.song_link);
       box.append(row);
     });
   }
@@ -139,7 +156,8 @@
     const spotify=result.spotify&&(result.spotify.url||(result.spotify.external_urls&&result.spotify.external_urls.spotify));
     addLink(links,"Apple Music ↗",apple);addLink(links,"Spotify ↗",spotify);
     const query=encodeURIComponent([result.title,result.artist].filter(Boolean).join(" "));
-    if(query){addLink(links,"Cari di YouTube ↗","https://www.youtube.com/results?search_query="+query);addLink(links,"Cari di Spotify ↗","https://open.spotify.com/search/"+query);}
+    addInAppMusicSearch(links,result.title,result.artist);
+    if(query)addLink(links,"Cari di Spotify ↗","https://open.spotify.com/search/"+query);
     details.append(links);card.append(details);box.append(card);
     const note=document.createElement("p");note.className="music-result-note";
     note.textContent="Jika versi DJ/remix tidak dikenali secara persis, hasil mungkin menunjukkan lagu original. Coba bagian drop atau chorus yang lebih jelas.";
@@ -188,8 +206,7 @@
       const apple=track.apple_music&&(track.apple_music.url||track.apple_music.url_canonical);
       const spotify=track.spotify&&(track.spotify.url||(track.spotify.external_urls&&track.spotify.external_urls.spotify));
       addLink(links,"Apple Music ↗",apple);addLink(links,"Spotify ↗",spotify);
-      const query=encodeURIComponent([track.title,track.artist].filter(Boolean).join(" "));
-      if(query)addLink(links,"YouTube ↗","https://www.youtube.com/results?search_query="+query);
+      addInAppMusicSearch(links,track.title,track.artist);
       row.append(links);box.append(row);remember(track);
     });
     const note=document.createElement("p");note.className="music-result-note";
