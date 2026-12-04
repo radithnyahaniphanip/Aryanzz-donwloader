@@ -381,7 +381,7 @@ public final class MainActivity extends ComponentActivity {
         TextView welcome = text("YOUR SOUND, YOUR SPACE", 10, Color.rgb(230, 185, 166), true);
         welcome.setLetterSpacing(0.16f);
         hero.addView(welcome);
-        TextView headline = serifText("Temukan musik.\nNikmati tanpa jeda.", 27, TEXT, false);
+        TextView headline = serifText("Dengarkan musik.\nTemukan favoritmu.", 27, TEXT, false);
         headline.setPadding(0, dp(13), 0, dp(8));
         hero.addView(headline);
         hero.addView(text("Koleksi pribadi dan musik baru dalam satu ruang.", 12,
@@ -2094,6 +2094,8 @@ public final class MainActivity extends ComponentActivity {
         if (track.license != null && !track.license.isEmpty()) {
             details.append(" Informasi lisensi dan atribusi tetap mengikuti sumber asli.");
         }
+        details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi sesuai data sumber; metadata katalog tidak berarti kepemilikan rekaman.");
+
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
