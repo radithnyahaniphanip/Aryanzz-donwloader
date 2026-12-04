@@ -803,9 +803,9 @@
     try{
       if(!await waitForServiceWorkerController())return null;
       const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(12000)});
-      if(!browserProbe.ok||browserProbe.status!==206)return null;
+      if(!browserProbe.ok||browserProbe.status!==206){await browserProbe.body?.cancel().catch(()=>{});return null;}
       const contentType=String(browserProbe.headers.get("content-type")||"").toLowerCase();
-      if(contentType.startsWith("text/")||contentType.includes("application/json"))return null;
+      if(contentType.startsWith("text/")||contentType.includes("application/json")){await browserProbe.body?.cancel().catch(()=>{});return null;}
       const prefix=new Uint8Array(await browserProbe.arrayBuffer());
       if(!directMediaSignatureMatches(prefix,item.ext))return null;
       const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
@@ -1075,7 +1075,7 @@
         throw new Error(failure.error||"Provider juga menolak koneksi browser (HTTP "+browserProbe.status+"). Coba instance lain.");
       }
       const browserType=String(browserProbe.headers.get("content-type")||"").toLowerCase();
-      if(browserType.startsWith("text/")||browserType.includes("application/json"))throw new Error("Provider browser mengirim respons non-media.");
+      if(browserType.startsWith("text/")||browserType.includes("application/json")){await browserProbe.body?.cancel().catch(()=>{});throw new Error("Provider browser mengirim respons non-media.");}
       const prefix=new Uint8Array(await browserProbe.arrayBuffer());
       if(!directMediaSignatureMatches(prefix,selected.ext))throw new Error("Byte awal stream dari browser tidak cocok dengan format "+String(selected.ext||"media").toUpperCase()+".");
       const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
