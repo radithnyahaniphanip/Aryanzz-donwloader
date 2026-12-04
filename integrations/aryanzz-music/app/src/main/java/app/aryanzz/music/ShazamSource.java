@@ -13,13 +13,70 @@ public final class ShazamSource {
     private ShazamSource() {}
 
     public static List<MusicTrack> discoverCharts(int limit) throws Exception {
+        List<MusicTrack> shazam = new ArrayList<>();
         try {
-            List<MusicTrack> shazam = topIndonesia(limit);
-            if (!shazam.isEmpty()) return shazam;
+            shazam = topIndonesia(limit);
         } catch (Exception ignored) {
             // Shazam's public chart endpoint is undocumented and may be blocked by some networks.
         }
-        return AppleMusicSource.topCharts(limit);
+        if (shazam.isEmpty()) return AppleMusicSource.topCharts(limit);
+
+        // Shazam's CSV chart has titles and artists but no cover art or playable preview.
+        // Enrich the chart from Apple's public catalogue feed without extracting audio.
+        try {
+            List<MusicTrack> apple = AppleMusicSource.topCharts(limit);
+            if (!apple.isEmpty()) return mergeAppleArtwork(shazam, apple);
+        } catch (Exception ignored) {
+            // Keep the original Shazam chart available when the artwork catalogue is offline.
+        }
+        return shazam;
+    }
+
+    private static List<MusicTrack> mergeAppleArtwork(List<MusicTrack> chart,
+                                                       List<MusicTrack> apple) {
+        List<MusicTrack> enriched = new ArrayList<>();
+        for (MusicTrack chartTrack : chart) {
+            MusicTrack match = findAppleMatch(chartTrack, apple);
+            if (match == null) {
+                enriched.add(chartTrack);
+                continue;
+            }
+            String provider = match.playableUrl().isEmpty()
+                    ? "Shazam Charts Indonesia · Apple Music catalog"
+                    : "Shazam Charts Indonesia · Apple Music preview 30 detik";
+            enriched.add(new MusicTrack(match.id, match.title, match.artist, match.album,
+                    match.artworkUrl, match.streamUrl, "apple_catalog", match.sourceUrl,
+                    match.durationMs, false, provider, "", "", ""));
+        }
+        return enriched;
+    }
+
+    private static MusicTrack findAppleMatch(MusicTrack chartTrack, List<MusicTrack> apple) {
+        if (chartTrack == null || apple == null) return null;
+        String wantedTitle = normalize(chartTrack.title);
+        String wantedArtist = normalize(chartTrack.artist);
+        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()) return null;
+        for (MusicTrack candidate : apple) {
+            if (candidate == null || !"apple_catalog".equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalize(candidate.title))) continue;
+            String candidateArtist = normalize(candidate.artist);
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static String normalize(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
     }
 
     public static List<MusicTrack> topIndonesia(int limit) throws Exception {
