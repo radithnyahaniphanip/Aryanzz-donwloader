@@ -32,6 +32,7 @@ jobs:
       - name: Check every loaded JavaScript asset
         run: |
           node --check src/index.js
+          node --check server/index.js
           node --check src/apk-builder-proxy.js
           node --check integrations/apk-builder/server.cjs
           node --check tests/apk-builder-security-smoke.mjs
@@ -362,7 +363,7 @@ jobs:
           NODE
 
       - name: Probe TikTok public playback and MP4 fallback on the isolated Cloudflare preview
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-archive-final-qa'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'feature/aryanzz-music-archive-final-qa' || github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205')
         continue-on-error: true
         timeout-minutes: 5
         env:
