@@ -278,8 +278,10 @@ assert.ok(main.includes("Uri.parse(address)"));
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
 assert.ok(workflow.includes("lyrics-live-smoke.mjs"));
-assert.ok(youtubePlayback.includes("official playback handoff")&&youtubePlayback.includes("direct stream extraction is disabled"),
- "YouTube Music live smoke must validate the official provider handoff rather than probe private stream endpoints.");
+assert.ok(youtubePlayback.includes("official embedded playback inside ARYANZZ")
+  &&youtubePlayback.includes("no external app handoff")
+  &&youtubePlayback.includes("audio extraction or DRM bypass"),
+ "YouTube Music live smoke must verify the official embedded player stays inside ARYANZZ without private stream extraction.");
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
 assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*', 'aryanzz-music-3-playback-first']"), "Music QA should run on main, Music feature branches, and the playback-first rebuild branch.");
