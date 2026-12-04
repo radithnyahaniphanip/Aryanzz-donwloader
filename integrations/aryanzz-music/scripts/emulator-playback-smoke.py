@@ -198,8 +198,13 @@ if not search_playing:
     )
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
-# Home is already open from the launch smoke test. Recover only the emulator
-# launcher ANR overlay; do not dismiss or mask an ARYANZZ process crash.
+# Return to the Home tab after the catalogue search before exercising
+# the separate user-supplied HTTPS stream path.
+home_tab = wait_for_node(text_fragment="Beranda", timeout=20)
+tap_node(home_tab)
+time.sleep(2)
+# Recover only the emulator launcher ANR overlay; do not dismiss or mask
+# an ARYANZZ process crash.
 recover_launcher_anr()
 stream_button = wait_for_node(text_fragment="Streaming URL", timeout=30)
 tap_node(stream_button)
