@@ -555,6 +555,10 @@ public final class MainActivity extends ComponentActivity {
         recommendations.clear();
         if (recommendationTask != null) recommendationTask.cancel(true);
 
+        Set<String> excluded = new HashSet<>(favorites);
+        for (MusicTrack track : history) if (track != null) excluded.add(track.key());
+        for (MusicTrack track : library) if (track != null) excluded.add(track.key());
+
         try {
             String encoded = URLEncoder.encode(seed, StandardCharsets.UTF_8.name());
             recommendationTask = searchIo.submit(() -> {
@@ -573,9 +577,6 @@ public final class MainActivity extends ComponentActivity {
                     }
                 }
 
-                Set<String> excluded = new HashSet<>(favorites);
-                for (MusicTrack track : history) if (track != null) excluded.add(track.key());
-                for (MusicTrack track : library) if (track != null) excluded.add(track.key());
                 Set<String> seen = new HashSet<>();
                 List<MusicTrack> selected = new ArrayList<>();
                 for (MusicTrack track : incoming) {
