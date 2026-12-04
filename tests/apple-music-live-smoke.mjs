@@ -23,11 +23,11 @@ const song = payload.results.find(item =>
   item.trackViewUrl.startsWith("https://")
 );
 assert.ok(song, "Apple catalogue must return a song with a canonical store link");
-const previewAvailable=typeof song.previewUrl==="string"&&song.previewUrl.startsWith("https://");
+const durationMs=Number(song.trackTimeMillis)||0;
 console.log(
   "PASS Apple Music catalogue discovery:",
   song.trackName,
   "—",
   song.artistName,
-  previewAvailable?"(preview URL available for in-app playback)":"(catalog-only; ARYANZZ will not open an external music app)"
+  durationMs>0?"(full catalogue duration "+Math.round(durationMs/1000)+"s; preview URL is not used in-app)":"(catalogue metadata; preview URL is not used in-app)"
 );
