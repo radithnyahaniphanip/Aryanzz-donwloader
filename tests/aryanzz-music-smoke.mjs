@@ -315,4 +315,10 @@ assert.ok(main.includes("visualizerAnimations.add(pulse)") && main.includes("upd
   && main.includes("stopPlaybackAnimations()"),
   "Now Playing must animate its audio visualizer and clean up animations on pause or navigation.");
 
+assert.ok(main.includes('track.provider.startsWith("Shazam Charts Indonesia")')
+  && main.includes("Retain the chart-feed preview"),
+  "Enriched chart entries must still resolve exact metadata while retaining a chart preview during temporary search outages.");
+assert.ok(main.includes("!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()"),
+  "Now Playing must display the source/preview label even when a separate license string is not provided.");
+
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
