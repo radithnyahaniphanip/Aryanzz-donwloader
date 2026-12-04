@@ -63,10 +63,11 @@ public final class AppleMusicSource {
                 String storeUrl = secureUrl(item.optString("url", ""));
                 if (id.isEmpty() || title.isEmpty() || storeUrl.isEmpty()) continue;
                 String artwork = secureUrl(item.optString("artworkUrl", ""));
-                String previewUrl = secureUrl(item.optString("previewUrl", ""));
-                tracks.add(new MusicTrack(id, title, artist, "", artwork, previewUrl,
+                // Apple catalogue preview URLs are short promotional excerpts, not full tracks.
+                // Keep chart metadata only; never route a 30-second preview into the main player.
+                tracks.add(new MusicTrack(id, title, artist, "", artwork, "",
                         "apple_catalog", storeUrl, 0L, false,
-                        previewUrl.isEmpty() ? "Apple Music Top 50 Indonesia" : "Apple Music Top 50 Indonesia · preview 30 detik", "", "", ""));
+                        "Apple Music Top 50 Indonesia · katalog", "", "", ""));
             }
             return tracks;
         } finally {
@@ -118,13 +119,14 @@ public final class AppleMusicSource {
                 if (!artwork.isEmpty()) {
                     artwork = artwork.replace("100x100bb", "600x600bb");
                 }
-                String previewUrl = secureUrl(item.optString("previewUrl", ""));
+                // trackTimeMillis is the full catalogue duration. Apple previewUrl is
+                // intentionally not used: it is only a short promotional excerpt.
                 tracks.add(new MusicTrack(
                         id, title, artist,
                         item.optString("collectionName", ""),
-                        artwork, previewUrl, "apple_catalog", storeUrl,
+                        artwork, "", "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
-                        previewUrl.isEmpty() ? "Apple Music catalog" : "Apple Music preview · 30 detik", "", "", ""));
+                        "Apple Music catalogue · metadata", "", "", ""));
             }
             return tracks;
         } finally {
