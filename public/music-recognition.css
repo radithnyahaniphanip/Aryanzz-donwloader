@@ -22,7 +22,7 @@
 .music-match-badge{display:inline-flex;padding:4px 8px;border-radius:20px;background:#12372f;color:#82e7c6;font-size:9px;font-weight:900;letter-spacing:1px}
 .music-match h3{font-size:21px;line-height:1.2;margin:8px 0 4px;overflow-wrap:anywhere}.music-artist{font-size:14px;color:#b7d1f3;margin:0 0 6px}
 .music-match-details small{display:block;color:#8ea6c6;font-size:10px;margin-top:3px}.music-result-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.music-result-link{display:inline-flex;padding:7px 10px;border:1px solid #36547b;border-radius:9px;color:#bfe0ff;text-decoration:none;font-size:10px;font-weight:800}
+.music-result-link{display:inline-flex;padding:7px 10px;border:1px solid #36547b;border-radius:9px;color:#bfe0ff;text-decoration:none;font-size:10px;font-weight:800}.music-result-links button.music-result-link{background:transparent;font:inherit;cursor:pointer}
 .music-result-note,.music-empty,.music-error{font-size:12px;line-height:1.6;margin:10px 0 0;color:#a8bdd9}.music-error{color:#ff9da9}
 .music-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 10px}.music-history-head h3{font-size:16px;margin:3px 0 0}
 .music-history-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid #263c59}

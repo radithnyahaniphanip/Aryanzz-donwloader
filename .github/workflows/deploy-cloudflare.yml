@@ -29,6 +29,59 @@ jobs:
           node-version: 22
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
+      - name: Probe Render downloader backend (push events only; never print secrets)
+        if: github.event_name == 'push'
+        env:
+          PLATFORM_API_ORIGIN: ${{ vars.PLATFORM_API_ORIGIN || secrets.PLATFORM_API_ORIGIN }}
+          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PLATFORM_API_ORIGIN:-}" ] && [ -z "${PLATFORM_API_TOKEN:-}" ]; then
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error::Production release requires PLATFORM_API_ORIGIN and PLATFORM_API_TOKEN so MP3/MP4 downloads can use the self-hosted backend."
+              exit 1
+            fi
+            echo "::warning::Downloader backend is not supplied to this branch run. Production deployment will require both settings."
+            exit 0
+          fi
+          if [ -z "${PLATFORM_API_ORIGIN:-}" ] || [ -z "${PLATFORM_API_TOKEN:-}" ]; then
+            echo "::error::Set both PLATFORM_API_ORIGIN and PLATFORM_API_TOKEN; a partial backend configuration is invalid."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          const origin = new URL(process.env.PLATFORM_API_ORIGIN.trim());
+          if (origin.protocol !== "https:" || origin.username || origin.password ||
+              origin.pathname !== "/" || origin.search || origin.hash) {
+            throw new Error("PLATFORM_API_ORIGIN must be a clean HTTPS origin.");
+          }
+          const healthResponse = await fetch(origin.origin + "/api/health", {
+            headers: { accept: "application/json" },
+            cache: "no-store",
+            signal: AbortSignal.timeout(90000)
+          });
+          const health = await healthResponse.json().catch(() => ({}));
+          if (!healthResponse.ok || health.ok !== true) {
+            throw new Error("Render health probe failed with HTTP " + healthResponse.status + ".");
+          }
+          const infoResponse = await fetch(origin.origin + "/api/info", {
+            method: "POST",
+            headers: {
+              accept: "application/json",
+              "content-type": "application/json",
+              authorization: "Bearer " + process.env.PLATFORM_API_TOKEN
+            },
+            body: JSON.stringify({ url: "https://youtu.be/aqz-KE-bpKQ" }),
+            cache: "no-store",
+            signal: AbortSignal.timeout(120000)
+          });
+          const info = await infoResponse.json().catch(() => ({}));
+          if (!infoResponse.ok || info.ok !== true || info.audioAvailable !== true ||
+              !Array.isArray(info.formats) || !info.formats.some(item => item.mode === "video")) {
+            throw new Error("Authenticated yt-dlp metadata probe failed with HTTP " + infoResponse.status + ".");
+          }
+          console.log("PASS Render backend health and authenticated yt-dlp metadata probe at " +
+            origin.host + "; MP3 audio and MP4 video formats are available.");
+          NODE
       - name: Check every loaded JavaScript asset
         run: |
           node --check src/index.js
@@ -87,6 +140,8 @@ jobs:
         run: |
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-music-smoke.mjs
+          node tests/arya-glass-bento-smoke.mjs
+          node tests/self-hosted-downloader-server-smoke.mjs
           node tests/donghua-api-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs

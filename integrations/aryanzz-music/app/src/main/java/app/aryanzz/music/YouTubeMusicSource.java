@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
  *
  * Search and browse metadata are best-effort because YouTube Music does not
  * provide a public Android streaming API for this integration. Playback is
- * handed to the official YouTube Music page; catalogue metadata is never
- * converted into an extracted audio stream.
+ * routed to a visible official embedded player inside ARYANZZ; catalogue
+ * metadata is never converted into an extracted audio stream.
  */
 public final class YouTubeMusicSource {
     private static final String ORIGIN = "https://music.youtube.com";
