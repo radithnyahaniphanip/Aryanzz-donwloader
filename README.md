@@ -222,13 +222,13 @@ This setup is intended for a Docker host such as Render. The repository already 
 
 ### Deployment
 
-The GitHub Actions workflow deploys the Worker and static assets, then checks the external backend when its secrets are configured. It no longer builds or provisions Cloudflare Containers. If the backend secrets are missing, the website can deploy but platform extraction remains unavailable until the backend is connected.
+The GitHub Actions workflow deploys the Worker and static assets, and syncs the optional external backend secrets when both are configured. It no longer builds or provisions Cloudflare Containers. Without the backend, direct media files and public community extractors remain available on a best-effort basis; full self-hosted yt-dlp extraction is not active.
 
-`PLATFORM_API_ORIGIN` and `PLATFORM_API_TOKEN` must be configured as GitHub Actions repository secrets. The workflow syncs them to the Cloudflare Worker during deployment.
+`PLATFORM_API_ORIGIN` and `PLATFORM_API_TOKEN` must be configured as GitHub Actions repository secrets. The workflow validates the HTTPS origin and syncs both values to the Cloudflare Worker during deployment. A partial configuration is rejected.
 
 ## Downloader
 
-The current frontend uses the self-hosted API routes `/api/info` and `/api/download`. It no longer uses the SaveNow wallet flow for the main downloader UI.
+The browser uses same-origin Worker routes for platform metadata and downloads. The Worker can use public community providers or, when configured, proxy to the self-hosted yt-dlp + FFmpeg service. The browser never receives the backend bearer token. The main downloader UI no longer uses the SaveNow wallet flow.
 
 The backend is powered by yt-dlp and FFmpeg. The current allowlist includes YouTube, TikTok, Instagram, Threads, Facebook, Pinterest, X/Twitter, Reddit, Vimeo, Dailymotion, SoundCloud, Twitch, Streamable, Tumblr, Bilibili, VK, OK.ru, Rutube, Likee, Snapchat, Imgur, Bandcamp, Mixcloud, TED, Internet Archive, Loom, Rumble, Odysee, Weibo and Xiaohongshu.
 
@@ -250,7 +250,7 @@ The repository includes `Dockerfile` and `render.yaml` for a Docker host such as
 
 The Render service's `/api/health` endpoint is public for hosting health checks. Extraction routes require the bearer token. The Cloudflare Worker keeps that token server-side and does not expose it to the browser.
 
-Until both platform secrets are configured and the backend is reachable, `/api/platform/status` reports that platform extraction is not connected. Direct media-file URLs still work.
+Until both platform secrets are configured, `/api/platform/status` reports that the self-hosted extractor is not configured. The public community providers may still resolve some platform URLs, but their availability and format coverage are not guaranteed. Direct media-file URLs continue to work without the backend.
 
 The Render free plan may sleep when idle and may have CPU, memory, bandwidth and execution limits. A production service with frequent or large downloads may need a paid always-on host.
 
