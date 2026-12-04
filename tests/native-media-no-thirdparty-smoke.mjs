@@ -13,7 +13,9 @@ assert.doesNotMatch(downloader,/\/api\/scrapr\//);
 assert.doesNotMatch(audio,/\/api\/scrapr\//);
 assert.match(audio,/file has verified genuine MPEG audio bytes|verifiedBandcampMp3Fallback|verifiedBandcampMp3Fallback/);
 assert.match(audio,/proof\.mimeType==="audio\/mpeg"/);
-assert.match(downloader,/stream langsung yang tervalidasi/);
+assert.match(downloader,/downloadSelfHostedFile/);
+assert.match(downloader,/target\.searchParams\.set\("mode",mode==="audio"\?"audio":"video"\)/);
+assert.doesNotMatch(downloader,/\/api\/scrapr\/|Railway/);
 for(const path of ["src/scrapr-integration.js","public/scrapr-hub.js","public/scrapr-hub.css","integrations/scrapr-bridge/server.cjs","integrations/scrapr-bridge/youtube-audio.cjs","integrations/scrapr-bridge/youtube-mp4.cjs"]){
  assert.equal(existsSync(new URL("../"+path,import.meta.url)),false,path+" must be deleted");
 }
