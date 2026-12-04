@@ -10,7 +10,7 @@ const render=read("remotion-tutorials/scripts/render-all.mjs");
 assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("Railway"),
  "The public downloader must not expose a separate vendor-labelled MP4 server panel");
 assert.ok(!ui.includes("/api/scrapr/")&&!ui.includes("Railway"),"Downloader must not use a third-party MP4 service");
-assert.ok(ui.includes("stream langsung yang tervalidasi"),"Downloader must report unavailable server MP4 honestly when no native stream exists");
+assert.ok(ui.includes("function downloadServerMp4")&&ui.includes("function downloadSelfHostedFile")&&ui.includes("Backend belum mengonfirmasi kualitas MP4"),"Downloader must use only a confirmed same-origin yt-dlp backend when no native MP4 stream exists");
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(ui.includes("Video YouTube dikenali")&&ui.includes("async function inspectMp4Blob")&&
  ui.includes("Math.abs(dimensions.height-expectedHeight)>3")&&

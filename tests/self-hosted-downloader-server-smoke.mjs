@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import {spawn,spawnSync} from "node:child_process";
+import {chmod, mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import net from "node:net";
+import {fileURLToPath} from "node:url";
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const token="aryanzz-test-platform-token";
+const sourceUrl="https://youtu.be/aqz-KE-bpKQ";
+const temp=await mkdtemp(path.join(tmpdir(),"aryanzz-downloader-server-smoke-"));
+const fakeYtDlp=path.join(temp,"fake-yt-dlp");
+const outputMp3=path.join(temp,"verified-output.mp3");
+const outputMp4=path.join(temp,"verified-output.mp4");
+let server;
+
+async function freePort(){
+  const listener=net.createServer();
+  await new Promise((resolve,reject)=>listener.once("error",reject).listen(0,"127.0.0.1",resolve));
+  const port=listener.address().port;
+  await new Promise(resolve=>listener.close(resolve));
+  return port;
+}
+async function waitForServer(base,child){
+  for(let attempt=0;attempt<50;attempt++){
+    if(child.exitCode!==null)throw new Error("Downloader backend exited early.");
+    try{
+      const response=await fetch(base+"/api/health",{signal:AbortSignal.timeout(1000)});
+      if(response.ok)return;
+    }catch{}
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  throw new Error("Downloader backend did not become healthy within 10 seconds.");
+}
+function probe(file){
+  const result=spawnSync("ffprobe",["-v","error","-show_entries","format=format_name","-of","default=noprint_wrappers=1:nokey=1",file],{encoding:"utf8"});
+  assert.equal(result.status,0,"ffprobe must accept the downloaded file: "+String(result.stderr||"").slice(-500));
+  return String(result.stdout||"").trim();
+}
+
+try{
+  const fakeScript=`#!/usr/bin/env node
+const {spawnSync}=require("node:child_process");
+const args=process.argv.slice(2);
+if(args.includes("--dump-single-json")){
+  process.stdout.write(JSON.stringify({
+    title:"ARYANZZ Test Clip",extractor_key:"Test",duration:2,
+    formats:[
+      {height:480,vcodec:"mpeg4",acodec:"none"},
+      {height:720,vcodec:"mpeg4",acodec:"none"},
+      {vcodec:"none",acodec:"mp3"}
+    ]
+  }),()=>process.exit(0));
+  process.exitCode=0;
+} else {
+const outputIndex=args.indexOf("-o");
+const output=outputIndex>=0?args[outputIndex+1]:"";
+if(!output)throw new Error("Missing output path");
+const audio=args.includes("--audio-format");
+const command=audio
+  ? ["-hide_banner","-loglevel","error","-f","lavfi","-i","sine=frequency=440:duration=1","-codec:a","libmp3lame","-q:a","5","-y",output]
+  : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=320x240:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-shortest","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
+const result=spawnSync("ffmpeg",command,{stdio:"ignore"});
+if(result.status!==0)throw new Error("ffmpeg failed to create test media");
+}
+`;
+  // The fake extractor delegates actual container creation to FFmpeg.
+  await writeFile(fakeYtDlp,fakeScript);
+  await chmod(fakeYtDlp,0o755);
+  const port=await freePort();
+  server=spawn(process.execPath,["server/index.js"],{
+    cwd:root,
+    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,ALLOWED_ORIGINS:"*"},
+    stdio:["ignore","pipe","pipe"]
+  });
+  let stdout="",stderr="";
+  server.stdout.on("data",chunk=>{stdout=(stdout+chunk.toString()).slice(-4000)});
+  server.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-4000)});
+  const base="http://127.0.0.1:"+port;
+  await waitForServer(base,server);
+
+  const infoResponse=await fetch(base+"/api/info",{
+    method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
+    body:JSON.stringify({url:sourceUrl})
+  });
+  assert.equal(infoResponse.status,200,await infoResponse.clone().text());
+  const info=await infoResponse.json();
+  assert.equal(info.ok,true);
+  assert.equal(info.audioAvailable,true);
+  assert.deepEqual(info.formats.map(item=>item.height),[480,720]);
+
+  const mp3Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio",title:"ARYANZZ Test Clip"}),{
+    headers:{authorization:"Bearer "+token}
+  });
+  assert.equal(mp3Response.status,200,await mp3Response.clone().text());
+  assert.match(mp3Response.headers.get("content-type")||"",/audio\/mpeg/i);
+  assert.match(String(mp3Response.headers.get("content-disposition")||""),/\.mp3/i);
+  await writeFile(outputMp3,new Uint8Array(await mp3Response.arrayBuffer()));
+  assert.ok((await readFile(outputMp3)).length>1000,"MP3 output must contain real audio bytes");
+  assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
+
+  const mp4Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"video",quality:"720",title:"ARYANZZ Test Clip"}),{
+    headers:{authorization:"Bearer "+token}
+  });
+  assert.equal(mp4Response.status,200,await mp4Response.clone().text());
+  assert.match(mp4Response.headers.get("content-type")||"",/video\/mp4/i);
+  assert.match(String(mp4Response.headers.get("content-disposition")||""),/\.mp4/i);
+  await writeFile(outputMp4,new Uint8Array(await mp4Response.arrayBuffer()));
+  assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes");
+  assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe");
+
+  const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
+  assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
+  const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
+    headers:{authorization:"Bearer "+token}
+  });
+  assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
+
+  console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
+}finally{
+  if(server&&server.exitCode===null){
+    server.kill("SIGTERM");
+    await Promise.race([new Promise(resolve=>server.once("exit",resolve)),new Promise(resolve=>setTimeout(resolve,3000))]);
+    if(server.exitCode===null)server.kill("SIGKILL");
+  }
+  await rm(temp,{recursive:true,force:true});
+}

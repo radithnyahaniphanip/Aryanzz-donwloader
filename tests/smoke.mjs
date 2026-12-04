@@ -16,6 +16,7 @@ const profileCss=file("../public/v25.css");
 const linkBypassJs=file("../public/link-bypass.js");
 const linkBypassCss=file("../public/link-bypass.css");
 const downloader=file("../public/downloader.js");
+const serverDownloader=file("../server/index.js");
 const v674=file("../public/v674.js");
 const downloaderCss=file("../public/downloader.css");
 const v674Css=file("../public/v674.css");
@@ -110,6 +111,9 @@ const checks=[
   ["service worker cache and editor assets",html.includes("navigator.serviceWorker.register")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes("/editor.js?v=65.0")],
   ["downloader input and result; remove backend status badge",html.includes('id="analyze"')&&html.includes('id="downloadResult"')&&!html.includes('id="backendStatus"')],
   ["unified self-hosted downloader API",downloader.includes('postJson("/api/info"')&&downloader.includes('"/api/direct-file?url="')&&downloader.includes("PLATFORM_NAMES")&&!downloader.toLowerCase().includes("savenow")],
+  ["yt-dlp backend MP4 and MP3 downloads are wired through a same-origin streaming route",workerSource.includes("function platformBackendConfigured")&&workerSource.includes("async function proxyPlatformDownload")&&workerSource.includes('url.pathname==="/api/download"&&request.method==="GET"')&&downloader.includes("async function downloadSelfHostedFile")&&downloader.includes('target.searchParams.set("mode",mode==="audio"?"audio":"video")')&&downloader.includes('info.providerName==="Self-hosted yt-dlp"')],
+  ["YouTube backend fallback checks real MP4 resolutions and MP3 availability before enabling download",downloader.includes('data.providerName==="Self-hosted yt-dlp"&&data.providerReady===true')&&downloader.includes("serverMp3Available:serverMp4.backendReady===true&&serverMp4.audioAvailable===true")&&downloader.includes("info.serverMp3Available===true")],
+  ["self-hosted backend returns actual MP4 and MP3 files through GET and POST",serverDownloader.includes('app.get("/api/download",requirePlatformToken,handleMediaDownload)')&&serverDownloader.includes('app.post("/api/download",requirePlatformToken,handleMediaDownload)')&&serverDownloader.includes('"--audio-format","mp3"')&&serverDownloader.includes('"--merge-output-format","mp4","--recode-video","mp4"')],
   ["single capture-phase universal URL handler",downloader.includes('button.addEventListener("click"')&&downloader.includes("event.stopImmediatePropagation()")&&downloader.includes("}, true);")],
   ["video quality options are populated dynamically from provider formats",downloader.includes("const qualityOptions=isYouTube")&&downloader.includes("available.map(value=>[value,labelQuality(value)")&&downloader.includes("qualityOptions.forEach(([value,label])")&&downloader.includes("quality.append(option)")],
   ["Piped audio-only responses do not preempt Invidious progressive MP4 discovery",downloader.includes("Instance Piped tidak menyediakan stream MP4 dan audio yang kompatibel")&&downloader.includes("Tidak menemukan pasangan stream MP4 dan audio")&&downloader.includes("currentInvidiousInstances")&&workerSource.includes('formats.some(item=>item.mode==="video"&&')],
@@ -191,7 +195,7 @@ const checks=[
   ["Music Finder uses local Whisper transcription and lyrics search",html.includes('id="musicFile"')&&html.includes('id="musicLocalAnalyze"')&&html.includes('id="musicLyricsInput"')&&html.includes('id="musicLyricSearch"')&&musicJs.includes("Xenova/whisper-tiny")&&musicJs.includes("Xenova/whisper-base")&&musicJs.includes('/api/music/lyrics-search')&&workerSource.includes('url.pathname==="/api/music/lyrics-search"')],
   ["Music Finder supports file selection, time-segment sampling and model selection",html.includes('id="musicFileOffset"')&&html.includes('id="musicSpeechQuality"')&&musicJs.includes("timeTools.parseSegment")&&musicJs.includes("musicLocalAnalyze")&&musicJs.includes("musicSpeechQuality")],
   ["AudD errors expose provider code and actionable quota guidance",workerSource.includes("function auddFailure")&&workerSource.includes("providerErrorCode")&&workerSource.includes("kode 901")&&workerSource.includes("kode 902")],
-  ["V2 Worker uses the free public community backend without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:false")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
+  ["V2 Worker supports zero-server public extraction and optional self-hosted yt-dlp without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:downloaderBackendReady")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
   ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("providerErrorCode")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
   ["DJ mix scans fall back to Shazam when AudD Enterprise errors",workerSource.includes("shazamScan(fallbackSource")&&serverSource.includes("/api/music/scan")&&serverSource.includes("scanShazamMedia")],
   ["Docker backend includes yt-dlp, FFmpeg and ShazamIO",file("../Dockerfile").includes("yt-dlp")&&file("../Dockerfile").includes("shazamio==0.9.0")&&serverSource.includes("ffprobe")],
@@ -611,6 +615,56 @@ assert.ok(platformStatus.platforms.every(item=>item.titleSearch===(Array.isArray
 assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio").every(item=>!item.titleSearch),"AIO-only sources must remain link-only until a verified title-search provider exists");
 assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio"&&item.mediaModes.length===1&&item.mediaModes[0]==="audio").every(item=>item.pasteLink),"AIO-only audio sources must remain reachable through pasted links");
 console.log("✔ Platform status reports free public provider with no private extractor");
+
+// Exercise the optional yt-dlp + FFmpeg backend contract without exposing or
+// requiring real production credentials. The Worker must surface actual MP4
+// resolutions and MP3 capability, then stream the selected output from GET.
+const originalBackendFetch=globalThis.fetch;
+try{
+  const upstreamCalls=[];
+  globalThis.fetch=async(input,init={})=>{
+    const target=new URL(typeof input==="string"?input:input.url);
+    upstreamCalls.push({path:target.pathname,method:init.method||"GET",authorization:init.headers?.authorization||""});
+    assert.equal(target.origin,"https://extractor.example");
+    assert.equal(init.headers?.authorization,"Bearer test-platform-token");
+    if(target.pathname==="/api/info"){
+      return Response.json({ok:true,title:"Authorized Sample Video",extractor:"Test",duration:15,
+        thumbnail:"https://images.example/thumb.jpg",audioAvailable:true,
+        formats:[{mode:"video",ext:"mp4",height:480,label:"480p"},{mode:"video",ext:"mp4",height:720,label:"720p"}]});
+    }
+    if(target.pathname==="/api/download"){
+      assert.equal(target.searchParams.get("mode"),"audio");
+      return new Response(new Uint8Array([0x49,0x44,0x33,0x04,0x00,0x00]),{status:200,
+        headers:{"content-type":"audio/mpeg","content-disposition":"attachment; filename=authorized-sample.mp3","content-length":"6"}});
+    }
+    throw new Error("Unexpected backend route: "+target.pathname);
+  };
+  const backendEnv={PLATFORM_API_ORIGIN:"https://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"};
+  const backendInfoResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({url:"https://www.youtube.com/watch?v=aqz-KE-bpKQ",expectedPlatform:"youtube"})
+  }),backendEnv);
+  assert.equal(backendInfoResponse.status,200);
+  const backendInfo=await backendInfoResponse.json();
+  assert.equal(backendInfo.providerName,"Self-hosted yt-dlp");
+  assert.equal(backendInfo.providerReady,true);
+  assert.deepEqual(backendInfo.serverMp4Heights,[480,720]);
+  assert.equal(backendInfo.serverMp3Available,true);
+  assert.ok(backendInfo.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.height===720&&new URL(item.downloadUrl).pathname==="/api/download"));
+  assert.ok(backendInfo.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"&&item.mimeType==="audio/mpeg"));
+  const backendStatus=await (await worker.fetch(new Request("https://aryanzz.example/api/platform/status"),backendEnv)).json();
+  assert.equal(backendStatus.configured,true);
+  assert.equal(backendStatus.backend,"self-hosted-yt-dlp-ffmpeg");
+  const backendDownloadResponse=await worker.fetch(new Request("https://aryanzz.example/api/download?url="+encodeURIComponent("https://www.youtube.com/watch?v=aqz-KE-bpKQ")+"&mode=audio&quality=720"),backendEnv);
+  assert.equal(backendDownloadResponse.status,200);
+  assert.equal(backendDownloadResponse.headers.get("content-type"),"audio/mpeg");
+  assert.equal(backendDownloadResponse.headers.get("content-disposition"),"attachment; filename=authorized-sample.mp3");
+  assert.deepEqual([...new Uint8Array(await backendDownloadResponse.arrayBuffer())],[0x49,0x44,0x33,0x04,0x00,0x00]);
+  assert.deepEqual(upstreamCalls.map(call=>call.path),["/api/info","/api/download"]);
+  console.log("✔ Self-hosted yt-dlp backend exposes verified MP4/MP3 options and streams MP3 through the Worker.");
+}finally{
+  globalThis.fetch=originalBackendFetch;
+}
 const originalSocialFetch=globalThis.fetch;
 try{
   globalThis.fetch=async(input,init={})=>{
@@ -1114,9 +1168,11 @@ try{
   assert.equal((await externalStatus.json()).ok,true);
   const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),backendEnv);
   const healthData=await health.json();
-  assert.equal(healthData.platformBackend,"public-free-community-api");
+  assert.equal(healthData.platformBackend,"self-hosted-yt-dlp-ffmpeg");
+  assert.equal(healthData.selfHostedDownloader,true);
+  assert.equal(healthData.platformBackendConfigured,true);
   assert.equal(healthData.platformExtraction,true);
-  console.log("✔ V73.7 health confirms free public extraction without a self-hosted server");
+  console.log("✔ Worker health reports the configured yt-dlp + FFmpeg downloader backend");
 }finally{globalThis.fetch=originalFallbackFetch;}
 
 const originalEnterpriseFetch=globalThis.fetch;

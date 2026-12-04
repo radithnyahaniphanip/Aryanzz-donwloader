@@ -32,6 +32,7 @@ jobs:
       - name: Check every loaded JavaScript asset
         run: |
           node --check src/index.js
+          node --check server/index.js
           node --check src/apk-builder-proxy.js
           node --check integrations/apk-builder/server.cjs
           node --check tests/apk-builder-security-smoke.mjs
@@ -361,8 +362,8 @@ jobs:
           }
           NODE
 
-      - name: Probe TikTok public playback and MP4 fallback on the isolated Cloudflare preview
-        if: github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-archive-final-qa'
+      - name: Probe live TikTok MP4 provider and download proxy for downloader changes
+        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205') || (github.event_name == 'push' && github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205')
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -527,9 +528,18 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          PLATFORM_API_ORIGIN: ${{ secrets.PLATFORM_API_ORIGIN }}
+          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
         run: |
           set -euo pipefail
-          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY; do
+          if { [ -n "${PLATFORM_API_ORIGIN:-}" ] && [ -z "${PLATFORM_API_TOKEN:-}" ]; } || { [ -z "${PLATFORM_API_ORIGIN:-}" ] && [ -n "${PLATFORM_API_TOKEN:-}" ]; }; then
+            echo "::error::Set both PLATFORM_API_ORIGIN and PLATFORM_API_TOKEN, or leave both unset. The downloader backend must not be partially configured."
+            exit 1
+          fi
+          if [ -n "${PLATFORM_API_ORIGIN:-}" ]; then
+            node --input-type=module -e 'const u=new URL(process.env.PLATFORM_API_ORIGIN); if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash) throw new Error("PLATFORM_API_ORIGIN must be an HTTPS origin without credentials, path, query or fragment.");'
+          fi
+          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY PLATFORM_API_ORIGIN PLATFORM_API_TOKEN; do
             value="$(printenv "$name" || true)"
             if [ -n "$value" ]; then
               # Cloudflare may transiently return 10500 on a secret update.
