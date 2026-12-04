@@ -4,7 +4,7 @@
   if(reduce){document.documentElement.dataset.aryaMotion="reduced";return;}
   document.documentElement.classList.add("ary-motion-ready");
   const selector=[
-    "#home .v674-download","#allTools .v674-tools-head","#allTools .v674-tool-grid>.tool",
+    ".v6-download","#allTools .v674-tools-head","#allTools .v674-tool-grid>.tool",
     ".home-shortcuts .shortcut",".ary-seo-guide-card","#musicFinder .music-card",
     "#musicFinder .music-result",".ary-playlist-item",".ary-playlist-result",
     "#downloadResult .youtube-result",".content-section",".faq"
@@ -27,7 +27,7 @@
   let pointerFrame=0,lastTarget=null,lastX=50,lastY=50;
   document.addEventListener("pointermove",event=>{
     if(event.pointerType==="touch")return;
-    const target=event.target.closest("#home .v674-download,#allTools .tool,#musicFinder .music-card,.ary-playlist-item,.ary-seo-guide-card");
+    const target=event.target.closest(".v6-download,#allTools .tool,#musicFinder .music-card,.ary-playlist-item,.ary-seo-guide-card");
     if(!target)return;
     lastTarget=target;
     const rect=target.getBoundingClientRect();
@@ -44,7 +44,7 @@
     });
   },{passive:true});
   document.addEventListener("pointerout",event=>{
-    const target=event.target.closest?.("#home .v674-download,#allTools .tool,#musicFinder .music-card,.ary-playlist-item,.ary-seo-guide-card");
+    const target=event.target.closest?.(".v6-download,#allTools .tool,#musicFinder .music-card,.ary-playlist-item,.ary-seo-guide-card");
     if(target&&!target.contains(event.relatedTarget))target.classList.remove("arya-pointer-active");
   },{passive:true});
   document.addEventListener("click",event=>{
