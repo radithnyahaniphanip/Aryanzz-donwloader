@@ -73,8 +73,7 @@ jobs:
       - name: Probe YouTube Music catalogue (best effort; unofficial interface)
         continue-on-error: true
         run: node tests/ytmusic-live-smoke.mjs
-      - name: Probe YouTube Music direct audio playback (best effort)
-        continue-on-error: true
+      - name: Verify YouTube Music official playback handoff
         run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
