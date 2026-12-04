@@ -124,7 +124,7 @@ assert.ok(downloader.includes("resolvedParams.set(\"url\",resolved.href)")&&down
   "Chrome handoff must use the exact URL that passed the source probe");
 assert.ok(!downloader.includes("/api/youtube/hybrid/browser-file"),
   "Do not call a browser-file endpoint that is not implemented by the Worker");
-assert.ok(downloader.includes("3,12")&&downloader.includes("HTTP (?:403|404|410|429|5\\\\d\\\\d)"),
+assert.ok(downloader.includes("3,12")&&downloader.includes("HTTP (?:403|404|410|429|5")&&downloader.includes("expired|signature/i.test(item)"),
   "Try a bounded set of same-quality provider URLs and refresh after expired/denied streams");
 
 console.log("YouTube MP4/MP3 403 recovery regression passed: signed URL rotation, exact-quality fallback, byte validation and refreshed Chrome handoff.");
