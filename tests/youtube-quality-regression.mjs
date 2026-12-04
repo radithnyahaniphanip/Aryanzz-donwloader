@@ -77,7 +77,7 @@ const adaptive8k = { ...adaptive1440, height: 4320, bitrate: 40_000_000 };
 const selected8k = estimateQuality({ formats: [progressive1080, adaptive8k, audio], duration: 60 }, 4320);
 assert.equal(selected8k.actualHeight, 4320, "Selecting 8K must retain the actual 4320p stream");
 
-assert.ok(downloader.includes("candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted)")&&downloader.includes("2,5)"), "Restored MP4 chooses exact-resolution sources and bounds both direct and adaptive attempts");
+assert.ok(downloader.includes("candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted)")&&downloader.includes("3,12)"), "Restored MP4 chooses exact-resolution sources and bounds both direct and adaptive attempts");
 assert.match(downloader, /function providerAudioForVideo\(/, "Social platforms must identify compatible separate audio streams");
 assert.match(downloader, /async function muxSocialVideo\(/, "Social adaptive video/audio streams must be muxed into one output file");
 assert.match(downloader, /!item\.videoOnly\|\|hasCompatibleProviderAudio\(item\)/, "Quality options must include adaptive video only when a compatible audio track exists");

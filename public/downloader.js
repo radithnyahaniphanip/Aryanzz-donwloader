@@ -790,25 +790,56 @@
   async function probeYoutubeTrack(item,info){
     const direct=browserHybridMediaUrl(item.url,item.instance||info.instance);
     if(!direct)return null;
-    const target="/api/youtube/hybrid/file?url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-preflight")+"&instance="+encodeURIComponent(item.instance||info.instance||"");
+    const instance=item.instance||info.instance||"";
+    const params="url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-preflight")+"&instance="+encodeURIComponent(instance)+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video");
+    const target="/api/youtube/hybrid/file?"+params;
+    const browserTarget="/api/youtube/hybrid/browser-file?"+params;
     try{
       const response=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(12000)});
       const check=await response.json().catch(()=>({}));
-      if(response.ok&&check.ok)return {target,totalBytes:Number(check.totalBytes)||0,status:Number(check.status)||0};
+      if(response.ok&&check.ok)return {target,totalBytes:Number(check.totalBytes)||0,status:Number(check.status)||0,resolvedUrl:check.resolvedUrl||"",resolvedInstance:check.resolvedInstance||"",resolvedProvider:check.resolvedProvider||""};
+    }catch(error){if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");}
+    // Adaptive tracks use the same phone-network fallback as progressive MP4.
+    try{
+      if(!await waitForServiceWorkerController())return null;
+      const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(12000)});
+      if(!browserProbe.ok||browserProbe.status!==206){await browserProbe.body?.cancel().catch(()=>{});return null;}
+      const contentType=String(browserProbe.headers.get("content-type")||"").toLowerCase();
+      if(contentType.startsWith("text/")||contentType.includes("application/json")){await browserProbe.body?.cancel().catch(()=>{});return null;}
+      const prefix=new Uint8Array(await browserProbe.arrayBuffer());
+      if(!directMediaSignatureMatches(prefix,item.ext))return null;
+      const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
+      return {target:browserTarget,totalBytes:Number(totalMatch?.[1])||0,status:206,resolvedUrl:direct.href,resolvedInstance:instance,resolvedProvider:"browser",browserStream:true,browserTarget,signatureValid:true};
     }catch(error){if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");}
     return null;
   }
   async function fetchYoutubeTrack(item,info,maxBytes,bar,progressText,progressMeta,label,base,span,speed,probeResult=null){
-    const direct=browserHybridMediaUrl(item.url,item.instance||info.instance);
+    let resolvedInstance=String(probeResult?.resolvedInstance||item.instance||info.instance||"");
+    let resolved=probeResult?.resolvedUrl?browserHybridMediaUrl(probeResult.resolvedUrl,resolvedInstance):null;
+    let effectiveItem=resolved?{...item,url:resolved.href,instance:resolvedInstance}:item;
+    let direct=browserHybridMediaUrl(effectiveItem.url,effectiveItem.instance||info.instance);
     if(!direct)throw new Error("Alamat stream "+label+" tidak lolos pemeriksaan keamanan.");
-    const target="/api/youtube/hybrid/file?url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-"+label)+"&instance="+encodeURIComponent(item.instance||info.instance||"");
+    let transferTarget="/api/youtube/hybrid/file?url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-"+label)+"&instance="+encodeURIComponent(effectiveItem.instance||info.instance||"")+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video");
     let probedTotal=0;
     try{
-      const check=probeResult||await (async()=>{const probe=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(45000)});return probe.json().catch(()=>({}));})();
+      const check=probeResult||await (async()=>{const probe=await fetch(transferTarget+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(45000)});return probe.json().catch(()=>({}));})();
+      if(check.browserStream&&check.browserTarget){
+        transferTarget=check.browserTarget;
+      }else if(check.resolvedUrl){
+        resolvedInstance=String(check.resolvedInstance||resolvedInstance||"");
+        resolved=browserHybridMediaUrl(check.resolvedUrl,resolvedInstance);
+        if(!resolved)throw new Error("URL sumber yang diperbarui tidak lolos validasi keamanan.");
+        effectiveItem={...item,url:resolved.href,instance:resolvedInstance};
+        direct=resolved;
+        const params=new URLSearchParams(transferTarget.split("?")[1]||"");
+        params.set("url",resolved.href);
+        params.set("instance",resolvedInstance);
+        transferTarget="/api/youtube/hybrid/file?"+params.toString();
+      }
       const total=Number(check.totalBytes)||0;probedTotal=total;
       if(check.ok&&check.status===206&&total>0){
         if(total>maxBytes)throw new Error(label+" berukuran "+formatDownloadSize(total)+" dan melewati batas aman memori perangkat. Coba kualitas lebih rendah.");
-        try{return await fetchYoutubeTrackRanges(target,total,info,item,bar,progressText,progressMeta,label,base,span,speed);}
+        try{return await fetchYoutubeTrackRanges(transferTarget,total,info,effectiveItem,bar,progressText,progressMeta,label,base,span,speed);}
         catch(error){if(!/tidak mendukung Range/i.test(String(error.message||error)))throw error;}
       }
     }catch(error){
@@ -820,7 +851,7 @@
       if(!response.ok)throw new Error("HTTP "+response.status);
     }catch(error){
       browserError=error;
-      response=await fetchWithHeaderTimeout(target,{cache:"no-store"},45000);
+      response=await fetchWithHeaderTimeout(transferTarget,{cache:"no-store"},45000);
       if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(label+" tidak bisa diambil: "+(detail.error||browserError.message||"CORS"));}
     }
     const type=String(response.headers.get("content-type")||"").toLowerCase();
@@ -1011,44 +1042,58 @@
     const instance=selected.instance||info.instance;
     const direct=browserHybridMediaUrl(selected.url,instance);
     if(!direct)throw new Error("Alamat stream tidak lolos pemeriksaan keamanan.");
-    const params="url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(selected.ext)+"&title="+encodeURIComponent(info.title||"aryanzz-youtube")+"&instance="+encodeURIComponent(instance||"");
+    const params="url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(selected.ext)+"&title="+encodeURIComponent(info.title||"aryanzz-youtube")+"&instance="+encodeURIComponent(instance||"")+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(selected.height)||0)+"&mode="+encodeURIComponent(mode);
     const target="/api/youtube/hybrid/file?"+params;
     const browserTarget="/api/youtube/hybrid/browser-file?"+params;
-    const probeTarget=target+"&probe=1";
-    let transferTarget=target,browserStream=false,actualBytes=0,actualSizeExact=false,probeResult=null;
+    let transferTarget=target,actualBytes=0,actualSizeExact=false,probeResult=null,browserStream=false;
     try{
-      const probe=await fetch(probeTarget,{cache:"no-store",signal:downloadTimeoutSignal(12000)});
+      const probe=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(12000)});
       const check=await probe.json().catch(()=>({}));
       if(!probe.ok||!check.ok)throw new Error(check.error||"Pemeriksaan stream gagal (HTTP "+probe.status+").");
       probeResult=check;actualBytes=Number(check.totalBytes)||0;actualSizeExact=actualBytes>0;
+      if(check.resolvedUrl){
+        const resolvedInstance=String(check.resolvedInstance||instance||"");
+        const resolved=browserHybridMediaUrl(check.resolvedUrl,resolvedInstance);
+        if(!resolved)throw new Error("Provider mengembalikan URL failover yang tidak lolos validasi keamanan.");
+        const resolvedParams=new URLSearchParams(params);
+        resolvedParams.set("url",resolved.href);
+        resolvedParams.set("instance",resolvedInstance);
+        transferTarget="/api/youtube/hybrid/file?"+resolvedParams.toString();
+      }
     }catch(workerError){
-      if(!await waitForServiceWorkerController())throw new Error("Server komunitas menolak koneksi Cloudflare dan jalur browser belum aktif. Muat ulang ARYANZZ sekali, lalu coba lagi. Detail: "+String(workerError.message||workerError).slice(0,140));
+      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+      // The Service Worker can fetch a public stream from the phone's own
+      // network when Cloudflare's egress is denied. Keep this as a second path
+      // after the Worker has attempted same-quality provider refresh.
+      if(!await waitForServiceWorkerController())
+        throw new Error("Server sumber menolak koneksi dan Service Worker browser belum aktif. Muat ulang ARYANZZ sekali, lalu coba lagi. Detail: "+String(workerError?.message||workerError).slice(0,140));
       progressText.textContent="Mencoba koneksi provider dari jaringan HP…";
-      progressMeta.textContent="Melewati jalur Cloudflare yang ditolak; Chrome akan menerima stream langsung dari perangkat.";
-      const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-0"},cache:"no-store",signal:downloadTimeoutSignal(12000)});
+      progressMeta.textContent="Jalur server ditolak; Chrome mencoba stream publik melalui jaringan perangkat.";
+      const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(12000)});
       if(!browserProbe.ok||browserProbe.status!==206){
         const failure=await browserProbe.json().catch(()=>({}));
         throw new Error(failure.error||"Provider juga menolak koneksi browser (HTTP "+browserProbe.status+"). Coba instance lain.");
       }
       const browserType=String(browserProbe.headers.get("content-type")||"").toLowerCase();
-      if(browserType.startsWith("text/")||browserType.includes("application/json"))throw new Error("Provider browser mengirim respons non-media.");
-      const first=await browserProbe.arrayBuffer();
-      if(first.byteLength!==1)throw new Error("Pemeriksaan koneksi browser tidak menerima satu byte media yang valid.");
+      if(browserType.startsWith("text/")||browserType.includes("application/json")){await browserProbe.body?.cancel().catch(()=>{});throw new Error("Provider browser mengirim respons non-media.");}
+      const prefix=new Uint8Array(await browserProbe.arrayBuffer());
+      if(!directMediaSignatureMatches(prefix,selected.ext))throw new Error("Byte awal stream dari browser tidak cocok dengan format "+String(selected.ext||"media").toUpperCase()+".");
       const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
       actualBytes=Number(totalMatch?.[1])||0;actualSizeExact=actualBytes>0;
       browserStream=true;transferTarget=browserTarget;
+      probeResult={ok:true,status:206,totalBytes:actualBytes,signatureValid:true,resolvedUrl:direct.href,resolvedInstance:instance||"",resolvedProvider:"browser",browserStream:true,browserTarget};
     }
     const estimate=estimateFormatBytes(selected,info.duration);
     if(!actualBytes){actualBytes=estimate.bytes||0;actualSizeExact=estimate.exact;}
     const actualQuality=Number(selected.height)||0,requestedQuality=Number(quality)||0;
-    // Fast path: the Worker already confirmed real MP4 signature and source
-    // readiness. Hand the complete file URL to Chrome's download manager,
-    // without downloading into JS memory or starting FFmpeg on Android.
+    // The probe returns the exact refreshed URL that passed signature validation.
+    // Chrome receives that URL; if it expires before transfer, the Worker can
+    // resolve the same video/quality again using videoId + mode + height.
     if(mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4"&&probeResult?.signatureValid){
       progressText.textContent="MP4 asli "+actualQuality+"p diperiksa · membuka unduhan Chrome…";
-      progressMeta.textContent="Tanpa penggabungan/konversi. Download dilanjutkan oleh Chrome; periksa notifikasi unduh sampai file benar-benar tersimpan.";
+      progressMeta.textContent="Stream MP4 lolos pemeriksaan byte dan sumber. Chrome mengelola transfer; bila URL CDN kedaluwarsa, server mencoba sumber setara.";
       handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{
-        size:actualBytes,exact:actualSizeExact,reason:"MP4 dari sumber tervalidasi (16 byte awal). Chrome mengelola transfer langsung."
+        size:actualBytes,exact:actualSizeExact,reason:"MP4 dari sumber tervalidasi. Chrome mengelola transfer langsung."
       });
       remember(url,filename,mode,actualQuality||quality);
       return filename;
@@ -1056,7 +1101,7 @@
     const maxClientBytes=convertToMp3?Math.min((Number(navigator.deviceMemory)||4)<=2?24*1024*1024:80*1024*1024,youtubeMuxMemoryBudget().maxTrack):Math.min(180*1024*1024,youtubeMuxMemoryBudget().maxTrack);
     if(convertToMp3&&actualBytes>maxClientBytes)throw new Error("Audio terlalu besar untuk konversi MP3 di perangkat ini. Pilih format sumber seperti M4A.");
     const sizeLabel=actualBytes?(actualSizeExact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(actualBytes):"Ukuran total belum diberikan provider";
-    if(!browserStream&&actualBytes>0&&actualBytes<=maxClientBytes){
+    if(actualBytes>0&&actualBytes<=maxClientBytes){
       const transferStartedAt=Date.now();
       try{
         progressText.textContent="Mengunduh "+(mode==="video"?"MP4":"audio")+(actualQuality?" "+actualQuality+"p":"")+"…";
@@ -1085,9 +1130,7 @@
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
         if(error.code==="MEDIA_VALIDATION_FAILED"||error.code==="AUDIO_MP3_CONVERSION_FAILED"||error.code==="FFMPEG_LOAD_FAILED"||convertToMp3)throw error;
-        // A 403/404/429/5xx response is not a download. Passing the same
-        // failing Worker URL to Chrome and reporting success hid the error.
-        // Bubble it up so other genuine same-quality sources can be tried.
+        // A rejected source is not a download. Let the caller try other real URLs.
         const reason=String(error?.message||error);
         if(/HTTP (?:403|404|410|429|5\d\d)|stream tidak tersedia|ditolak|403 Forbidden|expired/i.test(reason))throw error;
         handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{size:actualBytes,exact:actualSizeExact,reason:"Transfer dalam halaman tidak tersedia; Chrome melanjutkan file sumber. "+reason.slice(0,110)});
@@ -1095,7 +1138,7 @@
       }
     }
     if(convertToMp3)throw new Error("Sumber tidak mengizinkan konversi MP3 dalam browser. Pilih format audio sumber atau coba video lain.");
-    const reason=browserStream?"Provider mengharuskan jalur browser langsung.":actualBytes>maxClientBytes?"File besar dialihkan ke Chrome agar RAM HP tidak penuh.":"Provider tidak memberikan ukuran yang cukup untuk transfer dalam halaman.";
+    const reason=actualBytes>maxClientBytes?"File besar dialihkan ke Chrome agar RAM HP tidak penuh.":"Provider tidak memberikan ukuran yang cukup untuk transfer dalam halaman.";
     handoffDownloadToChrome(progressText.parentElement,transferTarget,filename,bar,progressText,progressMeta,{size:actualBytes,exact:actualSizeExact,reason});
     remember(url,filename,mode,actualQuality||quality);
     return filename;
@@ -1148,14 +1191,14 @@
     const all=(Array.isArray(info.formats)?info.formats:[]).filter(item=>item.mode===mode&&item.url);
     let candidates=[];
     if(mode==="audio"){
-      candidates=selectProviderCandidates(all.filter(item=>item.ext===audioFormat),2,8);
-      if(!candidates.length)candidates=selectProviderCandidates(all,2,8);
+      candidates=selectProviderCandidates(all.filter(item=>item.ext===audioFormat),3,12);
+      if(!candidates.length)candidates=selectProviderCandidates(all,3,12);
     }else{
       const wanted=Number(quality)||480;
       const videoFormats=youtubeRestoredMp4Formats(info).filter(item=>Number(item.height)===wanted);
       if(!videoFormats.length)return await downloadServerMp4(url,wanted,bar,progressText,progressMeta,info);
       candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted)
-        .sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)),2,5);
+        .sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)),3,12);
       progressText.textContent="Memeriksa MP4 "+wanted+"p beserta audionya…";
       progressMeta.textContent="Jika video/audio terpisah, ARYANZZ mencoba menggabungkannya. File yang gagal tidak dikirim sebagai MP4.";
     }
@@ -1201,7 +1244,7 @@
       try{return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);}
       catch(error){failures.push("MP4 tambahan: "+String(error?.message||error).slice(0,180));}
     }
-    const retryable=failures.some(item=>/HTTP (?:403|429|5\d\d)|koneksi browser|provider juga menolak|network|failed to fetch|ditolak|stream tidak tersedia/i.test(item));
+    const retryable=failures.some(item=>/HTTP (?:403|404|410|429|5\d\d)|koneksi browser|provider juga menolak|network|failed to fetch|ditolak|stream tidak tersedia|expired|signature/i.test(item));
     if(!retryState.refreshed&&retryable){
       progressText.textContent="Provider menolak stream · memperbarui daftar sumber…";
       progressMeta.textContent="ARYANZZ meminta ulang alamat stream agar tautan kedaluwarsa atau instance yang baru pulih bisa dicoba.";
@@ -1894,7 +1937,9 @@ function socialNetworkPlan(selected=0){
     return {mode:"audio",height:0,quality:String(item.quality||item.audioQuality||item.bitrate||"Audio"),ext,mimeType:mime.split(";")[0],url:url.href,bitrate:Number(item.bitrate)||0,sizeBytes:browserFormatSizeBytes(item)};
   }
   function browserDedupeFormats(formats){
-    const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+f.url.split("?")[0];if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1).map((f,i)=>({...f,id:"f"+i}));
+    // Keep distinct signed CDN URLs: the same /videoplayback path can carry
+    // different client signatures and expiry tokens, which are real failover candidates.
+    const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+String(f.url||"");if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1).map((f,i)=>({...f,id:"f"+i}));
   }
   async function browserProviderJson(url,signal){
     const response=await fetch(url,{mode:"cors",credentials:"omit",headers:{accept:"application/json"},cache:"no-store",signal});
@@ -2928,8 +2973,8 @@ function socialNetworkPlan(selected=0){
       if(isYouTube){
         const hasServerMp4=Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.length>0;
         const retryWait=Number(info.serverMp4RetryAfterSeconds)||0;
-        const providerText=info.providerReady?"Sumber tersedia":hasServerMp4
-          ?"Format MP4 tambahan tersedia.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
+        const providerText=info.providerReady?"Metadata sumber ditemukan · akses file diuji saat unduh":hasServerMp4
+          ?"Format MP4 tambahan terdeteksi.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
             (retryWait?" Coba lagi setelah "+retryWait+" detik.":"");
         const providerNote=make("p",info.providerReady||hasServerMp4?"youtube-provider-state":"youtube-provider-state is-offline",providerText);
         box.append(providerNote);
@@ -3040,7 +3085,7 @@ function socialNetworkPlan(selected=0){
               const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
               const size=estimate.bytes?" · "+(estimate.exact?"":"±")+formatDownloadSize(estimate.bytes):"";
               option.disabled=!ready;
-              option.textContent=label+(ready?(best?.serverMp4?" · MP4 server":best?.videoOnly||best?.ext!=="mp4"?" · MP4 gabung audio":" · MP4 langsung")+size:" · sumber MP4 belum tersedia");
+              option.textContent=label+(ready?(best?.serverMp4?" · MP4 server":best?.videoOnly||best?.ext!=="mp4"?" · MP4 gabung audio":" · MP4 langsung")+size+" · uji akses saat unduh":" · sumber MP4 belum tersedia");
             }
             quality.append(option);
           });
@@ -3262,14 +3307,15 @@ function socialNetworkPlan(selected=0){
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
-          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
-          status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan dari sumber yang tersedia. Pilih kualitas lain yang tersedia atau gunakan pemutar resmi YouTube.":fullError.slice(0,300),!cancelled);
-          progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 siap pada kualitas ini. Pilih kualitas MP4 yang aktif, atau cek sumber lain.":"Tidak ada file siap. Coba kualitas lain.";
+          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
+          const deniedYoutubeAudio=isYouTube&&mode.value==="audio"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|expired|signature/i.test(fullError);
+          status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan. ARYANZZ sudah mencoba pembaruan sumber dengan kualitas yang sama.":deniedYoutubeAudio?"Audio sumber ditolak oleh provider. ARYANZZ sudah mencoba pembaruan sumber; tidak ada file MP3 yang dianggap selesai tanpa validasi.":fullError.slice(0,300),!cancelled);
+          progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 valid pada kualitas ini. Pilih kualitas lain yang benar-benar terdeteksi atau gunakan pemutar resmi.":deniedYoutubeAudio?"Tidak ada file audio valid. Coba lagi nanti atau gunakan pemutar resmi YouTube.":"Tidak ada file siap. Coba kualitas lain.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
-          if(deniedYoutube){
+          if(deniedYoutube||deniedYoutubeAudio){
             const help=make("div","ary-youtube-source-help");
             help.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center";
-            const lower=[...quality.options].filter(option=>!option.disabled).map(option=>Number(option.value)).filter(value=>value>0&&value<Number(quality.value)).sort((a,b)=>b-a)[0];
+            const lower=deniedYoutube?[...quality.options].filter(option=>!option.disabled).map(option=>Number(option.value)).filter(value=>value>0&&value<Number(quality.value)).sort((a,b)=>b-a)[0]:0;
             if(lower){
               const retry=make("button","tag","Coba "+lower+"p");
               retry.type="button";
