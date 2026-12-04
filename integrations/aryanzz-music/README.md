@@ -19,6 +19,8 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 - Save tracks to a local library, create private playlists, mark favorites, and review listening history.
 - Build personalized recommendations from the user's local favorites and listening history, prioritizing playable Audius and openly licensed results. Recommendations are generated on demand and are not uploaded as a listening profile.
 - Background playback for authorized native audio streams and local files through Android MediaSessionService, including system media controls and lock-screen/notification integration. Official embedded provider pages remain subject to each provider's background-playback restrictions and are not represented as native background streams.
+- Full now-playing controls include queue inspection/removal, playback speed (0.5×–2×), app volume, sleep timer, equalizer, shuffle, repeat-one/repeat-all, synced lyrics, favorite and playlist actions.
+- The Android now-playing screen, mini-player, navigation and hero cards use layered glass gradients, subtle borders and restrained motion; no additional streaming-provider SDK is added for embedded official playback.
 - Android system equalizer controls where supported by the device.
 - Exact-match lyrics lookup through LRCLIB using title, artist, album and duration when available; synchronized LRC lines highlight and scroll with playback, with plain-lyrics fallback. Audio files are never uploaded.
 - Add a direct HTTPS audio stream URL that the user is authorized to play.
