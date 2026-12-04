@@ -192,17 +192,16 @@ assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain expli
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
 assert.ok(main.includes("Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi."),"Catalogue-only results must explain the official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
-assert.ok(youtube.includes("/youtubei/v1/player"));
+assert.ok(youtube.includes("/youtubei/v1/browse"));
+assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
+  &&!youtube.includes("racyCheckOk")&&!youtube.includes("signatureCipher"),
+  "YouTube Music integration must not extract audio streams or bypass provider playback controls.");
+assert.ok(track.includes("return streamUrl;")&&!track.includes("aryanzz-ytmusic://"),
+  "The native player may only receive an explicit playable stream URL.");
+assert.ok(!service.includes("ResolvingDataSource")&&!service.includes("resolveStream"));
 assert.ok(youtube.includes("?alt=json"));
 assert.ok(youtube.includes("currentWebVersion"));
-assert.ok(youtube.includes("new Date()"));
-assert.ok(youtube.includes('"ID"'));
 assert.ok(youtube.includes("musicResponsiveListItemRenderer"));
-assert.ok(youtube.includes("googlevideo.com"));
-assert.ok(youtube.includes("21.26.4"));
-assert.ok(youtube.includes("21.26.364"));
-assert.ok(youtube.includes('playbackClient.put("userAgent"'));
-assert.ok(youtube.includes("signatureCipher"));
 assert.ok(track.includes("aryanzz-ytmusic"));
 assert.ok(main.includes("showTrackSourceInfo(failedTrack)") && main.includes("Online music playback failed for ") &&
  main.includes("ARYANZZ tetap di dalam aplikasi"), "If playback fails and no alternative matches, show an in-app notice rather than opening an external music app.");
@@ -256,9 +255,8 @@ assert.ok(main.includes("Uri.parse(address)"));
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
 assert.ok(workflow.includes("lyrics-live-smoke.mjs"));
-assert.ok(youtubePlayback.includes("function isBotChallenge"));
-assert.ok(youtubePlayback.includes("SKIP YouTube Music direct playback probe"));
-assert.ok(youtubePlayback.includes("all tested unauthenticated clients"));
+assert.ok(youtubePlayback.includes("official playback handoff")&&youtubePlayback.includes("direct stream extraction is disabled"),
+ "YouTube Music live smoke must validate the official provider handoff rather than probe private stream endpoints.");
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
 assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*', 'aryanzz-music-3-playback-first']"), "Music QA should run on main, Music feature branches, and the playback-first rebuild branch.");
