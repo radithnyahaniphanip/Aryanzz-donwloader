@@ -460,3 +460,22 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  .ary-world-chat-pulse:after,.ary-world-chat-message{animation:none!important}
  .ary-world-chat-toolbar button,.ary-world-chat-form button{transition:none!important}
 }
+
+
+/* World Chat usability: real connection state, unread jump and compact composer. */
+.ary-world-chat-connection{display:inline-flex;align-items:center;gap:5px;color:#62e0bd!important;font-size:8px!important;font-weight:900;letter-spacing:.1em}
+.ary-world-chat-connection:before{content:"";width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+.ary-world-chat-connection.is-offline{color:#ff9b9b!important}
+.ary-world-chat-pulse.is-offline{background:#ff7777;box-shadow:0 0 12px rgba(255,119,119,.75)}
+.ary-world-chat-pulse.is-offline:after{animation:none}
+.ary-world-chat-feed-shell{position:relative}
+.ary-world-chat-jump{position:absolute;z-index:3;right:20px;bottom:20px;min-height:36px;padding:8px 13px;border:1px solid rgba(144,174,255,.72);border-radius:999px;background:linear-gradient(115deg,#4d48b7,#1d789c);color:#fff;font-size:10px;font-weight:850;box-shadow:0 8px 22px rgba(0,0,0,.35);cursor:pointer;animation:aryWorldMessageIn .18s ease-out both}
+.ary-world-chat-jump[hidden]{display:none!important}
+.ary-world-chat-compose-field{display:grid;gap:6px;min-width:0}
+.ary-world-chat-compose-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 3px;color:#8ea8ca;font-size:9px;line-height:1.4}
+.ary-world-chat-compose-meta small{font-size:9px}
+.ary-world-chat-compose-meta span{font-variant-numeric:tabular-nums}
+.ary-world-chat-compose-meta span.is-near-limit{color:#ffbd72;font-weight:850}
+.ary-world-chat-form textarea{box-sizing:border-box;resize:none;overflow-y:auto}
+@media(max-width:520px){.ary-world-chat-jump{right:13px;bottom:13px}.ary-world-chat-compose-meta{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.ary-world-chat-jump{animation:none!important}}
