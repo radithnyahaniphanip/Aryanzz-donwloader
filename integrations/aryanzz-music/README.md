@@ -71,7 +71,7 @@ The CI workflow produces a debug-signed preview when no release keystore is conf
 
 ## Final QA procedure
 
-The workflow is available from GitHub Actions as **ARYANZZ Music Android QA**. For a manual validation of a feature branch, open the workflow, select **Run workflow**, choose the branch under test (currently `feature/aryanzz-music-full-release-20261204`), and start the run. The workflow checks source/privacy assertions, live catalogue probes, APK build and signing identity, upgrade installation over Tube versionCode 1109, app launch, MediaSession, and Android 13 launch compatibility.
+The workflow is available from GitHub Actions as **ARYANZZ Music Android QA**. For a manual validation of a feature branch, open the workflow, select **Run workflow**, choose the branch under test (currently `feature/aryanzz-music-release-20261204`), and start the run. The workflow checks source/privacy assertions, live catalogue probes, APK build and signing identity, upgrade installation over Tube versionCode 1109, app launch, real Audius playback with advancing MediaSession position, and Android 13 launch compatibility. The playback smoke follows the current UI path: Beranda → Pustaka → Tambah URL → add the verified test stream → play the saved row.
 
 A green catalogue probe verifies discovery or metadata availability only; it does not mean every result can be played. YouTube Music playback is handled by its official player rather than an extracted audio URL. Do not mark the product release-ready until the full Android emulator and Android 13 jobs have completed successfully and the resulting APK has been reviewed.
 
