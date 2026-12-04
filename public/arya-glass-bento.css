@@ -25,11 +25,6 @@ body:after{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E");
   mix-blend-mode:soft-light;
 }
-body:before{
-  content:"";position:fixed;inset:-18% -10% auto;height:58vh;z-index:-1;pointer-events:none;
-  background:radial-gradient(ellipse at 20% 30%,rgba(101,222,216,.10),transparent 54%),radial-gradient(ellipse at 80% 15%,rgba(167,139,250,.12),transparent 52%);
-  filter:blur(32px);
-}
 #home .v674-download,.v6-download,
 #allTools,.all-tools-panel,
 .nav,.home-bottom,.release-wrap,.release-item,
