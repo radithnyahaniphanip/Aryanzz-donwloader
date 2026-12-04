@@ -1248,6 +1248,10 @@ async function proxyPlatform(request,env,path){
   }
   const response=await platformBackendRequest(env,path,body);
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
+  if(path==="/api/info"&&response.ok){
+    const data=await response.clone().json().catch(()=>null);
+    if(data&&typeof data==="object")return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg"});
+  }
   const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
   for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
   return new Response(response.body,{status:response.status,headers});
