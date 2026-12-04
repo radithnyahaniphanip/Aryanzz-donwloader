@@ -49,7 +49,7 @@ assert.ok(auth.includes('const authWasOpened=window.ARYANZZAccountOpen===true&&g
 assert.ok(auth.includes('if(authWasOpened)showStep(selectedAuthStep);'));
 assert.ok(auth.includes('else mode("login");'),"Offline login initialization should remain compatible");
 assert.ok(ui.includes('Pencarian otomatis belum tersedia dari penyedia saat ini'));
-assert.ok(ui.includes('https://www.youtube.com/results?search_query='));
+assert.ok(!ui.includes('https://www.youtube.com/results?search_query=')&&ui.includes("Pencarian YouTube eksternal tidak dibuka"));
 assert.ok(ui.includes('https://open.spotify.com/search/'));
 assert.ok(ui.includes('searchLink.target="_blank";searchLink.rel="noopener noreferrer"'));
 console.log("YouTube official playlist results, safe metadata, source fallback and Android auth race regression passed");
