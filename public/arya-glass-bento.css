@@ -121,6 +121,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .content-section,.faq{position:relative;overflow:hidden}
 .content-section h2,.faq h2{letter-spacing:-.025em}
 .cta{box-shadow:0 12px 30px rgba(65,132,255,.22),inset 0 1px rgba(255,255,255,.22)}
+.arya-pointer-active{
+  background-image:radial-gradient(circle at var(--arya-pointer-x,50%) var(--arya-pointer-y,50%),rgba(101,222,216,.12),transparent 48%)!important;
+}
+.arya-tap{transform:scale(.975)!important;filter:brightness(1.12)}
 .ary-reveal{
   opacity:0;transform:translate3d(0,18px,0) scale(.992);
   transition:opacity .52s ease,transform .52s cubic-bezier(.2,.75,.25,1);
