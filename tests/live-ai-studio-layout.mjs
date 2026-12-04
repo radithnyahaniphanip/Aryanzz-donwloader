@@ -255,9 +255,9 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator('#aryAiModel option[value="shiro"]').isDisabled(),false,"Public model selector must expose the single unified Shiro identity.");
    assert.equal(await page.locator('#aryAiModel option[value="topux"]').count(),0,"Internal execution profiles must not be exposed as separate public models.");
    await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
-   assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
+   assert.match(await page.locator("#aryAiCost").textContent(),/20 Credits \/ video/,"Premium video must show its actual paid credit cost when the AI video provider is enabled.");
    await page.locator("#aryAiVideoDuration").selectOption("20");
-   assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
+   assert.match(await page.locator("#aryAiCost").textContent(),/80 Credits \/ video/,"A 20-second premium clip must scale the 5-second base cost proportionally.");
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
    // The preceding file-upload test deliberately keeps its attachment available
