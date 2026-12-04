@@ -254,7 +254,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music is catalogue discovery only. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not claim every internet recording is available and does not bypass DRM.
+          Music sources include YouTube Music catalogue discovery with official-player handoff, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music provides official 30-second previews when available and official full-track handoff. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF
