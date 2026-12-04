@@ -107,6 +107,7 @@ public final class MainActivity extends ComponentActivity {
     };
     private final List<MusicTrack> library = new ArrayList<>();
     private final List<MusicTrack> trending = new ArrayList<>();
+    private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
@@ -130,6 +131,9 @@ public final class MainActivity extends ComponentActivity {
     private View searchResultsAnchor;
     private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
+    private boolean recommendationsLoading = false;
+    private String recommendationArtistSeed = "";
+    private Future<?> recommendationTask;
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
     private MediaController controller;
@@ -203,6 +207,7 @@ public final class MainActivity extends ComponentActivity {
         buildShell();
         connectPlaybackService();
         loadTrending();
+        loadRecommendations();
         showPage("home");
     }
 
@@ -400,6 +405,8 @@ public final class MainActivity extends ComponentActivity {
             addTrackRows(pageView, library, Math.min(4, library.size()));
         }
 
+        addPersonalRecommendations(pageView);
+
         TextView trendingEyebrow = text("FROM THE CATALOGUE", 10, MUTED, true);
         trendingEyebrow.setLetterSpacing(0.16f);
         trendingEyebrow.setPadding(0, dp(22), 0, dp(4));
@@ -461,13 +468,141 @@ public final class MainActivity extends ComponentActivity {
         return pageView;
     }
 
+    private String recommendationSeedArtist() {
+        Map<String, Integer> scores = new LinkedHashMap<>();
+        for (String key : favorites) {
+            MusicTrack track = trackIndex.get(key);
+            if (track == null || track.artist.isEmpty()
+                    || "unknown artist".equalsIgnoreCase(track.artist)) continue;
+            scores.put(track.artist, scores.getOrDefault(track.artist, 0) + 3);
+        }
+        for (int i = 0; i < Math.min(history.size(), 12); i++) {
+            MusicTrack track = history.get(i);
+            if (track == null || track.artist.isEmpty()
+                    || "unknown artist".equalsIgnoreCase(track.artist)) continue;
+            scores.put(track.artist, scores.getOrDefault(track.artist, 0) + 2);
+        }
+        String selected = "";
+        int highest = 0;
+        for (Map.Entry<String, Integer> entry : scores.entrySet()) {
+            if (entry.getValue() > highest) {
+                selected = entry.getKey();
+                highest = entry.getValue();
+            }
+        }
+        return selected;
+    }
+
+    private void addPersonalRecommendations(LinearLayout target) {
+        TextView eyebrow = text("FOR YOU", 10, MUTED, true);
+        eyebrow.setLetterSpacing(0.16f);
+        eyebrow.setPadding(0, dp(22), 0, dp(4));
+        target.addView(eyebrow);
+        target.addView(serifText("Pilihan untukmu", 25, TEXT, false));
+        String seed = recommendationSeedArtist();
+        target.addView(text(seed.isEmpty()
+                ? "Rekomendasi pribadi akan muncul setelah kamu mendengarkan atau menyukai lagu."
+                : "Berdasarkan riwayat dan favorit · " + seed, 11, MUTED, false));
+
+        if (recommendations.isEmpty()) {
+            String message = recommendationsLoading
+                    ? "Mencari musik yang sesuai dengan seleramu…"
+                    : seed.isEmpty()
+                    ? "Putar beberapa lagu atau tandai lagu sebagai favorit untuk mulai membangun rekomendasi."
+                    : "Belum ada rekomendasi yang cocok dari katalog yang tersedia.";
+            target.addView(emptyCard(message));
+            if (!seed.isEmpty() && !recommendationsLoading) {
+                TextView retry = pill("↻  Perbarui rekomendasi", PANEL, TEXT);
+                retry.setBackground(outlined(PANEL, LINE, 15));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(42));
+                params.setMargins(0, dp(7), 0, 0);
+                target.addView(retry, params);
+                retry.setOnClickListener(v -> {
+                    recommendationArtistSeed = "";
+                    loadRecommendations();
+                    showPage("home");
+                });
+            }
+            return;
+        }
+
+        HorizontalScrollView recommendationScroll = new HorizontalScrollView(this);
+        recommendationScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout cards = row();
+        List<MusicTrack> queue = new ArrayList<>(recommendations);
+        for (MusicTrack track : queue) cards.addView(horizontalTrackCard(track, queue));
+        recommendationScroll.addView(cards);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(10), 0, 0);
+        target.addView(recommendationScroll, params);
+    }
+
+    private void loadRecommendations() {
+        if (activityDestroyed || searchIo.isShutdown()) return;
+        String seed = recommendationSeedArtist();
+        if (seed.isEmpty()) return;
+        if (seed.equals(recommendationArtistSeed)
+                && (recommendationsLoading || !recommendations.isEmpty())) return;
+
+        recommendationArtistSeed = seed;
+        recommendationsLoading = true;
+        recommendations.clear();
+        if (recommendationTask != null) recommendationTask.cancel(true);
+
+        try {
+            String encoded = URLEncoder.encode(seed, StandardCharsets.UTF_8.name());
+            recommendationTask = searchIo.submit(() -> {
+                List<MusicTrack> incoming = new ArrayList<>();
+                try {
+                    incoming.addAll(fetchAudius(
+                            "/tracks/search?query=" + encoded + "&limit=24&sort_method=relevant"));
+                } catch (Exception error) {
+                    Log.w(TAG, "Personalized Audius recommendations unavailable.", error);
+                }
+                if (incoming.size() < 8) {
+                    try {
+                        incoming.addAll(OpenverseSource.search(seed, 12));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Personalized Openverse recommendations unavailable.", error);
+                    }
+                }
+
+                Set<String> excluded = new HashSet<>(favorites);
+                for (MusicTrack track : history) if (track != null) excluded.add(track.key());
+                for (MusicTrack track : library) if (track != null) excluded.add(track.key());
+                Set<String> seen = new HashSet<>();
+                List<MusicTrack> selected = new ArrayList<>();
+                for (MusicTrack track : incoming) {
+                    if (track == null || track.playableUrl().isEmpty()
+                            || excluded.contains(track.key()) || !seen.add(track.key())) continue;
+                    selected.add(track);
+                    if (selected.size() >= 12) break;
+                }
+
+                List<MusicTrack> result = selected;
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || !seed.equals(recommendationArtistSeed)) return;
+                    recommendations.clear();
+                    recommendations.addAll(result);
+                    for (MusicTrack track : result) trackIndex.put(track.key(), track);
+                    recommendationsLoading = false;
+                    if ("home".equals(page)) refreshCurrentPagePreservingScroll();
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            recommendationsLoading = false;
+            Log.w(TAG, "Recommendation request skipped because the activity is shutting down.", rejected);
+        }
+    }
+
     private LinearLayout buildSearchPage() {
         LinearLayout view = column();
         TextView eyebrow = text("FIND YOUR SOUND", 10, MUTED, true);
         eyebrow.setLetterSpacing(0.16f);
         view.addView(eyebrow);
         view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Putar langsung di ARYANZZ dari Audius, Openverse, Internet Archive, dan Wikimedia Commons. YouTube Music dan Apple Music dapat membantu menemukan lagu, tetapi hasil katalog tanpa stream tidak akan dianggap bisa diputar.", 12, MUTED, false));
+        view.addView(text("Cari lagu, album, artis, dan playlist dari beberapa katalog. Lagu komersial dibuka melalui pemutar resmi di dalam ARYANZZ; stream yang memang diizinkan diputar langsung dengan kontrol ARYANZZ.", 12, MUTED, false));
 
         LinearLayout searchRow = row();
         EditText query = field("Ketik judul lagu atau artis…");
@@ -594,11 +729,7 @@ public final class MainActivity extends ComponentActivity {
             chips.addView(chip, params);
             chip.setOnClickListener(v -> {
                 String address = provider[1] + encoded + provider[2];
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
-                } catch (Exception error) {
-                    toast("Browser tidak tersedia untuk membuka pencarian ini.");
-                }
+                openProviderInApp(address, provider[0]);
             });
         }
         horizontal.addView(chips);
@@ -892,10 +1023,17 @@ public final class MainActivity extends ComponentActivity {
         });
         repeat.setOnClickListener(v -> {
             if (controller != null) {
-                int mode = controller.getRepeatMode() == Player.REPEAT_MODE_ALL
-                        ? Player.REPEAT_MODE_OFF : Player.REPEAT_MODE_ALL;
+                int currentMode = controller.getRepeatMode();
+                int mode = currentMode == Player.REPEAT_MODE_OFF
+                        ? Player.REPEAT_MODE_ALL
+                        : currentMode == Player.REPEAT_MODE_ALL
+                        ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF;
                 controller.setRepeatMode(mode);
-                repeat.setTextColor(mode == Player.REPEAT_MODE_ALL ? ACCENT : MUTED);
+                repeat.setText(mode == Player.REPEAT_MODE_ONE ? "↻1" : "↻");
+                repeat.setTextColor(mode == Player.REPEAT_MODE_OFF ? MUTED : ACCENT);
+                repeat.setContentDescription(mode == Player.REPEAT_MODE_ONE
+                        ? "Ulangi satu lagu" : mode == Player.REPEAT_MODE_ALL
+                        ? "Ulangi antrean" : "Ulangi nonaktif");
             }
         });
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(62));
@@ -1016,11 +1154,11 @@ public final class MainActivity extends ComponentActivity {
                     || "wikimedia_commons".equals(track.source)) {
                 playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
             } else if ("youtube_music".equals(track.source)) {
-                playbackLabel = "BUKA YOUTUBE MUSIC RESMI";
+                playbackLabel = "PUTAR RESMI DI DALAM ARYANZZ";
             } else if ("apple_catalog".equals(track.source)) {
                 playbackLabel = track.playableUrl().isEmpty()
-                        ? "BUKA APPLE MUSIC RESMI"
-                        : "PREVIEW 30 DETIK · FULL DI APPLE MUSIC";
+                        ? "PUTAR APPLE MUSIC DI DALAM ARYANZZ"
+                        : "PREVIEW 30 DETIK · FULL DI ARYANZZ";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -1103,6 +1241,9 @@ public final class MainActivity extends ComponentActivity {
                 && track.provider.startsWith("Shazam Charts Indonesia");
         if ("shazam_chart".equals(track.source) || enrichedChart) {
             resolveShazamChartTrack(track);
+        } else if (track.playableUrl().isEmpty()
+                && InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id)) {
+            openOfficialPlayer(track);
         } else if (track.playableUrl().isEmpty()) {
             showTrackSourceInfo(track);
         } else {
@@ -2002,6 +2143,34 @@ public final class MainActivity extends ComponentActivity {
                 .show();
     }
 
+    private void openProviderInApp(String address, String provider) {
+        if (!InAppOfficialPlayerActivity.isAllowedUrl(address)) {
+            toast("Sumber tidak termasuk daftar layanan yang didukung.");
+            return;
+        }
+        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, provider);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, "Katalog resmi · tetap di ARYANZZ");
+        startActivity(intent);
+    }
+
+    private void openOfficialPlayer(MusicTrack track) {
+        if (track == null) return;
+        String address = InAppOfficialPlayerActivity.resolveTrackUrl(
+                track.source, track.sourceUrl, track.id);
+        if (address.isEmpty()) {
+            toast("Pemutar resmi untuk lagu ini belum tersedia.");
+            return;
+        }
+        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, track.title);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE,
+                track.artist + " · " + sourceLabel(track.source));
+        startActivity(intent);
+    }
+
     private void openExternalUrl(String address) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
@@ -2042,18 +2211,20 @@ public final class MainActivity extends ComponentActivity {
                 .append(track.playableUrl().isEmpty()
                         ? "Katalog saja — audio tidak tersedia untuk diputar."
                         : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
-        details.append("\n\nPemutaran langsung di ARYANZZ hanya tersedia jika sumber menyediakan stream yang dapat diputar.");
-        details.append(" Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi. Akses lagu penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
+        details.append("\n\nPemutaran langsung di ARYANZZ hanya aktif jika sumber menyediakan stream yang boleh diputar.");
+        details.append(" Untuk katalog komersial, ARYANZZ memuat pemutar resmi di dalam aplikasi; akses penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
         if ("youtube_music".equals(track.source)) {
-            details.append(" Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi. Untuk pemutaran langsung di ARYANZZ, pilih versi yang tersedia dari Audius atau katalog berlisensi terbuka.");
+            details.append(" Video musik dimuat memakai pemutar resmi YouTube yang disematkan di halaman ARYANZZ. ARYANZZ tidak mengekstrak audio atau mengunduh stream YouTube; dukungan background mengikuti batasan pemutar resmi.");
+        } else if ("apple_catalog".equals(track.source)) {
+            details.append(" Halaman lagu Apple Music dibuka di dalam ARYANZZ. Pemutaran penuh memerlukan akses Apple Music yang sesuai; preview resmi tetap dibatasi durasi yang disediakan Apple.");
         }
-        details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
+        details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi dari sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
                 .setNegativeButton("Tutup", null);
-        if (track.sourceUrl != null && track.sourceUrl.startsWith("https://")) {
-            dialog.setPositiveButton("Buka layanan resmi", (ignored, which) -> openExternalUrl(track.sourceUrl));
+        if (InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id)) {
+            dialog.setPositiveButton("Putar resmi di ARYANZZ", (ignored, which) -> openOfficialPlayer(track));
         }
         dialog.show();
     }
@@ -2063,6 +2234,7 @@ public final class MainActivity extends ComponentActivity {
         if (favorites.contains(track.key())) favorites.remove(track.key());
         else favorites.add(track.key());
         persistStore();
+        loadRecommendations();
         toast(favorites.contains(track.key()) ? "Ditambahkan ke favorit." : "Dihapus dari favorit.");
     }
 
@@ -2085,6 +2257,7 @@ public final class MainActivity extends ComponentActivity {
         history.add(0, track);
         while (history.size() > 30) history.remove(history.size() - 1);
         persistStore();
+        if (!recommendationSeedArtist().equals(recommendationArtistSeed)) loadRecommendations();
     }
 
     private void createPlaylist() {
@@ -2532,6 +2705,8 @@ public final class MainActivity extends ComponentActivity {
         main.removeCallbacks(progressTick);
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
+        if (recommendationTask != null) recommendationTask.cancel(true);
+        recommendationsLoading = false;
         if (equalizer != null) {
             try { equalizer.release(); } catch (Exception ignored) {}
             equalizer = null;
