@@ -215,9 +215,11 @@ assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop 
 assert.ok(main.includes("artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"));
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must be stopped with the Activity lifecycle.");
-assert.ok(service.includes("ResolvingDataSource"));
-assert.ok(service.includes("aryanzz-ytmusic"));
-assert.ok(gradle.includes("media3-datasource"));
+assert.ok(service.includes("DefaultDataSource.Factory")&&!service.includes("ResolvingDataSource")
+  &&!service.includes("resolveStream"), "The Media3 service must play only explicit, authorized stream URLs.");
+assert.ok(!service.includes("aryanzz-ytmusic")&&!track.includes("aryanzz-ytmusic://"),
+  "No custom YouTube extraction scheme may enter the playback pipeline.");
+assert.ok(gradle.includes("media3-exoplayer")&&gradle.includes("media3-session"));
 assert.ok(main.includes("/tracks/trending?limit="));
 assert.ok(main.includes("/tracks/search?query="));
 assert.ok(lyrics.includes('BASE_URL + "search?q="'));
