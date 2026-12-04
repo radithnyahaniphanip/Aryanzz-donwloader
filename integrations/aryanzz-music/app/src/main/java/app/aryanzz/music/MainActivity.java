@@ -48,6 +48,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.PlaybackParameters;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
@@ -148,6 +149,8 @@ public final class MainActivity extends ComponentActivity {
     private ObjectAnimator artworkRotation;
     private final List<ObjectAnimator> visualizerAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
+    private Runnable sleepTimerRunnable;
+    private long sleepTimerEndsAt = 0L;
     private volatile boolean activityDestroyed = false;
 
     private final Player.Listener playerListener = new Player.Listener() {
@@ -251,7 +254,9 @@ public final class MainActivity extends ComponentActivity {
         miniPlayer = row();
         miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
         miniPlayer.setPadding(dp(10), dp(9), dp(10), dp(9));
-        miniPlayer.setBackground(outlined(PANEL_ALT, Color.rgb(81, 68, 61), 17));
+        miniPlayer.setBackground(glassCard(
+                Color.argb(222, 61, 54, 50), Color.argb(218, 20, 27, 38),
+                Color.argb(100, 215, 183, 160), 17));
         miniPlayer.setOnClickListener(v -> showPage("now"));
         miniArtView = coverView(48);
         miniPlayer.addView(miniArtView);
@@ -273,7 +278,9 @@ public final class MainActivity extends ComponentActivity {
         bottomNav = row();
         bottomNav.setGravity(Gravity.CENTER);
         bottomNav.setPadding(dp(8), dp(7), dp(8), dp(8));
-        bottomNav.setBackgroundColor(Color.rgb(29, 27, 26));
+        bottomNav.setBackground(glassCard(
+                Color.argb(238, 45, 41, 39), Color.argb(232, 18, 24, 34),
+                Color.argb(90, 211, 193, 181), 19));
         String[][] nav = {
                 {"⌂", "Beranda", "home"},
                 {"⌕", "Cari", "search"},
@@ -368,8 +375,9 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout hero = column();
         hero.setPadding(dp(19), dp(18), dp(19), dp(18));
-        GradientDrawable heroBackground = gradient(Color.rgb(67, 51, 45), Color.rgb(36, 33, 31), 23);
-        heroBackground.setStroke(dp(1), Color.rgb(87, 65, 56));
+        GradientDrawable heroBackground = glassCard(
+                Color.argb(232, 75, 55, 47), Color.argb(218, 26, 31, 41),
+                Color.argb(115, 220, 171, 147), 23);
         hero.setBackground(heroBackground);
         TextView welcome = text("WELCOME TO YOUR MUSIC SPACE", 10, Color.rgb(230, 185, 166), true);
         welcome.setLetterSpacing(0.13f);
@@ -926,8 +934,9 @@ public final class MainActivity extends ComponentActivity {
         }
 
         FrameLayout artFrame = new FrameLayout(this);
-        GradientDrawable artBackground = gradient(Color.rgb(167, 101, 71), Color.rgb(25, 22, 21), 28);
-        artBackground.setStroke(dp(1), Color.rgb(87, 65, 56));
+        GradientDrawable artBackground = glassCard(
+                Color.argb(225, 165, 102, 73), Color.argb(224, 23, 26, 36),
+                Color.argb(130, 231, 177, 149), 28);
         artFrame.setBackground(artBackground);
         ImageView art = new ImageView(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1022,12 +1031,21 @@ public final class MainActivity extends ComponentActivity {
         previous.setOnClickListener(v -> { if (controller != null) controller.seekToPreviousMediaItem(); });
         next.setOnClickListener(v -> { if (controller != null) controller.seekToNextMediaItem(); });
         nowPlayButton.setOnClickListener(v -> togglePlayback());
+        shuffle.setTextColor(controller != null && controller.getShuffleModeEnabled() ? ACCENT : MUTED);
+        shuffle.setContentDescription(controller != null && controller.getShuffleModeEnabled()
+                ? "Acak aktif" : "Acak nonaktif");
         shuffle.setOnClickListener(v -> {
             if (controller != null) {
                 controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
                 shuffle.setTextColor(controller.getShuffleModeEnabled() ? ACCENT : MUTED);
+                shuffle.setContentDescription(controller.getShuffleModeEnabled() ? "Acak aktif" : "Acak nonaktif");
             }
         });
+        if (controller != null) {
+            int activeRepeat = controller.getRepeatMode();
+            repeat.setText(activeRepeat == Player.REPEAT_MODE_ONE ? "↻1" : "↻");
+            repeat.setTextColor(activeRepeat == Player.REPEAT_MODE_OFF ? MUTED : ACCENT);
+        }
         repeat.setOnClickListener(v -> {
             if (controller != null) {
                 int currentMode = controller.getRepeatMode();
@@ -1064,6 +1082,33 @@ public final class MainActivity extends ComponentActivity {
         }
         source.setVisibility(hasSource ? View.VISIBLE : View.GONE);
         view.addView(more);
+        LinearLayout advanced = row();
+        advanced.setGravity(Gravity.CENTER);
+        TextView queue = pill("☷  Antrean", PANEL_ALT, TEXT);
+        TextView speed = pill("1.0×", PANEL_ALT, TEXT);
+        TextView timer = pill("◷  Timer", PANEL_ALT, TEXT);
+        TextView volume = pill("◖  Volume", PANEL_ALT, TEXT);
+        TextView eq = pill("♫  EQ", PANEL_ALT, TEXT);
+        for (TextView action : new TextView[]{queue, speed, timer, volume, eq}) {
+            action.setTextSize(10);
+            action.setPadding(dp(5), dp(8), dp(5), dp(8));
+            action.setBackground(glassCard(
+                    Color.argb(218, 57, 53, 51), Color.argb(208, 26, 31, 40),
+                    Color.argb(90, 212, 187, 170), 13));
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+            actionParams.setMargins(dp(3), dp(10), dp(3), 0);
+            advanced.addView(action, actionParams);
+        }
+        speed.setText(String.format(Locale.US, "%.1f×",
+                controller == null ? 1f : controller.getPlaybackParameters().speed));
+        queue.setOnClickListener(v -> showQueueDialog());
+        speed.setOnClickListener(v -> showPlaybackSpeedDialog());
+        timer.setOnClickListener(v -> showSleepTimerDialog());
+        volume.setOnClickListener(v -> showVolumeDialog());
+        eq.setOnClickListener(v -> showEqualizer());
+        LinearLayout.LayoutParams advancedParams = new LinearLayout.LayoutParams(-1, -2);
+        advancedParams.setMargins(dp(1), 0, dp(1), dp(3));
+        view.addView(advanced, advancedParams);
         lyrics.setOnClickListener(v -> showLyrics());
         favorite.setOnClickListener(v -> { toggleFavorite(currentTrack); showPage("now"); });
         add.setOnClickListener(v -> showAddToPlaylistDialog(currentTrack));
@@ -2309,6 +2354,156 @@ public final class MainActivity extends ComponentActivity {
         }).show();
     }
 
+    private void showQueueDialog() {
+        if (controller == null || controller.getMediaItemCount() == 0) {
+            toast("Antrean pemutaran masih kosong.");
+            return;
+        }
+        LinearLayout list = column();
+        list.setPadding(dp(12), dp(8), dp(12), dp(8));
+        ScrollView scrollQueue = new ScrollView(this);
+        scrollQueue.setFillViewport(true);
+        scrollQueue.addView(list);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Antrean pemutaran · " + controller.getMediaItemCount() + " lagu")
+                .setView(scrollQueue)
+                .setNeutralButton("Kosongkan", (d, which) -> {
+                    if (controller != null) {
+                        controller.clearMediaItems();
+                        currentTrack = null;
+                        updateMiniPlayer();
+                        showPage("home");
+                        toast("Antrean pemutaran dikosongkan.");
+                    }
+                })
+                .setNegativeButton("Tutup", null)
+                .create();
+
+        for (int i = 0; i < controller.getMediaItemCount(); i++) {
+            final int index = i;
+            MediaItem item = controller.getMediaItemAt(i);
+            MusicTrack track = item == null ? null : trackIndex.get(item.mediaId);
+            if (track == null) continue;
+            LinearLayout queueRow = row();
+            queueRow.setGravity(Gravity.CENTER_VERTICAL);
+            queueRow.setPadding(dp(11), dp(8), dp(8), dp(8));
+            queueRow.setBackground(glassCard(
+                    Color.argb(218, 54, 52, 50), Color.argb(210, 20, 27, 38),
+                    Color.argb(75, 220, 205, 194), 14));
+            LinearLayout meta = column();
+            TextView title = text((index + 1) + ". " + track.title, 12, TEXT, true);
+            title.setMaxLines(1);
+            TextView artist = text(track.artist, 10, MUTED, false);
+            artist.setMaxLines(1);
+            meta.addView(title);
+            meta.addView(artist);
+            queueRow.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView remove = text("×", 21, MUTED, true);
+            remove.setGravity(Gravity.CENTER);
+            remove.setContentDescription("Hapus " + track.title + " dari antrean");
+            queueRow.addView(remove, new LinearLayout.LayoutParams(dp(38), dp(38)));
+            queueRow.setOnClickListener(v -> {
+                if (controller == null) return;
+                controller.seekTo(index, 0L);
+                controller.play();
+                dialog.dismiss();
+            });
+            remove.setOnClickListener(v -> {
+                if (controller == null) return;
+                controller.removeMediaItem(index);
+                dialog.dismiss();
+                showQueueDialog();
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(0, 0, 0, dp(7));
+            list.addView(queueRow, params);
+        }
+        dialog.show();
+    }
+
+    private void showPlaybackSpeedDialog() {
+        if (controller == null) { toast("Pemutar belum siap."); return; }
+        final float[] speeds = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
+        final String[] labels = {"0.5×", "0.75×", "Normal · 1.0×", "1.25×", "1.5×", "1.75×", "2.0×"};
+        float current = controller.getPlaybackParameters().speed;
+        int selected = 2;
+        for (int i = 0; i < speeds.length; i++) {
+            if (Math.abs(speeds[i] - current) < 0.03f) selected = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Kecepatan pemutaran")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    if (controller != null) {
+                        controller.setPlaybackParameters(new PlaybackParameters(speeds[which]));
+                        toast("Kecepatan " + labels[which] + ".");
+                    }
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
+    }
+
+    private void showSleepTimerDialog() {
+        final String[] labels = {"15 menit", "30 menit", "45 menit", "60 menit", "90 menit", "Matikan timer"};
+        final long[] delays = {900000L, 1800000L, 2700000L, 3600000L, 5400000L, 0L};
+        new AlertDialog.Builder(this)
+                .setTitle("Timer tidur")
+                .setItems(labels, (dialog, which) -> {
+                    if (which == labels.length - 1) {
+                        cancelSleepTimer();
+                        toast("Timer tidur dimatikan.");
+                    } else {
+                        startSleepTimer(delays[which]);
+                        toast("Musik akan dijeda dalam " + labels[which] + ".");
+                    }
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void startSleepTimer(long delayMs) {
+        cancelSleepTimer();
+        sleepTimerEndsAt = System.currentTimeMillis() + Math.max(0L, delayMs);
+        sleepTimerRunnable = () -> {
+            if (controller != null) controller.pause();
+            sleepTimerEndsAt = 0L;
+            sleepTimerRunnable = null;
+            updateMiniPlayer();
+            updateNowPlayButton();
+            toast("Timer selesai. Musik dijeda.");
+        };
+        main.postDelayed(sleepTimerRunnable, Math.max(0L, delayMs));
+    }
+
+    private void cancelSleepTimer() {
+        if (sleepTimerRunnable != null) main.removeCallbacks(sleepTimerRunnable);
+        sleepTimerRunnable = null;
+        sleepTimerEndsAt = 0L;
+    }
+
+    private void showVolumeDialog() {
+        if (controller == null) { toast("Pemutar belum siap."); return; }
+        LinearLayout content = column();
+        content.setPadding(dp(18), dp(12), dp(18), dp(8));
+        TextView label = text("Volume pemutar", 12, MUTED, true);
+        SeekBar volume = new SeekBar(this);
+        volume.setMax(100);
+        volume.setProgress(Math.round(controller.getVolume() * 100f));
+        volume.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        volume.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        content.addView(label);
+        content.addView(volume);
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && controller != null) controller.setVolume(progress / 100f);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        new AlertDialog.Builder(this).setTitle("Volume")
+                .setView(content).setPositiveButton("Selesai", null).show();
+    }
+
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         MusicTrack track = currentTrack;
@@ -2661,6 +2856,12 @@ public final class MainActivity extends ComponentActivity {
         return d;
     }
 
+    private GradientDrawable glassCard(int first, int second, int stroke, int radiusDp) {
+        GradientDrawable drawable = gradient(first, second, radiusDp);
+        drawable.setStroke(dp(1), stroke);
+        return drawable;
+    }
+
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -2710,6 +2911,7 @@ public final class MainActivity extends ComponentActivity {
         searchGeneration++;
         cancelSearchTasks();
         main.removeCallbacks(progressTick);
+        cancelSleepTimer();
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         if (recommendationTask != null) recommendationTask.cancel(true);
