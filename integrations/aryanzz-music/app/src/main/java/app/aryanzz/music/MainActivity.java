@@ -468,6 +468,7 @@ public final class MainActivity extends ComponentActivity {
         query.setInputType(InputType.TYPE_CLASS_TEXT);
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
         TextView search = pill("Cari", ACCENT, Color.rgb(22, 15, 12));
+        search.setContentDescription("Jalankan pencarian musik");
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(75), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
@@ -1391,33 +1392,57 @@ public final class MainActivity extends ComponentActivity {
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
         String separator = path.contains("?") ? "&" : "?";
-        String body = httpGet("https://api.audius.co/v1" + path + separator + "app_name=ARYANZZMusic", 18000);
-        JSONArray data = new JSONObject(body).optJSONArray("data");
-        List<MusicTrack> tracks = new ArrayList<>();
-        if (data == null) return tracks;
-        for (int i = 0; i < data.length(); i++) {
-            JSONObject o = data.optJSONObject(i);
-            if (o == null) continue;
-            boolean streamable = o.has("isStreamable")
-                    ? o.optBoolean("isStreamable", true)
-                    : o.optBoolean("is_streamable", true);
-            String id = o.optString("id", "");
-            if (id.isEmpty() || !streamable) continue;
-            JSONObject user = o.optJSONObject("user");
-            String artist = user == null ? "Audius artist"
-                    : user.optString("name", user.optString("handle", "Audius artist"));
-            JSONObject art = o.optJSONObject("artwork");
-            String artwork = "";
-            if (art != null) artwork = art.optString("_480x480", art.optString("480x480", art.optString("_150x150", "")));
-            String permalink = o.optString("permalink", "");
-            String sourceUrl = permalink.startsWith("http") ? permalink
-                    : permalink.startsWith("/") ? "https://audius.co" + permalink : "";
-            tracks.add(new MusicTrack(id, o.optString("title", "Untitled"), artist,
-                    o.optString("album", ""), artwork, "", "audius", sourceUrl,
-                    o.optLong("duration", 0L) * 1000L,
-                    o.optBoolean("downloadable", o.optBoolean("is_downloadable", false))));
+        String suffix = separator + "app_name=ARYANZZMusic";
+        String[] discoveryHosts = {
+                "https://api.audius.co/v1",
+                "https://discoveryprovider.audius.co/v1"
+        };
+        Exception lastError = null;
+        for (String host : discoveryHosts) {
+            try {
+                String body = httpGet(host + path + suffix, 18000);
+                JSONArray data = new JSONObject(body).optJSONArray("data");
+                List<MusicTrack> tracks = new ArrayList<>();
+                int returned = data == null ? 0 : data.length();
+                if (data != null) {
+                    for (int i = 0; i < data.length(); i++) {
+                        JSONObject o = data.optJSONObject(i);
+                        if (o == null) continue;
+                        boolean streamable = o.optBoolean("is_streamable",
+                                o.optBoolean("isStreamable", true));
+                        String id = o.optString("id", o.optString("track_id", ""));
+                        if (id.isEmpty() || !streamable) continue;
+                        JSONObject user = o.optJSONObject("user");
+                        String artist = user == null
+                                ? o.optString("artist", "Audius artist")
+                                : user.optString("name", user.optString("handle", "Audius artist"));
+                        JSONObject art = o.optJSONObject("artwork");
+                        String artwork = "";
+                        if (art != null) artwork = art.optString("_480x480",
+                                art.optString("480x480", art.optString("_150x150", "")));
+                        String permalink = o.optString("permalink", "");
+                        String sourceUrl = permalink.startsWith("http") ? permalink
+                                : permalink.startsWith("/") ? "https://audius.co" + permalink : "";
+                        tracks.add(new MusicTrack(id, o.optString("title", "Untitled"), artist,
+                                o.optString("album", ""), artwork, "", "audius", sourceUrl,
+                                o.optLong("duration", 0L) * 1000L,
+                                o.optBoolean("downloadable", o.optBoolean("is_downloadable", false))));
+                    }
+                }
+                Log.i(TAG, "Audius catalogue " + host + " returned " + returned
+                        + " records; " + tracks.size() + " streamable tracks.");
+                if (!tracks.isEmpty()) return tracks;
+            } catch (Exception error) {
+                lastError = error;
+                Log.w(TAG, "Audius catalogue request failed for " + host, error);
+            }
         }
-        return tracks;
+        if (lastError != null) {
+            Log.w(TAG, "Audius discovery hosts returned no playable catalogue results.", lastError);
+        } else {
+            Log.i(TAG, "Audius discovery hosts returned no playable catalogue results.");
+        }
+        return new ArrayList<>();
     }
 
     private String httpGet(String address, int timeoutMs) throws Exception {
