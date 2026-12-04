@@ -55,8 +55,11 @@ function tidyReleaseItem(item){
  if(!String(item.id||"").startsWith("v2-update-"))return item;
  const details=(Array.isArray(item.details)?item.details:[]).map(d=>
   shorten(String(d).replace(/^(?:Pembaruan|Fitur baru|Perbaikan bug)\s*·\s*/i,""),220));
- const title="Pembaruan ARYANZZ";
- const body="Rangkuman perbaikan terbaru. Ketuk rincian untuk membaca setiap perubahan.";
+ const title=item.type==="fix"?"Perbaikan ARYANZZ":item.type==="feature"?"Fitur baru ARYANZZ":item.type==="maintenance"?"Maintenance ARYANZZ":"Pembaruan ARYANZZ";
+ const body=item.type==="fix"?"Perbaikan terbaru telah diterbitkan. Ketuk rincian untuk melihat bagian yang diperbaiki.":
+  item.type==="feature"?"Fitur baru telah diterbitkan. Ketuk rincian untuk melihat perubahan yang tersedia.":
+  item.type==="maintenance"?"Informasi pemeliharaan layanan ARYANZZ. Ketuk rincian untuk membaca statusnya.":
+  "Rangkuman perubahan terbaru. Ketuk rincian untuk membaca setiap pembaruan.";
  return {...item,title,body,details:[...new Set(details)]};
 }
 items=items.filter(x=>x&&typeof x.title==="string"&&!RETIRED_AD_NOTES.has(x.id)&&!String(x.id||"").startsWith("v2-auto-"))
@@ -186,8 +189,14 @@ async function loadReleaseNotes(){
    seenRelease.push(...current.map(n=>n.id));
    seenRelease=[...new Set(seenRelease)].slice(-250);
    safeWrite(SEEN_KEY,seenRelease);
-   add("update","ARYANZZ diperbarui · "+String(data.date||"Versi terbaru"),
-    "Ada "+fresh.length+" perubahan terbaru. Ketuk rincian untuk membaca perbaikan tanpa teks teknis yang terpotong.",
+   const categories=new Set(fresh.map(note=>["fix","feature","maintenance"].includes(note.type)?note.type:"update"));
+   const digestType=categories.size===1?[...categories][0]:"update";
+   const digestTitle=digestType==="fix"?"Perbaikan ARYANZZ":digestType==="feature"?"Fitur baru ARYANZZ":digestType==="maintenance"?"Maintenance ARYANZZ":"ARYANZZ diperbarui";
+   const digestBody=digestType==="fix"?"Ada "+fresh.length+" perbaikan terbaru. Ketuk rincian untuk melihat perubahan.":
+    digestType==="feature"?"Ada "+fresh.length+" fitur baru. Ketuk rincian untuk melihat fungsi yang ditambahkan.":
+    digestType==="maintenance"?"Ada informasi pemeliharaan terbaru. Ketuk rincian untuk membaca status layanan.":
+    "Ada "+fresh.length+" perubahan terbaru. Ketuk rincian untuk membaca pembaruan dan perbaikan.";
+   add(digestType,digestTitle+" · "+String(data.date||"Versi terbaru"),digestBody,
     {id:digestId,date:String(data.date||"").slice(0,20),details});
   }catch(error){console.warn("[ARYANZZ_NOTIF] release_notes_unavailable",String(error?.name||"NetworkError").slice(0,26));}
  })().finally(()=>{releaseLoading=null});
