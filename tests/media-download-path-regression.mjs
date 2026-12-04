@@ -6,7 +6,7 @@ const search=read("public/v674.js");
 const downloader=read("public/downloader.js");
 const playlist=read("public/playlist-workspace.js");
 const mp3=read("public/audio-direct-mp3.js");
-const worker=read("src/scrapr-integration.js");
+const worker=read("src/index.js");
 
 const helperStart=search.indexOf("function inspectSearchResultInDownloader(");
 const helperEnd=search.indexOf("// The Search result MP4 action",helperStart);
@@ -64,13 +64,12 @@ assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"vi
   playlist.includes('audio.addEventListener("click",()=>openAudio(item))')&&
   playlist.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}'),
   "Playlist item MP4 and MP3 actions must hand off to the same link-checker pipeline");
-assert.ok(mp3.includes("async function downloadSmart")&&
-  mp3.includes('const endpoint=id?API:"/api/scrapr/public/audio"')&&
-  mp3.includes('const href=endpoint+"/jobs/"+job.id+"/file"')&&
-  mp3.includes('if(!complete)throw Error'),
-  "Link and title MP3 paths must wait for a genuine ready MP3 job before exposing a file");
-assert.ok(worker.includes("handleScraprYoutubeAudio")&&worker.includes("handleScraprYoutubeMp4")&&
-  worker.includes("MP4_INVALID_FILE_RESPONSE")&&worker.includes("MP3_INVALID_FILE_RESPONSE"),
-  "The same-origin Worker proxy must preserve separate MP4 and MP3 content validation");
+assert.ok(mp3.includes("async function downloadSmart")&&mp3.includes("publicAudioUrl")&&
+  mp3.includes("audio/mpeg")&&!mp3.includes("/api/scrapr/"),
+  "MP3 downloads require a same-source public MP3 file, not a third-party conversion job");
+assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
+  worker.includes("detectSocialMediaSignature(prefix,mode)")&&
+  worker.includes("x-aryanzz-media-validation")&&!worker.includes("/api/scrapr/"),
+  "The Worker validates actual MP4/MP3 bytes and exposes no Scrapr routes");
 
 console.log("ARYANZZ media path regression passed: direct links, playlist handoff, title search fallback, verified MP4 and honest MP3 availability.");

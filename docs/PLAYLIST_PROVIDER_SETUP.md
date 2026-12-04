@@ -40,4 +40,4 @@ Never embed API keys in HTML, JavaScript or links, upload them into chat/screens
 
 If `GET /api/playlist/search?query=...` returns 502 while `youtube.officialApi` is false, free public source reachability is the likely blocker. If the official API is configured, inspect Cloudflare Worker logs for provider errors and quota/authentication restrictions; do not substitute invented playlist results.
 
-The platform chooser currently has a 200-entry platform catalog, and the Scrapr live catalogue observed during implementation exposed 60 methods. Apify Store Actor listings are not equivalent to confirmed operational download integrations for 1,000 sites.
+The platform chooser currently has a 200-entry platform catalog. Apify Store Actor listings are not equivalent to confirmed operational download integrations for 1,000 sites.

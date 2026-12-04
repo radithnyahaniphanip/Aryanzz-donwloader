@@ -562,7 +562,7 @@
   let aryanzzFfmpegPromise=null;
   async function loadBrowserFfmpeg(progressText,progressMeta,bar,sizeNote=""){
     const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");
-    const showEngine=text=>{if(engineStatus){engineStatus.hidden=false;engineStatus.textContent=text;}};
+    const showEngine=text=>{if(engineStatus){engineStatus.hidden=false;engineStatus.style.display="block";engineStatus.textContent=text;}};
     if(aryanzzFfmpegPromise){
       progressText.textContent="Mesin perakit MP4 sedang disiapkan…";
       if(sizeNote)progressMeta.textContent=sizeNote+" Menunggu mesin FFmpeg yang sedang dimuat.";
@@ -1100,71 +1100,6 @@
     remember(url,filename,mode,actualQuality||quality);
     return filename;
   }
-  async function requestYoutubeMp4Qualities(videoId,timeoutMs=40000){
-    const id=String(videoId||"");
-    if(!/^[A-Za-z0-9_-]{11}$/.test(id))throw new Error("ID video YouTube tidak valid untuk pemeriksaan MP4.");
-    const response=await fetch("/api/scrapr/youtube/mp4/qualities?id="+encodeURIComponent(id),{
-      cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(timeoutMs)
-    });
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.ok!==true){
-      const error=new Error(String(data.error||"Sumber YouTube belum menyediakan kualitas MP4 yang dapat diproses.").slice(0,260));
-      error.code=data.code||"YOUTUBE_MP4_QUALITY_UNAVAILABLE";
-      error.retryAfterSeconds=Number(data.retryAfterSeconds||response.headers.get("retry-after"))||0;
-      throw error;
-    }
-    const heights=[...new Set((Array.isArray(data.heights)?data.heights:[])
-      .map(Number).filter(value=>[360,480,720,1080,1440,2160,4320].includes(value)))].sort((a,b)=>a-b);
-    if(!heights.length)throw new Error(String(data.reason||"Sumber tidak menyediakan pasangan video dan audio untuk MP4."));
-    return {...data,heights};
-  }
-  async function downloadYoutubeMp4Server(videoId,height,sourceUrl,info,bar,progressText,progressMeta){
-    const wanted=Number(height);
-    if(!/^[A-Za-z0-9_-]{11}$/.test(String(videoId||""))||![360,480,720,1080,1440,2160,4320].includes(wanted))
-      throw new Error("Video atau kualitas MP4 tidak valid.");
-    progressText.textContent="Menyiapkan MP4 "+wanted+"p dari sumber asli…";
-    progressMeta.textContent="Memeriksa kualitas sumber, membuat satu file MP4 beserta audio, lalu memvalidasi hasilnya.";
-    const created=await postJson("/api/scrapr/youtube/mp4/jobs",{videoId:String(videoId),height:wanted},45000);
-    if(!/^[a-f0-9-]{36}$/.test(String(created.id||"")))throw new Error("Server belum membuat pekerjaan MP4 yang valid.");
-    const jobUrl="/api/scrapr/youtube/mp4/jobs/"+created.id;
-    let ready=null;
-    for(let attempt=0;attempt<160;attempt++){
-      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-      await new Promise(resolve=>setTimeout(resolve,1800));
-      const response=await fetch(jobUrl,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(14000)});
-      const state=await response.json().catch(()=>({}));
-      if(!response.ok||state.ok===false)throw new Error(String(state.error||"Status pekerjaan MP4 tidak dapat dibaca.").slice(0,240));
-      if(state.status==="failed")throw Object.assign(new Error(String(state.error||"Sumber belum dapat menghasilkan MP4.").slice(0,260)),{
-        code:state.errorCode||"YOUTUBE_MP4_JOB_FAILED",retryAfterSeconds:Number(state.retryAfterSeconds)||0
-      });
-      const percent=Math.max(0,Math.min(99,Math.round(Number(state.progress)||0)));
-      bar.style.width=percent+"%";
-      bar.parentElement?.setAttribute("aria-valuenow",String(percent));
-      progressText.textContent="Membuat MP4 "+wanted+"p… "+percent+"%";
-      progressMeta.textContent=state.status==="queued"?"Menunggu giliran pemrosesan sumber.":"Menggabungkan video dan audio asli serta memeriksa resolusi akhir.";
-      if(state.status==="ready"&&state.fileReady===true){ready=state;break;}
-    }
-    if(!ready)throw new Error("Pembuatan MP4 belum selesai dalam batas waktu. Coba lagi beberapa saat.");
-    const fileUrl=jobUrl+"/file";
-    const probe=await fetch(fileUrl,{headers:{Range:"bytes=0-11"},cache:"no-store",
-      credentials:"same-origin",signal:downloadTimeoutSignal(18000)});
-    const type=String(probe.headers.get("content-type")||"").toLowerCase();
-    if(probe.status!==206||!type.includes("video/mp4"))
-      throw new Error("File hasil belum lolos pemeriksaan MP4 (HTTP "+probe.status+").");
-    const header=new Uint8Array(await probe.arrayBuffer());
-    if(header.length!==12||String.fromCharCode(...header.slice(4,8))!=="ftyp")
-      throw new Error("Hasil server bukan file MP4 yang valid.");
-    const base=String(info.outputName||info.title||"aryanzz-youtube").replace(/\\.(?:mp4|mp3|m4a|webm|mov)$/i,"").trim();
-    const filename=safeFilename((base||"aryanzz-youtube")+"-"+wanted+"p.mp4","aryanzz-youtube-"+wanted+"p.mp4");
-    const bytes=Number(ready.bytes)||Number(probe.headers.get("content-length"))||0;
-    progressText.textContent="MP4 "+wanted+"p tervalidasi · membuka unduhan Chrome…";
-    progressMeta.textContent="File MP4 asli sudah diperiksa. Chrome akan menyimpan satu file lengkap.";
-    handoffDownloadToChrome(progressText.parentElement,fileUrl,filename,bar,progressText,progressMeta,{
-      size:bytes,exact:bytes>0,reason:"MP4 server selesai dibuat dan header file asli sudah diverifikasi."
-    });
-    remember(sourceUrl,filename,"video",wanted);
-    return filename;
-  }
   async function refreshYoutubeProviderInfo(raw,previousInfo){
     const endpoint="/api/youtube/hybrid/info?url="+encodeURIComponent(raw);
     const response=await fetch(endpoint,{cache:"no-store",signal:downloadTimeoutSignal(12000)});
@@ -1194,8 +1129,17 @@
     }
     return selected;
   }
+  async function inspectServerMp4(raw){
+    return {id:"",heights:[],error:"Server MP4 pihak ketiga telah dihapus. ARYANZZ hanya dapat mengunduh kualitas yang tersedia langsung dari sumber publik dan lolos validasi."};
+  }
+  async function downloadServerMp4(raw,height,bar,progressText,progressMeta,info={}){
+    throw new Error("MP4 "+(Number(height)||"pilihan")+"p tidak tersedia sebagai stream langsung yang tervalidasi. layanan pemrosesan eksternal tidak digunakan; pilih kualitas yang tersedia dari sumber atau gunakan pemutar resmi.");
+  }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
-    if(info.providerName!=="Hybrid"||!info.providerReady)throw new Error("Tidak ada stream gratis yang tersedia dari instance komunitas saat ini.");
+    if(info.providerName!=="Hybrid"||!info.providerReady){
+      if(mode==="video")return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
+      throw new Error(info.serverMp4Error||"Tidak ada stream audio gratis yang tersedia dari sumber ini.");
+    }
     const attempted=new Set(Array.isArray(retryState.attempted)?retryState.attempted:[]);
     let ffmpegUnavailable=!!retryState.ffmpegUnavailable;
     const candidateKey=item=>[item.instance||info.instance,item.mode,item.height||0,item.videoOnly?"video-only":"muxed",item.url].join("|");
@@ -1209,7 +1153,7 @@
     }else{
       const wanted=Number(quality)||480;
       const videoFormats=youtubeRestoredMp4Formats(info).filter(item=>Number(item.height)===wanted);
-      if(!videoFormats.length)throw new Error("MP4 "+wanted+"p belum memiliki file lengkap atau pasangan audio yang cocok dari sumber sama.");
+      if(!videoFormats.length)return await downloadServerMp4(url,wanted,bar,progressText,progressMeta,info);
       candidates=selectProviderCandidates(youtubeCandidateQualityOrder(videoFormats,wanted)
         .sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)),2,5);
       progressText.textContent="Memeriksa MP4 "+wanted+"p beserta audionya…";
@@ -1221,7 +1165,10 @@
       if(seen.has(key)||attempted.has(key))return false;
       seen.add(key);return true;
     });
-    if(!candidates.length)throw new Error("Provider tidak menyediakan format "+(mode==="video"?"MP4":"audio")+" baru yang dapat dicoba.");
+    if(!candidates.length){
+      if(mode==="video")return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
+      throw new Error("Provider tidak menyediakan format audio baru yang dapat dicoba.");
+    }
     const failures=[];
     for(const selected of candidates){
       if(ffmpegUnavailable&&mode==="video"&&selected.videoOnly)continue;
@@ -1240,7 +1187,7 @@
         return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        if(error?.code==="FFMPEG_LOAD_FAILED"||error?.code==="FFMPEG_SKIPPED_LOW_MEMORY"){ffmpegUnavailable=true;retryState.ffmpegUnavailable=true;const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");if(engineStatus)engineStatus.textContent=error.code==="FFMPEG_SKIPPED_LOW_MEMORY"?"RAM perangkat terbatas; mencari MP4 langsung yang lebih ringan.":"Mesin MP4 tidak berhasil dimuat; mencoba MP4 langsung yang tersedia."}
+        if(error?.code==="FFMPEG_LOAD_FAILED"||error?.code==="FFMPEG_SKIPPED_LOW_MEMORY"){ffmpegUnavailable=true;retryState.ffmpegUnavailable=true;const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");if(engineStatus){engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";}}
         const reason=String(error.message||error).slice(0,180);
         failures.push((selected.provider||"provider")+" "+(instance||"")+(error?.code?" ["+error.code+"]":"")+": "+reason);
         if(mode==="video"&&/memori|RAM|terlalu besar|out of memory|allocation failed/i.test(reason)){
@@ -1248,6 +1195,11 @@
           progressMeta.textContent="Resolusi tidak diturunkan diam-diam. Jika perangkat tidak mampu memproses 2K/4K/8K, pilih kualitas lebih rendah secara manual.";
         }
       }
+    }
+    if(mode==="video"){
+      progressText.textContent="Stream browser belum berhasil · mencoba mesin MP4 tambahan…";
+      try{return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);}
+      catch(error){failures.push("MP4 tambahan: "+String(error?.message||error).slice(0,180));}
     }
     const retryable=failures.some(item=>/HTTP (?:403|429|5\d\d)|koneksi browser|provider juga menolak|network|failed to fetch|ditolak|stream tidak tersedia/i.test(item));
     if(!retryState.refreshed&&retryable){
@@ -2090,12 +2042,15 @@ function socialNetworkPlan(selected=0){
       const isSocialImagePostRoute=!isDirectMediaUrl&&/\/(?:p|post|posts|status|pin|photo|photos|image|images|album|gallery|share)\//i.test(url.pathname);
       const isThreadsPlatform=!isDirectMediaUrl&&selectedPlatform==="threads";
       const isImageCapable=!!catalogPlatform?.mediaModes?.includes("image");
-      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.length&&catalogPlatform.mediaModes.every(mode=>mode==="audio");
-      // Paste-link analysis is media-type agnostic: every public non-audio
-      // platform gets the image/gallery branch, even when its catalog entry is
-      // primarily video-focused or the URL uses an unfamiliar share path.
+      // Any catalogue platform that declares image support must enter the
+      // image-extraction branch. Avoid a short allow-list that excludes Flickr,
+      // Bluesky, Tumblr, VK, Telegram, cloud albums and other catalogue entries.
       const isPhotoSocial=isImageCapable;
-      const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!isYouTube||isYouTubePhotoPost);
+      const shouldTryImageExtraction=!isDirectMediaUrl&&(
+        isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||
+        isSocialImagePostRoute&&isImageCapable||
+        isImageCapable&&selectedPlatform!=="soundcloud"
+      );
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
       // Share-link resolution and image extraction may require multiple upstream requests.
       // Do not cancel those requests earlier than the backend's own fallback budget.
@@ -2111,7 +2066,7 @@ function socialNetworkPlan(selected=0){
           try{return await requestImage(imageCheckTimeout)}
           catch(error){
             if(error?.name==="AbortError")return {ok:false,data:{error:"Pemeriksaan dibatalkan."}};
-            if(!fast&&error?.name==="TimeoutError"){
+            if(!fast&&error?.name==="TimeoutError"&&(isTikTokPhotoPost||isTikTokShortLink)){
               try{return await requestImage(22000)}
               catch(retryError){return {ok:false,data:{error:"Server sumber atau provider tidak merespons tepat waktu, bukan berarti sinyal HP lemah. Coba pemeriksaan lengkap atau ulangi nanti.",diagnostics:String(retryError?.message||retryError)}}}
             }
@@ -2159,34 +2114,34 @@ function socialNetworkPlan(selected=0){
         else if(fast&&!isYouTube&&!isDirectMediaUrl)info={ok:false,error:String(error?.message||error),title:"",formats:[]};
         else throw error;
       }
-      // A search result is metadata, not a media file. If the public hybrid
-      // has no safe video+audio pair, check both the older public extractor and
-      // the already-connected MP4 job service. Only real source heights are shown.
+      // Restore the stable two-source MP4 path: when the community YouTube
+      // hybrid only returns metadata, check the older public extraction route.
+      // Do not substitute HTML/embed-only responses for a playable MP4 file.
       if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&
-         requestedMediaMode!=="audio"&&!youtubeRestoredMp4Formats(info).length){
-        intro.textContent="Sumber YouTube belum menyediakan MP4 langsung · memeriksa jalur MP4 cadangan…";
-        const videoId=window.ARYANZZAudioMP3?.videoId?.(url.href)||
-          (url.hostname.toLowerCase().includes("youtu.be")?url.pathname.split("/").filter(Boolean)[0]:url.searchParams.get("v")||"");
-        const [legacyResult,serverResult]=await Promise.allSettled([
-          postJson("/api/info",{url:url.href},fast?22000:30000),
-          requestYoutubeMp4Qualities(videoId,40000)
-        ]);
-        if(legacyResult.status==="fulfilled"){
-          const recovered=legacyResult.value;
+         !(Array.isArray(info?.formats)&&info.formats.some(item=>
+           item?.mode==="video"&&(item.downloadUrl||item.url)))){
+        intro.textContent="Jalur YouTube utama belum menyediakan MP4 · mencoba sumber cadangan yang dulu stabil…";
+        try{
+          const recovered=await postJson("/api/info",{url:url.href},fast?22000:30000);
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
           if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
               ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase()))){
             info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,providerName:"Public API",providerReady:true};
           }
-        }else{
-          info={...info,publicFallbackError:String(legacyResult.reason?.message||legacyResult.reason||"").slice(0,140)};
+        }catch(error){
+          info={...info,publicFallbackError:String(error?.message||error).slice(0,120)};
         }
-        if(serverResult.status==="fulfilled"){
-          info={...info,railwayMp4:serverResult.value,
-            title:info.title||serverResult.value.title||"Video YouTube",
-            duration:Number(info.duration)||Number(serverResult.value.duration)||null};
-        }else{
-          info={...info,railwayMp4Error:String(serverResult.reason?.message||serverResult.reason||"Sumber MP4 belum tersedia.").slice(0,220)};
+      }
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&requestedMediaMode!=="audio"&&
+         !youtubeRestoredMp4Formats(info).length){
+        intro.textContent="Sumber MP4 utama belum menyediakan file · memeriksa format MP4 tambahan…";
+        try{
+          const serverMp4=await inspectServerMp4(url.href,38000);
+          info={...info,serverMp4Heights:serverMp4.heights,serverMp4Error:serverMp4.error,
+            serverMp4Code:serverMp4.code,serverMp4RetryAfterSeconds:serverMp4.retryAfterSeconds};
+          if(serverMp4.heights.length)intro.textContent="Format MP4 asli tersedia · pilih kualitas untuk membuat file.";
+        }catch(error){
+          info={...info,serverMp4Heights:[],serverMp4Error:String(error?.message||error).slice(0,240)};
         }
       }
       if(runId!==analysisRunId)return;
@@ -2235,11 +2190,14 @@ function socialNetworkPlan(selected=0){
       // Wait for both branches so a valid MP4 never hides the attached photo gallery.
       const providerSignalsPhotos=["mixed-video-photo","photo-carousel","photo"].includes(String(info?.contentKind||""))||
        (Array.isArray(info?.mediaKinds)&&info.mediaKinds.includes("photo"));
-      const imageNeedsWait=shouldTryImageExtraction;
-      // Image extraction started alongside video metadata above. Wait for its
-      // bounded result on every supported non-audio link so mixed posts do not
-      // silently lose galleries when the video provider responds first.
-      const imageResult=imageNeedsWait?await imageExtractionPromise:null;
+      const imageNeedsWait=shouldTryImageExtraction&&(
+       !hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isTikTokShortLink||
+       isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute||providerSignalsPhotos
+      );
+      // Some canonical short URLs resolve to a mixed-media post only after
+      // video metadata arrives. Start the photo branch when evidence requires.
+      const imageResult=imageNeedsWait?await imageExtractionPromise:
+       !shouldTryImageExtraction&&providerSignalsPhotos?await requestImageExtraction():null;
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
@@ -2254,7 +2212,6 @@ function socialNetworkPlan(selected=0){
         (item?.downloadUrl||item?.previewUrl||item?.verified===true));
        const evidence={
         info,video:playableVideo,photos:verifiedPhotoCount,
-        photoMode:isTikTokPhotoPost||info?.isPhotoMode===true||String(info?.canonicalUrl||"").toLowerCase().includes("/photo/")||String(imageData?.sourceUrl||"").toLowerCase().includes("/photo/"),
         recognizedVideo:isYouTube&&!isYouTubePhotoPost&&
           /^[A-Za-z0-9_-]{11}$/.test(String(
             url.hostname.toLowerCase().includes("youtu.be")?
@@ -2590,7 +2547,7 @@ function socialNetworkPlan(selected=0){
           if(info.artist)details.append(make("small","",info.artist));
           sourceHead.append(details);audioCard.append(sourceHead);box.append(audioCard);
           const audioEngine=window.ARYANZZAudioMP3;
-          const direct=!!audioEngine?.canDownload?.(url.href);
+          const direct=!!audioEngine?.publicAudioUrl?.(url.href);
           const feedback=make("div","ary-audio-one-tap-state muted","");
           feedback.setAttribute("aria-live","polite");
           if(direct){
@@ -2606,7 +2563,7 @@ function socialNetworkPlan(selected=0){
             feedback.classList.add("warning");
             feedback.textContent=selectedPlatform==="spotify"
               ?"Spotify dapat diputar melalui pemutar resminya, tetapi tidak menyediakan file MP3 unduhan. Gunakan pemutar resmi di bawah."
-              :"Sumber ini belum menyediakan jalur MP3 publik yang didukung. Pemutar resmi tetap dapat digunakan jika tersedia.";
+              :"Sumber ini belum menyediakan file MP3 publik yang dapat diverifikasi. Pemutar resmi tetap dapat digunakan jika tersedia.";
           }
           audioCard.append(feedback);
           const playerHost=make("div","ary-audio-source-player");
@@ -2966,20 +2923,25 @@ function socialNetworkPlan(selected=0){
            box.append(previewWrap,previewStatus);
         }
       }
-      const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true;
-      const railwayMp4Heights=isYouTube&&Array.isArray(info.railwayMp4?.heights)
-        ?[...new Set(info.railwayMp4.heights.map(Number).filter(height=>[360,480,720,1080,1440,2160,4320].includes(height)&&height<=(premiumResolutions?4320:1080)))].sort((a,b)=>a-b):[];
       if(isYouTube){
-        const sourceReady=!!info.providerReady||railwayMp4Heights.length>0;
-        const providerMessage=info.providerReady?"Sumber tersedia":railwayMp4Heights.length?"Sumber MP4 tersedia · kualitas asli terverifikasi":info.railwayMp4Error||info.providerMessage||"Sumber sedang sibuk.";
-        const providerNote=make("p",sourceReady?"youtube-provider-state":"youtube-provider-state is-offline",String(providerMessage).slice(0,240));
+        const hasServerMp4=Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.length>0;
+        const retryWait=Number(info.serverMp4RetryAfterSeconds)||0;
+        const providerText=info.providerReady?"Sumber tersedia":hasServerMp4
+          ?"Format MP4 tambahan tersedia.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
+            (retryWait?" Coba lagi setelah "+retryWait+" detik.":"");
+        const providerNote=make("p",info.providerReady||hasServerMp4?"youtube-provider-state":"youtube-provider-state is-offline",providerText);
         box.append(providerNote);
       }
 
       const formatLabel = make("label", "label", "FORMAT");
       const mode = make("select", "field");
       mode.id = "aryMode";
-      const hasMp3Server=!!window.ARYANZZAudioMP3?.canDownload?.(url.href);
+      const hasPublicMp3Source=!!window.ARYANZZAudioMP3?.publicAudioUrl?.(url.href);
+      const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true;
+      const serverMp4Heights=(Array.isArray(info.serverMp4Heights)?info.serverMp4Heights:[])
+        .map(Number).filter(height=>[360,480,720,1080,1440,2160,4320].includes(height)&&height<=(premiumResolutions?4320:1080));
+      const hasAudioSource=hasPublicMp3Source||(info.formats||[]).some(item=>item.mode==="audio"&&(item.url||item.downloadUrl));
+      const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
       [["video",isYouTube?"Video · MP4 + audio otomatis":"Video · MP4 / WebM"],["audio",isYouTube?"Audio saja":"Audio MP3 / M4A"]].forEach(([value,label]) => {
         const option = make("option", "", label);
         option.value = value;
@@ -2993,9 +2955,9 @@ function socialNetworkPlan(selected=0){
       if(info.providerName==="Hybrid"||hasProviderDownloadFormats){
         const videoOption=mode.querySelector('option[value="video"]');
         const audioOption=mode.querySelector('option[value="audio"]');
-        const hasVideo=isYouTube?railwayMp4Heights.length>0||youtubeRestoredMp4Formats(info).some(item=>!youtubeRequiresLocalMux(item)||youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4))
+        const hasVideo=isYouTube?(serverMp4Heights.length>0||youtubeRestoredMp4Formats(info).some(item=>!youtubeRequiresLocalMux(item)||youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4)))
           :(info.formats||[]).some(item=>item.mode==="video"&&(hasProviderDownloadFormats?!!item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||(info.formats||[]).some(audio=>audio.mode==="audio"&&!!audio.downloadUrl&&(item.ext==="webm"?["webm","opus","ogg"].includes(String(audio.ext||"").toLowerCase()):["m4a","aac","mp3"].includes(String(audio.ext||"").toLowerCase()))&&(!item.instance||!audio.instance||item.instance===audio.instance))):true));
-        const hasAudio=hasMp3Server||(info.formats||[]).some(item=>item.mode==="audio");
+        const hasAudio=hasAudioSource;
         if(videoOption)videoOption.disabled=!hasVideo;
         if(audioOption)audioOption.disabled=!hasAudio;
         if(!hasVideo&&hasAudio)mode.value="audio";
@@ -3016,19 +2978,24 @@ function socialNetworkPlan(selected=0){
       const directMedia=info.directMedia===true&&!!info.extension&&!info.extractor;
       const providerAudioFormats=(info.formats||[]).filter(item=>item.mode==="audio"&&item.downloadUrl);
       const hasCompatibleProviderAudio=item=>providerAudioFormats.some(audio=>(item.ext==="webm"?["webm","opus","ogg"]:["m4a","aac","mp3"]).includes(String(audio.ext||"").toLowerCase())&&(!item.instance||!audio.instance||item.instance===audio.instance));
-      const qualityFormats=isYouTube?youtubeRestoredMp4Formats(info).filter(item=>!youtubeRequiresLocalMux(item)||youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4))
+      const browserYoutubeFormats=isYouTube?youtubeRestoredMp4Formats(info)
+        .filter(item=>!youtubeRequiresLocalMux(item)||youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4)):[];
+      const serverMp4Formats=serverMp4Heights
+        .filter(height=>!browserYoutubeFormats.some(item=>Number(item.height)===height))
+        .map(height=>({mode:"video",ext:"mp4",height,videoOnly:false,serverMp4:true}));
+      const qualityFormats=isYouTube?[...browserYoutubeFormats,...serverMp4Formats]
         :hasProviderDownloadFormats?(info.formats||[]).filter(item=>item.mode==="video"&&item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||hasCompatibleProviderAudio(item))):info.formats||[];
       const suppressedAdaptiveFormats=isYouTube?youtubeRestoredMp4Formats(info).filter(item=>youtubeRequiresLocalMux(item)&&!youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4)):[];
-      // Never fabricate 2K/4K/8K: combine only real provider formats and
-      // source heights confirmed by the MP4 job metadata endpoint.
-      const heights = [...new Set([
-        ...(Array.isArray(qualityFormats)?qualityFormats.map(item=>Number(typeof item==="number"?item:item.height)):[]),
-        ...railwayMp4Heights
-      ])].filter(n=>Number.isFinite(n)&&n>=100&&n<=(premiumResolutions?4320:1080)).sort((a,b)=>a-b);
+      // Never fabricate 2K/4K/8K: only enumerate genuine validated source
+      // variants. Premium Ultra/Max yearly unlocks heights beyond 1080p.
+      const heights = Array.isArray(qualityFormats)
+        ? [...new Set(qualityFormats.map(item => Number(typeof item === "number" ? item : item.height))
+          .filter(n => Number.isFinite(n)&&n>=100&&n<=(premiumResolutions?4320:1080)))].sort((a,b) => a-b)
+        : [];
       const progressiveHeights=[...new Set((qualityFormats||[]).filter(item=>item.mode==="video"&&(isYouTube?String(item.ext||"").toLowerCase()==="mp4":["mp4","m4v","webm"].includes(item.ext))&&!item.videoOnly&&Number(item.height)>0).map(item=>Number(item.height)))].sort((a,b)=>a-b);
       const adaptiveHeights=[...new Set((info.formats||[]).filter(item=>item.mode==="video"&&["mp4","webm"].includes(item.ext)&&item.videoOnly&&Number(item.height)>0).map(item=>Number(item.height)))].sort((a,b)=>a-b);
-      if(isYouTube&&!qualityFormats.length&&!railwayMp4Heights.length){
-        const unavailable=make("option","","MP4 belum tersedia dari sumber ini");unavailable.value="0";unavailable.disabled=true;unavailable.selected=true;quality.append(unavailable);quality.disabled=true;
+      if(isYouTube&&!qualityFormats.length){
+        const unavailable=make("option","","MP4 belum tersedia pada perangkat ini");unavailable.value="0";unavailable.disabled=true;unavailable.selected=true;quality.append(unavailable);quality.disabled=true;
       }else if(directMedia){
         const sourceOption=make("option","","Original · file sumber");sourceOption.value="0";quality.append(sourceOption);quality.disabled=true;
         qualityLabel.textContent="KUALITAS SUMBER";
@@ -3052,7 +3019,7 @@ function socialNetworkPlan(selected=0){
             .map(item=>Number(item.height)))];
           const labelQuality=value=>value===1440?"2K (1440p)":value===2160?"4K (2160p)":value===4320?"8K (4320p)":value+"p";
           const qualityOptions=isYouTube
-            ?available.map(value=>[value,labelQuality(value)+" · MP4 + audio asli"])
+            ?available.map(value=>[value,labelQuality(value)+(serverMp4Heights.includes(Number(value))&&!browserYoutubeFormats.some(item=>Number(item.height)===Number(value))?" · MP4 server":" · MP4 + audio asli")])
             :available.map(value=>{
               const candidates=(qualityFormats||[]).filter(item=>Number(item.height)===Number(value));
               const best=candidates.slice().sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
@@ -3066,13 +3033,12 @@ function socialNetworkPlan(selected=0){
             if (Number(value) === quickHeight) option.selected = true;
             if(isYouTube){
               const direct=qualityFormats.filter(item=>Number(item.height)===Number(value));
-              const serverReady=railwayMp4Heights.includes(Number(value));
-              const ready=direct.length>0||serverReady;
+              const ready=direct.length>0;
               const best=direct.slice().sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
               const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
               const size=estimate.bytes?" · "+(estimate.exact?"":"±")+formatDownloadSize(estimate.bytes):"";
               option.disabled=!ready;
-              option.textContent=label+(serverReady&&!direct.length?" · MP4 + audio · diproses server":ready?(best?.videoOnly||best?.ext!=="mp4"?" · MP4 gabung audio":" · MP4 langsung")+size:" · sumber MP4 belum tersedia");
+              option.textContent=label+(ready?(best?.serverMp4?" · MP4 server":best?.videoOnly||best?.ext!=="mp4"?" · MP4 gabung audio":" · MP4 langsung")+size:" · sumber MP4 belum tersedia");
             }
             quality.append(option);
           });
@@ -3099,11 +3065,8 @@ function socialNetworkPlan(selected=0){
           return;
         }
         const direct=qualityFormats.filter(item=>Number(item.height)===height).sort((a,b)=>(youtubeRequiresLocalMux(a)?1:0)-(youtubeRequiresLocalMux(b)?1:0))[0];
-        if(!direct&&railwayMp4Heights.includes(height)){
-          qualityHint.textContent="Sumber menyediakan "+height+"p asli. ARYANZZ akan membuat satu file MP4 lengkap dengan audio, lalu memeriksa resolusi dan file sebelum dikirim ke Chrome.";
-          return;
-        }
-        if(!direct){qualityHint.textContent="MP4 pada kualitas ini belum dapat disiapkan dengan aman dari sumber yang tersedia. Pilih kualitas lain atau gunakan pemutar YouTube resmi."+(suppressedAdaptiveFormats.length?" Beberapa resolusi lebih tinggi disembunyikan karena ukuran file atau batas memori perangkat belum dapat diverifikasi.":"");return;}
+        if(!direct){qualityHint.textContent=info.serverMp4Error||"MP4 pada kualitas ini belum tersedia dari sumber publik. Pilih kualitas lain yang benar-benar tersedia.";return;}
+        if(direct.serverMp4){qualityHint.textContent="MP4 "+height+"p akan dibuat di server, lalu diverifikasi sebagai satu file video dengan audio sebelum dikirim ke Chrome.";return;}
         if(youtubeRequiresLocalMux(direct)){qualityHint.textContent="Video "+height+"p memerlukan penggabungan media. Ukuran sumber sesuai batas perangkat; ARYANZZ akan menggabungkan lalu memvalidasi satu MP4.";return;}
         const sizeEstimate=estimateFormatBytes(direct,info.duration);
         const size=sizeEstimate.bytes?(sizeEstimate.exact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(sizeEstimate.bytes)+". ":"";
@@ -3135,7 +3098,9 @@ function socialNetworkPlan(selected=0){
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
       const sourceAudioChoices=(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
-      const audioChoices=!directMedia&&sourceAudioChoices.length?[["mp3","MP3 · Konversi audio langsung"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]:sourceAudioChoices;
+      const audioChoices=!directMedia&&sourceAudioChoices.length
+        ?[["mp3","MP3 · Konversi audio"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]
+        :!directMedia&&hasPublicMp3Source?[["mp3","MP3 · server audio"]]:sourceAudioChoices;
       audioChoices.forEach(([value,label])=>{const option=make("option","",label);option.value=value;audioFormat.append(option)});
       audioFormat.hidden=true;
       const audioLabel=make("label","label","FORMAT AUDIO");
@@ -3148,12 +3113,12 @@ function socialNetworkPlan(selected=0){
       audioBitrate.hidden=true;
       box.append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
       const actions = make("div", "feature-row");
-      const start = make("button", "primary youtube-start", isYouTube&&!info.providerReady&&!railwayMp4Heights.length&&!hasMp3Server?"Memeriksa sumber MP4…":"⬇ Unduh MP4");
+      const start = make("button", "primary youtube-start", isYouTube&&!info.providerReady&&!serverMp4Heights.length?"MP4 belum tersedia":"⬇ Unduh MP4");
       start.type = "button";
       const cancel=make("button","tag youtube-cancel","Batalkan");cancel.type="button";cancel.hidden=true;
-      const canStart=!isYouTube||hasMp3Server||railwayMp4Heights.length>0||!!info.providerReady&&youtubeRestoredMp4Formats(info).length>0;
+      const canStart=!isYouTube||(mode.value==="audio"?hasAudioSource:qualityFormats.length>0);
       start.disabled=!canStart;
-      if(!canStart)start.title="Sumber belum menyediakan file MP4 atau MP3 yang dapat diproses. Coba lagi nanti.";
+      if(!canStart)start.title="Belum ada file MP4 atau MP3 terverifikasi dari sumber ini.";
       const fav = make("button", "tag youtube-favorite", "♡ Favorit");
       fav.type = "button";
       fav.addEventListener("click", () => favorite(url.href, info.title || url.href, fav));
@@ -3205,25 +3170,26 @@ function socialNetworkPlan(selected=0){
       if(isAudioOnlyCatalog){
         addAudioDiscovery(box,info.title||"");
       }
-      // YouTube MP4 uses verified provider streams, device-aware local muxing, and file validation only.
-      // TikTok/Instagram Scrapr bridge remains separate and unaffected.
+      // YouTube MP4 uses verified provider streams plus a bounded server fallback,
+      // with device-aware local muxing and final file validation.
+      // Platform-specific native resolver remains independent of removed third-party bridges.
       cancel.addEventListener("click",()=>{
         if(activeDownloadController&&!activeDownloadController.signal.aborted)activeDownloadController.abort();
         if(activeDownloadFfmpeg){try{activeDownloadFfmpeg.terminate()}catch{}activeDownloadFfmpeg=null;aryanzzFfmpegPromise=null;publishDownloadState();}
         cancel.disabled=true;cancel.textContent="Membatalkan…";
       });
       mode.addEventListener("change", () => {
-        quality.disabled = mode.value === "audio"||directMedia||!(qualityFormats.length||railwayMp4Heights.length);
+        quality.disabled = mode.value === "audio"||directMedia||!qualityFormats.length;
         qualityLabel.style.opacity = mode.value === "audio" ? ".45" : "1";
         audioFormat.hidden=mode.value!=="audio"||directMedia||audioChoices.length===0;
         audioLabel.hidden=audioFormat.hidden;
         audioBitrate.hidden=mode.value!=="audio"||directMedia||audioFormat.value!=="mp3";
         bitrateLabel.hidden=audioBitrate.hidden;
-        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):"⬇ Unduh MP4";
-        start.disabled=mode.value==="video"&&isYouTube&&!qualityFormats.length&&!railwayMp4Heights.includes(Number(quality.value));
+        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):qualityFormats.length?"⬇ Unduh MP4":"MP4 belum tersedia";
+        start.disabled=mode.value==="video"&&isYouTube&&!qualityFormats.length||mode.value==="audio"&&!hasAudioSource;
         speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
         updateQualityHint();
-        progressMeta.textContent=mode.value==="audio"?"Target: 1 file audio · ukuran tergantung sumber.":isYouTube&&railwayMp4Heights.includes(Number(quality.value))&&!qualityFormats.some(item=>Number(item.height)===Number(quality.value))?"MP4 "+quality.value+"p akan dibuat dari sumber asli dan divalidasi sebelum diunduh.":isYouTube?"MP4 langsung atau digabung dari video dan audio yang cocok.":"Target: 1 file MP4 · ukuran tergantung sumber.";
+        progressMeta.textContent=mode.value==="audio"?"Target: 1 file audio · ukuran tergantung sumber.":isYouTube?"MP4 langsung atau digabung dari video dan audio yang cocok.":"Target: 1 file MP4 · ukuran tergantung sumber.";
       });
       quality.addEventListener("change",updateQualityHint);
       audioFormat.addEventListener("change",()=>mode.dispatchEvent(new Event("change")));
@@ -3231,7 +3197,7 @@ function socialNetworkPlan(selected=0){
       start.addEventListener("click", async () => {
         // The MP3 server consumes only a verified public audio page or YouTube video ID.
         // Do not make an MP4 request or masquerade its bytes as an MP3.
-        if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasMp3Server){
+        if(mode.value==="audio"&&audioFormat.value==="mp3"&&hasPublicMp3Source){
           mp3Panel.hidden=false;mp3Meter.value=0;
           mp3Label.textContent="0% · Memproses audio MP3";
           mp3Status.replaceChildren();
@@ -3253,17 +3219,7 @@ function socialNetworkPlan(selected=0){
             (info.formats||[]).some(item=>item.mode==="audio"&&item.url);
           const directAudio=(info.formats||[]).some(item=>
             item.mode==="audio"&&item.downloadUrl&&item.verified===true);
-          if(!hybridAudio&&!directAudio){
-            progress.classList.remove("is-indeterminate","is-idle");
-            progress.classList.add("is-failed");
-            progressText.textContent="MP3 gagal disiapkan dari sumber ini.";
-            progressMeta.textContent="Server tidak menghasilkan file MP3 yang valid dan tidak ada trek audio cadangan yang terverifikasi. Coba lagi atau pilih sumber lain.";
-            mp3Label.textContent="MP3 tidak tersedia · sumber tidak menyediakan audio yang dapat diunduh";
-            start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;
-            audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;
-            start.textContent="Coba lagi";
-            return;
-          }
+          if(!hybridAudio&&!directAudio)return;
           mp3Label.textContent="Server MP3 gagal · mencoba konversi cadangan di browser";
           progressMeta.textContent="Jalur MP3 server gagal. Memeriksa trek audio asli untuk alternatif yang kompatibel…";
         }
@@ -3290,25 +3246,24 @@ function socialNetworkPlan(selected=0){
           :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · Chrome mengelola kecepatan unduhan.";
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
-          const useServerMp4=isYouTube&&mode.value==="video"&&railwayMp4Heights.includes(Number(quality.value))&&
-            !qualityFormats.some(item=>Number(item.height)===Number(quality.value));
-          const filename=useServerMp4
-            ?await downloadYoutubeMp4Server(window.ARYANZZAudioMP3?.videoId?.(url.href)||info.videoId,Number(quality.value),url.href,downloadInfo,bar,progressText,progressMeta)
+          const selectedHeight=Number(quality.value)||480;
+          const serverOnlyQuality=isYouTube&&mode.value==="video"&&serverMp4Heights.includes(selectedHeight)&&
+            !youtubeRestoredMp4Formats(info).some(item=>Number(item.height)===selectedHeight);
+          const filename=serverOnlyQuality
+            ?await downloadServerMp4(url.href,selectedHeight,bar,progressText,progressMeta,downloadInfo)
             :isYouTube&&downloadInfo.providerName!=="Public API"
-              ?await downloadYouTube(url.href,mode.value,Number(quality.value)||480,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3,undefined,Number(audioBitrate.value)||192)
-              :await downloadFile(url.href,mode.value,Number(quality.value)||0,bar,progressText,downloadInfo,audioFormat.value,progressMeta,Number(audioBitrate.value)||192);
+              ?await downloadYouTube(url.href,mode.value,selectedHeight,bar,progressText,progressMeta,downloadInfo,audioFormat.value,Number(speedSelect.value)||3,undefined,Number(audioBitrate.value)||192)
+              :await downloadFile(url.href,mode.value,selectedHeight,bar,progressText,downloadInfo,audioFormat.value,progressMeta,Number(audioBitrate.value)||192);
           start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "Unduhan dikirim ke Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="Unduhan dimulai otomatis di Chrome. Kamu bisa mengubah format atau kualitas dan mengunduh lagi dari tautan yang sama.";progressMeta.textContent="Nama file: "+filename+" · periksa notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
-          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4|verifikasi keamanan|belum diizinkan|server belum mendapatkan format MP4/i.test(fullError);
+          const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
           status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan dari sumber yang tersedia. Pilih kualitas lain yang tersedia atau gunakan pemutar resmi YouTube.":fullError.slice(0,300),!cancelled);
           progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 siap pada kualitas ini. Pilih kualitas MP4 yang aktif, atau cek sumber lain.":"Tidak ada file siap. Coba kualitas lain.";
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
-          const engineStatus=box.querySelector(".youtube-engine-status");
-          if(engineStatus){engineStatus.hidden=true;engineStatus.textContent="";}
           if(deniedYoutube){
             const help=make("div","ary-youtube-source-help");
             help.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center";
@@ -3333,12 +3288,7 @@ function socialNetworkPlan(selected=0){
           }
         } finally {
           if(activeDownloadController===runController)activeDownloadController=null;
-          activeDownloadFfmpeg=null;publishDownloadState();
-          const engineStatus=box.querySelector(".youtube-engine-status");
-          if(engineStatus&&(progress.classList.contains("is-failed")||progressText.textContent.includes("selesai"))){
-            engineStatus.hidden=true;engineStatus.textContent="";
-          }
-          cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
+          activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
         }
       });
       // A direct chat download click can continue after real media format

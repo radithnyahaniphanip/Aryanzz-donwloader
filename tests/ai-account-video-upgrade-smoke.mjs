@@ -7,8 +7,7 @@ import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 
 const paths=["src/account-deletion.js","public/account-reset.js","public/ai-registration-gate.js",
- "src/ai-video-stitch-proxy.js","integrations/scrapr-bridge/ai-video-stitch.cjs",
- "integrations/scrapr-bridge/server.cjs","public/ai-studio.js","src/ai-studio.js"];
+ "public/ai-studio.js","src/ai-studio.js"];
 for(const path of paths)execFileSync(process.execPath,["--check",new URL("../"+path,import.meta.url).pathname],{stdio:"pipe"});
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js");
