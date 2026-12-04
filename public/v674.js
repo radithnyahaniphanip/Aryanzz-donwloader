@@ -547,8 +547,12 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   if(original.protocol!=="https:"||file.origin!==location.origin||file.pathname!=="/api/social-file")
    throw Error("Tautan file bukan berasal dari pemeriksa media ARYANZZ.");
   const recorded=file.searchParams.get("source");
-  if(recorded&&new URL(recorded).hostname!==original.hostname)
-   throw Error("Identitas platform tidak sama dengan tautan sumber.");
+  let recordedUrl;
+  try{recordedUrl=new URL(recorded||"")}catch{throw Error("Bukti tautan sumber asli tidak tersedia.");}
+  if(recordedUrl.protocol!=="https:"||recordedUrl.username||recordedUrl.password||recordedUrl.port||
+    recordedUrl.hostname.toLowerCase()!==original.hostname.toLowerCase()||
+    file.searchParams.get("mode")!=="audio"||file.searchParams.get("ext")!=="mp3")
+   throw Error("Identitas sumber atau format MP3 tidak sama dengan hasil pencarian.");
   const probe=new URL(file.href);
   probe.searchParams.set("probe","1");
   const result=await fetch(probe.href,{cache:"no-store",
