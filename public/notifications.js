@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const $=id=>document.getElementById(id),bell=$("aryNotifBell"),panel=$("aryNotifications"),list=$("aryNotifList"),badge=$("aryNotifBadge");
+const $=id=>document.getElementById(id),bell=$("aryNotifBell"),panel=$("aryNotifications"),list=$("aryNotifList"),badge=$("aryNotifBadge"),unreadCount=$("aryNotifUnreadCount"),syncStatus=$("aryNotifSyncStatus");
 if(!bell||!panel||!list||!badge)return;
 const NOTIFICATION_TTL_MS=30*24*60*60*1000;
 const KEY="aryanzz-notifications-v2",ENABLED_KEY="aryanzz.privacy.notifications.v1",SEEN_KEY="aryanzz.notifications.release-seen.v1";
@@ -78,7 +78,11 @@ function countdownText(ms){
 store(); // Persist removal of retired advertising-release notifications.
 const node=(tag,value)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e};
 const unread=()=>items.filter(x=>!x.read).length;
-const updateBadge=()=>{const n=unread();badge.hidden=!enabled()||!n;badge.textContent=n>99?"99+":String(n)};
+const updateBadge=()=>{const n=unread();badge.hidden=!enabled()||!n;badge.textContent=n>99?"99+":String(n);if(unreadCount)unreadCount.textContent=enabled()?String(n):"—"};
+function setSyncStatus(ok){
+ if(!syncStatus)return;
+ syncStatus.textContent=ok?"Tersinkron · "+new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit"}).format(new Date()):"Menunggu koneksi";
+}
 let filter="all";
 function render(){
  pruneExpired();
@@ -86,7 +90,9 @@ function render(){
  const shown=items.filter(x=>filter==="all"||x.type===filter);
  if(!shown.length){const empty=node("p",enabled()?"Belum ada notifikasi di kategori ini.":"Notifikasi dinonaktifkan dari pengaturan Privacy.");empty.className="ary-members-empty";list.append(empty)}
  for(const n of shown){
-  const card=node("article");card.className="ary-notif-item"+(n.read?"":" unread");
+  const card=node("article");
+  const type=["update","fix","feature","maintenance","download"].includes(n.type)?n.type:"info";
+  card.className="ary-notif-item type-"+type+(n.read?"":" unread");
   const title=node("b",n.title),body=node("p",n.body);
   card.append(title,body);
   if(Array.isArray(n.details)&&n.details.length){
@@ -109,7 +115,7 @@ function render(){
    });
    card.append(action);
   }
-  const kind={update:"Pembaruan",fix:"Perbaikan",feature:"Fitur",download:"Unduhan"}[n.type]||"Info";
+  const kind={update:"Pembaruan",fix:"Perbaikan",feature:"Fitur baru",maintenance:"Maintenance",download:"Unduhan"}[n.type]||"Info";
   card.append(node("small",(n.date||"")+" · "+kind));
   // Version notes remain readable without a noisy 20-minute delete timer.
   if(!n.read){
@@ -152,7 +158,8 @@ async function loadReleaseNotes(){
    });
    if(!response.ok)return;
    const data=await response.json();
-   if(!Array.isArray(data?.notes))return;
+   if(!Array.isArray(data?.notes)){setSyncStatus(false);return;}
+   setSyncStatus(true);
    // One digest per published deployment, not fifty technical cards per
    // individual git commit. Only commits that have not been shown count.
    const current=data.notes.filter(note=>
@@ -224,7 +231,7 @@ window.addEventListener("storage",e=>{
 });
 window.addEventListener("aryanzz:update-activity",event=>{
  const note=event.detail||{};
- if(!["update","fix","feature"].includes(note.type))return;
+ if(!["update","fix","feature","maintenance"].includes(note.type))return;
  add(note.type,note.title,note.body,{id:note.id,date:note.date,details:note.details,action:note.action});
 });
 window.addEventListener("aryanzz:update-install-failed",event=>{
