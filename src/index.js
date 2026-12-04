@@ -3710,7 +3710,10 @@ function hybridAudioFormat(item,instance){
   return {mode:"audio",height:0,quality:String(item.quality||item.audioQuality||item.bitrate||"Audio"),ext,mimeType:mime.split(";")[0],url:url.toString(),bitrate:Number(item.bitrate)||0,sizeBytes:hybridFormatSizeBytes(item)};
 }
 function dedupeHybridFormats(formats){
-  const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+f.url.split("?")[0];if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1);
+  // Googlevideo signed URLs can share the same /videoplayback path while carrying
+  // different client signatures, expiry values and CDN tokens. Deduplicate only
+  // identical URLs; stripping the query string silently discarded failover URLs.
+  const seen=new Set();return formats.filter(f=>{const key=f.mode+":"+f.height+":"+f.ext+":"+(f.videoOnly?"video-only":"muxed")+":"+(f.instance||"")+":"+String(f.url||"");if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.mode===b.mode?(a.mode==="video"?a.height-b.height:b.bitrate-a.bitrate):a.mode==="video"?-1:1);
 }
 async function hybridFetchJson(url,parentSignal){
   let lastError=null;
@@ -4057,28 +4060,22 @@ function hybridMediaSignatureMatches(bytes,ext){
   if(ext==="flac")return data.length>=4&&ascii(0,4)==="fLaC";
   return false;
 }
-async function hybridYoutubeFile(request){
-  const u=new URL(request.url),rawStream=u.searchParams.get("url")||"",instance=u.searchParams.get("instance")||"";
+async function hybridTrustedInstanceOrigin(raw){
   let instanceOrigin=null;
   try{
-    const candidate=new URL(instance);
+    const candidate=new URL(raw);
     if(candidate.protocol==="https:"&&!candidate.username&&!candidate.password&&!candidate.port&&candidate.pathname==="/"&&!candidate.search&&!candidate.hash)instanceOrigin=candidate.origin;
   }catch{}
-  let trustedInstance;
-  if(instanceOrigin){
-    const staticInstances=[...PIPED_PUBLIC_INSTANCES,...INVIDIOUS_PUBLIC_INSTANCES];
-    let known=staticInstances.some(candidate=>{try{return new URL(candidate).origin===instanceOrigin}catch{return false}});
-    if(!known){
-      const [pipedInstances,invidiousInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousInstances()]);
-      known=[...pipedInstances,...invidiousInstances].some(candidate=>{try{return new URL(candidate).origin===instanceOrigin}catch{return false}});
-    }
-    if(known)trustedInstance=instanceOrigin;
+  if(!instanceOrigin)return null;
+  const staticInstances=[...PIPED_PUBLIC_INSTANCES,...INVIDIOUS_PUBLIC_INSTANCES];
+  let known=staticInstances.some(candidate=>{try{return new URL(candidate).origin===instanceOrigin}catch{return false}});
+  if(!known){
+    const [pipedInstances,invidiousInstances]=await Promise.all([currentHybridPipedInstances(),currentHybridInvidiousInstances()]);
+    known=[...pipedInstances,...invidiousInstances].some(candidate=>{try{return new URL(candidate).origin===instanceOrigin}catch{return false}});
   }
-  const stream=hybridMediaUrl(rawStream,trustedInstance),ext=String(u.searchParams.get("ext")||"mp4").toLowerCase();
-  if(!stream)return json({error:"URL stream tidak berasal dari host media yang diizinkan atau instance komunitas tidak dikenal."},400);
-  if(!["mp4","m4a","mp3","webm","opus","ogg","wav","flac"].includes(ext))return json({error:"Format file tidak didukung."},400);
-  const probe=u.searchParams.get("probe")==="1";
-  const title=hybridFilename(u.searchParams.get("title"),ext),range=probe?"bytes=0-15":request.headers.get("range");
+  return known?instanceOrigin:null;
+}
+async function hybridFetchMediaStream(stream,trustedInstance,range,probe){
   const host=stream.hostname.toLowerCase();
   const androidUA="Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
   const desktopUA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -4088,30 +4085,97 @@ async function hybridYoutubeFile(request){
     :host.includes("pipedproxy")
       ?[...(trustedReferer?[{ua:androidUA,referer:trustedReferer,origin:trustedInstance}]:[]),{ua:androidUA,referer:"https://piped.video/",origin:"https://piped.video"},{ua:desktopUA}]
       :[...(trustedReferer?[{ua:androidUA,referer:trustedReferer,origin:trustedInstance}]:[]),{ua:androidUA,referer:"https://www.youtube.com/",origin:"https://www.youtube.com"},{ua:desktopUA}];
-  let response,current=stream,lastStatus=0;
-  try{
-    for(let profileIndex=0;profileIndex<profiles.length;profileIndex++){
-      current=stream;
-      for(let redirect=0;redirect<4;redirect++){
-        const profile=profiles[profileIndex],headers={accept:"*/*","user-agent":profile.ua};
-        if(profile.referer)headers.referer=profile.referer;
-        if(profile.origin)headers.origin=profile.origin;
-        if(range&&/^bytes=\d*-\d*(?:,\d*-\d*)*$/.test(range))headers.range=range;
-        const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),probe?10000:30000);
-        try{response=await fetch(current.toString(),{headers,redirect:"manual",signal:controller.signal});}
-        finally{clearTimeout(timer);}
-        if(![301,302,303,307,308].includes(response.status))break;
-        const loc=response.headers.get("location");if(!loc)break;
-        const next=hybridMediaUrl(new URL(loc,current).toString(),trustedInstance);
-        if(!next)return json({error:"Redirect stream menuju host yang tidak diizinkan."},502);
-        current=next;
+  let response=null,current=stream,lastStatus=0,lastError="";
+  for(let profileIndex=0;profileIndex<profiles.length;profileIndex++){
+    current=stream;response=null;
+    for(let redirect=0;redirect<4;redirect++){
+      const profile=profiles[profileIndex],headers={accept:"*/*","user-agent":profile.ua};
+      if(profile.referer)headers.referer=profile.referer;
+      if(profile.origin)headers.origin=profile.origin;
+      if(range&&/^bytes=\d*-\d*(?:,\d*-\d*)*$/.test(range))headers.range=range;
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),probe?10000:30000);
+      try{response=await fetch(current.toString(),{headers,redirect:"manual",signal:controller.signal});}
+      catch(error){lastError=String(error?.message||"network error").slice(0,150);response=null;break;}
+      finally{clearTimeout(timer);}
+      if(![301,302,303,307,308].includes(response.status))break;
+      const loc=response.headers.get("location");if(!loc)break;
+      const next=hybridMediaUrl(new URL(loc,current).toString(),trustedInstance);
+      if(!next){
+        await response.body?.cancel().catch(()=>{});
+        return {response:null,current,lastStatus:502,lastError:"Redirect stream menuju host yang tidak diizinkan."};
       }
-      lastStatus=response?.status||0;
-      if(![403,429,500,502,503,504].includes(lastStatus)||profileIndex===profiles.length-1)break;
-      if(response?.body)await response.body.cancel().catch(()=>{});
+      current=next;
     }
-  }catch(e){return json({error:"Gagal mengambil stream dari instance komunitas: "+String(e.message||"network error").slice(0,160)},502)}
-  if(!response||![200,206].includes(response.status)||!response.body)return json({error:"Stream tidak tersedia atau ditolak (HTTP "+(response?.status||502)+") dari "+current.hostname+" setelah "+profiles.length+" pola permintaan. Coba provider/instance lain."},502);
+    lastStatus=response?.status||0;
+    if(response&&[200,206].includes(response.status)&&response.body)return {response,current,lastStatus,lastError:""};
+    if(response?.body)await response.body.cancel().catch(()=>{});
+    if(response&&![403,404,410,429,500,502,503,504].includes(response.status))break;
+  }
+  return {response,current,lastStatus,lastError};
+}
+async function hybridYoutubeFile(request){
+  const u=new URL(request.url),rawStream=u.searchParams.get("url")||"",instance=u.searchParams.get("instance")||"";
+  const trustedInstance=await hybridTrustedInstanceOrigin(instance);
+  const stream=hybridMediaUrl(rawStream,trustedInstance),ext=String(u.searchParams.get("ext")||"mp4").toLowerCase();
+  if(!stream)return json({error:"URL stream tidak berasal dari host media yang diizinkan atau instance komunitas tidak dikenal."},400);
+  if(!["mp4","m4a","mp3","webm","opus","ogg","wav","flac"].includes(ext))return json({error:"Format file tidak didukung."},400);
+  const probe=u.searchParams.get("probe")==="1";
+  const title=hybridFilename(u.searchParams.get("title"),ext),range=probe?"bytes=0-15":request.headers.get("range");
+  let activeStream=stream,activeInstance=trustedInstance,activeProvider="primary";
+  let state=await hybridFetchMediaStream(activeStream,activeInstance,range,probe);
+  let response=state.response,current=state.current,lastStatus=state.lastStatus;
+  const responseReady=()=>!!response&&[200,206].includes(response.status)&&!!response.body;
+  // Googlevideo links are short-lived and can be tied to the egress IP that
+  // created them. If a stream returns 403/404, resolve the same video again and
+  // try only an exact matching format from another genuine provider/client.
+  // This keeps the requested resolution/container and never fabricates media.
+  if(!responseReady()&&[0,403,404,410,429,500,502,503,504].includes(lastStatus)){
+    const videoId=String(u.searchParams.get("videoId")||"").trim();
+    const requestedMode=String(u.searchParams.get("mode")||(ext==="mp4"||ext==="webm"?"video":"audio")).toLowerCase();
+    const requestedHeight=Number(u.searchParams.get("height"))||0;
+    const validId=/^[A-Za-z0-9_-]{11}$/.test(videoId);
+    const validMode=requestedMode==="video"||requestedMode==="audio";
+    const validHeight=requestedMode!=="video"||[144,240,360,480,720,1080,1440,2160,4320].includes(requestedHeight);
+    if(validId&&validMode&&validHeight){
+      try{
+        const infoUrl=new URL("https://aryanzz.internal/api/youtube/hybrid/info");
+        infoUrl.searchParams.set("url","https://www.youtube.com/watch?v="+videoId);
+        const infoResponse=await hybridYoutubeInfo(new Request(infoUrl.href));
+        const fresh=await infoResponse.json().catch(()=>({}));
+        const seen=new Set([stream.href]);
+        const candidates=(Array.isArray(fresh.formats)?fresh.formats:[])
+          .filter(item=>item?.mode===requestedMode&&String(item.ext||"").toLowerCase()===ext&&
+            (requestedMode!=="video"||Number(item.height)===requestedHeight)&&typeof item.url==="string")
+          .sort((a,b)=>{
+            const rank=item=>item.provider==="Piped"?0:item.provider==="Invidious"?1:item.provider==="YouTube InnerTube"?2:3;
+            return rank(a)-rank(b);
+          })
+          .filter(item=>{if(seen.has(item.url))return false;seen.add(item.url);return true;})
+          .slice(0,6);
+        for(const candidate of candidates){
+          const candidateInstance=String(candidate.instance||"");
+          const candidateTrusted=await hybridTrustedInstanceOrigin(candidateInstance);
+          const candidateStream=hybridMediaUrl(candidate.url,candidateTrusted);
+          if(!candidateStream)continue;
+          const attempt=await hybridFetchMediaStream(candidateStream,candidateTrusted,range,probe);
+          if(attempt.response&&[200,206].includes(attempt.response.status)&&attempt.response.body){
+            activeStream=candidateStream;activeInstance=candidateTrusted;activeProvider=String(candidate.provider||"provider");
+            response=attempt.response;current=attempt.current;lastStatus=attempt.lastStatus;
+            break;
+          }
+          if(attempt.response?.body)await attempt.response.body.cancel().catch(()=>{});
+          lastStatus=attempt.lastStatus||lastStatus;
+        }
+      }catch(error){
+        state.lastError=String(error?.message||"provider refresh gagal").slice(0,160);
+      }
+    }
+  }
+  if(!responseReady()){
+    const status=lastStatus||502,host=current?.hostname||stream.hostname;
+    const detail=state.lastError?(" · "+state.lastError):"";
+    return json({error:"Stream tidak tersedia atau ditolak (HTTP "+status+") dari "+host+". ARYANZZ sudah mencoba pembaruan sumber yang cocok dengan kualitas yang dipilih."+detail},502);
+  }
   const size=Number(response.headers.get("content-length")||0);
   if(size>MAX_YOUTUBE_BYTES){await response.body.cancel();return json({error:"File melebihi batas 500 MB."},413)}
   if(probe){
@@ -4136,10 +4200,10 @@ async function hybridYoutubeFile(request){
     const contentRange=response.headers.get("content-range")||"";
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const totalBytes=totalMatch?Number(totalMatch[1]):(response.status===200?size:null);
-    return json({ok:true,status:response.status,contentType,contentLength:size||null,contentRange:contentRange||null,totalBytes:totalBytes||null,acceptRanges:response.headers.get("accept-ranges")||null,signatureValid:true,firstChunkBytes:collected});
+    return json({ok:true,status:response.status,contentType,contentLength:size||null,contentRange:contentRange||null,totalBytes:totalBytes||null,acceptRanges:response.headers.get("accept-ranges")||null,signatureValid:true,firstChunkBytes:collected,resolvedUrl:current?.toString()||activeStream.toString(),resolvedInstance:activeInstance||"",resolvedProvider:activeProvider});
   }
   const mime=ext==="mp4"?"video/mp4":ext==="m4a"?"audio/mp4":ext==="mp3"?"audio/mpeg":ext==="webm"?"video/webm":ext==="opus"?"audio/ogg":ext==="ogg"?"audio/ogg":ext==="wav"?"audio/wav":"audio/flac";
-  const headers=new Headers({"content-type":mime,"content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(title),"cache-control":"no-store","x-content-type-options":"nosniff","accept-ranges":response.headers.get("accept-ranges")||"bytes"});
+  const headers=new Headers({"content-type":mime,"content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(title),"cache-control":"no-store","x-content-type-options":"nosniff","accept-ranges":response.headers.get("accept-ranges")||"bytes","x-aryanzz-source-provider":activeProvider});
   for(const h of ["content-length","content-range"])if(response.headers.get(h))headers.set(h,response.headers.get(h));
   let received=0;
   const limited=response.body.pipeThrough(new TransformStream({transform(chunk,controller){
