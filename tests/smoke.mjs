@@ -611,6 +611,56 @@ assert.ok(platformStatus.platforms.every(item=>item.titleSearch===(Array.isArray
 assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio").every(item=>!item.titleSearch),"AIO-only sources must remain link-only until a verified title-search provider exists");
 assert.ok(platformStatus.platforms.filter(item=>item.providerKey==="aio"&&item.mediaModes.length===1&&item.mediaModes[0]==="audio").every(item=>item.pasteLink),"AIO-only audio sources must remain reachable through pasted links");
 console.log("✔ Platform status reports free public provider with no private extractor");
+
+// Exercise the optional yt-dlp + FFmpeg backend contract without exposing or
+// requiring real production credentials. The Worker must surface actual MP4
+// resolutions and MP3 capability, then stream the selected output from GET.
+const originalBackendFetch=globalThis.fetch;
+try{
+  const upstreamCalls=[];
+  globalThis.fetch=async(input,init={})=>{
+    const target=new URL(typeof input==="string"?input:input.url);
+    upstreamCalls.push({path:target.pathname,method:init.method||"GET",authorization:init.headers?.authorization||""});
+    assert.equal(target.origin,"https://extractor.example");
+    assert.equal(init.headers?.authorization,"Bearer test-platform-token");
+    if(target.pathname==="/api/info"){
+      return Response.json({ok:true,title:"Authorized Sample Video",extractor:"Test",duration:15,
+        thumbnail:"https://images.example/thumb.jpg",audioAvailable:true,
+        formats:[{mode:"video",ext:"mp4",height:480,label:"480p"},{mode:"video",ext:"mp4",height:720,label:"720p"}]});
+    }
+    if(target.pathname==="/api/download"){
+      assert.equal(target.searchParams.get("mode"),"audio");
+      return new Response(new Uint8Array([0x49,0x44,0x33,0x04,0x00,0x00]),{status:200,
+        headers:{"content-type":"audio/mpeg","content-disposition":"attachment; filename=authorized-sample.mp3","content-length":"6"}});
+    }
+    throw new Error("Unexpected backend route: "+target.pathname);
+  };
+  const backendEnv={PLATFORM_API_ORIGIN:"https://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"};
+  const backendInfoResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({url:"https://www.youtube.com/watch?v=aqz-KE-bpKQ",expectedPlatform:"youtube"})
+  }),backendEnv);
+  assert.equal(backendInfoResponse.status,200);
+  const backendInfo=await backendInfoResponse.json();
+  assert.equal(backendInfo.providerName,"Self-hosted yt-dlp");
+  assert.equal(backendInfo.providerReady,true);
+  assert.deepEqual(backendInfo.serverMp4Heights,[480,720]);
+  assert.equal(backendInfo.serverMp3Available,true);
+  assert.ok(backendInfo.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.height===720&&new URL(item.downloadUrl).pathname==="/api/download"));
+  assert.ok(backendInfo.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"&&item.mimeType==="audio/mpeg"));
+  const backendStatus=await (await worker.fetch(new Request("https://aryanzz.example/api/platform/status"),backendEnv)).json();
+  assert.equal(backendStatus.configured,true);
+  assert.equal(backendStatus.backend,"self-hosted-yt-dlp-ffmpeg");
+  const backendDownloadResponse=await worker.fetch(new Request("https://aryanzz.example/api/download?url="+encodeURIComponent("https://www.youtube.com/watch?v=aqz-KE-bpKQ")+"&mode=audio&quality=720"),backendEnv);
+  assert.equal(backendDownloadResponse.status,200);
+  assert.equal(backendDownloadResponse.headers.get("content-type"),"audio/mpeg");
+  assert.equal(backendDownloadResponse.headers.get("content-disposition"),"attachment; filename=authorized-sample.mp3");
+  assert.deepEqual([...new Uint8Array(await backendDownloadResponse.arrayBuffer())],[0x49,0x44,0x33,0x04,0x00,0x00]);
+  assert.deepEqual(upstreamCalls.map(call=>call.path),["/api/info","/api/download"]);
+  console.log("✔ Self-hosted yt-dlp backend exposes verified MP4/MP3 options and streams MP3 through the Worker.");
+}finally{
+  globalThis.fetch=originalBackendFetch;
+}
 const originalSocialFetch=globalThis.fetch;
 try{
   globalThis.fetch=async(input,init={})=>{
