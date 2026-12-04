@@ -95,7 +95,8 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
                 "spotify.com", "soundcloud.com", "deezer.com", "tidal.com", "amazon.com",
                 "joox.com", "bandcamp.com", "audiomack.com", "mixcloud.com", "audius.co",
                 "archive.org", "wikimedia.org", "openverse.org", "tiktok.com", "genius.com",
-                "last.fm", "shazam.com", "pixabay.com", "freemusicarchive.org"
+                "last.fm", "shazam.com", "pixabay.com", "freemusicarchive.org",
+                "jamendo.com", "freesound.org"
         };
         for (String root : roots) {
             if (host.equals(root) || host.endsWith("." + root)) return true;
