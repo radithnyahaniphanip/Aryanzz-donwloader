@@ -527,9 +527,18 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          PLATFORM_API_ORIGIN: ${{ secrets.PLATFORM_API_ORIGIN }}
+          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
         run: |
           set -euo pipefail
-          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY; do
+          if { [ -n "${PLATFORM_API_ORIGIN:-}" ] && [ -z "${PLATFORM_API_TOKEN:-}" ]; } || { [ -z "${PLATFORM_API_ORIGIN:-}" ] && [ -n "${PLATFORM_API_TOKEN:-}" ]; }; then
+            echo "::error::Set both PLATFORM_API_ORIGIN and PLATFORM_API_TOKEN, or leave both unset. The downloader backend must not be partially configured."
+            exit 1
+          fi
+          if [ -n "${PLATFORM_API_ORIGIN:-}" ]; then
+            node --input-type=module -e 'const u=new URL(process.env.PLATFORM_API_ORIGIN); if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash) throw new Error("PLATFORM_API_ORIGIN must be an HTTPS origin without credentials, path, query or fragment.");'
+          fi
+          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY PLATFORM_API_ORIGIN PLATFORM_API_TOKEN; do
             value="$(printenv "$name" || true)"
             if [ -n "$value" ]; then
               # Cloudflare may transiently return 10500 on a secret update.
