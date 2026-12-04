@@ -96,7 +96,7 @@ assert.equal(calls,0);
 // an undeclared 'text' variable. Catch this without requiring a browser.
 const costBlock=client.slice(client.indexOf("function updateCost(){"),client.indexOf("function toggleHistory("));
 assert.ok(costBlock.includes('const text=prompt.value.trim();'),"Cost preview must define its own composer text");
-assert.ok(costBlock.includes('video?((localVisualOnly||!videoEnabled)&&freeVisualIntent(text)?0:videoCostNow())'),
+assert.ok(costBlock.includes('video?((localVisualOnly||!videoEnabled||freeMediaIntent(text))&&freeVisualIntent(text)?0:videoCostNow())'),
  "Premium video must not be advertised as free merely because the prompt mentions 3D or animation");
 assert.ok(costBlock.includes("videoUnavailable"),
  "The composer must distinguish an unavailable premium video provider from a free local preview");
