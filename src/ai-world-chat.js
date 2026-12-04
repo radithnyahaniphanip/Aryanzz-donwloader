@@ -40,8 +40,13 @@ function normalizeRoom(value){const room=String(value||"global").trim().toLowerC
 async function ensureWorldChatTables(db){
  await db.prepare("CREATE TABLE IF NOT EXISTS world_chat_messages (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,message TEXT NOT NULL CHECK(length(message) BETWEEN 1 AND 500),room_id TEXT NOT NULL DEFAULT 'global',created_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
  const columns=await db.prepare("PRAGMA table_info(world_chat_messages)").all();
- if(!(columns?.results||[]).some(column=>String(column.name)==="room_id"))
-  await db.prepare("ALTER TABLE world_chat_messages ADD COLUMN room_id TEXT NOT NULL DEFAULT 'global'").run();
+ if(!(columns?.results||[]).some(column=>String(column.name)==="room_id")){
+  try{await db.prepare("ALTER TABLE world_chat_messages ADD COLUMN room_id TEXT NOT NULL DEFAULT 'global'").run();}
+  catch(error){
+   const refreshed=await db.prepare("PRAGMA table_info(world_chat_messages)").all();
+   if(!(refreshed?.results||[]).some(column=>String(column.name)==="room_id"))throw error;
+  }
+ }
  await db.prepare("CREATE INDEX IF NOT EXISTS world_chat_messages_latest ON world_chat_messages(room_id,created_at DESC)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS world_chat_messages_user_latest ON world_chat_messages(user_id,created_at DESC)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS world_chat_presence (user_id TEXT NOT NULL,room_id TEXT NOT NULL,last_seen_at INTEGER NOT NULL,PRIMARY KEY(user_id,room_id),FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
@@ -133,16 +138,20 @@ export async function handleWorldChat(request,db,user,env={},now=Date.now()){
   return json({ok:false,code:"INSUFFICIENT_CREDITS",error:"Saldo tidak cukup. Setiap pesan Obrolan Dunia memerlukan 5 Credits.",balance:await creditBalance(db,user.id),cost:WORLD_CHAT_COST},402);
  }
  const id=crypto.randomUUID();
+ let inserted=false;
  try{
   await db.prepare("INSERT INTO world_chat_messages(id,user_id,message,room_id,created_at) VALUES(?1,?2,?3,?4,?5)").bind(id,user.id,message,roomId,now).run();
+  inserted=true;
   const row=await db.prepare("SELECT m.id,m.user_id AS userId,m.message,m.room_id AS roomId,m.created_at AS createdAt,COALESCE(NULLIF(u.full_name,''),'Pengguna ARYANZZ') AS displayName FROM world_chat_messages m JOIN auth_users u ON u.id=m.user_id WHERE m.id=?1 LIMIT 1").bind(id).first();
   const [balance,onlineCount,nextAccess]=await Promise.all([
    creditBalance(db,user.id),touchPresence(db,user.id,roomId,now),accessFor(db,user,now)
   ]);
   return json({ok:true,message:row,balance,cost:WORLD_CHAT_COST,roomId,onlineCount,access:nextAccess});
  }catch(error){
-  const outcomes=await Promise.allSettled([reservation.refund(),dailyReservation?.refund?.()]);
-  for(const outcome of outcomes)if(outcome.status==="rejected")console.error("[ARYANZZ_WORLD_CHAT] refund_failed");
+  if(!inserted){
+   const outcomes=await Promise.allSettled([reservation.refund(),dailyReservation?.refund?.()]);
+   for(const outcome of outcomes)if(outcome.status==="rejected")console.error("[ARYANZZ_WORLD_CHAT] refund_failed");
+  }
   throw error;
  }
 }
