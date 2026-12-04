@@ -1215,7 +1215,7 @@ public final class MainActivity extends ComponentActivity {
         if ("search".equals(page)) showPage("search");
         toast("Mencari di beberapa katalog musik…");
 
-        io.execute(() -> {
+        searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             List<MusicCollection> collections = new ArrayList<>();
             try {
@@ -1227,9 +1227,9 @@ public final class MainActivity extends ComponentActivity {
                 Log.w(TAG, "YouTube Music catalogue search failed.", error);
             }
             publishSearchResults(requestId, tracks, collections, completedSources);
-        });
+        }));
 
-        io.execute(() -> {
+        searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
@@ -1238,9 +1238,9 @@ public final class MainActivity extends ComponentActivity {
                 Log.w(TAG, "Audius search failed.", error);
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
-        });
+        }));
 
-        io.execute(() -> {
+        searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(OpenverseSource.search(query.trim(), 20, sourceFilter));
@@ -1248,9 +1248,9 @@ public final class MainActivity extends ComponentActivity {
                 Log.w(TAG, "Openverse audio search failed.", error);
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
-        });
+        }));
 
-        io.execute(() -> {
+        searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(AppleMusicSource.search(query.trim(), 25));
@@ -1258,9 +1258,9 @@ public final class MainActivity extends ComponentActivity {
                 Log.w(TAG, "Apple Music catalogue search failed.", error);
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
-        });
+        }));
 
-        io.execute(() -> {
+        searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(ArchiveSource.search(query.trim(), 10));
@@ -1268,9 +1268,9 @@ public final class MainActivity extends ComponentActivity {
                 Log.w(TAG, "Internet Archive licensed audio search failed.", error);
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
-        });
+        }));
 
-        io.execute(() -> {
+        searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 tracks.addAll(WikimediaSource.search(query.trim(), 15));
@@ -1278,7 +1278,7 @@ public final class MainActivity extends ComponentActivity {
                 Log.w(TAG, "Wikimedia Commons audio search failed.", error);
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
-        });
+        }));
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
