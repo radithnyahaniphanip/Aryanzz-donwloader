@@ -52,8 +52,8 @@ assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination s
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");
-assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!hasAnyFormat||isTikTokPhotoPost||providerSignalsPhotos)"),
- "Every pasted non-audio platform link must automatically check for images and galleries");
+assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&(")&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform")&&downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),
+ "Every image-capable platform and known photo/share route must automatically check for images and galleries");
 assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
  "The image branch must run even when the provider also returns a video");
 assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:")&&downloader.includes("!shouldTryImageExtraction&&providerSignalsPhotos?await requestImageExtraction():null;"),
