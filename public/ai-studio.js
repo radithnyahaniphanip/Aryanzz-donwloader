@@ -160,7 +160,7 @@ function videoStylePrompt(text){
  const guide=VIDEO_STYLE_GUIDES[style];
  return (guide?"Visual style direction: "+guide+" Preserve the user's subject, action and setting. ":"")+String(text||"").trim();
 }
-const isVideoReferenceRequest=text=>/(?:referensi|reference|contoh|inspirasi).{0,70}(?:video|klip)|(?:video|klip).{0,70}(?:referensi|reference|contoh)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|adaptasikan).{0,90}(?:video|klip|animasi)/i.test(String(text||""));
+function isVideoReferenceRequest(text){return /(?:referensi|reference|contoh|inspirasi).{0,70}(?:video|klip)|(?:video|klip).{0,70}(?:referensi|reference|contoh)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|adaptasikan).{0,90}(?:video|klip|animasi)/i.test(String(text||""));}
 function videoPromptFromReference(request,analysis){
  const value=String(analysis||"");
  const marked=value.match(/\[VIDEO_PROMPT_START\]([\s\S]*?)\[VIDEO_PROMPT_END\]/i)?.[1]?.trim();
