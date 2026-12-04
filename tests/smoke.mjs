@@ -195,7 +195,7 @@ const checks=[
   ["Music Finder uses local Whisper transcription and lyrics search",html.includes('id="musicFile"')&&html.includes('id="musicLocalAnalyze"')&&html.includes('id="musicLyricsInput"')&&html.includes('id="musicLyricSearch"')&&musicJs.includes("Xenova/whisper-tiny")&&musicJs.includes("Xenova/whisper-base")&&musicJs.includes('/api/music/lyrics-search')&&workerSource.includes('url.pathname==="/api/music/lyrics-search"')],
   ["Music Finder supports file selection, time-segment sampling and model selection",html.includes('id="musicFileOffset"')&&html.includes('id="musicSpeechQuality"')&&musicJs.includes("timeTools.parseSegment")&&musicJs.includes("musicLocalAnalyze")&&musicJs.includes("musicSpeechQuality")],
   ["AudD errors expose provider code and actionable quota guidance",workerSource.includes("function auddFailure")&&workerSource.includes("providerErrorCode")&&workerSource.includes("kode 901")&&workerSource.includes("kode 902")],
-  ["V2 Worker uses the free public community backend without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:false")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
+  ["V2 Worker supports zero-server public extraction and optional self-hosted yt-dlp without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:downloaderBackendReady")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
   ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("providerErrorCode")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
   ["DJ mix scans fall back to Shazam when AudD Enterprise errors",workerSource.includes("shazamScan(fallbackSource")&&serverSource.includes("/api/music/scan")&&serverSource.includes("scanShazamMedia")],
   ["Docker backend includes yt-dlp, FFmpeg and ShazamIO",file("../Dockerfile").includes("yt-dlp")&&file("../Dockerfile").includes("shazamio==0.9.0")&&serverSource.includes("ffprobe")],
@@ -1169,6 +1169,7 @@ try{
   const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),backendEnv);
   const healthData=await health.json();
   assert.equal(healthData.platformBackend,"public-free-community-api");
+  assert.equal(healthData.selfHostedDownloader,false);
   assert.equal(healthData.platformExtraction,true);
   console.log("✔ V73.7 health confirms free public extraction without a self-hosted server");
 }finally{globalThis.fetch=originalFallbackFetch;}
