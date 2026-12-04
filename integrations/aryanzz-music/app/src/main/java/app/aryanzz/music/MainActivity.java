@@ -973,9 +973,7 @@ public final class MainActivity extends ComponentActivity {
             } else if ("youtube_music".equals(track.source)) {
                 playbackLabel = "BUKA YOUTUBE MUSIC RESMI";
             } else if ("apple_catalog".equals(track.source)) {
-                playbackLabel = track.playableUrl().isEmpty()
-                        ? "BUKA APPLE MUSIC RESMI"
-                        : "PREVIEW 30 DETIK · FULL DI APPLE MUSIC";
+                playbackLabel = "CARI VERSI LAGU PENUH";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -1050,14 +1048,84 @@ public final class MainActivity extends ComponentActivity {
         return result;
     }
 
+    private boolean durationCompatible(MusicTrack original, MusicTrack candidate) {
+        if (original == null || candidate == null) return false;
+        if (original.durationMs <= 0L || candidate.durationMs <= 0L) return true;
+        return Math.abs(original.durationMs - candidate.durationMs) <= 8000L;
+    }
+
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
+        } else if ("apple_catalog".equals(track.source) || "youtube_music".equals(track.source)) {
+            // Catalogue metadata is not a playable stream. Find an exact, full-length
+            // match from a provider that exposes an authorized direct audio URL first.
+            playFullLengthAlternative(track);
         } else if (track.playableUrl().isEmpty()) {
             showTrackSourceInfo(track);
         } else {
             playTrack(track, queue);
+        }
+    }
+
+    private void playFullLengthAlternative(MusicTrack catalogueTrack) {
+        if (catalogueTrack == null) return;
+        toast("Mencari versi lagu penuh yang cocok…");
+        final String query = (catalogueTrack.title + " " + catalogueTrack.artist).trim();
+        try {
+            searchIo.execute(() -> {
+                MusicTrack match = null;
+                try {
+                    String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name());
+                    List<MusicTrack> candidates = fetchAudius(
+                            "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
+                    match = findSameTitleAudiusTrack(catalogueTrack, candidates);
+                } catch (Exception error) {
+                    Log.w(TAG, "Full-length Audius match search failed for " + catalogueTrack.title, error);
+                }
+                if (match == null) {
+                    try {
+                        match = findSameTitleOpenverseTrack(catalogueTrack,
+                                OpenverseSource.search(query, 20));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Full-length Openverse match search failed for " + catalogueTrack.title, error);
+                    }
+                }
+                if (match == null) {
+                    try {
+                        match = findSameTitleArchiveTrack(catalogueTrack,
+                                ArchiveSource.search(query, 10));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Full-length Internet Archive match search failed for " + catalogueTrack.title, error);
+                    }
+                }
+                if (match == null) {
+                    try {
+                        match = findSameTitleCommonsTrack(catalogueTrack,
+                                WikimediaSource.search(query, 10));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Full-length Wikimedia match search failed for " + catalogueTrack.title, error);
+                    }
+                }
+
+                MusicTrack fullLengthMatch = match;
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (fullLengthMatch == null || fullLengthMatch.playableUrl().isEmpty()) {
+                        showTrackSourceInfo(catalogueTrack);
+                        toast("Stream lagu penuh yang cocok belum tersedia. Preview 30 detik tidak diputar.");
+                        return;
+                    }
+                    trackIndex.put(fullLengthMatch.key(), fullLengthMatch);
+                    currentTrack = fullLengthMatch;
+                    playTrack(fullLengthMatch, Collections.singletonList(fullLengthMatch));
+                    toast("Memutar stream penuh dari " + sourceLabel(fullLengthMatch.source) + ".");
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            Log.w(TAG, "Full-length lookup skipped because the activity is shutting down.", rejected);
+            showTrackSourceInfo(catalogueTrack);
         }
     }
 
@@ -1120,7 +1188,8 @@ public final class MainActivity extends ComponentActivity {
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))
+                    && durationCompatible(original, candidate)) {
                 return candidate;
             }
         }
@@ -1428,8 +1497,22 @@ public final class MainActivity extends ComponentActivity {
             toast("Menyiapkan pemutar…");
             return;
         }
-        List<MusicTrack> playQueue = queue == null || queue.isEmpty()
-                ? Collections.singletonList(track) : new ArrayList<>(queue);
+        // Catalogue-only rows must never enter the Media3 queue. Otherwise the
+        // player can stop on a metadata-only Apple/YouTube item after the first song.
+        List<MusicTrack> playQueue = new ArrayList<>();
+        boolean selectedIncluded = false;
+        if (queue != null) {
+            for (MusicTrack item : queue) {
+                if (item == null || item.playableUrl().isEmpty()) continue;
+                boolean duplicate = false;
+                for (MusicTrack existing : playQueue) {
+                    if (existing.key().equals(item.key())) { duplicate = true; break; }
+                }
+                if (!duplicate) playQueue.add(item);
+                if (item.key().equals(track.key())) selectedIncluded = true;
+            }
+        }
+        if (!selectedIncluded) playQueue.add(0, track);
         List<MediaItem> mediaItems = new ArrayList<>();
         int selected = 0;
         for (int i = 0; i < playQueue.size(); i++) {
@@ -1536,7 +1619,8 @@ public final class MainActivity extends ComponentActivity {
             if (!candidateArtist.isEmpty()
                     && (candidateArtist.equals(wantedArtist)
                     || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
+                    || wantedArtist.contains(candidateArtist))
+                    && durationCompatible(original, candidate)) {
                 return candidate;
             }
         }
@@ -1557,7 +1641,8 @@ public final class MainActivity extends ComponentActivity {
             if (!candidateArtist.isEmpty()
                     && (candidateArtist.equals(wantedArtist)
                     || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
+                    || wantedArtist.contains(candidateArtist))
+                    && durationCompatible(original, candidate)) {
                 return candidate;
             }
         }
@@ -1574,9 +1659,11 @@ public final class MainActivity extends ComponentActivity {
             if (candidate == null || !"wikimedia_commons".equals(candidate.source)) continue;
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
+            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && durationCompatible(original, candidate)) return candidate;
             if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))
+                    && durationCompatible(original, candidate)) {
                 return candidate;
             }
         }
@@ -1593,9 +1680,11 @@ public final class MainActivity extends ComponentActivity {
             if (candidate == null || !"internet_archive".equals(candidate.source)) continue;
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
+            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()
+                    && durationCompatible(original, candidate)) return candidate;
             if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
+                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))
+                    && durationCompatible(original, candidate)) {
                 return candidate;
             }
         }
@@ -1861,6 +1950,9 @@ public final class MainActivity extends ComponentActivity {
                         ? "Katalog saja — audio tidak tersedia untuk diputar."
                         : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
         details.append("\n\nPemutaran langsung di ARYANZZ hanya tersedia jika sumber menyediakan stream yang dapat diputar.");
+        if ("apple_catalog".equals(track.source)) {
+            details.append("\n\nPreview Apple Music berdurasi sekitar 30 detik sengaja tidak diputar sebagai pengganti lagu penuh. ARYANZZ mencari versi penuh yang cocok dari sumber stream lain; jika tidak tersedia, gunakan layanan resmi.");
+        }
         details.append(" Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi. Akses lagu penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
         if ("youtube_music".equals(track.source)) {
             details.append(" Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi. Untuk pemutaran langsung di ARYANZZ, pilih versi yang tersedia dari Audius atau katalog berlisensi terbuka.");
