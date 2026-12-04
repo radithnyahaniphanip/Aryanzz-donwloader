@@ -87,10 +87,10 @@ assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
-assert.ok(main.includes("BUKA YOUTUBE MUSIC RESMI")
-  &&main.includes("BUKA APPLE MUSIC RESMI")
-  &&main.includes("PREVIEW 30 DETIK · FULL DI APPLE MUSIC"),
-  "Catalogue-only commercial tracks must clearly offer official provider playback while Apple previews are labelled as 30 seconds.");
+assert.ok(main.includes("CARI VERSI LAGU PENUH")
+  &&main.includes("CARI VERSI PENUH · YOUTUBE MUSIC RESMI")
+  &&!main.includes("PREVIEW 30 DETIK"),
+  "Catalogue-only commercial tracks must search for a full-length match and never present a short preview as the main player.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
@@ -110,8 +110,17 @@ assert.ok(archive.includes('!normalized.contains("/by-nc")'));
 assert.ok(archive.includes("archive.org/download/"));
 assert.ok(archive.includes("choosePlayableFile"));
 assert.ok(main.includes("AppleMusicSource.search"));
-assert.ok(apple.includes('item.optString("previewUrl", "")')&&apple.includes("Apple Music preview")&&apple.includes("30 detik"),
- "Apple Music preview URLs must be played inside ARYANZZ when supplied by Apple.");
+assert.ok(main.includes("playFullLengthAlternative(track)"));
+assert.ok(main.includes("durationCompatible(original, candidate)"));
+assert.ok(main.includes("item.playableUrl().isEmpty()"));
+assert.ok(main.includes("showQueueDialog()"));
+assert.ok(main.includes("miniProgressFill"));
+assert.ok(main.includes("Player.REPEAT_MODE_ONE"));
+assert.ok(track.includes('if ("apple_catalog".equals(source)) return ""'),
+ "Apple catalogue metadata and legacy preview URLs must never be treated as full-song streams.");
+assert.ok(!apple.includes('optString("previewUrl", "")')
+  && apple.includes('item.optLong("trackTimeMillis", 0L)'),
+ "Apple preview URLs must not be routed into the in-app player; full catalogue duration remains available for matching.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
 assert.ok(main.includes('dialog.setPositiveButton("Buka layanan resmi"')&&main.includes("openExternalUrl(track.sourceUrl)"),
