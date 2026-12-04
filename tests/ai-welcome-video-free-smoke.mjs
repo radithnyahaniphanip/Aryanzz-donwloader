@@ -101,5 +101,13 @@ assert.ok(server.includes('["extreme","hard-extreme","ultra-extreme","astra-max"
  "Ultra Extreme and Astra Max must not reduce resolution below Extreme");
 assert.ok(ui.includes("videoCostNow()")&&ui.includes("isLongVideoRequest(text)"),"Frontend must show correct clip costs and reject long video");
 assert.ok(ui.includes("duration:videoRequestedDuration(text)")&&ui.includes("videoRatio.value")&&ui.includes("Number(videoDuration?.value||5)"),"Video UI must send both manually selected duration and natural-language override to the server");
-assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"'));
+assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"')&&html.includes('id="aryAiVideoStyle"'));
+assert.ok(server.includes('localVisualOnly:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"'),
+ "Status API must tell the browser whether it is in local-only mode.");
+assert.ok(ui.includes("function videoStylePrompt(text)")&&ui.includes("VIDEO_STYLE_GUIDES"),
+ "Shiro must turn the selected 2D/3D/anime/horror/game style into actual generation instructions.");
+assert.ok(ui.includes('prompt:videoStylePrompt(text)')&&ui.includes("videoContinuityPrompt(styledText"),
+ "Both single clips and stitched long videos must use the selected style.");
+assert.ok(ui.includes("const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))"),
+ "Local preview is only used when the server is local-only, the provider is unavailable, or the user explicitly asks for free output.");
 console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; membership-gated chat; video 1–20s and 9:16");
