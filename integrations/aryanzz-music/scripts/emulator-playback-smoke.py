@@ -97,8 +97,13 @@ def media_session_text():
 # Home is already open from the launch smoke test. Recover only the emulator
 # launcher ANR overlay; do not dismiss or mask an ARYANZZ process crash.
 recover_launcher_anr()
-stream_button = wait_for_node(text_fragment="Streaming URL", timeout=30)
-tap_node(stream_button)
+# The refreshed UI puts URL import inside Pustaka, not on the old home-screen
+# "Streaming URL" shortcut. Tap the visible bottom navigation label, then the
+# current "Tambah URL" action in the library page.
+library_tab = wait_for_node(text_fragment="Pustaka", class_name="android.widget.TextView", timeout=20)
+tap_node(library_tab)
+add_url_button = wait_for_node(text_fragment="Tambah URL", class_name="android.widget.TextView", timeout=20)
+tap_node(add_url_button)
 wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
 
 fields = [
