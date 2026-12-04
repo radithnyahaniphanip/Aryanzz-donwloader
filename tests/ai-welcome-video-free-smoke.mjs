@@ -106,7 +106,7 @@ assert.ok(server.includes('localVisualOnly:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true
  "Status API must tell the browser whether it is in local-only mode.");
 assert.ok(ui.includes("function videoStylePrompt(text)")&&ui.includes("VIDEO_STYLE_GUIDES"),
  "Shiro must turn the selected 2D/3D/anime/horror/game style into actual generation instructions.");
-assert.ok(ui.includes('prompt:videoStylePrompt(text)')&&ui.includes("videoContinuityPrompt(styledText"),
+assert.ok(ui.includes("const styledPrompt=videoStylePrompt(text)")&&ui.includes("prompt:styledPrompt")&&ui.includes("videoContinuityPrompt(styledText"),
  "Both single clips and stitched long videos must use the selected style.");
 assert.ok(ui.includes("const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))"),
  "Local preview is only used when the server is local-only, the provider is unavailable, or the user explicitly asks for free output.");
