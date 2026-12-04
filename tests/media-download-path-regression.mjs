@@ -36,8 +36,6 @@ assert.equal(inspect({url:"http://www.youtube.com/watch?v=YE7VzlLtp-4"},"youtube
 assert.equal(inspect({url:"https://user:pass@youtube.com/watch?v=YE7VzlLtp-4"},"youtube","video"),false,
   "Search handoff must reject credential-bearing source URLs");
 
-assert.ok(search.includes('proof.extension||"').toLowerCase()===false||search.includes('proof.extension||"'),
-  "MP4 result validation must inspect the real media proof");
 assert.ok(search.includes('String(proof.extension||"").toLowerCase()!=="mp4"')&&
   search.includes('startsWith("video/mp4")'),
   "Title-search MP4 must verify both MP4 extension and video MIME before downloading");
