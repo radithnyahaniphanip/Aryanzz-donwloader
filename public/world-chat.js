@@ -130,7 +130,10 @@ form.addEventListener("submit",async event=>{
  try{
   const data=await request("POST",{message});setConnection(true);appendMessage(data.message);
   updateBalance(data.balance);updatePresence(data.onlineCount);applyAccess(data.access);
-  input.value="";input.style.height="54px";say("Pesan terkirim. 5 Credits digunakan.");scrollToLatest();
+  input.value="";input.style.height="54px";
+  if(data.access?.isFree&&!data.access?.canSend)applyAccess(data.access);
+  else say("Pesan terkirim. 5 Credits digunakan.");
+  scrollToLatest();
  }catch(error){
   setConnection(!!error.status);if(Number.isFinite(Number(error.balance)))updateBalance(error.balance);
   if(error.access)applyAccess(error.access);say(error.message||"Pesan gagal dikirim.",true);
