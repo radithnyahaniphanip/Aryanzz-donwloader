@@ -808,7 +808,9 @@
     let probedTotal=0;
     try{
       const check=probeResult||await (async()=>{const probe=await fetch(transferTarget+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(45000)});return probe.json().catch(()=>({}));})();
-      if(check.resolvedUrl){
+      if(check.browserStream&&check.browserTarget){
+        transferTarget=check.browserTarget;
+      }else if(check.resolvedUrl){
         resolvedInstance=String(check.resolvedInstance||resolvedInstance||"");
         resolved=browserHybridMediaUrl(check.resolvedUrl,resolvedInstance);
         if(!resolved)throw new Error("URL sumber yang diperbarui tidak lolos validasi keamanan.");
@@ -1027,7 +1029,8 @@
     if(!direct)throw new Error("Alamat stream tidak lolos pemeriksaan keamanan.");
     const params="url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(selected.ext)+"&title="+encodeURIComponent(info.title||"aryanzz-youtube")+"&instance="+encodeURIComponent(instance||"")+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(selected.height)||0)+"&mode="+encodeURIComponent(mode);
     const target="/api/youtube/hybrid/file?"+params;
-    let transferTarget=target,actualBytes=0,actualSizeExact=false,probeResult=null;
+    const browserTarget="/api/youtube/hybrid/browser-file?"+params;
+    let transferTarget=target,actualBytes=0,actualSizeExact=false,probeResult=null,browserStream=false;
     try{
       const probe=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(12000)});
       const check=await probe.json().catch(()=>({}));
@@ -1044,10 +1047,26 @@
       }
     }catch(workerError){
       if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-      // There is no separate /browser-file endpoint. Bubble up the real source
-      // failure so downloadYouTube can rotate the remaining URLs and refresh
-      // provider metadata instead of requesting a nonexistent route.
-      throw new Error("Pemeriksaan stream gagal: "+String(workerError?.message||workerError).slice(0,220));
+      // The Service Worker can fetch a public stream from the phone's own
+      // network when Cloudflare's egress is denied. Keep this as a second path
+      // after the Worker has attempted same-quality provider refresh.
+      if(!await waitForServiceWorkerController())
+        throw new Error("Server sumber menolak koneksi dan Service Worker browser belum aktif. Muat ulang ARYANZZ sekali, lalu coba lagi. Detail: "+String(workerError?.message||workerError).slice(0,140));
+      progressText.textContent="Mencoba koneksi provider dari jaringan HP…";
+      progressMeta.textContent="Jalur server ditolak; Chrome mencoba stream publik melalui jaringan perangkat.";
+      const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(12000)});
+      if(!browserProbe.ok||browserProbe.status!==206){
+        const failure=await browserProbe.json().catch(()=>({}));
+        throw new Error(failure.error||"Provider juga menolak koneksi browser (HTTP "+browserProbe.status+"). Coba instance lain.");
+      }
+      const browserType=String(browserProbe.headers.get("content-type")||"").toLowerCase();
+      if(browserType.startsWith("text/")||browserType.includes("application/json"))throw new Error("Provider browser mengirim respons non-media.");
+      const prefix=new Uint8Array(await browserProbe.arrayBuffer());
+      if(!directMediaSignatureMatches(prefix,selected.ext))throw new Error("Byte awal stream dari browser tidak cocok dengan format "+String(selected.ext||"media").toUpperCase()+".");
+      const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
+      actualBytes=Number(totalMatch?.[1])||0;actualSizeExact=actualBytes>0;
+      browserStream=true;transferTarget=browserTarget;
+      probeResult={ok:true,status:206,totalBytes:actualBytes,signatureValid:true,resolvedUrl:direct.href,resolvedInstance:instance||"",resolvedProvider:"browser",browserStream:true,browserTarget};
     }
     const estimate=estimateFormatBytes(selected,info.duration);
     if(!actualBytes){actualBytes=estimate.bytes||0;actualSizeExact=estimate.exact;}
