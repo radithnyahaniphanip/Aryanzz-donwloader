@@ -160,6 +160,14 @@ function videoStylePrompt(text){
  const guide=VIDEO_STYLE_GUIDES[style];
  return (guide?"Visual style direction: "+guide+" Preserve the user's subject, action and setting. ":"")+String(text||"").trim();
 }
+function isVideoReferenceRequest(text){return /(?:referensi|reference|contoh|inspirasi).{0,70}(?:video|klip)|(?:video|klip).{0,70}(?:referensi|reference|contoh)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|adaptasikan).{0,90}(?:video|klip|animasi)/i.test(String(text||""));}
+function videoPromptFromReference(request,analysis){
+ const value=String(analysis||"");
+ const marked=value.match(/\[VIDEO_PROMPT_START\]([\s\S]*?)\[VIDEO_PROMPT_END\]/i)?.[1]?.trim();
+ const base=marked||value.replace(/\[VIDEO_PROMPT_START\][\s\S]*$/i,"").trim();
+ const original="Create a completely original animated short inspired only by the high-level visual mood, camera language, lighting, color palette, pacing and motion energy described here. Create a different theme, setting, characters, props and sequence. Do not recreate the reference shot-for-shot or use copyrighted characters, logos or existing music. User brief: "+String(request||"").slice(0,220)+". Visual direction: "+base;
+ return videoStylePrompt(original).replace(/\s+/g," ").slice(0,1150);
+}
 const videoEffortNow=()=>effortChoice.value||"auto";
 const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
@@ -445,7 +453,8 @@ function updateCost(){
  const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:(?:langsung|usah|perlu)\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
  const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
  const upgradeShiroAvatar=shiroAvatarIntent&&/(?:upgrade|perbarui|tingkatkan|perjelas|tajamkan|enhance)/i.test(text);
- const selectedMode=shiroAvatarIntent?"image":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
+ const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
+ const selectedMode=shiroAvatarIntent?"image":videoReferenceIntent?"video":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
  const referenceEdit=upgradeShiroAvatar||!enhanceLocal&&!localMedia&&!window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:photoAttachment?.kind==="images",previous:!!lastImage})===true;
  const image=referenceEdit||selectedMode==="image",video=!referenceEdit&&selectedMode==="video",voice=!referenceEdit&&selectedMode==="voice",music=!referenceEdit&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
@@ -462,7 +471,7 @@ function updateCost(){
   !window.ARYANZZComposerAttachment?.current()?.kind&&
   !window.ARYANZZFileWorkspace?.current?.()&&(window.ARYANZZRichText?.isElementaryEquation?.(text)===true||!!window.ARYANZZRichText?.solveVerifiedArithmetic?.(text));
  const nativeMime=nativeMediaMime(localMedia);
- const cost=localMedia?(localMedia.kind==="video"?15:nativeMime?5:0):
+ const cost=localMedia?(localMedia.kind==="video"?(videoReferenceIntent?15+videoCostNow():15):nativeMime?5:0):
   referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
   video?((localVisualOnly||!videoEnabled)&&freeVisualIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
@@ -1376,7 +1385,8 @@ async function send(){
  // Math graphics must show a real solution, not unverified text from a
  // diffusion image model. First solve as text, then render a PNG in-browser.
  const automatic=!formulaPoster&&!vision&&!localMedia&&!file?window.ARYANZZChatMediaIntent?.detect(text):null;
- const selectedMode=formulaPoster||vision||localMedia||file||outputFormat?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
+ const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
+ const selectedMode=videoReferenceIntent?"video":formulaPoster||vision||localMedia||file||outputFormat?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
  const referenceEdit=!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
  const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
@@ -1395,6 +1405,10 @@ async function send(){
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
  if(video&&(videoRequestedDuration(text)>120||videoRequestedDuration(text)<1||!Number.isInteger(videoRequestedDuration(text)))){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
+ if(videoReferenceIntent&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))){
+  note("Video dari referensi membutuhkan generator video AI aktif dan Credits untuk analisis frame serta render MP4. Mode lokal gratis tidak dapat merender referensi video.",true);
+  return;
+ }
  const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text));
  if(useLocalVideo){
   if(!freeVisualIntent(text)){
@@ -1406,8 +1420,8 @@ async function send(){
   addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
   offerCreativeFallback("video",text,"",viewVersion,true);return;
  }
- if(video&&credits<videoCostNow()){
-  note("Credits tidak cukup untuk generator video AI. Tambah Credits atau gunakan mode video lokal dengan gaya yang didukung.",true);
+ if(video&&credits<(videoReferenceIntent?15+videoCostNow():videoCostNow())){
+  note(videoReferenceIntent?"Video referensi memerlukan 15 Credits untuk analisis frame ditambah "+videoCostNow()+" Credits untuk render MP4. Tambah saldo sebelum mengirim.":"Credits tidak cukup untuk generator video AI. Tambah Credits atau gunakan mode video lokal dengan gaya yang didukung.",true);
   return;
  }
  // Credits and model restrictions are validated on the server for all accounts.
@@ -1439,10 +1453,11 @@ async function send(){
   }else if(localMedia?.kind==="video"){
    const samples=await window.ARYANZZLocalMedia.frames(localMedia);
    const times=samples.frames.map(x=>x.second+" dtk").join(", ");
-   const referenceIntent=/(?:buat|bikin|generate|hasilkan|ciptakan).{0,55}(?:video|klip|seperti|mirip)|(?:video|klip).{0,35}(?:seperti|mirip)/i.test(text);
+   const referenceIntent=videoReferenceIntent;
+   const selectedStyle=videoStyle?.selectedOptions?.[0]?.textContent||"Otomatis";
    const question=text+"\nVideo "+samples.duration.toFixed(1)+" detik, "+samples.width+"×"+samples.height+
-    ". Ini hanya frame pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video."+
-    (referenceIntent?" Pengguna meminta membuat video dari referensi, bukan sekadar deskripsi. Susun konsep visual baru yang terinspirasi gaya frame, storyboard, arah kamera, pencahayaan, musik original dan prompt video siap pakai. Jelaskan bahwa ini rancangan; file video belum dirender. Jangan mengklaim hasil MP4.":"");
+    ". Ini hanya frame sampel pada "+times+". Jangan mengaku mendengar suara atau memeriksa seluruh video."+
+    (referenceIntent?" Pengguna meminta render MP4 orisinal dari referensi ini. Gaya keluaran yang dipilih: "+selectedStyle+". Analisis mood, tempo, bahasa kamera, gerak, pencahayaan, palet warna, material, tekstur dan gaya animasi yang relevan. Rancang konsep yang BERBEDA: tema, karakter, properti, latar dan aksi baru, tetapi pertahankan rasa visual umum. Jangan menyalin adegan persis, karakter berhak cipta, logo, atau musik yang sudah ada. Berikan analisis ringkas lalu satu prompt produksi video baru dalam bahasa Inggris, maksimal 850 karakter, di antara penanda [VIDEO_PROMPT_START] dan [VIDEO_PROMPT_END].":"");
    const data=await post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread});
    window.ARYANZZLocalMedia.clear();
    if(requestedView===viewVersion){
@@ -1450,7 +1465,18 @@ async function send(){
     pending.setMessageId?.(data.userMessageId,data.threadId);
     stopThinking();const answerCard=addMessage("assistant",lastAnswer,data.message.id,data.threadId,true);
     revealReply(answerCard);updateCredits(data.credits);
-    note(referenceIntent?"Konsep video dari frame referensi siap. Belum ada file MP4 yang dibuat.":"Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
+    if(referenceIntent&&videoEnabled&&!localVisualOnly&&Number(data.credits||0)>=videoCostNow()){
+     note("Referensi dianalisis · Shiro sedang merender konsep "+selectedStyle+" orisinal…");
+     const renderPrompt=videoPromptFromReference(text,lastAnswer);
+     const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b1\s*:\s*1\b/.test(text)?"1:1":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
+     const rendered=await post("video",{prompt:renderPrompt,threadId:data.threadId,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,videoProvider:"cloudflare"});
+     showMediaOutput(rendered,"video",text,rendered.video,pending,requestedView);
+     updateCredits(rendered.credits);
+    }else if(referenceIntent){
+     note(videoEnabled&&!localVisualOnly?"Konsep video sudah siap. Saldo belum cukup untuk render MP4; isi Credits lalu kirim ulang.":"Shiro sudah menganalisis frame dan menyiapkan prompt video orisinal. Renderer MP4 internal belum aktif; belum ada file video yang dibuat.");
+    }else{
+     note("Analisis "+samples.frames.length+" frame video selesai. Audio dan bagian di luar frame sampel belum dianalisis.");
+    }
    }
    await listThreads();
   }else if(localMedia?.kind==="audio"){
