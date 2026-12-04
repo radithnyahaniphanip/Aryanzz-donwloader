@@ -150,23 +150,27 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     const url=validateUrl(req.body?.url);
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],90000);
     const info=JSON.parse(raw);
-    const heights=[...new Set((info.formats||[]).filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>f.height))].sort((a,b)=>a-b);
+    const formats=Array.isArray(info.formats)?info.formats:[];
+    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(Number.isFinite))].sort((a,b)=>a-b);
+    const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
     res.json({
+      ok:true,
       title:info.title||"Media",
       extractor:info.extractor_key||info.extractor||"Media",
       duration:info.duration||null,
       thumbnail:info.thumbnail||null,
       webpage_url:info.webpage_url||url,
-      formats:heights.filter(h=>h<=2160).map(height=>({height,label:height+"p"}))
+      audioAvailable,
+      formats:heights.filter(h=>h<=2160).map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
     });
-  } catch(e){res.status(400).json({error:e.message});}
+  } catch(e){res.status(400).json({ok:false,error:e.message});}
 });
-app.post("/api/download",requirePlatformToken,async(req,res)=>{
+async function handleMediaDownload(req,res){
   let output;
   try {
-    const url=validateUrl(req.body?.url);
-    const mode=req.body?.mode==="audio"?"audio":"video";
-    const height=qualityHeight(req.body?.quality);
+    const url=validateUrl(req.body?.url||req.query?.url);
+    const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
+    const height=qualityHeight(req.body?.quality??req.query?.quality);
     const id=randomUUID();
     output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
     const args=mode==="audio"
@@ -175,14 +179,19 @@ app.post("/api/download",requirePlatformToken,async(req,res)=>{
     await run(args,240000);
     if(!existsSync(output))throw new Error("File hasil tidak ditemukan.");
     const size=statSync(output).size;
+    if(size<=0)throw new Error("File hasil kosong.");
     if(size>MAX_FILE_BYTES)throw new Error("File melebihi batas 500 MB.");
-    const filename=cleanTitle(mode==="audio"?"aryanzz-audio.mp3":"aryanzz-video-"+height+"p.mp4");
+    const requestedTitle=String(req.body?.title||req.query?.title||"aryanzz-media").replace(/\.[a-z0-9]{2,8}$/i,"");
+    const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
+    res.setHeader("Cache-Control","no-store");
     res.download(output,filename,()=>{try{if(existsSync(output))unlinkSync(output);}catch{}});
   } catch(e){
     try{if(output&&existsSync(output))unlinkSync(output);}catch{}
-    if(!res.headersSent)res.status(400).json({error:e.message});
+    if(!res.headersSent)res.status(400).json({ok:false,error:e.message});
   }
-});
+}
+app.get("/api/download",requirePlatformToken,handleMediaDownload);
+app.post("/api/download",requirePlatformToken,handleMediaDownload);
 
 app.post("/api/music/sample",requirePlatformToken,async(req,res)=>{
   let output;
