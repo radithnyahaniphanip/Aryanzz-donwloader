@@ -1405,6 +1405,10 @@ async function send(){
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
  if(video&&(videoRequestedDuration(text)>120||videoRequestedDuration(text)<1||!Number.isInteger(videoRequestedDuration(text)))){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
+ if(videoReferenceIntent&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))){
+  note("Video dari referensi membutuhkan generator video AI aktif dan Credits untuk analisis frame serta render MP4. Mode lokal gratis tidak dapat merender referensi video.",true);
+  return;
+ }
  const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text));
  if(useLocalVideo){
   if(!freeVisualIntent(text)){
@@ -1415,10 +1419,6 @@ async function send(){
   followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
   addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
   offerCreativeFallback("video",text,"",viewVersion,true);return;
- }
- if(videoReferenceIntent&&(localVisualOnly||!videoEnabled)){
-  note("Pembuatan video dari referensi memerlukan generator video AI aktif. Mode lokal hanya dapat membuat pemandangan atau bentuk 3D abstrak sederhana.",true);
-  return;
  }
  if(video&&credits<(videoReferenceIntent?15+videoCostNow():videoCostNow())){
   note(videoReferenceIntent?"Video referensi memerlukan 15 Credits untuk analisis frame ditambah "+videoCostNow()+" Credits untuk render MP4. Tambah saldo sebelum mengirim.":"Credits tidak cukup untuk generator video AI. Tambah Credits atau gunakan mode video lokal dengan gaya yang didukung.",true);
