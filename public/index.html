@@ -1118,11 +1118,29 @@ body #home>.v89-welcome .v89-welcome-mark img{
 </div>
 </section>
 <section class="panel card ary-world-chat" id="worldChat" hidden aria-labelledby="worldChatTitle">
- <header class="ary-world-chat-header"><span class="section-kicker">ARYANZZ / COMMUNITY</span><h2 id="worldChatTitle">Obrolan Dunia</h2><p>Ruang percakapan bersama. Semua pengguna yang masuk dapat melihat pesan dan ikut membalas.</p></header>
- <div class="ary-world-chat-toolbar"><span id="worldChatBalance">Memeriksa saldo…</span><button id="worldChatRefresh" type="button">Muat pesan</button></div>
- <div id="worldChatFeed" class="ary-world-chat-feed" role="log" aria-live="polite" aria-relevant="additions text"><p class="ary-world-chat-empty">Memuat percakapan…</p></div>
- <form id="worldChatForm" class="ary-world-chat-form"><label class="sr-only" for="worldChatInput">Tulis pesan untuk Obrolan Dunia</label><textarea id="worldChatInput" maxlength="500" rows="2" placeholder="Tulis pesan untuk semua pengguna…" required></textarea><button id="worldChatSend" type="submit">Kirim · 5 Credits</button></form>
- <p id="worldChatStatus" class="ary-world-chat-status" role="status" aria-live="polite">Setiap pesan yang berhasil dikirim menggunakan 5 Credits. Pesan diperbarui otomatis.</p>
+ <div class="ary-world-chat-lobby">
+  <header class="ary-world-chat-header">
+   <div class="ary-world-chat-header-copy">
+    <span class="section-kicker">ARYANZZ / MULTIVERSE</span>
+    <span class="ary-world-chat-overline">GLOBAL SERVER · COMMUNITY</span>
+    <h2 id="worldChatTitle">Obrolan Dunia</h2>
+    <p>Ruang percakapan bersama. Semua pengguna yang masuk dapat melihat pesan dan ikut membalas.</p>
+   </div>
+   <div class="ary-world-chat-emblem" aria-hidden="true"><span>✦</span><small>WORLD</small></div>
+  </header>
+  <div class="ary-world-chat-gamebar" aria-label="Informasi ruang obrolan">
+   <div class="ary-world-chat-channel"><span class="ary-world-chat-pulse" aria-hidden="true"></span><span><strong>GLOBAL LOBBY</strong><small>Pesan lintas pengguna</small></span></div>
+   <div class="ary-world-chat-sync"><strong>LIVE SYNC</strong><small>Pembaruan 4 detik</small></div>
+   <div class="ary-world-chat-cost"><strong>5</strong><small>Credits / pesan</small></div>
+  </div>
+  <div class="ary-world-chat-toolbar"><span id="worldChatBalance">Memeriksa saldo…</span><button id="worldChatRefresh" type="button">↻ Muat pesan</button></div>
+  <div class="ary-world-chat-feed-shell">
+   <div class="ary-world-chat-feed-heading"><strong>WORLD FEED</strong><span>GLOBAL CHANNEL</span></div>
+   <div id="worldChatFeed" class="ary-world-chat-feed" role="log" aria-label="Pesan Obrolan Dunia" aria-live="polite" aria-relevant="additions text"><p class="ary-world-chat-empty">Memuat percakapan…</p></div>
+  </div>
+  <form id="worldChatForm" class="ary-world-chat-form"><label class="sr-only" for="worldChatInput">Tulis pesan untuk Obrolan Dunia</label><textarea id="worldChatInput" maxlength="500" rows="2" placeholder="Tulis pesan untuk semua pengguna…" required></textarea><button id="worldChatSend" type="submit">Kirim pesan · 5 Credits</button></form>
+  <p id="worldChatStatus" class="ary-world-chat-status" role="status" aria-live="polite">Setiap pesan yang berhasil dikirim menggunakan 5 Credits. Pesan diperbarui otomatis.</p>
+ </div>
 </section>
 <div class="panel card ary-avatar-studio" id="avatarStudio">
   <header class="ary-studio-header"><span class="section-kicker">ARYANZZ / CREATIVE LAB</span><h2>Avatar Studio</h2><p>Buat avatar lokal atau rancang potret AI Shiro ARYANZZ. Foto profil diperiksa otomatis; perintah chat seperti “buat dan langsung pasang foto profil Shiro” akan menerapkan hasil yang lolos pemeriksaan.</p></header>
