@@ -16,6 +16,7 @@ const profileCss=file("../public/v25.css");
 const linkBypassJs=file("../public/link-bypass.js");
 const linkBypassCss=file("../public/link-bypass.css");
 const downloader=file("../public/downloader.js");
+const serverDownloader=file("../server/index.js");
 const v674=file("../public/v674.js");
 const downloaderCss=file("../public/downloader.css");
 const v674Css=file("../public/v674.css");
@@ -110,6 +111,9 @@ const checks=[
   ["service worker cache and editor assets",html.includes("navigator.serviceWorker.register")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes("/editor.js?v=65.0")],
   ["downloader input and result; remove backend status badge",html.includes('id="analyze"')&&html.includes('id="downloadResult"')&&!html.includes('id="backendStatus"')],
   ["unified self-hosted downloader API",downloader.includes('postJson("/api/info"')&&downloader.includes('"/api/direct-file?url="')&&downloader.includes("PLATFORM_NAMES")&&!downloader.toLowerCase().includes("savenow")],
+  ["yt-dlp backend MP4 and MP3 downloads are wired through a same-origin streaming route",workerSource.includes("function platformBackendConfigured")&&workerSource.includes("async function proxyPlatformDownload")&&workerSource.includes('url.pathname==="/api/download"&&request.method==="GET"')&&downloader.includes("async function downloadSelfHostedFile")&&downloader.includes('target.searchParams.set("mode",mode==="audio"?"audio":"video")')&&downloader.includes('info.providerName==="Self-hosted yt-dlp"')],
+  ["YouTube backend fallback checks real MP4 resolutions and MP3 availability before enabling download",downloader.includes('data.providerName==="Self-hosted yt-dlp"&&data.providerReady===true')&&downloader.includes("serverMp3Available:serverMp4.backendReady===true&&serverMp4.audioAvailable===true")&&downloader.includes("info.serverMp3Available===true")],
+  ["self-hosted backend returns actual MP4 and MP3 files through GET and POST",serverDownloader.includes('app.get("/api/download",requirePlatformToken,handleMediaDownload)')&&serverDownloader.includes('app.post("/api/download",requirePlatformToken,handleMediaDownload)')&&serverDownloader.includes('"--audio-format","mp3"')&&serverDownloader.includes('"--merge-output-format","mp4"')],
   ["single capture-phase universal URL handler",downloader.includes('button.addEventListener("click"')&&downloader.includes("event.stopImmediatePropagation()")&&downloader.includes("}, true);")],
   ["video quality options are populated dynamically from provider formats",downloader.includes("const qualityOptions=isYouTube")&&downloader.includes("available.map(value=>[value,labelQuality(value)")&&downloader.includes("qualityOptions.forEach(([value,label])")&&downloader.includes("quality.append(option)")],
   ["Piped audio-only responses do not preempt Invidious progressive MP4 discovery",downloader.includes("Instance Piped tidak menyediakan stream MP4 dan audio yang kompatibel")&&downloader.includes("Tidak menemukan pasangan stream MP4 dan audio")&&downloader.includes("currentInvidiousInstances")&&workerSource.includes('formats.some(item=>item.mode==="video"&&')],
