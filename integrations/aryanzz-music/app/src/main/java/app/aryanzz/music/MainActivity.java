@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -95,6 +96,8 @@ public final class MainActivity extends ComponentActivity {
     private final List<Future<?>> searchTasks = new ArrayList<>();
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
+    // Media metadata extraction can be slow; keep it off the Android main thread.
+    private final ExecutorService localAudioIo = Executors.newFixedThreadPool(2);
     private final LruCache<String, Bitmap> artworkCache = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) {
             return value.getByteCount();
@@ -122,6 +125,8 @@ public final class MainActivity extends ComponentActivity {
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
+    private View searchResultsAnchor;
+    private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
@@ -510,6 +515,7 @@ public final class MainActivity extends ComponentActivity {
         else addTrackRows(view, localMatches, localMatches.size());
 
         TextView onlineHeading = serifText("Lagu dan video", 21, TEXT, false);
+        searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
         if (searchResults.isEmpty()) {
@@ -996,6 +1002,8 @@ public final class MainActivity extends ComponentActivity {
             item.addView(more, new LinearLayout.LayoutParams(dp(32), dp(42)));
             more.setOnClickListener(v -> showTrackActionsDialog(track));
             item.setOnClickListener(v -> handleTrackTap(track, queue));
+            item.setContentDescription("Lagu: " + track.title + " · Artis: "
+                    + track.artist + " · Sumber: " + sourceLabel(track.source));
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
@@ -1215,6 +1223,7 @@ public final class MainActivity extends ComponentActivity {
         collectionTracks.clear();
         searchResults.clear();
         collectionResults.clear();
+        searchResultsAutoScrolled = false;
         final int requestId = ++searchGeneration;
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
@@ -1292,6 +1301,12 @@ public final class MainActivity extends ComponentActivity {
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
+            int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
+            boolean hasIncomingResults = (tracks != null && !tracks.isEmpty())
+                    || (collections != null && !collections.isEmpty());
+            boolean autoScrollToResults = "search".equals(page)
+                    && hasIncomingResults && !searchResultsAutoScrolled;
+            if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
                     boolean exists = false;
@@ -1316,7 +1331,21 @@ public final class MainActivity extends ComponentActivity {
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
             if (completedSources[0] >= 6) searchTasks.clear();
-            if ("search".equals(page)) refreshCurrentPagePreservingScroll();
+            if ("search".equals(page)) {
+                refreshCurrentPagePreservingScroll();
+                if (scroll != null) scroll.post(() -> {
+                    if (requestId != searchGeneration || !"search".equals(page)) return;
+                    if (autoScrollToResults && searchResultsAnchor != null) {
+                        Rect targetRect = new Rect();
+                        searchResultsAnchor.getDrawingRect(targetRect);
+                        scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect);
+                        int target = Math.max(0, targetRect.top - dp(8));
+                        scroll.smoothScrollTo(0, target);
+                    } else {
+                        scroll.scrollTo(0, previousScrollY);
+                    }
+                });
+            }
             if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
@@ -1696,45 +1725,63 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addLocalAudio(Uri uri) {
-        if (uri == null) return;
+        if (uri == null || activityDestroyed) return;
         try {
             getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Exception ignored) {}
-        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
-        String title = uri.getLastPathSegment() == null ? "Audio lokal" : uri.getLastPathSegment();
-        String artist = "File dari perangkat";
-        String album = "";
-        long duration = 0L;
-        String artwork = "";
+
+        final Context appContext = getApplicationContext();
+        toast("Mengimpor audio…");
         try {
-            retriever.setDataSource(this, uri);
-            String extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
-            if (extracted != null && !extracted.trim().isEmpty()) title = extracted.trim();
-            extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
-            if (extracted != null && !extracted.trim().isEmpty()) artist = extracted.trim();
-            extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
-            if (extracted != null) album = extracted;
-            extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-            if (extracted != null) duration = Long.parseLong(extracted);
-            byte[] picture = retriever.getEmbeddedPicture();
-            if (picture != null && picture.length > 0) {
-                File dir = new File(getFilesDir(), "music-artwork");
-                if (!dir.exists()) dir.mkdirs();
-                File image = new File(dir, Integer.toHexString(uri.toString().hashCode()) + ".jpg");
-                try (FileOutputStream output = new FileOutputStream(image)) {
-                    output.write(picture);
+            localAudioIo.execute(() -> {
+                String title = uri.getLastPathSegment() == null ? "Audio lokal" : uri.getLastPathSegment();
+                String artist = "File dari perangkat";
+                String album = "";
+                long duration = 0L;
+                String artwork = "";
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                try {
+                    retriever.setDataSource(appContext, uri);
+                    String extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);
+                    if (extracted != null && !extracted.trim().isEmpty()) title = extracted.trim();
+                    extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);
+                    if (extracted != null && !extracted.trim().isEmpty()) artist = extracted.trim();
+                    extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);
+                    if (extracted != null) album = extracted;
+                    extracted = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                    if (extracted != null) duration = Long.parseLong(extracted);
+                    byte[] picture = retriever.getEmbeddedPicture();
+                    // Avoid writing unexpectedly large cover-art blobs from untrusted files.
+                    if (picture != null && picture.length > 0 && picture.length <= 5 * 1024 * 1024) {
+                        File dir = new File(appContext.getFilesDir(), "music-artwork");
+                        if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+                            Log.w(TAG, "Could not create local music artwork directory.");
+                        } else {
+                            File image = new File(dir, Integer.toHexString(uri.toString().hashCode()) + ".jpg");
+                            try (FileOutputStream output = new FileOutputStream(image)) {
+                                output.write(picture);
+                            }
+                            artwork = Uri.fromFile(image).toString();
+                        }
+                    }
+                } catch (Exception error) {
+                    Log.w(TAG, "Could not read metadata for selected local audio.", error);
+                } finally {
+                    try { retriever.release(); } catch (Exception ignored) {}
                 }
-                artwork = Uri.fromFile(image).toString();
-            }
-        } catch (Exception ignored) {
-        } finally {
-            try { retriever.release(); } catch (Exception ignored) {}
+
+                MusicTrack track = new MusicTrack(uri.toString(), title, artist, album,
+                        artwork, uri.toString(), "local", "", duration, false);
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    saveTrack(track);
+                    toast("Ditambahkan: " + track.title);
+                    if ("library".equals(page) || "home".equals(page)) showPage(page);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            if (!activityDestroyed) toast("Impor audio belum dapat dimulai. Coba lagi.");
         }
-        MusicTrack track = new MusicTrack(uri.toString(), title, artist, album,
-                artwork, uri.toString(), "local", "", duration, false);
-        saveTrack(track);
-        toast("Ditambahkan: " + track.title);
-        if ("library".equals(page) || "home".equals(page)) showPage(page);
     }
 
     private void showAddStreamDialog() {
@@ -2354,6 +2401,7 @@ public final class MainActivity extends ComponentActivity {
         io.shutdownNow();
         searchIo.shutdownNow();
         artworkIo.shutdownNow();
+        localAudioIo.shutdownNow();
         super.onDestroy();
     }
 }
