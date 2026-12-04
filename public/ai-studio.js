@@ -473,9 +473,9 @@ function updateCost(){
  const nativeMime=nativeMediaMime(localMedia);
  const cost=localMedia?(localMedia.kind==="video"?(videoReferenceIntent?15+videoCostNow():15):nativeMime?5:0):
   referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
-  video?((localVisualOnly||!videoEnabled)&&freeVisualIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
+  video?((localVisualOnly||!videoEnabled||freeMediaIntent(text))&&freeVisualIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||!videoEnabled)&&freeVisualIntent(text);
+ const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))&&freeVisualIntent(text);
  const videoUnavailable=video&&!videoEnabled&&!localVisualOnly;
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=cost;
