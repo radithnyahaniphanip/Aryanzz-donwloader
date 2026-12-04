@@ -57,13 +57,15 @@ public final class MusicTrack {
     public String key() { return source + ":" + id; }
 
     public String playableUrl() {
+        // Apple preview URLs are promotional excerpts, not full-song streams.
+        // Ignore legacy preview URLs saved by older ARYANZZ Music builds.
+        if ("apple_catalog".equals(source)) return "";
+        // YouTube catalogue entries are metadata; playback stays in the official provider.
+        if ("youtube_music".equals(source)) return "";
         if ("audius".equals(source)) {
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
                     + "/stream?app_name=ARYANZZMusic";
         }
-        // Catalogue metadata is not a playable media URL. YouTube Music
-        // tracks are opened in the official provider unless an authorized
-        // playback URL is explicitly supplied by a supported source.
         return streamUrl;
     }
 
