@@ -71,6 +71,21 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
         time.sleep(0.8)
     raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
 
+def recover_launcher_anr():
+    # Heavy first-boot emulator startup can occasionally stall Pixel Launcher,
+    # even while the ARYANZZ Activity is healthy and visible behind the dialog.
+    root = dump_ui()
+    title = find_node(root, text_fragment="Pixel Launcher isn't responding")
+    if title is None:
+        return
+    wait_button = find_node(root, text_fragment="Wait", class_name="android.widget.Button")
+    if wait_button is not None:
+        tap_node(wait_button)
+        time.sleep(2)
+    adb("shell", "am", "start", "-W", "-n",
+        "app.aryanzz.tube/app.aryanzz.music.MainActivity", timeout=30)
+    time.sleep(2)
+
 def input_text(value):
     # Quote for the device shell; Android input uses %s as a space escape.
     encoded = value.replace(" ", "%s")
@@ -79,8 +94,10 @@ def input_text(value):
 def media_session_text():
     return adb("shell", "dumpsys", "media_session", timeout=30)
 
-# Home is already open from the launch smoke test.
-stream_button = wait_for_node(text_fragment="Streaming URL", timeout=20)
+# Home is already open from the launch smoke test. Recover only the emulator
+# launcher ANR overlay; do not dismiss or mask an ARYANZZ process crash.
+recover_launcher_anr()
+stream_button = wait_for_node(text_fragment="Streaming URL", timeout=30)
 tap_node(stream_button)
 wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
 
