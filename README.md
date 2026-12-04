@@ -224,7 +224,7 @@ This setup is intended for a Docker host such as Render. The repository already 
 
 The GitHub Actions workflow deploys the Worker and static assets, and syncs the optional external backend secrets when both are configured. It no longer builds or provisions Cloudflare Containers. Without the backend, direct media files and public community extractors remain available on a best-effort basis; full self-hosted yt-dlp extraction is not active.
 
-`PLATFORM_API_ORIGIN` and `PLATFORM_API_TOKEN` must be configured as GitHub Actions repository secrets. The workflow validates the HTTPS origin and syncs both values to the Cloudflare Worker during deployment. A partial configuration is rejected.
+`PLATFORM_API_ORIGIN` can be configured as a GitHub Actions repository variable (recommended because the URL is not secret) or as a repository secret. `PLATFORM_API_TOKEN` must be a GitHub Actions repository secret and must match the token configured on the Render backend. The workflow validates the HTTPS origin and syncs both values to the Cloudflare Worker during deployment. A partial configuration is rejected.
 
 ## Downloader
 
@@ -244,7 +244,7 @@ The repository includes `Dockerfile` and `render.yaml` for a Docker host such as
 2. In the backend service environment, set `PLATFORM_API_TOKEN` to a long random secret. Keep it private.
 3. After the service deploys, copy its HTTPS service URL, for example `https://your-service.onrender.com`.
 4. In GitHub repository Settings → Secrets and variables → Actions, add:
-   - `PLATFORM_API_ORIGIN`: the backend HTTPS origin from step 3.
+   - `PLATFORM_API_ORIGIN`: the backend HTTPS origin from step 3 (repository variable recommended; a secret is also accepted).
    - `PLATFORM_API_TOKEN`: exactly the same secret configured in the backend.
 5. Keep the existing `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` GitHub secrets. A push to `main` will sync the platform values to the Worker and deploy the site.
 
