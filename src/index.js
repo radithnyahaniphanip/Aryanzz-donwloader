@@ -513,36 +513,36 @@ async function platformMediaInfo(request,env){
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
   if(platformBackendConfigured(env)){
     const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?90000:120000);
-    if(!response)return json({ok:false,error:"Backend yt-dlp + FFmpeg tidak dapat dijangkau."},502);
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok){
-      if(key==="aio")return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-      return json({ok:false,error:String(data.error||"Backend gagal memeriksa tautan media.").slice(0,300)},response.status);
+    if(response&&response.ok){
+      const data=await response.json().catch(()=>({}));
+      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
+      const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
+      if(heights.length||audioAvailable){
+        const makeDownloadUrl=(mode,height=0)=>{
+          const target=new URL("/api/download",request.url);
+          target.searchParams.set("url",parsed.href);target.searchParams.set("mode",mode);
+          if(height)target.searchParams.set("quality",String(height));
+          if(data.title)target.searchParams.set("title",String(data.title).slice(0,120));
+          return target.href;
+        };
+        const formats=[
+          ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p",videoOnly:false,verified:true,url:makeDownloadUrl("video",height),downloadUrl:makeDownloadUrl("video",height)})),
+          ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3",verified:true,url:makeDownloadUrl("audio"),downloadUrl:makeDownloadUrl("audio")}]:[])
+        ];
+        return json({
+          ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
+          duration:Number(data.duration)||null,thumbnail:typeof data.thumbnail==="string"?data.thumbnail:null,
+          webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",
+          providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",providerReady:true,
+          serverMp4Heights:heights,serverMp3Available:audioAvailable,formats,
+          message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
+        });
+      }
     }
-    const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
-    const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
-    if(!heights.length&&!audioAvailable&&key==="aio")
-      return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-    const makeDownloadUrl=(mode,height=0)=>{
-      const target=new URL("/api/download",request.url);
-      target.searchParams.set("url",parsed.href);target.searchParams.set("mode",mode);
-      if(height)target.searchParams.set("quality",String(height));
-      if(data.title)target.searchParams.set("title",String(data.title).slice(0,120));
-      return target.href;
-    };
-    const formats=[
-      ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p",videoOnly:false,verified:true,url:makeDownloadUrl("video",height),downloadUrl:makeDownloadUrl("video",height)})),
-      ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3",verified:true,url:makeDownloadUrl("audio"),downloadUrl:makeDownloadUrl("audio")}]:[])
-    ];
-    return json({
-      ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
-      duration:Number(data.duration)||null,thumbnail:typeof data.thumbnail==="string"?data.thumbnail:null,
-      webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",
-      providerReady:heights.length>0||audioAvailable,serverMp4Heights:heights,serverMp3Available:audioAvailable,
-      formats,message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
-    });
+    // If yt-dlp cannot handle a specific site or is temporarily unavailable,
+    // continue into the public provider cascade instead of blocking downloads.
+    if(key==="aio")return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
-
   if(key==="aio"){
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
