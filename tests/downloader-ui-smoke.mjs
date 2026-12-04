@@ -19,13 +19,6 @@ const profileCss = read("../public/auth-profile-v1.css");
 const libraryCss = read("../public/workspace-library.css");
 
 assert.ok(downloader.includes('outputNameWrap.append(outputName)'), "download filename input remains available");
-assert.ok(downloader.includes('if(!hybridAudio&&!directAudio){') &&
- downloader.includes('MP3 gagal disiapkan dari sumber ini.') &&
- downloader.includes('tidak ada trek audio cadangan yang terverifikasi'),
- "When MP3 server and verified fallback both fail, the UI must exit loading state and show a clear source error");
-assert.ok(downloader.includes('const engineStatus=box.querySelector(".youtube-engine-status");') &&
- downloader.includes('engineStatus.hidden=true;engineStatus.textContent="";'),
- "A failed YouTube MP4 job must clear stale FFmpeg loading status");
 assert.ok(!downloader.includes("outputNameZoom") && !downloader.includes("ary-output-zoom"), "unused filename zoom and reset controls are removed");
 assert.ok(!downloader.includes("Mode otomatis membaca informasi jaringan HP"), "network helper text is removed");
 assert.ok(!downloader.includes("Hanya unduh konten milikmu atau yang diizinkan."), "extra disclaimer below filename is removed");
@@ -89,9 +82,9 @@ assert.ok(home.includes('id="linkMediaKinds"')&&home.includes('id="linkMediaKind
  "Single compact source-kind status must be visible in the paste-link panel");
 assert.ok(!home.includes('data-link-media-mode='),"Do not present the manual grid of Video/Photo/LIVE buttons");
 assert.ok(downloader.includes('mediaKinds?.start(url.href)')&&downloader.includes('mediaKinds.report(evidence)')&&
- downloader.includes('const imageNeedsWait=shouldTryImageExtraction')&&
- downloader.includes('imageResult=imageNeedsWait?await imageExtractionPromise:null'),
- "Every supported non-audio link awaits its bounded gallery extraction alongside video metadata, without a manual hint");
+ downloader.includes('const imageNeedsWait=shouldTryImageExtraction&&(')&&
+ downloader.includes('providerSignalsPhotos?await requestImageExtraction():null'),
+ "Video+Foto detection uses real parallel video and gallery extraction, not a manual hint");
 assert.ok(!downloader.includes('linkKind.photo')&&
  downloader.includes('imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)")'),
  "Photo/Slide output uses real gallery and optional slideshow without pretending thumbnails are MP4");
@@ -111,4 +104,6 @@ assert.equal(kindApi.classify({info:{isLiveArchive:true}}).id,"live-replay");
 assert.equal(kindApi.classify({info:{formats:[{mode:"audio",downloadUrl:"https://example.org/actual.mp3"}]}}).id,"audio");
 assert.equal(kindApi.classify({info:{contentKind:"photo-carousel"},photos:0}).id,"unknown",
  "A carousel claim without images must not be promoted to verified Photo Slide");
+const downloaderSource=read("../public/downloader.js");
+assert.ok(downloaderSource.includes('engineStatus.hidden=false;engineStatus.style.display="block";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");

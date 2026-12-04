@@ -6,7 +6,6 @@ import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
-import { handleScraprApi, resolveScraprMediaFallback } from "./scrapr-integration.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
@@ -510,82 +509,17 @@ async function platformMediaInfo(request,env){
   if(key==="aio"){
     if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))
       return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
-    const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-    // Bandcamp may block the generic page extractor; check the two existing
-    // Scrapr audio providers, but surface only actual audio bytes.
-    if(platformEntry.id!=="bandcamp")return original;
-    const first=await original.clone().json().catch(()=>({}));
-    if(original.ok&&Array.isArray(first.formats)&&first.formats.some(item=>item.mode==="audio"&&item.downloadUrl))return original;
-    try{
-      const scraped=await resolveScraprMediaFallback(parsed.href,env,"bandcamp",body?.fast===true?6500:12000);
-      if(scraped?.downloads?.length){
-        const candidates=freeProviderMediaInfo({normalized:{
-          title:scraped.title,thumbnail:scraped.thumbnail,
-          media:scraped.downloads.map(item=>({type:"audio",label:item.quality||"Audio asli",url:item.url}))
-        }},parsed.href,request.url);
-        for(const candidate of (candidates?.formats||[]).filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3)){
-          const probe=new URL(candidate.downloadUrl);probe.searchParams.set("probe","1");
-          const response=await socialMediaFile(new Request(probe.href));
-          const proof=await response.json().catch(()=>({}));
-          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
-            return json({...candidates,providerName:"Bandcamp verified Scrapr fallback",
-              provider:"@coflyn/scrapr · "+scraped.method,fallbackUsed:true,
-              formats:[{...candidate,ext:proof.extension||candidate.ext,mimeType:proof.mimeType,verified:true}],
-              directDownloadAvailable:true});
-          }
-        }
-      }
-    }catch{}
+        const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
     return original;
   }
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
-  if(expectedEntry&&normalizedExpected!==key)return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
-
-  // Only rescue failed PUBLIC posts. Never override a valid native result,
-  // login/private/DRM errors, or live-stream status.
-  const withScraprRescue=async original=>{
-    if(!["tiktok","instagram","threads","soundcloud"].includes(key))return original;
-    const originalData=await original.clone().json().catch(()=>({}));
-    if(original.status===401||original.status===403||originalData?.errorType==="login_required"
-      ||originalData?.isLive||originalData?.isUpcoming
-      ||(original.ok&&Array.isArray(originalData?.formats)
-        &&originalData.formats.some(item=>item?.mode==="video"||item?.mode==="audio")))return original;
-    const scraped=await resolveScraprMediaFallback(parsed.href,env,key,body?.fast===true?6500:11000);
-    if(!scraped)return original;
-    const media=scraped.downloads.map(item=>{
-      const kind=/audio|mp3|m4a/i.test(item.type)?"audio":"video";
-      return {type:kind,label:(item.quality||"Sumber")+" · Scrapr",quality:item.quality,url:item.url};
-    });
-    const mapped=freeProviderMediaInfo({normalized:{
-      title:scraped.title,thumbnail:scraped.thumbnail,media
-    }},parsed.href,request.url);
-    if(!mapped?.formats?.length)return original;
-    if(key==="soundcloud"){
-      const candidates=mapped.formats.filter(item=>item.mode==="audio"&&item.downloadUrl).slice(0,3);
-      let validated=null;
-      for(const item of candidates){
-        try{
-          const probe=new URL(item.downloadUrl);probe.searchParams.set("probe","1");
-          const response=await socialMediaFile(new Request(probe.href));
-          const proof=await response.json().catch(()=>({}));
-          if(response.ok&&proof.valid===true&&String(proof.mimeType||"").startsWith("audio/")){
-            validated={...item,ext:proof.extension||item.ext,mimeType:proof.mimeType,verified:true};break;
-          }
-        }catch{}
-      }
-      if(!validated)return original;
-      mapped.formats=[validated];
-    }
-    return json({...mapped,ok:true,providerName:"Scrapr automatic fallback",
-      provider:scraped.provider,fallbackUsed:true,scraprMethod:scraped.method,
-      primaryProviderError:String(originalData.error||"Provider utama belum menghasilkan stream.").slice(0,220)});
-  };
 
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true||key==="threads")return withScraprRescue(primary);
+  if(body?.fast===true&&key!=="threads")return primary;
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
@@ -598,7 +532,7 @@ async function platformMediaInfo(request,env){
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
   }
-  return withScraprRescue(primary);
+  return primary;
 }
 async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   const response=await fetch(rawUrl,{
@@ -6380,7 +6314,6 @@ const workerHandler = {async fetch(request,env){
   }
   if(url.pathname.startsWith("/api/playlist/")||url.pathname==="/api/music/search")return playlistApi(request,env);
   if(url.pathname.startsWith("/api/apk-builder/"))return handleApkBuilderRequest(request,env);
-  if(url.pathname.startsWith("/api/scrapr/"))return handleScraprApi(request,env);
   if(url.pathname==="/api/link-bypass"&&request.method==="GET")return bypassSflLink(request);
   if(url.pathname==="/api/music/scan-video"&&request.method==="POST")return recognizeMusicVideo(request,env);
   if(url.pathname==="/api/music/status"&&request.method==="GET")return musicStatus(env);

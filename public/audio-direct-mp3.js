@@ -1,6 +1,5 @@
-/* ARYANZZ MP3 only: one-click audio-only jobs on connected Railway service. */
+/* ARYANZZ MP3: only verified, directly downloadable public MP3 files. */
 (()=>{"use strict";
-const API="/api/scrapr/youtube/audio";
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 const PUBLIC_AUDIO_HOSTS=["soundcloud.com","on.soundcloud.com","bandcamp.com","archive.org",
@@ -17,7 +16,7 @@ function publicAudioUrl(raw){
     /\/(?:login|signin|oauth|account|settings)\b/i.test(u.pathname))return null;
   return u.href;
 }
-function canDownload(raw){return !!(videoId(raw)||publicAudioUrl(raw))}
+function canDownload(raw){return !!publicAudioUrl(raw)}
 
 function videoId(raw){
   let u;try{u=new URL(raw)}catch{return null}
@@ -79,8 +78,7 @@ function showLink(status,href,title){
   status?.append(a);
   a.click();return a;
 }
-// Some public Bandcamp pages challenge yt-dlp. Reuse the same-platform
-// Scrapr file ONLY when the server has verified genuine MPEG audio bytes.
+// Reuse only a same-platform MP3 file after the Worker verifies genuine MPEG audio bytes.
 // Never switch recordings/platforms and never label M4A/AAC as an MP3.
 async function verifiedBandcampMp3Fallback(source,status){
  let original;try{original=new URL(source);}catch{return false;}
@@ -113,82 +111,35 @@ async function verifiedBandcampMp3Fallback(source,status){
 }
 const running=new Set();
 async function download(raw,button,status,bitrate=192,onProgress=null){
-  if(!requireOnline(status,()=>download(raw,button,status,bitrate)))return false;
-  const id=videoId(raw),publicSource=id?null:publicAudioUrl(raw);
-  if(!id&&!publicSource){if(status)status.textContent="Sumber ini tidak menyediakan jalur MP3 publik. Gunakan Cari audio alternatif.";return false}
-  const key=id||publicSource;
-  if(running.has(key)){if(status)status.textContent="Audio ini sedang diproses.";return false}
-  running.add(key);
-  const endpoint=id?API:"/api/scrapr/public/audio";
-  const label=button?.textContent||"⬇ Unduh MP3";
-  if(button){button.disabled=true;button.textContent="Menyiapkan MP3…"}
-  if(status){status.classList?.remove?.("is-ready","warning");status.textContent="Menyiapkan MP3… 0%";}
-  if(typeof onProgress==="function")onProgress({percent:0,stage:"queued"});
-  try{
-    const job=await jsonRequest(endpoint+"/jobs",{method:"POST",
-      headers:{"content-type":"application/json"},
-      body:JSON.stringify(id?{videoId:id,bitrate:Number(bitrate)||192}:{sourceUrl:publicSource,bitrate:Number(bitrate)||192})});
-    if(!/^[a-f0-9-]{36}$/.test(String(job.id||"")))throw Error("Server tidak mengembalikan ID pekerjaan yang valid.");
-    if(typeof onProgress==="function")onProgress({percent:0,stage:"queued"});
-    let complete=null;
-    for(let n=0;n<75;n++){
-      await sleep(2000);
-      const state=await jsonRequest(endpoint+"/jobs/"+job.id);
-      if(state.status==="failed")throw Object.assign(Error(state.error||"Sumber audio tidak bisa diambil."),{code:state.code,retryAfterSeconds:state.retryAfterSeconds});
-      if(state.status==="ready"&&state.fileReady===true){complete=state;break}
-      const percent=Math.max(0,Math.min(99,Math.round(Number(state.progress)||0)));
-      if(typeof onProgress==="function")onProgress({percent,stage:String(state.status||"processing")});
-      if(status)status.textContent="Mengolah audio MP3… "+percent+"%";
-    }
-    if(!complete)throw Error("Pembuatan MP3 melewati waktu tunggu. Coba audio lain.");
-    // 100% reflects a verified server-ready MP3, never an estimate or a spinner.
-    if(typeof onProgress==="function")onProgress({percent:100,stage:"ready"});
-    const href=endpoint+"/jobs/"+job.id+"/file";
-    if(status){
-      status.replaceChildren();
-      status.classList?.add?.("is-ready");
-      // The generated MP3 is now a real, same-origin full audio file.
-      // Display duration/seek/speed only at this stage, never on metadata-only links.
-      if(status.nodeType===1){
-        const provider=id?"YouTube":new URL(publicSource).hostname.replace(/^www\./,"");
-        mountPlayer(status,href+"?inline=1",{title:complete.title||"Audio MP3",platform:provider});
-      }
-    }
-    showLink(status,href,complete.title||"aryanzz-audio");
-    if(button)button.textContent="⬇ Unduh MP3 lagi";
-    return true;
-  }catch(error){
-    // If yt-dlp encounters a public-site challenge, try an already-verified
-    // MP3 from THIS Bandcamp track, not a different recording on YouTube.
-    if(publicSource){
-      try{
-        if(await verifiedBandcampMp3Fallback(publicSource,status)){
-          if(button)button.textContent="⬇ Unduh MP3 lagi";
-          return true;
-        }
-      }catch(fallbackError){console.warn("[ARYANZZ_MP3] same_source_fallback_unavailable",String(fallbackError?.name||"Error"));}
-    }
-    if(status){
-      const detail=String(error?.message||error);
-      const blocked=/client challenge|impersonat|captcha|bot protection|cloudflare challenge/i.test(detail);
-      const privateSource=/sign in|login required|private|subscription|access denied/i.test(detail);
-      const busy=/antrean|busy|terlalu banyak|429/i.test(detail);
-      status.textContent=error?.code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"
-        ?"YouTube belum mengizinkan akses file dari server. Gunakan pemutar resmi atau unduhan yang diizinkan. Coba lagi setelah "+(Number(error.retryAfterSeconds)||90)+" detik bila akses sudah tersedia."
-        :blocked
-        ?"Sumber membatasi akses otomatis. Gunakan pemutar resmi di ARYANZZ atau sumber publik lain."
-        :privateSource
-          ?"Chrome belum menerima file MP3 karena sumber ini meminta login atau membatasi akses privat. Putar melalui pemutar resmi di ARYANZZ atau gunakan sumber publik yang dapat diunduh."
-          :busy
-            ?"Mesin MP3 sedang sibuk. Permintaan lain sedang diproses."
-            :"MP3 belum tersedia dari sumber ini. "+detail.split("http")[0].slice(0,105);
-      status.classList.add("warning");
-    }
-    if(button)button.textContent=label;
-    return false;
-  }finally{
-    running.delete(key);if(button)button.disabled=false;
+ if(!requireOnline(status,()=>download(raw,button,status,bitrate)))return false;
+ const id=videoId(raw),source=publicAudioUrl(raw);
+ if(id){if(status)status.textContent="Unduhan MP3 langsung untuk YouTube tidak tersedia tanpa layanan ekstraksi pihak ketiga. Gunakan pemutar resmi atau sumber audio yang menyediakan file MP3 publik.";return false;}
+ if(!source){if(status)status.textContent="Sumber ini tidak menyediakan jalur MP3 publik.";return false;}
+ const key=source;if(running.has(key)){if(status)status.textContent="Audio ini sedang diperiksa.";return false;}
+ running.add(key);const label=button?.textContent||"⬇ Unduh MP3";
+ if(button){button.disabled=true;button.textContent="Memeriksa MP3 asli…";}
+ if(status){status.classList?.remove?.("is-ready","warning");status.textContent="Memeriksa apakah sumber menyediakan file MP3 asli…";}
+ if(typeof onProgress==="function")onProgress({percent:10,stage:"verifying"});
+ try{
+  const data=await jsonRequest("/api/platform/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:source,fast:false})});
+  const candidates=(Array.isArray(data.formats)?data.formats:[]).filter(f=>f.mode==="audio"&&f.verified===true&&f.ext==="mp3"&&f.mimeType==="audio/mpeg"&&f.downloadUrl);
+  let verified=null;
+  for(const file of candidates.slice(0,4)){
+   let url,sourceUrl;try{url=new URL(file.downloadUrl);sourceUrl=new URL(url.searchParams.get("source")||"");}catch{continue;}
+   if(url.origin!==location.origin||url.pathname!=="/api/social-file"||sourceUrl.hostname.toLowerCase()!==new URL(source).hostname.toLowerCase()||url.searchParams.get("mode")!=="audio"||url.searchParams.get("ext")!=="mp3")continue;
+   const probe=new URL(url.href);probe.searchParams.set("probe","1");
+   const proof=await jsonRequest(probe.href);
+   if(proof.valid===true&&proof.mimeType==="audio/mpeg"&&proof.extension==="mp3"){verified={url:url.href,title:data.title||"Audio MP3"};break;}
   }
+  if(!verified&&await verifiedBandcampMp3Fallback(source,status)){if(button)button.textContent="⬇ Unduh MP3 lagi";return true;}
+  if(!verified)throw Error("Sumber tidak menyediakan MP3 asli yang lolos pemeriksaan. ARYANZZ tidak akan mengubah metadata katalog menjadi file palsu.");
+  if(status){status.replaceChildren();status.classList.add("is-ready");const preview=new URL(verified.url);preview.searchParams.set("preview","1");mountPlayer(status,preview.href,{title:verified.title,platform:new URL(source).hostname});}
+  showLink(status,verified.url,verified.title);if(button)button.textContent="⬇ Unduh MP3 lagi";
+  if(typeof onProgress==="function")onProgress({percent:100,stage:"ready"});return true;
+ }catch(error){
+  if(status){status.textContent="MP3 belum tersedia: "+String(error?.message||error).slice(0,210);status.classList.add("warning");}
+  if(button)button.textContent=label;return false;
+ }finally{running.delete(key);if(button)button.disabled=false;}
 }
 function addFallback(container,raw,title="⬇ Unduh MP3 · server audio"){
   if(!container||!canDownload(raw)||container.querySelector(".ary-direct-mp3-panel"))return false;
@@ -451,7 +402,7 @@ function trustedPreviewUrl(raw){
  let url;try{url=new URL(String(raw||""),location.origin)}catch{return null}
  if(url.origin!==location.origin)return null;
  if(url.pathname==="/api/social-file")return url.href;
- if(/^\/api\/scrapr\/(?:youtube|public)\/audio\/jobs\/[a-f0-9-]{36}\/file$/.test(url.pathname))return url.href;
+ if(/^\/api\/public source\/(?:youtube|public)\/audio\/jobs\/[a-f0-9-]{36}\/file$/.test(url.pathname))return url.href;
  return null;
 }
 function officialEmbedUrl(raw){

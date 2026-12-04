@@ -110,7 +110,7 @@ function changedComponents(hash){
      if(/privacy-controls/.test(file))return "pengaturan privasi";
      if(/desktop-workspace|workspace-navigation/.test(file))return "tampilan desktop dan navigasi";
      if(/studio-avatar-language|i18n-translate/.test(file))return "pilihan dan terjemahan bahasa";
-     if(/audio|scrapr|mp3/.test(file))return "pemutar dan pengunduh audio";
+     if(/audio|mp3/.test(file))return "pemutar dan pengunduh audio";
      if(/v674\.js|downloader\.js/.test(file))return "pencarian dan unduhan media";
      if(/index\.html/.test(file))return "halaman utama";
      return file.replace(/^(?:public|src|integrations)\//,"").replace(/\.(?:js|css|mjs|cjs)$/,"");

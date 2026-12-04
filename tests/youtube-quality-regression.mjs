@@ -107,7 +107,7 @@ assert.match(downloader, /if\(latest\.isLive\)/, "Live monitoring must keep the 
 
 assert.ok(downloader.includes('youtubeRestoredMp4Formats(info).filter(item=>Number(item.height)===wanted)'),
   "Restored YouTube MP4 must accept genuine progressive and adaptive+audio sources at exact resolution");
-assert.match(downloader,/belum memiliki file lengkap atau pasangan audio yang cocok dari sumber sama/,
+assert.match(downloader,/tidak mempunyai audio yang cocok dari provider yang sama/,
   "A video without a compatible source-matched audio stream must fail explicitly, never produce a fake MP4");
 assert.match(downloader,/orderedCandidates=orderedCandidates\.filter\(item=>Number\(item\.height\)===Number\(quality\)\)/,
   "The Public API/Cari Judul download route must also keep the requested YouTube resolution");

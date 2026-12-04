@@ -9,10 +9,8 @@ import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout,basicGreeting} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
-import {creativeFallbackRoute} from "./ai-creative-backup.js";
 import {generatedMediaUrl,publicMediaErrorCode} from "./ai-generated-media.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
-import {handleAiVideoStitch,verifyAiVideoStitchAuthorization} from "./ai-video-stitch-proxy.js";
 import {needsImageReference,prepareImagePrompt,buildVisualRequest} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
 import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningDepthGuidance} from "./ai-study-verification.js";
@@ -34,7 +32,7 @@ import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,di
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
 import {AI_PROFILES,AI_EFFORTS,profileOf,effortOf,priceForAI,videoCostForEffort,publicAiCatalog,rankOf,canUseProfile,canUseChatEffort,featuredAiProfile,autoEffortForTask,modelRunOptions,classifyReasoningProfile,responseFormattingGuidance,tierGenerationBudget,resolveTierExecutionPlan,researchPageBudget,tierUpgradeHint,modelCapabilityGuide} from "./ai-models.js";
 /* ARYANZZ AI Studio — account-scoped D1 threads and Cloudflare Workers AI.
-   Scrapr is a media extractor, not an AI inference provider. */
+   Media tools report completion only after validating a real generated file. */
 const TEXT_MODEL="@cf/zai-org/glm-4.7-flash";
 const IMAGE_MODEL=FAST_IMAGE_MODEL;
 const MAX_MESSAGE=4500;
@@ -395,15 +393,13 @@ export async function handleAIStudio(request,env){
    voiceEnabled:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
    musicEnabled:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true",
    mediaSetup:{image:aiBindingReady||configuredOpenAIImage(env)||configuredXaiImage(env),
-    video:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"?!!env.SCRAPR_BRIDGE_URL:(aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"||configuredXaiVideo(env)),
+    video:aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"||configuredXaiVideo(env),
     voice:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
     music:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true"},
    mediaStatusMeaning:"Status fitur menunjukkan konfigurasi umum, bukan jaminan file berhasil dibuat. Hasil MP3/MP4 hanya dinyatakan selesai setelah file nyata diverifikasi.",
    webSearchAvailable:typeof env.AI?.websearch==="function",conversationHistory:true,imagesPermanent:false,
    info:"Riwayat percakapan tersimpan pada akun. File gambar hasil diunduh ke perangkat."});
  }
- // Railway redeems a short-lived D1 proof; it does not possess a browser session.
- if(path==="/api/ai/video/stitch/verify")return verifyAiVideoStitchAuthorization(request,env);
  const user=await session(request,env);
  if(!user)return reply({ok:false,code:"AI_LOGIN_REQUIRED",error:"Masuk ke akun ARYANZZ terdaftar untuk menggunakan AI."},401);
  if(user.role==="guest")return reply({ok:false,code:"AI_REGISTRATION_REQUIRED",error:"ARYANZZ AI hanya untuk akun terdaftar. Silakan daftar atau masuk; akun pengunjung tidak dapat menggunakan AI."},403);
@@ -417,7 +413,7 @@ export async function handleAIStudio(request,env){
   return reply({ok:false,code:banned?"SHIRO_PROFILE_BANNED":"SHIRO_MUTED",profileModeration,
    error:banned?"Akses Shiro ARYANZZ diblokir permanen karena pelanggaran profil berulang. Obrolan Dunia tetap tersedia.":"Shiro ARYANZZ sedang mute hingga "+new Date(profileModeration.mutedUntil).toLocaleString("id-ID")+". Obrolan Dunia tetap tersedia."},banned?403:423);
  }
- if(path==="/api/ai/video/stitch")return handleAiVideoStitch(request,env,user);
+ if(path==="/api/ai/video/stitch")return reply({ok:false,code:"AI_STITCH_UNAVAILABLE",error:"Penyatuan video server-side belum tersedia pada Worker mandiri."},503);
  const enforceContent=async value=>{
   const profileViolation=classifyShiroProfileContent(value);
   if(profileViolation){
@@ -433,28 +429,7 @@ export async function handleAIStudio(request,env){
   const assessment=await verifyAiInput(db,user.id,value);
   return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
  };
- if(path.startsWith("/api/ai/creative/"))
-  return creativeFallbackRoute(request,env,{
-   moderate:enforceContent,
-   rememberJob:async id=>{
-    await db.prepare("CREATE TABLE IF NOT EXISTS ai_creative_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL)").run();
-    await db.prepare("DELETE FROM ai_creative_jobs WHERE expires_at<?1").bind(Date.now()).run();
-    await db.prepare("INSERT INTO ai_creative_jobs(id,user_id,expires_at) VALUES(?1,?2,?3)").bind(id,user.id,Date.now()+15*60*1000).run();
-   },
-   ownsJob:async id=>{
-    await db.prepare("CREATE TABLE IF NOT EXISTS ai_creative_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL)").run();
-    return !!await db.prepare("SELECT id FROM ai_creative_jobs WHERE id=?1 AND user_id=?2 AND expires_at>?3").bind(id,user.id,Date.now()).first();
-   },
-   reserve:()=>quota(db,"user:"+user.id,"creative-fallback",3),
-   release:()=>releaseQuota(db,"user:"+user.id,"creative-fallback"),
-   scriptFromIdea:async idea=>{
-    const draft=await runChatInference(env,"@cf/zai-org/glm-4.7-flash",{
-     messages:[{role:"system",content:SECURITY_POLICY_PROMPT+" Buat naskah asli voice-over Bahasa Indonesia dari ide ini. 150–600 karakter. Naskah siap dibacakan: tanpa judul, daftar, Markdown, atau pertanyaan balik."},{role:"user",content:idea}],
-     max_completion_tokens:600,temperature:0.5
-    },{fallback:"@cf/google/gemma-4-26b-a4b-it",fast:true});
-    return String(draft?.text||"").slice(0,900);
-   }
-  });
+ if(path.startsWith("/api/ai/creative/"))return reply({ok:false,code:"AI_CREATIVE_FALLBACK_UNAVAILABLE",error:"Layanan fallback media eksternal telah dihapus. Gunakan generator AI yang tersedia."},503);
  if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);

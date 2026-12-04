@@ -614,14 +614,14 @@ if(searchType?.value==="audio"){
  const targetPlatform=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
  const sameSource=window.ARYANZZAudioMP3?.sameAudioPlatform?.(item.url,targetPlatform)!==false;
  const verifiedMp3=item.verified===true&&String(item.extension||"").toLowerCase()==="mp3"&&!!item.downloadUrl&&sameSource;
- const sourceMp3=!item.searchOnly&&window.ARYANZZAudioMP3?.canDownload?.(item.url)===true&&sameSource;
+ const sourceMp3=!item.searchOnly&&!!window.ARYANZZAudioMP3?.publicAudioUrl?.(item.url)&&sameSource;
  const downloadAllowed=verifiedMp3||sourceMp3;
  const needsSourceCheck=!downloadAllowed&&item.searchOnly&&targetPlatform!=="spotify"&&typeof item.url==="string";
  const canCreateSourceMp3=!downloadAllowed&&needsSourceCheck&&sameSource&&
-  window.ARYANZZAudioMP3?.canDownload?.(item.url)===true;
+  !!window.ARYANZZAudioMP3?.publicAudioUrl?.(item.url);
  const action=document.createElement("button");action.type="button";
  action.className="v674-audio-inline-action";
- action.textContent=downloadAllowed?"⬇ Download MP3":canCreateSourceMp3?"⬇ Buat MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
+ action.textContent=downloadAllowed?"⬇ Download MP3":canCreateSourceMp3?"⬇ Periksa MP3":needsSourceCheck?"Periksa sumber":"MP3 tidak tersedia";
  action.disabled=!downloadAllowed&&!needsSourceCheck;
  const feedback=document.createElement("div");feedback.className="v674-audio-feedback";
  feedback.setAttribute("aria-live","polite");
@@ -629,7 +629,7 @@ if(searchType?.value==="audio"){
   feedback.textContent=String(item.platform||"").toLowerCase()==="spotify"
    ?"Spotify menyediakan pemutar resmi di ARYANZZ, tetapi tidak menyediakan file MP3 penuh untuk diunduh. Hasil Spotify diputar melalui embed resmi."
    :canCreateSourceMp3
-    ?"Kandidat ini belum memiliki file MP3 siap pakai. ARYANZZ akan membuat MP3 dari video yang sama dan memeriksa hasilnya."
+    ?"Sumber audio belum memiliki file MP3 terverifikasi. ARYANZZ akan memeriksa file MP3 asli dari sumber sebelum menyimpannya."
     :needsSourceCheck
      ?"Kandidat pencarian belum diverifikasi. Periksa tautan sumber untuk melihat format yang benar-benar tersedia."
      :"Sumber ini belum menyediakan file MP3 yang dapat diunduh dan diverifikasi.";
@@ -659,7 +659,7 @@ snippet.textContent=item.snippet||"Pilih hasil ini untuk memeriksa pratinjau dan
 if(searchType?.value==="audio"&&item.mediaMode==="audio"&&item.verified&&item.previewUrl){
 try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin===location.origin&&audioUrl.pathname==="/api/social-file"){const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=audioUrl.href;player.setAttribute("aria-label","Pratinjau audio "+(item.title||"hasil pencarian"));player.style.cssText="display:block;width:100%;margin:10px 0";card.append(player);}}catch{}
 }
-pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa & buat MP3":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
+pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa MP3 asli":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
 pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,"video"));
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;

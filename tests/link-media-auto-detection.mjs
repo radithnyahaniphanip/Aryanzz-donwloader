@@ -52,12 +52,12 @@ assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination s
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");
-assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!isYouTube||isYouTubePhotoPost)"),
- "Every pasted non-audio platform link must automatically check for images and galleries");
+assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&(")&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform")&&downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),
+ "Every image-capable platform and known photo/share route must automatically check for images and galleries");
 assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
  "The image branch must run even when the provider also returns a video");
-assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:null"),
+assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:")&&downloader.includes("!shouldTryImageExtraction&&providerSignalsPhotos?await requestImageExtraction():null;"),
  "Mixed-media links must await the bounded gallery result started in parallel with video metadata");
-assert.ok(downloader.includes('String(info?.canonicalUrl||"").toLowerCase().includes("/photo/")||String(imageData?.sourceUrl||"").toLowerCase().includes("/photo/")'),"TikTok Photo Mode must remain detectable after a short link resolves to its canonical photo URL");
+assert.ok(downloader.includes('const isTikTokShortLink=isTikTokPlatform&&/^(?:vt|vm)\\.tiktok\\.com$/i.test(host)')&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),"TikTok short links must trigger image extraction before canonical URL resolution");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");

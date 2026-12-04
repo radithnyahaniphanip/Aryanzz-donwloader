@@ -4,24 +4,16 @@ import {priceForAI,profileOf,effortOf,canUseChatEffort} from "../src/ai-models.j
 const download=readFileSync(new URL("../public/downloader.js",import.meta.url),"utf8");
 const ui=readFileSync(new URL("../public/ai-studio.js",import.meta.url),"utf8");
 const backend=readFileSync(new URL("../src/ai-studio.js",import.meta.url),"utf8");
-const worker=readFileSync(new URL("../src/scrapr-integration.js",import.meta.url),"utf8");
 // Pasted links must never require users to manually reverse a previous picker.
 assert.ok(download.includes('window.aryanzzAutoSelectPlatform?.(detectedKey)'),
  "A pasted supported URL overrides the stale title-search platform selection");
 assert.ok(download.includes('window.aryanzzAutoSelectPlatform?.("all")'),
  "Direct file URLs must restore All Platforms before inspection");
-assert.ok(download.includes('postJson("/api/info",{url:url.href}')&&download.includes("legacyResult.status===\"fulfilled\""),
+assert.ok(download.includes('const recovered=await postJson("/api/info",{url:url.href}'),
  "Restore public source fallback for normal pasted YouTube MP4 links");
-assert.ok(download.includes("requestYoutubeMp4Qualities")&&download.includes("downloadYoutubeMp4Server")&&
- download.includes("/api/scrapr/youtube/mp4/qualities?id=")&&download.includes("/api/scrapr/youtube/mp4/jobs")&&
- !download.includes("scrapr-node-production.up.railway.app")&&!download.includes("addRailwayYoutubeMp4Panel")&&!download.includes("Railway"),
- "Pasted YouTube links use the same-origin source-quality and MP4 job proxy without exposing backend infrastructure");
-assert.ok(worker.includes('data.engine="yt-dlp + FFmpeg"')&&
- worker.includes('Layanan MP4 HD belum terhubung.')&&
- !worker.includes('Server MP4 HD Railway belum terhubung.')&&
- !worker.includes('Railway sedang membatasi pemeriksaan kualitas MP4')&&
- !worker.includes('Railway mengirim halaman error'),
- "Public MP4 health and error responses hide backend vendor labels");
+assert.ok(!download.includes("/api/scrapr/")&&!download.includes("Railway")&&
+ download.includes("stream langsung yang tervalidasi"),
+ "YouTube MP4 must not depend on Scrapr/Railway and must report unavailable native streams honestly");
 assert.ok(download.includes("Pilih kualitas MP4 lain yang tersedia")&&download.includes("Buka video di YouTube"),
  "Failed MP4 attempts offer a genuine quality retry or official playback fallback");
 assert.ok(download.includes('const direct=qualityFormats.filter('),

@@ -5,8 +5,11 @@ import worker from "../src/index.js";
 const downloader=readFileSync(new URL("../public/downloader.js",import.meta.url),"utf8");
 assert.ok(downloader.includes("const isPhotoSocial=isImageCapable;"),
   "Every catalogue platform declaring image support must be routed through image extraction");
-assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&!isAudioOnlyCatalog&&(!isYouTube||isYouTubePhotoPost)"),
-  "Every supported non-audio platform link must automatically inspect photos and galleries");
+assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&(")&&
+  downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||")&&
+  downloader.includes("isSocialImagePostRoute&&isImageCapable||")&&
+  downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),
+  "Every image-capable platform and known photo/share route must automatically inspect photos and galleries");
 assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
   "Photo extraction must run for mixed video/photo posts too");
 

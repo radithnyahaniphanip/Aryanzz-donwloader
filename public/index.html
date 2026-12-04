@@ -487,7 +487,7 @@ body #home>.v674-top .v674-brand>span:last-child small{text-transform:uppercase!
 .ary-auth-logo img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(36,111,255,.32))}
 </style>
 <link rel="stylesheet" href="/auth-profile-v1.css?v=__ARYANZZ_VERSION__">
-<link rel="stylesheet" href="/scrapr-hub.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'">
+
 <link rel="stylesheet" href="/privacy-controls.css?v=__ARYANZZ_VERSION__">
 <!-- Authoritative desktop geometry loaded last to avoid cross-theme overrides. -->
 <link rel="stylesheet" href="/desktop-workspace.css?v=__ARYANZZ_VERSION__">
@@ -738,35 +738,6 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <div class="ary-apify-pages"><button class="tag" id="apifyPrev" type="button" disabled>Sebelumnya</button><button class="tag" id="apifyNext" type="button" disabled>Berikutnya</button></div>
   <p class="muted">Menjelajah katalog tidak perlu token. Menjalankan Actor membutuhkan akun Apify, dan sebagian Actor dikenakan biaya. Jangan memasukkan token API di browser publik.</p>
  </div>
-<div class="panel card ary-scrapr-panel" id="scraprHub">
- <div class="ary-scrapr-head">
-  <div><span class="section-kicker">ARYANZZ V2 · MIT OPEN SOURCE</span>
-   <h2>Scrapr Hub · Multi Provider</h2>
-   <p>Tambahan metode ekstraksi dari library <b>@coflyn/scrapr</b> untuk banyak platform. Sistem ARYANZZ lama tidak diganti. Modul ini membutuhkan server Node.js terpisah, bukan hanya Cloudflare Workers.</p>
-  </div>
-  <button type="button" class="tag" id="scraprRefresh">Perbarui status</button>
- </div>
- <div id="scraprStatus" role="status" aria-live="polite">Memeriksa sambungan Scrapr…</div>
- <form id="scraprForm">
-  <div class="ary-scrapr-fields">
-   <div><label class="ary-scrapr-label" for="scraprGroup">PLATFORM / KATEGORI</label>
-    <select id="scraprGroup" class="field" aria-label="Kategori Scrapr"><option value="">Memuat katalog…</option></select></div>
-   <div><label class="ary-scrapr-label" for="scraprMethod">METODE / PENYEDIA</label>
-    <select id="scraprMethod" class="field" aria-label="Metode Scrapr" disabled><option value="">Hubungkan Node.js terlebih dahulu</option></select></div>
-  </div>
-  <small id="scraprMethodCount">Memuat daftar metode…</small>
-  <label class="ary-scrapr-label" for="scraprInput">TAUTAN PUBLIK ATAU KATA KUNCI</label>
-  <input id="scraprInput" class="field" type="url" inputmode="url" placeholder="https://www.tiktok.com/@contoh/video/…" maxlength="2048" autocomplete="url">
-  <small id="scraprMethodHint">Scrapr umumnya menerima tautan. Pencarian berdasarkan judul tersedia hanya untuk metode yang memiliki fitur search.</small>
-  <div class="ary-scrapr-actions">
-   <div><label class="ary-scrapr-label" for="scraprFormat">FORMAT</label>
-    <select id="scraprFormat" class="field"><option value="mp4">MP4</option><option value="mp3">MP3</option></select></div>
-   <button id="scraprSubmit" class="primary" type="submit" disabled>Periksa dengan Scrapr</button>
-  </div>
- </form>
- <div id="scraprResult" aria-live="polite"></div>
- <p class="ary-scrapr-credit">Engine open source: <a href="https://github.com/coflyn/scrapr" rel="noopener noreferrer" target="_blank">coflyn/scrapr</a> (MIT License, Copyright © 2026 coflyn). Untuk konten milik sendiri atau dengan izin. Ketersediaan file tergantung penyedia; tidak mendukung pembobolan akun, akses privat, atau DRM.</p>
-</div>
 <div class="panel card v93-bypass-panel" id="linkBypass">
   <div class="v93-bypass-hero"><span class="section-kicker">ARYANZZ · LINK TOOLS</span><div class="v93-bypass-mark">↗</div><h2>Lewati link SFL, langsung ke tujuan.</h2><p>Tempel tautan sf1.gl atau sfl.gl. ARYANZZ akan memeriksa pengalihan yang tersedia dan menampilkan alamat tujuan jika dapat ditemukan.</p></div>
   <form id="sflBypassForm" class="v93-bypass-form">
@@ -2212,7 +2183,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 
 <script src="/update-manager.js?v=__ARYANZZ_VERSION__" defer></script><script src="/speed-test.js?v=94.6" defer></script>
 <script src="/auth-gate.js?v=__ARYANZZ_VERSION__" defer></script><script src="/studio-avatar-language.js?v=__ARYANZZ_VERSION__" defer></script><script src="/guest-access.js?v=__ARYANZZ_VERSION__" defer></script><script src="/text-protection.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script><script src="/scrapr-hub.js?v=__ARYANZZ_VERSION__" defer></script><script src="/apify-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/arya-v2-refresh.js?v=__ARYANZZ_VERSION__" defer></script><script src="/apify-catalog.js?v=__ARYANZZ_VERSION__" defer></script>
 
 <script src="/playlist-workspace.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/provider-mechanisms.js?v=__ARYANZZ_VERSION__" defer></script>
