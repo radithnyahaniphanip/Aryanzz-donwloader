@@ -1,21 +1,14 @@
 package app.aryanzz.music;
 
-import android.net.Uri;
-
 import androidx.annotation.Nullable;
+
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
-import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
-
-import java.io.IOException;
-import java.util.HashMap;
-import java.util.Map;
 
 @UnstableApi
 public final class MusicPlaybackService extends MediaSessionService {
@@ -34,29 +27,8 @@ public final class MusicPlaybackService extends MediaSessionService {
                 .setConnectTimeoutMs(12000)
                 .setReadTimeoutMs(20000);
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
-        ResolvingDataSource.Resolver resolver = new ResolvingDataSource.Resolver() {
-            @Override
-            public DataSpec resolveDataSpec(DataSpec dataSpec) throws IOException {
-                Uri uri = dataSpec.uri;
-                if (!"aryanzz-ytmusic".equals(uri.getScheme())) return dataSpec;
-
-                String videoId = uri.getLastPathSegment();
-                YouTubeMusicSource.ResolvedStream stream = YouTubeMusicSource.resolveStream(videoId);
-                Map<String, String> headers = new HashMap<>(dataSpec.httpRequestHeaders);
-                headers.put("User-Agent", stream.userAgent);
-                headers.put("Referer", "https://music.youtube.com/");
-                headers.put("Origin", "https://music.youtube.com");
-                return dataSpec.buildUpon()
-                        .setUri(Uri.parse(stream.url))
-                        .setHttpRequestHeaders(headers)
-                        .build();
-            }
-        };
-
-        ResolvingDataSource.Factory resolved =
-                new ResolvingDataSource.Factory(upstream, resolver);
         player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(resolved))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(upstream))
                 .build();
         audioSessionId = player.getAudioSessionId();
         mediaSession = new MediaSession.Builder(this, player).build();
