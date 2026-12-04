@@ -1202,7 +1202,7 @@
     return filename;
   }
   async function downloadServerMp4(raw,height,bar,progressText,progressMeta,info={}){
-    if(!info.serverMp4Heights?.includes?.(Number(height))&&!info.providerReady)
+    if(!(Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.includes(Number(height))))
       throw new Error(info.serverMp4Error||"Backend belum mengonfirmasi kualitas MP4 yang dapat dibuat.");
     return await downloadSelfHostedFile(raw,"video",height,bar,progressText,progressMeta,info);
   }
@@ -1242,8 +1242,11 @@
       seen.add(key);return true;
     });
     if(!candidates.length){
-      if(mode==="video")return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
-      throw new Error("Provider tidak menyediakan format audio baru yang dapat dicoba.");
+      if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||480))
+        return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
+      if(mode==="audio"&&info.serverMp3Available===true)
+        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info);
+      throw new Error(mode==="video"?"Provider tidak menyediakan MP4 pada kualitas yang dipilih.":"Provider tidak menyediakan audio baru yang dapat dicoba.");
     }
     const failures=[];
     for(const selected of candidates){
@@ -1305,6 +1308,8 @@
         }
       }catch(error){failures.push("Provider publik alternatif: "+String(error.message||error).slice(0,150));}
     }
+    if(mode==="audio"&&info.serverMp3Available===true)
+      return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info);
     throw new Error((mode==="video"?"Belum berhasil menyiapkan MP4 "+(Number(quality)||480)+"p. ":"Sumber audio belum tersedia. ")+(failures.slice(0,2).join(" | ")||"Provider menolak stream.")+(mode==="video"?" Pilih kualitas MP4 lain yang tersedia atau buka video di YouTube.":" Coba format audio sumber lain atau buka sumber resmi."));
   }
   async function downloadFile(url, mode, quality, bar, progressText, info={}) {
