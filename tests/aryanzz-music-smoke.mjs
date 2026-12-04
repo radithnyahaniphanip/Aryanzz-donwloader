@@ -8,6 +8,7 @@ const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
+const officialPlayer = read("app/src/main/java/app/aryanzz/music/InAppOfficialPlayerActivity.java");
 const youtube = read("app/src/main/java/app/aryanzz/music/YouTubeMusicSource.java");
 const openverse = read("app/src/main/java/app/aryanzz/music/OpenverseSource.java");
 const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
@@ -91,10 +92,10 @@ assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
-assert.ok(main.includes("BUKA YOUTUBE MUSIC RESMI")
-  &&main.includes("BUKA APPLE MUSIC RESMI")
-  &&main.includes("PREVIEW 30 DETIK · FULL DI APPLE MUSIC"),
-  "Catalogue-only commercial tracks must clearly offer official provider playback while Apple previews are labelled as 30 seconds.");
+assert.ok(main.includes("PUTAR RESMI DI DALAM ARYANZZ")
+  &&main.includes("PUTAR APPLE MUSIC DI DALAM ARYANZZ")
+  &&main.includes("PREVIEW 30 DETIK · FULL DI ARYANZZ"),
+  "Commercial catalogue tracks must use the in-app official player while Apple's 30-second previews remain clearly labelled.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
@@ -118,8 +119,9 @@ assert.ok(apple.includes('item.optString("previewUrl", "")')&&apple.includes("Ap
  "Apple Music preview URLs must be played inside ARYANZZ when supplied by Apple.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
-assert.ok(main.includes('dialog.setPositiveButton("Buka layanan resmi"')&&main.includes("openExternalUrl(track.sourceUrl)"),
- "Catalogue-only songs must provide an official provider handoff for full playback under the user's provider account.");
+assert.ok(main.includes('dialog.setPositiveButton("Putar resmi di ARYANZZ"')
+  &&main.includes("openOfficialPlayer(track)")&&!main.includes("openExternalUrl(track.sourceUrl)"),
+ "Catalogue-only commercial tracks must open their official provider inside ARYANZZ, never launch an external YouTube app or browser.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
 assert.ok(main.includes("activityDestroyed"));
@@ -198,12 +200,13 @@ assert.ok(main.includes("ⓘ Info"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes('playbackLabel = "BUKA YOUTUBE MUSIC RESMI"')
-  &&main.includes("Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi.")
-  &&main.includes('dialog.setPositiveButton("Buka layanan resmi"')
-  &&main.includes("openExternalUrl(track.sourceUrl)"),
-  "YouTube Music catalogue entries must show and expose an explicit official-player handoff.");
-assert.ok(main.includes("Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi."),"Catalogue-only results must explain the official full-playback route");
+assert.ok(main.includes('playbackLabel = "PUTAR RESMI DI DALAM ARYANZZ"')
+  &&main.includes("pemutar resmi YouTube yang disematkan di halaman ARYANZZ")
+  &&main.includes("openOfficialPlayer(track)")
+  &&officialPlayer.includes("youtube-nocookie.com/embed/")
+  &&officialPlayer.includes("setMediaPlaybackRequiresUserGesture(true)"),
+  "YouTube Music catalogue entries must use a visible official embedded player inside ARYANZZ without external app handoff or autoplay.");
+assert.ok(main.includes("ARYANZZ memuat pemutar resmi di dalam aplikasi"),"Catalogue-only results must explain the in-app official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/browse"));
 assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
@@ -320,5 +323,24 @@ assert.ok(main.includes('track.provider.startsWith("Shazam Charts Indonesia")')
   "Enriched chart entries must still resolve exact metadata while retaining a chart preview during temporary search outages.");
 assert.ok(main.includes("!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()"),
   "Now Playing must display the source/preview label even when a separate license string is not provided.");
+
+
+assert.ok(manifest.includes(".InAppOfficialPlayerActivity") && manifest.includes('android:exported="false"'),
+  "The official provider WebView must be a non-exported in-app Activity.");
+assert.ok(main.includes("openProviderInApp(address, provider[0])")
+  &&main.includes("private void openOfficialPlayer(MusicTrack track)"),
+  "Provider searches and commercial tracks must route through ARYANZZ's in-app player.");
+assert.ok(officialPlayer.includes("isAllowedUrl") && officialPlayer.includes("allowedHost")
+  &&officialPlayer.includes("MIXED_CONTENT_NEVER_ALLOW")
+  &&officialPlayer.includes("setAllowFileAccess(false)")
+  &&officialPlayer.includes("setAllowContentAccess(false)"),
+  "The in-app provider player must enforce HTTPS host allowlists and WebView security settings.");
+assert.ok(officialPlayer.includes("onYouTubeWatch") || officialPlayer.includes("isYouTubeWatch"),
+  "YouTube watch links inside provider search must be converted to the official embedded player.");
+assert.ok(main.includes("addPersonalRecommendations") && main.includes("recommendationSeedArtist")
+  &&main.includes("loadRecommendations") &&main.includes("Berdasarkan riwayat dan favorit"),
+  "Home must show personalized recommendations derived from local listening history and favorites.");
+assert.ok(main.includes("Player.REPEAT_MODE_ONE") && main.includes('"↻1"'),
+  "Repeat controls must cycle through off, repeat-all and repeat-one.");
 
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
