@@ -799,19 +799,30 @@
     return null;
   }
   async function fetchYoutubeTrack(item,info,maxBytes,bar,progressText,progressMeta,label,base,span,speed,probeResult=null){
-    const resolvedInstance=String(probeResult?.resolvedInstance||item.instance||info.instance||"");
-    const resolved=probeResult?.resolvedUrl?browserHybridMediaUrl(probeResult.resolvedUrl,resolvedInstance):null;
-    const effectiveItem=resolved?{...item,url:resolved.href,instance:resolvedInstance}:item;
-    const direct=browserHybridMediaUrl(effectiveItem.url,effectiveItem.instance||info.instance);
+    let resolvedInstance=String(probeResult?.resolvedInstance||item.instance||info.instance||"");
+    let resolved=probeResult?.resolvedUrl?browserHybridMediaUrl(probeResult.resolvedUrl,resolvedInstance):null;
+    let effectiveItem=resolved?{...item,url:resolved.href,instance:resolvedInstance}:item;
+    let direct=browserHybridMediaUrl(effectiveItem.url,effectiveItem.instance||info.instance);
     if(!direct)throw new Error("Alamat stream "+label+" tidak lolos pemeriksaan keamanan.");
-    const target="/api/youtube/hybrid/file?url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-"+label)+"&instance="+encodeURIComponent(effectiveItem.instance||info.instance||"")+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video");
+    let transferTarget="/api/youtube/hybrid/file?url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-"+label)+"&instance="+encodeURIComponent(effectiveItem.instance||info.instance||"")+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video");
     let probedTotal=0;
     try{
-      const check=probeResult||await (async()=>{const probe=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(45000)});return probe.json().catch(()=>({}));})();
+      const check=probeResult||await (async()=>{const probe=await fetch(transferTarget+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(45000)});return probe.json().catch(()=>({}));})();
+      if(check.resolvedUrl){
+        resolvedInstance=String(check.resolvedInstance||resolvedInstance||"");
+        resolved=browserHybridMediaUrl(check.resolvedUrl,resolvedInstance);
+        if(!resolved)throw new Error("URL sumber yang diperbarui tidak lolos validasi keamanan.");
+        effectiveItem={...item,url:resolved.href,instance:resolvedInstance};
+        direct=resolved;
+        const params=new URLSearchParams(transferTarget.split("?")[1]||"");
+        params.set("url",resolved.href);
+        params.set("instance",resolvedInstance);
+        transferTarget="/api/youtube/hybrid/file?"+params.toString();
+      }
       const total=Number(check.totalBytes)||0;probedTotal=total;
       if(check.ok&&check.status===206&&total>0){
         if(total>maxBytes)throw new Error(label+" berukuran "+formatDownloadSize(total)+" dan melewati batas aman memori perangkat. Coba kualitas lebih rendah.");
-        try{return await fetchYoutubeTrackRanges(target,total,info,item,bar,progressText,progressMeta,label,base,span,speed);}
+        try{return await fetchYoutubeTrackRanges(transferTarget,total,info,effectiveItem,bar,progressText,progressMeta,label,base,span,speed);}
         catch(error){if(!/tidak mendukung Range/i.test(String(error.message||error)))throw error;}
       }
     }catch(error){
@@ -823,7 +834,7 @@
       if(!response.ok)throw new Error("HTTP "+response.status);
     }catch(error){
       browserError=error;
-      response=await fetchWithHeaderTimeout(target,{cache:"no-store"},45000);
+      response=await fetchWithHeaderTimeout(transferTarget,{cache:"no-store"},45000);
       if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(label+" tidak bisa diambil: "+(detail.error||browserError.message||"CORS"));}
     }
     const type=String(response.headers.get("content-type")||"").toLowerCase();
