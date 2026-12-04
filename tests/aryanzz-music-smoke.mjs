@@ -104,7 +104,7 @@ assert.ok(main.includes("ArchiveSource.search(\n                            fail
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes("WindowInsetsCompat.Type.systemBars()"));
-assert.ok(main.includes("Versi yang cocok belum ditemukan. Coba cari judulnya di tab Cari."));
+assert.ok(main.includes("Cover atau preview resmi belum ditemukan. Coba cari judulnya di tab Cari."));
 assert.ok(main.includes('"internet_archive"'));
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("https://archive.org/metadata/"));
