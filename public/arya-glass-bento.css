@@ -62,12 +62,12 @@ body:before{
 .release-item.current{border-color:rgba(101,222,216,.38)!important;background:linear-gradient(145deg,rgba(16,54,65,.72),rgba(10,24,39,.82))!important}
 .v6-download .field{border-color:rgba(192,214,255,.19)!important;background:rgba(6,13,25,.55)!important}
 .v6-download .primary{box-shadow:0 12px 28px rgba(38,123,214,.24),inset 0 1px rgba(255,255,255,.18)!important}
-#home .v674-download:before,#musicFinder:before,#allTools:before{
+#home .v674-download:before,.v6-download:before,#musicFinder:before,#allTools:before{
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
   background:linear-gradient(112deg,transparent 12%,rgba(255,255,255,.055) 43%,transparent 70%);
   transform:translateX(-110%);animation:aryaGlassSweep 12s ease-in-out infinite;
 }
-#home .v674-download>* ,#musicFinder>* ,#allTools>*{position:relative}
+#home .v674-download>* ,.v6-download>* ,#musicFinder>* ,#allTools>*{position:relative}
 #allTools .v674-tool-grid{
   display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;
   gap:12px!important;align-items:stretch;
@@ -146,7 +146,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 .ary-reveal.ary-visible{opacity:1;transform:translate3d(0,0,0) scale(1);will-change:auto}
 .ary-motion-ready .v89-welcome-mark{animation:aryaMarkFloat 6s ease-in-out infinite}
-.ary-motion-ready #home .v674-download{animation:aryaCardIn .65s cubic-bezier(.2,.75,.25,1) both}
+.ary-motion-ready #home .v674-download,.ary-motion-ready .v6-download{animation:aryaCardIn .65s cubic-bezier(.2,.75,.25,1) both}
 @keyframes aryaGlassSweep{0%,62%{transform:translateX(-110%)}78%,100%{transform:translateX(110%)}}
 @keyframes aryaMarkFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(2deg)}}
 @keyframes aryaCardIn{from{opacity:.72;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
@@ -167,7 +167,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   html{scroll-behavior:auto}
   body:before,body:after{display:none!important}
   .ary-reveal{opacity:1!important;transform:none!important;transition:none!important}
-  #home .v674-download:before,#musicFinder:before,#allTools:before{animation:none!important}
-  .ary-motion-ready .v89-welcome-mark,.ary-motion-ready #home .v674-download{animation:none!important}
+  #home .v674-download:before,.v6-download:before,#musicFinder:before,#allTools:before{animation:none!important}
+  .ary-motion-ready .v89-welcome-mark,.ary-motion-ready #home .v674-download,.ary-motion-ready .v6-download{animation:none!important}
   *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
