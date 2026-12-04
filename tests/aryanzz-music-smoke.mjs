@@ -280,4 +280,23 @@ assert.ok(worker.includes("aryanzz-(music|tube)-") && worker.includes("aryanzz-m
 assert.ok(worker.includes('method:isHead?"GET":request.method') && worker.includes('range="bytes=0-0"') && worker.includes("content-range"), "APK HEAD checks must safely probe GitHub release assets with a one-byte GET and validate the full file size.");
 assert.ok(worker.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE") && worker.includes("ARYANZZ_MUSIC_MIN_PUBLIC_VERSION") && worker.includes("taggedResponse.ok") && worker.includes("asset?.digest"), "Music public downloads require a product-specific release gate and SHA-256 metadata.");
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "true"') && wrangler.includes('ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"') && wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'), "Production and preview Music release gates must be separate.");
+const localImportStart = main.indexOf("private void addLocalAudio(");
+const localImportEnd = main.indexOf("private void showAddStreamDialog(", localImportStart);
+const localImport = main.slice(localImportStart, localImportEnd);
+assert.ok(main.includes("private final ExecutorService localAudioIo = Executors.newFixedThreadPool(2)"),
+  "Local audio metadata extraction must use a bounded background executor.");
+assert.ok(localImport.includes("localAudioIo.execute(() -> {")
+  && localImport.includes("retriever.setDataSource(appContext, uri)")
+  && !localImport.includes("retriever.setDataSource(this, uri)"),
+  "Local audio metadata and artwork extraction must stay off the Android main thread.");
+assert.ok(localImport.includes("picture.length <= 5 * 1024 * 1024"),
+  "Imported cover art must have a size limit.");
+assert.ok(main.includes("localAudioIo.shutdownNow()"),
+  "The local import executor must stop with the Activity lifecycle.");
+assert.ok(main.includes('item.setContentDescription("Lagu: " + track.title'),
+  "Track rows must expose full title, artist and source to accessibility services.");
+assert.ok(main.includes("searchResultsAutoScrolled")
+  && main.includes("scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect)"),
+  "The first online search results should scroll into view without losing the user's scroll position on later updates.");
+
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
