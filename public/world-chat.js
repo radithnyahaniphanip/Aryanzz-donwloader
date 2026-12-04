@@ -8,12 +8,42 @@ const sendButton=document.getElementById("worldChatSend");
 const refreshButton=document.getElementById("worldChatRefresh");
 const status=document.getElementById("worldChatStatus");
 const balanceLabel=document.getElementById("worldChatBalance");
+const connection=document.getElementById("worldChatConnection");
+const jumpButton=document.getElementById("worldChatJumpLatest");
+const charCount=document.getElementById("worldChatCharCount");
 if(!feed||!form||!input||!sendButton||!status||!balanceLabel)return;
 const known=new Set();
-let ownUserId="",poller=null,loading=false,sending=false,firstLoad=true;
+let ownUserId="",poller=null,loading=false,sending=false,firstLoad=true,unreadCount=0;
 const COST=5;
+const sendButtonLabel=sendButton.textContent||"Kirim pesan · 5 Credits";
 const MAX_VISIBLE_MESSAGES=100;
 function say(message,bad=false){status.textContent=String(message||"");status.classList.toggle("is-error",!!bad);}
+function setConnection(online){
+ if(connection){
+  connection.textContent=online?"TERHUBUNG":"TERPUTUS";
+  connection.classList.toggle("is-offline",!online);
+ }
+ const pulse=root.querySelector(".ary-world-chat-pulse");
+ if(pulse)pulse.classList.toggle("is-offline",!online);
+}
+function updateJumpButton(){
+ if(!jumpButton)return;
+ jumpButton.hidden=unreadCount<=0;
+ jumpButton.textContent="↓ "+unreadCount+" pesan baru";
+}
+function scrollToLatest(){
+ feed.scrollTop=feed.scrollHeight;
+ unreadCount=0;
+ updateJumpButton();
+}
+function updateComposerState(){
+ const length=input.value.length;
+ if(charCount){
+  charCount.textContent=length+"/500";
+  charCount.classList.toggle("is-near-limit",length>450);
+ }
+ if(!sending)sendButton.disabled=!input.value.trim();
+}
 function updateBalance(value){
  const balance=Number(value);
  if(!Number.isFinite(balance))return;
@@ -58,6 +88,8 @@ function appendMessage(message){
  article.append(avatar,body);
  const shouldFollow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<90;
  feed.append(article);
+ if(shouldFollow||firstLoad)scrollToLatest();
+ else{unreadCount+=1;updateJumpButton();}
  while(feed.querySelectorAll(".ary-world-chat-message").length>MAX_VISIBLE_MESSAGES){
   const oldest=feed.querySelector(".ary-world-chat-message");
   if(!oldest)break;
@@ -65,7 +97,6 @@ function appendMessage(message){
   if(oldId)known.delete(oldId);
   oldest.remove();
  }
- if(shouldFollow||firstLoad)feed.scrollTop=feed.scrollHeight;
 }
 async function request(method="GET",body){
  const response=await fetch("/api/ai/world-chat",{method,credentials:"same-origin",cache:"no-store",
@@ -83,6 +114,7 @@ async function load(){
  loading=true;
  try{
   const data=await request();
+  setConnection(true);
   ownUserId=String(data.ownUserId||ownUserId);
   for(const message of Array.isArray(data.messages)?data.messages:[])appendMessage(message);
   updateBalance(data.balance);
@@ -90,6 +122,7 @@ async function load(){
   firstLoad=false;
   if(data.messages?.length)say("Pesan diperbarui otomatis. Semua pengguna dapat ikut membalas.");
  }catch(error){
+  setConnection(!!error.status);
   if(error.status===401||error.status===403)say("Masuk ke akun ARYANZZ untuk menggunakan Obrolan Dunia.",true);
   else say(error.message||"Gagal memuat pesan.",true);
  }finally{loading=false;}
@@ -109,22 +142,47 @@ form.addEventListener("submit",async event=>{
  if(!message||sending)return;
  if(message.length>500){say("Pesan maksimal 500 karakter.",true);return;}
  sending=true;sendButton.disabled=true;input.disabled=true;
+ sendButton.textContent="Mengirim…";
  say("Mengirim pesan…");
  try{
   const data=await request("POST",{message});
+  setConnection(true);
   appendMessage(data.message);
   updateBalance(data.balance);
   input.value="";
+  input.style.height="54px";
   say("Pesan terkirim. 5 Credits digunakan.");
-  feed.scrollTop=feed.scrollHeight;
+  scrollToLatest();
  }catch(error){
+  setConnection(!!error.status);
   if(Number.isFinite(Number(error.balance)))updateBalance(error.balance);
   say(error.message||"Pesan gagal dikirim.",true);
  }finally{
-  sending=false;sendButton.disabled=false;input.disabled=false;input.focus();
+  sending=false;input.disabled=false;sendButton.textContent=sendButtonLabel;
+  updateComposerState();input.focus();
  }
 });
+input.addEventListener("input",()=>{
+ input.style.height="auto";
+ input.style.height=Math.min(140,Math.max(54,input.scrollHeight))+"px";
+ updateComposerState();
+});
+input.addEventListener("keydown",event=>{
+ if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+  event.preventDefault();
+  if(!sendButton.disabled)form.requestSubmit();
+ }
+});
+feed.addEventListener("scroll",()=>{
+ if(feed.scrollHeight-feed.clientHeight-feed.scrollTop<50&&unreadCount){
+  unreadCount=0;updateJumpButton();
+ }
+});
+jumpButton?.addEventListener("click",scrollToLatest);
 refreshButton?.addEventListener("click",()=>void load());
+updateComposerState();
+window.addEventListener("online",()=>void load());
+window.addEventListener("offline",()=>setConnection(false));
 const observer=new MutationObserver(()=>setPolling(panelVisible()));
 observer.observe(root,{attributes:true,attributeFilter:["class","hidden"]});
 document.addEventListener("visibilitychange",()=>setPolling(panelVisible()));
