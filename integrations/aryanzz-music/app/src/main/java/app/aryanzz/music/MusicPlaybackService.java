@@ -1,6 +1,8 @@
 package app.aryanzz.music;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
 
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
@@ -28,6 +30,11 @@ public final class MusicPlaybackService extends MediaSessionService {
                 .setReadTimeoutMs(20000);
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
         player = new ExoPlayer.Builder(this)
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(), true)
+                .setHandleAudioBecomingNoisy(true)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(upstream))
                 .build();
         audioSessionId = player.getAudioSessionId();
