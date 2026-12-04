@@ -84,7 +84,7 @@ if(audio&&!args.includes("--audio-format"))throw new Error("MP3 mode was not sel
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
     body:JSON.stringify({url:sourceUrl})
   });
-  assert.equal(infoResponse.status,200,await infoResponse.text());
+  assert.equal(infoResponse.status,200,await infoResponse.clone().text());
   const info=await infoResponse.json();
   assert.equal(info.ok,true);
   assert.equal(info.audioAvailable,true);
