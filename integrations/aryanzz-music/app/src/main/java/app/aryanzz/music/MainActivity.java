@@ -831,9 +831,12 @@ public final class MainActivity extends ComponentActivity {
             visualizerAnimations.add(pulse);
         }
         view.addView(visualizer);
-        if (!currentTrack.license.isEmpty()) {
-            String provider = currentTrack.provider.isEmpty() ? "Openverse" : currentTrack.provider;
-            TextView rights = text(provider + " · " + currentTrack.license, 10, MUTED, false);
+        if (!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()) {
+            String provider = currentTrack.provider.isEmpty()
+                    ? sourceLabel(currentTrack.source) : currentTrack.provider;
+            String rightsText = currentTrack.license.isEmpty()
+                    ? provider : provider + " · " + currentTrack.license;
+            TextView rights = text(rightsText, 10, MUTED, false);
             rights.setGravity(Gravity.CENTER);
             rights.setPadding(0, dp(3), 0, 0);
             view.addView(rights);
@@ -1096,7 +1099,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
-        if ("shazam_chart".equals(track.source)) {
+        boolean enrichedChart = "apple_catalog".equals(track.source)
+                && track.provider.startsWith("Shazam Charts Indonesia");
+        if ("shazam_chart".equals(track.source) || enrichedChart) {
             resolveShazamChartTrack(track);
         } else if (track.playableUrl().isEmpty()) {
             showTrackSourceInfo(track);
@@ -1140,6 +1145,11 @@ public final class MainActivity extends ComponentActivity {
                 selected = findSameTitleAppleTrack(chartTrack, appleMatches);
             } catch (Exception error) {
                 Log.w(TAG, "Apple Music artwork and preview lookup failed.", error);
+            }
+            if (selected == null && "apple_catalog".equals(chartTrack.source)
+                    && !chartTrack.playableUrl().isEmpty()) {
+                // Retain the chart-feed preview if the detail search is temporarily unavailable.
+                selected = chartTrack;
             }
             if (selected == null) {
                 try {
