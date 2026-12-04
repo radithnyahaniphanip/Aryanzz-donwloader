@@ -3466,7 +3466,7 @@ function socialNetworkPlan(selected=0){
       const data=await response.json().catch(()=>({}));
       if(response.ok&&data.ok){
         node.dataset.state="ok";
-        node.textContent="Backend aktif · "+(data.backend||"yt-dlp")+(data.engine?" · "+data.engine:"");
+        node.textContent="Backend terkonfigurasi · "+(data.backend||"yt-dlp")+(data.engine?" · "+data.engine:"");
       }else{
         node.dataset.state="warn";
         node.textContent="Backend terpasang tetapi belum siap. "+(data.message||data.error||"Coba lagi sebentar.")+" File media langsung tetap tersedia.";
