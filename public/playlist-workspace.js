@@ -139,9 +139,9 @@ function showMetadataFallback(sourceUrl,error){
  items.replaceChildren();next.hidden=true;
  const wrapper=element("div","ary-playlist-fallback");
  wrapper.append(element("b","","Daftar media belum tersedia dari penyedia."));
- wrapper.append(element("p","muted","Gunakan pemutar resmi tanpa API key, atau buka playlist langsung di platform asal. Format MP3/MP4 hanya muncul ketika file yang valid tersedia."));
+ wrapper.append(element("p","muted","Gunakan pemutar resmi yang disematkan di ARYANZZ. Format MP3/MP4 hanya muncul ketika file yang valid tersedia."));
  const offered=addOfficialPlayer(wrapper,sourceUrl);
- if(offered){
+ if(offered&&sourceOf(sourceUrl)!=="youtube"){
   const link=element("a","tag","Buka playlist di platform resmi");
   link.href=sourceUrl;link.target="_blank";link.rel="noopener noreferrer";wrapper.append(link);
  }
