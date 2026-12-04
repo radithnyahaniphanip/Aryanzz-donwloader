@@ -122,7 +122,7 @@ function openModeChooser(open){
 
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
 let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,xai:false,openrouter:false,dola:false,ensemble:false},accountProviders=["aryanzz"],ownerGatewayAccess=false,ownerExternalImages=false;
-const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoControls=$("aryAiVideoOptions");
+const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoStyle=$("aryAiVideoStyle"),videoControls=$("aryAiVideoOptions");
 const hasCredits=()=>credits>0;
 const videoPriceMap={low:20,medium:24,high:28,extreme:32,"hard-extreme":40,"ultra-extreme":44,"astra-max":60};
 function videoRequestedDuration(text){
@@ -145,6 +145,21 @@ const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|a
 const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
 const genericVideoIntent=text=>/^(?:(?:tolong|coba|please|aku mau|aku ingin|saya mau)\s+)*(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|create)\s+(?:sebuah\s+)?video(?:\s+(?:dong|ya|aja|gratis|free|untukku|durasi|selama|\d{1,3}\s*(?:detik|menit|seconds?|minutes?|secs?)|(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)))*[.!?]*$/i.test(String(text||"").trim());
 const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text)||genericVideoIntent(text);
+const VIDEO_STYLE_GUIDES=Object.freeze({
+ "2d":"2D animated film, hand-drawn line art, clean cel shading, expressive character poses, layered backgrounds, consistent character design and smooth frame-to-frame motion.",
+ "3d":"High-quality 3D animated film, detailed modeled characters and environments, believable rigged motion, physically based materials, expressive animation and cinematic lighting.",
+ anime:"Original anime-inspired animation, expressive faces, dynamic composition, carefully painted backgrounds and consistent character design.",
+ horror:"Cinematic horror animation, eerie atmosphere, suspenseful pacing, controlled shadows, unsettling environment details and deliberate camera movement; avoid gratuitous gore.",
+ game:"Premium video-game cinematic trailer, detailed 3D environment, dramatic camera movement, real-time game-engine visual language and strong visual storytelling.",
+ stopmotion:"Stop-motion clay and puppet animation, tactile handmade textures, miniature sets, deliberate frame-by-frame motion and consistent character proportions.",
+ pixel:"Pixel-art animation, crisp sprite silhouettes, limited coherent color palette, readable movement and consistent pixel scale.",
+ cinematic:"Cinematic live-action visual treatment, natural movement, detailed lighting, lens depth and polished film composition."
+});
+function videoStylePrompt(text){
+ const style=String(videoStyle?.value||"auto");
+ const guide=VIDEO_STYLE_GUIDES[style];
+ return (guide?"Visual style direction: "+guide+" Preserve the user's subject, action and setting. ":"")+String(text||"").trim();
+}
 const videoEffortNow=()=>effortChoice.value||"auto";
 const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequestedDuration(prompt.value)/5);
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
@@ -280,7 +295,9 @@ function buildChoices(){
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
  const videoOpt=mode.querySelector('option[value="video"]');
- if(videoOpt){videoOpt.disabled=false;videoOpt.textContent=localVisualOnly?"🎬 Buat video lokal":videoEnabled?"🎬 Buat video":"🎬 Video AI · perlu aktivasi";}
+ if(videoOpt){videoOpt.disabled=!videoEnabled&&!localVisualOnly;videoOpt.textContent=localVisualOnly?"🎬 Video lokal · gaya terbatas":videoEnabled?"🎬 Buat video AI · 2D/3D":"🎬 Video AI · perlu aktivasi";}
+ const videoModeButton=modeMenu?.querySelector('[data-ai-mode="video"]');
+ if(videoModeButton){videoModeButton.disabled=!videoEnabled&&!localVisualOnly;videoModeButton.title=videoModeButton.disabled?"Generator video belum diaktifkan oleh Owner.":"";}
  const voiceOpt=mode.querySelector('option[value="voice"]');
  if(voiceOpt){voiceOpt.disabled=false;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ MP3 Voice · perlu aktivasi";}
  const musicOpt=mode.querySelector('option[value="music"]');
@@ -447,12 +464,13 @@ function updateCost(){
  const nativeMime=nativeMediaMime(localMedia);
  const cost=localMedia?(localMedia.kind==="video"?15:nativeMime?5:0):
   referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
-  video?((localVisualOnly||freeVisualIntent(text))?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
+  video?((localVisualOnly||!videoEnabled)&&freeVisualIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||freeVisualIntent(text));
+ const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||!videoEnabled)&&freeVisualIntent(text);
+ const videoUnavailable=video&&!videoEnabled&&!localVisualOnly;
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=cost;
- $("aryAiCost").textContent=freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":freeSound?"0 Credits · MP3 sintetis":formulaPoster?"Gambar rumus PNG · "+displayedCost+" Credits":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
+ $("aryAiCost").textContent=videoUnavailable?"Generator video belum aktif":freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":video&&(localVisualOnly||!videoEnabled)?"Video lokal terbatas · 0 Credits":freeSound?"0 Credits · MP3 sintetis":formulaPoster?"Gambar rumus PNG · "+displayedCost+" Credits":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
  $("aryAiSend").title="Proses ("+displayedCost+" Credits)";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Shiro ARYANZZ";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
@@ -1242,12 +1260,12 @@ function videoContinuityPrompt(text,index,total){
   "Use realistic motion, no text, no transitions to unrelated scenes.";
 }
 async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
- const duration=videoRequestedDuration(text),count=Math.ceil(duration/20);
+ const duration=videoRequestedDuration(text),count=Math.ceil(duration/20),styledText=videoStylePrompt(text);
  let targetThread=requestedThread;const clips=[];
  for(let i=0;i<count;i++){
   const seconds=Math.min(20,duration-i*20);
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
-  const part=await post("video",{prompt:videoContinuityPrompt(text,i,count),
+  const part=await post("video",{prompt:videoContinuityPrompt(styledText,i,count),
    threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"cloudflare"});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
@@ -1377,21 +1395,20 @@ async function send(){
   offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
  }
  if(video&&(videoRequestedDuration(text)>120||videoRequestedDuration(text)<1||!Number.isInteger(videoRequestedDuration(text)))){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
- if(video&&(localVisualOnly||freeMediaIntent(text))&&!freeVisualIntent(text)){
-  messages.querySelector(".ary-ai-empty")?.remove();
-  addMessage("user",text);
-  addMessage("assistant","Aku memahami kamu ingin membuat video. Mesin lokal saat ini bisa merender pemandangan alam atau bentuk 3D abstrak, tetapi belum bisa menghasilkan semua karakter dan adegan realistis. Pilih salah satu konsep tersebut atau ubah deskripsi adegannya. Tidak ada kredit dipotong.");
-  prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));note("Pilih konsep video yang didukung.");followLiveEdge(true);return;
- }
- if(video&&!attachment&&!file&&!localMedia&&freeVisualIntent(text)){
+ const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text));
+ if(useLocalVideo){
+  if(!freeVisualIntent(text)){
+   note("Mode video tanpa kredit hanya mendukung pemandangan alam atau bentuk 3D abstrak. Untuk animasi karakter, horor, anime, atau trailer game, gunakan generator video AI yang aktif.",true);
+   return;
+  }
   if(document.activeElement===prompt)prompt.blur();
   followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
   addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
   offerCreativeFallback("video",text,"",viewVersion,true);return;
  }
- if(video&&(!videoEnabled||credits<videoCostNow())){
-  note("Video generatif premium memerlukan kredit dan penyedia aktif. Alternatif gratis mendukung animasi pemandangan 1–120 detik.",true);
-  offerCreativeFallback("video",text,"",viewVersion);return;
+ if(video&&credits<videoCostNow()){
+  note("Credits tidak cukup untuk generator video AI. Tambah Credits atau gunakan mode video lokal dengan gaya yang didukung.",true);
+  return;
  }
  // Credits and model restrictions are validated on the server for all accounts.
  const requestedView=viewVersion,requestedThread=threadId;
@@ -1483,7 +1500,9 @@ async function send(){
    await generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio:aspectRatio});
   }else if(video){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
-   const data=await post("video",{prompt:text,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
+   const styledPrompt=videoStylePrompt(text);
+   if(styledPrompt.length>1200){note("Deskripsi video maksimal 1.200 karakter termasuk arahan gaya visual.",true);return;}
+   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
