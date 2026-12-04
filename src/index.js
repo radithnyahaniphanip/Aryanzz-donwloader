@@ -520,7 +520,7 @@ async function platformMediaInfo(request,env){
     if(!response)return json({ok:false,error:"Backend yt-dlp + FFmpeg tidak dapat dijangkau."},502);
     const data=await response.json().catch(()=>({}));
     if(!response.ok)return json({ok:false,error:String(data.error||"Backend gagal memeriksa tautan media.").slice(0,300)},response.status);
-    const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,240,360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
+    const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
     const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
     const makeDownloadUrl=(mode,height=0)=>{
       const target=new URL("/api/download",request.url);
@@ -536,7 +536,7 @@ async function platformMediaInfo(request,env){
     return json({
       ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
       duration:Number(data.duration)||null,thumbnail:typeof data.thumbnail==="string"?data.thumbnail:null,
-      webpage_url:parsed.href,type:audioAvailable?"video":"video",providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",
+      webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",
       providerReady:heights.length>0||audioAvailable,serverMp4Heights:heights,serverMp3Available:audioAvailable,
       formats,message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
     });
