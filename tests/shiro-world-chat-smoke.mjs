@@ -91,10 +91,15 @@ assert.ok(studio.includes("recordShiroProfileViolation")&&studio.includes("SHIRO
 assert.ok(browser.includes("autoApplyShiroAvatar")&&browser.includes('post("profile/avatar-check"'),"A requested Shiro avatar must be applied automatically only after moderation.");
 assert.ok(browser.includes("profileModeration.blocked"),"Muted Shiro access must be disabled in the client.");
 assert.ok(worldBrowser.includes('fetch("/api/ai/world-chat"')&&worldBrowser.includes("setInterval"),"World Chat must refresh new messages automatically.");
+assert.ok(worldBrowser.includes("worldChatJumpLatest")&&worldBrowser.includes("unreadCount"),"World Chat must offer a jump-to-latest control when new messages arrive off-screen.");
+assert.ok(worldBrowser.includes("worldChatConnection")&&worldBrowser.includes("setConnection(true)"),"World Chat must show a real connection state from API responses.");
+assert.ok(worldBrowser.includes('event.key==="Enter"&&!event.shiftKey')&&worldBrowser.includes("updateComposerState()"),"World Chat composer must support Enter-to-send and a live character counter.");
 assert.ok(worldBrowser.includes("MAX_VISIBLE_MESSAGES=100")&&worldBrowser.includes("known.delete(oldId)"),"World Chat must bound its DOM feed and deduplication memory.");
 assert.ok(worldBrowser.includes("const shouldPoll=!!active&&!document.hidden"),"World Chat polling must stop when the app is backgrounded.");
 assert.ok(html.includes('data-panel="worldChat"')&&html.includes('id="worldChat"')&&html.includes('/world-chat.js'),"World Chat must be available from Tools and loaded.");
 assert.ok(css.includes("gap:20px")&&css.includes("min-height:54px")&&css.includes(".ary-world-chat[hidden]"),"Chat spacing and hidden panel styling must be present.");
 assert.ok(html.includes("ary-world-chat-gamebar")&&html.includes("GLOBAL LOBBY")&&html.includes("WORLD FEED"),"World Chat must expose its global game-style lobby and message feed.");
+assert.ok(html.includes('id="worldChatJumpLatest"')&&html.includes('id="worldChatConnection"')&&html.includes('id="worldChatCharCount"'),"World Chat must include the unread, connection and composer status controls.");
 assert.ok(css.includes("aryWorldLobbyPulse")&&css.includes("aryWorldMessageIn")&&css.includes("@media(prefers-reduced-motion:reduce)"),"World Chat animations must be subtle and respect reduced-motion preferences.");
+assert.ok(css.includes(".ary-world-chat-jump")&&css.includes(".ary-world-chat-connection.is-offline")&&css.includes(".ary-world-chat-compose-meta"),"World Chat must style unread, offline and composer states.");
 console.log("PASS Shiro profile moderation escalation, avatar safety gate, 5-credit world chat and responsive chat UI.");
