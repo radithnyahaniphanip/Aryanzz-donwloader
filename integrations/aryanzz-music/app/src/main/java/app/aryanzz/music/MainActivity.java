@@ -381,7 +381,7 @@ public final class MainActivity extends ComponentActivity {
         GradientDrawable heroBackground = gradient(Color.rgb(73, 52, 45), Color.rgb(32, 29, 27), 24);
         heroBackground.setStroke(dp(1), Color.rgb(91, 68, 58));
         hero.setBackground(heroBackground);
-        TextView welcome = text("YOUR SOUND, YOUR SPACE", 10, Color.rgb(230, 185, 166), true);
+        TextView welcome = text("WELCOME TO ARYANZZ MUSIC", 10, Color.rgb(230, 185, 166), true);
         welcome.setLetterSpacing(0.16f);
         hero.addView(welcome);
         TextView headline = serifText("Dengarkan musik.\nTemukan favoritmu.", 27, TEXT, false);
