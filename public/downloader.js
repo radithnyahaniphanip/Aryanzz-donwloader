@@ -2562,7 +2562,9 @@ function socialNetworkPlan(selected=0){
           }else{
             feedback.classList.add("warning");
             feedback.textContent=selectedPlatform==="spotify"
-              ?"Spotify dapat diputar melalui pemutar resminya, tetapi tidak menyediakan file MP3 unduhan. Gunakan pemutar resmi di bawah."
+              ?"Spotify dapat diputar melalui pemutar resminya, tetapi tidak menyediakan file MP3 unduhan."
+              :selectedPlatform==="youtube"
+              ?"YouTube diputar melalui pemutar resmi. ARYANZZ tidak mengubah stream YouTube menjadi file MP3."
               :"Sumber ini belum menyediakan file MP3 publik yang dapat diverifikasi. Pemutar resmi tetap dapat digunakan jika tersedia.";
           }
           audioCard.append(feedback);
