@@ -26,7 +26,7 @@ const signedFormats=["sig-a","sig-b","sig-c"].map(sig=>({
 assert.equal(workerDedupe(signedFormats).length,3,"Worker must preserve distinct signed Googlevideo URLs");
 assert.equal(browserDedupe(signedFormats).length,3,"Browser refresh must preserve distinct signed Googlevideo URLs");
 
-// Exercise the actual Worker endpoint: the initial InnerTube/googlevideo URL
+// Exercise the actual Worker endpoint in CI: the initial InnerTube/googlevideo URL
 // returns 403, then the Worker re-resolves the same video and uses a verified
 // same-quality Piped stream. Repeat for audio so MP3 conversion can consume it.
 const videoId="abcdefghijk";
