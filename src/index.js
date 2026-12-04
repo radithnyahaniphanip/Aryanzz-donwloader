@@ -515,9 +515,14 @@ async function platformMediaInfo(request,env){
     const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?90000:120000);
     if(!response)return json({ok:false,error:"Backend yt-dlp + FFmpeg tidak dapat dijangkau."},502);
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)return json({ok:false,error:String(data.error||"Backend gagal memeriksa tautan media.").slice(0,300)},response.status);
+    if(!response.ok){
+      if(key==="aio")return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+      return json({ok:false,error:String(data.error||"Backend gagal memeriksa tautan media.").slice(0,300)},response.status);
+    }
     const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
     const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
+    if(!heights.length&&!audioAvailable&&key==="aio")
+      return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
     const makeDownloadUrl=(mode,height=0)=>{
       const target=new URL("/api/download",request.url);
       target.searchParams.set("url",parsed.href);target.searchParams.set("mode",mode);
