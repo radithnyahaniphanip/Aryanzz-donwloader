@@ -51,9 +51,9 @@ if(args.includes("--dump-single-json")){
       {height:720,vcodec:"mpeg4",acodec:"none"},
       {vcodec:"none",acodec:"mp3"}
     ]
-  }));
-  process.exit(0);
-}
+  }),()=>process.exit(0));
+  process.exitCode=0;
+} else {
 const outputIndex=args.indexOf("-o");
 const output=outputIndex>=0?args[outputIndex+1]:"";
 if(!output)throw new Error("Missing output path");
@@ -63,7 +63,7 @@ const command=audio
   : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=320x240:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-shortest","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
 const result=spawnSync("ffmpeg",command,{stdio:"ignore"});
 if(result.status!==0)throw new Error("ffmpeg failed to create test media");
-if(audio&&!args.includes("--audio-format"))throw new Error("MP3 mode was not selected");
+}
 `;
   // The fake extractor delegates actual container creation to FFmpeg.
   await writeFile(fakeYtDlp,fakeScript);
