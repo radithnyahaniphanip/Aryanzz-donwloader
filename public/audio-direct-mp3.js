@@ -16,7 +16,7 @@ function publicAudioUrl(raw){
     /\/(?:login|signin|oauth|account|settings)\b/i.test(u.pathname))return null;
   return u.href;
 }
-function canDownload(raw){return !!(videoId(raw)||publicAudioUrl(raw))}
+function canDownload(raw){return !!publicAudioUrl(raw)}
 
 function videoId(raw){
   let u;try{u=new URL(raw)}catch{return null}
@@ -402,7 +402,7 @@ function trustedPreviewUrl(raw){
  let url;try{url=new URL(String(raw||""),location.origin)}catch{return null}
  if(url.origin!==location.origin)return null;
  if(url.pathname==="/api/social-file")return url.href;
- if(/^\/api\/scrapr\/(?:youtube|public)\/audio\/jobs\/[a-f0-9-]{36}\/file$/.test(url.pathname))return url.href;
+ if(/^\/api\/public source\/(?:youtube|public)\/audio\/jobs\/[a-f0-9-]{36}\/file$/.test(url.pathname))return url.href;
  return null;
 }
 function officialEmbedUrl(raw){
