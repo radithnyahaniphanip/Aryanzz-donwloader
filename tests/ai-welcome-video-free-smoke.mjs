@@ -104,6 +104,14 @@ assert.ok(ui.includes("duration:videoRequestedDuration(text)")&&ui.includes("vid
 assert.ok(html.includes('id="aryAiVideoDuration"')&&html.includes('id="aryAiVideoRatio"')&&html.includes('id="aryAiVideoStyle"'));
 assert.ok(server.includes('localVisualOnly:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"'),
  "Status API must tell the browser whether it is in local-only mode.");
+assert.ok(ui.includes("function isVideoReferenceRequest(text)")&&ui.includes("function videoPromptFromReference(request,analysis)"),
+ "Shiro must recognize an uploaded video reference and prepare an original render prompt from sampled frames.");
+assert.ok(ui.includes("videoReferenceIntent?15+videoCostNow():15")&&ui.includes("15+videoCostNow()"),
+ "Reference video must disclose and pre-check both frame-analysis and MP4-render credits.");
+assert.ok(ui.includes('post("vision",{images:samples.frames.map(x=>x.image),message:question,threadId:requestedThread})')&&ui.includes('post("video",{prompt:renderPrompt'),
+ "Reference video generation must analyze sampled frames first and only then request a real MP4 render.");
+assert.ok(ui.includes("Do not recreate the reference shot-for-shot"),
+ "Reference rendering must create a distinct original scene rather than copying the source video.");
 assert.ok(ui.includes("function videoStylePrompt(text)")&&ui.includes("VIDEO_STYLE_GUIDES"),
  "Shiro must turn the selected 2D/3D/anime/horror/game style into actual generation instructions.");
 assert.ok(ui.includes("const styledPrompt=videoStylePrompt(text)")&&ui.includes("prompt:styledPrompt")&&ui.includes("videoContinuityPrompt(styledText"),
