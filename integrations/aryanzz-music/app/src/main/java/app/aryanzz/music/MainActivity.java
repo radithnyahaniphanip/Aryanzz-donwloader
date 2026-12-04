@@ -334,14 +334,17 @@ public final class MainActivity extends ComponentActivity {
         nowTime = null;
         nowDuration = null;
         nowPlayButton = null;
+        View pageContent;
         switch (target) {
-            case "search": pageHost.addView(buildSearchPage()); break;
-            case "library": pageHost.addView(buildLibraryPage()); break;
-            case "playlists": pageHost.addView(buildPlaylistsPage()); break;
-            case "settings": pageHost.addView(buildSettingsPage()); break;
-            case "now": pageHost.addView(buildNowPlayingPage()); main.post(progressTick); break;
-            default: page = "home"; pageHost.addView(buildHomePage()); break;
+            case "search": pageContent = buildSearchPage(); break;
+            case "library": pageContent = buildLibraryPage(); break;
+            case "playlists": pageContent = buildPlaylistsPage(); break;
+            case "settings": pageContent = buildSettingsPage(); break;
+            case "now": pageContent = buildNowPlayingPage(); break;
+            default: page = "home"; pageContent = buildHomePage(); break;
         }
+        pageHost.addView(pageContent);
+        animateEntrance(pageContent, 0);
         updateNavigation();
         updateMiniPlayer();
         if ("now".equals(page) || (controller != null && controller.isPlaying())) {
@@ -1099,6 +1102,7 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(-1, -2);
             itemParams.setMargins(0, dp(6), 0, 0);
             target.addView(item, itemParams);
+            if (i < 8) animateEntrance(item, Math.min(i * 32, 160));
         }
     }
 
@@ -1826,7 +1830,19 @@ public final class MainActivity extends ComponentActivity {
         }
         if (miniPlayer == null) return;
         boolean show = currentTrack != null && !"now".equals(page);
-        miniPlayer.setVisibility(show ? LinearLayout.VISIBLE : LinearLayout.GONE);
+        if (show && miniPlayer.getVisibility() != LinearLayout.VISIBLE) {
+            miniPlayer.animate().cancel();
+            miniPlayer.setAlpha(0f);
+            miniPlayer.setTranslationY(dp(12));
+            miniPlayer.setVisibility(LinearLayout.VISIBLE);
+            miniPlayer.animate().alpha(1f).translationY(0f).setDuration(220)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        } else if (!show && miniPlayer.getVisibility() != LinearLayout.GONE) {
+            miniPlayer.animate().cancel();
+            miniPlayer.setVisibility(LinearLayout.GONE);
+            miniPlayer.setAlpha(1f);
+            miniPlayer.setTranslationY(0f);
+        }
         if (currentTrack != null) {
             miniTitle.setText(currentTrack.title);
             miniArtist.setText(currentTrack.artist);
@@ -1834,6 +1850,18 @@ public final class MainActivity extends ComponentActivity {
             if (miniArtView != null) loadArtwork(miniArtView, currentTrack.artworkUrl);
         }
         updateMiniPlayerProgress();
+    }
+
+    private void animateEntrance(View view, int delayMs) {
+        if (view == null) return;
+        view.animate().cancel();
+        view.setAlpha(0f);
+        view.setTranslationY(dp(10));
+        view.animate().alpha(1f).translationY(0f)
+                .setStartDelay(Math.max(0, Math.min(180, delayMs)))
+                .setDuration(230)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
     }
 
     private boolean durationCompatible(MusicTrack original, MusicTrack candidate) {
