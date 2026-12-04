@@ -95,7 +95,7 @@ if(audio&&!args.includes("--audio-format"))throw new Error("MP3 mode was not sel
   });
   assert.equal(mp3Response.status,200,await mp3Response.clone().text());
   assert.match(mp3Response.headers.get("content-type")||"",/audio\/mpeg/i);
-  assert.match(mp3Response.headers.get("content-disposition")||/\.mp3/i,/\.mp3/i);
+  assert.match(String(mp3Response.headers.get("content-disposition")||""),/\.mp3/i);
   await writeFile(outputMp3,new Uint8Array(await mp3Response.arrayBuffer()));
   assert.ok((await readFile(outputMp3)).length>1000,"MP3 output must contain real audio bytes");
   assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
@@ -105,7 +105,7 @@ if(audio&&!args.includes("--audio-format"))throw new Error("MP3 mode was not sel
   });
   assert.equal(mp4Response.status,200,await mp4Response.clone().text());
   assert.match(mp4Response.headers.get("content-type")||"",/video\/mp4/i);
-  assert.match(mp4Response.headers.get("content-disposition")||/\.mp4/i,/\.mp4/i);
+  assert.match(String(mp4Response.headers.get("content-disposition")||""),/\.mp4/i);
   await writeFile(outputMp4,new Uint8Array(await mp4Response.arrayBuffer()));
   assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes");
   assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe");
