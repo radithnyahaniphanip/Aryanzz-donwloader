@@ -4107,9 +4107,12 @@ async function hybridFetchMediaStream(stream,trustedInstance,range,probe){
       current=next;
     }
     lastStatus=response?.status||0;
-    if(response&&[200,206].includes(response.status)&&response.body)return {response,current,lastStatus,lastError:""};
+    const responseType=String(response?.headers?.get("content-type")||"").toLowerCase();
+    const nonMedia=responseType.startsWith("text/")||responseType.includes("application/json")||responseType.includes("application/xml");
+    if(response&&[200,206].includes(response.status)&&response.body&&!nonMedia)return {response,current,lastStatus,lastError:""};
+    if(nonMedia){lastError="Provider mengirim halaman teks/JSON, bukan byte media.";lastStatus=502;}
     if(response?.body)await response.body.cancel().catch(()=>{});
-    if(response&&![403,404,410,429,500,502,503,504].includes(response.status))break;
+    if(response&&![403,404,410,429,500,502,503,504].includes(response.status)&&!nonMedia)break;
   }
   return {response,current,lastStatus,lastError};
 }
