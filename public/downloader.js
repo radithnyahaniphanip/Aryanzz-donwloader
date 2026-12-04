@@ -3039,7 +3039,7 @@ function socialNetworkPlan(selected=0){
       // The actual extension remains source-defined (MP3, M4A, Opus, etc.).
       if(requestedMediaMode)mode.value=requestedMediaMode;
       const hasProviderDownloadFormats=Array.isArray(info.formats)&&info.formats.some(item=>item?.downloadUrl);
-      if(info.providerName==="Hybrid"||hasProviderDownloadFormats){
+      if(info.providerName==="Hybrid"||info.providerName==="Self-hosted yt-dlp"||hasProviderDownloadFormats){
         const videoOption=mode.querySelector('option[value="video"]');
         const audioOption=mode.querySelector('option[value="audio"]');
         const hasVideo=isYouTube?(serverMp4Heights.length>0||youtubeRestoredMp4Formats(info).some(item=>!youtubeRequiresLocalMux(item)||youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4)))
