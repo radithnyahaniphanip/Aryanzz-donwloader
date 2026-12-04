@@ -5,8 +5,7 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const pages=[
   "public/index.html","public/download-mp3.html","public/download-video.html",
   "public/download-gambar.html","public/panduan.html","public/youtube-app.html",
-  "public/aryanzz-music-privacy.html","public/aryanzz-tube-privacy.html",
-  "public/emote-studio.html","public/stage1-tools-panel.html"
+  "public/aryanzz-music-privacy.html","public/aryanzz-tube-privacy.html"
 ];
 for(const path of pages){
   const html=read(path);
