@@ -87,6 +87,10 @@ assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
+assert.ok(main.includes("BUKA YOUTUBE MUSIC RESMI")
+  &&main.includes("BUKA APPLE MUSIC RESMI")
+  &&main.includes("PREVIEW 30 DETIK · FULL DI APPLE MUSIC"),
+  "Catalogue-only commercial tracks must clearly offer official provider playback while Apple previews are labelled as 30 seconds.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
