@@ -1168,10 +1168,11 @@ try{
   assert.equal((await externalStatus.json()).ok,true);
   const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),backendEnv);
   const healthData=await health.json();
-  assert.equal(healthData.platformBackend,"public-free-community-api");
-  assert.equal(healthData.selfHostedDownloader,false);
+  assert.equal(healthData.platformBackend,"self-hosted-yt-dlp-ffmpeg");
+  assert.equal(healthData.selfHostedDownloader,true);
+  assert.equal(healthData.platformBackendConfigured,true);
   assert.equal(healthData.platformExtraction,true);
-  console.log("✔ V73.7 health confirms free public extraction without a self-hosted server");
+  console.log("✔ Worker health reports the configured yt-dlp + FFmpeg downloader backend");
 }finally{globalThis.fetch=originalFallbackFetch;}
 
 const originalEnterpriseFetch=globalThis.fetch;
