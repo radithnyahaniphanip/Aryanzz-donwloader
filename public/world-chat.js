@@ -12,6 +12,7 @@ if(!feed||!form||!input||!sendButton||!status||!balanceLabel)return;
 const known=new Set();
 let ownUserId="",poller=null,loading=false,sending=false,firstLoad=true;
 const COST=5;
+const MAX_VISIBLE_MESSAGES=100;
 function say(message,bad=false){status.textContent=String(message||"");status.classList.toggle("is-error",!!bad);}
 function updateBalance(value){
  const balance=Number(value);
@@ -57,6 +58,13 @@ function appendMessage(message){
  article.append(avatar,body);
  const shouldFollow=feed.scrollHeight-feed.clientHeight-feed.scrollTop<90;
  feed.append(article);
+ while(feed.querySelectorAll(".ary-world-chat-message").length>MAX_VISIBLE_MESSAGES){
+  const oldest=feed.querySelector(".ary-world-chat-message");
+  if(!oldest)break;
+  const oldId=String(oldest.dataset.messageId||"");
+  if(oldId)known.delete(oldId);
+  oldest.remove();
+ }
  if(shouldFollow||firstLoad)feed.scrollTop=feed.scrollHeight;
 }
 async function request(method="GET",body){
@@ -87,8 +95,9 @@ async function load(){
  }finally{loading=false;}
 }
 function setPolling(active){
- if(active&&!poller){void load();poller=setInterval(()=>void load(),4000);}
- else if(!active&&poller){clearInterval(poller);poller=null;}
+ const shouldPoll=!!active&&!document.hidden;
+ if(shouldPoll&&!poller){void load();poller=setInterval(()=>void load(),4000);}
+ else if(!shouldPoll&&poller){clearInterval(poller);poller=null;}
 }
 function panelVisible(){
  if(root.hidden)return false;

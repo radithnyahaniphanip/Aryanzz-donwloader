@@ -87,6 +87,10 @@ assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
+assert.ok(main.includes("BUKA YOUTUBE MUSIC RESMI")
+  &&main.includes("BUKA APPLE MUSIC RESMI")
+  &&main.includes("PREVIEW 30 DETIK · FULL DI APPLE MUSIC"),
+  "Catalogue-only commercial tracks must clearly offer official provider playback while Apple previews are labelled as 30 seconds.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
@@ -106,8 +110,12 @@ assert.ok(archive.includes('!normalized.contains("/by-nc")'));
 assert.ok(archive.includes("archive.org/download/"));
 assert.ok(archive.includes("choosePlayableFile"));
 assert.ok(main.includes("AppleMusicSource.search"));
-assert.ok(apple.includes('item.optString("previewUrl", "")')&&apple.includes("Apple Music preview")&&apple.includes("30000L"),
- "Apple Music preview URLs must be played inside ARYANZZ when available, with a 30-second preview duration");
+assert.ok(apple.includes('item.optString("previewUrl", "")')&&apple.includes("Apple Music preview")&&apple.includes("30 detik"),
+ "Apple Music preview URLs must be played inside ARYANZZ when supplied by Apple.");
+assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
+ "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
+assert.ok(main.includes('dialog.setPositiveButton("Buka layanan resmi"')&&main.includes("openExternalUrl(track.sourceUrl)"),
+ "Catalogue-only songs must provide an official provider handoff for full playback under the user's provider account.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
 assert.ok(main.includes("activityDestroyed"));
@@ -159,30 +167,52 @@ assert.ok(main.includes("publishTrending"));
 assert.ok(main.includes("publishSearchResults"));
 assert.ok(main.includes("lagu populer Indonesia"));
 assert.ok(main.includes("handleYouTubePlaybackFallback"));
+const fallbackHandler = main.slice(main.indexOf("private void handleYouTubePlaybackFallback"), main.indexOf("private MusicTrack findSameTitleAudiusTrack"));
+assert.ok(fallbackHandler.includes("activityDestroyed || isFinishing() || isDestroyed()"), "Playback fallback must not update a destroyed Activity.");
+assert.ok(fallbackHandler.includes("RejectedExecutionException"), "Playback fallback must handle executor shutdown races without crashing.");
 assert.ok(main.includes("findSameTitleAudiusTrack"));
+assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)"), "Interactive catalogue searches need their own bounded executor so they are not queued behind trending requests.");
+assert.ok(main.includes("private final List<Future<?>> searchTasks = new ArrayList<>()"), "Search requests must be tracked so stale work can be cancelled.");
+assert.ok(main.includes("cancelSearchTasks();") && main.includes("searchTasks.add(searchIo.submit("), "Starting a new search must cancel previous provider requests.");
+assert.ok(main.includes("final String sourceFilter = openverseSourceFilter"), "Each search must use the source filter captured when it started.");
+assert.ok(main.includes("refreshCurrentPagePreservingScroll()"), "Incremental provider results must not reset the user's scroll position.");
+assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"), "Asynchronous UI callbacks must not update a destroyed Activity.");
+assert.ok(main.includes("playbackFallbackAttempted.remove(track.key())"), "A deliberate manual retry must be allowed after an earlier playback fallback attempt.");
+assert.ok(main.includes("searchIo.shutdownNow()"), "Search executor must stop with the Activity lifecycle.");
 assert.ok(main.includes("normalizeTrackTitle"));
 assert.ok(main.includes('sourceLabel(fallback.source)'));
 assert.ok(main.includes("Memutar versi yang cocok dari "));
 assert.ok(main.includes("Info sumber katalog"));
+assert.ok(main.includes('details.append("\\nLisensi: ").append(track.license)'), "Track source details must expose the supplied license.");
+assert.ok(main.includes('details.append("\\nAtribusi: ").append(track.attribution)'), "Track source details must expose required attribution.");
+assert.ok(main.includes('details.append("\\nTautan lisensi: ").append(track.licenseUrl)'), "Track source details must expose the license URL.");
+assert.ok(main.includes("ARYANZZ mempertahankan informasi lisensi dan atribusi"), "Copyright messaging must distinguish catalogue metadata from ownership.");
+assert.ok(main.includes("Tautan sumber: "), "Source reference URL must remain visible for provenance.");
+assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."), "Catalogue-only tracks must be clearly distinguished from playable audio.");
 assert.ok(main.includes("showTrackSourceInfo"));
 assert.ok(main.includes("ⓘ Info"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
-assert.ok(!main.includes("openTrackSource("),"Tapping an unplayable song must not launch YouTube Music, Apple Music, or a browser");
+assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes("Pemutaran ARYANZZ Music dilakukan di dalam aplikasi."),"Source information must stay inside the app");
+assert.ok(main.includes('playbackLabel = "BUKA YOUTUBE MUSIC RESMI"')
+  &&main.includes("Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi.")
+  &&main.includes('dialog.setPositiveButton("Buka layanan resmi"')
+  &&main.includes("openExternalUrl(track.sourceUrl)"),
+  "YouTube Music catalogue entries must show and expose an explicit official-player handoff.");
+assert.ok(main.includes("Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi."),"Catalogue-only results must explain the official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
-assert.ok(youtube.includes("/youtubei/v1/player"));
+assert.ok(youtube.includes("/youtubei/v1/browse"));
+assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
+  &&!youtube.includes("racyCheckOk")&&!youtube.includes("signatureCipher"),
+  "YouTube Music integration must not extract audio streams or bypass provider playback controls.");
+assert.ok(track.includes("return streamUrl;")&&!track.includes("aryanzz-ytmusic://"),
+  "The native player may only receive an explicit playable stream URL.");
+assert.ok(!service.includes("ResolvingDataSource")&&!service.includes("resolveStream"));
 assert.ok(youtube.includes("?alt=json"));
 assert.ok(youtube.includes("currentWebVersion"));
-assert.ok(youtube.includes("new Date()"));
-assert.ok(youtube.includes('"ID"'));
 assert.ok(youtube.includes("musicResponsiveListItemRenderer"));
-assert.ok(youtube.includes("googlevideo.com"));
-assert.ok(youtube.includes("21.26.4"));
-assert.ok(youtube.includes("21.26.364"));
-assert.ok(youtube.includes('playbackClient.put("userAgent"'));
-assert.ok(youtube.includes("signatureCipher"));
-assert.ok(track.includes("aryanzz-ytmusic"));
+assert.ok(!track.includes("aryanzz-ytmusic://")&&!service.includes("aryanzz-ytmusic"),
+  "No custom YouTube audio scheme may enter the Media3 playback service.");
 assert.ok(main.includes("showTrackSourceInfo(failedTrack)") && main.includes("Online music playback failed for ") &&
  main.includes("ARYANZZ tetap di dalam aplikasi"), "If playback fails and no alternative matches, show an in-app notice rather than opening an external music app.");
 assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
@@ -191,9 +221,13 @@ assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop 
 assert.ok(main.includes("artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"));
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must be stopped with the Activity lifecycle.");
-assert.ok(service.includes("ResolvingDataSource"));
-assert.ok(service.includes("aryanzz-ytmusic"));
-assert.ok(gradle.includes("media3-datasource"));
+assert.ok(service.includes("DefaultDataSource.Factory")&&!service.includes("ResolvingDataSource")
+  &&!service.includes("resolveStream"), "The Media3 service must play only explicit, authorized stream URLs.");
+assert.ok(!service.includes("aryanzz-ytmusic")&&!track.includes("aryanzz-ytmusic://"),
+  "No custom YouTube extraction scheme may enter the playback pipeline.");
+assert.ok(gradle.includes("media3-exoplayer")&&gradle.includes("media3-session"));
+assert.ok(workflow.includes('if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then')&&workflow.includes("adb uninstall app.aryanzz.tube"),
+  "Debug preview builds must clean-install rather than attempt an upgrade across a different signing certificate.");
 assert.ok(main.includes("/tracks/trending?limit="));
 assert.ok(main.includes("/tracks/search?query="));
 assert.ok(lyrics.includes('BASE_URL + "search?q="'));
@@ -221,6 +255,8 @@ assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'), "The live Audius probe must hand a verified stream to the emulator playback test.");
 assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Streaming URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
+ "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
 assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("build-artifacts/audius-stream-url.txt") && workflow.includes("aryanzz-music-playing.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
@@ -233,9 +269,8 @@ assert.ok(main.includes("Uri.parse(address)"));
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
 assert.ok(workflow.includes("lyrics-live-smoke.mjs"));
-assert.ok(youtubePlayback.includes("function isBotChallenge"));
-assert.ok(youtubePlayback.includes("SKIP YouTube Music direct playback probe"));
-assert.ok(youtubePlayback.includes("all tested unauthenticated clients"));
+assert.ok(youtubePlayback.includes("official playback handoff")&&youtubePlayback.includes("direct stream extraction is disabled"),
+ "YouTube Music live smoke must validate the official provider handoff rather than probe private stream endpoints.");
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
 assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*', 'aryanzz-music-3-playback-first']"), "Music QA should run on main, Music feature branches, and the playback-first rebuild branch.");

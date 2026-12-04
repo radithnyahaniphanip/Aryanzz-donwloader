@@ -65,7 +65,7 @@ public final class AppleMusicSource {
                 String artwork = secureUrl(item.optString("artworkUrl", ""));
                 String previewUrl = secureUrl(item.optString("previewUrl", ""));
                 tracks.add(new MusicTrack(id, title, artist, "", artwork, previewUrl,
-                        "apple_catalog", storeUrl, previewUrl.isEmpty() ? 0L : 30000L, false,
+                        "apple_catalog", storeUrl, 0L, false,
                         previewUrl.isEmpty() ? "Apple Music Top 50 Indonesia" : "Apple Music Top 50 Indonesia · preview 30 detik", "", "", ""));
             }
             return tracks;
@@ -123,7 +123,7 @@ public final class AppleMusicSource {
                         id, title, artist,
                         item.optString("collectionName", ""),
                         artwork, previewUrl, "apple_catalog", storeUrl,
-                        previewUrl.isEmpty() ? item.optLong("trackTimeMillis", 0L) : 30000L, false,
+                        item.optLong("trackTimeMillis", 0L), false,
                         previewUrl.isEmpty() ? "Apple Music catalog" : "Apple Music preview · 30 detik", "", "", ""));
             }
             return tracks;

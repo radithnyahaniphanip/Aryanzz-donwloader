@@ -73,8 +73,7 @@ jobs:
       - name: Probe YouTube Music catalogue (best effort; unofficial interface)
         continue-on-error: true
         run: node tests/ytmusic-live-smoke.mjs
-      - name: Probe YouTube Music direct audio playback (best effort)
-        continue-on-error: true
+      - name: Verify YouTube Music official playback handoff
         run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
@@ -180,7 +179,7 @@ jobs:
             test -s /tmp/aryanzz-tube-1109.apk
             adb install -r /tmp/aryanzz-tube-1109.apk
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
-            adb install -r "$APK_PATH"
+            if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then adb install -r "$APK_PATH"; else adb uninstall app.aryanzz.tube && adb install "$APK_PATH"; fi
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
             grep -q "Status: ok" build-artifacts/launch-result.txt
@@ -255,7 +254,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music is catalogue discovery only. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not claim every internet recording is available and does not bypass DRM.
+          Music sources include YouTube Music catalogue discovery with official-player handoff, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music provides official 30-second previews when available and official full-track handoff. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF
