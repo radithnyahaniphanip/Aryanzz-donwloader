@@ -53,3 +53,60 @@
 .ary-notif-detail-list{margin:6px 0;line-height:1.6;color:#d8e7f0}
 .ary-notif-detail-list li{margin:6px 0}
 .ary-notif-countdown{display:none!important}
+
+/* ARYANZZ System Center — structured release and maintenance notifications. */
+.ary-notifications-panel{
+ width:min(560px,calc(100vw - 24px));padding:18px;
+ border:1px solid rgba(116,151,205,.34);
+ border-radius:24px;
+ background:radial-gradient(ellipse at 12% 0%,rgba(73,113,191,.22),transparent 42%),linear-gradient(155deg,#101d32 0%,#0b1425 72%,#0b172b 100%);
+ box-shadow:0 28px 90px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.045);
+}
+.ary-notif-head{align-items:flex-start;padding:2px 1px 14px;border-bottom:1px solid rgba(123,151,193,.18)}
+.ary-notif-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.ary-notif-brand-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid rgba(132,149,255,.4);border-radius:14px;background:linear-gradient(145deg,#604fd0,#247ea8);color:#fff;font-size:21px;box-shadow:0 8px 25px rgba(72,90,197,.25)}
+.ary-notif-brand>div{min-width:0}
+.ary-notif-head small{color:#9cb7dc;font-size:9px;font-weight:900;letter-spacing:.18em}
+.ary-notif-head h2{margin:4px 0 4px;font-size:clamp(18px,4vw,22px);font-weight:900;letter-spacing:-.025em}
+.ary-notif-brand p{margin:0;color:#91a6c4;font-size:11px;line-height:1.45}
+.ary-notif-head-side{display:flex;align-items:center;gap:8px}
+.ary-notif-live{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid rgba(79,205,174,.24);border-radius:99px;background:rgba(18,116,98,.13);color:#91e4d1;font-size:9px;font-weight:900;letter-spacing:.12em}
+.ary-notif-live i{width:6px;height:6px;border-radius:50%;background:#58dbb9;box-shadow:0 0 10px #58dbb9}
+.ary-notif-head-side>button{width:34px;height:34px;padding:0;border-radius:11px;font-size:16px}
+.ary-notif-overview{display:grid;grid-template-columns:1fr 1.4fr;gap:9px;margin:13px 0}
+.ary-notif-overview>div{min-width:0;padding:10px 12px;border:1px solid rgba(113,145,191,.23);border-radius:13px;background:rgba(16,34,58,.75)}
+.ary-notif-overview small{display:block;margin-bottom:4px;color:#91a7c6;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.ary-notif-overview b{display:block;overflow:hidden;color:#e4f0ff;font-size:13px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.ary-notif-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0 8px}
+.ary-notif-toolbar>span{color:#7e94b5;font-size:9px;font-weight:900;letter-spacing:.14em}
+.ary-notif-toolbar button{padding:8px 10px;border:1px solid rgba(118,145,189,.26);border-radius:10px;background:#182b48;color:#c9d9f0;font-size:10px;font-weight:800}
+.ary-notif-actions{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:1px 0 9px;scrollbar-width:thin}
+.ary-notif-actions button{flex:0 0 auto;min-height:33px;padding:7px 10px;border-color:rgba(119,149,196,.24);border-radius:99px;background:rgba(20,39,65,.82);color:#a9bdd9;font-size:10px;font-weight:800}
+.ary-notif-actions button.active{border-color:rgba(143,133,255,.65);background:linear-gradient(120deg,#5448a8,#28678d);color:#fff;box-shadow:0 5px 15px rgba(69,76,168,.2)}
+.ary-notif-list{gap:10px;padding:2px 1px 5px}
+.ary-notif-item{position:relative;padding:14px 14px 12px!important;border-radius:15px;background:linear-gradient(135deg,rgba(24,43,69,.98),rgba(16,31,53,.98));border:1px solid rgba(104,139,188,.26);box-shadow:0 5px 16px rgba(0,0,0,.12)}
+.ary-notif-item:before{content:"";position:absolute;left:0;top:13px;bottom:13px;width:3px;border-radius:0 5px 5px 0;background:#7d91b1}
+.ary-notif-item.type-update:before{background:#65b8f0}
+.ary-notif-item.type-fix:before{background:#f2b85b}
+.ary-notif-item.type-feature:before{background:#a58af7}
+.ary-notif-item.type-maintenance:before{background:#e5a15f}
+.ary-notif-item.type-download:before{background:#54d4b2}
+.ary-notif-item.unread{border-color:rgba(114,164,226,.5);background:linear-gradient(135deg,rgba(33,57,89,.98),rgba(17,38,63,.98))}
+.ary-notif-item.unread:after{content:"BARU";position:absolute;top:12px;right:12px;padding:4px 6px;border:1px solid rgba(120,172,235,.26);border-radius:6px;background:rgba(41,91,147,.3);color:#b8ddff;font-size:8px;font-weight:900;letter-spacing:.1em}
+.ary-notif-item b{padding-right:38px;color:#edf5ff;font-size:13px;line-height:1.45}
+.ary-notif-item p{color:#b4c5dd;font-size:11px;line-height:1.6}
+.ary-notif-item small{color:#8098b9;font-size:9px;font-weight:750;letter-spacing:.03em}
+.ary-notif-changelog{border-color:rgba(99,146,190,.24);background:rgba(5,18,34,.62)}
+.ary-notif-changelog summary{color:#a9dcf4;font-size:11px;font-weight:800}
+.ary-notif-detail-list{color:#c3d5e9;font-size:11px}
+.ary-notif-item .ary-notif-action{min-height:42px!important;border-radius:11px!important;background:linear-gradient(110deg,#7458e8,#2789b8)!important;box-shadow:0 7px 18px rgba(71,93,186,.2);font-size:11px!important;font-weight:900!important}
+.ary-notif-item .ary-notif-action:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){
+ .ary-notifications-panel{left:10px;right:10px;top:max(64px,env(safe-area-inset-top));bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-height:none;padding:14px;border-radius:21px}
+ .ary-notif-brand-icon{flex-basis:38px;width:38px;height:38px}
+ .ary-notif-brand p{max-width:235px;font-size:10px}
+ .ary-notif-live{display:none}
+ .ary-notif-overview{grid-template-columns:.7fr 1.3fr}
+ .ary-notif-item{padding:12px 12px 11px!important}
+}
+@media(prefers-reduced-motion:reduce){.ary-notif-item,.ary-notif-actions button{transition:none!important}}
