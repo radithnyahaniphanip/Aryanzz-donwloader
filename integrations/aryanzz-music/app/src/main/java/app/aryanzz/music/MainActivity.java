@@ -540,7 +540,13 @@ public final class MainActivity extends ComponentActivity {
     private void loadRecommendations() {
         if (activityDestroyed || searchIo.isShutdown()) return;
         String seed = recommendationSeedArtist();
-        if (seed.isEmpty()) return;
+        if (seed.isEmpty()) {
+            recommendationArtistSeed = "";
+            recommendations.clear();
+            recommendationsLoading = false;
+            if (recommendationTask != null) recommendationTask.cancel(true);
+            return;
+        }
         if (seed.equals(recommendationArtistSeed)
                 && (recommendationsLoading || !recommendations.isEmpty())) return;
 
