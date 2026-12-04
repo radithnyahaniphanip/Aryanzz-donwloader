@@ -63,10 +63,10 @@ public final class AppleMusicSource {
                 String storeUrl = secureUrl(item.optString("url", ""));
                 if (id.isEmpty() || title.isEmpty() || storeUrl.isEmpty()) continue;
                 String artwork = secureUrl(item.optString("artworkUrl", ""));
-                String previewUrl = secureUrl(item.optString("previewUrl", ""));
-                tracks.add(new MusicTrack(id, title, artist, "", artwork, previewUrl,
+                // Apple RSS provides catalogue metadata, not a full playable stream.
+                tracks.add(new MusicTrack(id, title, artist, "", artwork, "",
                         "apple_catalog", storeUrl, 0L, false,
-                        previewUrl.isEmpty() ? "Apple Music Top 50 Indonesia" : "Apple Music Top 50 Indonesia · preview 30 detik", "", "", ""));
+                        "Apple Music Top 50 Indonesia · katalog", "", "", ""));
             }
             return tracks;
         } finally {
@@ -118,13 +118,14 @@ public final class AppleMusicSource {
                 if (!artwork.isEmpty()) {
                     artwork = artwork.replace("100x100bb", "600x600bb");
                 }
-                String previewUrl = secureUrl(item.optString("previewUrl", ""));
+                // Preserve the full catalogue duration for matching lyrics and streams.
+                // Apple previewUrl is intentionally not used as the in-app audio source.
                 tracks.add(new MusicTrack(
                         id, title, artist,
                         item.optString("collectionName", ""),
-                        artwork, previewUrl, "apple_catalog", storeUrl,
+                        artwork, "", "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
-                        previewUrl.isEmpty() ? "Apple Music catalog" : "Apple Music preview · 30 detik", "", "", ""));
+                        "Apple Music catalogue · metadata", "", "", ""));
             }
             return tracks;
         } finally {
