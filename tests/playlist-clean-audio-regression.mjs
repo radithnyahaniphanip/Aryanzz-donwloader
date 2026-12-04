@@ -33,7 +33,7 @@ assert.ok(downloader.includes('const premiumResolutions=window.ARYANZZMembership
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'),
  "Resolution variants must come from source metadata, not an invented fixed 4K/8K catalog");
 assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
-assert.ok(downloader.includes("hasPublicMp3Source")&&downloader.includes("canStart=!isYouTube||hasPublicMp3Source")&&
+assert.ok(downloader.includes("hasPublicMp3Source")&&downloader.includes('const hasAudioSource=hasPublicMp3Source||(info.formats||[]).some(item=>item.mode==="audio"&&(item.url||item.downloadUrl));')&&downloader.includes('const canStart=!isYouTube||(mode.value==="audio"?hasAudioSource:qualityFormats.length>0)')&&downloader.includes('mode.value==="audio"&&audioFormat.value==="mp3"&&hasPublicMp3Source')&&
  downloader.includes('window.ARYANZZAudioMP3.download(url.href,start,mp3Status')&&
  read("public/v674.js").includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")')&&
  read("public/v674.js").includes('window.ARYANZZMediaIntent={url:source.href,mode}'),

@@ -516,7 +516,7 @@ async function platformMediaInfo(request,env){
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true||key==="threads")return primary;
+  if(body?.fast===true&&key!=="threads")return primary;
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
