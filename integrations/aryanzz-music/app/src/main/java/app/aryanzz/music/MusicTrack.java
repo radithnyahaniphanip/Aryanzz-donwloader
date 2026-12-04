@@ -61,9 +61,9 @@ public final class MusicTrack {
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
                     + "/stream?app_name=ARYANZZMusic";
         }
-        if ("youtube_music".equals(source)) {
-            return "aryanzz-ytmusic://track/" + Uri.encode(id);
-        }
+        // Catalogue metadata is not a playable media URL. YouTube Music
+        // tracks are opened in the official provider unless an authorized
+        // playback URL is explicitly supplied by a supported source.
         return streamUrl;
     }
 
