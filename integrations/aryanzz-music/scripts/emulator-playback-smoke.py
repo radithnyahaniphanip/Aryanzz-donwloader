@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end Android playback smoke test using a verified public Audius stream."""
 
+import json
 import os
 import re
 import shlex
@@ -94,8 +95,116 @@ def input_text(value):
 def media_session_text():
     return adb("shell", "dumpsys", "media_session", timeout=30)
 
-# Home is already open from the launch smoke test. Recover only the emulator
-# launcher ANR overlay; do not dismiss or mask an ARYANZZ process crash.
+# First exercise the real in-app catalogue path using the exact live Audius
+# result returned by the catalogue probe, not only a manually pasted URL.
+META_FILE = ARTIFACTS / "audius-track-meta.json"
+if not META_FILE.is_file():
+    raise SystemExit("Playback QA requires the verified Audius track metadata artifact.")
+TRACK_META = json.loads(META_FILE.read_text(encoding="utf-8"))
+TRACK_TITLE = str(TRACK_META.get("title") or "").strip()
+TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
+if not TRACK_TITLE or not TRACK_ARTIST:
+    raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
+
+search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.TextView", timeout=20)
+tap_node(search_tab)
+query_field = wait_for_node(
+    hint_fragment="Ketik judul lagu atau artis",
+    class_name="android.widget.EditText",
+    timeout=15,
+)
+tap_node(query_field)
+search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE + " " + TRACK_ARTIST)
+search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
+input_text(search_query)
+# Press the visible in-app search button explicitly. Enter leaves the keyboard
+# open on some Android IMEs and does not reliably invoke the custom click path.
+search_button = wait_for_node(
+    hint_fragment="Jalankan pencarian musik",
+    class_name="android.widget.TextView",
+    timeout=10,
+)
+tap_node(search_button)
+
+def normalize_match(value):
+    return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+
+
+def wait_for_audius_result(title, artist, timeout=45):
+    deadline = time.time() + timeout
+    wanted_title = normalize_match(title)
+    wanted_artist = normalize_match(artist)
+    title_variants = [wanted_title]
+    # Audius search may return the canonical track title without a duplicated
+    # artist prefix (e.g. "Drunken Banana" vs "Fer Bronckers - Drunken Banana").
+    if wanted_artist and wanted_title.startswith(wanted_artist):
+        suffix = wanted_title[len(wanted_artist):].strip()
+        if suffix:
+            title_variants.append(suffix)
+    last_root = None
+    while time.time() < deadline:
+        last_root = dump_ui()
+        for node in last_root.iter("node"):
+            if node.attrib.get("clickable") != "true":
+                continue
+            subtree_text = " ".join(
+                (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
+                for child in node.iter("node")
+            )
+            normalized = normalize_match(subtree_text)
+            has_title = any(variant and variant in normalized for variant in title_variants)
+            # The clickable row's content description carries complete title,
+            # artist and provider metadata even when the second visual line is
+            # temporarily below the screen edge.
+            if "audius" in normalized and wanted_artist in normalized and has_title:
+                return node
+        time.sleep(1)
+    if last_root is not None:
+        (ARTIFACTS / "audius-search-ui-timeout.xml").write_text(
+            ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
+        )
+    with open(ARTIFACTS / "audius-search-timeout.png", "wb") as image_file:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                       stderr=subprocess.DEVNULL, timeout=30)
+    with open(ARTIFACTS / "audius-search-logcat.txt", "w", encoding="utf-8") as log_file:
+        subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
+                       stderr=subprocess.DEVNULL, timeout=45)
+    raise RuntimeError("The in-app search did not show the exact live Audius title/artist row: " + title + " — " + artist)
+
+def wait_for_media_playing(timeout=40):
+    deadline = time.time() + timeout
+    last_dump = ""
+    while time.time() < deadline:
+        last_dump = media_session_text()
+        package_index = last_dump.rfind("package=app.aryanzz.tube")
+        section = last_dump[package_index:package_index + 6000] if package_index >= 0 else last_dump
+        state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
+        position_match = re.search(r"position=(\d+)", state_match.string[state_match.start():] if state_match else section)
+        if state_match and position_match and int(position_match.group(1)) > 0:
+            return True, last_dump
+        time.sleep(1)
+    return False, last_dump
+
+catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
+with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
+    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
+tap_node(catalogue_result)
+search_playing, search_session = wait_for_media_playing(timeout=40)
+(ARTIFACTS / "catalogue-playback-media-session.txt").write_text(search_session, encoding="utf-8")
+if not search_playing:
+    raise SystemExit(
+        "Selecting the verified Audius search result did not start in-app playback with an advancing MediaSession position.\n"
+        + (search_session[-2500:] if search_session else "No MediaSession output")
+    )
+print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
+
+# Return to the Home tab after the catalogue search before exercising
+# the separate user-supplied HTTPS stream path.
+home_tab = wait_for_node(text_fragment="Beranda", timeout=20)
+tap_node(home_tab)
+time.sleep(2)
+# Recover only the emulator launcher ANR overlay; do not dismiss or mask
+# an ARYANZZ process crash.
 recover_launcher_anr()
 stream_button = wait_for_node(text_fragment="Streaming URL", timeout=30)
 tap_node(stream_button)
