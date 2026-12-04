@@ -194,9 +194,11 @@ assert.ok(main.includes("ⓘ Info"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes('playbackLabel = "BUKA PEMUTAR RESMI"')
-  &&main.includes("Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi."),
-  "YouTube Music catalogue entries must show a clear official-player route.");
+assert.ok(main.includes('playbackLabel = "BUKA YOUTUBE MUSIC RESMI"')
+  &&main.includes("Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi.")
+  &&main.includes('dialog.setPositiveButton("Buka layanan resmi"')
+  &&main.includes("openExternalUrl(track.sourceUrl)"),
+  "YouTube Music catalogue entries must show and expose an explicit official-player handoff.");
 assert.ok(main.includes("Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi."),"Catalogue-only results must explain the official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/browse"));
