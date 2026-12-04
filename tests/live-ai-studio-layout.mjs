@@ -289,7 +289,7 @@ async function check(browser,label,width,height,mobile){
    });
    await page.route("**/api/ai/creative/jobs/"+creativeId,route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:creativeId,status:"ready",fileReady:true,duration:12})}));
    await page.route("**/api/ai/creative/jobs/"+creativeId+"/file",route=>route.fulfill({status:404,body:"mock file: binary is tested separately"}));
-   await page.locator("#aryAiPrompt").fill("Buat video pemandangan pantai 9:16");
+   await page.locator("#aryAiPrompt").fill("Buat video gratis pemandangan pantai 9:16");
    assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
    await page.locator("#aryAiSend").click();
    const freeResult=page.locator("#aryAiMessages .ary-ai-recovery").last();
