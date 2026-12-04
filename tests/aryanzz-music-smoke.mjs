@@ -104,7 +104,7 @@ assert.ok(main.includes("ArchiveSource.search(\n                            fail
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes("WindowInsetsCompat.Type.systemBars()"));
-assert.ok(main.includes("Versi yang cocok belum ditemukan. Coba cari judulnya di tab Cari."));
+assert.ok(main.includes("Cover atau preview resmi belum ditemukan. Coba cari judulnya di tab Cari."));
 assert.ok(main.includes('"internet_archive"'));
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("https://archive.org/metadata/"));
@@ -304,5 +304,21 @@ assert.ok(main.includes('item.setContentDescription("Lagu: " + track.title'),
 assert.ok(main.includes("searchResultsAutoScrolled")
   && main.includes("scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect)"),
   "The first online search results should scroll into view without losing the user's scroll position on later updates.");
+
+assert.ok(shazam.includes("mergeAppleArtwork") && shazam.includes("findAppleMatch"),
+  "Shazam chart rows must be enriched with matching Apple Music cover art and official previews.");
+assert.ok(main.includes("findSameTitleAppleTrack") && main.includes("AppleMusicSource.search(query, 10)"),
+  "Tapping a Shazam chart item must resolve the exact song against Apple's official preview catalogue.");
+assert.ok(main.includes("GradientDrawable.OVAL") && main.includes("artworkRotation.setDuration(24000L)"),
+  "Now Playing must use a circular album cover with a slow rotation while audio is playing.");
+assert.ok(main.includes("visualizerAnimations.add(pulse)") && main.includes("updatePlaybackAnimations()")
+  && main.includes("stopPlaybackAnimations()"),
+  "Now Playing must animate its audio visualizer and clean up animations on pause or navigation.");
+
+assert.ok(main.includes('track.provider.startsWith("Shazam Charts Indonesia")')
+  && main.includes("Retain the chart-feed preview"),
+  "Enriched chart entries must still resolve exact metadata while retaining a chart preview during temporary search outages.");
+assert.ok(main.includes("!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()"),
+  "Now Playing must display the source/preview label even when a separate license string is not provided.");
 
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");

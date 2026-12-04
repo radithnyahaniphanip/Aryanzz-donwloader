@@ -1,5 +1,6 @@
 package app.aryanzz.music;
 
+import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ComponentName;
@@ -23,6 +24,7 @@ import android.util.Log;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.View;
+import android.view.animation.LinearInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -138,6 +140,9 @@ public final class MainActivity extends ComponentActivity {
     private Equalizer equalizer;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton;
+    private ImageView nowPlayingArtwork;
+    private ObjectAnimator artworkRotation;
+    private final List<ObjectAnimator> visualizerAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
     private volatile boolean activityDestroyed = false;
 
@@ -159,6 +164,7 @@ public final class MainActivity extends ComponentActivity {
         public void onIsPlayingChanged(boolean isPlaying) {
             updateMiniPlayer();
             updateNowPlayButton();
+            updatePlaybackAnimations();
         }
 
         @Override
@@ -311,6 +317,9 @@ public final class MainActivity extends ComponentActivity {
     private void showPage(String target) {
         if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
         page = target;
+        stopPlaybackAnimations();
+        nowPlayingArtwork = null;
+        visualizerAnimations.clear();
         pageHost.removeAllViews();
         main.removeCallbacks(progressTick);
         nowSeek = null;
@@ -784,6 +793,12 @@ public final class MainActivity extends ComponentActivity {
         artFrame.setBackground(artBackground);
         ImageView art = new ImageView(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable vinylMask = new GradientDrawable();
+        vinylMask.setShape(GradientDrawable.OVAL);
+        vinylMask.setColor(PANEL);
+        art.setBackground(vinylMask);
+        art.setClipToOutline(true);
+        nowPlayingArtwork = art;
         FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.CENTER);
         artFrame.addView(art, artParams);
         LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(278));
@@ -797,9 +812,31 @@ public final class MainActivity extends ComponentActivity {
         TextView artist = text(currentTrack.artist, 13, MUTED, false);
         artist.setGravity(Gravity.CENTER);
         view.addView(artist);
-        if (!currentTrack.license.isEmpty()) {
-            String provider = currentTrack.provider.isEmpty() ? "Openverse" : currentTrack.provider;
-            TextView rights = text(provider + " · " + currentTrack.license, 10, MUTED, false);
+
+        LinearLayout visualizer = row();
+        visualizer.setGravity(Gravity.CENTER);
+        visualizer.setPadding(0, dp(9), 0, dp(7));
+        for (int i = 0; i < 7; i++) {
+            View bar = new View(this);
+            bar.setBackground(rounded(ACCENT, 3));
+            bar.setPivotY(dp(22));
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(dp(4), dp(22));
+            barParams.setMargins(dp(3), 0, dp(3), 0);
+            visualizer.addView(bar, barParams);
+            ObjectAnimator pulse = ObjectAnimator.ofFloat(bar, View.SCALE_Y, 0.22f, 1.0f);
+            pulse.setDuration(430L + (i * 85L));
+            pulse.setRepeatCount(ObjectAnimator.INFINITE);
+            pulse.setRepeatMode(ObjectAnimator.REVERSE);
+            pulse.setInterpolator(new LinearInterpolator());
+            visualizerAnimations.add(pulse);
+        }
+        view.addView(visualizer);
+        if (!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()) {
+            String provider = currentTrack.provider.isEmpty()
+                    ? sourceLabel(currentTrack.source) : currentTrack.provider;
+            String rightsText = currentTrack.license.isEmpty()
+                    ? provider : provider + " · " + currentTrack.license;
+            TextView rights = text(rightsText, 10, MUTED, false);
             rights.setGravity(Gravity.CENTER);
             rights.setPadding(0, dp(3), 0, 0);
             view.addView(rights);
@@ -888,6 +925,7 @@ public final class MainActivity extends ComponentActivity {
         source.setOnClickListener(v -> showTrackSourceInfo(currentTrack));
         updateNowPlayButton();
         updateNowPlayingProgress();
+        updatePlaybackAnimations();
         return view;
     }
 
@@ -1061,7 +1099,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
-        if ("shazam_chart".equals(track.source)) {
+        boolean enrichedChart = "apple_catalog".equals(track.source)
+                && track.provider.startsWith("Shazam Charts Indonesia");
+        if ("shazam_chart".equals(track.source) || enrichedChart) {
             resolveShazamChartTrack(track);
         } else if (track.playableUrl().isEmpty()) {
             showTrackSourceInfo(track);
@@ -1095,29 +1135,66 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari versi yang bisa diputar…");
+        toast("Mencari cover dan preview resmi…");
         io.execute(() -> {
             List<MusicTrack> matches = new ArrayList<>();
             MusicTrack selected = null;
+            String query = chartTrack.title + " " + chartTrack.artist;
             try {
-                String query = chartTrack.title + " " + chartTrack.artist;
-                matches.addAll(YouTubeMusicSource.searchSongs(query, 12));
-                selected = findSameTitleYouTubeTrack(chartTrack, matches);
+                List<MusicTrack> appleMatches = AppleMusicSource.search(query, 10);
+                selected = findSameTitleAppleTrack(chartTrack, appleMatches);
             } catch (Exception error) {
-                Log.w(TAG, "YouTube Music chart match unavailable.", error);
+                Log.w(TAG, "Apple Music artwork and preview lookup failed.", error);
+            }
+            if (selected == null && "apple_catalog".equals(chartTrack.source)
+                    && !chartTrack.playableUrl().isEmpty()) {
+                // Retain the chart-feed preview if the detail search is temporarily unavailable.
+                selected = chartTrack;
+            }
+            if (selected == null) {
+                try {
+                    matches.addAll(YouTubeMusicSource.searchSongs(query, 12));
+                    selected = findSameTitleYouTubeTrack(chartTrack, matches);
+                } catch (Exception error) {
+                    Log.w(TAG, "YouTube Music chart match unavailable.", error);
+                }
             }
             MusicTrack playable = selected;
             List<MusicTrack> queue = matches;
             main.post(() -> {
                 if (playable != null) {
                     trackIndex.put(playable.key(), playable);
-                    playTrack(playable, queue);
-                    toast("Memutar hasil yang cocok dari YouTube Music.");
+                    if (!playable.playableUrl().isEmpty()) {
+                        playTrack(playable, queue.isEmpty()
+                                ? Collections.singletonList(playable) : queue);
+                        toast("Memutar preview resmi yang tersedia.");
+                    } else {
+                        showTrackSourceInfo(playable);
+                    }
                 } else {
-                    toast("Versi yang cocok belum ditemukan. Coba cari judulnya di tab Cari.");
+                    toast("Cover atau preview resmi belum ditemukan. Coba cari judulnya di tab Cari.");
                 }
             });
         });
+    }
+
+    private MusicTrack findSameTitleAppleTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wantedTitle = normalizeTrackTitle(original.title);
+        String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()) return null;
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"apple_catalog".equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private MusicTrack findSameTitleYouTubeTrack(MusicTrack original, List<MusicTrack> candidates) {
@@ -1706,6 +1783,39 @@ public final class MainActivity extends ComponentActivity {
             for (int j = 0; j < cell.getChildCount(); j++) {
                 ((TextView) cell.getChildAt(j)).setTextColor(selected ? Color.rgb(233, 161, 132) : MUTED);
             }
+        }
+    }
+
+    private void updatePlaybackAnimations() {
+        boolean playing = controller != null && controller.isPlaying() && "now".equals(page);
+        if (!playing) {
+            stopPlaybackAnimations();
+            return;
+        }
+        if (nowPlayingArtwork != null) {
+            if (artworkRotation == null || artworkRotation.getTarget() != nowPlayingArtwork) {
+                if (artworkRotation != null) artworkRotation.cancel();
+                artworkRotation = ObjectAnimator.ofFloat(nowPlayingArtwork, View.ROTATION, 0f, 360f);
+                artworkRotation.setDuration(24000L);
+                artworkRotation.setRepeatCount(ObjectAnimator.INFINITE);
+                artworkRotation.setInterpolator(new LinearInterpolator());
+                artworkRotation.start();
+            } else if (!artworkRotation.isStarted()) {
+                artworkRotation.start();
+            }
+        }
+        for (ObjectAnimator animation : visualizerAnimations) {
+            if (!animation.isStarted()) animation.start();
+        }
+    }
+
+    private void stopPlaybackAnimations() {
+        if (artworkRotation != null) {
+            artworkRotation.cancel();
+            artworkRotation = null;
+        }
+        for (ObjectAnimator animation : visualizerAnimations) {
+            animation.cancel();
         }
     }
 
@@ -2414,6 +2524,9 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        stopPlaybackAnimations();
+        nowPlayingArtwork = null;
+        visualizerAnimations.clear();
         searchGeneration++;
         cancelSearchTasks();
         main.removeCallbacks(progressTick);
