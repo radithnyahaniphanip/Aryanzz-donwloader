@@ -88,7 +88,7 @@
   }
   function isYouTubeAddress(raw){
     try{
-      const host=new URL(String(raw||"")).hostname.toLowerCase().replace(/^www\\./,"");
+      const host=new URL(String(raw||"")).hostname.toLowerCase().replace(/^www\./,"");
       return ["youtube.com","music.youtube.com","m.youtube.com","youtu.be","youtube-nocookie.com"].includes(host);
     }catch{return false;}
   }
