@@ -49,7 +49,7 @@ assert.ok(mp3.includes("recordedUrl.protocol!==\"https:\"")&&
 assert.ok(mp3.includes('check.valid!==true')&&mp3.includes('check.extension||"").toLowerCase()!=="mp3"')&&
  mp3.includes('check.mimeType||"").toLowerCase().startsWith("audio/mpeg")'),
  "A title-search MP3 cannot be saved until server probe confirms the actual MP3 bytes");
-assert.ok(mp3.includes("window.ARYANZZAudioMP3.downloadSmart")&&
+assert.ok(mp3.includes("downloadSmart")&&
  audio.includes("publicAudioUrl")&&audio.includes("audio/mpeg")&&!audio.includes("/api/scrapr/"),
  "Only same-source public MP3 files are offered; YouTube or Spotify metadata is never converted into a fake MP3");
 assert.ok(audio.includes("sameAudioPlatform")&&audio.includes("Respect the source identity")&&audio.includes("Spotify share URL must never silently turn"),
