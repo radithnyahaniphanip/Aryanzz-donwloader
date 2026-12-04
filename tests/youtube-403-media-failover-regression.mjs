@@ -122,8 +122,8 @@ assert.ok(downloader.includes("resolvedUrl:check.resolvedUrl||")&&downloader.inc
   "Adaptive mux preflight must retain the refreshed URL and trusted instance");
 assert.ok(downloader.includes("resolvedParams.set(\"url\",resolved.href)")&&downloader.includes("resolvedParams.set(\"instance\",resolvedInstance)"),
   "Chrome handoff must use the exact URL that passed the source probe");
-assert.ok(!downloader.includes("/api/youtube/hybrid/browser-file"),
-  "Do not call a browser-file endpoint that is not implemented by the Worker");
+assert.ok(downloader.includes("/api/youtube/hybrid/browser-file?")&&downloader.includes("waitForServiceWorkerController")&&downloader.includes("browserStream=true"),
+  "Keep the Service Worker browser-network fallback after server-side provider refresh");
 assert.ok(downloader.includes("3,12")&&downloader.includes("HTTP (?:403|404|410|429|5")&&downloader.includes("expired|signature/i.test(item)"),
   "Try a bounded set of same-quality provider URLs and refresh after expired/denied streams");
 
