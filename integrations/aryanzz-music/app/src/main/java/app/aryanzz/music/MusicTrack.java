@@ -57,6 +57,9 @@ public final class MusicTrack {
     public String key() { return source + ":" + id; }
 
     public String playableUrl() {
+        // Older app builds persisted Apple's short preview URL in streamUrl.
+        // Never allow that legacy 30-second excerpt to masquerade as a full track.
+        if ("apple_catalog".equals(source)) return "";
         if ("audius".equals(source)) {
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
                     + "/stream?app_name=ARYANZZMusic";
