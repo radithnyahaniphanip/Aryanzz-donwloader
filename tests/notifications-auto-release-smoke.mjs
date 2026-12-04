@@ -58,6 +58,10 @@ assert.ok(!updateManager.includes("function showNotice(version)"),"No blocking u
 assert.ok(!updateManager.includes("announcePublishedRelease"),"No separate home-screen release announcement is shown");
 assert.ok(!updateManager.includes("aryanzzReleaseAnnouncement"),"No release popup can cover the home screen");
 assert.ok(notifications.includes('n.action?.type==="update-install"'),"Notification cards render the update action");
+assert.ok(notifications.includes('["update","fix","feature","maintenance"].includes(note.type)'),"Maintenance events are accepted by the notification center");
+assert.ok(updateManager.includes("function checkMaintenance(data)"),"Maintenance state is read from the server health endpoint");
+assert.ok(updateManager.includes("maintenance-start-")&&updateManager.includes("maintenance-end-"),"Maintenance start and completion are announced once per state transition");
+assert.ok(updateManager.includes("ARYANZZ_MAINTENANCE_MODE")===false,"The browser never reads server-only environment variables directly");
 assert.ok(notifications.includes("Pasang pembaruan"),"Users can install an update directly from notifications");
 assert.ok(notifications.includes('window.dispatchEvent(new CustomEvent("aryanzz:update-install"'),"Notification action triggers the update manager");
 assert.ok(notifications.includes('items.some(item=>item.action?.type==="update-install")'),"An actionable update suppresses the duplicate release digest");
