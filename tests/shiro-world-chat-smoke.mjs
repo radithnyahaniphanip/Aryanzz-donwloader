@@ -126,7 +126,7 @@ assert.ok(studio.includes('path==="/api/ai/profile/avatar-check"')&&studio.inclu
 assert.ok(studio.includes("recordShiroProfileViolation")&&studio.includes("SHIRO_MUTED"),"Shiro profile sanctions must be enforced server-side.");
 assert.ok(browser.includes("autoApplyShiroAvatar")&&browser.includes('post("profile/avatar-check"'),"A requested Shiro avatar must be applied automatically only after moderation.");
 assert.ok(browser.includes("profileModeration.blocked"),"Muted Shiro access must be disabled in the client.");
-assert.ok(worldBrowser.includes('fetch("/api/ai/world-chat"')&&worldBrowser.includes("setInterval"),"World Chat must refresh new messages automatically.");
+assert.ok(worldBrowser.includes('const url="/api/ai/world-chat"')&&worldBrowser.includes("setInterval(()=>void load(),5000)"),"World Chat must refresh new messages automatically through the same-origin API.");
 assert.ok(worldBrowser.includes("worldChatJumpLatest")&&worldBrowser.includes("unreadCount"),"World Chat must offer a jump-to-latest control when new messages arrive off-screen.");
 assert.ok(worldBrowser.includes("worldChatConnection")&&worldBrowser.includes("setConnection(true)"),"World Chat must show a real connection state from API responses.");
 assert.ok(worldBrowser.includes('event.key==="Enter"&&!event.shiftKey')&&worldBrowser.includes("updateComposerState()"),"World Chat composer must support Enter-to-send and a live character counter.");
