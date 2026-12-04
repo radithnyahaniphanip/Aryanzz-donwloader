@@ -41,8 +41,7 @@ function probe(file){
 
 try{
   const fakeScript=`#!/usr/bin/env node
-import {spawnSync} from "node:child_process";
-import {writeFileSync} from "node:fs";
+const {spawnSync}=require("node:child_process");
 const args=process.argv.slice(2);
 if(args.includes("--dump-single-json")){
   process.stdout.write(JSON.stringify({
@@ -65,7 +64,6 @@ const command=audio
 const result=spawnSync("ffmpeg",command,{stdio:"ignore"});
 if(result.status!==0)throw new Error("ffmpeg failed to create test media");
 if(audio&&!args.includes("--audio-format"))throw new Error("MP3 mode was not selected");
-writeFileSync(output,await import("node:fs/promises").then(({stat})=>stat(output)).then(()=>new Uint8Array()));
 `;
   // The fake extractor delegates actual container creation to FFmpeg.
   await writeFile(fakeYtDlp,fakeScript);
@@ -120,9 +118,6 @@ writeFileSync(output,await import("node:fs/promises").then(({stat})=>stat(output
   assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
 
   console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
-}catch(error){
-  if(server)console.error("Downloader backend test process output:",server.stdout?"stdout captured":"",server.stderr?"stderr captured":"");
-  throw error;
 }finally{
   if(server&&server.exitCode===null){
     server.kill("SIGTERM");
