@@ -269,13 +269,15 @@ async function findPlaylists(term){
   if(id!==requestId||!modeOn)return;
   setStatus("Pencarian otomatis belum tersedia dari penyedia saat ini. Kamu tetap bisa menemukan playlist di sumber resmi, kemudian tempel tautannya di sini.",true);
   searchResults.replaceChildren();
-  const source=selectedPlatform()==="spotify"?"spotify":"youtube";
-  const searchLink=element("a","tag","Cari playlist di "+(source==="spotify"?"Spotify":"YouTube"));
-  searchLink.href=source==="spotify"
-    ?"https://open.spotify.com/search/"+encodeURIComponent(term)
-    :"https://www.youtube.com/results?search_query="+encodeURIComponent(term)+"&sp=EgIQAw%3D%3D";
-  searchLink.target="_blank";searchLink.rel="noopener noreferrer";
-  searchResults.append(searchLink,element("small","muted","Salin tautan playlist publik dari hasil pencarian, lalu tempel kembali ke kolom Playlist ARYANZZ."));
+  const note=element("small","muted","Salin tautan playlist publik dari layanan resmi, lalu tempel kembali ke kolom Playlist ARYANZZ. Pencarian YouTube eksternal tidak dibuka; pemutaran playlist YouTube tetap memakai embed resmi di dalam ARYANZZ.");
+   if(selectedPlatform()==="spotify"){
+    const searchLink=element("a","tag","Cari playlist di Spotify");
+    searchLink.href="https://open.spotify.com/search/"+encodeURIComponent(term);
+    searchLink.target="_blank";searchLink.rel="noopener noreferrer";
+    searchResults.append(searchLink,note);
+   }else{
+    searchResults.append(note);
+   }
  }
 }
 form.addEventListener("submit",e=>{
