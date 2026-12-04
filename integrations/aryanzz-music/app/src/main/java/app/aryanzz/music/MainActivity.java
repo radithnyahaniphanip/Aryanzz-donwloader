@@ -560,7 +560,7 @@ public final class MainActivity extends ComponentActivity {
         for (MusicTrack track : library) if (track != null) excluded.add(track.key());
 
         try {
-            String encoded = URLEncoder.encode(seed, StandardCharsets.UTF_8.name());
+            String encoded = Uri.encode(seed);
             recommendationTask = searchIo.submit(() -> {
                 List<MusicTrack> incoming = new ArrayList<>();
                 try {
