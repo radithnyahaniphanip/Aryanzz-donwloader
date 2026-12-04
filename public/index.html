@@ -1100,7 +1100,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
    <div class="ary-world-chat-emblem" aria-hidden="true"><span>✦</span><small>WORLD</small></div>
   </header>
   <div class="ary-world-chat-gamebar" aria-label="Informasi ruang obrolan">
-   <div class="ary-world-chat-channel"><span class="ary-world-chat-pulse" aria-hidden="true"></span><span><strong>GLOBAL LOBBY</strong><small>Pesan lintas pengguna</small></span></div>
+   <div class="ary-world-chat-channel"><span class="ary-world-chat-pulse" aria-hidden="true"></span><span><strong>GLOBAL LOBBY</strong><small>Pesan lintas pengguna</small><small id="worldChatConnection" class="ary-world-chat-connection">Menghubungkan…</small></span></div>
    <div class="ary-world-chat-sync"><strong>LIVE SYNC</strong><small>Pembaruan 4 detik</small></div>
    <div class="ary-world-chat-cost"><strong>5</strong><small>Credits / pesan</small></div>
   </div>
@@ -1108,8 +1108,9 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <div class="ary-world-chat-feed-shell">
    <div class="ary-world-chat-feed-heading"><strong>WORLD FEED</strong><span>GLOBAL CHANNEL</span></div>
    <div id="worldChatFeed" class="ary-world-chat-feed" role="log" aria-label="Pesan Obrolan Dunia" aria-live="polite" aria-relevant="additions text"><p class="ary-world-chat-empty">Memuat percakapan…</p></div>
+   <button id="worldChatJumpLatest" class="ary-world-chat-jump" type="button" hidden>↓ Pesan baru</button>
   </div>
-  <form id="worldChatForm" class="ary-world-chat-form"><label class="sr-only" for="worldChatInput">Tulis pesan untuk Obrolan Dunia</label><textarea id="worldChatInput" maxlength="500" rows="2" placeholder="Tulis pesan untuk semua pengguna…" required></textarea><button id="worldChatSend" type="submit">Kirim pesan · 5 Credits</button></form>
+  <form id="worldChatForm" class="ary-world-chat-form"><label class="sr-only" for="worldChatInput">Tulis pesan untuk Obrolan Dunia</label><div class="ary-world-chat-compose-field"><textarea id="worldChatInput" maxlength="500" rows="2" placeholder="Tulis pesan untuk semua pengguna…" required></textarea><div class="ary-world-chat-compose-meta"><small>Enter untuk kirim · Shift+Enter untuk baris baru</small><span id="worldChatCharCount">0/500</span></div></div><button id="worldChatSend" type="submit">Kirim pesan · 5 Credits</button></form>
   <p id="worldChatStatus" class="ary-world-chat-status" role="status" aria-live="polite">Setiap pesan yang berhasil dikirim menggunakan 5 Credits. Pesan diperbarui otomatis.</p>
  </div>
 </section>
