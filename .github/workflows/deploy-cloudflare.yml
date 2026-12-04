@@ -528,7 +528,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-          PLATFORM_API_ORIGIN: ${{ secrets.PLATFORM_API_ORIGIN }}
+          PLATFORM_API_ORIGIN: ${{ vars.PLATFORM_API_ORIGIN || secrets.PLATFORM_API_ORIGIN }}
           PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
         run: |
           set -euo pipefail
