@@ -964,12 +964,18 @@ public final class MainActivity extends ComponentActivity {
             meta.addView(title);
             meta.addView(artist);
             String playbackLabel;
+            boolean officialCatalog = "youtube_music".equals(track.source)
+                    || "apple_catalog".equals(track.source);
             if ("audius".equals(track.source) || "openverse".equals(track.source)
                     || "internet_archive".equals(track.source)
                     || "wikimedia_commons".equals(track.source)) {
                 playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
             } else if ("youtube_music".equals(track.source)) {
-                playbackLabel = "BUKA PEMUTAR RESMI";
+                playbackLabel = "BUKA YOUTUBE MUSIC RESMI";
+            } else if ("apple_catalog".equals(track.source)) {
+                playbackLabel = track.playableUrl().isEmpty()
+                        ? "BUKA APPLE MUSIC RESMI"
+                        : "PREVIEW 30 DETIK · FULL DI APPLE MUSIC";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -977,7 +983,7 @@ public final class MainActivity extends ComponentActivity {
                         ? "KATALOG · AUDIO TIDAK TERSEDIA" : "SUMBER AUDIO";
             }
             meta.addView(text(playbackLabel, 9,
-                    track.playableUrl().isEmpty() ? MUTED : ACCENT, true));
+                    track.playableUrl().isEmpty() && !officialCatalog ? MUTED : ACCENT, true));
             if (!track.license.isEmpty()) {
                 String provider = track.provider.isEmpty() ? "Openverse" : track.provider;
                 TextView license = text(provider + " · " + track.license, 9, MUTED, false);
